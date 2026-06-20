@@ -1,0 +1,339 @@
+"use client";
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 가상 실습실 공용 컴포넌트 (PC/데스크탑 레이아웃)
+//   ▸ LabShell    — 상단 바 + 넓은 중앙 컨테이너
+//   ▸ LabColumns  — 2단(왼쪽 조작 / 오른쪽 가상 Supabase 고정)
+//   ▸ ConceptCard / StatusPill / StepTitle / FlowDiagram
+//   ▸ SupabasePanel — 가상 Supabase 테이블(행 INSERT 연출) ★핵심
+//   ▸ CodeView    — 타이핑 없이 자동으로 값이 채워지는 읽기용 코드
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+import Link from "next/link";
+import { SimRow } from "@/lib/sim";
+
+const cell = (row: SimRow, key: string): unknown =>
+  (row as unknown as Record<string, unknown>)[key];
+
+// ━━━ 상단 바 + 넓은 컨테이너 ━━━
+export function LabShell({
+  backHref,
+  backLabel = "뒤로",
+  right,
+  children,
+}: {
+  backHref?: string;
+  backLabel?: string;
+  right?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="lab-page">
+      <header className="sticky top-0 z-20 border-b border-brd bg-white/85 backdrop-blur-md">
+        <div className="max-w-[1200px] mx-auto px-6 lg:px-8 h-16 flex items-center gap-4">
+          {backHref ? (
+            <Link
+              href={backHref}
+              className="flex items-center gap-1.5 text-sm font-bold text-txt2 hover:text-g1 shrink-0"
+            >
+              ‹ {backLabel}
+            </Link>
+          ) : (
+            <span className="w-4" />
+          )}
+          <Link href="/control" className="flex items-center gap-2 font-extrabold text-g1">
+            <span className="text-lg">🌱</span>
+            <span className="text-[15px] hidden sm:inline">닥터 그린 · 가상 실습실</span>
+          </Link>
+          <div className="ml-auto flex items-center gap-2.5">{right}</div>
+        </div>
+      </header>
+      <main className="max-w-[1200px] mx-auto px-6 lg:px-8 py-8">{children}</main>
+    </div>
+  );
+}
+
+// ━━━ 2단 레이아웃 (오른쪽은 스크롤해도 따라옴) ━━━
+export function LabColumns({
+  left,
+  right,
+}: {
+  left: React.ReactNode;
+  right: React.ReactNode;
+}) {
+  return (
+    <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
+      <div className="space-y-5 min-w-0">{left}</div>
+      <aside className="lg:sticky lg:top-[88px] space-y-4 min-w-0">{right}</aside>
+    </div>
+  );
+}
+
+// ━━━ 상태 뱃지 ━━━
+export function StatusPill({ active }: { active: boolean }) {
+  return (
+    <span
+      className={`text-xs font-bold px-3 py-1 rounded-full ${
+        active ? "bg-g3 text-g1" : "bg-[#F2F2EE] text-txt3"
+      }`}
+    >
+      {active ? "● 연결됨" : "○ 미연결"}
+    </span>
+  );
+}
+
+export function RoomBadge({ room }: { room: string }) {
+  return (
+    <span className="text-xs font-bold text-g1 bg-g5 px-3 py-1 rounded-full whitespace-nowrap">
+      {room}번 방
+    </span>
+  );
+}
+
+// ━━━ 스테이션 헤더(제목 + 상태) ━━━
+export function StationTitle({
+  step,
+  emoji,
+  title,
+  sub,
+  active,
+}: {
+  step: number;
+  emoji: string;
+  title: string;
+  sub: string;
+  active: boolean;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 mb-1">
+      <div className="flex items-center gap-3">
+        <span className="text-3xl">{emoji}</span>
+        <div>
+          <p className="text-xs font-extrabold text-g1">STEP {step}</p>
+          <h1 className="text-2xl font-extrabold leading-tight">{title}</h1>
+          <p className="text-sm text-txt2 mt-0.5">{sub}</p>
+        </div>
+      </div>
+      <StatusPill active={active} />
+    </div>
+  );
+}
+
+// ━━━ "왜?" 개념 카드 ━━━
+export function ConceptCard({
+  emoji,
+  title,
+  children,
+}: {
+  emoji: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="bg-g5 border border-g4 rounded-2xl p-5">
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className="text-lg">{emoji}</span>
+        <h3 className="text-sm font-extrabold text-g1">{title}</h3>
+      </div>
+      <p className="text-sm text-txt2 leading-relaxed">{children}</p>
+    </div>
+  );
+}
+
+// ━━━ 섹션 소제목 ━━━
+export function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 mb-3">
+      <span className="w-6 h-6 rounded-full bg-g1 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+        {n}
+      </span>
+      <h2 className="text-base font-extrabold">{children}</h2>
+    </div>
+  );
+}
+
+// ━━━ 전송 흐름 애니메이션: [출발] → 인터넷 → [Supabase] ━━━
+export function FlowDiagram({ from, pingKey }: { from: string; pingKey: number }) {
+  return (
+    <div className="relative bg-bg-card border border-brd rounded-2xl px-5 py-3.5 overflow-hidden">
+      <div className="flex items-center justify-between gap-2 text-xs font-bold">
+        <span className="text-txt2 whitespace-nowrap">{from}</span>
+        <span className="text-txt3">·· 인터넷 ··</span>
+        <span className="text-g1 whitespace-nowrap">🗄 Supabase</span>
+      </div>
+      {pingKey > 0 && (
+        <span
+          key={pingKey}
+          className="absolute top-1/2 w-2.5 h-2.5 rounded-full bg-g3"
+          style={{ marginTop: -5, animation: "simFlow 0.9s ease-in-out" }}
+        />
+      )}
+      <p className="mt-2 text-[11px] text-txt3 font-mono">
+        POST /rest/v1 · 측정값을 데이터베이스로 전송
+      </p>
+    </div>
+  );
+}
+
+// ━━━ 읽기용 코드 뷰 (타이핑 없음 — 슬롯 값이 자동으로 채워짐) ━━━
+type CodePart = string | { slot: string; value: string | null };
+
+export function CodeView({ parts }: { parts: CodePart[] }) {
+  return (
+    <pre className="rounded-2xl bg-[#0f172a] text-[#e2e8f0] font-mono text-[12.5px] leading-relaxed p-4 overflow-x-auto whitespace-pre-wrap thin-scroll">
+      {parts.map((p, i) => {
+        if (typeof p === "string") return <span key={i}>{p}</span>;
+        if (p.value) {
+          return (
+            <span
+              key={i}
+              className="inline-block bg-[#fde68a] text-[#1e293b] font-bold rounded px-1.5 py-0.5 mx-0.5"
+              style={{ animation: "simPop 0.4s ease-out" }}
+            >
+              {p.value}
+            </span>
+          );
+        }
+        return (
+          <span
+            key={i}
+            className="inline-block border border-dashed border-[#64748b] text-[#64748b] rounded px-2 py-0.5 mx-0.5"
+          >
+            {p.slot}
+          </span>
+        );
+      })}
+    </pre>
+  );
+}
+
+// ━━━ 가상 Supabase 테이블 패널 ★수업의 핵심 시각화 ★ ━━━
+export type Column = { key: string; label: string };
+
+export function SupabasePanel({
+  table,
+  columns,
+  rows,
+  emptyHint = "아직 데이터가 없어요. 왼쪽에서 버튼을 눌러 전송해 보세요.",
+  format,
+  maxRows = 8,
+}: {
+  table: string;
+  columns: Column[];
+  rows: readonly SimRow[];
+  emptyHint?: string;
+  format?: (key: string, value: unknown) => string;
+  maxRows?: number;
+}) {
+  const view = [...rows].reverse().slice(0, maxRows);
+  const fmt = (k: string, v: unknown) =>
+    format ? format(k, v) : v == null ? "—" : String(v);
+
+  const latest = rows[rows.length - 1];
+  const insertCols = columns.filter((c) => c.key !== "id" && c.key !== "created_at");
+  const insertSql = latest
+    ? `INSERT INTO ${table} (${insertCols.map((c) => c.key).join(", ")})\n  VALUES (${insertCols
+        .map((c) => {
+          const v = cell(latest, c.key);
+          return typeof v === "number" ? String(v) : `'${fmt(c.key, v)}'`;
+        })
+        .join(", ")});`
+    : null;
+
+  return (
+    <div className="rounded-2xl border border-brd overflow-hidden bg-bg-card shadow-sm">
+      <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
+        <span className="text-base">🗄</span>
+        <span className="text-[13px] font-bold text-white">가상 Supabase</span>
+        <span className="text-xs font-mono text-[#9aa5b1] truncate">public.{table}</span>
+        <span className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
+          <span className="w-1.5 h-1.5 rounded-full bg-g3 inline-block" /> live
+        </span>
+      </div>
+
+      {insertSql && (
+        <pre
+          key={String(latest?.id)}
+          className="px-4 py-3 bg-[#0f172a] text-[#7ee2b8] font-mono text-[11.5px] leading-snug overflow-x-auto whitespace-pre thin-scroll"
+          style={{ animation: "fadeIn 0.3s ease-out" }}
+        >
+          {insertSql}
+        </pre>
+      )}
+
+      {rows.length === 0 ? (
+        <p className="px-4 py-10 text-sm text-txt3 text-center">{emptyHint}</p>
+      ) : (
+        <div className="overflow-x-auto thin-scroll">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-txt3 bg-[#F7F7F4]">
+                {columns.map((c) => (
+                  <th key={c.key} className="text-left font-semibold px-3 py-2 whitespace-nowrap">
+                    {c.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {view.map((r, idx) => (
+                <tr
+                  key={String(r.id)}
+                  className="border-t border-brd"
+                  style={idx === 0 ? { animation: "simPop 0.5s ease-out" } : undefined}
+                >
+                  {columns.map((c) => (
+                    <td key={c.key} className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">
+                      {c.key === "id" && idx === 0 ? (
+                        <span className="text-g1 font-bold">{fmt(c.key, cell(r, c.key))}</span>
+                      ) : (
+                        fmt(c.key, cell(r, c.key))
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="px-4 py-2 text-[11px] text-txt3 border-t border-brd bg-[#FAFAF7]">
+        rows: {rows.length} · 실시간 반영됨{rows.length > maxRows ? ` · 최근 ${maxRows}행만 표시` : ""}
+      </div>
+    </div>
+  );
+}
+
+// ━━━ 다음 단계로 이동하는 성공 배너 ━━━
+export function DoneBanner({
+  children,
+  href,
+  cta,
+}: {
+  children: React.ReactNode;
+  href: string;
+  cta: string;
+}) {
+  return (
+    <div
+      className="rounded-2xl bg-g1 text-white p-5 flex flex-wrap items-center gap-x-4 gap-y-3"
+      style={{ animation: "fadeIn 0.4s" }}
+    >
+      <p className="text-sm font-bold leading-relaxed flex-1 min-w-[200px]">✓ {children}</p>
+      <Link
+        href={href}
+        className="inline-block bg-white text-g1 font-extrabold text-sm px-4 py-2.5 rounded-xl active:scale-[0.98] transition shrink-0"
+      >
+        {cta}
+      </Link>
+    </div>
+  );
+}
+
+export function fmtTime(v: unknown): string {
+  if (typeof v !== "string") return "—";
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString("ko-KR", { hour12: false });
+}

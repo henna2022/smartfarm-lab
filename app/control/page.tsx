@@ -1,0 +1,228 @@
+"use client";
+
+// ━━━ 가상 실습실 허브 (PC 레이아웃) ━━━
+import Link from "next/link";
+import {
+  ROOMS,
+  Station,
+  useRoom,
+  useRoomState,
+  resetRoom,
+  completedCount,
+} from "@/lib/sim";
+import { LabShell, SupabasePanel, RoomBadge, fmtTime } from "./shared";
+
+const STATIONS: {
+  key: Station;
+  href: string;
+  n: number;
+  emoji: string;
+  title: string;
+  desc: string;
+}[] = [
+  {
+    key: "weather",
+    href: "/control/weather",
+    n: 1,
+    emoji: "🌤",
+    title: "공공데이터 날씨 연결",
+    desc: "기상청 공공 API로 우리 동네 날씨를 받아와요",
+  },
+  {
+    key: "yolo",
+    href: "/control/yolo",
+    n: 2,
+    emoji: "🔍",
+    title: "AI 비전(YOLO) 학습",
+    desc: "작물 사진으로 병해충 찾는 AI를 학습시켜요",
+  },
+  {
+    key: "sensor",
+    href: "/control/sensor",
+    n: 3,
+    emoji: "🌡",
+    title: "IoT 센서 연결",
+    desc: "온습도 센서 값을 실시간으로 전송해요",
+  },
+  {
+    key: "camera",
+    href: "/control/camera",
+    n: 4,
+    emoji: "📷",
+    title: "카메라(영상) 연결",
+    desc: "작물을 실시간으로 보는 카메라를 연결해요",
+  },
+];
+
+export default function ControlHubPage() {
+  const [room, setRoom] = useRoom();
+  const state = useRoomState(room);
+  const done = completedCount(state);
+
+  return (
+    <LabShell
+      right={
+        <>
+          <RoomBadge room={room} />
+          <Link
+            href="/control/app"
+            className="text-sm font-bold text-white bg-g1 px-3.5 py-1.5 rounded-full"
+          >
+            📱 내 앱
+          </Link>
+        </>
+      }
+    >
+      {/* 상단: 방 선택 + 진행도 */}
+      <section className="bg-bg-card border border-brd rounded-3xl p-6 lg:p-7 mb-7">
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div className="max-w-[560px]">
+            <h1 className="text-2xl font-extrabold mb-1.5">스마트팜 가상 실습실</h1>
+            <p className="text-sm text-txt2 leading-relaxed">
+              아래 4단계를 직접 연결해서 <b className="text-g1">나만의 스마트팜 앱</b>을
+              완성해요. 모두 가상 환경이라 마음껏 눌러봐도 안전해요.
+            </p>
+          </div>
+          <div className="w-full sm:w-[280px]">
+            <div className="flex items-center justify-between text-xs font-bold mb-1.5">
+              <span className="text-g1">내 앱 완성도</span>
+              <span className="text-txt2">{done} / 4</span>
+            </div>
+            <div className="h-2.5 rounded-full bg-g5 overflow-hidden">
+              <div
+                className="h-full bg-g3 transition-all duration-500"
+                style={{ width: `${(done / 4) * 100}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 방 번호 1~15 */}
+        <div className="mt-6 pt-5 border-t border-brd">
+          <p className="text-xs font-bold text-txt2 mb-2.5">내 방 번호를 골라주세요</p>
+          <div className="flex flex-wrap gap-2">
+            {ROOMS.map((r) => (
+              <button
+                key={r}
+                onClick={() => setRoom(r)}
+                className={`w-10 h-10 rounded-xl text-sm font-bold transition ${
+                  r === room
+                    ? "bg-g1 text-white"
+                    : "bg-bg-main border border-brd text-txt2 hover:border-g3"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4개 스테이션 */}
+      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+        {STATIONS.map((s) => {
+          const on = state.stations[s.key].active;
+          return (
+            <Link
+              key={s.key}
+              href={s.href}
+              className="group bg-bg-card border border-brd rounded-3xl p-6 hover:border-g3 hover:shadow-md transition"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-4xl">{s.emoji}</span>
+                <span
+                  className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                    on ? "bg-g3 text-g1" : "bg-[#F2F2EE] text-txt3"
+                  }`}
+                >
+                  {on ? "연결됨" : "미연결"}
+                </span>
+              </div>
+              <p className="text-xs font-extrabold text-g1 mb-1">STEP {s.n}</p>
+              <h2 className="text-lg font-extrabold mb-1.5">{s.title}</h2>
+              <p className="text-sm text-txt3 leading-snug">{s.desc}</p>
+              <span className="inline-block mt-4 text-sm font-bold text-g1 group-hover:translate-x-0.5 transition-transform">
+                열기 →
+              </span>
+            </Link>
+          );
+        })}
+      </section>
+
+      {/* 가상 데이터베이스 개요 */}
+      <section>
+        <div className="flex items-center gap-2 mb-3">
+          <span className="text-lg">🗄</span>
+          <h2 className="text-lg font-extrabold">가상 데이터베이스</h2>
+          <span className="text-xs text-txt3">
+            버튼을 누르면 데이터가 이 테이블들로 전송돼요
+          </span>
+        </div>
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <SupabasePanel
+            table="weather_cache"
+            columns={[
+              { key: "id", label: "id" },
+              { key: "region", label: "region" },
+              { key: "temp", label: "temp" },
+              { key: "sky", label: "sky" },
+            ]}
+            rows={state.weather_cache}
+            emptyHint="STEP 1에서 날씨를 받아오면 채워져요."
+            maxRows={5}
+            format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
+          />
+          <SupabasePanel
+            table="diagnoses"
+            columns={[
+              { key: "id", label: "id" },
+              { key: "crop", label: "crop" },
+              { key: "label", label: "label" },
+              { key: "confidence", label: "conf" },
+            ]}
+            rows={state.diagnoses}
+            emptyHint="STEP 2에서 진단하면 채워져요."
+            maxRows={5}
+            format={(k, v) =>
+              k === "confidence" ? `${v}%` : k === "created_at" ? fmtTime(v) : String(v ?? "—")
+            }
+          />
+          <SupabasePanel
+            table="sensor_readings"
+            columns={[
+              { key: "id", label: "id" },
+              { key: "device_id", label: "device" },
+              { key: "temp", label: "temp" },
+              { key: "hum", label: "hum" },
+            ]}
+            rows={state.sensor_readings}
+            emptyHint="STEP 3에서 측정값을 보내면 채워져요."
+            maxRows={5}
+            format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
+          />
+          <SupabasePanel
+            table="camera_frames"
+            columns={[
+              { key: "id", label: "id" },
+              { key: "file", label: "file" },
+              { key: "note", label: "note" },
+            ]}
+            rows={state.camera_frames}
+            emptyHint="STEP 4에서 라이브를 켜면 채워져요."
+            maxRows={5}
+            format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
+          />
+        </div>
+
+        <button
+          onClick={() => {
+            if (confirm(`${room}번 방의 가상 데이터를 모두 지울까요?`)) resetRoom(room);
+          }}
+          className="mt-5 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2.5 hover:border-g3"
+        >
+          ↺ 이 방 초기화 (처음부터 다시)
+        </button>
+      </section>
+    </LabShell>
+  );
+}
