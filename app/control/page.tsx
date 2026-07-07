@@ -105,7 +105,7 @@ export default function ControlHubPage() {
               <button
                 key={r}
                 onClick={() => setRoom(r)}
-                className={`w-10 h-10 rounded-xl text-sm font-bold transition ${
+                className={`w-12 h-12 rounded-xl text-base font-bold transition ${
                   r === room
                     ? "bg-g1 text-white"
                     : "bg-bg-main border border-brd text-txt2 hover:border-g3"
@@ -214,14 +214,29 @@ export default function ControlHubPage() {
           />
         </div>
 
-        <button
-          onClick={() => {
-            if (confirm(`${room}번 방의 가상 데이터를 모두 지울까요?`)) resetRoom(room);
-          }}
-          className="mt-5 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2.5 hover:border-g3"
-        >
-          ↺ 이 방 초기화 (처음부터 다시)
-        </button>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => {
+              if (confirm(`${room}번 방의 가상 데이터를 모두 지울까요?`)) resetRoom(room);
+            }}
+            className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2.5 hover:border-g3"
+          >
+            ↺ 이 방 초기화 (처음부터 다시)
+          </button>
+          <button
+            onClick={() => {
+              if (
+                confirm("모든 방(1~15번)의 데이터를 초기화할까요?") &&
+                confirm("15개 방의 모든 학생 기록이 삭제됩니다. 정말 진행할까요?")
+              ) {
+                ROOMS.forEach((r) => resetRoom(r));
+              }
+            }}
+            className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
+          >
+            모든 방 초기화 (선생님용)
+          </button>
+        </div>
       </section>
     </LabShell>
   );

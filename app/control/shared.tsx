@@ -10,6 +10,7 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import Link from "next/link";
+import Image from "next/image";
 import { SimRow } from "@/lib/sim";
 
 const cell = (row: SimRow, key: string): unknown =>
@@ -46,6 +47,15 @@ export function LabShell({
             <span className="text-[15px] hidden sm:inline">닥터 그린 · 가상 실습실</span>
           </Link>
           <div className="ml-auto flex items-center gap-2.5">{right}</div>
+          <div className="shrink-0 bg-g1 rounded-lg px-1.5 py-1 sm:px-2.5 sm:py-1.5 flex items-center">
+            <Image
+              src="/seoulraim_logo_white.png"
+              alt="서울로봇인공지능과학관"
+              width={903}
+              height={526}
+              className="h-5 w-auto"
+            />
+          </div>
         </div>
       </header>
       <main className="max-w-[1200px] mx-auto px-6 lg:px-8 py-8">{children}</main>
@@ -84,7 +94,7 @@ export function StatusPill({ active }: { active: boolean }) {
 
 export function RoomBadge({ room }: { room: string }) {
   return (
-    <span className="text-xs font-bold text-g1 bg-g5 px-3 py-1 rounded-full whitespace-nowrap">
+    <span className="text-sm font-extrabold text-white bg-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap">
       {room}번 방
     </span>
   );
