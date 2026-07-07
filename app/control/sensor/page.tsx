@@ -23,6 +23,7 @@ import {
   SupabasePanel,
   DoneBanner,
   fmtTime,
+  Term,
 } from "../shared";
 
 export default function SensorStationPage() {
@@ -87,9 +88,27 @@ export default function SensorStationPage() {
         left={
           <>
             <ConceptCard emoji="📡" title="센서 값은 어떻게 앱까지 올까요?">
-              센서가 잰 값을 작은 컴퓨터 <b>ESP32</b>가 인터넷으로{" "}
-              <b>Supabase(데이터베이스)</b>에 보내고, 앱은 그 데이터를 <b>실시간</b>으로 받아
-              그래프로 그려요.
+              온습도를 재서 인터넷으로 알려주는{" "}
+              <Term
+                word="IoT"
+                desc="사물인터넷이라는 뜻으로, 주변 환경 값을 재서 인터넷으로 알려주는 작은 장치예요."
+              />{" "}
+              센서 값을 작은 컴퓨터{" "}
+              <b>
+                <Term
+                  word="ESP32"
+                  desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
+                />
+              </b>
+              가 인터넷으로{" "}
+              <b>
+                <Term
+                  word="Supabase"
+                  desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
+                />
+                (데이터베이스)
+              </b>
+              에 보내고, 앱은 그 데이터를 <b>실시간</b>으로 받아 그래프로 그려요.
             </ConceptCard>
 
             {/* ① 전원 */}

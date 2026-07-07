@@ -22,6 +22,7 @@ import {
   SupabasePanel,
   DoneBanner,
   fmtTime,
+  Term,
 } from "../shared";
 
 const CLASSES = [
@@ -145,9 +146,30 @@ export default function YoloStationPage() {
         left={
           <>
             <ConceptCard emoji="🧠" title="AI는 어떻게 병든 잎을 알까요?">
-              정답을 <b>네모(라벨)</b>로 표시한 사진을 잔뜩 보여주면, AI가 수없이
-              반복(epoch)하며 틀린 만큼(loss) 내부 숫자(가중치)를 조금씩 고쳐요. 그래서{" "}
-              <b>loss는 내려가고 정확도는 올라가요.</b>
+              정답을 네모로 표시하는{" "}
+              <Term
+                word="라벨링"
+                desc="사진 속 정답 위치를 네모로 표시해 AI에게 알려주는 작업이에요."
+              />
+              된 사진을 잔뜩 보여주면, AI가 수없이 반복(
+              <Term
+                word="epoch"
+                desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
+              />
+              )하며 틀린 만큼(
+              <Term
+                word="loss"
+                desc="AI가 얼마나 틀렸는지를 숫자로 나타낸 거예요. 작아질수록 더 잘 맞히고 있다는 뜻이에요."
+              />
+              ) 내부 숫자(가중치)를 조금씩 고쳐요. 그래서{" "}
+              <b>
+                loss는 내려가고{" "}
+                <Term
+                  word="정확도"
+                  desc="AI가 얼마나 정답을 잘 맞히는지 백분율(%)로 나타낸 값이에요."
+                />
+                는 올라가요.
+              </b>
             </ConceptCard>
 
             {/* ① 샘플 + 데이터셋 */}

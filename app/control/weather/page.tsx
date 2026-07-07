@@ -20,6 +20,7 @@ import {
   SupabasePanel,
   DoneBanner,
   fmtTime,
+  Term,
 } from "../shared";
 
 const REGIONS = [
@@ -85,9 +86,17 @@ export default function WeatherStationPage() {
         left={
           <>
             <ConceptCard emoji="🏛️" title="공공데이터가 뭐예요?">
-              날씨·미세먼지 같은 정보는 <b>정부가 무료로 공개</b>해요(data.go.kr). 단, 누가
-              쓰는지 확인하려고 <b>인증키(출입증)</b>가 필요해요. 우리 앱은 이 키로 기상청에
-              날씨를 물어봅니다.
+              날씨·미세먼지 같은 정보는{" "}
+              <Term
+                word="공공데이터"
+                desc="나라가 국민 누구나 쓸 수 있게 무료로 공개하는 정보예요. 날씨, 미세먼지가 대표적이에요."
+              />
+              로 <b>정부가 무료로 공개</b>해요(data.go.kr). 단, 누가 쓰는지 확인하려고{" "}
+              <Term
+                word="인증키"
+                desc="공공데이터를 쓰려는 사람이 누구인지 확인하는 출입증 같은 거예요."
+              />
+              (출입증)가 필요해요. 우리 앱은 이 키로 기상청에 날씨를 물어봅니다.
             </ConceptCard>
 
             {/* ① 인증키 발급 */}
@@ -124,8 +133,15 @@ export default function WeatherStationPage() {
             <div className="bg-bg-card border border-brd rounded-2xl p-5">
               <StepTitle n={2}>이 키가 실제 코드에 들어가요</StepTitle>
               <p className="text-sm text-txt2 mb-3">
-                직접 타이핑하지 않아도 돼요. 발급되면 <b>serviceKey 자리</b>에 자동으로
-                채워집니다.
+                직접 타이핑하지 않아도 돼요. 발급되면{" "}
+                <b>
+                  <Term
+                    word="serviceKey"
+                    desc="코드에서 인증키(출입증)를 넣는 자리 이름이에요. 여기에 발급받은 키가 자동으로 채워져요."
+                  />{" "}
+                  자리
+                </b>
+                에 자동으로 채워집니다.
               </p>
               <CodeView
                 parts={[

@@ -20,6 +20,7 @@ import {
   SupabasePanel,
   DoneBanner,
   fmtTime,
+  Term,
 } from "../shared";
 
 const SCENES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
@@ -75,7 +76,14 @@ export default function CameraStationPage() {
             <ConceptCard emoji="📡" title="카메라는 어떻게 핸드폰에 보여요?">
               USB 웹캠은 <b>혼자선 인터넷에 못 올라가요</b>(WiFi·두뇌가 없음). 그래서{" "}
               <b>WiFi 카메라(ESP32-CAM)</b>가 사진을 <b>클라우드(Supabase)</b>에 올리고,
-              앱은 그 주소(<code className="bg-bg-main px-1 rounded">camera_url</code>)로 영상을 보여줘요.
+              앱은 그 주소(
+              <code className="bg-bg-main px-1 rounded">
+                <Term
+                  word="camera_url"
+                  desc="카메라가 찍은 영상을 어디서 볼 수 있는지 알려주는 인터넷 주소예요."
+                />
+              </code>
+              )로 영상을 보여줘요.
             </ConceptCard>
 
             {/* ① 카메라 연결 */}
@@ -126,7 +134,12 @@ export default function CameraStationPage() {
             <div className="bg-bg-card border border-brd rounded-2xl p-5">
               <StepTitle n={3}>라이브 켜기 · 스냅샷 찍기</StepTitle>
               <p className="text-sm text-txt2 mb-3">
-                라이브를 켜면 카메라가 사진(프레임)을 클라우드로 보내요. 보낼 때마다 가상 DB에 쌓여요.
+                라이브를 켜면 카메라가{" "}
+                <Term
+                  word="스냅샷"
+                  desc="카메라가 지금 이 순간을 찍은 사진 한 장이에요."
+                />
+                (프레임)을 클라우드로 보내요. 보낼 때마다 가상 DB에 쌓여요.
               </p>
               {!active ? (
                 <button

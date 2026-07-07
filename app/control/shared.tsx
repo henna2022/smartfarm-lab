@@ -7,10 +7,12 @@
 //   ▸ ConceptCard / StatusPill / StepTitle / FlowDiagram
 //   ▸ SupabasePanel — 가상 Supabase 테이블(행 INSERT 연출) ★핵심
 //   ▸ CodeView    — 타이핑 없이 자동으로 값이 채워지는 읽기용 코드
+//   ▸ Term        — 어려운 용어에 붙이는 클릭형 설명 말풍선
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import Link from "next/link";
 import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import { SimRow } from "@/lib/sim";
 
 const cell = (row: SimRow, key: string): unknown =>
@@ -344,4 +346,43 @@ export function fmtTime(v: unknown): string {
   const d = new Date(v);
   if (isNaN(d.getTime())) return "—";
   return d.toLocaleTimeString("ko-KR", { hour12: false });
+}
+
+// ━━━ 용어 설명 말풍선 (클릭 토글이 기본, hover는 보조) ━━━
+export function Term({ word, desc }: { word: string; desc: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onClickOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, [open]);
+
+  return (
+    <span ref={ref} className="relative inline-block group">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        title={desc}
+        className="underline decoration-dotted underline-offset-2 cursor-help font-bold text-g1"
+      >
+        {word}
+      </button>
+      <span
+        role="tooltip"
+        className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 rounded-xl bg-g1 text-white text-xs leading-relaxed px-3 py-2.5 shadow-lg transition-opacity ${
+          open
+            ? "opacity-100"
+            : "opacity-0 pointer-events-none group-hover:opacity-100"
+        }`}
+      >
+        {desc}
+        <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-g1" />
+      </span>
+    </span>
+  );
 }
