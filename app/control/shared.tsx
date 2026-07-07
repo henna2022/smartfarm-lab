@@ -47,7 +47,7 @@ export function LabShell({
             <span className="text-[15px] hidden sm:inline">닥터 그린 · 가상 실습실</span>
           </Link>
           <div className="ml-auto flex items-center gap-2.5">{right}</div>
-          <div className="shrink-0 bg-g1 rounded-lg px-1.5 py-1 sm:px-2.5 sm:py-1.5 flex items-center">
+          <div className="shrink-0 ml-1 bg-slate-800 rounded-lg px-1.5 py-1 sm:px-2.5 sm:py-1.5 flex items-center">
             <Image
               src="/seoulraim_logo_white.png"
               alt="서울로봇인공지능과학관"
