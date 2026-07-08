@@ -82,6 +82,9 @@ export default function ControlHubPage() {
               아래 4단계를 직접 연결해서 <b className="text-g1">나만의 스마트팜 앱</b>을
               완성해요. 모두 가상 환경이라 마음껏 눌러봐도 안전해요.
             </p>
+            <p className="mt-2.5 text-xs font-bold text-txt3">
+              본 교육 프로그램 제작 · 이주원
+            </p>
           </div>
           <div className="w-full sm:w-[280px]">
             <div className="flex items-center justify-between text-xs font-bold mb-1.5">
