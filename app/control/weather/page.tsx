@@ -1,7 +1,9 @@
 "use client";
 
-// ━━━ STEP 1 — 공공데이터 날씨 연결 (PC 레이아웃) ━━━
-import { useState } from "react";
+// ━━━ STEP 1 — 공공데이터 날씨 연결 (진짜 기상청 API 호출, PC 레이아웃) ━━━
+// 학생이 data.go.kr에서 발급받은 인증키로 기상청 초단기실황을 실제 호출한다.
+// (호출은 CORS 때문에 서버 프록시 /api/kma를 거친다. 가상 DB 연출은 기존 유지)
+import { useEffect, useState } from "react";
 import {
   useRoom,
   useRoomState,
@@ -23,53 +25,150 @@ import {
   Term,
 } from "../shared";
 
+// 위치 권한이 없을 때 쓰는 대표 지역의 기상청 격자(nx, ny) + 체험 모드용 기준값
 const REGIONS = [
-  { name: "서울", base: 26, skies: ["맑음", "구름"] },
-  { name: "대전", base: 28, skies: ["맑음", "구름", "비"] },
-  { name: "광주", base: 29, skies: ["구름", "비"] },
-  { name: "부산", base: 25, skies: ["맑음", "구름"] },
-  { name: "제주", base: 27, skies: ["비", "구름"] },
+  { name: "서울", nx: 60, ny: 127, base: 26, skies: ["맑음", "구름"] },
+  { name: "대전", nx: 67, ny: 100, base: 28, skies: ["맑음", "구름", "비"] },
+  { name: "광주", nx: 58, ny: 74, base: 29, skies: ["구름", "비"] },
+  { name: "부산", nx: 98, ny: 76, base: 25, skies: ["맑음", "구름"] },
+  { name: "제주", nx: 52, ny: 38, base: 27, skies: ["비", "구름"] },
 ];
-const SKY_EMOJI: Record<string, string> = { 맑음: "☀️", 구름: "⛅", 비: "🌧️" };
+const SKY_EMOJI: Record<string, string> = { 맑음: "☀️", 구름: "⛅", 비: "🌧️", 눈: "❄️" };
 
-function genKey() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
-  let s = "";
-  for (let i = 0; i < 32; i++) s += chars[Math.floor(Math.random() * chars.length)];
-  return s + "%3D%3D";
-}
+const keyStorage = (room: string) => `dg_kma_key:${room}`;
+const DATA_GO_KR_URL = "https://www.data.go.kr/data/15084084/openapi.do";
 
-type Phase = "idle" | "issuing" | "keyed" | "fetching";
+type Phase = "idle" | "locating" | "fetching" | "sim";
 
 export default function WeatherStationPage() {
   const [room] = useRoom();
   const state = useRoomState(room);
   const active = state.stations.weather.active;
 
-  const [region, setRegion] = useState(REGIONS[0]);
-  const [phase, setPhase] = useState<Phase>(active ? "keyed" : "idle");
-  const [apiKey, setApiKey] = useState<string | null>(null);
+  const [apiKey, setApiKey] = useState(""); // 저장된 인증키 (방별 localStorage)
+  const [keyDraft, setKeyDraft] = useState("");
+  const [editingKey, setEditingKey] = useState(false);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showRegions, setShowRegions] = useState(false);
+  const [selRegion, setSelRegion] = useState(REGIONS[0]);
+  const [lastGrid, setLastGrid] = useState<{ nx: number; ny: number } | null>(null);
 
-  const issueKey = () => {
-    setPhase("issuing");
-    setTimeout(() => {
-      setApiKey(genKey());
-      setPhase("keyed");
-    }, 900);
+  // 방이 바뀌면 그 방의 저장된 키를 불러온다 (새로고침해도 재입력 불필요)
+  useEffect(() => {
+    setApiKey(localStorage.getItem(keyStorage(room)) ?? "");
+    setKeyDraft("");
+    setEditingKey(false);
+    setErrorMsg(null);
+  }, [room]);
+
+  const busy = phase === "locating" || phase === "fetching" || phase === "sim";
+  const keyMasked = apiKey ? `${apiKey.slice(0, 6)}…${apiKey.slice(-4)}` : null;
+
+  const saveKey = () => {
+    const k = keyDraft.trim();
+    if (!k) return;
+    localStorage.setItem(keyStorage(room), k);
+    setApiKey(k);
+    setKeyDraft("");
+    setEditingKey(false);
+    setErrorMsg(null);
   };
 
-  const fetchWeather = () => {
+  // 실제 기상청 호출 (서버 프록시 /api/kma 경유 — CORS 우회)
+  const callKma = async (
+    params: { lat: number; lon: number } | { nx: number; ny: number },
+    regionName: string | null
+  ) => {
     setPhase("fetching");
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/kma", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serviceKey: apiKey, ...params }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.error) {
+        setErrorMsg(
+          typeof data?.friendly === "string"
+            ? data.friendly
+            : "기상청 호출에 실패했어요. 잠시 후 다시 시도해 주세요."
+        );
+        setShowRegions(true);
+        setPhase("idle");
+        return;
+      }
+      setLastGrid({ nx: data.nx, ny: data.ny });
+
+      // 위치 기반이면 역지오코딩으로 지역명 시도 (실패해도 "내 위치"로 진행)
+      let region = regionName;
+      if (!region && "lat" in params) {
+        try {
+          const g = await fetch(`/api/geocode?lat=${params.lat}&lon=${params.lon}`).then(
+            (r) => r.json()
+          );
+          if (typeof g?.name === "string" && g.name) region = g.name;
+        } catch {
+          /* 아래 기본값 사용 */
+        }
+      }
+      region ||= "내 위치";
+
+      const temp = typeof data.temp === "number" ? data.temp : Number(data.temp);
+      const sky = typeof data.sky === "string" && data.sky ? data.sky : "맑음";
+      insertWeather(room, { region, temp, sky });
+      activateStation(room, "weather", { region, temp, sky });
+      setPhase("idle");
+    } catch {
+      setErrorMsg("네트워크 오류로 기상청에 닿지 못했어요. 인터넷 연결을 확인해 주세요.");
+      setShowRegions(true);
+      setPhase("idle");
+    }
+  };
+
+  // 📍 내 위치 → 위경도 → 격자 변환(서버) → 실제 호출
+  const fetchMyLocation = () => {
+    setErrorMsg(null);
+    if (!("geolocation" in navigator)) {
+      setErrorMsg("이 브라우저는 위치 기능을 지원하지 않아요. 아래에서 지역을 골라 주세요.");
+      setShowRegions(true);
+      return;
+    }
+    setPhase("locating");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => callKma({ lat: pos.coords.latitude, lon: pos.coords.longitude }, null),
+      () => {
+        setPhase("idle");
+        setErrorMsg(
+          "위치 권한을 얻지 못했어요. 아래에서 지역을 골라도 진짜 날씨를 받아올 수 있어요."
+        );
+        setShowRegions(true);
+      },
+      { timeout: 8000, maximumAge: 60000 }
+    );
+  };
+
+  // 지역 버튼: 키가 있으면 그 지역 격자로 실제 호출, 없으면 체험 모드용 선택만
+  const fetchByRegion = (r: (typeof REGIONS)[number]) => {
+    setSelRegion(r);
+    if (apiKey) callKma({ nx: r.nx, ny: r.ny }, r.name);
+  };
+
+  // 🧪 체험 모드 — 기존 시뮬레이션 로직 (키·네트워크 문제로 수업이 멈추지 않게)
+  const runSim = () => {
+    setPhase("sim");
+    setErrorMsg(null);
     setTimeout(() => {
-      const sky = region.skies[Math.floor(Math.random() * region.skies.length)];
-      const temp = +(region.base + (Math.random() * 4 - 2)).toFixed(1);
-      insertWeather(room, { region: region.name, temp, sky });
-      activateStation(room, "weather", { region: region.name, temp, sky });
-      setPhase("keyed");
+      const r = selRegion;
+      const sky = r.skies[Math.floor(Math.random() * r.skies.length)];
+      const temp = +(r.base + (Math.random() * 4 - 2)).toFixed(1);
+      insertWeather(room, { region: r.name, temp, sky });
+      activateStation(room, "weather", { region: r.name, temp, sky });
+      setPhase("idle");
     }, 1100);
   };
 
-  const keyMasked = apiKey ? apiKey.slice(0, 8) + "…" + apiKey.slice(-4) : null;
   const latest = state.weather_cache[state.weather_cache.length - 1];
 
   return (
@@ -78,14 +177,14 @@ export default function WeatherStationPage() {
         step={1}
         emoji="🌤"
         title="공공데이터 날씨 연결"
-        sub="기상청 공공 API를 연결해 날씨를 받아와요"
+        sub="진짜 기상청 공공 API를 호출해 지금 날씨를 받아와요"
         active={active}
       />
 
       <LabColumns
         left={
           <>
-            <ConceptCard emoji="🏛️" title="공공데이터가 뭐예요?">
+            <ConceptCard emoji="🏛️" title="이번엔 진짜 공공데이터예요!">
               날씨·미세먼지 같은 정보는{" "}
               <Term
                 word="공공데이터"
@@ -96,98 +195,182 @@ export default function WeatherStationPage() {
                 word="인증키"
                 desc="공공데이터를 쓰려는 사람이 누구인지 확인하는 출입증 같은 거예요."
               />
-              (출입증)가 필요해요. 우리 앱은 이 키로 기상청에 날씨를 물어봅니다.
+              (출입증)가 필요해요. 이 화면은 시뮬레이션이 아니라{" "}
+              <b>진짜 기상청 서버</b>에 지금 이 순간의 날씨를 물어봅니다.
             </ConceptCard>
 
-            {/* ① 인증키 발급 */}
+            {/* ① 인증키 입력 */}
             <div className="bg-bg-card border border-brd rounded-2xl p-5">
-              <StepTitle n={1}>인증키 발급받기 (가상)</StepTitle>
+              <StepTitle n={1}>인증키 붙여넣기</StepTitle>
               <p className="text-sm text-txt2 mb-3">
-                실제 수업에선 data.go.kr에서 받지만, 여기선 버튼 한 번으로 발급돼요.
-              </p>
-              {phase === "idle" ? (
-                <button
-                  onClick={issueKey}
-                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                공공데이터포털(
+                <a
+                  href={DATA_GO_KR_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold text-g1 underline underline-offset-2"
                 >
-                  🔑 인증키 발급받기
-                </button>
-              ) : phase === "issuing" ? (
-                <div className="inline-block bg-bg-main border border-brd text-txt3 font-bold text-sm px-5 py-2.5 rounded-xl">
-                  발급 중…
-                </div>
-              ) : (
+                  data.go.kr ↗
+                </a>
+                )에서 <b>‘기상청_단기예보 조회서비스’</b> 활용신청 후, 마이페이지의{" "}
+                <b>
+                  일반 인증키(
+                  <Term
+                    word="Decoding"
+                    desc="발급 페이지에는 Encoding/Decoding 두 가지 키가 있어요. 여기엔 Decoding 키를 붙여넣으면 돼요. (Encoding 키를 넣어도 자동으로 변환해 줘요)"
+                  />
+                  )
+                </b>
+                를 복사해 붙여넣어 주세요.
+                <span className="block text-xs text-txt3 mt-1.5">
+                  방금 신청했다면 키가 등록되기까지 몇 분~1시간 정도 걸릴 수 있어요.
+                </span>
+              </p>
+              {apiKey && !editingKey ? (
                 <div className="bg-g5 border border-g4 rounded-xl p-3.5 flex items-center gap-2.5">
                   <span>✅</span>
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-txt3">발급된 인증키</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] text-txt3">저장된 인증키 · {room}번 방</p>
                     <p className="text-[13px] font-mono font-bold text-g1 truncate">
                       {keyMasked}
                     </p>
                   </div>
+                  <button
+                    onClick={() => {
+                      setEditingKey(true);
+                      setKeyDraft("");
+                    }}
+                    className="text-xs font-bold text-txt3 border border-brd rounded-lg px-3 py-1.5 hover:border-g3 shrink-0"
+                  >
+                    키 변경
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    value={keyDraft}
+                    onChange={(e) => setKeyDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") saveKey();
+                    }}
+                    placeholder="일반 인증키(Decoding)를 여기에 붙여넣기"
+                    className="flex-1 min-w-0 bg-bg-main border border-brd rounded-xl px-3.5 py-2.5 text-[13px] font-mono focus:outline-none focus:border-g3"
+                  />
+                  <button
+                    onClick={saveKey}
+                    disabled={!keyDraft.trim()}
+                    className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 shrink-0"
+                  >
+                    🔑 인증키 저장
+                  </button>
                 </div>
               )}
             </div>
 
-            {/* ② 코드에 키 자동 끼우기 */}
+            {/* ② 코드에 키가 들어가는 모습 */}
             <div className="bg-bg-card border border-brd rounded-2xl p-5">
               <StepTitle n={2}>이 키가 실제 코드에 들어가요</StepTitle>
               <p className="text-sm text-txt2 mb-3">
-                직접 타이핑하지 않아도 돼요. 발급되면{" "}
+                붙여넣은 키가{" "}
                 <b>
                   <Term
                     word="serviceKey"
-                    desc="코드에서 인증키(출입증)를 넣는 자리 이름이에요. 여기에 발급받은 키가 자동으로 채워져요."
+                    desc="코드에서 인증키(출입증)를 넣는 자리 이름이에요. 여기에 내 키가 자동으로 채워져요."
                   />{" "}
                   자리
                 </b>
-                에 자동으로 채워집니다.
+                에, 내 위치는 기상청 격자 좌표(nx, ny)로 바뀌어 들어가요. 아래는 이 앱이{" "}
+                <b>진짜로 실행하는 호출 코드</b>예요.
               </p>
               <CodeView
                 parts={[
                   "// app/api/kma/route.ts (실제 앱 코드)\n",
-                  "const url =\n  `...getVilageFcst?serviceKey=",
-                  {
-                    slot: "인증키",
-                    value: phase === "idle" || phase === "issuing" ? null : keyMasked,
-                  },
-                  "`\n  + `&nx=${nx}&ny=${ny}`;\n",
-                  "const res = await fetch(url); // 기상청에 날씨 요청",
+                  'const url =\n  "https://apis.data.go.kr/1360000/"\n  + "VilageFcstInfoService_2.0/getUltraSrtNcst"\n  + "?serviceKey=',
+                  { slot: "인증키", value: keyMasked },
+                  '"\n  + "&base_date=오늘&base_time=지금&dataType=JSON"\n  + "&nx=',
+                  { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null },
+                  '&ny=',
+                  { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null },
+                  '";\nconst res = await fetch(url); // 기상청에 진짜 요청!',
                 ]}
               />
             </div>
 
-            {/* ③ 지역 선택 + 데이터 받아오기 */}
+            {/* ③ 실제 호출 */}
             <div className="bg-bg-card border border-brd rounded-2xl p-5">
-              <StepTitle n={3}>날씨 데이터 받아오기</StepTitle>
-              <p className="text-sm text-txt2 mb-3">우리 동네를 고르고 호출해 보세요.</p>
-              <div className="flex flex-wrap gap-2 mb-4">
-                {REGIONS.map((r) => (
-                  <button
-                    key={r.name}
-                    onClick={() => setRegion(r)}
-                    disabled={phase === "issuing" || phase === "fetching"}
-                    className={`px-4 py-2 rounded-xl text-sm font-bold transition ${
-                      region.name === r.name
-                        ? "bg-g1 text-white"
-                        : "bg-bg-main border border-brd text-txt2 hover:border-g3"
-                    }`}
-                  >
-                    {r.name}
-                  </button>
-                ))}
-              </div>
+              <StepTitle n={3}>진짜 날씨 받아오기</StepTitle>
+              <p className="text-sm text-txt2 mb-3">
+                기상청{" "}
+                <Term
+                  word="초단기실황"
+                  desc="기상청이 매시간 발표하는 '지금 실제로 관측된 날씨'예요. 기온(T1H)·습도(REH)·강수형태(PTY) 등이 들어 있어요."
+                />
+                에서 지금 이 순간의 날씨를 받아와요.
+              </p>
               <button
-                onClick={fetchWeather}
-                disabled={phase === "idle" || phase === "issuing" || phase === "fetching"}
-                className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
+                onClick={fetchMyLocation}
+                disabled={!apiKey || busy}
+                className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
               >
-                {phase === "fetching"
+                {phase === "locating"
+                  ? "내 위치 확인 중…"
+                  : phase === "fetching"
                   ? "기상청에서 받아오는 중…"
-                  : phase === "idle"
-                  ? "먼저 인증키를 발급받아 주세요"
-                  : "🌤 날씨 데이터 받아오기"}
+                  : "📍 내 위치 날씨 가져오기"}
               </button>
+              {!apiKey && (
+                <p className="text-xs text-txt3 mt-2">먼저 ①에서 인증키를 저장해 주세요.</p>
+              )}
+
+              <button
+                onClick={() => setShowRegions((v) => !v)}
+                className="block mt-3 text-xs font-bold text-txt3 underline underline-offset-2 hover:text-g1"
+              >
+                위치 권한이 어려우면 지역을 골라 호출하기
+              </button>
+              {showRegions && (
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {REGIONS.map((r) => (
+                    <button
+                      key={r.name}
+                      onClick={() => fetchByRegion(r)}
+                      disabled={busy}
+                      className={`px-4 py-2 rounded-xl text-sm font-bold transition disabled:opacity-40 ${
+                        selRegion.name === r.name
+                          ? "bg-g1 text-white"
+                          : "bg-bg-main border border-brd text-txt2 hover:border-g3"
+                      }`}
+                    >
+                      {r.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {(errorMsg || !apiKey) && (
+                <div
+                  className={`mt-4 rounded-xl p-4 ${
+                    errorMsg
+                      ? "bg-[#FEF3F2] border border-[#F5C6C6]"
+                      : "bg-bg-main border border-brd"
+                  }`}
+                >
+                  {errorMsg ? (
+                    <p className="text-sm font-bold text-[#C0392B] mb-2.5">⚠️ {errorMsg}</p>
+                  ) : (
+                    <p className="text-sm text-txt2 mb-2.5">
+                      인증키가 아직 없어도 수업은 계속할 수 있어요.
+                    </p>
+                  )}
+                  <button
+                    onClick={runSim}
+                    disabled={busy}
+                    className="bg-bg-card border-2 border-brd text-txt2 font-bold text-sm px-4 py-2 rounded-xl hover:border-g3 disabled:opacity-50"
+                  >
+                    {phase === "sim" ? "체험 데이터 만드는 중…" : "🧪 체험 모드로 진행 (가상 날씨)"}
+                  </button>
+                </div>
+              )}
             </div>
           </>
         }
@@ -200,7 +383,7 @@ export default function WeatherStationPage() {
                   <p className="text-base font-extrabold">
                     {latest.region} {latest.temp}°C · {latest.sky}
                   </p>
-                  <p className="text-xs text-txt3">방금 기상청에서 받아온 값</p>
+                  <p className="text-xs text-txt3">가장 최근에 받아온 날씨</p>
                 </div>
               </div>
             )}
@@ -214,7 +397,7 @@ export default function WeatherStationPage() {
                 { key: "created_at", label: "created_at" },
               ]}
               rows={state.weather_cache}
-              emptyHint="아직 호출 전이에요. ③에서 '날씨 데이터 받아오기'를 눌러보세요."
+              emptyHint="아직 호출 전이에요. ③에서 '내 위치 날씨 가져오기'를 눌러보세요."
               format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
             />
             {active && (

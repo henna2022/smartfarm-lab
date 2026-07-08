@@ -7,7 +7,7 @@ import { LineChart, Line, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import { useRoom, useRoomState, completedCount, Station } from "@/lib/sim";
 import { LabShell, RoomBadge, fmtTime } from "../shared";
 
-const SKY_EMOJI: Record<string, string> = { 맑음: "☀️", 구름: "⛅", 비: "🌧️" };
+const SKY_EMOJI: Record<string, string> = { 맑음: "☀️", 구름: "⛅", 비: "🌧️", 눈: "❄️" };
 const LABEL_COLOR: Record<string, string> = {
   "건강한 잎": "#4ECAA0",
   "병해 의심": "#F08080",
