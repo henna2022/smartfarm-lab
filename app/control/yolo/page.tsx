@@ -41,8 +41,10 @@ type Thumb = { tone: number; sick: boolean; cls: number };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const genWeights = () => Array.from({ length: W_CELLS }, () => Math.random());
 
+const SAMPLE_COUNT = 100; // 학습용 샘플 잎 사진 장수 (10×10 그리드)
+
 function genThumbs(): Thumb[] {
-  return Array.from({ length: 12 }, () => {
+  return Array.from({ length: SAMPLE_COUNT }, () => {
     const cls = Math.random() < 0.5 ? 0 : Math.random() < 0.6 ? 1 : 2;
     return { tone: 0.55 + Math.random() * 0.4, sick: cls !== 0, cls };
   });
@@ -97,7 +99,7 @@ export default function YoloStationPage() {
     for (let i = 0; i < thumbs.length; i++) {
       if (!alive()) return;
       setLabeled(i + 1);
-      await sleep(110);
+      await sleep(100); // 100장 × 100ms ≈ 10초 (총 10~12초 유지)
     }
     await sleep(400);
 
@@ -180,48 +182,51 @@ export default function YoloStationPage() {
                 disabled={running}
                 className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl mb-4 disabled:opacity-50 hover:border-g3"
               >
-                📷 샘플 잎 사진 12장 불러오기
+                📷 샘플 잎 사진 100장 불러오기
               </button>
 
               {thumbs.length > 0 && (
-                <div className="grid grid-cols-6 gap-2">
-                  {thumbs.map((t, i) => {
-                    const show =
-                      i < labeled || phase === "train" || phase === "infer" || phase === "done";
-                    const feeding = phase === "train" && i === feedIdx;
-                    return (
-                      <div
-                        key={i}
-                        className={`relative rounded-lg overflow-hidden border h-16 flex items-center justify-center ${
-                          feeding ? "ring-2 ring-g1 border-g1" : "border-brd"
-                        }`}
-                        style={{
-                          background: `linear-gradient(135deg, hsl(${95 + t.tone * 35} 45% ${
-                            40 + t.tone * 18
-                          }%), hsl(110 35% 30%))`,
-                        }}
-                      >
-                        <span className="text-xl opacity-90">🌿</span>
-                        {t.sick && (
-                          <span className="absolute bottom-1 right-1 text-[10px]">🟤</span>
-                        )}
-                        {show && (
-                          <span
-                            className="absolute inset-2 border-2 rounded"
-                            style={{ borderColor: CLASSES[t.cls].color }}
-                          >
+                <>
+                  <div className="grid grid-cols-10 gap-1 max-h-[380px] overflow-y-auto thin-scroll pr-1">
+                    {thumbs.map((t, i) => {
+                      const show =
+                        i < labeled || phase === "train" || phase === "infer" || phase === "done";
+                      const feeding = phase === "train" && i === feedIdx;
+                      return (
+                        <div
+                          key={i}
+                          className={`relative rounded-md overflow-hidden border aspect-square flex items-center justify-center ${
+                            feeding ? "ring-2 ring-g1 border-g1" : "border-brd"
+                          }`}
+                          style={{
+                            background: `linear-gradient(135deg, hsl(${95 + t.tone * 35} 45% ${
+                              40 + t.tone * 18
+                            }%), hsl(110 35% 30%))`,
+                          }}
+                        >
+                          <span className="text-xs opacity-90">🌿</span>
+                          {t.sick && (
+                            <span className="absolute bottom-0 right-0.5 text-[8px]">🟤</span>
+                          )}
+                          {show && (
                             <span
-                              className="absolute -top-2.5 left-0 text-[8px] font-bold px-1 rounded-sm text-white whitespace-nowrap"
-                              style={{ background: CLASSES[t.cls].color }}
-                            >
-                              {CLASSES[t.cls].name}
-                            </span>
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                              className="absolute inset-1 border-2 rounded-sm"
+                              style={{ borderColor: CLASSES[t.cls].color }}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3">
+                    {CLASSES.map((c) => (
+                      <span key={c.name} className="flex items-center gap-1.5 text-[11px] font-bold text-txt2">
+                        <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: c.color }} />
+                        {c.name}
+                      </span>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
 
