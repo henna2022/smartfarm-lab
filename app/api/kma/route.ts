@@ -3,13 +3,24 @@ import { fetchUpstream, UpstreamError } from "@/lib/upstream";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 기상청 초단기실황 프록시 (STEP 1 실습용)
+//   ▸ 실제 기상청 호출은 서버에 미리 넣어둔 KMA_SERVICE_KEY(.env.local)로 수행한다.
+//   ▸ 학생이 붙여넣는 인증키는 화면에서 "잠금 해제" 연출에만 쓰이고, 이 라우트로
+//     전송되지도(요청 body에 serviceKey 없음), 실제 호출에 사용되지도 않는다.
 //   ▸ 브라우저에서 기상청 API를 직접 부르면 CORS로 막히므로 서버가 대신 호출.
-//   ▸ 학생이 발급받은 serviceKey는 요청 body로만 받아 그대로 전달한다.
-//     서버 어디에도 저장·로깅하지 않는다. (환경변수·하드코딩 키 없음)
+//   ▸ 서버 키가 없거나 상류(기상청) 호출이 실패하면 명확한 에러 코드를 돌려주고,
+//     클라이언트가 친절한 한국어 안내 + 🧪 체험 모드(가상 날씨)로 폴백한다.
 //   ▸ 격자 변환·시각 계산은 메인 앱 doctor_green/app/api/kma/route.ts에서 이식.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const KMA_BASE = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0";
+
+// 실제 호출에 쓰는 서버 키(운영자가 .env.local에 넣어둔 일반 인증키 Decoding).
+// 학생 키가 아니다. 값은 로그·응답 어디에도 노출하지 않는다.
+const KMA_SERVICE_KEY = process.env.KMA_SERVICE_KEY;
+
+// 서버 키 문제·상류 오류는 모두 학생에게 "체험 모드로 진행" 안내로 수렴시킨다.
+const UPSTREAM_FRIENDLY =
+  "지금 기상청에서 실제 날씨를 받아오지 못했어요. 잠시 후 다시 시도하거나 🧪 체험 모드로 진행해 주세요.";
 
 // 위경도 → 기상청 격자(nx, ny) 변환 (dfs_xy_conv)
 function latLonToKmaGrid(lat: number, lon: number) {
@@ -62,16 +73,6 @@ const PTY_TEXT: Record<string, string> = {
   "5": "빗방울", "6": "빗방울눈날림", "7": "눈날림",
 };
 
-// 공공데이터포털 공통 에러코드 → 학생용 한국어 안내
-const PORTAL_ERROR_FRIENDLY: Record<string, string> = {
-  "20": "이 인증키로는 아직 서비스를 쓸 수 없어요. 공공데이터포털에서 '기상청_단기예보 조회서비스' 활용신청이 승인됐는지 확인해 주세요.",
-  "21": "일시적으로 사용이 중지된 인증키예요. 공공데이터포털 마이페이지를 확인해 주세요.",
-  "22": "오늘 호출 가능한 횟수를 모두 사용했어요. 내일 다시 시도하거나 체험 모드로 진행해 주세요.",
-  "30": "공공데이터포털에 등록되지 않은 인증키예요. 일반 인증키(Decoding)를 다시 복사해 붙여넣어 주세요. 방금 활용신청을 했다면 키 등록까지 몇 분~1시간 걸릴 수 있어요.",
-  "31": "인증키의 사용 기한이 지났어요. 공공데이터포털에서 연장 신청해 주세요.",
-  "32": "등록되지 않은 IP에서의 호출이라 거절됐어요.",
-};
-
 interface NcstItem { category: string; obsrValue: string; }
 interface FcstItem { category: string; fcstTime: string; fcstValue: string; }
 interface KmaEnvelope {
@@ -81,12 +82,12 @@ interface KmaEnvelope {
   };
 }
 
-// 키 오류 시 기상청은 JSON 대신 XML(OpenAPI_ServiceResponse)을 돌려준다.
-function detectPortalError(text: string): { code: string; msg: string } | null {
+// 키/서비스 오류 시 기상청은 JSON 대신 XML(OpenAPI_ServiceResponse)을 돌려준다.
+// 서버 키 상태를 운영자가 파악할 수 있도록 코드만 뽑아 로깅한다(키 값은 절대 로깅 안 함).
+function detectPortalError(text: string): { code: string } | null {
   if (!text.includes("OpenAPI_ServiceResponse")) return null;
   const code = /<returnReasonCode>\s*(\d+)\s*<\/returnReasonCode>/.exec(text)?.[1] ?? "99";
-  const msg = /<returnAuthMsg>\s*([^<]+?)\s*<\/returnAuthMsg>/.exec(text)?.[1] ?? "UNKNOWN_ERROR";
-  return { code, msg };
+  return { code };
 }
 
 // 하늘 상태: 초단기예보의 SKY(1 맑음 / 3 구름많음 / 4 흐림). 실패해도 null만 반환.
@@ -113,6 +114,18 @@ async function fetchSky(encodedKey: string, nx: number, ny: number): Promise<str
 }
 
 export async function POST(req: NextRequest) {
+  // 서버에 기상청 키가 없으면 실제 호출이 불가능 → 학생을 체험 모드로 유도
+  if (!KMA_SERVICE_KEY) {
+    console.error("KMA proxy: KMA_SERVICE_KEY 환경변수가 없습니다 (.env.local 확인)");
+    return NextResponse.json(
+      {
+        error: "NO_SERVER_KEY",
+        friendly: "지금 서버에 기상청 인증키가 준비되어 있지 않아요. 🧪 체험 모드로 진행해 주세요.",
+      },
+      { status: 503 }
+    );
+  }
+
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -120,22 +133,7 @@ export async function POST(req: NextRequest) {
     body = {};
   }
 
-  let serviceKey = typeof body.serviceKey === "string" ? body.serviceKey.trim() : "";
-  if (!serviceKey) {
-    return NextResponse.json(
-      { error: "NO_KEY", friendly: "인증키를 먼저 입력해 주세요." },
-      { status: 400 }
-    );
-  }
-  // 인코딩(Encoding) 키를 붙여넣은 경우 자동으로 디코딩해서 사용
-  if (/%[0-9A-Fa-f]{2}/.test(serviceKey)) {
-    try {
-      serviceKey = decodeURIComponent(serviceKey);
-    } catch {
-      /* 그대로 사용 */
-    }
-  }
-
+  // 위치(lat, lon) 또는 격자(nx, ny)만 받는다. 학생 키(serviceKey)는 받지 않는다.
   const lat = Number(body.lat);
   const lon = Number(body.lon);
   let nx = Number(body.nx);
@@ -150,7 +148,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const encodedKey = encodeURIComponent(serviceKey);
+  const encodedKey = encodeURIComponent(KMA_SERVICE_KEY);
   const t = getNcstBase();
 
   try {
@@ -161,16 +159,12 @@ export async function POST(req: NextRequest) {
     const res = await fetchUpstream(url, { timeoutMs: 8000, cache: "no-store" });
     const text = await res.text();
 
+    // 서버 키 문제(만료·미승인·미등록 IP 등)면 게이트웨이가 XML을 돌려준다.
     const portalErr = detectPortalError(text);
     if (portalErr) {
+      console.error("KMA proxy: upstream portal error code", portalErr.code);
       return NextResponse.json(
-        {
-          error: portalErr.msg,
-          code: portalErr.code,
-          friendly:
-            PORTAL_ERROR_FRIENDLY[portalErr.code] ??
-            `기상청이 호출을 거절했어요 (${portalErr.msg}).`,
-        },
+        { error: "UPSTREAM_REJECTED", code: portalErr.code, friendly: UPSTREAM_FRIENDLY },
         { status: 502 }
       );
     }
@@ -180,7 +174,7 @@ export async function POST(req: NextRequest) {
       raw = JSON.parse(text) as KmaEnvelope;
     } catch {
       return NextResponse.json(
-        { error: "BAD_RESPONSE", friendly: "기상청 응답을 해석하지 못했어요. 잠시 후 다시 시도해 주세요." },
+        { error: "BAD_RESPONSE", friendly: UPSTREAM_FRIENDLY },
         { status: 502 }
       );
     }
@@ -188,14 +182,9 @@ export async function POST(req: NextRequest) {
     const header = raw.response?.header;
     if (header?.resultCode !== "00") {
       const code = header?.resultCode ?? "99";
+      console.error("KMA proxy: upstream resultCode", code);
       return NextResponse.json(
-        {
-          error: header?.resultMsg ?? "UNKNOWN_ERROR",
-          code,
-          friendly:
-            PORTAL_ERROR_FRIENDLY[code] ??
-            `기상청이 오류를 돌려줬어요 (${header?.resultMsg ?? code}).`,
-        },
+        { error: "UPSTREAM_ERROR", code, friendly: UPSTREAM_FRIENDLY },
         { status: 502 }
       );
     }
@@ -214,7 +203,11 @@ export async function POST(req: NextRequest) {
 
     if (Number.isNaN(temp)) {
       return NextResponse.json(
-        { error: "NO_DATA", friendly: "이 위치의 실황 자료가 아직 없어요. 잠시 후 다시 시도해 주세요." },
+        {
+          error: "NO_DATA",
+          friendly:
+            "이 위치의 실황 자료가 아직 없어요. 잠시 후 다시 시도하거나 🧪 체험 모드로 진행해 주세요.",
+        },
         { status: 502 }
       );
     }
@@ -240,36 +233,11 @@ export async function POST(req: NextRequest) {
       sky,
     });
   } catch (e) {
-    // 주의: serviceKey가 들어간 URL·응답은 절대 로깅하지 않는다
+    // 주의: 서버 키가 들어간 URL·응답은 절대 로깅하지 않는다
     const status = e instanceof UpstreamError ? e.status : 502;
     console.error("KMA proxy error: upstream status", status);
-
-    // 공공데이터포털 게이트웨이는 잘못된/미등록 키에 401(Unauthorized)을 돌려준다
-    if (status === 401 || status === 403) {
-      return NextResponse.json(
-        {
-          error: "SERVICE_KEY_IS_NOT_REGISTERED_ERROR",
-          code: "30",
-          friendly: PORTAL_ERROR_FRIENDLY["30"],
-        },
-        { status: 502 }
-      );
-    }
-    if (status === 429) {
-      return NextResponse.json(
-        {
-          error: "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR",
-          code: "22",
-          friendly: PORTAL_ERROR_FRIENDLY["22"],
-        },
-        { status: 502 }
-      );
-    }
     return NextResponse.json(
-      {
-        error: "FETCH_FAILED",
-        friendly: "기상청 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.",
-      },
+      { error: "FETCH_FAILED", friendly: UPSTREAM_FRIENDLY },
       { status: 502 }
     );
   }

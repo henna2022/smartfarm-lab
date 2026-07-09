@@ -1,8 +1,10 @@
 "use client";
 
 // ━━━ STEP 1 — 공공데이터 날씨 연결 (진짜 기상청 API 호출, PC 레이아웃) ━━━
-// 학생이 data.go.kr에서 발급받은 인증키로 기상청 초단기실황을 실제 호출한다.
-// (호출은 CORS 때문에 서버 프록시 /api/kma를 거친다. 가상 DB 연출은 기존 유지)
+// 학생은 data.go.kr에서 인증키 발급 과정을 배우고 키를 붙여넣는다. 그 키는 화면의
+// "잠금 해제" 연출에만 쓰이고(로컬 형식 검사만, 실제 KMA 검증 없음), 네트워크로
+// 전송하지 않는다. 실제 기상청 호출은 서버 프록시 /api/kma가 서버 키로 수행한다.
+// (호출은 CORS 때문에 서버 프록시를 거친다. 가상 DB 연출은 기존 유지)
 import { useEffect, useState } from "react";
 import {
   useRoom,
@@ -45,9 +47,11 @@ export default function WeatherStationPage() {
   const state = useRoomState(room);
   const active = state.stations.weather.active;
 
-  const [apiKey, setApiKey] = useState(""); // 저장된 인증키 (방별 localStorage)
+  const [apiKey, setApiKey] = useState(""); // 저장된 인증키 (방별 localStorage, 네트워크 전송 안 함)
   const [keyDraft, setKeyDraft] = useState("");
   const [editingKey, setEditingKey] = useState(false);
+  const [keyChecking, setKeyChecking] = useState(false); // "인증키 확인 중…" 잠금 해제 연출
+  const [keyError, setKeyError] = useState<string | null>(null); // 로컬 형식 검사 실패 안내
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showRegions, setShowRegions] = useState(false);
@@ -59,20 +63,38 @@ export default function WeatherStationPage() {
     setApiKey(localStorage.getItem(keyStorage(room)) ?? "");
     setKeyDraft("");
     setEditingKey(false);
+    setKeyChecking(false);
+    setKeyError(null);
     setErrorMsg(null);
   }, [room]);
 
   const busy = phase === "locating" || phase === "fetching" || phase === "sim";
   const keyMasked = apiKey ? `${apiKey.slice(0, 6)}…${apiKey.slice(-4)}` : null;
 
+  // 🔑 인증키 저장 = 잠금 해제 연출.
+  //   ▸ 로컬 형식 검사만 한다(공백 제거 후 길이 ≥ 16). 실제 기상청 검증은 하지 않으며,
+  //     그럴듯한 키는 무엇이든 통과된다(학생 키가 아직 미활성이어도 수업이 막히지 않게).
+  //   ▸ 키는 방별 localStorage에만 저장하고 네트워크로 전송하지 않는다.
   const saveKey = () => {
     const k = keyDraft.trim();
     if (!k) return;
-    localStorage.setItem(keyStorage(room), k);
-    setApiKey(k);
-    setKeyDraft("");
-    setEditingKey(false);
-    setErrorMsg(null);
+    if (k.replace(/\s+/g, "").length < 16) {
+      setKeyError(
+        "인증키가 너무 짧아요. data.go.kr에서 복사한 일반 인증키(Decoding)를 그대로 붙여넣어 주세요."
+      );
+      return;
+    }
+    setKeyError(null);
+    setKeyChecking(true);
+    // 약 1초 "인증키 확인 중…" 연출 후 카드 ③이 살아난다.
+    setTimeout(() => {
+      localStorage.setItem(keyStorage(room), k);
+      setApiKey(k);
+      setKeyDraft("");
+      setEditingKey(false);
+      setKeyChecking(false);
+      setErrorMsg(null);
+    }, 1000);
   };
 
   // 실제 기상청 호출 (서버 프록시 /api/kma 경유 — CORS 우회)
@@ -83,10 +105,11 @@ export default function WeatherStationPage() {
     setPhase("fetching");
     setErrorMsg(null);
     try {
+      // 학생 키는 보내지 않는다 — 실제 호출은 서버 프록시가 서버 키로 수행한다.
       const res = await fetch("/api/kma", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ serviceKey: apiKey, ...params }),
+        body: JSON.stringify({ ...params }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || data.error) {
@@ -239,6 +262,7 @@ export default function WeatherStationPage() {
                     onClick={() => {
                       setEditingKey(true);
                       setKeyDraft("");
+                      setKeyError(null);
                     }}
                     className="text-xs font-bold text-txt3 border border-brd rounded-lg px-3 py-1.5 hover:border-g3 shrink-0"
                   >
@@ -246,24 +270,30 @@ export default function WeatherStationPage() {
                   </button>
                 </div>
               ) : (
-                <div className="flex gap-2">
-                  <input
-                    value={keyDraft}
-                    onChange={(e) => setKeyDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") saveKey();
-                    }}
-                    placeholder="일반 인증키(Decoding)를 여기에 붙여넣기"
-                    className="flex-1 min-w-0 bg-bg-main border border-brd rounded-xl px-3.5 py-2.5 text-[13px] font-mono focus:outline-none focus:border-g3"
-                  />
-                  <button
-                    onClick={saveKey}
-                    disabled={!keyDraft.trim()}
-                    className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 shrink-0"
-                  >
-                    🔑 인증키 저장
-                  </button>
-                </div>
+                <>
+                  <div className="flex gap-2">
+                    <input
+                      value={keyDraft}
+                      onChange={(e) => setKeyDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") saveKey();
+                      }}
+                      disabled={keyChecking}
+                      placeholder="일반 인증키(Decoding)를 여기에 붙여넣기"
+                      className="flex-1 min-w-0 bg-bg-main border border-brd rounded-xl px-3.5 py-2.5 text-[13px] font-mono focus:outline-none focus:border-g3 disabled:opacity-60"
+                    />
+                    <button
+                      onClick={saveKey}
+                      disabled={!keyDraft.trim() || keyChecking}
+                      className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 shrink-0"
+                    >
+                      {keyChecking ? "인증키 확인 중…" : "🔑 인증키 저장"}
+                    </button>
+                  </div>
+                  {keyError && (
+                    <p className="text-xs font-bold text-[#C0392B] mt-2">⚠️ {keyError}</p>
+                  )}
+                </>
               )}
             </div>
 
@@ -296,80 +326,108 @@ export default function WeatherStationPage() {
               />
             </div>
 
-            {/* ③ 실제 호출 */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
-              <StepTitle n={3}>진짜 날씨 받아오기</StepTitle>
-              <p className="text-sm text-txt2 mb-3">
-                기상청{" "}
-                <Term
-                  word="초단기실황"
-                  desc="기상청이 매시간 발표하는 '지금 실제로 관측된 날씨'예요. 기온(T1H)·습도(REH)·강수형태(PTY) 등이 들어 있어요."
-                />
-                에서 지금 이 순간의 날씨를 받아와요.
-              </p>
-              <button
-                onClick={fetchMyLocation}
-                disabled={!apiKey || busy}
-                className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
-              >
-                {phase === "locating"
-                  ? "내 위치 확인 중…"
-                  : phase === "fetching"
-                  ? "기상청에서 받아오는 중…"
-                  : "📍 내 위치 날씨 가져오기"}
-              </button>
-              {!apiKey && (
-                <p className="text-xs text-txt3 mt-2">먼저 ①에서 인증키를 저장해 주세요.</p>
-              )}
-
-              <button
-                onClick={() => setShowRegions((v) => !v)}
-                className="block mt-3 text-xs font-bold text-txt3 underline underline-offset-2 hover:text-g1"
-              >
-                위치 권한이 어려우면 지역을 골라 호출하기
-              </button>
-              {showRegions && (
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {REGIONS.map((r) => (
-                    <button
-                      key={r.name}
-                      onClick={() => fetchByRegion(r)}
-                      disabled={busy}
-                      className={`px-4 py-2 rounded-xl text-sm font-bold transition disabled:opacity-40 ${
-                        selRegion.name === r.name
-                          ? "bg-g1 text-white"
-                          : "bg-bg-main border border-brd text-txt2 hover:border-g3"
-                      }`}
-                    >
-                      {r.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {(errorMsg || !apiKey) && (
-                <div
-                  className={`mt-4 rounded-xl p-4 ${
-                    errorMsg
-                      ? "bg-[#FEF3F2] border border-[#F5C6C6]"
-                      : "bg-bg-main border border-brd"
+            {/* ③ 실제 호출 — 인증키를 저장해야 잠금이 풀린다 */}
+            <div
+              className={`rounded-2xl p-5 transition-colors ${
+                apiKey
+                  ? "bg-bg-card border border-brd"
+                  : "bg-bg-main border border-dashed border-brd"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <StepTitle n={3}>진짜 날씨 받아오기</StepTitle>
+                <span
+                  className={`shrink-0 text-[11px] font-bold rounded-full px-2.5 py-1 ${
+                    apiKey
+                      ? "text-g1 bg-g5 border border-g4"
+                      : "text-txt3 bg-bg-card border border-brd"
                   }`}
                 >
-                  {errorMsg ? (
-                    <p className="text-sm font-bold text-[#C0392B] mb-2.5">⚠️ {errorMsg}</p>
-                  ) : (
-                    <p className="text-sm text-txt2 mb-2.5">
-                      인증키가 아직 없어도 수업은 계속할 수 있어요.
-                    </p>
-                  )}
+                  {apiKey ? "🔓 켜짐" : "🔒 잠김"}
+                </span>
+              </div>
+
+              {!apiKey ? (
+                /* 잠금 상태 — 인증키가 없으면 날씨 기능이 명확히 "작동 안 함"으로 보인다 */
+                <div className="text-center py-2">
+                  <div className="text-4xl mb-2 opacity-50">🔒</div>
+                  <p className="text-sm font-bold text-txt2">
+                    아직 인증키가 없어서 날씨 기능이 작동하지 않아요
+                  </p>
+                  <p className="text-xs text-txt3 mt-1">
+                    위 ①에서 인증키를 저장하면 이 버튼이 살아나요.
+                  </p>
                   <button
-                    onClick={runSim}
-                    disabled={busy}
-                    className="bg-bg-card border-2 border-brd text-txt2 font-bold text-sm px-4 py-2 rounded-xl hover:border-g3 disabled:opacity-50"
+                    disabled
+                    className="mt-3 bg-bg-card border border-brd text-txt3 font-extrabold text-sm px-5 py-2.5 rounded-xl opacity-60 cursor-not-allowed"
                   >
-                    {phase === "sim" ? "체험 데이터 만드는 중…" : "🧪 체험 모드로 진행 (가상 날씨)"}
+                    🔒 내 위치 날씨 가져오기
                   </button>
                 </div>
+              ) : (
+                /* 잠금 해제 — 인증키를 저장하면 실제 호출 버튼이 살아난다 */
+                <>
+                  <p className="text-sm text-txt2 mb-3">
+                    기상청{" "}
+                    <Term
+                      word="초단기실황"
+                      desc="기상청이 매시간 발표하는 '지금 실제로 관측된 날씨'예요. 기온(T1H)·습도(REH)·강수형태(PTY) 등이 들어 있어요."
+                    />
+                    에서 지금 이 순간의 날씨를 받아와요.
+                  </p>
+                  <button
+                    onClick={fetchMyLocation}
+                    disabled={busy}
+                    className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
+                  >
+                    {phase === "locating"
+                      ? "내 위치 확인 중…"
+                      : phase === "fetching"
+                      ? "기상청에서 받아오는 중…"
+                      : "📍 내 위치 날씨 가져오기"}
+                  </button>
+
+                  <button
+                    onClick={() => setShowRegions((v) => !v)}
+                    className="block mt-3 text-xs font-bold text-txt3 underline underline-offset-2 hover:text-g1"
+                  >
+                    위치 권한이 어려우면 지역을 골라 호출하기
+                  </button>
+                  {showRegions && (
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {REGIONS.map((r) => (
+                        <button
+                          key={r.name}
+                          onClick={() => fetchByRegion(r)}
+                          disabled={busy}
+                          className={`px-4 py-2 rounded-xl text-sm font-bold transition disabled:opacity-40 ${
+                            selRegion.name === r.name
+                              ? "bg-g1 text-white"
+                              : "bg-bg-main border border-brd text-txt2 hover:border-g3"
+                          }`}
+                        >
+                          {r.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* 네트워크/서버 오류 시에만 체험 모드 안내 (학생 키 검증 에러는 발생하지 않음) */}
+                  {errorMsg && (
+                    <div className="mt-4 rounded-xl p-4 bg-[#FEF3F2] border border-[#F5C6C6]">
+                      <p className="text-sm font-bold text-[#C0392B] mb-2.5">⚠️ {errorMsg}</p>
+                      <button
+                        onClick={runSim}
+                        disabled={busy}
+                        className="bg-bg-card border-2 border-brd text-txt2 font-bold text-sm px-4 py-2 rounded-xl hover:border-g3 disabled:opacity-50"
+                      >
+                        {phase === "sim"
+                          ? "체험 데이터 만드는 중…"
+                          : "🧪 체험 모드로 진행 (가상 날씨)"}
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </>
