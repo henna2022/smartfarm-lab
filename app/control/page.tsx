@@ -10,7 +10,14 @@ import {
   resetRoom,
   completedCount,
 } from "@/lib/sim";
-import { LabShell, SupabasePanel, RoomBadge, fmtTime } from "./shared";
+import {
+  LabShell,
+  SupabasePanel,
+  RoomBadge,
+  ProgressBadge,
+  TeacherCheckButton,
+  fmtTime,
+} from "./shared";
 
 const STATIONS: {
   key: Station;
@@ -64,6 +71,7 @@ export default function ControlHubPage() {
       right={
         <>
           <RoomBadge room={room} />
+          <TeacherCheckButton room={room} stations={state.stations} />
           <Link
             href="/control/app"
             className="text-sm font-bold text-white bg-g1 px-3.5 py-1.5 rounded-full"
@@ -72,6 +80,7 @@ export default function ControlHubPage() {
           </Link>
         </>
       }
+      progress={<ProgressBadge room={room} stations={state.stations} />}
     >
       {/* 상단: 방 선택 + 진행도 */}
       <section className="bg-bg-card border border-brd rounded-3xl p-6 lg:p-7 mb-7">

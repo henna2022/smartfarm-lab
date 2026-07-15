@@ -12,8 +12,9 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { SimRow } from "@/lib/sim";
+import { SimRow, Station, StationState } from "@/lib/sim";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
@@ -23,11 +24,14 @@ export function LabShell({
   backHref,
   backLabel = "뒤로",
   right,
+  progress,
   children,
 }: {
   backHref?: string;
   backLabel?: string;
   right?: React.ReactNode;
+  /** 방 번호 + 4개 스테이션 진행 배지 (교사가 뒤에서도 보이게, 헤더 바로 아래 고정) */
+  progress?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -58,6 +62,11 @@ export function LabShell({
           />
         </div>
       </header>
+      {progress && (
+        <div className="sticky top-16 z-10 border-b border-brd bg-g5/95 backdrop-blur-md">
+          <div className="max-w-[1200px] mx-auto px-6 lg:px-8 py-2.5">{progress}</div>
+        </div>
+      )}
       <main className="max-w-[1200px] mx-auto px-6 lg:px-8 py-8">{children}</main>
     </div>
   );
@@ -97,6 +106,125 @@ export function RoomBadge({ room }: { room: string }) {
     <span className="text-sm font-extrabold text-white bg-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap">
       {room}번 방
     </span>
+  );
+}
+
+// ━━━ 교사 모니터링(ADR-001 옵션 A: 무서버 "진행 코드") ━━━
+// 4개 스테이션 표시 순서 + 짧은 라벨(교사가 뒤에서도 한눈에 읽도록)
+const PROGRESS_STATIONS: { key: Station; label: string; code: string }[] = [
+  { key: "weather", label: "날씨", code: "W" },
+  { key: "yolo", label: "AI", code: "Y" },
+  { key: "sensor", label: "센서", code: "S" },
+  { key: "camera", label: "카메라", code: "C" },
+];
+
+/** `R07-W1Y1S0C0` 형태의 짧은 진행 코드 (교사가 순회하며 받아 적거나 화면으로 확인) */
+export function progressCode(room: string, stations: Record<Station, StationState>): string {
+  const flags = PROGRESS_STATIONS.map(
+    (s) => `${s.code}${stations[s.key].active ? "1" : "0"}`
+  ).join("");
+  return `R${room.padStart(2, "0")}-${flags}`;
+}
+
+// ━━━ 방 번호 + 4개 스테이션 완료 상태를 한 줄로 (뒤에서도 읽히게 큼직하고 대비가 강함) ━━━
+export function ProgressBadge({
+  room,
+  stations,
+}: {
+  room: string;
+  stations: Record<Station, StationState>;
+}) {
+  if (!room) return null; // 방이 아직 선택되지 않았으면 표시하지 않음
+  return (
+    <div className="flex items-center gap-3 flex-wrap text-lg sm:text-xl leading-none">
+      <span className="font-extrabold text-g1 whitespace-nowrap">
+        방 {room.padStart(2, "0")}
+      </span>
+      <span className="text-txt3">·</span>
+      <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+        {PROGRESS_STATIONS.map(({ key, label }) => {
+          const on = stations[key].active;
+          return (
+            <span
+              key={key}
+              className={`font-extrabold whitespace-nowrap ${on ? "text-g1" : "text-txt3/50"}`}
+            >
+              {label}
+              {on ? "✓" : "–"}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ━━━ "선생님 확인" 전체화면 오버레이 — 교사가 "다 같이 화면 들어보세요" 한 번으로 순회 없이 전체 현황 파악 ━━━
+export function TeacherCheckButton({
+  room,
+  stations,
+}: {
+  room: string;
+  stations: Record<Station, StationState>;
+}) {
+  const [open, setOpen] = useState(false);
+  // 헤더가 backdrop-blur(= backdrop-filter)를 쓰기 때문에 fixed 오버레이를 헤더 안에 그대로
+  // 두면 CSS containing block 규칙상 헤더 박스 안에 갇혀 버린다. document.body로 포탈해서
+  // 진짜 전체화면으로 뜨게 한다. (SSR에는 document가 없어 마운트된 뒤에만 포탈한다.)
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!room) return null;
+
+  const overlay = (
+    <div
+      className="fixed inset-0 z-50 bg-white overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+    >
+      <button
+        onClick={() => setOpen(false)}
+        className="fixed top-6 right-6 z-10 text-base font-extrabold text-txt2 bg-white border border-brd rounded-full px-5 py-2.5 hover:border-g3"
+      >
+        ✕ 닫기
+      </button>
+      <div className="min-h-full flex flex-col items-center justify-center gap-8 p-8 py-20">
+        <p className="text-2xl font-extrabold text-txt3">선생님 확인 화면</p>
+        <p className="text-[clamp(64px,16vw,160px)] leading-none font-extrabold text-g1">
+          {room.padStart(2, "0")}번
+        </p>
+        <div className="flex items-center gap-5 flex-wrap justify-center">
+          {PROGRESS_STATIONS.map(({ key, label }) => {
+            const on = stations[key].active;
+            return (
+              <div
+                key={key}
+                className={`flex flex-col items-center gap-1 rounded-3xl px-6 py-5 border-2 min-w-[110px] ${
+                  on ? "bg-g5 border-g3 text-g1" : "bg-[#F2F2EE] border-brd text-txt3"
+                }`}
+              >
+                <span className="text-5xl font-extrabold">{on ? "✓" : "–"}</span>
+                <span className="text-lg font-bold">{label}</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="font-mono text-2xl sm:text-3xl font-extrabold text-txt2 bg-bg-main border border-brd rounded-2xl px-6 py-3">
+          {progressCode(room, stations)}
+        </p>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="text-sm font-bold text-g1 bg-white border-2 border-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap"
+      >
+        📋 선생님 확인
+      </button>
+      {open && mounted && createPortal(overlay, document.body)}
+    </>
   );
 }
 

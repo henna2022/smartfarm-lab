@@ -13,6 +13,7 @@ import {
   LabShell,
   LabColumns,
   RoomBadge,
+  ProgressBadge,
   StationTitle,
   ConceptCard,
   StepTitle,
@@ -61,7 +62,11 @@ export default function CameraStationPage() {
   const urlMasked = camUrl ? camUrl.replace("https://", "") : null;
 
   return (
-    <LabShell backHref="/control" right={<RoomBadge room={room} />}>
+    <LabShell
+      backHref="/control"
+      right={<RoomBadge room={room} />}
+      progress={<ProgressBadge room={room} stations={state.stations} />}
+    >
       <StationTitle
         step={4}
         emoji="📷"

@@ -16,6 +16,7 @@ import {
   LabShell,
   LabColumns,
   RoomBadge,
+  ProgressBadge,
   StationTitle,
   ConceptCard,
   StepTitle,
@@ -135,7 +136,11 @@ export default function YoloStationPage() {
   };
 
   return (
-    <LabShell backHref="/control" right={<RoomBadge room={room} />}>
+    <LabShell
+      backHref="/control"
+      right={<RoomBadge room={room} />}
+      progress={<ProgressBadge room={room} stations={state.stations} />}
+    >
       <StationTitle
         step={2}
         emoji="🔍"

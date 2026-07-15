@@ -16,6 +16,7 @@ import {
   LabShell,
   LabColumns,
   RoomBadge,
+  ProgressBadge,
   StationTitle,
   ConceptCard,
   StepTitle,
@@ -75,7 +76,11 @@ export default function SensorStationPage() {
   const last = rows[rows.length - 1];
 
   return (
-    <LabShell backHref="/control" right={<RoomBadge room={room} />}>
+    <LabShell
+      backHref="/control"
+      right={<RoomBadge room={room} />}
+      progress={<ProgressBadge room={room} stations={state.stations} />}
+    >
       <StationTitle
         step={3}
         emoji="🌡"
