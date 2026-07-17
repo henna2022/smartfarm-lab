@@ -11,6 +11,7 @@ import {
   insertSensor,
   activateStation,
   deactivateStation,
+  setReflection,
 } from "@/lib/sim";
 import {
   LabShell,
@@ -39,6 +40,23 @@ export default function SensorStationPage() {
   const [auto, setAuto] = useState(false);
   const [ping, setPing] = useState(0);
 
+  // ━━━ 🔎 이상치 탐정 게임 (로컬 상태, 영구저장 X) ━━━
+  const DET_TOTAL = 16; // 이번 라운드에 보낼 측정 횟수
+  type DetPhase = "idle" | "running" | "choosing";
+  const [detPhase, setDetPhase] = useState<DetPhase>("idle");
+  const [detSamples, setDetSamples] = useState<{ seq: number; time: string }[]>([]);
+  const [spikeSeq, setSpikeSeq] = useState<number | null>(null); // 정답 순번(1-based)
+  const [guess, setGuess] = useState<number | null>(null); // 학생이 고른 순번
+  const detTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearDetTimers = () => {
+    detTimers.current.forEach(clearTimeout);
+    detTimers.current = [];
+  };
+
+  // 언마운트 시 타이머 정리(누수 방지)
+  useEffect(() => () => clearDetTimers(), []);
+
   const send = useCallback(
     (breath = false) => {
       const t = +(temp + (Math.random() * 1.2 - 0.6)).toFixed(1);
@@ -58,7 +76,10 @@ export default function SensorStationPage() {
   const powerOn = (on: boolean) => {
     setPower(on);
     if (on) activateStation(room, "sensor", { device_id: deviceId });
-    else setAuto(false);
+    else {
+      setAuto(false);
+      resetDetective();
+    }
   };
 
   useEffect(() => {
@@ -66,6 +87,50 @@ export default function SensorStationPage() {
     const id = setInterval(() => sendRef.current(false), 1500);
     return () => clearInterval(id);
   }, [auto, power]);
+
+  // 탐정 시작: 자동측정을 멈추고, DET_TOTAL회 측정값을 ~600ms 간격으로 순차 전송.
+  // 처음/끝을 제외한 임의의 1회에서 습도에 +22~26을 더해 스파이크를 만든다.
+  const startDetective = () => {
+    clearDetTimers();
+    setAuto(false); // 자동측정과 동시 진행 방지
+    setGuess(null);
+    setDetSamples([]);
+    setDetPhase("running");
+    // 스파이크 순번: 2 ~ DET_TOTAL-1 (처음/끝 제외)
+    const spike = 2 + Math.floor(Math.random() * (DET_TOTAL - 2));
+    setSpikeSeq(spike);
+    for (let i = 1; i <= DET_TOTAL; i++) {
+      const seq = i;
+      const timer = setTimeout(() => {
+        const t = +(temp + (Math.random() * 1.2 - 0.6)).toFixed(1);
+        let h = hum + (Math.random() * 3 - 1.5);
+        if (seq === spike) h += 22 + Math.random() * 4; // +22~26 스파이크
+        h = +Math.max(0, Math.min(100, h)).toFixed(1);
+        const row = insertSensor(room, { device_id: deviceId, temp: t, hum: h });
+        setPing((p) => p + 1);
+        setDetSamples((prev) => [...prev, { seq, time: fmtTime(row.created_at) }]);
+        if (seq === DET_TOTAL) setDetPhase("choosing");
+      }, seq * 600);
+      detTimers.current.push(timer);
+    }
+  };
+
+  const pickGuess = (seq: number) => {
+    if (detPhase !== "choosing" || guess !== null) return;
+    setGuess(seq);
+  };
+
+  const resetDetective = () => {
+    clearDetTimers();
+    setDetPhase("idle");
+    setDetSamples([]);
+    setGuess(null);
+    setSpikeSeq(null);
+  };
+
+  const detBusy = detPhase === "running";
+  const detCorrect =
+    guess !== null && spikeSeq !== null && Math.abs(guess - spikeSeq) <= 1;
 
   const rows = state.sensor_readings;
   const chart = rows.slice(-30).map((r) => ({
@@ -185,13 +250,15 @@ export default function SensorStationPage() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => send(false)}
-                      className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                      disabled={detBusy}
+                      className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       📤 측정값 1회 전송
                     </button>
                     <button
                       onClick={() => setAuto((a) => !a)}
-                      className={`font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition ${
+                      disabled={detBusy}
+                      className={`font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed ${
                         auto ? "bg-red text-white" : "bg-g3 text-g1"
                       }`}
                     >
@@ -199,11 +266,120 @@ export default function SensorStationPage() {
                     </button>
                     <button
                       onClick={() => send(true)}
-                      className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3"
+                      disabled={detBusy}
+                      className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       🫧 입김 불기 (습도 ↑)
                     </button>
                   </div>
+                  {detBusy && (
+                    <p className="mt-2 text-[11px] text-txt3">
+                      탐정 게임이 진행 중이에요. 끝나면 다시 사용할 수 있어요.
+                    </p>
+                  )}
+                </div>
+
+                {/* ④ 🔎 이상치 탐정 게임 */}
+                <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-lg">🔎</span>
+                    <h2 className="text-base font-extrabold">이상치 탐정</h2>
+                  </div>
+                  <p className="text-sm text-txt2 leading-relaxed mb-3">
+                    앱이 자동으로 측정값을 여러 번 보내는데,{" "}
+                    <b>딱 한 번 습도가 갑자기 튀어요(이상치).</b> 오른쪽 그래프를 잘 보고,
+                    몇 번째 측정에서 튀었는지 찾아보세요!
+                  </p>
+
+                  {detPhase === "idle" && (
+                    <button
+                      onClick={startDetective}
+                      className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                    >
+                      🔎 탐정 시작
+                    </button>
+                  )}
+
+                  {detPhase === "running" && (
+                    <div className="rounded-xl border-2 border-g3 bg-g5 p-4">
+                      <p className="text-sm font-bold text-g1">
+                        측정값을 보내는 중… ({detSamples.length}/{DET_TOTAL})
+                      </p>
+                      <p className="text-xs text-txt2 mt-1">
+                        오른쪽 &lsquo;실시간 측정 추이&rsquo; 그래프를 지켜보세요 👀
+                      </p>
+                    </div>
+                  )}
+
+                  {detPhase === "choosing" && guess === null && (
+                    <>
+                      <p className="text-sm font-bold mb-2">
+                        그래프에서 습도가 갑자기 튄 지점이 몇 번째였을까요? 아래에서 골라보세요.
+                      </p>
+                      <div className="grid grid-cols-8 gap-1.5">
+                        {detSamples.map((s) => (
+                          <button
+                            key={s.seq}
+                            onClick={() => pickGuess(s.seq)}
+                            title={s.time}
+                            className="py-2 rounded-lg text-sm font-extrabold bg-bg-main border-2 border-brd text-txt2 hover:border-g3 hover:text-g1 transition active:scale-[0.97]"
+                          >
+                            {s.seq}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+
+                  {detPhase === "choosing" && guess !== null && (
+                    <>
+                      <div
+                        className={`rounded-xl p-4 border-2 ${
+                          detCorrect
+                            ? "border-g3 bg-g5 text-g1"
+                            : "border-red bg-[#FDECEC] text-red"
+                        }`}
+                        style={{ animation: "fadeIn 0.3s ease-out" }}
+                      >
+                        <p className="text-sm font-extrabold">
+                          {detCorrect
+                            ? `🎉 정답! ${spikeSeq}번째에서 습도가 확 튀었어요`
+                            : `아쉬워요. 실제로는 ${spikeSeq}번째였어요`}
+                        </p>
+                        <p className="text-xs mt-1 text-txt2">
+                          내가 고른 순번: {guess}번째
+                        </p>
+                      </div>
+                      <button
+                        onClick={resetDetective}
+                        className="mt-3 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                      >
+                        🔁 다시 하기
+                      </button>
+                    </>
+                  )}
+
+                  <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
+                    실제 농장에서도 &lsquo;평소와 다른 값&rsquo;을 빨리 찾아내는 게 중요해요. 그게
+                    고장·이상의 신호거든요.
+                  </p>
+                </div>
+
+                {/* ⑤ 🤔 생각 정리(성찰) */}
+                <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-lg">🤔</span>
+                    <h2 className="text-base font-extrabold">
+                      생각 정리 — 데이터에서 이상한 값을 빨리 찾아내면 농장에 어떤 도움이 될까요?
+                    </h2>
+                  </div>
+                  <textarea
+                    value={state.reflections["sensor"] ?? ""}
+                    onChange={(e) => setReflection(room, "sensor", e.target.value)}
+                    rows={3}
+                    placeholder="예: 물통이 새거나 센서가 고장 났을 때 빨리 알아채서 작물을 지킬 수 있어요."
+                    className="w-full rounded-xl border border-brd bg-bg-main p-3 text-sm text-txt2 leading-relaxed resize-none focus:outline-none focus:border-g3"
+                  />
                 </div>
               </>
             )}
@@ -261,6 +437,7 @@ export default function SensorStationPage() {
                     deactivateStation(room, "sensor");
                     setPower(false);
                     setAuto(false);
+                    resetDetective();
                   }}
                   className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
                 >

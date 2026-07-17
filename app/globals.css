@@ -34,7 +34,7 @@
 body {
   background: var(--color-bg-main);
   color: var(--color-txt);
-  font-family: -apple-system, BlinkMacSystemFont, "Pretendard",
+  font-family: var(--font-paperlogy), -apple-system, BlinkMacSystemFont,
                "Apple SD Gothic Neo", sans-serif;
   letter-spacing: -0.3px;
   margin: 0;

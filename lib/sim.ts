@@ -40,6 +40,22 @@ export interface CameraRow extends SimRow {
   note: string; // 카메라가 본 것 (예: 딸기 잎 감지)
 }
 
+// ━━━ STEP2·캡스톤용 확장 타입 (SimRow 아닌 순수 값 객체) ━━━
+export interface YoloRun {
+  epoch: number;
+  accuracy: number;
+} // STEP2 실험 로그
+export interface YoloTest {
+  truth: "건강" | "병";
+  pred: "건강" | "병";
+} // STEP2 혼동행렬
+export interface AutoRule {
+  id: number;
+  source: Station;
+  condition: string;
+  action: string;
+} // 캡스톤 자동화 규칙
+
 export interface StationState {
   active: boolean;
   payload: Record<string, unknown>;
@@ -51,6 +67,12 @@ export interface RoomState {
   diagnoses: DiagnosisRow[];
   sensor_readings: SensorRow[];
   camera_frames: CameraRow[];
+  yolo_runs: YoloRun[]; // STEP2 실험 로그(에폭별 정확도)
+  yolo_tests: YoloTest[]; // STEP2 혼동행렬(정답 vs 예측)
+  camera_summary: string; // STEP4 카메라가 본 것 요약
+  automation_rules: AutoRule[]; // 캡스톤 자동화 규칙
+  reflections: Record<string, string>; // 단계별 성찰 메모
+  quiz: { score: number; total: number; at: string } | null; // 마무리 골든벨 퀴즈 결과
 }
 
 // ━━━ 방 번호 1~15 ━━━
@@ -72,6 +94,12 @@ function emptyState(): RoomState {
     diagnoses: [],
     sensor_readings: [],
     camera_frames: [],
+    yolo_runs: [],
+    yolo_tests: [],
+    camera_summary: "",
+    automation_rules: [],
+    reflections: {},
+    quiz: null,
   };
 }
 
@@ -190,12 +218,90 @@ export function insertCameraFrame(
   return full;
 }
 
+// ━━━ STEP2: YOLO 실험 로그(에폭별 정확도) ━━━
+export function addYoloRun(room: string, run: YoloRun) {
+  const s = load(room);
+  save(room, { ...s, yolo_runs: [...s.yolo_runs, run].slice(-12) });
+}
+
+export function clearYoloRuns(room: string) {
+  const s = load(room);
+  save(room, { ...s, yolo_runs: [] });
+}
+
+// ━━━ STEP2: 혼동행렬 테스트 결과(정답 vs 예측) ━━━
+export function addYoloTest(room: string, t: YoloTest) {
+  const s = load(room);
+  save(room, { ...s, yolo_tests: [...s.yolo_tests, t].slice(-40) });
+}
+
+export function clearYoloTests(room: string) {
+  const s = load(room);
+  save(room, { ...s, yolo_tests: [] });
+}
+
+// ━━━ STEP4: 카메라가 본 것 요약 ━━━
+export function setCameraSummary(room: string, text: string) {
+  const s = load(room);
+  save(room, { ...s, camera_summary: text });
+}
+
+// ━━━ 캡스톤: 자동화 규칙(추가 시 id 부여 후 반환) ━━━
+export function addRule(room: string, rule: Omit<AutoRule, "id">): AutoRule {
+  const s = load(room);
+  const full: AutoRule = { ...rule, id: nextId() };
+  save(room, { ...s, automation_rules: [...s.automation_rules, full].slice(-20) });
+  return full;
+}
+
+export function removeRule(room: string, id: number) {
+  const s = load(room);
+  save(room, { ...s, automation_rules: s.automation_rules.filter((r) => r.id !== id) });
+}
+
+// ━━━ 단계별 성찰 메모(key별로 교체, 불변 객체) ━━━
+export function setReflection(room: string, key: string, text: string) {
+  const s = load(room);
+  save(room, { ...s, reflections: { ...s.reflections, [key]: text } });
+}
+
+// ━━━ 마무리 골든벨 퀴즈 결과(불변 갱신) ━━━
+export function setQuizResult(room: string, score: number, total: number) {
+  const s = load(room);
+  save(room, { ...s, quiz: { score, total, at: new Date().toISOString() } });
+}
+
 export function resetRoom(room: string) {
   save(room, emptyState());
 }
 
 export function completedCount(s: RoomState): number {
   return (Object.keys(s.stations) as Station[]).filter((k) => s.stations[k].active).length;
+}
+
+// ━━━ 교사확인·검증용 파생값 ━━━
+/** 자동화 규칙에서 실제로 사용된 데이터 소스(Station)의 유니크 목록 */
+export function automationSourcesUsed(s: RoomState): Station[] {
+  return [...new Set(s.automation_rules.map((r) => r.source))];
+}
+
+/** 학생 활동의 "깊이" 요약 (교사확인 배지 + 검증에 사용) */
+export function depthSummary(s: RoomState): {
+  rules: number;
+  sources: number;
+  experiments: number;
+  reflections: number;
+  camera: boolean;
+  quiz: string | null;
+} {
+  return {
+    rules: s.automation_rules.length,
+    sources: automationSourcesUsed(s).length,
+    experiments: s.yolo_runs.length,
+    reflections: Object.values(s.reflections).filter((v) => v.trim().length > 0).length,
+    camera: s.camera_summary.trim().length > 0,
+    quiz: s.quiz ? s.quiz.score + "/" + s.quiz.total : null,
+  };
 }
 
 // ━━━ 현재 방 번호 외부 스토어 ━━━

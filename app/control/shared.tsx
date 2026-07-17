@@ -14,7 +14,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { SimRow, Station, StationState } from "@/lib/sim";
+import { depthSummary, RoomState, SimRow, Station, StationState } from "@/lib/sim";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
@@ -159,15 +159,32 @@ export function ProgressBadge({
   );
 }
 
+// ━━━ 교사확인용 "깊이" 배지 (기존 g1 색/둥근 배지 스타일과 통일) ━━━
+function DepthBadge({ label, value, on }: { label: string; value: string; on: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-base font-bold ${
+        on ? "bg-g5 border-g3 text-g1" : "bg-[#F2F2EE] border-brd text-txt3"
+      }`}
+    >
+      <span>{label}</span>
+      <span className="font-extrabold">{value}</span>
+    </span>
+  );
+}
+
 // ━━━ "선생님 확인" 전체화면 오버레이 — 교사가 "다 같이 화면 들어보세요" 한 번으로 순회 없이 전체 현황 파악 ━━━
 export function TeacherCheckButton({
   room,
-  stations,
+  state,
 }: {
   room: string;
-  stations: Record<Station, StationState>;
+  /** 방 전체 상태 — 스테이션 진행 + "깊이"(규칙/실험/성찰/카메라) 요약에 사용 */
+  state: RoomState;
 }) {
   const [open, setOpen] = useState(false);
+  const stations = state.stations;
+  const depth = depthSummary(state);
   // 헤더가 backdrop-blur(= backdrop-filter)를 쓰기 때문에 fixed 오버레이를 헤더 안에 그대로
   // 두면 CSS containing block 규칙상 헤더 박스 안에 갇혀 버린다. document.body로 포탈해서
   // 진짜 전체화면으로 뜨게 한다. (SSR에는 document가 없어 마운트된 뒤에만 포탈한다.)
@@ -207,6 +224,15 @@ export function TeacherCheckButton({
               </div>
             );
           })}
+        </div>
+        {/* "깊이" 요약 — 스테이션 연결을 넘어 학생이 실제로 얼마나 파고들었는지 한 줄로 */}
+        <div className="flex items-center gap-2.5 flex-wrap justify-center">
+          <DepthBadge label="자동화 규칙" value={`${depth.rules}개`} on={depth.rules > 0} />
+          <DepthBadge label="데이터" value={`${depth.sources}종`} on={depth.sources > 0} />
+          <DepthBadge label="AI 실험" value={`${depth.experiments}회`} on={depth.experiments > 0} />
+          <DepthBadge label="성찰" value={`${depth.reflections}개`} on={depth.reflections > 0} />
+          <DepthBadge label="카메라 요약" value={depth.camera ? "✓" : "–"} on={depth.camera} />
+          <DepthBadge label="퀴즈" value={depth.quiz ?? "–"} on={depth.quiz != null} />
         </div>
         <p className="font-mono text-2xl sm:text-3xl font-extrabold text-txt2 bg-bg-main border border-brd rounded-2xl px-6 py-3">
           {progressCode(room, stations)}

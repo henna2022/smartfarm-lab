@@ -2,9 +2,19 @@
 
 // ━━━ 내 스마트팜 앱 미리보기 (PC 화면 + 폰 사이즈 결과물) ━━━
 //   실습은 PC 와이드로 하지만, 결과물(완성 앱)은 실제 모바일 앱 크기로 보여준다.
+import { useState } from "react";
 import Link from "next/link";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer } from "recharts";
-import { useRoom, useRoomState, completedCount, Station } from "@/lib/sim";
+import {
+  useRoom,
+  useRoomState,
+  completedCount,
+  addRule,
+  removeRule,
+  automationSourcesUsed,
+  Station,
+  RoomState,
+} from "@/lib/sim";
 import { LabShell, RoomBadge, fmtTime } from "../shared";
 
 const SKY_EMOJI: Record<string, string> = { 맑음: "☀️", 구름: "⛅", 비: "🌧️", 눈: "❄️" };
@@ -21,6 +31,100 @@ const STEP_LINKS: { key: Station; href: string; label: string }[] = [
   { key: "camera", href: "/control/camera", label: "STEP 4 · 카메라(영상)" },
 ];
 
+// ━━━ 캡스톤: 자동화 규칙 빌더용 상수 ━━━
+// 각 조건은 어떤 데이터(source)에서 오는지 함께 저장한다 (데이터 조합 유도의 핵심).
+const CONDITIONS: { source: Station; label: string }[] = [
+  { source: "weather", label: "비가 온다는 예보면" },
+  { source: "weather", label: "기온이 30°C를 넘으면" },
+  { source: "yolo", label: "병해가 의심되면" },
+  { source: "yolo", label: "해충 흔적이 보이면" },
+  { source: "sensor", label: "습도가 40% 아래로 내려가면(건조)" },
+  { source: "sensor", label: "습도가 80%를 넘으면(과습)" },
+  { source: "sensor", label: "온도가 30°C를 넘으면" },
+  { source: "camera", label: "열매가 감지되면" },
+  { source: "camera", label: "잎이 시들어 보이면" },
+];
+
+const ACTIONS: string[] = [
+  "물을 준다",
+  "물 주기를 줄인다",
+  "환기팬을 켠다",
+  "농장주에게 알림을 보낸다",
+  "차광 커튼을 친다",
+  "기록을 남긴다",
+];
+
+// ━━━ 규칙 시뮬레이터: 가상 상황(situation) 타입 ━━━
+//   학생이 만든 규칙이 "실제로 반응하는지" 확인하기 위한 가짜 현재 상태.
+type Sit = {
+  sky: "맑음" | "구름" | "비";
+  temp: number;
+  hum: number;
+  aiLabel: "건강한 잎" | "병해 의심" | "해충 흔적";
+  fruit: boolean; // 열매가 보임
+  wilt: boolean; // 잎이 시듦
+};
+
+// 조건 label → 불리언 판정 함수. 매핑에 없는 label은 조용히 false.
+const CONDITION_EVAL: Record<string, (s: Sit) => boolean> = {
+  "비가 온다는 예보면": (s) => s.sky === "비",
+  "기온이 30°C를 넘으면": (s) => s.temp > 30,
+  "병해가 의심되면": (s) => s.aiLabel === "병해 의심",
+  "해충 흔적이 보이면": (s) => s.aiLabel === "해충 흔적",
+  "습도가 40% 아래로 내려가면(건조)": (s) => s.hum < 40,
+  "습도가 80%를 넘으면(과습)": (s) => s.hum > 80,
+  "온도가 30°C를 넘으면": (s) => s.temp > 30,
+  "열매가 감지되면": (s) => s.fruit === true,
+  "잎이 시들어 보이면": (s) => s.wilt === true,
+};
+
+function evalCondition(label: string, s: Sit): boolean {
+  const fn = CONDITION_EVAL[label];
+  return fn ? fn(s) : false;
+}
+
+// 방의 최신 데이터에서 시뮬레이터 초기 상황을 채운다 (없으면 기본값).
+function initSit(state: RoomState): Sit {
+  const w = state.weather_cache[state.weather_cache.length - 1];
+  const sr = state.sensor_readings[state.sensor_readings.length - 1];
+  const dg = state.diagnoses[state.diagnoses.length - 1];
+  const sky: Sit["sky"] =
+    w && (w.sky === "맑음" || w.sky === "구름" || w.sky === "비") ? w.sky : "맑음";
+  const aiLabel: Sit["aiLabel"] =
+    dg && (dg.label === "병해 의심" || dg.label === "해충 흔적") ? dg.label : "건강한 잎";
+  return {
+    sky,
+    temp: sr ? sr.temp : 24,
+    hum: sr ? sr.hum : 60,
+    aiLabel,
+    fruit: false,
+    wilt: false,
+  };
+}
+
+// Station별 라벨 + 배지 색 (프로젝트 톤에 맞춘 부드러운 파스텔)
+const STATION_META: Record<Station, { label: string; bg: string; text: string }> = {
+  weather: { label: "날씨", bg: "#E3F0FB", text: "#2B6CB0" },
+  yolo: { label: "AI", bg: "#EEE6FB", text: "#7C3AED" },
+  sensor: { label: "센서", bg: "#FEF3C7", text: "#B45309" },
+  camera: { label: "카메라", bg: "#DCFCE7", text: "#15803D" },
+};
+
+// 4개 데이터 사용 현황 체크리스트의 표시 순서
+const SOURCE_ORDER: Station[] = ["weather", "yolo", "sensor", "camera"];
+
+function SourceBadge({ source }: { source: Station }) {
+  const m = STATION_META[source];
+  return (
+    <span
+      className="text-[11px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap"
+      style={{ background: m.bg, color: m.text }}
+    >
+      {m.label}
+    </span>
+  );
+}
+
 function Locked({ step, href, label }: { step: string; href: string; label: string }) {
   return (
     <Link
@@ -32,6 +136,408 @@ function Locked({ step, href, label }: { step: string; href: string; label: stri
         <b className="text-txt2">{step}</b>을 먼저 연결하면 {label}이 켜져요 ›
       </p>
     </Link>
+  );
+}
+
+// ━━━ 캡스톤 활동: 스마트팜 자동화 규칙 만들기 ━━━
+//   4개 데이터(날씨·AI·센서·카메라)를 "만약 ~이면 → ~한다" 규칙으로 조합해
+//   사람 없이도 스스로 판단하는 스마트팜을 설계하게 하는 종합 활동.
+function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
+  const [condIdx, setCondIdx] = useState<number | "">("");
+  const [action, setAction] = useState<string>("");
+
+  const rules = state.automation_rules;
+  const sources = automationSourcesUsed(state);
+  const canAdd = condIdx !== "" && action !== "";
+  // 목표: 규칙 3개 이상 AND 서로 다른 데이터 3종 이상
+  const goalMet = rules.length >= 3 && sources.length >= 3;
+
+  const add = () => {
+    if (condIdx === "" || action === "") return;
+    const c = CONDITIONS[condIdx];
+    addRule(room, { source: c.source, condition: c.label, action });
+    setCondIdx("");
+    setAction("");
+  };
+
+  return (
+    <section className="mt-10 rounded-3xl bg-bg-card border border-brd p-6 sm:p-8">
+      <h2 className="text-xl font-extrabold mb-1.5">⚙️ 스마트팜 자동화 규칙 만들기</h2>
+      <p className="text-sm text-txt2 leading-relaxed mb-6">
+        센서·AI·날씨·카메라 하나하나는 단순하지만,{" "}
+        <b className="text-g1">‘만약 ~이면 → ~한다’ 규칙으로 조합</b>하면 사람 없이도 똑똑하게
+        움직여요.
+      </p>
+
+      {/* 규칙 입력 (조건 + 행동 → 추가) */}
+      <div className="rounded-2xl bg-g5 border border-g4 p-4 sm:p-5 mb-6">
+        <div className="grid sm:grid-cols-[1fr_auto_1fr_auto] gap-3 items-end">
+          <label className="block">
+            <span className="text-xs font-bold text-g1 mb-1.5 block">만약 (조건)</span>
+            <select
+              value={condIdx}
+              onChange={(e) => setCondIdx(e.target.value === "" ? "" : Number(e.target.value))}
+              className="w-full text-sm font-bold bg-bg-card border border-brd rounded-xl px-3 py-2.5 focus:border-g3 focus:outline-none"
+            >
+              <option value="">조건을 골라요</option>
+              {SOURCE_ORDER.map((src) => (
+                <optgroup key={src} label={STATION_META[src].label}>
+                  {CONDITIONS.map((c, i) =>
+                    c.source === src ? (
+                      <option key={i} value={i}>
+                        {c.label}
+                      </option>
+                    ) : null
+                  )}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+
+          <span className="hidden sm:block pb-2.5 text-lg font-extrabold text-txt3">→</span>
+
+          <label className="block">
+            <span className="text-xs font-bold text-g1 mb-1.5 block">그러면 (행동)</span>
+            <select
+              value={action}
+              onChange={(e) => setAction(e.target.value)}
+              className="w-full text-sm font-bold bg-bg-card border border-brd rounded-xl px-3 py-2.5 focus:border-g3 focus:outline-none"
+            >
+              <option value="">행동을 골라요</option>
+              {ACTIONS.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            onClick={add}
+            disabled={!canAdd}
+            className="text-sm font-extrabold rounded-xl px-5 py-2.5 whitespace-nowrap transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed bg-g1 text-white"
+          >
+            ＋ 규칙 추가
+          </button>
+        </div>
+      </div>
+
+      {/* 만든 규칙 목록 */}
+      <div className="space-y-2.5 mb-6">
+        {rules.length === 0 ? (
+          <p className="text-sm text-txt3 text-center py-6 border border-dashed border-brd rounded-2xl">
+            아직 규칙이 없어요. 위에서 조건과 행동을 골라 첫 규칙을 만들어 보세요.
+          </p>
+        ) : (
+          rules.map((r) => (
+            <div
+              key={r.id}
+              className="flex items-center gap-3 bg-bg-card border border-brd rounded-2xl px-4 py-3"
+              style={{ animation: "fadeIn 0.3s" }}
+            >
+              <SourceBadge source={r.source} />
+              <p className="text-sm text-txt2 flex-1 min-w-0 leading-snug">
+                만약 <b className="text-txt">{r.condition}</b> →{" "}
+                <b className="text-g1">{r.action}</b>
+              </p>
+              <button
+                onClick={() => removeRule(room, r.id)}
+                aria-label="규칙 삭제"
+                className="shrink-0 text-txt3 hover:text-red-500 text-lg font-bold px-1.5"
+              >
+                ✕
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* 데이터 조합 유도: 4개 데이터 사용 현황 + 목표 안내 */}
+      <div className="rounded-2xl bg-[#FAFAF7] border border-brd p-4 sm:p-5">
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-sm font-extrabold text-g1">데이터 조합 현황</span>
+          <span className="text-xs font-bold text-txt2">
+            현재 <b className="text-g1">{sources.length}/4</b> 데이터 사용 중
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
+          {SOURCE_ORDER.map((src) => {
+            const used = sources.includes(src);
+            const m = STATION_META[src];
+            return (
+              <div
+                key={src}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 ${
+                  used ? "border-g3 bg-g5" : "border-brd bg-bg-card"
+                }`}
+              >
+                <span
+                  className="text-xs font-extrabold px-2 py-0.5 rounded-full"
+                  style={{ background: m.bg, color: m.text }}
+                >
+                  {m.label}
+                </span>
+                <span className={`ml-auto text-sm font-extrabold ${used ? "text-g1" : "text-txt3/50"}`}>
+                  {used ? "✓" : "–"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-xs text-txt3 leading-relaxed">
+          🎯 목표: <b className="text-txt2">3개 이상의 규칙</b>을,{" "}
+          <b className="text-txt2">서로 다른 데이터 3종 이상</b>으로 만들어보세요. (지금 규칙{" "}
+          {rules.length}개 · 데이터 {sources.length}종)
+        </p>
+      </div>
+
+      {/* 규칙 완성 축하 배너 (완성도 done===4 배너와는 별개) */}
+      {goalMet && (
+        <div
+          className="mt-5 rounded-2xl bg-g1 text-white p-5"
+          style={{ animation: "fadeIn 0.4s" }}
+        >
+          <p className="text-2xl mb-1">🎉</p>
+          <p className="text-sm font-bold leading-relaxed">
+            데이터를 조합해 스스로 판단하는 스마트팜을 설계했어요! 이게 바로 진짜 스마트팜의
+            핵심이에요.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ━━━ 규칙 시뮬레이터: 만든 규칙이 가상 상황에 반응하는지 검증 ━━━
+//   설계(RuleBuilder) → 검증(여기) → 수정 의 학습 루프를 완성한다.
+function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
+  const [sit, setSit] = useState<Sit>(() => initSit(state));
+  const set = <K extends keyof Sit>(k: K, v: Sit[K]) => setSit((s) => ({ ...s, [k]: v }));
+
+  const rules = state.automation_rules;
+  const firedCount = rules.filter((r) => evalCondition(r.condition, sit)).length;
+
+  // 심화 예시 규칙 2개 넣기 (이미 같은 규칙이 있으면 중복 추가 방지)
+  const exampleRules: { source: Station; condition: string; action: string }[] = [
+    { source: "sensor", condition: "습도가 80%를 넘으면(과습)", action: "물 주기를 줄인다" },
+    { source: "sensor", condition: "습도가 40% 아래로 내려가면(건조)", action: "물을 준다" },
+  ];
+  const addExampleRules = () => {
+    exampleRules.forEach((w) => {
+      const exists = rules.some((r) => r.condition === w.condition && r.action === w.action);
+      if (!exists) addRule(room, w);
+    });
+  };
+
+  return (
+    <section className="mt-8 rounded-3xl bg-bg-card border border-brd p-6 sm:p-8">
+      <h2 className="text-xl font-extrabold mb-1.5">⚙️ 규칙 시뮬레이터</h2>
+      <p className="text-sm text-txt2 leading-relaxed mb-6">
+        상황을 바꿔보며 내 규칙이 <b className="text-g1">제대로 반응하는지</b> 확인해요. 안 되면
+        규칙을 고쳐요. <span className="text-txt3">(설계 → 검증 → 수정)</span>
+      </p>
+
+      {/* 상황 조절 */}
+      <div className="rounded-2xl bg-[#FAFAF7] border border-brd p-4 sm:p-5 mb-6">
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <span className="text-xs font-extrabold text-txt2">빠른 상황 프리셋</span>
+          <button
+            onClick={() => setSit((s) => ({ ...s, sky: "맑음", temp: 28, hum: 30 }))}
+            className="text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
+          >
+            ☀️ 맑고 건조
+          </button>
+          <button
+            onClick={() => setSit((s) => ({ ...s, sky: "비", temp: 22, hum: 92 }))}
+            className="text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
+          >
+            🌧 폭우
+          </button>
+          <button
+            onClick={() => setSit((s) => ({ ...s, aiLabel: "병해 의심" }))}
+            className="text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
+          >
+            🦠 병해 발생
+          </button>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <label className="block">
+            <span className="text-xs font-bold text-txt2 mb-1.5 flex items-center gap-1.5">
+              <SourceBadge source="weather" /> 하늘
+            </span>
+            <select
+              value={sit.sky}
+              onChange={(e) => set("sky", e.target.value as Sit["sky"])}
+              className="w-full text-sm font-bold bg-bg-card border border-brd rounded-xl px-3 py-2.5 focus:border-g3 focus:outline-none"
+            >
+              <option value="맑음">맑음</option>
+              <option value="구름">구름</option>
+              <option value="비">비</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-bold text-txt2 mb-1.5 flex items-center gap-1.5">
+              <SourceBadge source="yolo" /> AI 진단 라벨
+            </span>
+            <select
+              value={sit.aiLabel}
+              onChange={(e) => set("aiLabel", e.target.value as Sit["aiLabel"])}
+              className="w-full text-sm font-bold bg-bg-card border border-brd rounded-xl px-3 py-2.5 focus:border-g3 focus:outline-none"
+            >
+              <option value="건강한 잎">건강한 잎</option>
+              <option value="병해 의심">병해 의심</option>
+              <option value="해충 흔적">해충 흔적</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-bold text-txt2 mb-1.5 flex items-center gap-1.5">
+              <SourceBadge source="sensor" /> 온도{" "}
+              <b className="text-g1">{sit.temp}°C</b>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={45}
+              value={sit.temp}
+              onChange={(e) => set("temp", Number(e.target.value))}
+              aria-label="온도"
+              className="w-full accent-g1"
+            />
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-bold text-txt2 mb-1.5 flex items-center gap-1.5">
+              <SourceBadge source="sensor" /> 습도{" "}
+              <b className="text-g1">{sit.hum}%</b>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={sit.hum}
+              onChange={(e) => set("hum", Number(e.target.value))}
+              aria-label="습도"
+              className="w-full accent-g1"
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap gap-2 mt-4">
+          <button
+            onClick={() => set("fruit", !sit.fruit)}
+            aria-pressed={sit.fruit}
+            className={`text-xs font-bold rounded-full px-3 py-1.5 border transition active:scale-[0.98] ${
+              sit.fruit ? "bg-g1 text-white border-g1" : "bg-bg-card text-txt2 border-brd"
+            }`}
+          >
+            🍓 열매 보임 {sit.fruit ? "ON" : "OFF"}
+          </button>
+          <button
+            onClick={() => set("wilt", !sit.wilt)}
+            aria-pressed={sit.wilt}
+            className={`text-xs font-bold rounded-full px-3 py-1.5 border transition active:scale-[0.98] ${
+              sit.wilt ? "bg-g1 text-white border-g1" : "bg-bg-card text-txt2 border-brd"
+            }`}
+          >
+            🥀 잎 시듦 {sit.wilt ? "ON" : "OFF"}
+          </button>
+        </div>
+      </div>
+
+      {/* 판정 결과 */}
+      {rules.length === 0 ? (
+        <p className="text-sm text-txt3 text-center py-6 border border-dashed border-brd rounded-2xl">
+          먼저 위에서 규칙을 만들어 보세요. 그러면 이 상황에서 규칙이 어떻게 반응하는지 볼 수
+          있어요.
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm font-extrabold text-txt2">이 상황에서</span>
+            <span className="text-xs font-bold text-txt2">
+              규칙 <b className="text-g1">{firedCount}개</b>가 작동해요
+            </span>
+          </div>
+          <div className="space-y-2.5">
+            {rules.map((r) => {
+              const fired = evalCondition(r.condition, sit);
+              return (
+                <div
+                  key={r.id}
+                  className={`flex items-center gap-3 rounded-2xl px-4 py-3 border transition ${
+                    fired ? "bg-g5 border-g3" : "bg-bg-card border-brd"
+                  }`}
+                >
+                  <span
+                    className={`text-xs font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap ${
+                      fired ? "bg-g1 text-white" : "bg-[#F2F2EE] text-txt3"
+                    }`}
+                  >
+                    {fired ? "🔴 작동!" : "⚪ 대기"}
+                  </span>
+                  <p className="text-sm text-txt2 flex-1 min-w-0 leading-snug">
+                    만약 <b className={fired ? "text-g1" : "text-txt"}>{r.condition}</b> →{" "}
+                    <b className={fired ? "text-g1" : "text-txt2"}>{r.action}</b>
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* 심화 콜아웃: 사진+센서 결합으로 "원인"까지 (과습/물부족) */}
+      <div className="mt-6 rounded-2xl bg-g5 border border-g4 p-4 sm:p-5">
+        <p className="text-sm text-txt2 leading-relaxed mb-3">
+          💡 <b className="text-g1">심화</b> — 사진과 센서를 함께 보면 ‘원인’까지 알 수 있어요.
+          AI가 ‘병 아님’인데 습도가 높으면 → <b className="text-g1">과습</b>, 낮으면 →{" "}
+          <b className="text-g1">물부족</b>!
+        </p>
+        <button
+          onClick={addExampleRules}
+          className="text-sm font-extrabold rounded-xl px-4 py-2.5 bg-g1 text-white transition active:scale-[0.98]"
+        >
+          ＋ 예시 규칙 2개 넣어보기
+        </button>
+      </div>
+    </section>
+  );
+}
+
+// ━━━ 실제 앱 미리보기(다리): 실습 구조가 실제 서비스의 뼈대임을 연결 ━━━
+function RealAppBridge() {
+  return (
+    <section className="mt-8 rounded-3xl bg-[#FAFAF7] border border-brd p-6 sm:p-8">
+      <h2 className="text-xl font-extrabold mb-1.5">🌱 진짜 닥터그린 앱은?</h2>
+      <p className="text-sm text-txt2 leading-relaxed">
+        네가 연결한 4가지(<b className="text-txt">날씨·AI·센서·카메라</b>)가 실제 앱에서도 똑같이
+        작동해요. 실제 앱은 <b className="text-g1">진짜 기상청 API</b>·
+        <b className="text-g1">진짜 AI 모델(HuggingFace)</b>·
+        <b className="text-g1">진짜 ESP32 센서</b>를 써요. 여기서 배운 구조가 실제 서비스의
+        뼈대예요.
+      </p>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-5">
+        {SOURCE_ORDER.map((src) => {
+          const m = STATION_META[src];
+          return (
+            <div
+              key={src}
+              className="flex items-center gap-2 rounded-xl border border-brd bg-bg-card px-3 py-2.5"
+            >
+              <span
+                className="text-xs font-extrabold px-2 py-0.5 rounded-full"
+                style={{ background: m.bg, color: m.text }}
+              >
+                {m.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -200,6 +706,15 @@ export default function AppPreviewPage() {
           </div>
         </div>
       </div>
+
+      {/* 캡스톤 종합 활동: 4개 데이터를 규칙으로 조합하기 */}
+      <RuleBuilder room={room} state={state} />
+
+      {/* 검증: 만든 규칙이 가상 상황에 반응하는지 시뮬레이션 */}
+      <RuleSimulator room={room} state={state} />
+
+      {/* 다리: 실습 구조가 실제 서비스의 뼈대임을 연결 */}
+      <RealAppBridge />
     </LabShell>
   );
 }

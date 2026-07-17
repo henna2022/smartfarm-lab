@@ -11,6 +11,11 @@ import {
   insertDiagnosis,
   activateStation,
   deactivateStation,
+  addYoloRun,
+  clearYoloRuns,
+  addYoloTest,
+  clearYoloTests,
+  setReflection,
 } from "@/lib/sim";
 import {
   LabShell,
@@ -60,6 +65,34 @@ function pickClass(): number {
   return 0;
 }
 
+// ━━━ ✋ 직접 라벨링 체험 ━━━
+// 학생이 잎 6장에 직접 '건강/병' 정답(라벨)을 붙여보는 미니 퀴즈.
+type QuizLeaf = { tone: number; sick: boolean; ambiguous: boolean };
+type Guess = "건강" | "병" | null;
+const QUIZ_COUNT = 6;
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function genQuiz(): QuizLeaf[] {
+  // 건강 3 · 병 3 을 섞고, 병 잎 중 1~2장은 힌트(🟤)를 흐리게 만들어 헷갈리게 함
+  const sickFlags = shuffle([false, false, false, true, true, true]);
+  const sickIdx = sickFlags.map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
+  const ambCount = 1 + (Math.random() < 0.5 ? 1 : 0); // 1~2장 애매
+  const ambSet = new Set(shuffle(sickIdx).slice(0, ambCount));
+  return sickFlags.map((sick, i) => ({
+    tone: 0.55 + Math.random() * 0.4,
+    sick,
+    ambiguous: sick && ambSet.has(i),
+  }));
+}
+
 export default function YoloStationPage() {
   const [room] = useRoom();
   const state = useRoomState(room);
@@ -67,12 +100,28 @@ export default function YoloStationPage() {
 
   const [thumbs, setThumbs] = useState<Thumb[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [epochs, setEpochs] = useState(20);
+  const [epochs, setEpochs] = useState(15);
   const [labeled, setLabeled] = useState(0);
   const [curve, setCurve] = useState<Curve[]>([]);
   const [feedIdx, setFeedIdx] = useState(-1);
   const [weights, setWeights] = useState<number[]>(genWeights);
   const runId = useRef(0);
+
+  // ✋ 직접 라벨링 체험 (페이지 로컬 상태 — sim.ts 영구저장 없음)
+  const [quiz, setQuiz] = useState<QuizLeaf[]>(genQuiz);
+  const [guesses, setGuesses] = useState<Guess[]>(() => Array(QUIZ_COUNT).fill(null));
+  const [graded, setGraded] = useState(false);
+
+  const resetQuiz = () => {
+    setQuiz(genQuiz());
+    setGuesses(Array(QUIZ_COUNT).fill(null));
+    setGraded(false);
+  };
+  const allLabeled = guesses.every((g) => g !== null);
+  const labelScore = quiz.reduce(
+    (n, q, i) => n + (guesses[i] === (q.sick ? "병" : "건강") ? 1 : 0),
+    0
+  );
 
   useEffect(() => () => { runId.current++; }, []);
 
@@ -88,6 +137,7 @@ export default function YoloStationPage() {
     setCurve([]);
     setFeedIdx(-1);
     setWeights(genWeights());
+    resetQuiz(); // 새 샘플을 불러오면 라벨링 체험도 초기화
   };
 
   const train = async () => {
@@ -106,12 +156,16 @@ export default function YoloStationPage() {
 
     if (!alive()) return;
     setPhase("train");
-    let finalAcc = 92;
+    let finalAcc = 0;
     for (let e = 1; e <= epochs; e++) {
       if (!alive()) return;
-      const loss = 2.4 * Math.exp(-0.18 * e) + Math.random() * 0.06;
-      const acc = Math.min(0.985, 0.32 + 0.66 * (1 - Math.exp(-0.24 * e)) + Math.random() * 0.02);
-      finalAcc = +(acc * 100).toFixed(1);
+      // epoch가 정확도에 "실제로" 영향 — 수확체감(diminishing returns) 곡선
+      const loss = 2.6 * Math.exp(-0.12 * e) + Math.random() * 0.06;
+      const acc = Math.min(
+        98.5,
+        (0.45 + 0.52 * (1 - Math.exp(-0.12 * e))) * 100 + Math.random() * 1.2
+      );
+      finalAcc = +acc.toFixed(1);
       setCurve((c) => [...c, { epoch: e, loss: +loss.toFixed(3), acc: finalAcc }]);
       setFeedIdx(e % thumbs.length);
       setWeights(genWeights());
@@ -125,6 +179,8 @@ export default function YoloStationPage() {
     await sleep(700);
     if (!alive()) return;
     setPhase("done");
+    // 실험 로그: 이 epoch로 학습한 최종 정확도를 기록(전원 심화)
+    addYoloRun(room, { epoch: epochs, accuracy: Math.round(finalAcc) });
     activateStation(room, "yolo", { accuracy: Math.round(finalAcc), images: thumbs.length });
   };
 
@@ -134,6 +190,29 @@ export default function YoloStationPage() {
     const confidence = +(80 + Math.random() * 17).toFixed(1);
     insertDiagnosis(room, { crop, label: CLASSES[cls].name, confidence });
   };
+
+  // 방금 학습한 모델의 "실제" 정확도(0~1) — 마지막 실험 로그 우선, 없으면 곡선 최종값
+  const doneAcc =
+    state.yolo_runs.length > 0
+      ? state.yolo_runs[state.yolo_runs.length - 1].accuracy
+      : accuracy;
+
+  const testLeaf = () => {
+    if (state.yolo_tests.length >= 12) return;
+    const truth: "건강" | "병" = Math.random() < 0.5 ? "건강" : "병";
+    const p = doneAcc / 100; // 정확도가 높을수록 맞힐 확률↑
+    const pred: "건강" | "병" =
+      Math.random() < p ? truth : truth === "건강" ? "병" : "건강";
+    addYoloTest(room, { truth, pred });
+  };
+
+  // 미니 혼동행렬 집계 (병=양성)
+  const tests = state.yolo_tests;
+  const TP = tests.filter((t) => t.truth === "병" && t.pred === "병").length;
+  const FP = tests.filter((t) => t.truth === "건강" && t.pred === "병").length; // 오탐
+  const FN = tests.filter((t) => t.truth === "병" && t.pred === "건강").length; // 놓침
+  const TN = tests.filter((t) => t.truth === "건강" && t.pred === "건강").length;
+  const precision = TP + FP > 0 ? Math.round((TP / (TP + FP)) * 100) : null;
 
   return (
     <LabShell
@@ -235,6 +314,127 @@ export default function YoloStationPage() {
               )}
             </div>
 
+            {/* ✋ 직접 라벨링 체험 (샘플 로드 후) */}
+            {thumbs.length > 0 && (
+              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="w-6 h-6 rounded-full bg-g1 text-white text-sm flex items-center justify-center shrink-0">
+                    ✋
+                  </span>
+                  <h2 className="text-base font-extrabold">직접 라벨링 체험</h2>
+                </div>
+                <p className="text-sm text-txt2 mb-4">
+                  AI에게 정답을 알려주는 게 <b>라벨링</b>이에요. 잎 6장을 보고 직접
+                  <b> 건강 / 병</b> 라벨을 붙여보세요. 🟤 자국이 있으면 병든 잎이에요.
+                </p>
+
+                <div className="grid grid-cols-3 gap-3">
+                  {quiz.map((q, i) => {
+                    const truth: "건강" | "병" = q.sick ? "병" : "건강";
+                    const mine = guesses[i];
+                    const correct = graded && mine === truth;
+                    return (
+                      <div key={i} className="flex flex-col gap-1.5">
+                        <div
+                          className="relative rounded-lg overflow-hidden border border-brd aspect-square flex items-center justify-center"
+                          style={{
+                            background: `linear-gradient(135deg, hsl(${
+                              95 + q.tone * 35
+                            } 45% ${40 + q.tone * 18}%), hsl(110 35% 30%))`,
+                          }}
+                        >
+                          <span className="text-2xl opacity-90">🌿</span>
+                          {q.sick && (
+                            <span
+                              className={`absolute bottom-1 right-1.5 ${
+                                q.ambiguous ? "text-[10px] opacity-30" : "text-base"
+                              }`}
+                            >
+                              🟤
+                            </span>
+                          )}
+                          {graded && (
+                            <span
+                              className={`absolute top-1 left-1.5 text-lg font-extrabold ${
+                                correct ? "text-g1" : "text-red"
+                              }`}
+                              style={{ WebkitTextStroke: "0.5px white" }}
+                            >
+                              {correct ? "O" : "X"}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex gap-1">
+                          {(["건강", "병"] as const).map((opt) => {
+                            const selected = mine === opt;
+                            return (
+                              <button
+                                key={opt}
+                                onClick={() =>
+                                  setGuesses((g) =>
+                                    g.map((v, j) => (j === i ? opt : v))
+                                  )
+                                }
+                                disabled={graded}
+                                className={`flex-1 text-xs font-bold py-1.5 rounded-lg border-2 transition disabled:opacity-70 ${
+                                  selected
+                                    ? opt === "병"
+                                      ? "bg-red text-white border-red"
+                                      : "bg-g1 text-white border-g1"
+                                    : "bg-bg-main text-txt2 border-brd hover:border-g3"
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {graded && (
+                          <p className="text-[11px] text-txt3 text-center">
+                            정답: <b className={q.sick ? "text-red" : "text-g1"}>{truth}</b>
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {!graded ? (
+                  <button
+                    onClick={() => setGraded(true)}
+                    disabled={!allLabeled}
+                    className="mt-4 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                  >
+                    {allLabeled ? "✅ 채점하기" : `라벨을 모두 붙여주세요 (${guesses.filter((g) => g !== null).length}/${QUIZ_COUNT})`}
+                  </button>
+                ) : (
+                  <div className="mt-4">
+                    <p className="text-sm font-extrabold mb-1">
+                      라벨 정확도{" "}
+                      <span className={labelScore <= 4 ? "text-red" : "text-g1"}>
+                        {labelScore}/{QUIZ_COUNT}
+                      </span>
+                    </p>
+                    <p className="text-sm text-txt2 leading-relaxed">
+                      정답을 정확히 붙일수록 AI가 더 잘 배워요. 라벨(정답)이 틀리면 AI도
+                      틀리게 배워요.
+                    </p>
+                    {labelScore <= 4 && (
+                      <p className="text-sm text-red font-bold mt-1.5">
+                        ⚠️ 라벨이 정확해야 좋은 AI가 돼요 — 데이터 품질!
+                      </p>
+                    )}
+                    <button
+                      onClick={resetQuiz}
+                      className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
+                    >
+                      🔄 다시 하기 (새 6장)
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* ② 학습 설정 + 가중치 + 시작 */}
             {thumbs.length > 0 && (
               <div className="bg-bg-card border border-brd rounded-2xl p-5">
@@ -244,14 +444,20 @@ export default function YoloStationPage() {
                   <span className="text-base font-extrabold text-g1">{epochs}</span>
                 </div>
                 <input
-                  type="range" min={10} max={30} value={epochs}
+                  type="range" min={5} max={30} value={epochs}
                   disabled={running}
                   onChange={(e) => setEpochs(+e.target.value)}
                   className="w-full accent-g1 mb-2"
                 />
                 <p className="text-xs text-txt3 mb-4">
-                  많이 반복할수록 정확도가 올라가지만, 어느 순간부터는 거의 그대로예요.
+                  많이 반복할수록 정확도가 오르지만 <b>어느 순간부터 거의 안 올라요(수확체감)</b>.
+                  epoch를 바꿔 직접 비교해보세요.
                 </p>
+                {graded && (
+                  <p className="text-xs text-g1 font-bold mb-4">
+                    방금 라벨 정확도 {labelScore}/{QUIZ_COUNT} — 정답을 정확히 붙일수록 실제 학습도 잘 돼요.
+                  </p>
+                )}
 
                 <p className="text-xs font-bold text-txt2 mb-2">
                   모델 가중치{" "}
@@ -290,10 +496,64 @@ export default function YoloStationPage() {
               </div>
             )}
 
-            {/* ③ 진단 */}
+            {/* ③ 실험 기록 (전원 심화) */}
+            {state.yolo_runs.length > 0 && (
+              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                <StepTitle n={3}>실험 기록 — epoch별 정확도 비교</StepTitle>
+                <p className="text-sm text-txt2 mb-3">
+                  🎯 미션: epoch를 <b>5, 15, 30</b>으로 각각 학습시켜 정확도를 비교해보세요.
+                </p>
+                <div className="overflow-hidden rounded-xl border border-brd">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-txt3 bg-[#F7F7F4]">
+                        <th className="text-left font-semibold px-3 py-2">#</th>
+                        <th className="text-left font-semibold px-3 py-2">epoch(반복)</th>
+                        <th className="text-left font-semibold px-3 py-2">정확도</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {state.yolo_runs.map((r, i) => {
+                        const isLast = i === state.yolo_runs.length - 1;
+                        return (
+                          <tr
+                            key={i}
+                            className={`border-t border-brd ${isLast ? "bg-g5" : ""}`}
+                          >
+                            <td className="px-3 py-2 font-mono text-txt3">{i + 1}</td>
+                            <td className="px-3 py-2 font-mono font-bold text-txt2">{r.epoch}</td>
+                            <td
+                              className={`px-3 py-2 font-mono font-extrabold ${
+                                isLast ? "text-g1" : "text-txt2"
+                              }`}
+                            >
+                              {r.accuracy}%
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {state.yolo_runs.length >= 2 && (
+                  <p className="text-xs text-txt3 mt-3">
+                    👀 epoch를 2배로 늘려도 정확도는 조금밖에 안 올랐죠? 이게 바로{" "}
+                    <b>수확체감</b>이에요.
+                  </p>
+                )}
+                <button
+                  onClick={() => clearYoloRuns(room)}
+                  className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
+                >
+                  기록 지우기
+                </button>
+              </div>
+            )}
+
+            {/* ④ 진단 */}
             {(phase === "done" || active) && (
               <div className="bg-bg-card border border-brd rounded-2xl p-5">
-                <StepTitle n={3}>새 사진으로 진단하기</StepTitle>
+                <StepTitle n={4}>새 사진으로 진단하기</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
                   학습된 모델에 새 잎을 넣으면 <b>종류와 확률</b>로 답해요. 결과는 DB에
                   저장돼요.
@@ -306,6 +566,92 @@ export default function YoloStationPage() {
                 </button>
               </div>
             )}
+
+            {/* ⑤ 테스트 잎으로 정밀도 확인 — 미니 혼동행렬 (전원 심화) */}
+            {phase === "done" && (
+              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                <StepTitle n={5}>테스트 잎으로 정밀도 확인</StepTitle>
+                <p className="text-sm text-txt2 mb-3">
+                  정답을 숨긴 테스트 잎을 넣어 모델이 얼마나 정확히 맞히는지 세어봐요.
+                  낮은 epoch로 학습하면 <b>오탐</b>이 늘어나는 걸 직접 확인해보세요.
+                </p>
+                <button
+                  onClick={testLeaf}
+                  disabled={tests.length >= 12}
+                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 mb-4"
+                >
+                  🧪 테스트 잎 진단 ({tests.length}/12)
+                </button>
+
+                {tests.length > 0 && (
+                  <>
+                    <div className="overflow-hidden rounded-xl border border-brd">
+                      <table className="w-full text-sm text-center">
+                        <thead>
+                          <tr className="text-txt3 bg-[#F7F7F4]">
+                            <th className="px-3 py-2 font-semibold text-left">실제 \ 예측</th>
+                            <th className="px-3 py-2 font-semibold">건강</th>
+                            <th className="px-3 py-2 font-semibold">병</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-t border-brd">
+                            <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">건강</td>
+                            <td className="px-3 py-2 font-mono font-bold text-g1">{TN}</td>
+                            <td className="px-3 py-2 font-mono font-bold text-red">{FP}</td>
+                          </tr>
+                          <tr className="border-t border-brd">
+                            <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">병</td>
+                            <td className="px-3 py-2 font-mono font-bold text-txt2">{FN}</td>
+                            <td className="px-3 py-2 font-mono font-bold text-g1">{TP}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-3 text-sm">
+                      <span>
+                        정밀도(precision){" "}
+                        <b className="text-g1">{precision == null ? "—" : `${precision}%`}</b>
+                      </span>
+                      <span>
+                        오탐(FP) <b className="text-red">{FP}개</b>
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-txt3 mt-3 leading-relaxed">
+                      정확도가 낮으면 <b>오탐(건강한 잎을 병이라고 오해)</b>이 늘어요 — 농부가
+                      멀쩡한 작물에 약을 치는 헛수고를 하게 되죠. 그래서 실제 앱은 신뢰도{" "}
+                      <b>75% 미만이면 판단을 보류</b>해요.
+                    </p>
+                    <button
+                      onClick={() => clearYoloTests(room)}
+                      className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
+                    >
+                      기록 지우기
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* ⑥ 생각 정리 (전원) */}
+            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <StepTitle n={6}>생각 정리</StepTitle>
+              <p className="text-sm text-txt2 mb-3">
+                🤔 AI 정확도를 높이려면 어떻게 해야 할까요? (epoch 실험에서 알게 된 점을 적어보세요)
+              </p>
+              <textarea
+                value={state.reflections["yolo"] ?? ""}
+                onChange={(e) => setReflection(room, "yolo", e.target.value)}
+                rows={3}
+                placeholder="예: epoch를 늘리면 정확도가 오르지만 어느 순간부터는 거의 안 올랐다…"
+                className="w-full rounded-xl border border-brd bg-bg-main p-3 text-sm text-txt2 resize-y focus:border-g1 focus:outline-none"
+              />
+              {(state.reflections["yolo"] ?? "").trim().length > 0 && (
+                <p className="text-xs text-g1 font-bold mt-2">✓ 저장됨</p>
+              )}
+            </div>
           </>
         }
         right={

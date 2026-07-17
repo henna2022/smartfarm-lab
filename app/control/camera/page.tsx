@@ -6,6 +6,7 @@ import {
   useRoom,
   useRoomState,
   insertCameraFrame,
+  setCameraSummary,
   activateStation,
   deactivateStation,
 } from "@/lib/sim";
@@ -25,6 +26,15 @@ import {
 } from "../shared";
 
 const SCENES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
+
+// note(SCENES) 종류별 이모지/색 — 타임라인 배지 구분용
+type NoteMeta = { emoji: string; badge: string };
+function noteMeta(note: string): NoteMeta {
+  if (note.includes("잎")) return { emoji: "🌿", badge: "bg-g5 border-g4 text-g1" };
+  if (note.includes("꽃")) return { emoji: "🌸", badge: "bg-[#fdf2f8] border-[#f9c9dd] text-[#be1a5f]" };
+  if (note.includes("열매")) return { emoji: "🍓", badge: "bg-[#fef2f2] border-[#f7c9c9] text-[#c23a3a]" };
+  return { emoji: "🪴", badge: "bg-[#f6f5ef] border-brd text-txt2" }; // 포기 전체 등
+}
 
 type Phase = "idle" | "connecting" | "ready" | "live";
 
@@ -200,6 +210,95 @@ export default function CameraStationPage() {
               emptyHint="아직 영상이 없어요. ③에서 '라이브 켜기'를 눌러보세요."
               format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
             />
+
+            {/* 🗓 감지 로그 타임라인 (라이브 active일 때) */}
+            {active && (
+              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-lg">🗓</span>
+                  <h3 className="text-sm font-extrabold">감지 로그 타임라인</h3>
+                </div>
+                <p className="text-xs text-txt3 mb-4">
+                  카메라가 시간마다 무엇을 봤는지 위에서 아래로 쌓여요.{" "}
+                  <b className="text-g1">스냅샷을 몇 장 더 찍어 기록을 쌓아보세요.</b>
+                </p>
+
+                {state.camera_frames.length === 0 ? (
+                  <p className="text-sm text-txt3 text-center py-6">
+                    아직 감지 기록이 없어요. 왼쪽 ③에서 스냅샷을 찍어보세요.
+                  </p>
+                ) : (
+                  <ol className="relative ml-2 border-l-2 border-g4 space-y-4">
+                    {[...state.camera_frames]
+                      .slice()
+                      .reverse()
+                      .map((f, idx) => {
+                        const meta = noteMeta(f.note);
+                        const latest = idx === 0; // 가장 최근 항목 강조
+                        return (
+                          <li key={f.id} className="relative pl-5">
+                            <span
+                              className={`absolute -left-[9px] top-1.5 w-4 h-4 rounded-full ${
+                                latest ? "bg-g1 ring-2 ring-g4" : "bg-g4"
+                              }`}
+                            />
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className={`font-mono ${
+                                  latest ? "text-g1 font-bold text-[13px]" : "text-txt3 text-[12px]"
+                                }`}
+                              >
+                                {fmtTime(f.created_at)}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${meta.badge}`}
+                              >
+                                <span>{meta.emoji}</span>
+                                {f.note}
+                              </span>
+                              {latest && (
+                                <span className="text-[10px] font-bold text-g1">← 방금</span>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                  </ol>
+                )}
+              </div>
+            )}
+
+            {/* ✍️ 오늘 농장 요약 (전원 심화) */}
+            {active && (
+              <div className="bg-g5 border border-g4 rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="text-lg">✍️</span>
+                  <h3 className="text-sm font-extrabold text-g1">오늘 농장 요약</h3>
+                </div>
+                <p className="text-sm text-txt2 leading-relaxed mb-3">
+                  이 감지 기록을 보고, <b>오늘 딸기 농장에 무슨 일이 있었는지 한 문장으로</b>{" "}
+                  정리해보세요.
+                </p>
+                <textarea
+                  value={state.camera_summary}
+                  onChange={(e) => setCameraSummary(room, e.target.value)}
+                  rows={3}
+                  placeholder="오늘 우리 농장은 ______ 했다."
+                  className="w-full resize-none rounded-xl border border-brd bg-bg-card px-3.5 py-2.5 text-sm text-txt placeholder:text-txt3 focus:outline-none focus:border-g3"
+                />
+                {state.camera_summary.trim().length > 0 && (
+                  <p className="mt-2 text-xs font-bold text-g1" style={{ animation: "fadeIn 0.3s" }}>
+                    ✅ 요약 저장됨
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* 🔗 개념 연결 — STEP2 AI 비전 + 카메라 = 자동 병해 감시 (캡스톤 예습) */}
+            <ConceptCard emoji="🔗" title="카메라 + AI 비전 = 자동 감시">
+              STEP2에서 배운 <b>AI 비전</b>이 이 카메라 영상과 만나면, 사람이 계속 안 봐도{" "}
+              <b>자동으로 병해를 감시</b>할 수 있어요. 다음 캡스톤에서 직접 이어 붙여볼 거예요.
+            </ConceptCard>
 
             {active && (
               <>

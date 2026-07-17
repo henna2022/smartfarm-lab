@@ -12,6 +12,7 @@ import {
   insertWeather,
   activateStation,
   deactivateStation,
+  setReflection,
 } from "@/lib/sim";
 import {
   LabShell,
@@ -41,6 +42,30 @@ const SKY_EMOJI: Record<string, string> = { 맑음: "☀️", 구름: "⛅", 비
 const keyStorage = (room: string) => `dg_kma_key:${room}`;
 const DATA_GO_KR_URL = "https://www.data.go.kr/data/15084084/openapi.do";
 
+// 🪪 data.go.kr 인증키 발급 실제 절차 (승인이 즉시 나므로 간소화하지 않고 그대로 안내)
+const KEY_STEPS: { title: string; desc: React.ReactNode }[] = [
+  {
+    title: "data.go.kr 접속 → 회원가입 / 로그인",
+    desc: "공공데이터포털에 들어가 로그인해요. 계정이 없으면 회원가입부터 (이미 있으면 로그인만).",
+  },
+  {
+    title: "‘기상청_단기예보 조회서비스’ 검색",
+    desc: "상단 검색창에 그대로 붙여넣어 검색하면 목록 맨 위에 나와요.",
+  },
+  {
+    title: "해당 오픈API 클릭 → [활용신청] 버튼",
+    desc: "목록에서 오픈API를 눌러 들어간 뒤 [활용신청]을 눌러요. 신청하면 즉시 자동 승인돼요.",
+  },
+  {
+    title: "마이페이지 → 오픈API → 개발계정 → 일반 인증키",
+    desc: "활용신청 후 몇 초~1분이면 마이페이지에 키가 보여요. 두 종류 중 Decoding 키를 복사해요.",
+  },
+  {
+    title: "복사한 키를 아래 칸에 붙여넣기 → 인증키 저장",
+    desc: "복사한 일반 인증키(Decoding)를 아래 ①의 입력칸에 붙여넣고 ‘인증키 저장’을 눌러요.",
+  },
+];
+
 type Phase = "idle" | "locating" | "fetching" | "sim";
 
 export default function WeatherStationPage() {
@@ -56,6 +81,7 @@ export default function WeatherStationPage() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showRegions, setShowRegions] = useState(false);
+  const [showKeyGuide, setShowKeyGuide] = useState(false); // "발급 방법 자세히 보기" 펼침 상태
   const [selRegion, setSelRegion] = useState(REGIONS[0]);
   const [lastGrid, setLastGrid] = useState<{ nx: number; ny: number } | null>(null);
 
@@ -254,6 +280,49 @@ export default function WeatherStationPage() {
                   방금 신청했다면 키가 등록되기까지 몇 분~1시간 정도 걸릴 수 있어요.
                 </span>
               </p>
+
+              {/* 🪪 발급 방법 자세히 보기 (접기/펼치기) — 실제 절차를 번호 배지로 안내 */}
+              <div className="mb-3 rounded-xl border border-g4 bg-g5/60 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowKeyGuide((v) => !v)}
+                  aria-expanded={showKeyGuide}
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 text-left"
+                >
+                  <span className="text-sm font-extrabold text-g1">
+                    🪪 인증키 발급 방법 (2분)
+                  </span>
+                  <span className="ml-auto text-xs font-bold text-g1">
+                    {showKeyGuide ? "접기 ▲" : "자세히 보기 ▼"}
+                  </span>
+                </button>
+                {showKeyGuide && (
+                  <div className="px-3.5 pb-3.5 pt-1" style={{ animation: "fadeIn 0.25s ease-out" }}>
+                    <ol className="space-y-2.5">
+                      {KEY_STEPS.map((s, i) => (
+                        <li key={i} className="flex gap-2.5">
+                          <span className="shrink-0 mt-0.5 w-5 h-5 rounded-full bg-g1 text-white text-[11px] font-extrabold flex items-center justify-center">
+                            {i + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-bold text-txt leading-snug">{s.title}</p>
+                            <p className="text-xs text-txt2 leading-relaxed mt-0.5">{s.desc}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                    <a
+                      href={DATA_GO_KR_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 mt-3 bg-g1 text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition"
+                    >
+                      🔗 data.go.kr 열기 (새 탭)
+                    </a>
+                  </div>
+                )}
+              </div>
+
               {apiKey && !editingKey ? (
                 <div className="bg-g5 border border-g4 rounded-xl p-3.5 flex items-center gap-2.5">
                   <span>✅</span>
@@ -434,6 +503,21 @@ export default function WeatherStationPage() {
                   )}
                 </>
               )}
+            </div>
+
+            {/* 🤔 생각 정리 — 성찰 입력 (전원, state.reflections["weather"]에 저장) */}
+            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <h3 className="text-base font-extrabold mb-1">🤔 생각 정리</h3>
+              <p className="text-sm text-txt2 mb-3">
+                나라가 날씨 데이터를 누구나 무료로 쓰게 여는 이유는 뭘까요?
+              </p>
+              <textarea
+                value={state.reflections["weather"] ?? ""}
+                onChange={(e) => setReflection(room, "weather", e.target.value)}
+                rows={3}
+                placeholder="내 생각을 자유롭게 적어보세요."
+                className="w-full resize-none rounded-xl border border-brd bg-bg-main px-3.5 py-2.5 text-sm text-txt placeholder:text-txt3 focus:outline-none focus:border-g3"
+              />
             </div>
           </>
         }

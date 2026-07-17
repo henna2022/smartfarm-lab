@@ -71,7 +71,13 @@ export default function ControlHubPage() {
       right={
         <>
           <RoomBadge room={room} />
-          <TeacherCheckButton room={room} stations={state.stations} />
+          <TeacherCheckButton room={room} state={state} />
+          <Link
+            href="/control/quiz"
+            className="text-sm font-bold text-g1 bg-white border-2 border-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap"
+          >
+            🏁 마무리 퀴즈
+          </Link>
           <Link
             href="/control/app"
             className="text-sm font-bold text-white bg-g1 px-3.5 py-1.5 rounded-full"
