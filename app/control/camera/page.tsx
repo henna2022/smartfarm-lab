@@ -24,16 +24,29 @@ import {
   fmtTime,
   Term,
 } from "../shared";
+import {
+  Camera,
+  CheckCircle2,
+  Sprout,
+  Calendar,
+  MessageSquareText,
+  Leaf,
+  Flower2,
+  type LucideIcon,
+  RadioTower,
+  Link2,
+  Smartphone,
+} from "lucide-react";
 
 const SCENES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
 
-// note(SCENES) 종류별 이모지/색 — 타임라인 배지 구분용
-type NoteMeta = { emoji: string; badge: string };
+// note(SCENES) 종류별 아이콘/색 — 타임라인 배지 구분용
+type NoteMeta = { Icon: LucideIcon; badge: string };
 function noteMeta(note: string): NoteMeta {
-  if (note.includes("잎")) return { emoji: "🌿", badge: "bg-g5 border-g4 text-g1" };
-  if (note.includes("꽃")) return { emoji: "🌸", badge: "bg-[#fdf2f8] border-[#f9c9dd] text-[#be1a5f]" };
-  if (note.includes("열매")) return { emoji: "🍓", badge: "bg-[#fef2f2] border-[#f7c9c9] text-[#c23a3a]" };
-  return { emoji: "🪴", badge: "bg-[#f6f5ef] border-brd text-txt2" }; // 포기 전체 등
+  if (note.includes("잎")) return { Icon: Leaf, badge: "bg-g5 border-g4 text-g1" };
+  if (note.includes("꽃")) return { Icon: Flower2, badge: "bg-[#fdf2f8] border-[#f9c9dd] text-[#be1a5f]" };
+  if (note.includes("열매")) return { Icon: Sprout, badge: "bg-[#fef2f2] border-[#f7c9c9] text-[#c23a3a]" };
+  return { Icon: Sprout, badge: "bg-[#f6f5ef] border-brd text-txt2" }; // 포기 전체 등
 }
 
 type Phase = "idle" | "connecting" | "ready" | "live";
@@ -79,7 +92,7 @@ export default function CameraStationPage() {
     >
       <StationTitle
         step={4}
-        emoji="📷"
+        emoji={<Camera className="w-8 h-8 text-g1" />}
         title="카메라(영상) 연결"
         sub="작물을 실시간으로 보는 카메라를 앱에 연결해요"
         active={active}
@@ -88,7 +101,7 @@ export default function CameraStationPage() {
       <LabColumns
         left={
           <>
-            <ConceptCard emoji="📡" title="카메라는 어떻게 핸드폰에 보여요?">
+            <ConceptCard emoji={<RadioTower className="w-5 h-5 text-g1" />} title="카메라는 어떻게 핸드폰에 보여요?">
               USB 웹캠은 <b>혼자선 인터넷에 못 올라가요</b>(WiFi·두뇌가 없음). 그래서{" "}
               <b>WiFi 카메라(ESP32-CAM)</b>가 사진을 <b>클라우드(Supabase)</b>에 올리고,
               앱은 그 주소(
@@ -110,9 +123,10 @@ export default function CameraStationPage() {
               {phase === "idle" ? (
                 <button
                   onClick={connect}
-                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
                 >
-                  📷 카메라 연결하기
+                  <Camera className="w-4 h-4 shrink-0" />
+                  카메라 연결하기
                 </button>
               ) : phase === "connecting" ? (
                 <div className="inline-block bg-bg-main border border-brd text-txt3 font-bold text-sm px-5 py-2.5 rounded-xl">
@@ -120,7 +134,7 @@ export default function CameraStationPage() {
                 </div>
               ) : (
                 <div className="bg-g5 border border-g4 rounded-xl p-3.5 flex items-center gap-2.5">
-                  <span>✅</span>
+                  <CheckCircle2 className="w-5 h-5 text-g1 shrink-0" />
                   <div className="min-w-0">
                     <p className="text-[11px] text-txt3">연결된 카메라 주소</p>
                     <p className="text-[13px] font-mono font-bold text-g1 truncate">{urlMasked}</p>
@@ -160,16 +174,24 @@ export default function CameraStationPage() {
                 <button
                   onClick={goLive}
                   disabled={phase === "idle" || phase === "connecting"}
-                  className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
+                  className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
                 >
-                  {phase === "idle" || phase === "connecting" ? "먼저 카메라를 연결해 주세요" : "🔴 라이브 켜기"}
+                  {phase === "idle" || phase === "connecting" ? (
+                    "먼저 카메라를 연결해 주세요"
+                  ) : (
+                    <>
+                      <span className="w-2 h-2 rounded-full bg-red-500 inline-block shrink-0" />
+                      라이브 켜기
+                    </>
+                  )}
                 </button>
               ) : (
                 <button
                   onClick={capture}
-                  className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                  className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
                 >
-                  📸 스냅샷 한 장 더 찍기
+                  <Camera className="w-4 h-4 shrink-0" />
+                  스냅샷 한 장 더 찍기
                 </button>
               )}
             </div>
@@ -181,7 +203,7 @@ export default function CameraStationPage() {
             <div className="rounded-2xl overflow-hidden border border-brd bg-[#10241c] aspect-video relative flex items-center justify-center">
               {active ? (
                 <>
-                  <span className="text-6xl" style={{ animation: "simPulse 2s infinite" }}>🍓</span>
+                  <Sprout className="w-12 h-12 text-g3" style={{ animation: "simPulse 2s infinite" }} />
                   <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/60 text-white text-[11px] font-bold px-2 py-1 rounded-md">
                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" style={{ animation: "simPulse 1.2s infinite" }} />
                     LIVE
@@ -192,7 +214,7 @@ export default function CameraStationPage() {
                 </>
               ) : (
                 <div className="text-center text-white/40">
-                  <p className="text-3xl mb-1">📷</p>
+                  <Camera className="w-8 h-8 mb-1 mx-auto block" />
                   <p className="text-xs">아직 카메라가 연결되지 않았어요</p>
                 </div>
               )}
@@ -215,7 +237,7 @@ export default function CameraStationPage() {
             {active && (
               <div className="bg-bg-card border border-brd rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-lg">🗓</span>
+                  <Calendar className="w-5 h-5 shrink-0" />
                   <h3 className="text-sm font-extrabold">감지 로그 타임라인</h3>
                 </div>
                 <p className="text-xs text-txt3 mb-4">
@@ -234,6 +256,7 @@ export default function CameraStationPage() {
                       .reverse()
                       .map((f, idx) => {
                         const meta = noteMeta(f.note);
+                        const Icon = meta.Icon;
                         const latest = idx === 0; // 가장 최근 항목 강조
                         return (
                           <li key={f.id} className="relative pl-5">
@@ -253,7 +276,7 @@ export default function CameraStationPage() {
                               <span
                                 className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${meta.badge}`}
                               >
-                                <span>{meta.emoji}</span>
+                                <Icon className="w-3 h-3 shrink-0" />
                                 {f.note}
                               </span>
                               {latest && (
@@ -272,7 +295,7 @@ export default function CameraStationPage() {
             {active && (
               <div className="bg-g5 border border-g4 rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-lg">✍️</span>
+                  <MessageSquareText className="w-5 h-5 text-g1 shrink-0" />
                   <h3 className="text-sm font-extrabold text-g1">오늘 농장 요약</h3>
                 </div>
                 <p className="text-sm text-txt2 leading-relaxed mb-3">
@@ -287,22 +310,23 @@ export default function CameraStationPage() {
                   className="w-full resize-none rounded-xl border border-brd bg-bg-card px-3.5 py-2.5 text-sm text-txt placeholder:text-txt3 focus:outline-none focus:border-g3"
                 />
                 {state.camera_summary.trim().length > 0 && (
-                  <p className="mt-2 text-xs font-bold text-g1" style={{ animation: "fadeIn 0.3s" }}>
-                    ✅ 요약 저장됨
+                  <p className="mt-2 text-xs font-bold text-g1 inline-flex items-center gap-1" style={{ animation: "fadeIn 0.3s" }}>
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    요약 저장됨
                   </p>
                 )}
               </div>
             )}
 
             {/* 🔗 개념 연결 — STEP2 AI 비전 + 카메라 = 자동 병해 감시 (캡스톤 예습) */}
-            <ConceptCard emoji="🔗" title="카메라 + AI 비전 = 자동 감시">
+            <ConceptCard emoji={<Link2 className="w-5 h-5 text-g1" />} title="카메라 + AI 비전 = 자동 감시">
               STEP2에서 배운 <b>AI 비전</b>이 이 카메라 영상과 만나면, 사람이 계속 안 봐도{" "}
               <b>자동으로 병해를 감시</b>할 수 있어요. 다음 캡스톤에서 직접 이어 붙여볼 거예요.
             </ConceptCard>
 
             {active && (
               <>
-                <DoneBanner href="/control/app" cta="📱 내 앱에서 확인">
+                <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />내 앱에서 확인</span>}>
                   실시간 화면의 카메라가 켜졌어요!
                 </DoneBanner>
                 <button

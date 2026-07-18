@@ -14,6 +14,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
+import { Sprout, X, Check, Database, ClipboardCheck } from "lucide-react";
 import { depthSummary, RoomState, SimRow, Station, StationState } from "@/lib/sim";
 
 const cell = (row: SimRow, key: string): unknown =>
@@ -49,7 +50,7 @@ export function LabShell({
             <span className="w-4" />
           )}
           <Link href="/control" className="flex items-center gap-2 font-extrabold text-g1">
-            <span className="text-lg">🌱</span>
+            <Sprout className="w-5 h-5 shrink-0" />
             <span className="text-[15px] hidden sm:inline">닥터 그린 · 가상 실습실</span>
           </Link>
           <div className="ml-auto flex items-center gap-2.5">{right}</div>
@@ -202,7 +203,10 @@ export function TeacherCheckButton({
         onClick={() => setOpen(false)}
         className="fixed top-6 right-6 z-10 text-base font-extrabold text-txt2 bg-white border border-brd rounded-full px-5 py-2.5 hover:border-g3"
       >
-        ✕ 닫기
+        <span className="inline-flex items-center gap-1.5">
+          <X className="w-4 h-4" />
+          닫기
+        </span>
       </button>
       <div className="min-h-full flex flex-col items-center justify-center gap-8 p-8 py-20">
         <p className="text-2xl font-extrabold text-txt3">선생님 확인 화면</p>
@@ -219,7 +223,11 @@ export function TeacherCheckButton({
                   on ? "bg-g5 border-g3 text-g1" : "bg-[#F2F2EE] border-brd text-txt3"
                 }`}
               >
-                <span className="text-5xl font-extrabold">{on ? "✓" : "–"}</span>
+                {on ? (
+                  <Check className="w-12 h-12" strokeWidth={2.5} />
+                ) : (
+                  <span className="text-5xl font-extrabold">–</span>
+                )}
                 <span className="text-lg font-bold">{label}</span>
               </div>
             );
@@ -247,7 +255,10 @@ export function TeacherCheckButton({
         onClick={() => setOpen(true)}
         className="text-sm font-bold text-g1 bg-white border-2 border-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap"
       >
-        📋 선생님 확인
+        <span className="inline-flex items-center gap-1.5">
+          <ClipboardCheck className="w-4 h-4" />
+          선생님 확인
+        </span>
       </button>
       {open && mounted && createPortal(overlay, document.body)}
     </>
@@ -263,7 +274,7 @@ export function StationTitle({
   active,
 }: {
   step: number;
-  emoji: string;
+  emoji: React.ReactNode;
   title: string;
   sub: string;
   active: boolean;
@@ -289,7 +300,7 @@ export function ConceptCard({
   title,
   children,
 }: {
-  emoji: string;
+  emoji: React.ReactNode;
   title: string;
   children: React.ReactNode;
 }) {
@@ -317,13 +328,16 @@ export function StepTitle({ n, children }: { n: number; children: React.ReactNod
 }
 
 // ━━━ 전송 흐름 애니메이션: [출발] → 인터넷 → [Supabase] ━━━
-export function FlowDiagram({ from, pingKey }: { from: string; pingKey: number }) {
+export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey: number }) {
   return (
     <div className="relative bg-bg-card border border-brd rounded-2xl px-5 py-3.5 overflow-hidden">
       <div className="flex items-center justify-between gap-2 text-xs font-bold">
         <span className="text-txt2 whitespace-nowrap">{from}</span>
         <span className="text-txt3">·· 인터넷 ··</span>
-        <span className="text-g1 whitespace-nowrap">🗄 Supabase</span>
+        <span className="inline-flex items-center gap-1 text-g1 whitespace-nowrap">
+          <Database className="w-3.5 h-3.5 shrink-0" />
+          Supabase
+        </span>
       </div>
       {pingKey > 0 && (
         <span
@@ -407,7 +421,7 @@ export function SupabasePanel({
   return (
     <div className="rounded-2xl border border-brd overflow-hidden bg-bg-card shadow-sm">
       <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
-        <span className="text-base">🗄</span>
+        <Database className="w-4 h-4 text-white shrink-0" />
         <span className="text-[13px] font-bold text-white">가상 Supabase</span>
         <span className="text-xs font-mono text-[#9aa5b1] truncate">public.{table}</span>
         <span className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
@@ -477,7 +491,7 @@ export function DoneBanner({
 }: {
   children: React.ReactNode;
   href: string;
-  cta: string;
+  cta: React.ReactNode;
 }) {
   return (
     <div

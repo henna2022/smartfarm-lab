@@ -16,8 +16,39 @@ import {
   RoomState,
 } from "@/lib/sim";
 import { LabShell, RoomBadge, fmtTime } from "../shared";
+import {
+  Sun,
+  Cloud,
+  CloudRain,
+  Snowflake,
+  Thermometer,
+  Lock,
+  Settings,
+  X,
+  Target,
+  PartyPopper,
+  Lightbulb,
+  Sprout,
+  Droplet,
+  Bug,
+  Leaf,
+} from "lucide-react";
 
-const SKY_EMOJI: Record<string, string> = { 맑음: "☀️", 구름: "⛅", 비: "🌧️", 눈: "❄️" };
+// 하늘 상태 → lucide 아이콘 (기존 SKY_EMOJI 맵 대체)
+function skyIcon(sky: string, className: string) {
+  switch (sky) {
+    case "맑음":
+      return <Sun className={className} />;
+    case "구름":
+      return <Cloud className={className} />;
+    case "비":
+      return <CloudRain className={className} />;
+    case "눈":
+      return <Snowflake className={className} />;
+    default:
+      return <Thermometer className={className} />;
+  }
+}
 const LABEL_COLOR: Record<string, string> = {
   "건강한 잎": "#4ECAA0",
   "병해 의심": "#F08080",
@@ -41,6 +72,7 @@ const CONDITIONS: { source: Station; label: string }[] = [
   { source: "sensor", label: "습도가 40% 아래로 내려가면(건조)" },
   { source: "sensor", label: "습도가 80%를 넘으면(과습)" },
   { source: "sensor", label: "온도가 30°C를 넘으면" },
+  { source: "sensor", label: "토양수분이 30% 아래로 내려가면(마름)" },
   { source: "camera", label: "열매가 감지되면" },
   { source: "camera", label: "잎이 시들어 보이면" },
 ];
@@ -60,6 +92,7 @@ type Sit = {
   sky: "맑음" | "구름" | "비";
   temp: number;
   hum: number;
+  soil: number; // 토양수분(%)
   aiLabel: "건강한 잎" | "병해 의심" | "해충 흔적";
   fruit: boolean; // 열매가 보임
   wilt: boolean; // 잎이 시듦
@@ -74,6 +107,7 @@ const CONDITION_EVAL: Record<string, (s: Sit) => boolean> = {
   "습도가 40% 아래로 내려가면(건조)": (s) => s.hum < 40,
   "습도가 80%를 넘으면(과습)": (s) => s.hum > 80,
   "온도가 30°C를 넘으면": (s) => s.temp > 30,
+  "토양수분이 30% 아래로 내려가면(마름)": (s) => s.soil < 30,
   "열매가 감지되면": (s) => s.fruit === true,
   "잎이 시들어 보이면": (s) => s.wilt === true,
 };
@@ -96,6 +130,7 @@ function initSit(state: RoomState): Sit {
     sky,
     temp: sr ? sr.temp : 24,
     hum: sr ? sr.hum : 60,
+    soil: 55,
     aiLabel,
     fruit: false,
     wilt: false,
@@ -131,7 +166,7 @@ function Locked({ step, href, label }: { step: string; href: string; label: stri
       href={href}
       className="flex items-center gap-2 bg-[#F4F4F1] border border-dashed border-brd rounded-2xl p-4 text-txt3"
     >
-      <span className="text-lg">🔒</span>
+      <Lock className="w-5 h-5 shrink-0" />
       <p className="text-[12px] leading-snug">
         <b className="text-txt2">{step}</b>을 먼저 연결하면 {label}이 켜져요 ›
       </p>
@@ -162,7 +197,9 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
 
   return (
     <section className="mt-10 rounded-3xl bg-bg-card border border-brd p-6 sm:p-8">
-      <h2 className="text-xl font-extrabold mb-1.5">⚙️ 스마트팜 자동화 규칙 만들기</h2>
+      <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
+        <Settings className="w-5 h-5 text-g1" /> 스마트팜 자동화 규칙 만들기
+      </h2>
       <p className="text-sm text-txt2 leading-relaxed mb-6">
         센서·AI·날씨·카메라 하나하나는 단순하지만,{" "}
         <b className="text-g1">‘만약 ~이면 → ~한다’ 규칙으로 조합</b>하면 사람 없이도 똑똑하게
@@ -220,6 +257,9 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
             ＋ 규칙 추가
           </button>
         </div>
+        <p className="text-xs text-txt3 leading-relaxed mt-3">
+          물 주기는 공기 습도가 아니라 흙(토양수분)으로 판단해요.
+        </p>
       </div>
 
       {/* 만든 규칙 목록 */}
@@ -243,9 +283,9 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
               <button
                 onClick={() => removeRule(room, r.id)}
                 aria-label="규칙 삭제"
-                className="shrink-0 text-txt3 hover:text-red-500 text-lg font-bold px-1.5"
+                className="shrink-0 text-txt3 hover:text-red-500 px-1.5"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
           ))
@@ -285,7 +325,8 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
           })}
         </div>
         <p className="text-xs text-txt3 leading-relaxed">
-          🎯 목표: <b className="text-txt2">3개 이상의 규칙</b>을,{" "}
+          <Target className="inline w-3.5 h-3.5 align-[-0.15em] text-txt2" /> 목표:{" "}
+          <b className="text-txt2">3개 이상의 규칙</b>을,{" "}
           <b className="text-txt2">서로 다른 데이터 3종 이상</b>으로 만들어보세요. (지금 규칙{" "}
           {rules.length}개 · 데이터 {sources.length}종)
         </p>
@@ -297,7 +338,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
           className="mt-5 rounded-2xl bg-g1 text-white p-5"
           style={{ animation: "fadeIn 0.4s" }}
         >
-          <p className="text-2xl mb-1">🎉</p>
+          <PartyPopper className="w-6 h-6 mb-1" />
           <p className="text-sm font-bold leading-relaxed">
             데이터를 조합해 스스로 판단하는 스마트팜을 설계했어요! 이게 바로 진짜 스마트팜의
             핵심이에요.
@@ -320,7 +361,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   // 심화 예시 규칙 2개 넣기 (이미 같은 규칙이 있으면 중복 추가 방지)
   const exampleRules: { source: Station; condition: string; action: string }[] = [
     { source: "sensor", condition: "습도가 80%를 넘으면(과습)", action: "물 주기를 줄인다" },
-    { source: "sensor", condition: "습도가 40% 아래로 내려가면(건조)", action: "물을 준다" },
+    { source: "sensor", condition: "토양수분이 30% 아래로 내려가면(마름)", action: "물을 준다" },
   ];
   const addExampleRules = () => {
     exampleRules.forEach((w) => {
@@ -331,7 +372,9 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
 
   return (
     <section className="mt-8 rounded-3xl bg-bg-card border border-brd p-6 sm:p-8">
-      <h2 className="text-xl font-extrabold mb-1.5">⚙️ 규칙 시뮬레이터</h2>
+      <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
+        <Settings className="w-5 h-5 text-g1" /> 규칙 시뮬레이터
+      </h2>
       <p className="text-sm text-txt2 leading-relaxed mb-6">
         상황을 바꿔보며 내 규칙이 <b className="text-g1">제대로 반응하는지</b> 확인해요. 안 되면
         규칙을 고쳐요. <span className="text-txt3">(설계 → 검증 → 수정)</span>
@@ -342,22 +385,22 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <span className="text-xs font-extrabold text-txt2">빠른 상황 프리셋</span>
           <button
-            onClick={() => setSit((s) => ({ ...s, sky: "맑음", temp: 28, hum: 30 }))}
-            className="text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
+            onClick={() => setSit((s) => ({ ...s, sky: "맑음", temp: 28, hum: 30, soil: 22 }))}
+            className="inline-flex items-center gap-1 text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
           >
-            ☀️ 맑고 건조
+            <Sun className="w-3.5 h-3.5" /> 맑고 건조
           </button>
           <button
-            onClick={() => setSit((s) => ({ ...s, sky: "비", temp: 22, hum: 92 }))}
-            className="text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
+            onClick={() => setSit((s) => ({ ...s, sky: "비", temp: 22, hum: 92, soil: 85 }))}
+            className="inline-flex items-center gap-1 text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
           >
-            🌧 폭우
+            <CloudRain className="w-3.5 h-3.5" /> 폭우
           </button>
           <button
             onClick={() => setSit((s) => ({ ...s, aiLabel: "병해 의심" }))}
-            className="text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
+            className="inline-flex items-center gap-1 text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
           >
-            🦠 병해 발생
+            <Bug className="w-3.5 h-3.5" /> 병해 발생
           </button>
         </div>
 
@@ -423,26 +466,42 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
               className="w-full accent-g1"
             />
           </label>
+
+          <label className="block">
+            <span className="text-xs font-bold text-txt2 mb-1.5 flex items-center gap-1.5">
+              <SourceBadge source="sensor" /> 토양수분{" "}
+              <b className="text-g1">{sit.soil}%</b>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={sit.soil}
+              onChange={(e) => set("soil", Number(e.target.value))}
+              aria-label="토양수분"
+              className="w-full accent-g1"
+            />
+          </label>
         </div>
 
         <div className="flex flex-wrap gap-2 mt-4">
           <button
             onClick={() => set("fruit", !sit.fruit)}
             aria-pressed={sit.fruit}
-            className={`text-xs font-bold rounded-full px-3 py-1.5 border transition active:scale-[0.98] ${
+            className={`inline-flex items-center gap-1 text-xs font-bold rounded-full px-3 py-1.5 border transition active:scale-[0.98] ${
               sit.fruit ? "bg-g1 text-white border-g1" : "bg-bg-card text-txt2 border-brd"
             }`}
           >
-            🍓 열매 보임 {sit.fruit ? "ON" : "OFF"}
+            <Sprout className="w-3.5 h-3.5" /> 열매 보임 {sit.fruit ? "ON" : "OFF"}
           </button>
           <button
             onClick={() => set("wilt", !sit.wilt)}
             aria-pressed={sit.wilt}
-            className={`text-xs font-bold rounded-full px-3 py-1.5 border transition active:scale-[0.98] ${
+            className={`inline-flex items-center gap-1 text-xs font-bold rounded-full px-3 py-1.5 border transition active:scale-[0.98] ${
               sit.wilt ? "bg-g1 text-white border-g1" : "bg-bg-card text-txt2 border-brd"
             }`}
           >
-            🥀 잎 시듦 {sit.wilt ? "ON" : "OFF"}
+            <Leaf className="w-3.5 h-3.5" /> 잎 시듦 {sit.wilt ? "ON" : "OFF"}
           </button>
         </div>
       </div>
@@ -476,7 +535,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
                       fired ? "bg-g1 text-white" : "bg-[#F2F2EE] text-txt3"
                     }`}
                   >
-                    {fired ? "🔴 작동!" : "⚪ 대기"}
+                    {fired ? (<><span className="inline-block w-2 h-2 rounded-full bg-red mr-1 align-middle" />작동!</>) : (<><span className="inline-block w-2 h-2 rounded-full border border-txt3 mr-1 align-middle" />대기</>)}
                   </span>
                   <p className="text-sm text-txt2 flex-1 min-w-0 leading-snug">
                     만약 <b className={fired ? "text-g1" : "text-txt"}>{r.condition}</b> →{" "}
@@ -492,9 +551,10 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
       {/* 심화 콜아웃: 사진+센서 결합으로 "원인"까지 (과습/물부족) */}
       <div className="mt-6 rounded-2xl bg-g5 border border-g4 p-4 sm:p-5">
         <p className="text-sm text-txt2 leading-relaxed mb-3">
-          💡 <b className="text-g1">심화</b> — 사진과 센서를 함께 보면 ‘원인’까지 알 수 있어요.
-          AI가 ‘병 아님’인데 습도가 높으면 → <b className="text-g1">과습</b>, 낮으면 →{" "}
-          <b className="text-g1">물부족</b>!
+          <Lightbulb className="inline w-4 h-4 align-[-0.15em] text-g1" />{" "}
+          <b className="text-g1">심화</b> — 사진과 센서를 함께 보면 ‘원인’까지 알 수 있어요.
+          AI가 ‘병 아님’인데 습도가 높으면 → <b className="text-g1">과습</b>, 토양수분이
+          낮으면 → <b className="text-g1">물부족</b>!
         </p>
         <button
           onClick={addExampleRules}
@@ -511,7 +571,9 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
 function RealAppBridge() {
   return (
     <section className="mt-8 rounded-3xl bg-[#FAFAF7] border border-brd p-6 sm:p-8">
-      <h2 className="text-xl font-extrabold mb-1.5">🌱 진짜 닥터그린 앱은?</h2>
+      <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
+        <Sprout className="w-5 h-5 text-g1" /> 진짜 닥터그린 앱은?
+      </h2>
       <p className="text-sm text-txt2 leading-relaxed">
         네가 연결한 4가지(<b className="text-txt">날씨·AI·센서·카메라</b>)가 실제 앱에서도 똑같이
         작동해요. 실제 앱은 <b className="text-g1">진짜 기상청 API</b>·
@@ -563,7 +625,7 @@ export default function AppPreviewPage() {
         <div>
           {done === 4 ? (
             <div className="rounded-3xl bg-g1 text-white p-7 mb-6" style={{ animation: "fadeIn 0.4s" }}>
-              <p className="text-4xl mb-2">🎉</p>
+              <PartyPopper className="w-9 h-9 mb-2" />
               <h1 className="text-2xl font-extrabold mb-1">내 스마트팜 앱 완성!</h1>
               <p className="text-sm text-g4">4개 기능을 모두 직접 연결했어요.</p>
             </div>
@@ -613,15 +675,15 @@ export default function AppPreviewPage() {
           </div>
 
           <p className="text-xs text-txt3 mt-6 leading-relaxed">
-            👉 오른쪽 화면이 실제 <b>모바일 앱</b>에서 보이는 모습이에요. 실습은 넓은 PC
+            오른쪽 화면이 실제 <b>모바일 앱</b>에서 보이는 모습이에요. 실습은 넓은 PC
             화면에서, 결과물은 앱 크기로 확인해요.
           </p>
         </div>
 
         {/* 오른쪽: 폰 사이즈 결과물 */}
         <div className="app-mock mx-auto lg:mx-0">
-          <div className="bg-[#1f2933] text-white text-center text-[11px] py-1.5 font-bold">
-            🌱 닥터 그린
+          <div className="flex items-center justify-center gap-1 bg-[#1f2933] text-white text-center text-[11px] py-1.5 font-bold">
+            <Sprout className="w-3.5 h-3.5" /> 닥터 그린
           </div>
           <div className="p-3 space-y-3 max-h-[640px] overflow-y-auto thin-scroll">
             {/* 홈 · 날씨 */}
@@ -629,7 +691,7 @@ export default function AppPreviewPage() {
               <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">홈 · 오늘 날씨</p>
               {weather ? (
                 <div className="flex items-center gap-3 bg-bg-card border border-brd rounded-2xl p-4">
-                  <span className="text-3xl">{SKY_EMOJI[weather.sky] ?? "🌡"}</span>
+                  {skyIcon(weather.sky, "w-8 h-8 text-g1 shrink-0")}
                   <div>
                     <p className="text-base font-extrabold">
                       {weather.region} {weather.temp}°C
@@ -671,8 +733,12 @@ export default function AppPreviewPage() {
               {sensor && chart.length > 0 ? (
                 <div className="bg-bg-card border border-brd rounded-2xl p-3">
                   <div className="flex gap-2 mb-2">
-                    <span className="text-[12px] font-bold text-orange">🌡 {sensor.temp}°C</span>
-                    <span className="text-[12px] font-bold text-blue">💧 {sensor.hum}%</span>
+                    <span className="inline-flex items-center gap-1 text-[12px] font-bold text-orange">
+                      <Thermometer className="w-3.5 h-3.5" /> {sensor.temp}°C
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[12px] font-bold text-blue">
+                      <Droplet className="w-3.5 h-3.5" /> {sensor.hum}%
+                    </span>
                   </div>
                   <ResponsiveContainer width="100%" height={90}>
                     <LineChart data={chart}>
@@ -693,7 +759,7 @@ export default function AppPreviewPage() {
               <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">실시간 카메라</p>
               {camOn ? (
                 <div className="rounded-2xl overflow-hidden border border-brd bg-[#10241c] aspect-video relative flex items-center justify-center">
-                  <span className="text-4xl" style={{ animation: "simPulse 2s infinite" }}>🍓</span>
+                  <Sprout className="w-9 h-9 text-g3" style={{ animation: "simPulse 2s infinite" }} />
                   <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/60 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" style={{ animation: "simPulse 1.2s infinite" }} />
                     LIVE

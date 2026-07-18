@@ -18,12 +18,22 @@ import {
   TeacherCheckButton,
   fmtTime,
 } from "./shared";
+import {
+  CloudSun,
+  Search,
+  Thermometer,
+  Camera,
+  Smartphone,
+  Database,
+  Flag,
+  type LucideIcon,
+} from "lucide-react";
 
 const STATIONS: {
   key: Station;
   href: string;
   n: number;
-  emoji: string;
+  Icon: LucideIcon;
   title: string;
   desc: string;
 }[] = [
@@ -31,7 +41,7 @@ const STATIONS: {
     key: "weather",
     href: "/control/weather",
     n: 1,
-    emoji: "🌤",
+    Icon: CloudSun,
     title: "공공데이터 날씨 연결",
     desc: "기상청 공공 API로 우리 동네 날씨를 받아와요",
   },
@@ -39,7 +49,7 @@ const STATIONS: {
     key: "yolo",
     href: "/control/yolo",
     n: 2,
-    emoji: "🔍",
+    Icon: Search,
     title: "AI 비전(YOLO) 학습",
     desc: "작물 사진으로 병해충 찾는 AI를 학습시켜요",
   },
@@ -47,7 +57,7 @@ const STATIONS: {
     key: "sensor",
     href: "/control/sensor",
     n: 3,
-    emoji: "🌡",
+    Icon: Thermometer,
     title: "IoT 센서 연결",
     desc: "온습도 센서 값을 실시간으로 전송해요",
   },
@@ -55,7 +65,7 @@ const STATIONS: {
     key: "camera",
     href: "/control/camera",
     n: 4,
-    emoji: "📷",
+    Icon: Camera,
     title: "카메라(영상) 연결",
     desc: "작물을 실시간으로 보는 카메라를 연결해요",
   },
@@ -74,15 +84,15 @@ export default function ControlHubPage() {
           <TeacherCheckButton room={room} state={state} />
           <Link
             href="/control/quiz"
-            className="text-sm font-bold text-g1 bg-white border-2 border-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-g1 bg-white border-2 border-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap"
           >
-            🏁 마무리 퀴즈
+            <Flag className="w-4 h-4" /> 마무리 퀴즈
           </Link>
           <Link
             href="/control/app"
-            className="text-sm font-bold text-white bg-g1 px-3.5 py-1.5 rounded-full"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-white bg-g1 px-3.5 py-1.5 rounded-full"
           >
-            📱 내 앱
+            <Smartphone className="w-4 h-4" /> 내 앱
           </Link>
         </>
       }
@@ -147,7 +157,7 @@ export default function ControlHubPage() {
               className="group bg-bg-card border border-brd rounded-3xl p-6 hover:border-g3 hover:shadow-md transition"
             >
               <div className="flex items-center justify-between mb-3">
-                <span className="text-4xl">{s.emoji}</span>
+                <s.Icon className="w-9 h-9 text-g1" />
                 <span
                   className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                     on ? "bg-g3 text-g1" : "bg-[#F2F2EE] text-txt3"
@@ -170,7 +180,7 @@ export default function ControlHubPage() {
       {/* 가상 데이터베이스 개요 */}
       <section>
         <div className="flex items-center gap-2 mb-3">
-          <span className="text-lg">🗄</span>
+          <Database className="w-5 h-5 text-g1 shrink-0" />
           <h2 className="text-lg font-extrabold">가상 데이터베이스</h2>
           <span className="text-xs text-txt3">
             버튼을 누르면 데이터가 이 테이블들로 전송돼요

@@ -7,6 +7,26 @@
 // (호출은 CORS 때문에 서버 프록시를 거친다. 가상 DB 연출은 기존 유지)
 import { useEffect, useState } from "react";
 import {
+  CloudSun,
+  Sun,
+  Cloud,
+  CloudRain,
+  Snowflake,
+  Thermometer,
+  Landmark,
+  KeyRound,
+  Link2,
+  CircleCheckBig,
+  TriangleAlert,
+  Lock,
+  LockOpen,
+  MapPin,
+  FlaskConical,
+  MessageSquareText,
+  Smartphone,
+  type LucideIcon,
+} from "lucide-react";
+import {
   useRoom,
   useRoomState,
   insertWeather,
@@ -37,7 +57,18 @@ const REGIONS = [
   { name: "부산", nx: 98, ny: 76, base: 25, skies: ["맑음", "구름"] },
   { name: "제주", nx: 52, ny: 38, base: 27, skies: ["비", "구름"] },
 ];
-const SKY_EMOJI: Record<string, string> = { 맑음: "☀️", 구름: "⛅", 비: "🌧️", 눈: "❄️" };
+// 하늘 상태 → lucide 아이콘 (맑음/구름/비/눈, 그 외엔 온도계로 대체)
+const SKY_ICON: Record<string, LucideIcon> = {
+  맑음: Sun,
+  구름: Cloud,
+  비: CloudRain,
+  눈: Snowflake,
+};
+
+function SkyIcon({ sky, className }: { sky: string; className?: string }) {
+  const Icon = SKY_ICON[sky] ?? Thermometer;
+  return <Icon className={className} />;
+}
 
 const keyStorage = (room: string) => `dg_kma_key:${room}`;
 const DATA_GO_KR_URL = "https://www.data.go.kr/data/15084084/openapi.do";
@@ -229,7 +260,7 @@ export default function WeatherStationPage() {
     >
       <StationTitle
         step={1}
-        emoji="🌤"
+        emoji={<CloudSun className="w-8 h-8 text-g1" />}
         title="공공데이터 날씨 연결"
         sub="진짜 기상청 공공 API를 호출해 지금 날씨를 받아와요"
         active={active}
@@ -238,7 +269,7 @@ export default function WeatherStationPage() {
       <LabColumns
         left={
           <>
-            <ConceptCard emoji="🏛️" title="이번엔 진짜 공공데이터예요!">
+            <ConceptCard emoji={<Landmark className="w-5 h-5 text-g1" />} title="이번엔 진짜 공공데이터예요!">
               날씨·미세먼지 같은 정보는{" "}
               <Term
                 word="공공데이터"
@@ -289,8 +320,9 @@ export default function WeatherStationPage() {
                   aria-expanded={showKeyGuide}
                   className="w-full flex items-center gap-2 px-3.5 py-2.5 text-left"
                 >
-                  <span className="text-sm font-extrabold text-g1">
-                    🪪 인증키 발급 방법 (2분)
+                  <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-g1">
+                    <KeyRound className="w-4 h-4 shrink-0" />
+                    인증키 발급 방법 (2분)
                   </span>
                   <span className="ml-auto text-xs font-bold text-g1">
                     {showKeyGuide ? "접기 ▲" : "자세히 보기 ▼"}
@@ -317,7 +349,8 @@ export default function WeatherStationPage() {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 mt-3 bg-g1 text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition"
                     >
-                      🔗 data.go.kr 열기 (새 탭)
+                      <Link2 className="w-4 h-4 shrink-0" />
+                      data.go.kr 열기 (새 탭)
                     </a>
                   </div>
                 )}
@@ -325,7 +358,7 @@ export default function WeatherStationPage() {
 
               {apiKey && !editingKey ? (
                 <div className="bg-g5 border border-g4 rounded-xl p-3.5 flex items-center gap-2.5">
-                  <span>✅</span>
+                  <CircleCheckBig className="w-5 h-5 text-g1 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] text-txt3">저장된 인증키 · {room}번 방</p>
                     <p className="text-[13px] font-mono font-bold text-g1 truncate">
@@ -361,11 +394,21 @@ export default function WeatherStationPage() {
                       disabled={!keyDraft.trim() || keyChecking}
                       className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 shrink-0"
                     >
-                      {keyChecking ? "인증키 확인 중…" : "🔑 인증키 저장"}
+                      {keyChecking ? (
+                        "인증키 확인 중…"
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          <KeyRound className="w-4 h-4" />
+                          인증키 저장
+                        </span>
+                      )}
                     </button>
                   </div>
                   {keyError && (
-                    <p className="text-xs font-bold text-[#C0392B] mt-2">⚠️ {keyError}</p>
+                    <p className="flex items-start gap-1.5 text-xs font-bold text-[#C0392B] mt-2">
+                      <TriangleAlert className="w-4 h-4 shrink-0 mt-px" />
+                      <span>{keyError}</span>
+                    </p>
                   )}
                 </>
               )}
@@ -417,14 +460,26 @@ export default function WeatherStationPage() {
                       : "text-txt3 bg-bg-card border border-brd"
                   }`}
                 >
-                  {apiKey ? "🔓 켜짐" : "🔒 잠김"}
+                  {apiKey ? (
+                    <span className="inline-flex items-center gap-1">
+                      <LockOpen className="w-3 h-3" />
+                      켜짐
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1">
+                      <Lock className="w-3 h-3" />
+                      잠김
+                    </span>
+                  )}
                 </span>
               </div>
 
               {!apiKey ? (
                 /* 잠금 상태 — 인증키가 없으면 날씨 기능이 명확히 "작동 안 함"으로 보인다 */
                 <div className="text-center py-2">
-                  <div className="text-4xl mb-2 opacity-50">🔒</div>
+                  <div className="mb-2 opacity-50 flex justify-center">
+                    <Lock className="w-9 h-9" />
+                  </div>
                   <p className="text-sm font-bold text-txt2">
                     아직 인증키가 없어서 날씨 기능이 작동하지 않아요
                   </p>
@@ -435,7 +490,10 @@ export default function WeatherStationPage() {
                     disabled
                     className="mt-3 bg-bg-card border border-brd text-txt3 font-extrabold text-sm px-5 py-2.5 rounded-xl opacity-60 cursor-not-allowed"
                   >
-                    🔒 내 위치 날씨 가져오기
+                    <span className="inline-flex items-center gap-1.5">
+                      <Lock className="w-4 h-4" />
+                      내 위치 날씨 가져오기
+                    </span>
                   </button>
                 </div>
               ) : (
@@ -454,11 +512,16 @@ export default function WeatherStationPage() {
                     disabled={busy}
                     className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
                   >
-                    {phase === "locating"
-                      ? "내 위치 확인 중…"
-                      : phase === "fetching"
-                      ? "기상청에서 받아오는 중…"
-                      : "📍 내 위치 날씨 가져오기"}
+                    {phase === "locating" ? (
+                      "내 위치 확인 중…"
+                    ) : phase === "fetching" ? (
+                      "기상청에서 받아오는 중…"
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="w-4 h-4" />
+                        내 위치 날씨 가져오기
+                      </span>
+                    )}
                   </button>
 
                   <button
@@ -489,15 +552,23 @@ export default function WeatherStationPage() {
                   {/* 네트워크/서버 오류 시에만 체험 모드 안내 (학생 키 검증 에러는 발생하지 않음) */}
                   {errorMsg && (
                     <div className="mt-4 rounded-xl p-4 bg-[#FEF3F2] border border-[#F5C6C6]">
-                      <p className="text-sm font-bold text-[#C0392B] mb-2.5">⚠️ {errorMsg}</p>
+                      <p className="flex items-start gap-1.5 text-sm font-bold text-[#C0392B] mb-2.5">
+                        <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{errorMsg}</span>
+                      </p>
                       <button
                         onClick={runSim}
                         disabled={busy}
                         className="bg-bg-card border-2 border-brd text-txt2 font-bold text-sm px-4 py-2 rounded-xl hover:border-g3 disabled:opacity-50"
                       >
-                        {phase === "sim"
-                          ? "체험 데이터 만드는 중…"
-                          : "🧪 체험 모드로 진행 (가상 날씨)"}
+                        {phase === "sim" ? (
+                          "체험 데이터 만드는 중…"
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            <FlaskConical className="w-4 h-4" />
+                            체험 모드로 진행 (가상 날씨)
+                          </span>
+                        )}
                       </button>
                     </div>
                   )}
@@ -507,7 +578,10 @@ export default function WeatherStationPage() {
 
             {/* 🤔 생각 정리 — 성찰 입력 (전원, state.reflections["weather"]에 저장) */}
             <div className="bg-bg-card border border-brd rounded-2xl p-5">
-              <h3 className="text-base font-extrabold mb-1">🤔 생각 정리</h3>
+              <h3 className="flex items-center gap-1.5 text-base font-extrabold mb-1">
+                <MessageSquareText className="w-4 h-4 shrink-0" />
+                생각 정리
+              </h3>
               <p className="text-sm text-txt2 mb-3">
                 나라가 날씨 데이터를 누구나 무료로 쓰게 여는 이유는 뭘까요?
               </p>
@@ -525,7 +599,7 @@ export default function WeatherStationPage() {
           <>
             {latest && (
               <div className="flex items-center gap-3 bg-bg-card border border-brd rounded-2xl p-4">
-                <span className="text-4xl">{SKY_EMOJI[latest.sky] ?? "🌡"}</span>
+                <SkyIcon sky={latest.sky} className="w-9 h-9 text-g1 shrink-0" />
                 <div>
                   <p className="text-base font-extrabold">
                     {latest.region} {latest.temp}°C · {latest.sky}
@@ -549,7 +623,15 @@ export default function WeatherStationPage() {
             />
             {active && (
               <>
-                <DoneBanner href="/control/app" cta="📱 내 앱에서 확인">
+                <DoneBanner
+                  href="/control/app"
+                  cta={
+                    <span className="inline-flex items-center gap-1.5">
+                      <Smartphone className="w-4 h-4" />
+                      내 앱에서 확인
+                    </span>
+                  }
+                >
                   홈 화면의 날씨 기능이 켜졌어요!
                 </DoneBanner>
                 <button

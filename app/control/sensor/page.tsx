@@ -27,6 +27,21 @@ import {
   fmtTime,
   Term,
 } from "../shared";
+import {
+  Thermometer,
+  Droplet,
+  Send,
+  Wind,
+  Search,
+  RotateCcw,
+  MessageSquareText,
+  PartyPopper,
+  Eye,
+  Power,
+  PowerOff,
+  RadioTower,
+  Smartphone,
+} from "lucide-react";
 
 export default function SensorStationPage() {
   const [room] = useRoom();
@@ -63,9 +78,11 @@ export default function SensorStationPage() {
       let h = hum + (Math.random() * 3 - 1.5) + (breath ? 22 : 0);
       h = +Math.max(0, Math.min(100, h)).toFixed(1);
       insertSensor(room, { device_id: deviceId, temp: t, hum: h });
+      // 첫 전송 성공 순간에 스테이션 연결(완료) 처리 — 전원만 켠 상태로는 미완료
+      if (!active) activateStation(room, "sensor", { device_id: deviceId });
       setPing((p) => p + 1);
     },
-    [temp, hum, room, deviceId]
+    [temp, hum, room, deviceId, active]
   );
 
   const sendRef = useRef(send);
@@ -75,8 +92,7 @@ export default function SensorStationPage() {
 
   const powerOn = (on: boolean) => {
     setPower(on);
-    if (on) activateStation(room, "sensor", { device_id: deviceId });
-    else {
+    if (!on) {
       setAuto(false);
       resetDetective();
     }
@@ -148,7 +164,7 @@ export default function SensorStationPage() {
     >
       <StationTitle
         step={3}
-        emoji="🌡"
+        emoji={<Thermometer className="w-8 h-8 text-g1" />}
         title="IoT 센서 연결"
         sub="온습도 센서 값을 실시간으로 전송해요"
         active={active}
@@ -157,7 +173,7 @@ export default function SensorStationPage() {
       <LabColumns
         left={
           <>
-            <ConceptCard emoji="📡" title="센서 값은 어떻게 앱까지 올까요?">
+            <ConceptCard emoji={<RadioTower className="w-5 h-5 text-g1" />} title="센서 값은 어떻게 앱까지 올까요?">
               온습도를 재서 인터넷으로 알려주는{" "}
               <Term
                 word="IoT"
@@ -192,7 +208,11 @@ export default function SensorStationPage() {
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <span className="text-2xl">{power ? "🟢" : "⚫"}</span>
+                    {power ? (
+                      <Power className="w-6 h-6 text-g1 shrink-0" />
+                    ) : (
+                      <PowerOff className="w-6 h-6 text-txt3 shrink-0" />
+                    )}
                     <div>
                       <p className="text-sm font-extrabold">ESP32 보드</p>
                       <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
@@ -208,6 +228,9 @@ export default function SensorStationPage() {
                   </button>
                 </div>
               </div>
+              <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
+                전원은 준비 단계예요. 측정값이 처음 전송되는 순간 스테이션이 연결돼요.
+              </p>
             </div>
 
             {power && (
@@ -218,7 +241,10 @@ export default function SensorStationPage() {
                   <div className="space-y-4">
                     <div>
                       <div className="flex justify-between text-sm font-bold mb-1">
-                        <span>🌡 온도</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Thermometer className="w-4 h-4 text-orange shrink-0" />
+                          온도
+                        </span>
                         <span className="text-orange">{temp}°C</span>
                       </div>
                       <input
@@ -229,7 +255,10 @@ export default function SensorStationPage() {
                     </div>
                     <div>
                       <div className="flex justify-between text-sm font-bold mb-1">
-                        <span>💧 습도</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Droplet className="w-4 h-4 text-blue shrink-0" />
+                          습도
+                        </span>
                         <span className="text-blue">{hum}%</span>
                       </div>
                       <input
@@ -245,15 +274,16 @@ export default function SensorStationPage() {
                 <div className="bg-bg-card border border-brd rounded-2xl p-5">
                   <StepTitle n={3}>측정값 전송하기</StepTitle>
                   <div className="mb-3">
-                    <FlowDiagram from="🌡 센서 → ESP32" pingKey={ping} />
+                    <FlowDiagram from={<span className="inline-flex items-center gap-1"><Thermometer className="w-3.5 h-3.5 shrink-0" />센서 → ESP32</span>} pingKey={ping} />
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => send(false)}
                       disabled={detBusy}
-                      className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                     >
-                      📤 측정값 1회 전송
+                      <Send className="w-4 h-4 shrink-0" />
+                      측정값 1회 전송
                     </button>
                     <button
                       onClick={() => setAuto((a) => !a)}
@@ -267,9 +297,10 @@ export default function SensorStationPage() {
                     <button
                       onClick={() => send(true)}
                       disabled={detBusy}
-                      className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3 disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                     >
-                      🫧 입김 불기 (습도 ↑)
+                      <Wind className="w-4 h-4 shrink-0" />
+                      입김 불기 (습도 ↑)
                     </button>
                   </div>
                   {detBusy && (
@@ -282,7 +313,7 @@ export default function SensorStationPage() {
                 {/* ④ 🔎 이상치 탐정 게임 */}
                 <div className="bg-bg-card border border-brd rounded-2xl p-5">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-lg">🔎</span>
+                    <Search className="w-5 h-5 shrink-0" />
                     <h2 className="text-base font-extrabold">이상치 탐정</h2>
                   </div>
                   <p className="text-sm text-txt2 leading-relaxed mb-3">
@@ -294,9 +325,10 @@ export default function SensorStationPage() {
                   {detPhase === "idle" && (
                     <button
                       onClick={startDetective}
-                      className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                      className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
                     >
-                      🔎 탐정 시작
+                      <Search className="w-4 h-4 shrink-0" />
+                      탐정 시작
                     </button>
                   )}
 
@@ -306,7 +338,8 @@ export default function SensorStationPage() {
                         측정값을 보내는 중… ({detSamples.length}/{DET_TOTAL})
                       </p>
                       <p className="text-xs text-txt2 mt-1">
-                        오른쪽 &lsquo;실시간 측정 추이&rsquo; 그래프를 지켜보세요 👀
+                        오른쪽 &lsquo;실시간 측정 추이&rsquo; 그래프를 지켜보세요{" "}
+                        <Eye className="w-4 h-4 inline-block align-text-bottom" />
                       </p>
                     </div>
                   )}
@@ -341,10 +374,15 @@ export default function SensorStationPage() {
                         }`}
                         style={{ animation: "fadeIn 0.3s ease-out" }}
                       >
-                        <p className="text-sm font-extrabold">
-                          {detCorrect
-                            ? `🎉 정답! ${spikeSeq}번째에서 습도가 확 튀었어요`
-                            : `아쉬워요. 실제로는 ${spikeSeq}번째였어요`}
+                        <p className="text-sm font-extrabold flex items-center gap-1.5">
+                          {detCorrect ? (
+                            <>
+                              <PartyPopper className="w-4 h-4 shrink-0" />
+                              {`정답! ${spikeSeq}번째에서 습도가 확 튀었어요`}
+                            </>
+                          ) : (
+                            `아쉬워요. 실제로는 ${spikeSeq}번째였어요`
+                          )}
                         </p>
                         <p className="text-xs mt-1 text-txt2">
                           내가 고른 순번: {guess}번째
@@ -352,9 +390,10 @@ export default function SensorStationPage() {
                       </div>
                       <button
                         onClick={resetDetective}
-                        className="mt-3 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                        className="mt-3 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
                       >
-                        🔁 다시 하기
+                        <RotateCcw className="w-4 h-4 shrink-0" />
+                        다시 하기
                       </button>
                     </>
                   )}
@@ -368,7 +407,7 @@ export default function SensorStationPage() {
                 {/* ⑤ 🤔 생각 정리(성찰) */}
                 <div className="bg-bg-card border border-brd rounded-2xl p-5">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-lg">🤔</span>
+                    <MessageSquareText className="w-5 h-5 shrink-0" />
                     <h2 className="text-base font-extrabold">
                       생각 정리 — 데이터에서 이상한 값을 빨리 찾아내면 농장에 어떤 도움이 될까요?
                     </h2>
@@ -429,7 +468,7 @@ export default function SensorStationPage() {
             />
             {active && (
               <>
-                <DoneBanner href="/control/app" cta="📱 내 앱에서 확인">
+                <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />내 앱에서 확인</span>}>
                   실시간 분석 기능이 켜졌어요! ({rows.length}개 측정값 전송됨)
                 </DoneBanner>
                 <button

@@ -5,6 +5,7 @@
 //   ▸ 답을 고르고 "채점하기"를 누르면 자동 채점 + 해설이 공개돼요.
 //   ▸ 점수는 방(room)별 가상 상태에 저장되어 교사확인 화면 배지에도 보여요.
 import { useState } from "react";
+import type { ReactNode } from "react";
 import {
   useRoom,
   useRoomState,
@@ -20,6 +21,18 @@ import {
   StepTitle,
   DoneBanner,
 } from "../shared";
+import {
+  Flag,
+  CheckCircle2,
+  RotateCcw,
+  PartyPopper,
+  Lightbulb,
+  Trophy,
+  ThumbsUp,
+  BookOpen,
+  Target,
+  Home,
+} from "lucide-react";
 
 // ━━━ 문항 정의 ━━━
 type Quiz = {
@@ -77,7 +90,7 @@ const QUIZZES: Quiz[] = [
   },
   {
     type: "mc",
-    q: "'습도가 40% 아래면 물을 준다'처럼 조건→행동을 묶은 것을 무엇이라 할까요?",
+    q: "'토양수분이 30% 아래면 물을 준다'처럼 조건→행동을 묶은 것을 무엇이라 할까요?",
     options: ["데이터베이스", "자동화 규칙", "센서", "API"],
     answer: "자동화 규칙",
     explain: "조건(만약 ~하면)과 행동(~한다)을 묶은 것을 자동화 규칙이라고 해요. 스마트팜의 핵심이에요.",
@@ -86,10 +99,24 @@ const QUIZZES: Quiz[] = [
 
 const TOTAL = QUIZZES.length;
 
-function comment(score: number): string {
-  if (score >= 6) return "🏆 훌륭해요! 핵심을 확실히 이해했어요.";
-  if (score >= 4) return "👍 좋아요! 조금만 더 다지면 완벽해요.";
-  return "📖 복습해봐요. 스테이션을 다시 둘러보면 금방 익힐 수 있어요.";
+function comment(score: number): ReactNode {
+  if (score >= 6)
+    return (
+      <span className="inline-flex items-center justify-center gap-1.5">
+        <Trophy className="w-4 h-4 shrink-0" /> 훌륭해요! 핵심을 확실히 이해했어요.
+      </span>
+    );
+  if (score >= 4)
+    return (
+      <span className="inline-flex items-center justify-center gap-1.5">
+        <ThumbsUp className="w-4 h-4 shrink-0" /> 좋아요! 조금만 더 다지면 완벽해요.
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center justify-center gap-1.5">
+      <BookOpen className="w-4 h-4 shrink-0" /> 복습해봐요. 스테이션을 다시 둘러보면 금방 익힐 수 있어요.
+    </span>
+  );
 }
 
 export default function QuizPage() {
@@ -137,7 +164,7 @@ export default function QuizPage() {
       {/* 헤더 (스테이션 톤과 통일) */}
       <div className="flex items-start justify-between gap-4 mb-1">
         <div className="flex items-center gap-3">
-          <span className="text-3xl">🏁</span>
+          <Flag className="w-8 h-8 text-g1 shrink-0" />
           <div>
             <p className="text-xs font-extrabold text-g1">마무리</p>
             <h1 className="text-2xl font-extrabold leading-tight">마무리 골든벨</h1>
@@ -156,7 +183,7 @@ export default function QuizPage() {
       <LabColumns
         left={
           <>
-            <ConceptCard emoji="🎯" title="골든벨, 이렇게 풀어요">
+            <ConceptCard emoji={<Target className="w-5 h-5 text-g1" />} title="골든벨, 이렇게 풀어요">
               각 문제에서 답을 하나씩 골라요. 7문제를 모두 고른 뒤{" "}
               <b>채점하기</b>를 누르면 맞은 개수와 <b>해설</b>이 한꺼번에 공개돼요. 언제든
               다시 풀 수 있어요.
@@ -230,10 +257,19 @@ export default function QuizPage() {
                       className="mt-3 rounded-xl bg-bg-main border border-brd px-4 py-3"
                       style={{ animation: "fadeIn 0.3s ease-out" }}
                     >
-                      <p className={`text-sm font-extrabold ${correct ? "text-g1" : "text-red"}`}>
-                        {correct ? "정답이에요! 🎉" : `아쉬워요 — 정답은 '${quiz.answer}'`}
+                      <p className={`text-sm font-extrabold flex items-center gap-1.5 ${correct ? "text-g1" : "text-red"}`}>
+                        {correct ? (
+                          <>
+                            정답이에요! <PartyPopper className="w-4 h-4 shrink-0" />
+                          </>
+                        ) : (
+                          `아쉬워요 — 정답은 '${quiz.answer}'`
+                        )}
                       </p>
-                      <p className="text-sm text-txt2 leading-relaxed mt-1">💡 {quiz.explain}</p>
+                      <p className="text-sm text-txt2 leading-relaxed mt-1 flex items-start gap-1.5">
+                        <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{quiz.explain}</span>
+                      </p>
                     </div>
                   )}
                 </div>
@@ -246,9 +282,9 @@ export default function QuizPage() {
                 <button
                   onClick={grade}
                   disabled={!answeredAll}
-                  className="bg-g1 text-white font-extrabold text-sm px-6 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-2 bg-g1 text-white font-extrabold text-sm px-6 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  ✅ 채점하기
+                  <CheckCircle2 className="w-4 h-4 shrink-0" /> 채점하기
                 </button>
                 <span className="text-xs font-bold text-txt3">
                   {picks.filter((p) => p !== null).length}/{TOTAL} 문제 선택됨
@@ -258,9 +294,9 @@ export default function QuizPage() {
             ) : (
               <button
                 onClick={retry}
-                className="bg-g3 text-g1 font-extrabold text-sm px-6 py-3 rounded-xl active:scale-[0.98] transition"
+                className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-6 py-3 rounded-xl active:scale-[0.98] transition"
               >
-                🔁 다시 풀기
+                <RotateCcw className="w-4 h-4 shrink-0" /> 다시 풀기
               </button>
             )}
           </>
@@ -281,7 +317,7 @@ export default function QuizPage() {
               </div>
             ) : (
               <div className="bg-g5 border border-g4 rounded-2xl p-6 text-center">
-                <p className="text-5xl mb-2">🏁</p>
+                <Flag className="w-12 h-12 text-g1 mx-auto mb-2" />
                 <p className="text-sm font-bold text-txt2 leading-relaxed">
                   7문제를 모두 풀고 채점하면
                   <br />
@@ -291,7 +327,7 @@ export default function QuizPage() {
             )}
 
             {graded && (
-              <DoneBanner href="/control" cta="🏠 허브로">
+              <DoneBanner href="/control" cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />허브로</span>}>
                 수고했어요! 골든벨을 마쳤어요. ({score}/{TOTAL}점 · 방 {room}번에 저장됨)
               </DoneBanner>
             )}

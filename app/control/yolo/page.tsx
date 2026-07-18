@@ -30,6 +30,24 @@ import {
   fmtTime,
   Term,
 } from "../shared";
+import {
+  Camera,
+  Leaf,
+  Hand,
+  CheckCircle2,
+  AlertTriangle,
+  RotateCcw,
+  Rocket,
+  Target,
+  Eye,
+  Check,
+  X,
+  FlaskConical,
+  MessageSquareText,
+  Search,
+  Brain,
+  Smartphone,
+} from "lucide-react";
 
 const CLASSES = [
   { name: "건강한 잎", color: "#4ECAA0", weight: 0.5 },
@@ -222,7 +240,7 @@ export default function YoloStationPage() {
     >
       <StationTitle
         step={2}
-        emoji="🔍"
+        emoji={<Search className="w-8 h-8 text-g1" />}
         title="AI 비전(YOLO) 학습"
         sub="병해충을 찾는 AI를 직접 학습시켜요"
         active={active}
@@ -231,7 +249,7 @@ export default function YoloStationPage() {
       <LabColumns
         left={
           <>
-            <ConceptCard emoji="🧠" title="AI는 어떻게 병든 잎을 알까요?">
+            <ConceptCard emoji={<Brain className="w-5 h-5 text-g1" />} title="AI는 어떻게 병든 잎을 알까요?">
               정답을 네모로 표시하는{" "}
               <Term
                 word="라벨링"
@@ -264,9 +282,9 @@ export default function YoloStationPage() {
               <button
                 onClick={loadSamples}
                 disabled={running}
-                className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl mb-4 disabled:opacity-50 hover:border-g3"
+                className="inline-flex items-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl mb-4 disabled:opacity-50 hover:border-g3"
               >
-                📷 샘플 잎 사진 100장 불러오기
+                <Camera className="w-4 h-4 shrink-0" /> 샘플 잎 사진 100장 불러오기
               </button>
 
               {thumbs.length > 0 && (
@@ -288,9 +306,9 @@ export default function YoloStationPage() {
                             }%), hsl(110 35% 30%))`,
                           }}
                         >
-                          <span className="text-xs opacity-90">🌿</span>
+                          <Leaf className="w-4 h-4 text-white opacity-90" />
                           {t.sick && (
-                            <span className="absolute bottom-0 right-0.5 text-[8px]">🟤</span>
+                            <span className="absolute bottom-0 right-0.5 inline-block w-1.5 h-1.5 rounded-full bg-[#8B5A2B]" />
                           )}
                           {show && (
                             <span
@@ -318,14 +336,16 @@ export default function YoloStationPage() {
             {thumbs.length > 0 && (
               <div className="bg-bg-card border border-brd rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-3">
-                  <span className="w-6 h-6 rounded-full bg-g1 text-white text-sm flex items-center justify-center shrink-0">
-                    ✋
+                  <span className="w-6 h-6 rounded-full bg-g1 text-white flex items-center justify-center shrink-0">
+                    <Hand className="w-3.5 h-3.5" />
                   </span>
                   <h2 className="text-base font-extrabold">직접 라벨링 체험</h2>
                 </div>
                 <p className="text-sm text-txt2 mb-4">
                   AI에게 정답을 알려주는 게 <b>라벨링</b>이에요. 잎 6장을 보고 직접
-                  <b> 건강 / 병</b> 라벨을 붙여보세요. 🟤 자국이 있으면 병든 잎이에요.
+                  <b> 건강 / 병</b> 라벨을 붙여보세요.{" "}
+                  <span className="inline-block w-2 h-2 rounded-full bg-[#8B5A2B] align-middle mx-0.5" />{" "}
+                  자국이 있으면 병든 잎이에요.
                 </p>
 
                 <div className="grid grid-cols-3 gap-3">
@@ -343,24 +363,25 @@ export default function YoloStationPage() {
                             } 45% ${40 + q.tone * 18}%), hsl(110 35% 30%))`,
                           }}
                         >
-                          <span className="text-2xl opacity-90">🌿</span>
+                          <Leaf className="w-8 h-8 text-white opacity-90" />
                           {q.sick && (
                             <span
-                              className={`absolute bottom-1 right-1.5 ${
-                                q.ambiguous ? "text-[10px] opacity-30" : "text-base"
+                              className={`absolute bottom-1 right-1.5 inline-block rounded-full bg-[#8B5A2B] ${
+                                q.ambiguous ? "w-1.5 h-1.5 opacity-30" : "w-2.5 h-2.5"
                               }`}
-                            >
-                              🟤
-                            </span>
+                            />
                           )}
                           {graded && (
                             <span
-                              className={`absolute top-1 left-1.5 text-lg font-extrabold ${
+                              className={`absolute top-1 left-1.5 ${
                                 correct ? "text-g1" : "text-red"
                               }`}
-                              style={{ WebkitTextStroke: "0.5px white" }}
                             >
-                              {correct ? "O" : "X"}
+                              {correct ? (
+                                <Check className="w-6 h-6" strokeWidth={3} />
+                              ) : (
+                                <X className="w-6 h-6" strokeWidth={3} />
+                              )}
                             </span>
                           )}
                         </div>
@@ -403,9 +424,15 @@ export default function YoloStationPage() {
                   <button
                     onClick={() => setGraded(true)}
                     disabled={!allLabeled}
-                    className="mt-4 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                    className="mt-4 inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
                   >
-                    {allLabeled ? "✅ 채점하기" : `라벨을 모두 붙여주세요 (${guesses.filter((g) => g !== null).length}/${QUIZ_COUNT})`}
+                    {allLabeled ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 shrink-0" /> 채점하기
+                      </>
+                    ) : (
+                      `라벨을 모두 붙여주세요 (${guesses.filter((g) => g !== null).length}/${QUIZ_COUNT})`
+                    )}
                   </button>
                 ) : (
                   <div className="mt-4">
@@ -420,15 +447,15 @@ export default function YoloStationPage() {
                       틀리게 배워요.
                     </p>
                     {labelScore <= 4 && (
-                      <p className="text-sm text-red font-bold mt-1.5">
-                        ⚠️ 라벨이 정확해야 좋은 AI가 돼요 — 데이터 품질!
+                      <p className="text-sm text-red font-bold mt-1.5 flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 shrink-0" /> 라벨이 정확해야 좋은 AI가 돼요 — 데이터 품질!
                       </p>
                     )}
                     <button
                       onClick={resetQuiz}
-                      className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
+                      className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
                     >
-                      🔄 다시 하기 (새 6장)
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" /> 다시 하기 (새 6장)
                     </button>
                   </div>
                 )}
@@ -481,7 +508,7 @@ export default function YoloStationPage() {
                 <button
                   onClick={train}
                   disabled={running}
-                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
                 >
                   {running
                     ? phase === "prep"
@@ -491,7 +518,11 @@ export default function YoloStationPage() {
                       : "인식(추론) 중…"
                     : phase === "done"
                     ? "다시 학습"
-                    : "🚀 학습 시작"}
+                    : (
+                      <>
+                        <Rocket className="w-4 h-4 shrink-0" /> 학습 시작
+                      </>
+                    )}
                 </button>
               </div>
             )}
@@ -500,8 +531,9 @@ export default function YoloStationPage() {
             {state.yolo_runs.length > 0 && (
               <div className="bg-bg-card border border-brd rounded-2xl p-5">
                 <StepTitle n={3}>실험 기록 — epoch별 정확도 비교</StepTitle>
-                <p className="text-sm text-txt2 mb-3">
-                  🎯 미션: epoch를 <b>5, 15, 30</b>으로 각각 학습시켜 정확도를 비교해보세요.
+                <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
+                  <Target className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>미션: epoch를 <b>5, 15, 30</b>으로 각각 학습시켜 정확도를 비교해보세요.</span>
                 </p>
                 <div className="overflow-hidden rounded-xl border border-brd">
                   <table className="w-full text-sm">
@@ -536,9 +568,12 @@ export default function YoloStationPage() {
                   </table>
                 </div>
                 {state.yolo_runs.length >= 2 && (
-                  <p className="text-xs text-txt3 mt-3">
-                    👀 epoch를 2배로 늘려도 정확도는 조금밖에 안 올랐죠? 이게 바로{" "}
-                    <b>수확체감</b>이에요.
+                  <p className="text-xs text-txt3 mt-3 flex items-start gap-1.5">
+                    <Eye className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      epoch를 2배로 늘려도 정확도는 조금밖에 안 올랐죠? 이게 바로{" "}
+                      <b>수확체감</b>이에요.
+                    </span>
                   </p>
                 )}
                 <button
@@ -560,9 +595,9 @@ export default function YoloStationPage() {
                 </p>
                 <button
                   onClick={diagnose}
-                  className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                  className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
                 >
-                  🌿 새 잎 사진 진단하기
+                  <Leaf className="w-4 h-4 shrink-0" /> 새 잎 사진 진단하기
                 </button>
               </div>
             )}
@@ -578,9 +613,9 @@ export default function YoloStationPage() {
                 <button
                   onClick={testLeaf}
                   disabled={tests.length >= 12}
-                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 mb-4"
+                  className="inline-flex items-center gap-2 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 mb-4"
                 >
-                  🧪 테스트 잎 진단 ({tests.length}/12)
+                  <FlaskConical className="w-4 h-4 shrink-0" /> 테스트 잎 진단 ({tests.length}/12)
                 </button>
 
                 {tests.length > 0 && (
@@ -638,8 +673,9 @@ export default function YoloStationPage() {
             {/* ⑥ 생각 정리 (전원) */}
             <div className="bg-bg-card border border-brd rounded-2xl p-5">
               <StepTitle n={6}>생각 정리</StepTitle>
-              <p className="text-sm text-txt2 mb-3">
-                🤔 AI 정확도를 높이려면 어떻게 해야 할까요? (epoch 실험에서 알게 된 점을 적어보세요)
+              <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
+                <MessageSquareText className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>AI 정확도를 높이려면 어떻게 해야 할까요? (epoch 실험에서 알게 된 점을 적어보세요)</span>
               </p>
               <textarea
                 value={state.reflections["yolo"] ?? ""}
@@ -698,7 +734,7 @@ export default function YoloStationPage() {
             />
             {active && (
               <>
-                <DoneBanner href="/control/app" cta="📱 내 앱에서 확인">
+                <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />내 앱에서 확인</span>}>
                   AI 진단 기능이 켜졌어요! (정확도{" "}
                   {String(state.stations.yolo.payload.accuracy ?? "")}%)
                 </DoneBanner>
