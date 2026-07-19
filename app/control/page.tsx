@@ -222,6 +222,7 @@ export default function ControlHubPage() {
               { key: "device_id", label: "device" },
               { key: "temp", label: "temp" },
               { key: "hum", label: "hum" },
+              { key: "soil", label: "soil" },
             ]}
             rows={state.sensor_readings}
             emptyHint="STEP 3에서 측정값을 보내면 채워져요."

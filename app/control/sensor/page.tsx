@@ -472,7 +472,9 @@ export default function SensorStationPage() {
                 </div>
                 <div className="flex-1 bg-g5 rounded-2xl p-4 text-center">
                   <p className="text-xs text-txt3">실시간 토양수분</p>
-                  <p className="text-3xl font-extrabold text-g1">{last.soil ?? "—"}%</p>
+                  <p className="text-3xl font-extrabold text-g1">
+                    {last.soil != null ? `${last.soil}%` : "—"}
+                  </p>
                 </div>
               </div>
             )}

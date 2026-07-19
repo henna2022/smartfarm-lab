@@ -34,7 +34,7 @@ export interface SensorRow extends SimRow {
   device_id: string;
   temp: number;
   hum: number;
-  soil: number; // 토양수분(%) — 실물 센서 보드에도 있는 항목, 물 주기(관수) 판단 기준
+  soil?: number; // 토양수분(%) — 실물 센서 보드에도 있는 항목, 물 주기(관수) 판단 기준 (구 저장분에는 없음)
 }
 export interface CameraRow extends SimRow {
   file: string; // 가상 스냅샷 파일명 (예: frame_0007.jpg)
@@ -109,6 +109,27 @@ const cache = new Map<string, RoomState>();
 const listeners = new Set<(room: string) => void>();
 const EMPTY: RoomState = emptyState(); // 서버 스냅샷용 안정 참조
 
+// ━━━ 자동화 규칙 조건 라벨 마이그레이션 (구 라벨 → 신 라벨) ━━━
+//   조건 문자열은 화면의 CONDITION_EVAL 키와 일치해야 작동한다.
+//   라벨 문구가 바뀌면 여기에 한 줄만 추가하면 구 저장 규칙이 로드 시 자동 치환된다.
+const LEGACY_CONDITION_LABELS: Record<string, string> = {
+  "토양수분이 30% 아래로 내려가면(마름)": "토양수분이 40% 아래로 내려가면(마름)",
+};
+
+function migrateRules(rules: AutoRule[]): AutoRule[] {
+  const seen = new Set<string>();
+  const out: AutoRule[] = [];
+  for (const r of rules) {
+    const condition = LEGACY_CONDITION_LABELS[r.condition] ?? r.condition;
+    // 치환 결과가 기존 규칙과 겹치면(같은 소스·조건·행동) 중복 제거
+    const key = `${r.source}|${condition}|${r.action}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(condition === r.condition ? r : { ...r, condition });
+  }
+  return out;
+}
+
 function load(room: string): RoomState {
   const cached = cache.get(room);
   if (cached) return cached;
@@ -125,6 +146,8 @@ function load(room: string): RoomState {
           ...parsed,
           stations: { ...base.stations, ...(parsed.stations ?? {}) },
         };
+        // 구 라벨로 저장된 자동화 규칙을 현재 라벨로 치환 (매핑 실패로 항상 false가 되는 것 방지)
+        s.automation_rules = migrateRules(s.automation_rules);
       }
     } catch {
       /* 손상된 데이터는 무시하고 빈 상태로 */

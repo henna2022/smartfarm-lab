@@ -126,6 +126,16 @@ export default function WeatherStationPage() {
     setErrorMsg(null);
   }, [room]);
 
+  // 다른 탭에서 이 방의 키가 삭제/변경되면(예: 허브의 "이 방 초기화") 즉시 다시 읽어 잠금 상태로 복귀
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== keyStorage(room)) return;
+      setApiKey(e.newValue ?? "");
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [room]);
+
   const busy = phase === "locating" || phase === "fetching" || phase === "sim";
   const keyMasked = apiKey ? `${apiKey.slice(0, 6)}…${apiKey.slice(-4)}` : null;
 

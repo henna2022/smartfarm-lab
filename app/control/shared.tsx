@@ -408,7 +408,10 @@ export function SupabasePanel({
     format ? format(k, v) : v == null ? "—" : String(v);
 
   const latest = rows[rows.length - 1];
-  const insertCols = columns.filter((c) => c.key !== "id" && c.key !== "created_at");
+  // 최신 행에 값이 없는 컬럼(예: 구 저장분의 soil)은 INSERT 연출에서 컬럼 자체를 생략
+  const insertCols = columns.filter(
+    (c) => c.key !== "id" && c.key !== "created_at" && (!latest || cell(latest, c.key) != null)
+  );
   const insertSql = latest
     ? `INSERT INTO ${table} (${insertCols.map((c) => c.key).join(", ")})\n  VALUES (${insertCols
         .map((c) => {

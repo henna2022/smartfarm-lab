@@ -208,10 +208,11 @@ export default function YoloStationPage() {
 
   const diagnose = () => {
     const crop = CROPS[Math.floor(Math.random() * CROPS.length)];
-    // 약 25% 확률로 신뢰도가 낮게(60.0~74.9) 나와 학생이 '판단보류'를 직접 경험한다.
-    // 나머지는 75.0~97.0 — 전체 범위 60~97%.
-    const held = Math.random() < 0.25;
-    const confidence = +(held ? 60 + Math.random() * 15 : 75 + Math.random() * 22).toFixed(1);
+    // 약 25% 확률로 낮은 구간에서 신뢰도를 뽑는다 — toFixed 반올림 때문에 60.0~75.0이 나올 수
+    // 있으며(74.95 이상 → 75.0), 판단보류 여부는 아래 confidence < HOLD_THRESHOLD 비교로만
+    // 최종 결정된다. 나머지 구간은 75.0~97.0 — 전체 범위 60~97%.
+    const lowBand = Math.random() < 0.25;
+    const confidence = +(lowBand ? 60 + Math.random() * 15 : 75 + Math.random() * 22).toFixed(1);
     if (confidence < HOLD_THRESHOLD) {
       // 판정 대신 판단보류로 기록 (작물·신뢰도는 그대로 남긴다)
       insertDiagnosis(room, { crop, label: HOLD_LABEL, confidence });

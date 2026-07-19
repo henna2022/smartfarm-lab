@@ -30,6 +30,7 @@ import {
   Lightbulb,
   Sprout,
   Droplet,
+  Droplets,
   Bug,
   Leaf,
 } from "lucide-react";
@@ -132,7 +133,7 @@ function initSit(state: RoomState): Sit {
     sky,
     temp: sr ? sr.temp : 24,
     hum: sr ? sr.hum : 60,
-    soil: 55,
+    soil: sr?.soil ?? 55,
     aiLabel,
     fruit: false,
     wilt: false,
@@ -618,6 +619,7 @@ export default function AppPreviewPage() {
     time: fmtTime(r.created_at),
     온도: r.temp,
     습도: r.hum,
+    토양수분: r.soil, // 예전 저장분(soil 없음)은 undefined → 그래프에서 자연히 빠짐
   }));
 
   return (
@@ -718,7 +720,14 @@ export default function AppPreviewPage() {
                     >
                       {diag.label}
                     </span>
-                    <span className="text-sm font-extrabold text-g1">{diag.confidence}%</span>
+                    {/* 판단보류일 때는 신뢰도를 저채도로 — STEP 2 결과 카드와 톤 일치 */}
+                    <span
+                      className={`text-sm font-extrabold ${
+                        diag.label === "판단보류" ? "text-txt3" : "text-g1"
+                      }`}
+                    >
+                      {diag.confidence}%
+                    </span>
                   </div>
                   <p className="text-[12px] text-txt2">
                     {diag.crop} · 최근 진단 {state.diagnoses.length}건
@@ -741,6 +750,9 @@ export default function AppPreviewPage() {
                     <span className="inline-flex items-center gap-1 text-[12px] font-bold text-blue">
                       <Droplet className="w-3.5 h-3.5" /> {sensor.hum}%
                     </span>
+                    <span className="inline-flex items-center gap-1 text-[12px] font-bold text-g1">
+                      <Droplets className="w-3.5 h-3.5" /> {sensor.soil != null ? `${sensor.soil}%` : "—"}
+                    </span>
                   </div>
                   <ResponsiveContainer width="100%" height={90}>
                     <LineChart data={chart}>
@@ -748,6 +760,8 @@ export default function AppPreviewPage() {
                       <YAxis hide domain={[0, 100]} />
                       <Line type="monotone" dataKey="온도" stroke="#FFA500" strokeWidth={2} dot={false} isAnimationActive={false} />
                       <Line type="monotone" dataKey="습도" stroke="#4A90E2" strokeWidth={2} dot={false} isAnimationActive={false} />
+                      {/* 색약 대응: 토양수분은 점선 — soil 없는 구 데이터 구간은 자동 생략 */}
+                      <Line type="monotone" dataKey="토양수분" stroke="#8B5A2B" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
