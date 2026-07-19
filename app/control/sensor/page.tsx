@@ -30,6 +30,7 @@ import {
 import {
   Thermometer,
   Droplet,
+  Droplets,
   Send,
   Wind,
   Search,
@@ -52,6 +53,7 @@ export default function SensorStationPage() {
   const [power, setPower] = useState(active);
   const [temp, setTemp] = useState(24);
   const [hum, setHum] = useState(60);
+  const [soil, setSoil] = useState(55); // 토양수분(%) — 물 주기(관수) 판단 기준
   const [auto, setAuto] = useState(false);
   const [ping, setPing] = useState(0);
 
@@ -73,16 +75,20 @@ export default function SensorStationPage() {
   useEffect(() => () => clearDetTimers(), []);
 
   const send = useCallback(
-    (breath = false) => {
+    (breath = false, water = false) => {
       const t = +(temp + (Math.random() * 1.2 - 0.6)).toFixed(1);
       let h = hum + (Math.random() * 3 - 1.5) + (breath ? 22 : 0);
       h = +Math.max(0, Math.min(100, h)).toFixed(1);
-      insertSensor(room, { device_id: deviceId, temp: t, hum: h });
+      // 토양수분: ±1 노이즈, '물 주기'를 누르면 +25 튄다 (정수)
+      const sm = Math.round(
+        Math.max(0, Math.min(100, soil + (Math.random() * 2 - 1) + (water ? 25 : 0)))
+      );
+      insertSensor(room, { device_id: deviceId, temp: t, hum: h, soil: sm });
       // 첫 전송 성공 순간에 스테이션 연결(완료) 처리 — 전원만 켠 상태로는 미완료
       if (!active) activateStation(room, "sensor", { device_id: deviceId });
       setPing((p) => p + 1);
     },
-    [temp, hum, room, deviceId, active]
+    [temp, hum, soil, room, deviceId, active]
   );
 
   const sendRef = useRef(send);
@@ -122,7 +128,8 @@ export default function SensorStationPage() {
         let h = hum + (Math.random() * 3 - 1.5);
         if (seq === spike) h += 22 + Math.random() * 4; // +22~26 스파이크
         h = +Math.max(0, Math.min(100, h)).toFixed(1);
-        const row = insertSensor(room, { device_id: deviceId, temp: t, hum: h });
+        const sm = Math.round(Math.max(0, Math.min(100, soil + (Math.random() * 2 - 1))));
+        const row = insertSensor(room, { device_id: deviceId, temp: t, hum: h, soil: sm });
         setPing((p) => p + 1);
         setDetSamples((prev) => [...prev, { seq, time: fmtTime(row.created_at) }]);
         if (seq === DET_TOTAL) setDetPhase("choosing");
@@ -153,6 +160,7 @@ export default function SensorStationPage() {
     time: fmtTime(r.created_at),
     온도: r.temp,
     습도: r.hum,
+    토양수분: r.soil, // 예전 저장분(soil 없음)은 undefined → 그래프에서 자연히 빠짐
   }));
   const last = rows[rows.length - 1];
 
@@ -166,7 +174,7 @@ export default function SensorStationPage() {
         step={3}
         emoji={<Thermometer className="w-8 h-8 text-g1" />}
         title="IoT 센서 연결"
-        sub="온습도 센서 값을 실시간으로 전송해요"
+        sub="온도·습도·토양수분 센서 값을 실시간으로 전송해요"
         active={active}
       />
 
@@ -267,7 +275,25 @@ export default function SensorStationPage() {
                         className="w-full accent-blue"
                       />
                     </div>
+                    <div>
+                      <div className="flex justify-between text-sm font-bold mb-1">
+                        <span className="inline-flex items-center gap-1">
+                          <Droplets className="w-4 h-4 text-g1 shrink-0" />
+                          토양수분
+                        </span>
+                        <span className="text-g1">{soil}%</span>
+                      </div>
+                      <input
+                        type="range" min={0} max={100} step={1} value={soil}
+                        onChange={(e) => setSoil(+e.target.value)}
+                        className="w-full accent-g1"
+                      />
+                    </div>
                   </div>
+                  <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
+                    토양수분은 실물 센서 보드에도 있는 항목이에요. 공기 습도가 아니라 흙이 얼마나
+                    젖어 있는지를 재서, <b>물 주기(관수)를 판단하는 기준</b>이 돼요.
+                  </p>
                 </div>
 
                 {/* ③ 전송 */}
@@ -301,6 +327,14 @@ export default function SensorStationPage() {
                     >
                       <Wind className="w-4 h-4 shrink-0" />
                       입김 불기 (습도 ↑)
+                    </button>
+                    <button
+                      onClick={() => send(false, true)}
+                      disabled={detBusy}
+                      className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+                    >
+                      <Droplets className="w-4 h-4 shrink-0" />
+                      물 주기 (토양수분 ↑)
                     </button>
                   </div>
                   {detBusy && (
@@ -436,11 +470,20 @@ export default function SensorStationPage() {
                   <p className="text-xs text-txt3">실시간 습도</p>
                   <p className="text-3xl font-extrabold text-blue">{last.hum}%</p>
                 </div>
+                <div className="flex-1 bg-g5 rounded-2xl p-4 text-center">
+                  <p className="text-xs text-txt3">실시간 토양수분</p>
+                  <p className="text-3xl font-extrabold text-g1">{last.soil ?? "—"}%</p>
+                </div>
               </div>
             )}
             {chart.length > 0 && (
               <div className="bg-bg-card border border-brd rounded-2xl p-4">
                 <p className="text-xs font-bold text-txt2 mb-1">실시간 측정 추이</p>
+                <p className="text-[11px] text-txt3 mb-1">
+                  <span className="text-orange font-bold">온도(실선)</span> ·{" "}
+                  <span className="text-blue font-bold">습도(실선)</span> ·{" "}
+                  <span className="font-bold" style={{ color: "#8B5A2B" }}>토양수분(점선)</span>
+                </p>
                 <ResponsiveContainer width="100%" height={180}>
                   <LineChart data={chart}>
                     <CartesianGrid strokeDasharray="3 3" />
@@ -449,6 +492,8 @@ export default function SensorStationPage() {
                     <Tooltip />
                     <Line type="monotone" dataKey="온도" stroke="#FFA500" strokeWidth={2} dot={false} isAnimationActive={false} />
                     <Line type="monotone" dataKey="습도" stroke="#4A90E2" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    {/* 색약 대응: 토양수분은 점선 — 색이 없어도 다른 두 실선과 구분된다 */}
+                    <Line type="monotone" dataKey="토양수분" stroke="#8B5A2B" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -460,6 +505,7 @@ export default function SensorStationPage() {
                 { key: "device_id", label: "device_id" },
                 { key: "temp", label: "temp" },
                 { key: "hum", label: "hum" },
+                { key: "soil", label: "soil" },
                 { key: "created_at", label: "created_at" },
               ]}
               rows={rows}

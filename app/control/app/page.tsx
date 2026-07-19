@@ -53,6 +53,7 @@ const LABEL_COLOR: Record<string, string> = {
   "건강한 잎": "#4ECAA0",
   "병해 의심": "#F08080",
   "해충 흔적": "#FFA500",
+  판단보류: "#9AA0A6", // 신뢰도 75% 미만 — 단정하지 않고 보류
 };
 
 const STEP_LINKS: { key: Station; href: string; label: string }[] = [
@@ -72,7 +73,8 @@ const CONDITIONS: { source: Station; label: string }[] = [
   { source: "sensor", label: "습도가 40% 아래로 내려가면(건조)" },
   { source: "sensor", label: "습도가 80%를 넘으면(과습)" },
   { source: "sensor", label: "온도가 30°C를 넘으면" },
-  { source: "sensor", label: "토양수분이 30% 아래로 내려가면(마름)" },
+  // 40%는 실제 닥터그린 앱 결합 진단의 딸기 '마름' 경계(적정범위 하한)와 같은 값
+  { source: "sensor", label: "토양수분이 40% 아래로 내려가면(마름)" },
   { source: "camera", label: "열매가 감지되면" },
   { source: "camera", label: "잎이 시들어 보이면" },
 ];
@@ -107,7 +109,7 @@ const CONDITION_EVAL: Record<string, (s: Sit) => boolean> = {
   "습도가 40% 아래로 내려가면(건조)": (s) => s.hum < 40,
   "습도가 80%를 넘으면(과습)": (s) => s.hum > 80,
   "온도가 30°C를 넘으면": (s) => s.temp > 30,
-  "토양수분이 30% 아래로 내려가면(마름)": (s) => s.soil < 30,
+  "토양수분이 40% 아래로 내려가면(마름)": (s) => s.soil < 40, // 딸기 '마름' 경계 40%와 정합
   "열매가 감지되면": (s) => s.fruit === true,
   "잎이 시들어 보이면": (s) => s.wilt === true,
 };
@@ -361,7 +363,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   // 심화 예시 규칙 2개 넣기 (이미 같은 규칙이 있으면 중복 추가 방지)
   const exampleRules: { source: Station; condition: string; action: string }[] = [
     { source: "sensor", condition: "습도가 80%를 넘으면(과습)", action: "물 주기를 줄인다" },
-    { source: "sensor", condition: "토양수분이 30% 아래로 내려가면(마름)", action: "물을 준다" },
+    { source: "sensor", condition: "토양수분이 40% 아래로 내려가면(마름)", action: "물을 준다" },
   ];
   const addExampleRules = () => {
     exampleRules.forEach((w) => {

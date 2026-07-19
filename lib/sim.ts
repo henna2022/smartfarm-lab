@@ -34,6 +34,7 @@ export interface SensorRow extends SimRow {
   device_id: string;
   temp: number;
   hum: number;
+  soil: number; // 토양수분(%) — 실물 센서 보드에도 있는 항목, 물 주기(관수) 판단 기준
 }
 export interface CameraRow extends SimRow {
   file: string; // 가상 스냅샷 파일명 (예: frame_0007.jpg)
@@ -272,6 +273,14 @@ export function setQuizResult(room: string, score: number, total: number) {
 }
 
 export function resetRoom(room: string) {
+  // "처음부터 다시"이므로 STEP1 인증키(dg_kma_key)도 함께 지워 잠금 상태로 되돌린다
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("dg_kma_key:" + room);
+    } catch {
+      /* 접근 불가 시 조용히 무시 */
+    }
+  }
   save(room, emptyState());
 }
 

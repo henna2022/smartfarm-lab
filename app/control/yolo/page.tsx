@@ -55,6 +55,10 @@ const CLASSES = [
   { name: "해충 흔적", color: "#FFA500", weight: 0.2 },
 ];
 const CROPS = ["토마토", "고추", "상추", "딸기", "오이"];
+// 판단보류 기준 — 실제 닥터그린 앱과 동일하게, 신뢰도가 이 값 미만이면 단정하지 않는다.
+// (화면 안내문·마무리 골든벨 6번 문항에서 가르치는 75%와 같은 값)
+const HOLD_THRESHOLD = 75;
+const HOLD_LABEL = "판단보류";
 const W_COLS = 10;
 const W_CELLS = W_COLS * 5;
 
@@ -203,11 +207,22 @@ export default function YoloStationPage() {
   };
 
   const diagnose = () => {
-    const cls = pickClass();
     const crop = CROPS[Math.floor(Math.random() * CROPS.length)];
-    const confidence = +(80 + Math.random() * 17).toFixed(1);
-    insertDiagnosis(room, { crop, label: CLASSES[cls].name, confidence });
+    // 약 25% 확률로 신뢰도가 낮게(60.0~74.9) 나와 학생이 '판단보류'를 직접 경험한다.
+    // 나머지는 75.0~97.0 — 전체 범위 60~97%.
+    const held = Math.random() < 0.25;
+    const confidence = +(held ? 60 + Math.random() * 15 : 75 + Math.random() * 22).toFixed(1);
+    if (confidence < HOLD_THRESHOLD) {
+      // 판정 대신 판단보류로 기록 (작물·신뢰도는 그대로 남긴다)
+      insertDiagnosis(room, { crop, label: HOLD_LABEL, confidence });
+    } else {
+      const cls = pickClass();
+      insertDiagnosis(room, { crop, label: CLASSES[cls].name, confidence });
+    }
   };
+
+  // 방금 진단한 결과 (④ 카드의 결과 표시용)
+  const lastDiag = state.diagnoses[state.diagnoses.length - 1];
 
   // 방금 학습한 모델의 "실제" 정확도(0~1) — 마지막 실험 로그 우선, 없으면 곡선 최종값
   const doneAcc =
@@ -590,8 +605,9 @@ export default function YoloStationPage() {
               <div className="bg-bg-card border border-brd rounded-2xl p-5">
                 <StepTitle n={4}>새 사진으로 진단하기</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
-                  학습된 모델에 새 잎을 넣으면 <b>종류와 확률</b>로 답해요. 결과는 DB에
-                  저장돼요.
+                  학습된 모델에 새 잎을 넣으면 <b>종류와 확률</b>로 답해요. 단, 신뢰도가{" "}
+                  <b>{HOLD_THRESHOLD}% 미만</b>이면 함부로 단정하지 않고{" "}
+                  <b>{HOLD_LABEL}</b>해요. 결과는 DB에 저장돼요.
                 </p>
                 <button
                   onClick={diagnose}
@@ -599,6 +615,46 @@ export default function YoloStationPage() {
                 >
                   <Leaf className="w-4 h-4 shrink-0" /> 새 잎 사진 진단하기
                 </button>
+
+                {/* 방금 진단 결과 — 신뢰도가 기준 미만이면 판정 대신 '판단보류' */}
+                {lastDiag && (
+                  <div
+                    className="mt-4 rounded-xl border border-brd bg-bg-main p-4"
+                    style={{ animation: "fadeIn 0.3s ease-out" }}
+                  >
+                    {lastDiag.label === HOLD_LABEL ? (
+                      <>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {HOLD_LABEL}
+                          </span>
+                          <span className="text-sm font-extrabold text-txt3">
+                            {lastDiag.crop} · 신뢰도 {lastDiag.confidence}%
+                          </span>
+                        </div>
+                        <p className="text-sm text-txt2 leading-relaxed">
+                          신뢰도 {lastDiag.confidence}% — <b>{HOLD_THRESHOLD}% 미만</b>이라 판정을
+                          보류했어요. 좋은 AI는 모를 때 &lsquo;모른다&rsquo;고 말해요.
+                        </p>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between">
+                        <span
+                          className="text-[12px] font-extrabold px-2.5 py-1 rounded-full text-white"
+                          style={{
+                            background:
+                              CLASSES.find((c) => c.name === lastDiag.label)?.color ?? "#999",
+                          }}
+                        >
+                          {lastDiag.label}
+                        </span>
+                        <span className="text-sm font-extrabold text-g1">
+                          {lastDiag.crop} · 신뢰도 {lastDiag.confidence}%
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -657,7 +713,8 @@ export default function YoloStationPage() {
                     <p className="text-xs text-txt3 mt-3 leading-relaxed">
                       정확도가 낮으면 <b>오탐(건강한 잎을 병이라고 오해)</b>이 늘어요 — 농부가
                       멀쩡한 작물에 약을 치는 헛수고를 하게 되죠. 그래서 실제 앱은 신뢰도{" "}
-                      <b>75% 미만이면 판단을 보류</b>해요.
+                      <b>{HOLD_THRESHOLD}% 미만이면 판단을 보류</b>해요. 위 ④의 진단하기에서도
+                      똑같이 동작해요.
                     </p>
                     <button
                       onClick={() => clearYoloTests(room)}
@@ -696,10 +753,10 @@ export default function YoloStationPage() {
               <div className="bg-bg-card border border-brd rounded-2xl p-4">
                 <div className="flex gap-5 text-sm mb-2 px-1">
                   <span>
-                    loss <b className="text-red">{lastLoss}</b>
+                    loss(점선) <b className="text-red">{lastLoss}</b>
                   </span>
                   <span>
-                    정확도 <b className="text-g1">{accuracy}%</b>
+                    정확도(실선) <b className="text-g1">{accuracy}%</b>
                   </span>
                   <span className="text-txt3 ml-auto">
                     epoch {curve.length}/{epochs}
@@ -711,7 +768,8 @@ export default function YoloStationPage() {
                     <XAxis dataKey="epoch" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Line type="monotone" dataKey="loss" stroke="#F08080" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    {/* 색약 대응: loss는 점선으로 — 색이 없어도 정확도(실선)와 구분된다 */}
+                    <Line type="monotone" dataKey="loss" stroke="#F08080" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
                     <Line type="monotone" dataKey="acc" stroke="#4ECAA0" strokeWidth={2} dot={false} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
