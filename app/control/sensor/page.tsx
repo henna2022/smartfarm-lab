@@ -257,6 +257,7 @@ export default function SensorStationPage() {
                       </div>
                       <input
                         type="range" min={0} max={40} step={0.5} value={temp}
+                        aria-label="온도 (0~40도)"
                         onChange={(e) => setTemp(+e.target.value)}
                         className="w-full accent-orange"
                       />
@@ -271,6 +272,7 @@ export default function SensorStationPage() {
                       </div>
                       <input
                         type="range" min={0} max={100} step={1} value={hum}
+                        aria-label="습도 (0~100퍼센트)"
                         onChange={(e) => setHum(+e.target.value)}
                         className="w-full accent-blue"
                       />
@@ -285,6 +287,7 @@ export default function SensorStationPage() {
                       </div>
                       <input
                         type="range" min={0} max={100} step={1} value={soil}
+                        aria-label="토양수분 (0~100퍼센트)"
                         onChange={(e) => setSoil(+e.target.value)}
                         className="w-full accent-g1"
                       />

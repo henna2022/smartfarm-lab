@@ -49,10 +49,11 @@ import {
   Smartphone,
 } from "lucide-react";
 
+// glyph: 색약 학생도 구분할 수 있도록 색 테두리에 병기하는 모양 기호 (● / ▲ / ✕)
 const CLASSES = [
-  { name: "건강한 잎", color: "#4ECAA0", weight: 0.5 },
-  { name: "병해 의심", color: "#F08080", weight: 0.3 },
-  { name: "해충 흔적", color: "#FFA500", weight: 0.2 },
+  { name: "건강한 잎", color: "#4ECAA0", glyph: "●", weight: 0.5 },
+  { name: "병해 의심", color: "#F08080", glyph: "▲", weight: 0.3 },
+  { name: "해충 흔적", color: "#FFA500", glyph: "✕", weight: 0.2 },
 ];
 const CROPS = ["토마토", "고추", "상추", "딸기", "오이"];
 // 판단보류 기준 — 실제 닥터그린 앱과 동일하게, 신뢰도가 이 값 미만이면 단정하지 않는다.
@@ -327,10 +328,20 @@ export default function YoloStationPage() {
                             <span className="absolute bottom-0 right-0.5 inline-block w-1.5 h-1.5 rounded-full bg-[#8B5A2B]" />
                           )}
                           {show && (
-                            <span
-                              className="absolute inset-1 border-2 rounded-sm"
-                              style={{ borderColor: CLASSES[t.cls].color }}
-                            />
+                            <>
+                              <span
+                                className="absolute inset-1 border-2 rounded-sm"
+                                style={{ borderColor: CLASSES[t.cls].color }}
+                              />
+                              {/* 색약 대응: 클래스별 모양 기호를 모서리에 병기 — 색 없이도 구분 */}
+                              <span
+                                aria-hidden
+                                className="absolute top-0 left-0 rounded-br-md bg-white/85 px-[3px] text-[7px] leading-[10px] font-bold"
+                                style={{ color: CLASSES[t.cls].color }}
+                              >
+                                {CLASSES[t.cls].glyph}
+                              </span>
+                            </>
                           )}
                         </div>
                       );
@@ -339,7 +350,13 @@ export default function YoloStationPage() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3">
                     {CLASSES.map((c) => (
                       <span key={c.name} className="flex items-center gap-1.5 text-[11px] font-bold text-txt2">
-                        <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: c.color }} />
+                        {/* 색상 견본 + 모양 기호 병기 (색약 대응) */}
+                        <span
+                          className="w-3.5 h-3.5 rounded-sm shrink-0 flex items-center justify-center text-[8px] leading-none text-white"
+                          style={{ background: c.color }}
+                        >
+                          {c.glyph}
+                        </span>
                         {c.name}
                       </span>
                     ))}
@@ -489,6 +506,7 @@ export default function YoloStationPage() {
                 <input
                   type="range" min={5} max={30} value={epochs}
                   disabled={running}
+                  aria-label="반복 횟수 epoch (5~30회)"
                   onChange={(e) => setEpochs(+e.target.value)}
                   className="w-full accent-g1 mb-2"
                 />

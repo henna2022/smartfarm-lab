@@ -2,17 +2,14 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
+// 실제 UI에서 사용하는 weight만 로드 (400 본문 기본 / 600 font-semibold / 700 font-bold / 800 font-extrabold)
+// 나머지 TTF는 app/fonts/에 보관만 하고 로드하지 않음 — 폰트 전송량 약 11.3MB → 5.0MB
 const paperlogy = localFont({
   src: [
-    { path: "./fonts/Paperlogy-1Thin.ttf", weight: "100", style: "normal" },
-    { path: "./fonts/Paperlogy-2ExtraLight.ttf", weight: "200", style: "normal" },
-    { path: "./fonts/Paperlogy-3Light.ttf", weight: "300", style: "normal" },
     { path: "./fonts/Paperlogy-4Regular.ttf", weight: "400", style: "normal" },
-    { path: "./fonts/Paperlogy-5Medium.ttf", weight: "500", style: "normal" },
     { path: "./fonts/Paperlogy-6SemiBold.ttf", weight: "600", style: "normal" },
     { path: "./fonts/Paperlogy-7Bold.ttf", weight: "700", style: "normal" },
     { path: "./fonts/Paperlogy-8ExtraBold.ttf", weight: "800", style: "normal" },
-    { path: "./fonts/Paperlogy-9Black.ttf", weight: "900", style: "normal" },
   ],
   variable: "--font-paperlogy",
   display: "swap",
