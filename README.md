@@ -25,10 +25,13 @@
 ## 개발·배포
 
 ```bash
-npm run dev     # 개발 서버
-npm run build   # 프로덕션 빌드
-vercel --prod   # 배포
+npm run dev       # 개발 서버
+npm run build     # 프로덕션 빌드
+npm run test:e2e  # Playwright 회귀 스모크 (전 STEP 핵심 흐름)
+vercel --prod     # 배포
 ```
+
+- **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인** — 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다.
 
 - **환경변수(production 필수)**: `KMA_SERVICE_KEY` — 기상청 공공데이터 인증키. 미설정 시 전 학생이 체험 모드(가상 날씨)로만 진행됩니다. `vercel env add KMA_SERVICE_KEY` 후 재배포.
 - 스택: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Recharts · lucide-react · Paperlogy 로컬 폰트
