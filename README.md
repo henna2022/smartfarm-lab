@@ -29,6 +29,7 @@ npm run dev       # 개발 서버
 npm run build     # 프로덕션 빌드
 npm run test:e2e       # Playwright 회귀 스모크 (로컬 dev 서버 자동 기동)
 npm run test:e2e:prod  # 같은 스위트를 배포된 프로덕션 상대로 실행
+npm run preflight      # 수업 전 원커맨드 점검 (lint·build·서버 키·프로덕션 회귀·접근성)
 vercel --prod     # 배포
 ```
 
