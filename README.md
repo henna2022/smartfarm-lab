@@ -1,0 +1,43 @@
+# 닥터 그린 · 가상 실습실 (doctor-green-edu)
+
+서울로봇인공지능과학관 고등학생 120분 수업용 **스마트팜 가상 실습실**.
+학생이 날씨·AI 비전·IoT 센서·카메라를 한 단계씩 "연결"해 나만의 스마트팜 앱을 완성하는 체험형 웹앱입니다.
+
+- 배포: https://doctor-green-edu.vercel.app (루트 접속 시 `/control`로 리다이렉트)
+- 방 번호 1~15, 데이터는 전부 브라우저 localStorage에만 저장 (저장이 제한된 학교 PC에서는 세션 메모리 폴백 + 경고 배너)
+
+## 구조
+
+`/control` 실습실은 4개 STEP + 마무리 활동으로 구성됩니다.
+
+| 단계 | 내용 | 동작 방식 |
+|---|---|---|
+| STEP 1 | 공공데이터 날씨 연결 | **실제 기상청 초단기실황 API** 호출 — 서버 보관 키(`KMA_SERVICE_KEY`) 사용, 키/네트워크 문제 시 🧪 체험 모드(가상 날씨)로 폴백 |
+| STEP 2 | AI 비전(YOLO) 학습 | 클라이언트 시뮬레이션 |
+| STEP 3 | IoT 센서 연결 | 클라이언트 시뮬레이션 |
+| STEP 4 | 카메라(영상) 연결 | 클라이언트 시뮬레이션 |
+| 내 앱 | 4개 데이터를 "만약 ~이면 → ~한다" 자동화 규칙으로 조합하는 캡스톤 | 클라이언트 |
+| 마무리 퀴즈 | 골든벨 퀴즈 | 클라이언트 |
+| 선생님 확인 | 방 번호·스테이션 진행 코드(예: `R07-…`)를 전체화면으로 표시 — 교사가 순회 없이 일괄 확인 | 로컬 (무서버) |
+
+보조 API 라우트: `app/api/kma`(기상청 프록시), `app/api/geocode`(OSM 역지오코딩, 키 불필요).
+
+## 개발·배포
+
+```bash
+npm run dev     # 개발 서버
+npm run build   # 프로덕션 빌드
+vercel --prod   # 배포
+```
+
+- **환경변수(production 필수)**: `KMA_SERVICE_KEY` — 기상청 공공데이터 인증키. 미설정 시 전 학생이 체험 모드(가상 날씨)로만 진행됩니다. `vercel env add KMA_SERVICE_KEY` 후 재배포.
+- 스택: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Recharts · lucide-react · Paperlogy 로컬 폰트
+
+## 수업 자료
+
+- 강사용 운영 가이드: [`docs/instructor-guide.md`](docs/instructor-guide.md)
+- 상세 교안·슬라이드·활동지: 별도 `doctor_green` 저장소의 `docs/` (닥터그린_수업_가이드라인.docx 등)
+
+## 관련 문서
+
+- [`docs/ADR-001-교사-모니터링.md`](docs/ADR-001-교사-모니터링.md) — 교사 모니터링 방식 결정 (A안: 무서버 진행 코드)
