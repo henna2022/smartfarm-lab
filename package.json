@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:prod": "E2E_BASE_URL=https://doctor-green-edu.vercel.app playwright test"
   },
   "dependencies": {
     "lucide-react": "^1.16.0",

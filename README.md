@@ -27,7 +27,8 @@
 ```bash
 npm run dev       # 개발 서버
 npm run build     # 프로덕션 빌드
-npm run test:e2e  # Playwright 회귀 스모크 (전 STEP 핵심 흐름)
+npm run test:e2e       # Playwright 회귀 스모크 (로컬 dev 서버 자동 기동)
+npm run test:e2e:prod  # 같은 스위트를 배포된 프로덕션 상대로 실행
 vercel --prod     # 배포
 ```
 

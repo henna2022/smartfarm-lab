@@ -4,6 +4,11 @@ import { defineConfig, devices } from "@playwright/test";
 //   ▸ `npm run test:e2e` 한 번으로 /control 전 STEP 핵심 흐름을 검증한다.
 //   ▸ 시뮬레이션 애니메이션(라벨링 ~10초 + 학습)이 있으므로 타임아웃을 여유 있게 둔다.
 //   ▸ 각 테스트는 독립된 브라우저 컨텍스트에서 실행 — localStorage가 항상 빈 상태로 시작.
+//   ▸ `E2E_BASE_URL=https://… npm run test:e2e:prod` — 배포된 프로덕션을 상대로 같은 스위트 실행
+//     (webServer 생략, 원격 컴파일 지연이 없어 더 빠름). 테스트는 전부 브라우저 localStorage만
+//     건드리므로 프로덕션 데이터에 영향 없음.
+const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+
 export default defineConfig({
   testDir: "./e2e",
   timeout: 120_000, // 테스트당 (STEP 2 학습 시뮬레이션 감안)
@@ -13,7 +18,7 @@ export default defineConfig({
   retries: 0, // 재시도 없이 green이어야 통과로 본다
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL,
     trace: "retain-on-failure",
     navigationTimeout: 60_000,
     actionTimeout: 15_000,
@@ -34,10 +39,13 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000/control",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  // E2E_BASE_URL이 지정되면(프로덕션 검증) 로컬 dev 서버를 띄우지 않는다
+  webServer: process.env.E2E_BASE_URL
+    ? undefined
+    : {
+        command: "npm run dev",
+        url: "http://localhost:3000/control",
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+      },
 });
