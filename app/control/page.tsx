@@ -81,6 +81,7 @@ export default function ControlHubPage() {
   // 학교 PC(키오스크·시크릿 모드 등)에서 localStorage 저장이 막힌 경우 안내
   const [storageLimited, setStorageLimited] = useState(false);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- isStorageLimited()는 localStorage 쓰기 프로브라 렌더 중 호출 불가, SSR 불일치 방지 위해 마운트 후 1회만 반영(설계 의도)
     setStorageLimited(isStorageLimited());
   }, []);
 

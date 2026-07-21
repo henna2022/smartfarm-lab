@@ -120,6 +120,7 @@ export default function WeatherStationPage() {
 
   // 방이 바뀌면 그 방의 저장된 키를 불러온다 (새로고침해도 재입력 불필요)
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 외부 저장소(localStorage/메모리 폴백)에서 키를 다시 읽어 동기화하는 의도된 1회 실행, 크로스탭 변경은 아래 storage 리스너가 처리
     setApiKey(safeGet(keyStorage(room)) ?? "");
     setKeyDraft("");
     setEditingKey(false);
