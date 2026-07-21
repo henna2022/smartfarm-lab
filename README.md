@@ -41,6 +41,8 @@ vercel --prod     # 배포
 ## 수업 자료
 
 - 강사용 운영 가이드: [`docs/instructor-guide.md`](docs/instructor-guide.md)
+- 수업 중 1분 문제해결 카드(교사용): [`docs/quick-troubleshooting.md`](docs/quick-troubleshooting.md)
+- 막혔을 때 5줄 가이드(학생용): [`docs/student-help.md`](docs/student-help.md)
 - 상세 교안·슬라이드·활동지: 별도 `doctor_green` 저장소의 `docs/` (닥터그린_수업_가이드라인.docx 등)
 
 ## 관련 문서
