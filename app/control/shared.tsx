@@ -148,7 +148,7 @@ export function ProgressBadge({
           return (
             <span
               key={key}
-              className={`font-extrabold whitespace-nowrap ${on ? "text-g1" : "text-txt3/50"}`}
+              className={`font-extrabold whitespace-nowrap ${on ? "text-g1" : "text-txt3/80"}`}
             >
               {label}
               {on ? "✓" : "–"}
@@ -199,6 +199,7 @@ export function TeacherCheckButton({
       className="fixed inset-0 z-50 bg-white overflow-y-auto"
       role="dialog"
       aria-modal="true"
+      aria-label="선생님 확인 화면"
     >
       <button
         onClick={() => setOpen(false)}
@@ -376,7 +377,7 @@ export function CodeView({ parts }: { parts: CodePart[] }) {
         return (
           <span
             key={i}
-            className="inline-block border border-dashed border-[#64748b] text-[#64748b] rounded px-2 py-0.5 mx-0.5"
+            className="inline-block border border-dashed border-[#94A3B8] text-[#94A3B8] rounded px-2 py-0.5 mx-0.5"
           >
             {p.slot}
           </span>

@@ -1,0 +1,152 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import fs from "node:fs";
+import path from "node:path";
+
+// ━━━ axe-core 자동 접근성 감사 ━━━
+//   ▸ 각 화면을 실제 조작으로 열어(진행형 렌더) 해당 상태에서 axe 스캔.
+//   ▸ 결과 JSON은 test-results/a11y/에 저장 (심각도별 집계용).
+//   ▸ critical/serious 위반은 0건이어야 통과. moderate/minor는 기록만.
+//   ▸ 실행: A11Y=1 npx playwright test e2e/a11y.spec.ts
+//     (smoke 스위트(npm run test:e2e)에서는 A11Y 미설정으로 전부 skip — 8종 green 유지)
+
+const RUN_A11Y = !!process.env.A11Y;
+const OUT_DIR = path.join(__dirname, "..", "test-results", "a11y");
+
+const ROOM = "1";
+const STATE_KEY = `dg_sim_state:${ROOM}`;
+
+/** 4 STEP 완료 시드 상태 (smoke.spec.ts와 동일) */
+function seededState() {
+  const now = new Date().toISOString();
+  return {
+    stations: {
+      weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
+      yolo: { active: true, payload: { accuracy: 92, images: 100 } },
+      sensor: { active: true, payload: { device_id: "esp32-01" } },
+      camera: { active: true, payload: { url: "https://cam.doctorgreen.app/live" } },
+    },
+    weather_cache: [{ id: 1, created_at: now, region: "서울", temp: 25, sky: "맑음" }],
+    diagnoses: [{ id: 2, created_at: now, crop: "딸기", label: "건강한 잎", confidence: 88 }],
+    sensor_readings: [
+      { id: 3, created_at: now, device_id: "esp32-01", temp: 24, hum: 60, soil: 55 },
+    ],
+    camera_frames: [{ id: 4, created_at: now, file: "frame_0001.jpg", note: "딸기 잎 감지" }],
+    yolo_runs: [{ epoch: 15, accuracy: 92 }],
+    yolo_tests: [],
+    camera_summary: "",
+    automation_rules: [],
+    reflections: {},
+    quiz: null,
+  };
+}
+
+type Impact = "critical" | "serious" | "moderate" | "minor";
+
+async function scan(page: Page, screen: string) {
+  // 진행 중인 fadeIn 등 애니메이션의 중간 색(반투명)을 axe가 집지 않도록
+  // 정지 상태(최종 스타일)에서 스캔한다.
+  await page.addStyleTag({
+    content:
+      "*, *::before, *::after { animation: none !important; transition: none !important; }",
+  });
+  const results = await new AxeBuilder({ page }).analyze();
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.writeFileSync(
+    path.join(OUT_DIR, `${screen}.json`),
+    JSON.stringify(results.violations, null, 2)
+  );
+  const counts: Record<Impact, number> = { critical: 0, serious: 0, moderate: 0, minor: 0 };
+  for (const v of results.violations) {
+    counts[(v.impact ?? "minor") as Impact] += v.nodes.length;
+  }
+  const summary = results.violations
+    .map((v) => `  [${v.impact}] ${v.id} ×${v.nodes.length} — ${v.help}`)
+    .join("\n");
+  console.log(`\n■ ${screen}: ${JSON.stringify(counts)}\n${summary || "  (위반 없음)"}`);
+  // critical/serious는 0건이어야 통과
+  expect
+    .soft(counts.critical, `${screen}: critical 위반`)
+    .toBe(0);
+  expect
+    .soft(counts.serious, `${screen}: serious 위반`)
+    .toBe(0);
+}
+
+test.describe("axe-core 접근성 감사", () => {
+  test.skip(!RUN_A11Y, "A11Y=1일 때만 실행 (smoke 8종과 분리)");
+
+  test("허브 /control", async ({ page }) => {
+    await page.goto("/control");
+    await expect(page.getByText("0 / 4")).toBeVisible();
+    await scan(page, "01-hub");
+  });
+
+  test("허브 — 선생님 확인 오버레이", async ({ page }) => {
+    await page.goto("/control");
+    await page.getByRole("button", { name: "선생님 확인" }).click();
+    await scan(page, "02-hub-teacher-overlay");
+  });
+
+  test("STEP 1 /control/weather — 초기 + 키 저장 후", async ({ page }) => {
+    await page.goto("/control/weather");
+    await expect(page.getByText("잠김")).toBeVisible();
+    await scan(page, "03-weather-locked");
+
+    await page
+      .getByPlaceholder("일반 인증키(Decoding)를 여기에 붙여넣기")
+      .fill("TESTKEY1234567890ABCDEF");
+    await page.getByRole("button", { name: "인증키 저장" }).click();
+    await expect(page.getByText("저장된 인증키")).toBeVisible();
+    await expect(page.getByText("켜짐")).toBeVisible();
+    await scan(page, "04-weather-unlocked");
+  });
+
+  test("STEP 2 /control/yolo — 샘플 로드 + 학습 완료 후", async ({ page }) => {
+    await page.goto("/control/yolo");
+    await page.getByRole("button", { name: "샘플 잎 사진 100장 불러오기" }).click();
+    await expect(page.locator(".grid.grid-cols-10 > div")).toHaveCount(100);
+    await scan(page, "05-yolo-samples");
+
+    await page.getByRole("button", { name: "학습 시작" }).click();
+    await expect(page.getByRole("button", { name: "다시 학습" })).toBeVisible({
+      timeout: 90_000,
+    });
+    await page.getByRole("button", { name: "새 잎 사진 진단하기" }).click();
+    await scan(page, "06-yolo-trained");
+  });
+
+  test("STEP 3 /control/sensor — 전원 켠 후", async ({ page }) => {
+    await page.goto("/control/sensor");
+    await page.getByRole("button", { name: "전원 켜기" }).click();
+    await page.getByRole("button", { name: "측정값 1회 전송" }).click();
+    await expect(page.getByText("센서✓")).toBeVisible();
+    await scan(page, "07-sensor-on");
+  });
+
+  test("STEP 4 /control/camera — 라이브 켠 후", async ({ page }) => {
+    await page.goto("/control/camera");
+    await page.getByRole("button", { name: "카메라 연결하기" }).click();
+    await page.getByRole("button", { name: "라이브 켜기" }).click();
+    await expect(page.getByText("LIVE", { exact: true })).toBeVisible();
+    await scan(page, "08-camera-live");
+  });
+
+  test("캡스톤 /control/app — 4 STEP 완료 시드", async ({ page }) => {
+    await page.addInitScript(
+      ([key, state]) => {
+        localStorage.setItem(key as string, JSON.stringify(state));
+      },
+      [STATE_KEY, seededState()] as const
+    );
+    await page.goto("/control/app");
+    await expect(page.getByText("내 스마트팜 앱 완성!")).toBeVisible();
+    await scan(page, "09-app-seeded");
+  });
+
+  test("퀴즈 /control/quiz", async ({ page }) => {
+    await page.goto("/control/quiz");
+    await expect(page.locator("fieldset")).toHaveCount(7);
+    await scan(page, "10-quiz");
+  });
+});

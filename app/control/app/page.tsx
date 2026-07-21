@@ -50,11 +50,12 @@ function skyIcon(sky: string, className: string) {
       return <Thermometer className={className} />;
   }
 }
+// 흰 글자 배지 배경으로 쓰이므로 4.5:1 이상 대비를 내는 진한 톤 (axe color-contrast)
 const LABEL_COLOR: Record<string, string> = {
-  "건강한 잎": "#4ECAA0",
-  "병해 의심": "#F08080",
-  "해충 흔적": "#FFA500",
-  판단보류: "#9AA0A6", // 신뢰도 75% 미만 — 단정하지 않고 보류
+  "건강한 잎": "#2D7A5F",
+  "병해 의심": "#C0392B",
+  "해충 흔적": "#B45309",
+  판단보류: "#5F6B76", // 신뢰도 75% 미만 — 단정하지 않고 보류
 };
 
 const STEP_LINKS: { key: Station; href: string; label: string }[] = [
@@ -320,7 +321,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
                 >
                   {m.label}
                 </span>
-                <span className={`ml-auto text-sm font-extrabold ${used ? "text-g1" : "text-txt3/50"}`}>
+                <span className={`ml-auto text-sm font-extrabold ${used ? "text-g1" : "text-txt3"}`}>
                   {used ? "✓" : "–"}
                 </span>
               </div>

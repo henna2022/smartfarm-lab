@@ -50,10 +50,11 @@ import {
 } from "lucide-react";
 
 // glyph: 색약 학생도 구분할 수 있도록 색 테두리에 병기하는 모양 기호 (● / ▲ / ✕)
+// 흰 글자 배지·범례 칩 배경으로도 쓰이므로 4.5:1 이상 대비의 진한 톤 (axe color-contrast)
 const CLASSES = [
-  { name: "건강한 잎", color: "#4ECAA0", glyph: "●", weight: 0.5 },
-  { name: "병해 의심", color: "#F08080", glyph: "▲", weight: 0.3 },
-  { name: "해충 흔적", color: "#FFA500", glyph: "✕", weight: 0.2 },
+  { name: "건강한 잎", color: "#2D7A5F", glyph: "●", weight: 0.5 },
+  { name: "병해 의심", color: "#C0392B", glyph: "▲", weight: 0.3 },
+  { name: "해충 흔적", color: "#B45309", glyph: "✕", weight: 0.2 },
 ];
 const CROPS = ["토마토", "고추", "상추", "딸기", "오이"];
 // 판단보류 기준 — 실제 닥터그린 앱과 동일하게, 신뢰도가 이 값 미만이면 단정하지 않는다.
@@ -306,7 +307,13 @@ export default function YoloStationPage() {
 
               {thumbs.length > 0 && (
                 <>
-                  <div className="grid grid-cols-10 gap-1 max-h-[380px] overflow-y-auto thin-scroll pr-1">
+                  {/* 스크롤 영역 키보드 접근 (axe scrollable-region-focusable) */}
+                  <div
+                    className="grid grid-cols-10 gap-1 max-h-[380px] overflow-y-auto thin-scroll pr-1"
+                    role="region"
+                    aria-label="샘플 잎 사진 100장 목록"
+                    tabIndex={0}
+                  >
                     {thumbs.map((t, i) => {
                       const show =
                         i < labeled || phase === "train" || phase === "infer" || phase === "done";
