@@ -2,6 +2,7 @@
 
 // ━━━ 가상 실습실 허브 (PC 레이아웃) ━━━
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import {
   ROOMS,
   Station,
@@ -9,6 +10,7 @@ import {
   useRoomState,
   resetRoom,
   completedCount,
+  isStorageLimited,
 } from "@/lib/sim";
 import {
   LabShell,
@@ -76,6 +78,12 @@ export default function ControlHubPage() {
   const state = useRoomState(room);
   const done = completedCount(state);
 
+  // 학교 PC(키오스크·시크릿 모드 등)에서 localStorage 저장이 막힌 경우 안내
+  const [storageLimited, setStorageLimited] = useState(false);
+  useEffect(() => {
+    setStorageLimited(isStorageLimited());
+  }, []);
+
   return (
     <LabShell
       right={
@@ -98,6 +106,13 @@ export default function ControlHubPage() {
       }
       progress={<ProgressBadge room={room} stations={state.stations} />}
     >
+      {/* 학교 PC 저장 제한 안내 (localStorage 차단 시에만 표시) */}
+      {storageLimited && (
+        <p className="mb-4 text-xs text-txt3 bg-bg-card border border-brd rounded-xl px-4 py-2.5">
+          ⚠️ 이 PC는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요
+        </p>
+      )}
+
       {/* 상단: 방 선택 + 진행도 */}
       <section className="bg-bg-card border border-brd rounded-3xl p-6 lg:p-7 mb-7">
         <div className="flex flex-wrap items-start justify-between gap-5">

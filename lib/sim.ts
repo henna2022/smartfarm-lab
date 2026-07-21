@@ -83,6 +83,61 @@ export const DEFAULT_ROOM = "1";
 const ROOM_KEY = "dg_sim_room";
 const stateKey = (room: string) => `dg_sim_state:${room}`;
 
+// ━━━ 학교 PC 안전 저장소 래퍼 ━━━
+//   ▸ 키오스크/보안 정책 PC에서는 localStorage 접근 자체가 throw 되거나(quota 0,
+//     SecurityError) 시크릿 모드로 저장이 막힐 수 있다.
+//   ▸ 아래 래퍼는 절대 throw 하지 않고, 저장 불가 시 세션 내 메모리 폴백으로 동작한다.
+//     (새로고침하면 사라지지만 앱이 백지가 되지는 않는다)
+const memStore = new Map<string, string>();
+let storageBroken = false;
+
+export function safeGet(key: string): string | null {
+  // 같은 세션에서 우리가 쓴 값이 항상 최신 (setItem 실패 시 localStorage는 구값)
+  if (memStore.has(key)) return memStore.get(key)!;
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    storageBroken = true;
+    return null;
+  }
+}
+
+export function safeSet(key: string, value: string) {
+  memStore.set(key, value);
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    storageBroken = true; // 접근 차단·quota 초과 — 메모리 폴백만 유지
+  }
+}
+
+export function safeRemove(key: string) {
+  memStore.delete(key);
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    storageBroken = true;
+  }
+}
+
+/** 이 PC에서 localStorage 저장이 제한되어 있는지 (마운트 후 useEffect에서 호출) */
+export function isStorageLimited(): boolean {
+  if (typeof window === "undefined") return false;
+  if (storageBroken) return true;
+  try {
+    const probe = "__dg_storage_probe__";
+    window.localStorage.setItem(probe, "1");
+    window.localStorage.removeItem(probe);
+    return false;
+  } catch {
+    storageBroken = true;
+    return true;
+  }
+}
+
 function emptyState(): RoomState {
   return {
     stations: {
@@ -136,7 +191,7 @@ function load(room: string): RoomState {
   let s = emptyState();
   if (typeof window !== "undefined") {
     try {
-      const raw = localStorage.getItem(stateKey(room));
+      const raw = safeGet(stateKey(room));
       if (raw) {
         // 예전에 저장된 상태에도 새 스테이션/테이블(카메라 등)이 항상 존재하도록 병합
         const parsed = JSON.parse(raw) as Partial<RoomState>;
@@ -159,13 +214,7 @@ function load(room: string): RoomState {
 
 function save(room: string, next: RoomState) {
   cache.set(room, next);
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.setItem(stateKey(room), JSON.stringify(next));
-    } catch {
-      /* 용량 초과 등은 조용히 무시 */
-    }
-  }
+  safeSet(stateKey(room), JSON.stringify(next));
   listeners.forEach((fn) => fn(room));
 }
 
@@ -297,13 +346,7 @@ export function setQuizResult(room: string, score: number, total: number) {
 
 export function resetRoom(room: string) {
   // "처음부터 다시"이므로 STEP1 인증키(dg_kma_key)도 함께 지워 잠금 상태로 되돌린다
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.removeItem("dg_kma_key:" + room);
-    } catch {
-      /* 접근 불가 시 조용히 무시 */
-    }
-  }
+  safeRemove("dg_kma_key:" + room);
   save(room, emptyState());
 }
 
@@ -343,7 +386,7 @@ const roomListeners = new Set<() => void>();
 function getRoomSnapshot(): string {
   if (currentRoom == null) {
     if (typeof window === "undefined") return DEFAULT_ROOM;
-    const saved = localStorage.getItem(ROOM_KEY);
+    const saved = safeGet(ROOM_KEY);
     currentRoom = saved && ROOMS.includes(saved) ? saved : DEFAULT_ROOM;
   }
   return currentRoom;
@@ -351,7 +394,7 @@ function getRoomSnapshot(): string {
 
 export function setRoom(r: string) {
   currentRoom = ROOMS.includes(r) ? r : DEFAULT_ROOM;
-  if (typeof window !== "undefined") localStorage.setItem(ROOM_KEY, currentRoom);
+  safeSet(ROOM_KEY, currentRoom);
   roomListeners.forEach((fn) => fn());
 }
 

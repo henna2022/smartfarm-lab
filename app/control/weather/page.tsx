@@ -33,6 +33,8 @@ import {
   activateStation,
   deactivateStation,
   setReflection,
+  safeGet,
+  safeSet,
 } from "@/lib/sim";
 import {
   LabShell,
@@ -118,7 +120,7 @@ export default function WeatherStationPage() {
 
   // 방이 바뀌면 그 방의 저장된 키를 불러온다 (새로고침해도 재입력 불필요)
   useEffect(() => {
-    setApiKey(localStorage.getItem(keyStorage(room)) ?? "");
+    setApiKey(safeGet(keyStorage(room)) ?? "");
     setKeyDraft("");
     setEditingKey(false);
     setKeyChecking(false);
@@ -156,7 +158,7 @@ export default function WeatherStationPage() {
     setKeyChecking(true);
     // 약 1초 "인증키 확인 중…" 연출 후 카드 ③이 살아난다.
     setTimeout(() => {
-      localStorage.setItem(keyStorage(room), k);
+      safeSet(keyStorage(room), k);
       setApiKey(k);
       setKeyDraft("");
       setEditingKey(false);
