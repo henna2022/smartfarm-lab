@@ -1,6 +1,10 @@
 "use client";
 
-// ━━━ STEP 3 — IoT 센서 연결 (PC 레이아웃, 완전 가상 ESP32) ━━━
+// ━━━ STEP 3 — IoT 센서 연결 ━━━
+//   ▸ 실물 모드: 교육용 Supabase 환경변수가 있고, 내 방 보드(esp32-NN)가
+//     최근 60초 안에 데이터를 보냈으면 → 진짜 헥사보드 값을 2초 폴링으로 표시.
+//   ▸ 가상 모드: 그 외에는 기존 "완전 가상 ESP32" 시뮬레이션으로 자동 폴백.
+//     (보드가 안 켜져도 수업이 멈추지 않는 안전망)
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -13,6 +17,16 @@ import {
   deactivateStation,
   setReflection,
 } from "@/lib/sim";
+import {
+  eduConfigured,
+  fetchRecentReadings,
+  fetchDevice,
+  setDeviceLed,
+  secondsSince,
+  hasFreshReading,
+  EduReading,
+  EduDevice,
+} from "@/lib/eduSupabase";
 import {
   LabShell,
   LabColumns,
@@ -42,13 +56,554 @@ import {
   PowerOff,
   RadioTower,
   Smartphone,
+  Lightbulb,
+  LightbulbOff,
+  Wifi,
+  WifiOff,
+  Database,
+  FlaskConical,
+  Cpu,
 } from "lucide-react";
 
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 공통 상수
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const POLL_MS = 2000; // 보드 전송 주기와 같은 2초 폴링
+const STALE_SEC = 15; // 이 시간 넘게 새 값이 없으면 "오프라인 의심" 경고
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 진입점 — 실물/가상 모드 판정 후 해당 실습 화면을 렌더
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 export default function SensorStationPage() {
   const [room] = useRoom();
+  const deviceId = `esp32-${room.padStart(2, "0")}`;
+  const configured = eduConfigured();
+
+  // checking: 실물 보드가 살아있는지 확인 중 / real: 실물 / virtual: 시뮬레이션
+  const [mode, setMode] = useState<"checking" | "real" | "virtual">(
+    configured ? "checking" : "virtual"
+  );
+
+  // 프로브: 내 보드의 최근 60초 데이터가 있으면 실물 모드로
+  const runProbe = useCallback(async () => {
+    try {
+      const rows = await fetchRecentReadings(deviceId, 5);
+      setMode(hasFreshReading(rows) ? "real" : "virtual");
+    } catch {
+      setMode("virtual"); // 네트워크·설정 문제 → 수업은 가상 모드로 계속
+    }
+  }, [deviceId]);
+
+  // "다시 찾기" 버튼용 — 확인 중 화면을 먼저 보여주고 프로브
+  const probe = useCallback(() => {
+    setMode("checking");
+    void runProbe();
+  }, [runProbe]);
+
+  useEffect(() => {
+    // 첫 진입은 이미 "checking" 상태로 시작하므로 프로브만 돌린다
+    // (setTimeout 0 — effect 본문에서 직접 setState 하지 않기 위한 킥오프)
+    if (!configured) return;
+    const t = setTimeout(runProbe, 0);
+    return () => clearTimeout(t);
+  }, [configured, runProbe]);
+
+  if (mode === "checking") {
+    return (
+      <LabShell backHref="/control" right={<RoomBadge room={room} />}>
+        <div
+          className="max-w-md mx-auto mt-16 bg-bg-card border border-brd rounded-2xl p-8 text-center"
+          style={{ animation: "simPulse 2s ease-in-out infinite" }}
+        >
+          <RadioTower className="w-10 h-10 text-g1 mx-auto mb-3" />
+          <p className="text-base font-extrabold">실물 보드를 찾는 중…</p>
+          <p className="text-sm text-txt3 mt-1 font-mono">{deviceId}</p>
+          <p className="text-xs text-txt3 mt-2">
+            보드가 응답하지 않으면 가상 모드로 자동 전환돼요.
+          </p>
+        </div>
+      </LabShell>
+    );
+  }
+
+  if (mode === "real") {
+    return (
+      <RealSensorLab
+        room={room}
+        deviceId={deviceId}
+        onSwitchVirtual={() => setMode("virtual")}
+      />
+    );
+  }
+
+  return (
+    <VirtualSensorLab
+      room={room}
+      deviceId={deviceId}
+      // 환경변수는 있는데 보드가 조용할 때만 "가상 모드" 배너 + 다시 찾기 버튼
+      banner={
+        configured ? (
+          <div className="rounded-2xl border-2 border-[#F0C36D] bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">
+            <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0" />
+            <p className="text-sm text-txt2 leading-relaxed flex-1 min-w-[220px]">
+              <b className="text-[#B45309]">가상 모드로 진행 중</b> — 내 보드(
+              <span className="font-mono">{deviceId}</span>)의 최근 데이터가 없어요. 보드
+              전원과 WiFi를 확인하고 다시 찾아보세요. 그동안 실습은 시뮬레이션으로 계속돼요.
+            </p>
+            <button
+              onClick={probe}
+              className="shrink-0 bg-[#B45309] text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              실물 보드 다시 찾기
+            </button>
+          </div>
+        ) : null
+      }
+    />
+  );
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 실물 모드 — 진짜 헥사보드(ESP32) 값을 2초 폴링으로 보여주고 LED를 제어
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function RealSensorLab({
+  room,
+  deviceId,
+  onSwitchVirtual,
+}: {
+  room: string;
+  deviceId: string;
+  onSwitchVirtual: () => void;
+}) {
   const state = useRoomState(room);
   const active = state.stations.sensor.active;
-  const deviceId = `esp32-${room.padStart(2, "0")}`;
+
+  const [readings, setReadings] = useState<EduReading[]>([]);
+  const [device, setDevice] = useState<EduDevice | null>(null);
+  const [ping, setPing] = useState(0); // 새 측정값이 "실제로 도착한" 순간마다 +1 → 흐름도 재생
+  const [now, setNow] = useState(() => Date.now());
+  const [failCount, setFailCount] = useState(0);
+  const [ledPending, setLedPending] = useState(false);
+  const [ledMsg, setLedMsg] = useState<string | null>(null);
+
+  const lastIdRef = useRef<number>(0);
+  const activatedRef = useRef(active);
+
+  // 신선도 배지용 1초 시계
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // 2초 폴링 — 측정값 최근 60개 + 보드 제어 상태
+  useEffect(() => {
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const [rows, dev] = await Promise.all([
+          fetchRecentReadings(deviceId, 60),
+          fetchDevice(deviceId),
+        ]);
+        if (stopped) return;
+        setReadings(rows);
+        if (dev) setDevice(dev);
+        setFailCount(0);
+        const newest = rows[rows.length - 1];
+        if (newest && newest.id !== lastIdRef.current) {
+          lastIdRef.current = newest.id;
+          setPing((p) => p + 1); // 실제 수신에 맞춰 애니메이션 재생
+          // 첫 실물 측정값이 도착한 순간 스테이션 연결(완료) 처리 — 가상 모드와 같은 규칙
+          if (!activatedRef.current) {
+            activatedRef.current = true;
+            activateStation(room, "sensor", { device_id: deviceId, mode: "real" });
+          }
+          // 최신 실물 값을 가상 스토어에도 한 줄 미러링 — 캡스톤 '내 앱' 미리보기와
+          // 규칙 시뮬레이터 초기값이 실제 값으로 자연스럽게 채워진다
+          if (newest.temp != null && newest.hum != null) {
+            insertSensor(room, {
+              device_id: newest.device_id,
+              temp: newest.temp,
+              hum: newest.hum,
+              soil: newest.soil ?? undefined,
+            });
+          }
+        }
+      } catch {
+        if (!stopped) setFailCount((c) => c + 1);
+      }
+    };
+    poll();
+    const t = setInterval(poll, POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(t);
+    };
+  }, [room, deviceId]);
+
+  // LED 토글 → devices.led_on PATCH → 보드가 폴링으로 읽어 실제 LED 반영
+  const toggleLed = async () => {
+    if (ledPending) return;
+    const want = !(device?.led_on ?? false);
+    setLedPending(true);
+    setLedMsg(null);
+    try {
+      const updated = await setDeviceLed(deviceId, want);
+      if (updated) {
+        setDevice(updated);
+        setLedMsg(
+          want
+            ? "명령 전송 완료! 실제 보드의 LED가 켜집니다 (보드가 2초마다 확인해요)"
+            : "명령 전송 완료! 실제 보드의 LED가 꺼집니다"
+        );
+      } else {
+        setLedMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
+      }
+    } catch {
+      setLedMsg("명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.");
+    } finally {
+      setLedPending(false);
+    }
+  };
+
+  const last = readings[readings.length - 1];
+  const ageSec = last ? secondsSince(last.created_at, now) : null;
+  const stale = ageSec == null || ageSec > STALE_SEC;
+  const troubled = failCount >= 5; // 연속 실패 → 네트워크 문제 안내
+
+  const chart = readings.slice(-60).map((r) => ({
+    time: fmtTime(r.created_at),
+    온도: r.temp ?? undefined,
+    습도: r.hum ?? undefined,
+    토양수분: r.soil ?? undefined,
+  }));
+
+  return (
+    <LabShell
+      backHref="/control"
+      right={<RoomBadge room={room} />}
+      progress={<ProgressBadge room={room} stations={state.stations} />}
+    >
+      <StationTitle
+        step={3}
+        emoji={<Thermometer className="w-8 h-8 text-g1" />}
+        title="IoT 센서 연결 — 실물 보드"
+        sub="내 자리의 진짜 스마트팜 보드가 보내는 값이에요"
+        active={active}
+      />
+
+      <LabColumns
+        left={
+          <>
+            <ConceptCard emoji={<RadioTower className="w-5 h-5 text-g1" />} title="지금 보는 값은 진짜예요!">
+              내 자리의{" "}
+              <b>
+                <Term
+                  word="ESP32"
+                  desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
+                />
+              </b>{" "}
+              보드가 온도·습도·토양수분을 재서 <b>2초마다</b> 인터넷으로{" "}
+              <b>
+                <Term
+                  word="Supabase"
+                  desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
+                />
+                (데이터베이스)
+              </b>
+              에 보내고 있어요. 이 화면은 그 데이터를 2초마다 물어봐서(폴링) 그래프로 그려요.
+              센서에 <b>입김을 불거나 흙에 물을 조금 주면</b> 값이 정말로 변해요!
+            </ConceptCard>
+
+            {/* ① 내 보드 상태 */}
+            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <StepTitle n={1}>내 보드 확인하기</StepTitle>
+              <div
+                className={`rounded-xl p-4 border-2 transition ${
+                  stale ? "border-[#F0C36D] bg-[#FFF8E7]" : "border-g3 bg-g5"
+                }`}
+                style={!stale ? { animation: "simPulse 2s ease-in-out infinite" } : undefined}
+              >
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-3">
+                    <Cpu className={`w-6 h-6 shrink-0 ${stale ? "text-[#B45309]" : "text-g1"}`} />
+                    <div>
+                      <p className="text-sm font-extrabold">
+                        헥사보드 (실물){" "}
+                        <span className="text-[10px] font-extrabold text-white bg-g1 rounded-full px-2 py-0.5 align-middle">
+                          실물 모드
+                        </span>
+                      </p>
+                      <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
+                    </div>
+                  </div>
+                  {/* 신선도 배지 */}
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-full ${
+                      stale ? "bg-[#B45309] text-white" : "bg-g3 text-g1"
+                    }`}
+                  >
+                    {stale ? (
+                      <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Wifi className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    {ageSec == null || ageSec === Infinity
+                      ? "수신 기록 없음"
+                      : `마지막 수신 ${ageSec}초 전`}
+                  </span>
+                </div>
+                {stale && (
+                  <p className="mt-2 text-[11px] text-[#B45309] font-bold leading-relaxed">
+                    {STALE_SEC}초 넘게 새 값이 없어요 — 보드가 꺼졌거나 WiFi가 끊겼을 수
+                    있어요. 보드의 전원과 화면(LCD)을 확인해 보세요.
+                  </p>
+                )}
+                {troubled && (
+                  <p className="mt-2 text-[11px] text-red font-bold leading-relaxed">
+                    데이터베이스 연결이 계속 실패하고 있어요. 인터넷 상태를 확인하거나, 아래의
+                    &lsquo;가상 모드로 전환&rsquo;으로 실습을 이어가세요.
+                  </p>
+                )}
+              </div>
+              <div className="mt-3">
+                <FlowDiagram
+                  from={
+                    <span className="inline-flex items-center gap-1">
+                      <Thermometer className="w-3.5 h-3.5 shrink-0" />
+                      실물 센서 → ESP32
+                    </span>
+                  }
+                  pingKey={ping}
+                />
+              </div>
+              <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
+                초록 점이 지나갈 때마다 <b>진짜 측정값 하나가 방금 도착</b>한 거예요. 첫 값이
+                도착하는 순간 스테이션이 연결돼요.
+              </p>
+            </div>
+
+            {/* ② 실물 LED 제어 */}
+            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <StepTitle n={2}>실물 LED 켜보기 (원격 제어)</StepTitle>
+              <p className="text-sm text-txt2 leading-relaxed mb-3">
+                버튼을 누르면 데이터베이스의 <span className="font-mono text-xs">led_on</span>{" "}
+                값이 바뀌고, 보드가 그 값을 읽어 <b className="text-g1">실제 LED가 켜져요</b>.
+                내가 만든 앱이 진짜 기계를 움직이는 순간!
+              </p>
+              <div className="flex items-center gap-3 flex-wrap">
+                <button
+                  onClick={toggleLed}
+                  disabled={ledPending}
+                  className={`font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 ${
+                    device?.led_on ? "bg-bg-main border-2 border-brd text-txt2" : "bg-g1 text-white"
+                  }`}
+                >
+                  {device?.led_on ? (
+                    <>
+                      <LightbulbOff className="w-4 h-4 shrink-0" />
+                      LED 끄기
+                    </>
+                  ) : (
+                    <>
+                      <Lightbulb className="w-4 h-4 shrink-0" />
+                      LED 켜기
+                    </>
+                  )}
+                </button>
+                <span
+                  className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
+                    device?.led_on ? "bg-[#FFF3C4] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
+                  }`}
+                >
+                  {ledPending ? "전송 중…" : device?.led_on ? "● LED 켜짐" : "○ LED 꺼짐"}
+                </span>
+              </div>
+              {ledMsg && (
+                <p
+                  className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+                  style={{ animation: "fadeIn 0.3s ease-out" }}
+                >
+                  {ledMsg}
+                </p>
+              )}
+              <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
+                보드는 약 2초마다 값을 확인해요 — 누르고 잠깐(2~3초) 기다리면 실물 LED가
+                반응해요.
+              </p>
+            </div>
+
+            {/* ③ 생각 정리(성찰) — 가상 모드와 같은 키를 사용 */}
+            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <div className="flex items-center gap-2 mb-2">
+                <MessageSquareText className="w-5 h-5 shrink-0" />
+                <h2 className="text-base font-extrabold">
+                  생각 정리 — 화면의 값이 진짜 센서에서 온다는 걸 어떻게 확인할 수 있을까요?
+                </h2>
+              </div>
+              <textarea
+                value={state.reflections["sensor"] ?? ""}
+                onChange={(e) => setReflection(room, "sensor", e.target.value)}
+                rows={3}
+                placeholder="예: 센서에 입김을 불었더니 그래프의 습도가 바로 올라갔어요."
+                className="w-full rounded-xl border border-brd bg-bg-main p-3 text-sm text-txt2 leading-relaxed resize-none focus:outline-none focus:border-g3"
+              />
+            </div>
+
+            {/* 안전망: 언제든 가상 모드로 */}
+            <button
+              onClick={onSwitchVirtual}
+              className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-g3"
+            >
+              <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+              가상 모드로 전환 (시뮬레이션 실습)
+            </button>
+          </>
+        }
+        right={
+          <>
+            {last && (
+              <div className="flex gap-3">
+                <div className="flex-1 bg-[#FFF3E6] rounded-2xl p-4 text-center">
+                  <p className="text-xs text-txt3">실시간 온도</p>
+                  <p className="text-3xl font-extrabold text-orange">
+                    {last.temp != null ? `${last.temp}°C` : "—"}
+                  </p>
+                </div>
+                <div className="flex-1 bg-[#E9F2FC] rounded-2xl p-4 text-center">
+                  <p className="text-xs text-txt3">실시간 습도</p>
+                  <p className="text-3xl font-extrabold text-blue">
+                    {last.hum != null ? `${last.hum}%` : "—"}
+                  </p>
+                </div>
+                <div className="flex-1 bg-g5 rounded-2xl p-4 text-center">
+                  <p className="text-xs text-txt3">실시간 토양수분</p>
+                  <p className="text-3xl font-extrabold text-g1">
+                    {last.soil != null ? `${last.soil}%` : "—"}
+                  </p>
+                </div>
+              </div>
+            )}
+            {chart.length > 0 && (
+              <div className="bg-bg-card border border-brd rounded-2xl p-4">
+                <p className="text-xs font-bold text-txt2 mb-1">실시간 측정 추이 (실물)</p>
+                <p className="text-[11px] text-txt3 mb-1">
+                  <span className="text-orange font-bold">온도(실선)</span> ·{" "}
+                  <span className="text-blue font-bold">습도(실선)</span> ·{" "}
+                  <span className="font-bold" style={{ color: "#8B5A2B" }}>토양수분(점선)</span>
+                </p>
+                <ResponsiveContainer width="100%" height={180}>
+                  <LineChart data={chart}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="time" tick={{ fontSize: 10 }} interval="preserveEnd" />
+                    <YAxis tick={{ fontSize: 10 }} domain={[0, 100]} />
+                    <Tooltip />
+                    <Line type="monotone" dataKey="온도" stroke="#FFA500" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="습도" stroke="#4A90E2" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    {/* 색약 대응: 토양수분은 점선 — 색이 없어도 다른 두 실선과 구분된다 */}
+                    <Line type="monotone" dataKey="토양수분" stroke="#8B5A2B" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            <RealTablePanel deviceId={deviceId} rows={readings} />
+            {active && (
+              <>
+                <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />내 앱에서 확인</span>}>
+                  실물 보드가 연결됐어요! 실시간 분석 기능이 켜졌어요.
+                </DoneBanner>
+                <button
+                  onClick={() => {
+                    deactivateStation(room, "sensor");
+                    activatedRef.current = false;
+                  }}
+                  className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
+                >
+                  연결 해제
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
+    </LabShell>
+  );
+}
+
+// ━━━ 실물 모드용 테이블 패널 — 진짜 Supabase의 최근 행을 그대로 보여준다 ━━━
+//   (shared.tsx의 SupabasePanel은 "가상 Supabase" 라벨이라 실물용을 따로 둔다)
+function RealTablePanel({ deviceId, rows }: { deviceId: string; rows: EduReading[] }) {
+  const view = [...rows].reverse().slice(0, 8);
+  return (
+    <div className="rounded-2xl border border-brd overflow-hidden bg-bg-card shadow-sm">
+      <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
+        <Database className="w-4 h-4 text-white shrink-0" />
+        <span className="text-[13px] font-bold text-white">교육용 Supabase (실제)</span>
+        <span className="text-xs font-mono text-[#9aa5b1] truncate">public.sensor_readings</span>
+        <span className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
+          <span className="w-1.5 h-1.5 rounded-full bg-g3 inline-block" /> live
+        </span>
+      </div>
+      {view.length === 0 ? (
+        <p className="px-4 py-10 text-sm text-txt3 text-center">
+          아직 도착한 측정값이 없어요. 보드가 켜져 있는지 확인해 보세요.
+        </p>
+      ) : (
+        <div className="overflow-x-auto thin-scroll">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-txt3 bg-[#F7F7F4]">
+                {["id", "device_id", "temp", "hum", "soil", "created_at"].map((h) => (
+                  <th key={h} className="text-left font-semibold px-3 py-2 whitespace-nowrap">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {view.map((r, idx) => (
+                <tr
+                  key={r.id}
+                  className="border-t border-brd"
+                  style={idx === 0 ? { animation: "simPop 0.5s ease-out" } : undefined}
+                >
+                  <td className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">
+                    {idx === 0 ? <span className="text-g1 font-bold">{r.id}</span> : r.id}
+                  </td>
+                  <td className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">{r.device_id}</td>
+                  <td className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">{r.temp ?? "—"}</td>
+                  <td className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">{r.hum ?? "—"}</td>
+                  <td className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">{r.soil ?? "—"}</td>
+                  <td className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">
+                    {fmtTime(r.created_at)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="px-4 py-2 text-[11px] text-txt3 border-t border-brd bg-[#FAFAF7]">
+        {deviceId} · rows: {rows.length} · 2초마다 새로 가져옴
+      </div>
+    </div>
+  );
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 가상 모드 — 기존 "완전 가상 ESP32" 시뮬레이션 (수업 안전망, 동작 동일)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function VirtualSensorLab({
+  room,
+  deviceId,
+  banner,
+}: {
+  room: string;
+  deviceId: string;
+  banner?: React.ReactNode;
+}) {
+  const state = useRoomState(room);
+  const active = state.stations.sensor.active;
 
   const [power, setPower] = useState(active);
   const [temp, setTemp] = useState(24);
@@ -177,6 +732,8 @@ export default function SensorStationPage() {
         sub="온도·습도·토양수분 센서 값을 실시간으로 전송해요"
         active={active}
       />
+
+      {banner && <div className="mb-5">{banner}</div>}
 
       <LabColumns
         left={

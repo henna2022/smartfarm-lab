@@ -102,15 +102,29 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "04-weather-unlocked");
   });
 
-  test("STEP 2 /control/yolo — 샘플 로드 + 학습 완료 후", async ({ page }) => {
+  test("STEP 2 /control/yolo — 견본 로드 + 학습·평가 완료 후", async ({ page }) => {
+    test.setTimeout(300_000); // 실제 tfjs 학습(임베딩 추출 포함)이 도는 화면
     await page.goto("/control/yolo");
-    await page.getByRole("button", { name: "샘플 잎 사진 100장 불러오기" }).click();
-    await expect(page.locator(".grid.grid-cols-10 > div")).toHaveCount(100);
+    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+      timeout: 90_000,
+    });
+    await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
+    await expect(page.getByText("16장", { exact: true })).toHaveCount(1, {
+      timeout: 120_000,
+    });
+    await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
+    await expect(page.getByText("16장", { exact: true })).toHaveCount(2, {
+      timeout: 120_000,
+    });
     await scan(page, "05-yolo-samples");
 
     await page.getByRole("button", { name: "학습 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 학습" })).toBeVisible({
-      timeout: 90_000,
+      timeout: 120_000,
+    });
+    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
+      timeout: 60_000,
     });
     await page.getByRole("button", { name: "새 잎 사진 진단하기" }).click();
     await scan(page, "06-yolo-trained");
@@ -124,11 +138,13 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "07-sensor-on");
   });
 
-  test("STEP 4 /control/camera — 라이브 켠 후", async ({ page }) => {
+  test("STEP 4 /control/camera — 실물 웹캠(가짜 카메라) 라이브 켠 후", async ({ page }) => {
     await page.goto("/control/camera");
-    await page.getByRole("button", { name: "카메라 연결하기" }).click();
-    await page.getByRole("button", { name: "라이브 켜기" }).click();
-    await expect(page.getByText("LIVE", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
+    await expect(page.getByText("LIVE", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole("button", { name: "촬영 (스냅샷 저장)" }).click();
     await scan(page, "08-camera-live");
   });
 

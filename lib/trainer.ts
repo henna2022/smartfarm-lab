@@ -1,0 +1,239 @@
+"use client";
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 브라우저 안 "진짜" AI 학습 파이프라인 (STEP 2 · STEP 4 공용)
+//
+//   ▸ Teachable Machine 과 같은 원리의 전이학습(transfer learning):
+//       ① 셀프호스팅한 MobileNet v2 특징 추출기(고정)로 이미지 → 1280차원 임베딩
+//       ② 임베딩 위에 작은 dense 헤드(64 → 클래스 수)를 model.fit() 으로 학습
+//   ▸ 특징 추출기 가중치는 public/models/ 에 셀프호스팅 — 런타임에 외부
+//     네트워크(tfhub/CDN)로 절대 나가지 않는다 (과학관 방화벽 안전).
+//     출처: TF-Hub imagenet/mobilenet_v2_050_224/feature_vector/3 (uint8 양자화, 약 2.8MB)
+//   ▸ 학습된 헤드는 방 번호별 IndexedDB 에 저장 → STEP 4(웹캠 판정)에서 재사용.
+//   ▸ tfjs 는 이 모듈을 dynamic import 하는 페이지에서만 로드된다 (초기 번들 제외).
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+import * as tf from "@tensorflow/tfjs";
+import { safeGet, safeSet, safeRemove } from "@/lib/sim";
+
+export const IMG_SIZE = 224; // MobileNet 입력 크기
+export const EMBED_DIM = 1280; // 특징 추출기 출력(임베딩) 차원
+export const NUM_CLASSES = 2; // 건강한 잎 / 병해 잎
+/** 판단보류 기준 — 실제 닥터그린 앱과 동일. 신뢰도가 이 값(%) 미만이면 단정하지 않는다. */
+export const HOLD_THRESHOLD = 75;
+
+/** 클래스 정의 — 인덱스가 곧 라벨 (0=건강, 1=병해) */
+export const CLASS_NAMES = ["건강한 잎", "병해 잎"] as const;
+
+const MODEL_URL = "/models/mobilenet_v2_050_224/model.json";
+const headUrl = (room: string) => `indexeddb://dg-leaf-head:${room}`;
+const metaKey = (room: string) => `dg_leaf_model_meta:${room}`;
+
+/** STEP 2 에서 저장하는 학습 모델 메타데이터 (STEP 4 표시용) */
+export interface ModelMeta {
+  classNames: string[];
+  accuracy: number; // 홀드아웃 정확도(%)
+  samples: number; // 학습에 쓴 샘플 수
+  epochs: number;
+  savedAt: string; // ISO 시각
+}
+
+export interface Prediction {
+  classIdx: number; // 0=건강한 잎, 1=병해 잎
+  className: string;
+  confidence: number; // 최고 클래스 확률(%) — 소수 1자리
+  probs: number[]; // 클래스별 확률(0~1)
+  hold: boolean; // 신뢰도 75% 미만 → 판단보류
+}
+
+// ━━━ 특징 추출기 (앱 전체에서 1회만 로드) ━━━
+let extractorPromise: Promise<tf.GraphModel> | null = null;
+
+export function loadExtractor(): Promise<tf.GraphModel> {
+  if (!extractorPromise) {
+    extractorPromise = (async () => {
+      await tf.ready(); // WebGL 불가 PC 는 자동으로 CPU 백엔드 폴백
+      const model = await tf.loadGraphModel(MODEL_URL);
+      // 워밍업 1회 — 첫 학생 클릭에서 셰이더 컴파일 지연이 없도록
+      tf.tidy(() => model.predict(tf.zeros([1, IMG_SIZE, IMG_SIZE, 3])));
+      return model;
+    })().catch((e) => {
+      extractorPromise = null; // 실패 시 다음 호출에서 재시도 가능
+      throw e;
+    });
+  }
+  return extractorPromise;
+}
+
+// ━━━ 이미지 → 임베딩 ━━━
+export async function embedImage(
+  src: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap
+): Promise<Float32Array> {
+  const model = await loadExtractor();
+  const emb = tf.tidy(() => {
+    const px = tf.browser.fromPixels(src).toFloat();
+    // TF-Hub 이미지 모델 규약: [0,1] 정규화
+    const input = tf.image
+      .resizeBilinear(px as tf.Tensor3D, [IMG_SIZE, IMG_SIZE], true)
+      .div(255)
+      .expandDims(0);
+    return (model.predict(input) as tf.Tensor).squeeze();
+  });
+  const data = (await emb.data()) as Float32Array;
+  emb.dispose();
+  return data;
+}
+
+// ━━━ 분류 헤드 생성 ━━━
+export function createHead(numClasses: number = NUM_CLASSES): tf.Sequential {
+  const head = tf.sequential({
+    layers: [
+      tf.layers.dense({ inputShape: [EMBED_DIM], units: 64, activation: "relu" }),
+      tf.layers.dropout({ rate: 0.25 }), // 샘플이 적으므로 과적합 방지
+      tf.layers.dense({ units: numClasses, activation: "softmax" }),
+    ],
+  });
+  head.compile({
+    optimizer: tf.train.adam(0.001),
+    loss: "categoricalCrossentropy",
+    metrics: ["accuracy"],
+  });
+  return head;
+}
+
+// ━━━ 헤드 학습 — epoch 마다 loss/accuracy 콜백 (UI 그래프용) ━━━
+export async function trainHead(
+  head: tf.Sequential,
+  embeddings: Float32Array[],
+  labels: number[],
+  epochs: number,
+  onEpoch: (epoch: number, loss: number, acc: number) => void
+): Promise<{ loss: number; acc: number }> {
+  const n = embeddings.length;
+  const flat = new Float32Array(n * EMBED_DIM);
+  embeddings.forEach((e, i) => flat.set(e, i * EMBED_DIM));
+  const xs = tf.tensor2d(flat, [n, EMBED_DIM]);
+  const labelsT = tf.tensor1d(labels, "int32");
+  const ys = tf.oneHot(labelsT, NUM_CLASSES);
+  labelsT.dispose();
+  try {
+    let last = { loss: 0, acc: 0 };
+    await head.fit(xs, ys, {
+      epochs,
+      batchSize: 16,
+      shuffle: true,
+      callbacks: {
+        onEpochEnd: async (epoch, logs) => {
+          last = {
+            loss: logs?.loss ?? 0,
+            acc: logs?.acc ?? logs?.accuracy ?? 0,
+          };
+          onEpoch(epoch + 1, last.loss, last.acc);
+          await tf.nextFrame(); // UI(그래프)가 epoch 마다 실시간으로 갱신되도록
+        },
+      },
+    });
+    return last;
+  } finally {
+    xs.dispose();
+    ys.dispose();
+  }
+}
+
+// ━━━ 판정 ━━━
+export async function predictEmbedding(
+  head: tf.LayersModel,
+  emb: Float32Array
+): Promise<Prediction> {
+  const out = tf.tidy(
+    () => head.predict(tf.tensor2d(emb, [1, EMBED_DIM])) as tf.Tensor
+  );
+  const probs = Array.from(await out.data());
+  out.dispose();
+  let classIdx = 0;
+  probs.forEach((p, i) => {
+    if (p > probs[classIdx]) classIdx = i;
+  });
+  const confidence = Math.round(probs[classIdx] * 1000) / 10;
+  return {
+    classIdx,
+    className: CLASS_NAMES[classIdx] ?? `클래스 ${classIdx}`,
+    confidence,
+    probs,
+    hold: confidence < HOLD_THRESHOLD,
+  };
+}
+
+export async function predictImage(
+  head: tf.LayersModel,
+  src: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap
+): Promise<Prediction> {
+  return predictEmbedding(head, await embedImage(src));
+}
+
+// ━━━ 방 번호별 모델 저장/불러오기 (IndexedDB) ━━━
+export async function saveHead(
+  room: string,
+  head: tf.LayersModel,
+  meta: ModelMeta
+): Promise<void> {
+  await head.save(headUrl(room));
+  safeSet(metaKey(room), JSON.stringify(meta));
+}
+
+export function getMeta(room: string): ModelMeta | null {
+  try {
+    const raw = safeGet(metaKey(room));
+    return raw ? (JSON.parse(raw) as ModelMeta) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadHead(
+  room: string
+): Promise<{ head: tf.LayersModel; meta: ModelMeta } | null> {
+  const meta = getMeta(room);
+  if (!meta) return null;
+  try {
+    const head = await tf.loadLayersModel(headUrl(room));
+    return { head, meta };
+  } catch {
+    return null; // IndexedDB 가 지워졌거나 접근 불가 — "먼저 STEP 2" 안내로 이어짐
+  }
+}
+
+export async function deleteHead(room: string): Promise<void> {
+  try {
+    await tf.io.removeModel(headUrl(room));
+  } catch {
+    /* 저장된 모델이 없으면 무시 */
+  }
+  safeRemove(metaKey(room));
+}
+
+// ━━━ 유틸: URL → HTMLImageElement ━━━
+export function loadImageEl(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`이미지 로드 실패: ${url}`));
+    img.src = url;
+  });
+}
+
+/** 비디오/이미지의 중앙 정사각형을 224×224 캔버스로 잘라낸다 (웹캠 캡처·판정용) */
+export function snapshotToCanvas(
+  src: HTMLVideoElement | HTMLImageElement,
+  size: number = IMG_SIZE
+): HTMLCanvasElement {
+  const w = src instanceof HTMLVideoElement ? src.videoWidth : src.naturalWidth;
+  const h = src instanceof HTMLVideoElement ? src.videoHeight : src.naturalHeight;
+  const side = Math.min(w, h) || size;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
+  return canvas;
+}

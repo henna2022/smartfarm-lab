@@ -1,7 +1,16 @@
 "use client";
 
-// ━━━ STEP 2 — AI 비전(YOLO) 학습 (PC 레이아웃) ━━━
-import { useEffect, useRef, useState } from "react";
+// ━━━ STEP 2 — AI 비전 학습 (PC 레이아웃) ━━━
+//
+//   ▸ 시뮬레이션이 아니라 "진짜" 학습: 브라우저 안 TensorFlow.js 전이학습.
+//     (Teachable Machine 과 같은 원리 — 파이프라인은 lib/trainer.ts)
+//   ▸ 특징 추출기(MobileNet v2)는 public/models/ 셀프호스팅 — 외부 네트워크 없음.
+//   ▸ 견본 이미지 출처: AI Hub 71451 「시설작물 질병 진단 이미지」 딸기(설향) 샘플의
+//     YOLO 라벨 박스를 잘라낸 것 (scripts/make_train_samples.py 로 생성,
+//     public/train-samples/ 에 커밋). 건강한 잎=정상(0) 박스, 병해 잎=역병·시들음병·
+//     잎끝마름·황화 박스 중 증상이 또렷한 것.
+//   ▸ 학습된 모델은 방 번호별 IndexedDB 저장 → STEP 4 웹캠 판정에서 재사용.
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts";
@@ -33,10 +42,8 @@ import {
 import {
   Camera,
   Leaf,
-  Hand,
   CheckCircle2,
   AlertTriangle,
-  RotateCcw,
   Rocket,
   Target,
   Eye,
@@ -47,55 +54,38 @@ import {
   Search,
   Brain,
   Smartphone,
+  Video,
+  VideoOff,
+  Trash2,
+  Database,
 } from "lucide-react";
 
-// glyph: 색약 학생도 구분할 수 있도록 색 테두리에 병기하는 모양 기호 (● / ▲ / ✕)
-// 흰 글자 배지·범례 칩 배경으로도 쓰이므로 4.5:1 이상 대비의 진한 톤 (axe color-contrast)
-const CLASSES = [
-  { name: "건강한 잎", color: "#2D7A5F", glyph: "●", weight: 0.5 },
-  { name: "병해 의심", color: "#C0392B", glyph: "▲", weight: 0.3 },
-  { name: "해충 흔적", color: "#B45309", glyph: "✕", weight: 0.2 },
-];
-const CROPS = ["토마토", "고추", "상추", "딸기", "오이"];
-// 판단보류 기준 — 실제 닥터그린 앱과 동일하게, 신뢰도가 이 값 미만이면 단정하지 않는다.
-// (화면 안내문·마무리 골든벨 6번 문항에서 가르치는 75%와 같은 값)
+// 타입만 가져온다 — tfjs/trainer 코드는 dynamic import 로 이 페이지에서만 로드됨
+type Trainer = typeof import("@/lib/trainer");
+type Head = ReturnType<Trainer["createHead"]>;
+type Prediction = import("@/lib/trainer").Prediction;
+
+// glyph: 색약 학생도 구분할 수 있도록 색에 병기하는 모양 기호 (● / ▲)
+const CLASS_DEFS = [
+  { key: "healthy", name: "건강한 잎", color: "#2D7A5F", glyph: "●" },
+  { key: "diseased", name: "병해 잎", color: "#C0392B", glyph: "▲" },
+] as const;
+type ClassKey = (typeof CLASS_DEFS)[number]["key"];
+
+// 판단보류 기준 — lib/trainer.ts 의 HOLD_THRESHOLD 와 같은 값 (마무리 골든벨 6번 문항)
 const HOLD_THRESHOLD = 75;
 const HOLD_LABEL = "판단보류";
-const W_COLS = 10;
-const W_CELLS = W_COLS * 5;
+const MIN_PER_CLASS = 4; // 클래스당 최소 샘플 수 (이보다 적으면 학습 버튼 잠금)
 
-type Phase = "idle" | "prep" | "train" | "infer" | "done";
+type Phase = "idle" | "train" | "done";
 type Curve = { epoch: number; loss: number; acc: number };
-type Thumb = { tone: number; sick: boolean; cls: number };
+type Sample = { id: number; thumb: string; emb: Float32Array; source: "견본" | "웹캠" };
+type Held = { key: ClassKey; sample: Sample };
+type EvalResult = { sample: Sample; truthKey: ClassKey; pred: Prediction };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const genWeights = () => Array.from({ length: W_CELLS }, () => Math.random());
 
-const SAMPLE_COUNT = 100; // 학습용 샘플 잎 사진 장수 (10×10 그리드)
-
-function genThumbs(): Thumb[] {
-  return Array.from({ length: SAMPLE_COUNT }, () => {
-    const cls = Math.random() < 0.5 ? 0 : Math.random() < 0.6 ? 1 : 2;
-    return { tone: 0.55 + Math.random() * 0.4, sick: cls !== 0, cls };
-  });
-}
-function pickClass(): number {
-  const r = Math.random();
-  let acc = 0;
-  for (let i = 0; i < CLASSES.length; i++) {
-    acc += CLASSES[i].weight;
-    if (r <= acc) return i;
-  }
-  return 0;
-}
-
-// ━━━ ✋ 직접 라벨링 체험 ━━━
-// 학생이 잎 6장에 직접 '건강/병' 정답(라벨)을 붙여보는 미니 퀴즈.
-type QuizLeaf = { tone: number; sick: boolean; ambiguous: boolean };
-type Guess = "건강" | "병" | null;
-const QUIZ_COUNT = 6;
-
-function shuffle<T>(arr: T[]): T[] {
+function shuffle<T>(arr: readonly T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -104,151 +94,297 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-function genQuiz(): QuizLeaf[] {
-  // 건강 3 · 병 3 을 섞고, 병 잎 중 1~2장은 힌트(🟤)를 흐리게 만들어 헷갈리게 함
-  const sickFlags = shuffle([false, false, false, true, true, true]);
-  const sickIdx = sickFlags.map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
-  const ambCount = 1 + (Math.random() < 0.5 ? 1 : 0); // 1~2장 애매
-  const ambSet = new Set(shuffle(sickIdx).slice(0, ambCount));
-  return sickFlags.map((sick, i) => ({
-    tone: 0.55 + Math.random() * 0.4,
-    sick,
-    ambiguous: sick && ambSet.has(i),
-  }));
-}
-
 export default function YoloStationPage() {
   const [room] = useRoom();
   const state = useRoomState(room);
   const active = state.stations.yolo.active;
 
-  const [thumbs, setThumbs] = useState<Thumb[]>([]);
-  const [phase, setPhase] = useState<Phase>("idle");
+  // ── AI 엔진(특징 추출기) ──
+  const trainerRef = useRef<Trainer | null>(null);
+  const [aiStatus, setAiStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  // ── ① 샘플 수집 ──
+  const [samples, setSamples] = useState<Record<ClassKey, Sample[]>>({
+    healthy: [],
+    diseased: [],
+  });
+  const [loadingCls, setLoadingCls] = useState<ClassKey | null>(null);
+  const [loadProgress, setLoadProgress] = useState<[number, number]>([0, 0]);
+  const idSeq = useRef(0);
+
+  // ── 웹캠 캡처 ──
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [webcam, setWebcam] = useState<"off" | "on" | "error">("off");
+  // 첫 프레임이 실제로 도착했는지 — 도착 전에 캡처하면 빈 화면이 찍히므로 버튼을 잠근다
+  const [camReady, setCamReady] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+
+  // ── ② 학습 ──
   const [epochs, setEpochs] = useState(15);
-  const [labeled, setLabeled] = useState(0);
+  const [phase, setPhase] = useState<Phase>("idle");
   const [curve, setCurve] = useState<Curve[]>([]);
-  const [feedIdx, setFeedIdx] = useState(-1);
-  const [weights, setWeights] = useState<number[]>(genWeights);
+  const headRef = useRef<Head | null>(null);
+  const [holdout, setHoldout] = useState<Held[]>([]);
+  const [trainCount, setTrainCount] = useState(0);
   const runId = useRef(0);
 
-  // ✋ 직접 라벨링 체험 (페이지 로컬 상태 — sim.ts 영구저장 없음)
-  const [quiz, setQuiz] = useState<QuizLeaf[]>(genQuiz);
-  const [guesses, setGuesses] = useState<Guess[]>(() => Array(QUIZ_COUNT).fill(null));
-  const [graded, setGraded] = useState(false);
+  // ── ③ 평가 ──
+  const [evaluating, setEvaluating] = useState(false);
+  const [evaluated, setEvaluated] = useState(false);
+  const [evalResults, setEvalResults] = useState<EvalResult[]>([]);
+  const [finalAcc, setFinalAcc] = useState<number | null>(null);
 
-  const resetQuiz = () => {
-    setQuiz(genQuiz());
-    setGuesses(Array(QUIZ_COUNT).fill(null));
-    setGraded(false);
+  // ── ④ 진단 체험 ──
+  const [judging, setJudging] = useState(false);
+  const [lastDiagThumb, setLastDiagThumb] = useState<string | null>(null);
+
+  const ensureTrainer = useCallback(async (): Promise<Trainer> => {
+    if (!trainerRef.current) {
+      // tfjs(약 1MB gzip)는 이 페이지에 처음 들어왔을 때만 별도 청크로 로드
+      trainerRef.current = await import("@/lib/trainer");
+    }
+    return trainerRef.current;
+  }, []);
+
+  // 마운트 시 특징 추출기 준비 (셀프호스팅 /models/ 에서 로드 — 외부 요청 없음)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const t = await ensureTrainer();
+        await t.loadExtractor();
+        if (alive) setAiStatus("ready");
+      } catch {
+        if (alive) setAiStatus("error");
+      }
+    })();
+    return () => {
+      alive = false;
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- DOM 노드가 아니라 진행 중인 학습/평가 루프를 무효화하는 취소 카운터·스트림 핸들 (언마운트 시 최신 값이 맞음)
+      runId.current++;
+      streamRef.current?.getTracks().forEach((tr) => tr.stop());
+      streamRef.current = null;
+    };
+  }, [ensureTrainer]);
+
+  // 웹캠 켜짐 → <video> 에 스트림 연결
+  useEffect(() => {
+    if (webcam === "on" && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => undefined);
+    }
+  }, [webcam]);
+
+  const running = phase === "train" || evaluating || loadingCls !== null;
+  const totalSamples = samples.healthy.length + samples.diseased.length;
+  const canTrain =
+    aiStatus === "ready" &&
+    !running &&
+    CLASS_DEFS.every((c) => samples[c.key].length >= MIN_PER_CLASS);
+
+  // ━━━ ① 견본 불러오기 (이미지 → 임베딩 추출까지) ━━━
+  const loadBundled = async (key: ClassKey) => {
+    if (aiStatus !== "ready" || running) return;
+    if (samples[key].some((s) => s.source === "견본")) return; // 이미 불러옴
+    setLoadingCls(key);
+    try {
+      const t = await ensureTrainer();
+      const res = await fetch("/train-samples/manifest.json");
+      const manifest = (await res.json()) as Record<ClassKey, string[]>;
+      const files = manifest[key] ?? [];
+      setLoadProgress([0, files.length]);
+      for (let i = 0; i < files.length; i++) {
+        const url = `/train-samples/${key}/${files[i]}`;
+        const img = await t.loadImageEl(url);
+        const emb = await t.embedImage(img); // 견본 1장 → 1280차원 임베딩
+        const sample: Sample = { id: ++idSeq.current, thumb: url, emb, source: "견본" };
+        setSamples((s) => ({ ...s, [key]: [...s[key], sample] }));
+        setLoadProgress([i + 1, files.length]);
+      }
+    } catch {
+      /* 네트워크/디코딩 실패 — 버튼이 다시 활성화되므로 재시도 가능 */
+    }
+    setLoadingCls(null);
   };
-  const allLabeled = guesses.every((g) => g !== null);
-  const labelScore = quiz.reduce(
-    (n, q, i) => n + (guesses[i] === (q.sick ? "병" : "건강") ? 1 : 0),
-    0
-  );
 
-  useEffect(() => () => { runId.current++; }, []);
-
-  const accuracy = curve.length ? curve[curve.length - 1].acc : 0;
-  const lastLoss = curve.length ? curve[curve.length - 1].loss : 0;
-  const running = phase === "prep" || phase === "train" || phase === "infer";
-
-  const loadSamples = () => {
-    runId.current++;
-    setThumbs(genThumbs());
+  const clearClass = (key: ClassKey) => {
+    if (running) return;
+    setSamples((s) => ({ ...s, [key]: [] }));
     setPhase("idle");
-    setLabeled(0);
-    setCurve([]);
-    setFeedIdx(-1);
-    setWeights(genWeights());
-    resetQuiz(); // 새 샘플을 불러오면 라벨링 체험도 초기화
   };
 
+  // ━━━ 웹캠 켜기/끄기/캡처 ━━━
+  const startWebcam = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 },
+      });
+      streamRef.current = stream;
+      setWebcam("on");
+    } catch {
+      setWebcam("error");
+    }
+  };
+
+  const stopWebcam = () => {
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+    setWebcam("off");
+    setCamReady(false);
+  };
+
+  const captureTo = async (key: ClassKey) => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || capturing) return;
+    setCapturing(true);
+    try {
+      const t = await ensureTrainer();
+      const canvas = t.snapshotToCanvas(video); // 중앙 정사각형 224×224
+      const emb = await t.embedImage(canvas);
+      const thumb = canvas.toDataURL("image/jpeg", 0.85);
+      setSamples((s) => ({
+        ...s,
+        [key]: [...s[key], { id: ++idSeq.current, thumb, emb, source: "웹캠" }],
+      }));
+    } catch {
+      /* 캡처 실패 시 조용히 무시 — 다시 누르면 됨 */
+    }
+    setCapturing(false);
+  };
+
+  // ━━━ ② 학습 — 임베딩 위 dense 헤드를 model.fit() 으로 진짜 학습 ━━━
   const train = async () => {
-    if (thumbs.length === 0) return;
+    if (!canTrain) return;
     const my = ++runId.current;
     const alive = () => my === runId.current;
-    setCurve([]); setFeedIdx(-1);
+    const t = await ensureTrainer();
 
-    setPhase("prep"); setLabeled(0);
-    for (let i = 0; i < thumbs.length; i++) {
-      if (!alive()) return;
-      setLabeled(i + 1);
-      await sleep(100); // 100장 × 100ms ≈ 10초 (총 10~12초 유지)
-    }
-    await sleep(400);
-
-    if (!alive()) return;
     setPhase("train");
-    let finalAcc = 0;
-    for (let e = 1; e <= epochs; e++) {
-      if (!alive()) return;
-      // epoch가 정확도에 "실제로" 영향 — 수확체감(diminishing returns) 곡선
-      const loss = 2.6 * Math.exp(-0.12 * e) + Math.random() * 0.06;
-      const acc = Math.min(
-        98.5,
-        (0.45 + 0.52 * (1 - Math.exp(-0.12 * e))) * 100 + Math.random() * 1.2
+    setCurve([]);
+    setEvalResults([]);
+    setEvaluated(false);
+    setFinalAcc(null);
+    clearYoloTests(room); // 혼동행렬은 "이번 모델"의 성적표만 담는다
+
+    // 홀드아웃 분리 — 클래스별 25%(최소 2장)는 학습에 안 쓰고 시험용으로 숨겨둔다
+    const held: Held[] = [];
+    const trainEmb: Float32Array[] = [];
+    const trainLabels: number[] = [];
+    CLASS_DEFS.forEach((cls, idx) => {
+      const pool = shuffle(samples[cls.key]);
+      const nHold = Math.min(
+        Math.max(2, Math.floor(pool.length * 0.25)),
+        pool.length - MIN_PER_CLASS + 1
       );
-      finalAcc = +acc.toFixed(1);
-      setCurve((c) => [...c, { epoch: e, loss: +loss.toFixed(3), acc: finalAcc }]);
-      setFeedIdx(e % thumbs.length);
-      setWeights(genWeights());
-      await sleep(230);
-    }
-    await sleep(350);
+      pool.slice(0, nHold).forEach((sample) => held.push({ key: cls.key, sample }));
+      pool.slice(nHold).forEach((s) => {
+        trainEmb.push(s.emb);
+        trainLabels.push(idx);
+      });
+    });
 
-    if (!alive()) return;
-    setFeedIdx(-1);
-    setPhase("infer");
-    await sleep(700);
-    if (!alive()) return;
-    setPhase("done");
-    // 실험 로그: 이 epoch로 학습한 최종 정확도를 기록(전원 심화)
-    addYoloRun(room, { epoch: epochs, accuracy: Math.round(finalAcc) });
-    activateStation(room, "yolo", { accuracy: Math.round(finalAcc), images: thumbs.length });
-  };
-
-  const diagnose = () => {
-    const crop = CROPS[Math.floor(Math.random() * CROPS.length)];
-    // 약 25% 확률로 낮은 구간에서 신뢰도를 뽑는다 — toFixed 반올림 때문에 60.0~75.0이 나올 수
-    // 있으며(74.95 이상 → 75.0), 판단보류 여부는 아래 confidence < HOLD_THRESHOLD 비교로만
-    // 최종 결정된다. 나머지 구간은 75.0~97.0 — 전체 범위 60~97%.
-    const lowBand = Math.random() < 0.25;
-    const confidence = +(lowBand ? 60 + Math.random() * 15 : 75 + Math.random() * 22).toFixed(1);
-    if (confidence < HOLD_THRESHOLD) {
-      // 판정 대신 판단보류로 기록 (작물·신뢰도는 그대로 남긴다)
-      insertDiagnosis(room, { crop, label: HOLD_LABEL, confidence });
-    } else {
-      const cls = pickClass();
-      insertDiagnosis(room, { crop, label: CLASSES[cls].name, confidence });
+    try {
+      const head = t.createHead();
+      await t.trainHead(head, trainEmb, trainLabels, epochs, (epoch, loss, acc) => {
+        if (!alive()) return;
+        setCurve((c) => [
+          ...c,
+          { epoch, loss: +loss.toFixed(3), acc: +(acc * 100).toFixed(1) },
+        ]);
+      });
+      if (!alive()) {
+        head.dispose();
+        return;
+      }
+      headRef.current?.dispose();
+      headRef.current = head;
+      setHoldout(shuffle(held));
+      setTrainCount(trainEmb.length);
+      setPhase("done");
+    } catch {
+      if (alive()) setPhase("idle");
     }
   };
 
-  // 방금 진단한 결과 (④ 카드의 결과 표시용)
+  // ━━━ ③ 홀드아웃 평가 — 혼동행렬 + 정확도, 모델 저장, 스테이션 연결 ━━━
+  const evaluate = async () => {
+    const head = headRef.current;
+    if (!head || evaluating || holdout.length === 0) return;
+    const my = ++runId.current;
+    const alive = () => my === runId.current;
+    const t = await ensureTrainer();
+
+    setEvaluating(true);
+    setEvalResults([]);
+    clearYoloTests(room);
+    let correct = 0;
+    const results: EvalResult[] = [];
+    for (const { key, sample } of holdout) {
+      const pred = await t.predictEmbedding(head, sample.emb);
+      if (!alive()) return;
+      const truth = key === "healthy" ? ("건강" as const) : ("병" as const);
+      const predLabel = pred.classIdx === 0 ? ("건강" as const) : ("병" as const);
+      addYoloTest(room, { truth, pred: predLabel });
+      if (truth === predLabel) correct++;
+      results.push({ sample, truthKey: key, pred });
+      setEvalResults([...results]);
+      await sleep(180); // 한 장씩 채점되는 게 보이도록
+    }
+    const accuracy = Math.round((correct / holdout.length) * 100);
+    setFinalAcc(accuracy);
+    addYoloRun(room, { epoch: epochs, accuracy }); // 실험 로그 (epoch별 비교)
+    try {
+      // 방 번호별 IndexedDB 저장 — STEP 4(웹캠)에서 이 모델을 다시 불러 쓴다
+      await t.saveHead(room, head, {
+        classNames: CLASS_DEFS.map((c) => c.name),
+        accuracy,
+        samples: trainCount,
+        epochs,
+        savedAt: new Date().toISOString(),
+      });
+    } catch {
+      /* IndexedDB 가 막힌 PC — STEP 4 에서 "먼저 STEP 2" 안내로 이어진다 */
+    }
+    activateStation(room, "yolo", { accuracy, images: totalSamples });
+    setEvaluating(false);
+    setEvaluated(true);
+  };
+
+  // ━━━ ④ 진단 체험 — 시험 문제 중 한 장을 무작위로 진단해 DB 에 기록 ━━━
+  const diagnose = async () => {
+    const head = headRef.current;
+    if (!head || judging || holdout.length === 0) return;
+    setJudging(true);
+    try {
+      const t = await ensureTrainer();
+      const { sample } = holdout[Math.floor(Math.random() * holdout.length)];
+      const pred = await t.predictEmbedding(head, sample.emb);
+      const label = pred.hold
+        ? HOLD_LABEL
+        : pred.classIdx === 0
+        ? "건강한 잎"
+        : "병해 의심";
+      insertDiagnosis(room, { crop: "딸기", label, confidence: pred.confidence });
+      setLastDiagThumb(sample.thumb);
+    } catch {
+      /* 판정 실패 — 다시 누르면 됨 */
+    }
+    setJudging(false);
+  };
+
   const lastDiag = state.diagnoses[state.diagnoses.length - 1];
+  const lastLoss = curve.length ? curve[curve.length - 1].loss : 0;
+  const lastAcc = curve.length ? curve[curve.length - 1].acc : 0;
 
-  // 방금 학습한 모델의 "실제" 정확도(0~1) — 마지막 실험 로그 우선, 없으면 곡선 최종값
-  const doneAcc =
-    state.yolo_runs.length > 0
-      ? state.yolo_runs[state.yolo_runs.length - 1].accuracy
-      : accuracy;
-
-  const testLeaf = () => {
-    if (state.yolo_tests.length >= 12) return;
-    const truth: "건강" | "병" = Math.random() < 0.5 ? "건강" : "병";
-    const p = doneAcc / 100; // 정확도가 높을수록 맞힐 확률↑
-    const pred: "건강" | "병" =
-      Math.random() < p ? truth : truth === "건강" ? "병" : "건강";
-    addYoloTest(room, { truth, pred });
-  };
-
-  // 미니 혼동행렬 집계 (병=양성)
+  // 혼동행렬 집계 (병=양성) — 행=실제, 열=AI 판정
   const tests = state.yolo_tests;
   const TP = tests.filter((t) => t.truth === "병" && t.pred === "병").length;
   const FP = tests.filter((t) => t.truth === "건강" && t.pred === "병").length; // 오탐
   const FN = tests.filter((t) => t.truth === "병" && t.pred === "건강").length; // 놓침
   const TN = tests.filter((t) => t.truth === "건강" && t.pred === "건강").length;
   const precision = TP + FP > 0 ? Math.round((TP / (TP + FP)) * 100) : null;
+  const holdCount = evalResults.filter((r) => r.pred.hold).length;
 
   return (
     <LabShell
@@ -259,322 +395,453 @@ export default function YoloStationPage() {
       <StationTitle
         step={2}
         emoji={<Search className="w-8 h-8 text-g1" />}
-        title="AI 비전(YOLO) 학습"
-        sub="병해충을 찾는 AI를 직접 학습시켜요"
+        title="AI 비전 학습"
+        sub="병해 잎을 찾는 진짜 AI를 이 컴퓨터에서 직접 학습시켜요"
         active={active}
       />
 
-      <LabColumns
-        left={
-          <>
-            <ConceptCard emoji={<Brain className="w-5 h-5 text-g1" />} title="AI는 어떻게 병든 잎을 알까요?">
-              정답을 네모로 표시하는{" "}
-              <Term
-                word="라벨링"
-                desc="사진 속 정답 위치를 네모로 표시해 AI에게 알려주는 작업이에요."
-              />
-              된 사진을 잔뜩 보여주면, AI가 수없이 반복(
-              <Term
-                word="epoch"
-                desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
-              />
-              )하며 틀린 만큼(
-              <Term
-                word="loss"
-                desc="AI가 얼마나 틀렸는지를 숫자로 나타낸 거예요. 작아질수록 더 잘 맞히고 있다는 뜻이에요."
-              />
-              ) 내부 숫자(가중치)를 조금씩 고쳐요. 그래서{" "}
-              <b>
-                loss는 내려가고{" "}
-                <Term
-                  word="정확도"
-                  desc="AI가 얼마나 정답을 잘 맞히는지 백분율(%)로 나타낸 값이에요."
-                />
-                는 올라가요.
-              </b>
-            </ConceptCard>
+      <div className="space-y-5 mb-5">
+        <ConceptCard emoji={<Brain className="w-5 h-5 text-g1" />} title="이번엔 진짜 학습이에요 — 전이학습">
+          이미 수백만 장으로 공부한 <b>MobileNet</b>이 사진의 특징을{" "}
+          <Term
+            word="임베딩"
+            desc="사진을 AI가 이해할 수 있는 숫자 목록(여기선 1,280개)으로 바꾼 거예요. 비슷한 사진은 비슷한 숫자가 나와요."
+          />
+          (숫자 1,280개)으로 바꿔주면, 그 위에 우리만의 작은 판별기를{" "}
+          <Term
+            word="epoch"
+            desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
+          />
+           만큼 반복 학습시켜요. 그래서 견본 30여 장으로도 학습이 돼요 —{" "}
+          <b>전이학습(transfer learning)</b>, Teachable Machine 과 같은 원리예요. 학습은
+          전부 <b>이 컴퓨터 안</b>에서 돌고, 사진은 어디로도 전송되지 않아요.
+        </ConceptCard>
 
-            {/* ① 샘플 + 데이터셋 */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
-              <StepTitle n={1}>학습용 사진 준비</StepTitle>
-              <button
-                onClick={loadSamples}
-                disabled={running}
-                className="inline-flex items-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl mb-4 disabled:opacity-50 hover:border-g3"
-              >
-                <Camera className="w-4 h-4 shrink-0" /> 샘플 잎 사진 100장 불러오기
-              </button>
+        {/* AI 엔진 상태 배지 */}
+        {aiStatus === "loading" && (
+          <div className="rounded-xl border border-brd bg-bg-card px-4 py-3 text-sm font-bold text-txt3">
+            AI 엔진 준비 중… (MobileNet 특징 추출기 로딩)
+          </div>
+        )}
+        {aiStatus === "ready" && (
+          <div className="rounded-xl border border-g4 bg-g5 px-4 py-3 text-sm font-bold text-g1 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" /> AI 준비 완료 — 특징 추출기가 이
+            컴퓨터에 로드됐어요
+          </div>
+        )}
+        {aiStatus === "error" && (
+          <div className="rounded-xl border border-[#f7c9c9] bg-[#fef2f2] px-4 py-3 text-sm font-bold text-red flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" /> AI 엔진을 불러오지 못했어요.
+            페이지를 새로고침 해보세요.
+          </div>
+        )}
+      </div>
 
-              {thumbs.length > 0 && (
-                <>
-                  {/* 스크롤 영역 키보드 접근 (axe scrollable-region-focusable) */}
-                  <div
-                    className="grid grid-cols-10 gap-1 max-h-[380px] overflow-y-auto thin-scroll pr-1"
-                    role="region"
-                    aria-label="샘플 잎 사진 100장 목록"
-                    tabIndex={0}
+      {/* ━━━ Teachable Machine 풍 3단: 수집 → 학습 → 평가 ━━━ */}
+      <div className="grid lg:grid-cols-3 gap-5 items-start mb-7">
+        {/* ① 클래스별 샘플 수집 */}
+        <div className="bg-bg-card border border-brd rounded-2xl p-5">
+          <StepTitle n={1}>샘플 모으기 (라벨링)</StepTitle>
+          <p className="text-sm text-txt2 mb-4">
+            사진을 클래스 상자에 넣는 일이 곧{" "}
+            <Term
+              word="라벨링"
+              desc="이 사진의 정답(클래스)이 무엇인지 AI에게 알려주는 작업이에요."
+            />
+            이에요. 클래스마다 <b>{MIN_PER_CLASS}장 이상</b> 모아주세요.
+          </p>
+
+          <div className="space-y-4">
+            {CLASS_DEFS.map((cls) => {
+              const list = samples[cls.key];
+              const loading = loadingCls === cls.key;
+              const hasBundled = list.some((s) => s.source === "견본");
+              return (
+                <div key={cls.key} className="rounded-xl border-2 p-3" style={{ borderColor: cls.color }}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span
+                      className="w-5 h-5 rounded-md shrink-0 flex items-center justify-center text-[10px] leading-none text-white"
+                      style={{ background: cls.color }}
+                    >
+                      {cls.glyph}
+                    </span>
+                    <span className="text-sm font-extrabold">{cls.name}</span>
+                    <span className="text-xs font-bold text-txt3 ml-auto">{list.length}장</span>
+                    {list.length > 0 && (
+                      <button
+                        onClick={() => clearClass(cls.key)}
+                        disabled={running}
+                        aria-label={`${cls.name} 샘플 비우기`}
+                        className="text-txt3 hover:text-red disabled:opacity-40"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={() => loadBundled(cls.key)}
+                    disabled={aiStatus !== "ready" || running || hasBundled}
+                    aria-label={`${cls.name} 견본 불러오기`}
+                    className="w-full inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-bold text-xs px-3 py-2 rounded-lg disabled:opacity-50 hover:border-g3 mb-2"
                   >
-                    {thumbs.map((t, i) => {
-                      const show =
-                        i < labeled || phase === "train" || phase === "infer" || phase === "done";
-                      const feeding = phase === "train" && i === feedIdx;
-                      return (
-                        <div
-                          key={i}
-                          className={`relative rounded-md overflow-hidden border aspect-square flex items-center justify-center ${
-                            feeding ? "ring-2 ring-g1 border-g1" : "border-brd"
-                          }`}
-                          style={{
-                            background: `linear-gradient(135deg, hsl(${95 + t.tone * 35} 45% ${
-                              40 + t.tone * 18
-                            }%), hsl(110 35% 30%))`,
-                          }}
-                        >
-                          <Leaf className="w-4 h-4 text-white opacity-90" />
-                          {t.sick && (
-                            <span className="absolute bottom-0 right-0.5 inline-block w-1.5 h-1.5 rounded-full bg-[#8B5A2B]" />
-                          )}
-                          {show && (
-                            <>
-                              <span
-                                className="absolute inset-1 border-2 rounded-sm"
-                                style={{ borderColor: CLASSES[t.cls].color }}
-                              />
-                              {/* 색약 대응: 클래스별 모양 기호를 모서리에 병기 — 색 없이도 구분 */}
-                              <span
-                                aria-hidden
-                                className="absolute top-0 left-0 rounded-br-md bg-white/85 px-[3px] text-[7px] leading-[10px] font-bold"
-                                style={{ color: CLASSES[t.cls].color }}
-                              >
-                                {CLASSES[t.cls].glyph}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3">
-                    {CLASSES.map((c) => (
-                      <span key={c.name} className="flex items-center gap-1.5 text-[11px] font-bold text-txt2">
-                        {/* 색상 견본 + 모양 기호 병기 (색약 대응) */}
-                        <span
-                          className="w-3.5 h-3.5 rounded-sm shrink-0 flex items-center justify-center text-[8px] leading-none text-white"
-                          style={{ background: c.color }}
-                        >
-                          {c.glyph}
-                        </span>
-                        {c.name}
-                      </span>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                    {loading
+                      ? `임베딩 추출 중… ${loadProgress[0]}/${loadProgress[1]}`
+                      : hasBundled
+                      ? "견본 불러오기 완료"
+                      : "견본 불러오기 (딸기 잎 16장)"}
+                  </button>
 
-            {/* ✋ 직접 라벨링 체험 (샘플 로드 후) */}
-            {thumbs.length > 0 && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="w-6 h-6 rounded-full bg-g1 text-white flex items-center justify-center shrink-0">
-                    <Hand className="w-3.5 h-3.5" />
-                  </span>
-                  <h2 className="text-base font-extrabold">직접 라벨링 체험</h2>
-                </div>
-                <p className="text-sm text-txt2 mb-4">
-                  AI에게 정답을 알려주는 게 <b>라벨링</b>이에요. 잎 6장을 보고 직접
-                  <b> 건강 / 병</b> 라벨을 붙여보세요.{" "}
-                  <span className="inline-block w-2 h-2 rounded-full bg-[#8B5A2B] align-middle mx-0.5" />{" "}
-                  자국이 있으면 병든 잎이에요.
-                </p>
-
-                <div className="grid grid-cols-3 gap-3">
-                  {quiz.map((q, i) => {
-                    const truth: "건강" | "병" = q.sick ? "병" : "건강";
-                    const mine = guesses[i];
-                    const correct = graded && mine === truth;
-                    return (
-                      <div key={i} className="flex flex-col gap-1.5">
+                  {list.length > 0 && (
+                    <div
+                      className="grid grid-cols-6 gap-1 max-h-[96px] overflow-y-auto thin-scroll"
+                      role="region"
+                      aria-label={`${cls.name} 샘플 목록`}
+                      tabIndex={0}
+                    >
+                      {list.map((s) => (
                         <div
-                          className="relative rounded-lg overflow-hidden border border-brd aspect-square flex items-center justify-center"
-                          style={{
-                            background: `linear-gradient(135deg, hsl(${
-                              95 + q.tone * 35
-                            } 45% ${40 + q.tone * 18}%), hsl(110 35% 30%))`,
-                          }}
+                          key={s.id}
+                          className="relative rounded-sm overflow-hidden border border-brd aspect-square"
                         >
-                          <Leaf className="w-8 h-8 text-white opacity-90" />
-                          {q.sick && (
-                            <span
-                              className={`absolute bottom-1 right-1.5 inline-block rounded-full bg-[#8B5A2B] ${
-                                q.ambiguous ? "w-1.5 h-1.5 opacity-30" : "w-2.5 h-2.5"
-                              }`}
-                            />
-                          )}
-                          {graded && (
-                            <span
-                              className={`absolute top-1 left-1.5 ${
-                                correct ? "text-g1" : "text-red"
-                              }`}
-                            >
-                              {correct ? (
-                                <Check className="w-6 h-6" strokeWidth={3} />
-                              ) : (
-                                <X className="w-6 h-6" strokeWidth={3} />
-                              )}
+                          {/* 임베딩까지 끝난 실제 학습 샘플 썸네일 */}
+                          {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠 dataURL 썸네일 */}
+                          <img src={s.thumb} alt="" className="w-full h-full object-cover" />
+                          {s.source === "웹캠" && (
+                            <span className="absolute bottom-0 right-0 bg-black/60 text-white text-[7px] font-bold px-0.5 rounded-tl">
+                              캠
                             </span>
                           )}
                         </div>
-                        <div className="flex gap-1">
-                          {(["건강", "병"] as const).map((opt) => {
-                            const selected = mine === opt;
-                            return (
-                              <button
-                                key={opt}
-                                onClick={() =>
-                                  setGuesses((g) =>
-                                    g.map((v, j) => (j === i ? opt : v))
-                                  )
-                                }
-                                disabled={graded}
-                                className={`flex-1 text-xs font-bold py-1.5 rounded-lg border-2 transition disabled:opacity-70 ${
-                                  selected
-                                    ? opt === "병"
-                                      ? "bg-red text-white border-red"
-                                      : "bg-g1 text-white border-g1"
-                                    : "bg-bg-main text-txt2 border-brd hover:border-g3"
-                                }`}
-                              >
-                                {opt}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {graded && (
-                          <p className="text-[11px] text-txt3 text-center">
-                            정답: <b className={q.sick ? "text-red" : "text-g1"}>{truth}</b>
-                          </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 웹캠 캡처로 샘플 추가 */}
+          <div className="mt-4 rounded-xl border border-brd bg-bg-main p-3">
+            <p className="text-xs font-bold text-txt2 mb-2 flex items-center gap-1.5">
+              <Video className="w-3.5 h-3.5 shrink-0" /> 웹캠으로 직접 추가 (선택)
+            </p>
+            {webcam === "off" && (
+              <button
+                onClick={startWebcam}
+                disabled={running}
+                className="text-xs font-bold text-txt2 border-2 border-brd rounded-lg px-3 py-1.5 hover:border-g3 disabled:opacity-50"
+              >
+                웹캠 켜기
+              </button>
+            )}
+            {webcam === "error" && (
+              <p className="text-xs text-red font-bold">
+                웹캠을 열 수 없어요 — 권한을 확인하거나 견본만으로 진행해요.
+              </p>
+            )}
+            {webcam === "on" && (
+              <>
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  onLoadedData={() => setCamReady(true)} // 첫 프레임 도착 → 캡처 버튼 활성화
+                  aria-label="웹캠 미리보기"
+                  className="w-full rounded-lg border border-brd bg-black aspect-video object-cover mb-2"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {CLASS_DEFS.map((cls) => (
+                    <button
+                      key={cls.key}
+                      onClick={() => captureTo(cls.key)}
+                      disabled={running || capturing || !camReady}
+                      className="flex-1 text-[11px] font-extrabold text-white rounded-lg px-2 py-1.5 disabled:opacity-50"
+                      style={{ background: cls.color }}
+                    >
+                      {cls.glyph} {cls.name}으로 캡처
+                    </button>
+                  ))}
+                  <button
+                    onClick={stopWebcam}
+                    aria-label="웹캠 끄기"
+                    className="text-txt3 border border-brd rounded-lg px-2 py-1.5 hover:border-g3"
+                  >
+                    <VideoOff className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* ② 학습 */}
+        <div className="bg-bg-card border border-brd rounded-2xl p-5">
+          <StepTitle n={2}>학습</StepTitle>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-sm font-bold">반복 횟수 (epoch)</span>
+            <span className="text-base font-extrabold text-g1">{epochs}</span>
+          </div>
+          <input
+            type="range" min={5} max={30} value={epochs}
+            disabled={running}
+            aria-label="반복 횟수 epoch (5~30회)"
+            onChange={(e) => setEpochs(+e.target.value)}
+            className="w-full accent-g1 mb-2"
+          />
+          <p className="text-xs text-txt3 mb-4">
+            샘플의 25%는 시험용으로 <b>숨겨두고(홀드아웃)</b> 나머지로만 학습해요. 많이
+            반복할수록 좋아지지만 <b>어느 순간부터 거의 안 올라요(수확체감)</b>.
+          </p>
+
+          <button
+            onClick={train}
+            disabled={!canTrain}
+            className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+          >
+            {phase === "train" ? (
+              `학습 중… epoch ${curve.length}/${epochs}`
+            ) : phase === "done" ? (
+              "다시 학습"
+            ) : (
+              <>
+                <Rocket className="w-4 h-4 shrink-0" /> 학습 시작
+              </>
+            )}
+          </button>
+          {!canTrain && phase === "idle" && aiStatus === "ready" && !running && (
+            <p className="text-[11px] text-txt3 mt-2">
+              클래스마다 샘플을 {MIN_PER_CLASS}장 이상 모으면 시작할 수 있어요.
+            </p>
+          )}
+
+          {/* 진행 그래프 — model.fit() 콜백의 진짜 loss/accuracy */}
+          {curve.length > 0 && (
+            <div className="mt-4">
+              <div className="flex gap-4 text-xs mb-1 px-0.5">
+                <span>
+                  loss(점선) <b className="text-red">{lastLoss}</b>
+                </span>
+                <span>
+                  정확도(실선) <b className="text-g1">{lastAcc}%</b>
+                </span>
+              </div>
+              <ResponsiveContainer width="100%" height={150}>
+                <LineChart data={curve}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="epoch" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  {/* 색약 대응: loss는 점선 — 색이 없어도 정확도(실선)와 구분된다 */}
+                  <Line type="monotone" dataKey="loss" stroke="#F08080" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="acc" stroke="#4ECAA0" strokeWidth={2} dot={false} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+              <p className="text-[11px] text-txt3 mt-1">
+                위 숫자는 연출이 아니라 <b>model.fit()이 방금 계산한 실제 값</b>이에요.
+              </p>
+            </div>
+          )}
+          {phase === "done" && (
+            <p className="text-xs text-g1 font-bold mt-3 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" /> 학습 완료! ③에서 숨겨둔 시험
+              문제로 실력을 확인해요.
+            </p>
+          )}
+        </div>
+
+        {/* ③ 평가 — 홀드아웃 테스트 + 혼동행렬 */}
+        <div className="bg-bg-card border border-brd rounded-2xl p-5">
+          <StepTitle n={3}>평가 (홀드아웃 테스트)</StepTitle>
+          {phase !== "done" ? (
+            <p className="text-sm text-txt3">
+              먼저 ②에서 학습을 마치면, 학습에 <b>안 쓴</b> 문제로 시험을 볼 수 있어요.
+              공부한 문제로 시험 보면 반칙이니까요.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-txt2 mb-3">
+                숨겨둔 시험 문제 <b>{holdout.length}장</b>을 AI가 한 장씩 판정해요. 정답은
+                우리만 알아요.
+              </p>
+              <button
+                onClick={evaluate}
+                disabled={evaluating}
+                className="w-full inline-flex items-center justify-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 mb-3"
+              >
+                <FlaskConical className="w-4 h-4 shrink-0" />
+                {evaluating
+                  ? `채점 중… ${evalResults.length}/${holdout.length}`
+                  : evaluated
+                  ? "다시 채점하기"
+                  : "홀드아웃 테스트 시작"}
+              </button>
+
+              {evalResults.length > 0 && (
+                <div className="grid grid-cols-4 gap-1.5 mb-3">
+                  {evalResults.map((r, i) => {
+                    const ok =
+                      (r.truthKey === "healthy") === (r.pred.classIdx === 0);
+                    return (
+                      <div key={i} className="relative rounded-md overflow-hidden border border-brd aspect-square">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
+                        <img src={r.sample.thumb} alt="" className="w-full h-full object-cover" />
+                        <span
+                          className={`absolute top-0.5 left-0.5 rounded-full bg-white/90 p-0.5 ${
+                            ok ? "text-g1" : "text-red"
+                          }`}
+                        >
+                          {ok ? (
+                            <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                          ) : (
+                            <X className="w-3.5 h-3.5" strokeWidth={3} />
+                          )}
+                        </span>
+                        {r.pred.hold && (
+                          <span className="absolute bottom-0 inset-x-0 bg-[#B45309]/90 text-white text-[7px] font-bold text-center leading-3">
+                            {HOLD_LABEL}
+                          </span>
                         )}
                       </div>
                     );
                   })}
                 </div>
+              )}
 
-                {!graded ? (
-                  <button
-                    onClick={() => setGraded(true)}
-                    disabled={!allLabeled}
-                    className="mt-4 inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
-                  >
-                    {allLabeled ? (
-                      <>
-                        <CheckCircle2 className="w-4 h-4 shrink-0" /> 채점하기
-                      </>
-                    ) : (
-                      `라벨을 모두 붙여주세요 (${guesses.filter((g) => g !== null).length}/${QUIZ_COUNT})`
-                    )}
-                  </button>
-                ) : (
-                  <div className="mt-4">
-                    <p className="text-sm font-extrabold mb-1">
-                      라벨 정확도{" "}
-                      <span className={labelScore <= 4 ? "text-red" : "text-g1"}>
-                        {labelScore}/{QUIZ_COUNT}
+              {tests.length > 0 && (
+                <>
+                  {/* 혼동행렬 — 행=실제, 열=AI 판정 (교안 핵심 개념) */}
+                  <div className="overflow-hidden rounded-xl border border-brd">
+                    <table className="w-full text-sm text-center">
+                      <thead>
+                        <tr className="text-txt3 bg-[#F7F7F4]">
+                          <th className="px-3 py-2 font-semibold text-left">실제 \ 판정</th>
+                          <th className="px-3 py-2 font-semibold">건강</th>
+                          <th className="px-3 py-2 font-semibold">병</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr className="border-t border-brd">
+                          <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">건강</td>
+                          <td className="px-3 py-2 font-mono font-bold text-g1">{TN}</td>
+                          <td className="px-3 py-2 font-mono font-bold text-red">{FP}</td>
+                        </tr>
+                        <tr className="border-t border-brd">
+                          <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">병</td>
+                          <td className="px-3 py-2 font-mono font-bold text-txt2">{FN}</td>
+                          <td className="px-3 py-2 font-mono font-bold text-g1">{TP}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2.5 text-sm">
+                    {finalAcc != null && (
+                      <span>
+                        정확도 <b className="text-g1">{finalAcc}%</b>
                       </span>
-                    </p>
-                    <p className="text-sm text-txt2 leading-relaxed">
-                      정답을 정확히 붙일수록 AI가 더 잘 배워요. 라벨(정답)이 틀리면 AI도
-                      틀리게 배워요.
-                    </p>
-                    {labelScore <= 4 && (
-                      <p className="text-sm text-red font-bold mt-1.5 flex items-center gap-1.5">
-                        <AlertTriangle className="w-4 h-4 shrink-0" /> 라벨이 정확해야 좋은 AI가 돼요 — 데이터 품질!
-                      </p>
                     )}
-                    <button
-                      onClick={resetQuiz}
-                      className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5 shrink-0" /> 다시 하기 (새 6장)
-                    </button>
+                    <span>
+                      정밀도 <b className="text-g1">{precision == null ? "—" : `${precision}%`}</b>
+                    </span>
+                    <span>
+                      오탐(FP) <b className="text-red">{FP}</b>
+                    </span>
+                    {holdCount > 0 && (
+                      <span>
+                        {HOLD_LABEL} <b className="text-[#B45309]">{holdCount}장</b>
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-txt3 mt-2.5 leading-relaxed">
+                    <b>오탐(건강한 잎을 병이라고 오해)</b>이 많으면 농부가 멀쩡한 작물에
+                    약을 치게 돼요. 그래서 신뢰도 <b>{HOLD_THRESHOLD}% 미만</b>이면{" "}
+                    {HOLD_LABEL} — 좋은 AI는 모를 때 &lsquo;모른다&rsquo;고 말해요.
+                  </p>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      <LabColumns
+        left={
+          <>
+            {/* ④ 진단 체험 — 결과가 가상 DB(diagnoses)에 쌓인다 */}
+            {evaluated && (
+              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                <StepTitle n={4}>새 사진으로 진단하기</StepTitle>
+                <p className="text-sm text-txt2 mb-3">
+                  방금 학습한 <b>내 모델</b>에 시험 문제 한 장을 무작위로 넣어봐요. 신뢰도가{" "}
+                  <b>{HOLD_THRESHOLD}% 미만</b>이면 {HOLD_LABEL} — 결과는 DB에 저장돼요.
+                </p>
+                <button
+                  onClick={diagnose}
+                  disabled={judging}
+                  className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                >
+                  <Leaf className="w-4 h-4 shrink-0" />
+                  {judging ? "판정 중…" : "새 잎 사진 진단하기"}
+                </button>
+
+                {lastDiag && lastDiagThumb && (
+                  <div
+                    className="mt-4 rounded-xl border border-brd bg-bg-main p-4 flex items-center gap-4"
+                    style={{ animation: "fadeIn 0.3s ease-out" }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
+                    <img
+                      src={lastDiagThumb}
+                      alt="방금 진단한 잎 사진"
+                      className="w-16 h-16 rounded-lg border border-brd object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      {lastDiag.label === HOLD_LABEL ? (
+                        <>
+                          <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {HOLD_LABEL}
+                          </span>
+                          <p className="text-sm text-txt2 mt-1.5">
+                            신뢰도 {lastDiag.confidence}% — {HOLD_THRESHOLD}% 미만이라
+                            판정을 보류했어요.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <span
+                            className="text-[12px] font-extrabold px-2.5 py-1 rounded-full text-white"
+                            style={{
+                              background:
+                                CLASS_DEFS.find((c) =>
+                                  lastDiag.label.startsWith(c.name.slice(0, 2))
+                                )?.color ?? "#999",
+                            }}
+                          >
+                            {lastDiag.label}
+                          </span>
+                          <p className="text-sm font-extrabold text-g1 mt-1.5">
+                            신뢰도 {lastDiag.confidence}%
+                          </p>
+                        </>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* ② 학습 설정 + 가중치 + 시작 */}
-            {thumbs.length > 0 && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
-                <StepTitle n={2}>학습 시작</StepTitle>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-sm font-bold">반복 횟수 (epoch)</span>
-                  <span className="text-base font-extrabold text-g1">{epochs}</span>
-                </div>
-                <input
-                  type="range" min={5} max={30} value={epochs}
-                  disabled={running}
-                  aria-label="반복 횟수 epoch (5~30회)"
-                  onChange={(e) => setEpochs(+e.target.value)}
-                  className="w-full accent-g1 mb-2"
-                />
-                <p className="text-xs text-txt3 mb-4">
-                  많이 반복할수록 정확도가 오르지만 <b>어느 순간부터 거의 안 올라요(수확체감)</b>.
-                  epoch를 바꿔 직접 비교해보세요.
-                </p>
-                {graded && (
-                  <p className="text-xs text-g1 font-bold mb-4">
-                    방금 라벨 정확도 {labelScore}/{QUIZ_COUNT} — 정답을 정확히 붙일수록 실제 학습도 잘 돼요.
-                  </p>
-                )}
-
-                <p className="text-xs font-bold text-txt2 mb-2">
-                  모델 가중치{" "}
-                  {phase === "train" ? `· epoch ${curve.length}/${epochs} 조정 중…` : ""}
-                </p>
-                <div
-                  className="grid gap-[3px] mb-4"
-                  style={{ gridTemplateColumns: `repeat(${W_COLS}, 1fr)` }}
-                >
-                  {weights.map((w, i) => (
-                    <div
-                      key={i}
-                      className="aspect-square rounded-[2px] transition-colors duration-200"
-                      style={{
-                        background: `rgba(78,202,160,${phase === "idle" ? 0.15 : 0.2 + w * 0.8})`,
-                      }}
-                    />
-                  ))}
-                </div>
-
-                <button
-                  onClick={train}
-                  disabled={running}
-                  className="inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
-                >
-                  {running
-                    ? phase === "prep"
-                      ? `라벨링 중… ${labeled}/${thumbs.length}`
-                      : phase === "train"
-                      ? "학습 진행 중…"
-                      : "인식(추론) 중…"
-                    : phase === "done"
-                    ? "다시 학습"
-                    : (
-                      <>
-                        <Rocket className="w-4 h-4 shrink-0" /> 학습 시작
-                      </>
-                    )}
-                </button>
-              </div>
-            )}
-
-            {/* ③ 실험 기록 (전원 심화) */}
+            {/* ⑤ 실험 기록 (전원 심화) */}
             {state.yolo_runs.length > 0 && (
               <div className="bg-bg-card border border-brd rounded-2xl p-5">
-                <StepTitle n={3}>실험 기록 — epoch별 정확도 비교</StepTitle>
+                <StepTitle n={5}>실험 기록 — epoch별 정확도 비교</StepTitle>
                 <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
                   <Target className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>미션: epoch를 <b>5, 15, 30</b>으로 각각 학습시켜 정확도를 비교해보세요.</span>
+                  <span>
+                    미션: epoch를 <b>5, 15, 30</b>으로 각각 학습→평가해 정확도를
+                    비교해보세요.
+                  </span>
                 </p>
                 <div className="overflow-hidden rounded-xl border border-brd">
                   <table className="w-full text-sm">
@@ -582,7 +849,7 @@ export default function YoloStationPage() {
                       <tr className="text-txt3 bg-[#F7F7F4]">
                         <th className="text-left font-semibold px-3 py-2">#</th>
                         <th className="text-left font-semibold px-3 py-2">epoch(반복)</th>
-                        <th className="text-left font-semibold px-3 py-2">정확도</th>
+                        <th className="text-left font-semibold px-3 py-2">홀드아웃 정확도</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -612,8 +879,8 @@ export default function YoloStationPage() {
                   <p className="text-xs text-txt3 mt-3 flex items-start gap-1.5">
                     <Eye className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span>
-                      epoch를 2배로 늘려도 정확도는 조금밖에 안 올랐죠? 이게 바로{" "}
-                      <b>수확체감</b>이에요.
+                      시험 문제(홀드아웃)가 매번 무작위로 바뀌니 정확도가 조금씩 다를 수
+                      있어요 — 진짜 AI 실험이 원래 그래요.
                     </span>
                   </p>
                 )}
@@ -626,139 +893,15 @@ export default function YoloStationPage() {
               </div>
             )}
 
-            {/* ④ 진단 */}
-            {(phase === "done" || active) && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
-                <StepTitle n={4}>새 사진으로 진단하기</StepTitle>
-                <p className="text-sm text-txt2 mb-3">
-                  학습된 모델에 새 잎을 넣으면 <b>종류와 확률</b>로 답해요. 단, 신뢰도가{" "}
-                  <b>{HOLD_THRESHOLD}% 미만</b>이면 함부로 단정하지 않고{" "}
-                  <b>{HOLD_LABEL}</b>해요. 결과는 DB에 저장돼요.
-                </p>
-                <button
-                  onClick={diagnose}
-                  className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
-                >
-                  <Leaf className="w-4 h-4 shrink-0" /> 새 잎 사진 진단하기
-                </button>
-
-                {/* 방금 진단 결과 — 신뢰도가 기준 미만이면 판정 대신 '판단보류' */}
-                {lastDiag && (
-                  <div
-                    className="mt-4 rounded-xl border border-brd bg-bg-main p-4"
-                    style={{ animation: "fadeIn 0.3s ease-out" }}
-                  >
-                    {lastDiag.label === HOLD_LABEL ? (
-                      <>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {HOLD_LABEL}
-                          </span>
-                          <span className="text-sm font-extrabold text-txt3">
-                            {lastDiag.crop} · 신뢰도 {lastDiag.confidence}%
-                          </span>
-                        </div>
-                        <p className="text-sm text-txt2 leading-relaxed">
-                          신뢰도 {lastDiag.confidence}% — <b>{HOLD_THRESHOLD}% 미만</b>이라 판정을
-                          보류했어요. 좋은 AI는 모를 때 &lsquo;모른다&rsquo;고 말해요.
-                        </p>
-                      </>
-                    ) : (
-                      <div className="flex items-center justify-between">
-                        <span
-                          className="text-[12px] font-extrabold px-2.5 py-1 rounded-full text-white"
-                          style={{
-                            background:
-                              CLASSES.find((c) => c.name === lastDiag.label)?.color ?? "#999",
-                          }}
-                        >
-                          {lastDiag.label}
-                        </span>
-                        <span className="text-sm font-extrabold text-g1">
-                          {lastDiag.crop} · 신뢰도 {lastDiag.confidence}%
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ⑤ 테스트 잎으로 정밀도 확인 — 미니 혼동행렬 (전원 심화) */}
-            {phase === "done" && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
-                <StepTitle n={5}>테스트 잎으로 정밀도 확인</StepTitle>
-                <p className="text-sm text-txt2 mb-3">
-                  정답을 숨긴 테스트 잎을 넣어 모델이 얼마나 정확히 맞히는지 세어봐요.
-                  낮은 epoch로 학습하면 <b>오탐</b>이 늘어나는 걸 직접 확인해보세요.
-                </p>
-                <button
-                  onClick={testLeaf}
-                  disabled={tests.length >= 12}
-                  className="inline-flex items-center gap-2 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 mb-4"
-                >
-                  <FlaskConical className="w-4 h-4 shrink-0" /> 테스트 잎 진단 ({tests.length}/12)
-                </button>
-
-                {tests.length > 0 && (
-                  <>
-                    <div className="overflow-hidden rounded-xl border border-brd">
-                      <table className="w-full text-sm text-center">
-                        <thead>
-                          <tr className="text-txt3 bg-[#F7F7F4]">
-                            <th className="px-3 py-2 font-semibold text-left">실제 \ 예측</th>
-                            <th className="px-3 py-2 font-semibold">건강</th>
-                            <th className="px-3 py-2 font-semibold">병</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr className="border-t border-brd">
-                            <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">건강</td>
-                            <td className="px-3 py-2 font-mono font-bold text-g1">{TN}</td>
-                            <td className="px-3 py-2 font-mono font-bold text-red">{FP}</td>
-                          </tr>
-                          <tr className="border-t border-brd">
-                            <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">병</td>
-                            <td className="px-3 py-2 font-mono font-bold text-txt2">{FN}</td>
-                            <td className="px-3 py-2 font-mono font-bold text-g1">{TP}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-3 text-sm">
-                      <span>
-                        정밀도(precision){" "}
-                        <b className="text-g1">{precision == null ? "—" : `${precision}%`}</b>
-                      </span>
-                      <span>
-                        오탐(FP) <b className="text-red">{FP}개</b>
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-txt3 mt-3 leading-relaxed">
-                      정확도가 낮으면 <b>오탐(건강한 잎을 병이라고 오해)</b>이 늘어요 — 농부가
-                      멀쩡한 작물에 약을 치는 헛수고를 하게 되죠. 그래서 실제 앱은 신뢰도{" "}
-                      <b>{HOLD_THRESHOLD}% 미만이면 판단을 보류</b>해요. 위 ④의 진단하기에서도
-                      똑같이 동작해요.
-                    </p>
-                    <button
-                      onClick={() => clearYoloTests(room)}
-                      className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
-                    >
-                      기록 지우기
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-
             {/* ⑥ 생각 정리 (전원) */}
             <div className="bg-bg-card border border-brd rounded-2xl p-5">
               <StepTitle n={6}>생각 정리</StepTitle>
               <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
                 <MessageSquareText className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>AI 정확도를 높이려면 어떻게 해야 할까요? (epoch 실험에서 알게 된 점을 적어보세요)</span>
+                <span>
+                  AI 정확도를 높이려면 어떻게 해야 할까요? (샘플 수·epoch 실험에서 알게 된
+                  점을 적어보세요)
+                </span>
               </p>
               <textarea
                 value={state.reflections["yolo"] ?? ""}
@@ -775,32 +918,6 @@ export default function YoloStationPage() {
         }
         right={
           <>
-            {curve.length > 0 && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-4">
-                <div className="flex gap-5 text-sm mb-2 px-1">
-                  <span>
-                    loss(점선) <b className="text-red">{lastLoss}</b>
-                  </span>
-                  <span>
-                    정확도(실선) <b className="text-g1">{accuracy}%</b>
-                  </span>
-                  <span className="text-txt3 ml-auto">
-                    epoch {curve.length}/{epochs}
-                  </span>
-                </div>
-                <ResponsiveContainer width="100%" height={170}>
-                  <LineChart data={curve}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="epoch" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    {/* 색약 대응: loss는 점선으로 — 색이 없어도 정확도(실선)와 구분된다 */}
-                    <Line type="monotone" dataKey="loss" stroke="#F08080" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="acc" stroke="#4ECAA0" strokeWidth={2} dot={false} isAnimationActive={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            )}
             <SupabasePanel
               table="diagnoses"
               columns={[
@@ -811,16 +928,27 @@ export default function YoloStationPage() {
                 { key: "created_at", label: "created_at" },
               ]}
               rows={state.diagnoses}
-              emptyHint="모델을 학습시키고 '진단하기'를 누르면 결과가 쌓여요."
+              emptyHint="모델을 학습·평가한 뒤 '진단하기'를 누르면 결과가 쌓여요."
               format={(k, v) =>
                 k === "created_at" ? fmtTime(v) : k === "confidence" ? `${v}%` : String(v ?? "—")
               }
             />
             {active && (
               <>
-                <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />내 앱에서 확인</span>}>
-                  AI 진단 기능이 켜졌어요! (정확도{" "}
+                <div className="bg-g5 border border-g4 rounded-2xl p-4 flex items-start gap-2.5">
+                  <Database className="w-4 h-4 text-g1 shrink-0 mt-0.5" />
+                  <p className="text-xs text-txt2 leading-relaxed">
+                    학습된 모델은 <b>이 PC 브라우저(IndexedDB)</b>에 방 번호별로
+                    저장됐어요. <b>STEP 4</b>에서 웹캠으로 찍은 실물 잎을 이 모델로
+                    판정해요.
+                  </p>
+                </div>
+                <DoneBanner href="/control/camera" cta={<span className="inline-flex items-center gap-1.5"><Camera className="w-4 h-4" />STEP 4로</span>}>
+                  AI 진단 기능이 켜졌어요! (홀드아웃 정확도{" "}
                   {String(state.stations.yolo.payload.accuracy ?? "")}%)
+                </DoneBanner>
+                <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />내 앱에서 확인</span>}>
+                  내 스마트팜 앱에도 진단 결과가 연결돼요.
                 </DoneBanner>
                 <button
                   onClick={() => deactivateStation(room, "yolo")}

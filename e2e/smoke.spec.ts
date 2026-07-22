@@ -9,7 +9,9 @@ const ROOM = "1"; // 기본 방 (dg_sim_room 미설정 시 DEFAULT_ROOM)
 const STATE_KEY = `dg_sim_state:${ROOM}`;
 const KMA_KEY = `dg_kma_key:${ROOM}`;
 
-const DIAG_LABELS = ["건강한 잎", "병해 의심", "해충 흔적", "판단보류"];
+// STEP 2 실제 학습 모델의 진단 라벨 (2클래스 + 판단보류)
+const DIAG_LABELS = ["건강한 잎", "병해 의심", "판단보류"];
+// STEP 4 가상 폴백 모드의 장면 목록
 const CAMERA_NOTES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
 const HOLD_THRESHOLD = 75;
 
@@ -97,45 +99,83 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     expect(await page.evaluate((k) => localStorage.getItem(k), KMA_KEY)).toBe(validKey);
   });
 
-  test("3. STEP 2 — 샘플 100장·epoch 15·학습 완료·진단 20회(신뢰도 60~97, 75 미만은 판단보류)", async ({
+  test("3. STEP 2 — 견본 16장×2 로드·진짜 전이학습·홀드아웃 평가·진단(75 미만은 판단보류)", async ({
     page,
   }) => {
+    // 실제 tfjs 학습(임베딩 추출 포함)이 도는 테스트 — CPU 백엔드 폴백까지 감안해 여유 있게
+    test.setTimeout(300_000);
     await page.goto("/control/yolo");
 
-    // 샘플 100장 로드
-    await page.getByRole("button", { name: "샘플 잎 사진 100장 불러오기" }).click();
-    await expect(page.locator(".grid.grid-cols-10 > div")).toHaveCount(100);
+    // 셀프호스팅 MobileNet 특징 추출기 로드 완료
+    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+      timeout: 90_000,
+    });
+
+    // 클래스별 견본 로드 (이미지 → 임베딩 추출까지 실제 수행)
+    await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
+    await expect(page.getByText("16장", { exact: true })).toHaveCount(1, {
+      timeout: 120_000,
+    });
+    await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
+    await expect(page.getByText("16장", { exact: true })).toHaveCount(2, {
+      timeout: 120_000,
+    });
 
     // epoch 기본값 15
     await expect(page.locator('input[type="range"]')).toHaveValue("15");
 
-    // 학습 시작 → 라벨링(~10초) + 학습 완료까지 대기
+    // 학습 시작 → model.fit() 완료까지 대기
     await page.getByRole("button", { name: "학습 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 학습" })).toBeVisible({
-      timeout: 90_000,
+      timeout: 120_000,
     });
 
-    // 새 잎 사진 진단 20회
+    // 홀드아웃 평가 → 혼동행렬 표시 + 스테이션 연결
+    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.getByText("실제 \\ 판정")).toBeVisible();
+
+    let state = await readState(page);
+    // 홀드아웃: 클래스별 16장의 25% = 4장씩, 총 8건의 혼동행렬 기록
+    expect(state.yolo_tests).toHaveLength(8);
+    for (const t of state.yolo_tests) {
+      expect(["건강", "병"]).toContain(t.truth);
+      expect(["건강", "병"]).toContain(t.pred);
+    }
+    // 실험 로그 1건 (epoch 15, 실측 정확도 0~100)
+    expect(state.yolo_runs).toHaveLength(1);
+    expect(state.yolo_runs[0].epoch).toBe(15);
+    expect(state.yolo_runs[0].accuracy).toBeGreaterThanOrEqual(0);
+    expect(state.yolo_runs[0].accuracy).toBeLessThanOrEqual(100);
+    // 스테이션 연결(완료) 확인 — 견본 32장 기준
+    expect(state.stations.yolo.active).toBe(true);
+    expect(state.stations.yolo.payload.images).toBe(32);
+
+    // 새 잎 사진 진단 5회 — 실제 모델 판정 결과가 DB에 쌓인다
     const diagBtn = page.getByRole("button", { name: "새 잎 사진 진단하기" });
     await expect(diagBtn).toBeVisible();
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 5; i++) {
       await diagBtn.click();
+      await expect
+        .poll(async () => ((await readState(page))?.diagnoses ?? []).length, {
+          timeout: 30_000,
+        })
+        .toBe(i + 1);
     }
-    await expect(page.getByText("rows: 20")).toBeVisible();
 
-    // 가상 DB 검증 — 20행, 신뢰도 60~97, 라벨 4종, 75 미만은 반드시 '판단보류'
-    const state = await readState(page);
-    expect(state.diagnoses).toHaveLength(20);
+    state = await readState(page);
+    expect(state.diagnoses).toHaveLength(5);
     for (const d of state.diagnoses) {
-      expect(d.confidence).toBeGreaterThanOrEqual(60);
-      expect(d.confidence).toBeLessThanOrEqual(97);
+      expect(d.crop).toBe("딸기");
+      expect(d.confidence).toBeGreaterThanOrEqual(0);
+      expect(d.confidence).toBeLessThanOrEqual(100);
       expect(DIAG_LABELS).toContain(d.label);
       if (d.confidence < HOLD_THRESHOLD) {
         expect(d.label).toBe("판단보류");
       }
     }
-    // 스테이션 연결(완료) 확인
-    expect(state.stations.yolo.active).toBe(true);
   });
 
   test("4. STEP 3 — 전원·측정값 전송·센서 완료 배지·물 주기 시 토양수분 +20 이상", async ({
@@ -165,15 +205,54 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     expect(lastSoil - firstSoil).toBeGreaterThanOrEqual(20);
   });
 
-  test("5. STEP 4 — 카메라 연결·라이브 켜기·LIVE 표시·frame_0001.jpg 저장", async ({
+  test("5. STEP 4 — 실물 웹캠 연결·LIVE·촬영(모델 없음 → 스냅샷)·frame_0001.jpg 저장", async ({
     page,
   }) => {
+    // launchOptions 의 가짜 카메라(--use-fake-device-for-media-stream)로 실물 흐름 검증
     await page.goto("/control/camera");
 
-    await page.getByRole("button", { name: "카메라 연결하기" }).click();
-    // 연결 연출(~1초) 후 라이브 켜기 버튼이 활성화됨 — 클릭이 자동 대기
-    await page.getByRole("button", { name: "라이브 켜기" }).click();
+    // 새 브라우저 컨텍스트 → IndexedDB 에 STEP 2 모델이 없음 → 안내 표시
+    await expect(page.getByText("저장된 모델이 없어요", { exact: false })).toBeVisible({
+      timeout: 60_000,
+    });
 
+    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
+    await expect(page.getByText("LIVE", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    // 모델이 없어도 촬영(스냅샷 저장)은 가능
+    await page.getByRole("button", { name: "촬영 (스냅샷 저장)" }).click();
+    await expect
+      .poll(async () => ((await readState(page))?.camera_frames ?? []).length, {
+        timeout: 30_000,
+      })
+      .toBe(1);
+
+    const state = await readState(page);
+    expect(state.stations.camera.active).toBe(true);
+    expect(String(state.stations.camera.payload.url)).toMatch(/^usb:\/\//);
+    expect(state.camera_frames[0].file).toBe("frame_0001.jpg");
+    expect(state.camera_frames[0].note).toBe("스냅샷");
+  });
+
+  test("5b. STEP 4 — 웹캠 실패 시 가상 시뮬레이션 폴백(배너·라이브·장면 저장)", async ({
+    page,
+  }) => {
+    // getUserMedia 를 강제로 실패시켜 폴백 경로 검증 (권한 거부/카메라 없음 상황)
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException("denied", "NotAllowedError"));
+    });
+    await page.goto("/control/camera");
+
+    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
+    // 폴백 배너 명시
+    await expect(page.getByText("가상 시뮬레이션", { exact: false }).first()).toBeVisible();
+
+    // 기존 가상 흐름: 연결(~1초) → 라이브 켜기 → LIVE + 프레임 저장
+    await page.getByRole("button", { name: "카메라 연결하기" }).click();
+    await page.getByRole("button", { name: "라이브 켜기" }).click();
     await expect(page.getByText("LIVE", { exact: true })).toBeVisible();
 
     const state = await readState(page);

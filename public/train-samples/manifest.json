@@ -1,0 +1,38 @@
+{
+  "healthy": [
+    "healthy_01.jpg",
+    "healthy_02.jpg",
+    "healthy_03.jpg",
+    "healthy_04.jpg",
+    "healthy_05.jpg",
+    "healthy_06.jpg",
+    "healthy_07.jpg",
+    "healthy_08.jpg",
+    "healthy_09.jpg",
+    "healthy_10.jpg",
+    "healthy_11.jpg",
+    "healthy_12.jpg",
+    "healthy_13.jpg",
+    "healthy_14.jpg",
+    "healthy_15.jpg",
+    "healthy_16.jpg"
+  ],
+  "diseased": [
+    "blight_01.jpg",
+    "blight_02.jpg",
+    "blight_03.jpg",
+    "blight_04.jpg",
+    "blight_05.jpg",
+    "tipburn_01.jpg",
+    "tipburn_02.jpg",
+    "wilt_01.jpg",
+    "wilt_02.jpg",
+    "wilt_03.jpg",
+    "wilt_04.jpg",
+    "wilt_05.jpg",
+    "wilt_06.jpg",
+    "wilt_07.jpg",
+    "yellow_01.jpg",
+    "yellow_02.jpg"
+  ]
+}

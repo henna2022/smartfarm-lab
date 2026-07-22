@@ -30,10 +30,13 @@ export default defineConfig({
         ...devices["Desktop Chrome"],
         launchOptions: {
           // 헤드리스에서 setTimeout/setInterval 기반 시뮬레이션이 스로틀되지 않게
+          // + STEP 4 실물 웹캠 흐름 검증용 가짜 카메라 (권한 팝업 자동 수락)
           args: [
             "--disable-background-timer-throttling",
             "--disable-backgrounding-occluded-windows",
             "--disable-renderer-backgrounding",
+            "--use-fake-ui-for-media-stream",
+            "--use-fake-device-for-media-stream",
           ],
         },
       },

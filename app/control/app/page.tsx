@@ -2,7 +2,7 @@
 
 // ━━━ 내 스마트팜 앱 미리보기 (PC 화면 + 폰 사이즈 결과물) ━━━
 //   실습은 PC 와이드로 하지만, 결과물(완성 앱)은 실제 모바일 앱 크기로 보여준다.
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import {
@@ -16,6 +16,12 @@ import {
   RoomState,
 } from "@/lib/sim";
 import { LabShell, RoomBadge, fmtTime } from "../shared";
+import {
+  eduConfigured,
+  fetchRecentReadings,
+  setDeviceLed,
+  EduReading,
+} from "@/lib/eduSupabase";
 import {
   Sun,
   Cloud,
@@ -84,11 +90,15 @@ const CONDITIONS: { source: Station; label: string }[] = [
 const ACTIONS: string[] = [
   "물을 준다",
   "물 주기를 줄인다",
+  "조명(LED)을 켠다",
   "환기팬을 켠다",
   "농장주에게 알림을 보낸다",
   "차광 커튼을 친다",
   "기록을 남긴다",
 ];
+
+// 실물 LED 연동 대상: 행동이 LED/조명 계열인 규칙만
+const isLedAction = (action: string) => /LED|조명/i.test(action);
 
 // ━━━ 규칙 시뮬레이터: 가상 상황(situation) 타입 ━━━
 //   학생이 만든 규칙이 "실제로 반응하는지" 확인하기 위한 가짜 현재 상태.
@@ -571,6 +581,181 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   );
 }
 
+// ━━━ 캡스톤 실물 연동: LED 규칙을 진짜 보드에 적용하는 작은 데모 ━━━
+//   교육용 Supabase 환경변수가 있을 때(실물 모드)만 렌더된다.
+//   행동이 LED/조명 계열인 규칙만 골라, 조건을 "실제 최신 센서값"으로 평가하고
+//   발동 여부에 따라 devices.led_on을 진짜로 바꾼다. 가상 모드 동작은 그대로.
+function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
+  const deviceId = `esp32-${room.padStart(2, "0")}`;
+  const ledRules = state.automation_rules.filter((r) => isLedAction(r.action));
+
+  const [linked, setLinked] = useState(false); // "실물 LED 연동" 토글 (10초 주기 자동 평가)
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    at: string;
+    reading: EduReading | null;
+    firedIds: number[];
+    ledOn: boolean;
+  } | null>(null);
+
+  // state는 렌더마다 새 파생값(ledRules 등)을 만들므로 ref로 최신값만 들고 간다
+  // — evaluate의 함수 정체성을 고정해 10초 인터벌이 렌더마다 리셋(연쇄 호출)되는 것을 막는다
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+  const busyRef = useRef(false); // 평가 중복 실행 방지
+
+  // 규칙 조건을 실제 최신 센서값으로 평가 → 발동하면 실물 LED ON, 아니면 OFF
+  const evaluate = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const s = stateRef.current;
+      const rules = s.automation_rules.filter((r) => isLedAction(r.action));
+      const rows = await fetchRecentReadings(deviceId, 1);
+      const reading = rows[rows.length - 1] ?? null;
+      // 가상 시뮬레이터와 똑같은 판정 함수를 재사용하되, 센서 항목만 실제 값으로 덮어쓴다
+      const sit = initSit(s);
+      if (reading) {
+        if (reading.temp != null) sit.temp = reading.temp;
+        if (reading.hum != null) sit.hum = reading.hum;
+        if (reading.soil != null) sit.soil = reading.soil;
+      }
+      const fired = rules.filter((r) => evalCondition(r.condition, sit));
+      const want = fired.length > 0;
+      await setDeviceLed(deviceId, want);
+      setResult({
+        at: new Date().toISOString(),
+        reading,
+        firedIds: fired.map((r) => r.id),
+        ledOn: want,
+      });
+    } catch {
+      setError("보드·데이터베이스와 통신하지 못했어요. 인터넷 확인 후 다시 시도해 보세요.");
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [deviceId]);
+
+  // 연동 ON이면 즉시 1회 + 10초마다 자동 평가
+  useEffect(() => {
+    if (!linked) return;
+    const first = setTimeout(evaluate, 0); // 즉시 1회 (effect 본문 밖에서 setState)
+    const t = setInterval(evaluate, 10_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, [linked, evaluate]);
+
+  return (
+    <section className="mt-8 rounded-3xl bg-bg-card border border-brd p-6 sm:p-8">
+      <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
+        <Lightbulb className="w-5 h-5 text-g1" /> 실물 LED 연동 — 내 규칙이 진짜 기계를 움직여요
+      </h2>
+      <p className="text-sm text-txt2 leading-relaxed mb-5">
+        행동이 <b className="text-g1">‘조명(LED)을 켠다’</b>인 규칙을{" "}
+        <b>내 보드의 실제 최신 센서값</b>으로 평가해서, 발동하면 내 자리 보드(
+        <span className="font-mono text-xs">{deviceId}</span>)의 <b>실물 LED가 진짜로 켜져요</b>.
+        연동을 켜면 10초마다 자동으로 다시 평가해요.
+      </p>
+
+      {ledRules.length === 0 ? (
+        <p className="text-sm text-txt3 text-center py-6 border border-dashed border-brd rounded-2xl">
+          아직 LED 규칙이 없어요. 위 규칙 만들기에서 행동을{" "}
+          <b className="text-txt2">‘조명(LED)을 켠다’</b>로 골라 규칙을 만들면 여기서 실물로
+          시험할 수 있어요.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            <button
+              onClick={() => setLinked((v) => !v)}
+              aria-pressed={linked}
+              className={`text-sm font-extrabold rounded-xl px-5 py-2.5 transition active:scale-[0.98] ${
+                linked ? "bg-red text-white" : "bg-g1 text-white"
+              }`}
+            >
+              {linked ? "실물 LED 연동 끄기" : "실물 LED 연동 켜기 (10초마다 자동)"}
+            </button>
+            <button
+              onClick={evaluate}
+              disabled={busy}
+              className="text-sm font-extrabold rounded-xl px-5 py-2.5 bg-g3 text-g1 transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {busy ? "평가 중…" : "지금 바로 평가하기"}
+            </button>
+            {result && (
+              <span
+                className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
+                  result.ledOn ? "bg-[#FFF3C4] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
+                }`}
+              >
+                {result.ledOn ? "● 실물 LED 켜짐" : "○ 실물 LED 꺼짐"} · {fmtTime(result.at)}{" "}
+                평가
+              </span>
+            )}
+          </div>
+
+          {result?.reading ? (
+            <p className="text-xs font-bold text-txt2 mb-3">
+              실제 최신 센서값 —{" "}
+              <span className="text-orange">온도 {result.reading.temp ?? "—"}°C</span> ·{" "}
+              <span className="text-blue">습도 {result.reading.hum ?? "—"}%</span> ·{" "}
+              <span className="text-g1">토양수분 {result.reading.soil ?? "—"}%</span>{" "}
+              <span className="text-txt3">({fmtTime(result.reading.created_at)} 수신)</span>
+            </p>
+          ) : result ? (
+            <p className="text-xs font-bold text-[#B45309] mb-3">
+              내 보드의 측정값이 아직 없어요 — 보드 전원과 WiFi를 확인해 보세요. (센서 조건은
+              시뮬레이터 값으로 평가했어요)
+            </p>
+          ) : null}
+
+          <div className="space-y-2.5">
+            {ledRules.map((r) => {
+              const fired = result?.firedIds.includes(r.id) ?? false;
+              return (
+                <div
+                  key={r.id}
+                  className={`flex items-center gap-3 rounded-2xl px-4 py-3 border transition ${
+                    fired ? "bg-g5 border-g3" : "bg-bg-card border-brd"
+                  }`}
+                >
+                  <span
+                    className={`text-xs font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap ${
+                      fired ? "bg-g1 text-white" : "bg-[#F2F2EE] text-txt3"
+                    }`}
+                  >
+                    {fired ? "발동! → LED ON" : "대기"}
+                  </span>
+                  <p className="text-sm text-txt2 flex-1 min-w-0 leading-snug">
+                    만약 <b className={fired ? "text-g1" : "text-txt"}>{r.condition}</b> →{" "}
+                    <b className={fired ? "text-g1" : "text-txt2"}>{r.action}</b>
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {error && <p className="text-xs font-bold text-red mt-3">{error}</p>}
+
+      <p className="text-xs text-txt3 leading-relaxed mt-4">
+        수업 데모라서 <b>LED 행동만</b> 실물로 연동해요. 물 주기·환기팬 같은 다른 행동은
+        아직 가상으로만 움직여요. 보드는 약 2초마다 값을 확인하니, 발동 후 잠깐 기다리면
+        실물 LED가 반응해요.
+      </p>
+    </section>
+  );
+}
+
 // ━━━ 실제 앱 미리보기(다리): 실습 구조가 실제 서비스의 뼈대임을 연결 ━━━
 function RealAppBridge() {
   return (
@@ -795,6 +980,9 @@ export default function AppPreviewPage() {
 
       {/* 검증: 만든 규칙이 가상 상황에 반응하는지 시뮬레이션 */}
       <RuleSimulator room={room} state={state} />
+
+      {/* 실물 모드일 때만: LED 규칙을 진짜 보드에 적용하는 데모 (가상 모드 동작은 그대로) */}
+      {eduConfigured() && <RealLedBridge room={room} state={state} />}
 
       {/* 다리: 실습 구조가 실제 서비스의 뼈대임을 연결 */}
       <RealAppBridge />
