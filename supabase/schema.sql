@@ -4,7 +4,9 @@
 --   ▸ Supabase 대시보드 → SQL Editor 에 이 파일 전체를 붙여넣고 Run 하면 끝.
 --   ▸ 학생용 간이 스마트팜(ESP32) 보드 16대가 anon 키로 직접 POST/GET 한다.
 --     (펌웨어: hexa-smart-farm/src/main.cpp — 2초마다 sensor_readings INSERT,
---      devices.led_on 폴링해서 LED 반영)
+--      devices.led_on·fan_on·pump_on 폴링해서 LED·환기팬·워터펌프 반영)
+--   ▸ 이 파일은 "새 프로젝트용 완전판"이다 — migration-002(액추에이터 확장)까지
+--     반영돼 있어, 새로 만드는 프로젝트는 이 파일 하나만 실행하면 된다.
 --   ▸ 교육 전용 일회성 프로젝트라서 정책을 단순·명시적으로 열어 둔다.
 --     실서비스라면 이렇게 열면 안 된다!
 -- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -25,13 +27,18 @@ create index if not exists sensor_readings_device_created_idx
   on public.sensor_readings (device_id, created_at desc);
 
 -- ━━━ 2) 보드 제어 테이블 ━━━
--- 앱이 led_on을 바꾸면 → ESP32가 폴링으로 읽어 실제 LED를 켠다/끈다
+-- 앱이 led_on/fan_on/pump_on을 바꾸면 → ESP32가 폴링으로 읽어 실물에 반영한다
 create table if not exists public.devices (
-  id         text primary key,                     -- 'esp32-01' ~ 'esp32-16'
-  led_on     boolean not null default false,
-  fan_on     boolean not null default false,       -- 팬(Motor A)은 모터 전원 필요 → 현재 보류
+  id         text primary key,                     -- 'esp32-00'(교사) + 'esp32-01' ~ 'esp32-16'
+  led_on     boolean not null default false,       -- LED 켜기/끄기 토글
+  fan_on     boolean not null default false,       -- 환기팬 켜기/끄기 토글
+  -- 워터펌프 1회 급수: 앱이 true로 바꾸면 보드가 4초 급수 후 스스로 false로 되돌린다
+  pump_on    boolean not null default false,
   updated_at timestamptz not null default now()
 );
+
+-- 기존 프로젝트에서 이 파일을 다시 실행해도 새 컬럼이 보강되도록 (멱등)
+alter table public.devices add column if not exists pump_on boolean not null default false;
 
 -- updated_at 자동 갱신 트리거 (anon에게 updated_at 쓰기 권한을 주지 않아도 갱신됨)
 create or replace function public.set_updated_at()
@@ -49,7 +56,10 @@ create trigger devices_set_updated_at
   before update on public.devices
   for each row execute function public.set_updated_at();
 
--- ━━━ 3) 보드 16대 시드 (방 번호 N ↔ esp32-NN, 15명 + 예비 1대) ━━━
+-- ━━━ 3) 보드 시드 — 교사 테스트 1대 + 학생 16대 (방 번호 N ↔ esp32-NN, 15명 + 예비 1대) ━━━
+-- esp32-00: 수업 전 교탁에서 LED·팬·펌프(4초 급수) 규약을 검증하는 교사 전용 보드
+insert into public.devices (id) values ('esp32-00') on conflict (id) do nothing;
+
 insert into public.devices (id) values
   ('esp32-01'), ('esp32-02'), ('esp32-03'), ('esp32-04'),
   ('esp32-05'), ('esp32-06'), ('esp32-07'), ('esp32-08'),
@@ -90,17 +100,17 @@ create policy "edu anon update devices"
   with check (true);
 
 -- ━━━ 5) 테이블 권한(grant) — RLS와 별개로 컬럼 단위 제한 ━━━
--- devices는 led_on·fan_on 두 컬럼만 UPDATE 허용 (id·updated_at은 앱이 못 바꾼다)
+-- devices는 led_on·fan_on·pump_on 세 컬럼만 UPDATE 허용 (id·updated_at은 앱이 못 바꾼다)
 revoke insert, update, delete on public.sensor_readings from anon;
 grant  select, insert         on public.sensor_readings to   anon;
 grant  usage on all sequences in schema public          to   anon;  -- identity id 채번용
 
 revoke insert, update, delete on public.devices from anon;
 grant  select                 on public.devices to   anon;
-grant  update (led_on, fan_on) on public.devices to  anon;
+grant  update (led_on, fan_on, pump_on) on public.devices to anon;
 
 -- ━━━ 6) 수업 후 초기화 ━━━
 -- 다음 수업 전에 측정값만 싹 비우고 싶으면 아래 한 줄의 주석을 풀어 실행:
 -- truncate sensor_readings;
--- LED 상태까지 초기화하려면:
--- update public.devices set led_on = false, fan_on = false;
+-- 액추에이터 상태까지 초기화하려면:
+-- update public.devices set led_on = false, fan_on = false, pump_on = false;

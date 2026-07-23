@@ -189,6 +189,10 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     // 실물 모드가 실측값을 가상 스토어에 미러링해 뒀을 수 있음 → 개수는 기준점 대비 검증
     const base = ((await readState(page))?.sensor_readings ?? []).length;
 
+    // 실물 모드 전용 액추에이터 버튼(펌프·환기팬)은 가상 모드에 나타나지 않는다
+    await expect(page.getByRole("button", { name: "물 주기 (펌프 4초)" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "환기팬 켜기" })).toHaveCount(0);
+
     await page.getByRole("button", { name: "전원 켜기" }).click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
 
@@ -292,6 +296,12 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     await expect(
       condSelect.locator("option", { hasText: "토양수분이 40% 아래로 내려가면(마름)" })
     ).toHaveCount(1);
+
+    // 행동 셀렉트에 실물 연동 대상 행동 3종(조명·환기팬·물 주기) 존재
+    const actionSelect = page.getByLabel("그러면 (행동)");
+    for (const a of ["조명(LED)을 켠다", "환기팬을 켠다", "물을 준다"]) {
+      await expect(actionSelect.locator("option", { hasText: a })).toHaveCount(1);
+    }
 
     // 예시 규칙 추가: 토양수분 40% 미만 → 물을 준다
     await condSelect.selectOption({ label: "토양수분이 40% 아래로 내려가면(마름)" });

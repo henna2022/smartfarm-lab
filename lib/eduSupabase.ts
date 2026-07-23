@@ -33,8 +33,28 @@ export interface EduReading {
 export interface EduDevice {
   id: string;
   led_on: boolean;
-  fan_on: boolean;
+  fan_on: boolean; // 환기팬 켜기/끄기 토글
+  // 워터펌프 1회 급수: true로 PATCH 하면 보드가 4초 급수 후 스스로 false로 되돌린다.
+  // migration-002 이전 DB에는 컬럼이 없을 수 있음 → 읽기 폴백 시 false로 채운다.
+  pump_on: boolean;
   updated_at: string;
+}
+
+// DB에서 막 내려온 행 — 구 스키마(migration-002 미적용)면 pump_on이 없다
+type RawDevice = Omit<EduDevice, "pump_on"> & { pump_on?: boolean };
+
+function normalizeDevice(row: RawDevice | undefined): EduDevice | null {
+  if (!row) return null;
+  return { ...row, pump_on: row.pump_on ?? false };
+}
+
+// pump_on 컬럼이 없는 구 DB를 한 번 감지하면 기억해 두고, 이후에는
+// 곧바로 레거시 컬럼만 select 한다 (2초 폴링마다 400 응답을 반복하지 않기 위해)
+let pumpColumnMissing = false;
+
+/** DB에 pump_on 컬럼이 있다고 알려져 있는가 — false면 migration-002 실행 필요 */
+export function pumpColumnAvailable(): boolean {
+  return !pumpColumnMissing;
 }
 
 // ━━━ 공통 REST 호출 (타임아웃 5초, 실패 시 throw) ━━━
@@ -80,32 +100,67 @@ export async function fetchRecentReadings(
   return rows.reverse();
 }
 
-/** 보드 한 대의 제어 상태(led_on 등)를 읽는다. 없으면 null. */
+const DEVICE_COLS = "id,led_on,fan_on,pump_on,updated_at";
+const DEVICE_COLS_LEGACY = "id,led_on,fan_on,updated_at"; // migration-002 이전 DB용
+
+/** 보드 한 대의 제어 상태(led_on·fan_on·pump_on)를 읽는다. 없으면 null. */
 export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
-  const rows = await rest<EduDevice[]>(
-    `devices?id=eq.${encodeURIComponent(deviceId)}&select=id,led_on,fan_on,updated_at`
-  );
-  return rows[0] ?? null;
+  const query = (cols: string) =>
+    rest<RawDevice[]>(`devices?id=eq.${encodeURIComponent(deviceId)}&select=${cols}`);
+
+  if (!pumpColumnMissing) {
+    try {
+      const rows = await query(DEVICE_COLS);
+      return normalizeDevice(rows[0]);
+    } catch (err) {
+      // pump_on 컬럼이 없는 구 DB면 PostgREST가 400을 던진다 → 레거시 컬럼으로 재시도.
+      // 레거시 select까지 실패하면 진짜 네트워크/설정 문제 → 그대로 throw (기존 동작).
+      const rows = await query(DEVICE_COLS_LEGACY).catch(() => {
+        throw err; // 원래 오류를 보존해 상위의 실패 처리(가상 폴백 등)로 넘긴다
+      });
+      pumpColumnMissing = true; // 이후 폴링은 곧장 레거시 컬럼으로
+      return normalizeDevice(rows[0]);
+    }
+  }
+  const rows = await query(DEVICE_COLS_LEGACY);
+  return normalizeDevice(rows[0]);
 }
 
-/**
- * 실물 LED 켜기/끄기 — devices.led_on을 PATCH 하면
- * ESP32가 폴링(약 2초)으로 읽어서 실제 LED를 켠다/끈다.
- * 갱신된 행을 반환 (없으면 device_id가 시드에 없는 것).
- */
-export async function setDeviceLed(
+// 액추에이터 공통 PATCH — 갱신된 행을 반환 (없으면 device_id가 시드에 없는 것).
+// ESP32가 폴링(약 2초)으로 devices 행을 읽어 실물에 반영한다.
+async function patchDevice(
   deviceId: string,
-  on: boolean
+  body: Partial<Pick<EduDevice, "led_on" | "fan_on" | "pump_on">>
 ): Promise<EduDevice | null> {
-  const rows = await rest<EduDevice[]>(
+  const rows = await rest<RawDevice[]>(
     `devices?id=eq.${encodeURIComponent(deviceId)}`,
     {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ led_on: on }),
+      body: JSON.stringify(body),
     }
   );
-  return rows[0] ?? null;
+  return normalizeDevice(rows[0]);
+}
+
+/** 실물 LED 켜기/끄기 — devices.led_on PATCH */
+export function setDeviceLed(deviceId: string, on: boolean): Promise<EduDevice | null> {
+  return patchDevice(deviceId, { led_on: on });
+}
+
+/** 실물 환기팬 켜기/끄기 — devices.fan_on PATCH */
+export function setDeviceFan(deviceId: string, on: boolean): Promise<EduDevice | null> {
+  return patchDevice(deviceId, { fan_on: on });
+}
+
+/**
+ * 워터펌프 1회 급수 시작 — devices.pump_on을 true로 PATCH.
+ * 보드가 4초 동안 급수한 뒤 스스로 pump_on을 false로 되돌린다(1회 급수 규약).
+ * 앱은 폴링으로 false 복귀를 감지해 "급수 완료"를 표시하면 된다.
+ * migration-002 미적용 DB에서는 400으로 실패한다 (호출 전 pumpColumnAvailable() 확인 권장).
+ */
+export function startDevicePump(deviceId: string): Promise<EduDevice | null> {
+  return patchDevice(deviceId, { pump_on: true });
 }
 
 /** created_at → "몇 초 전인지" (음수 방지: PC와 서버 시계가 어긋나도 0으로 클램프) */

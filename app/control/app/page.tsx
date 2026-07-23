@@ -20,6 +20,8 @@ import {
   eduConfigured,
   fetchRecentReadings,
   setDeviceLed,
+  setDeviceFan,
+  startDevicePump,
   EduReading,
 } from "@/lib/eduSupabase";
 import {
@@ -34,6 +36,7 @@ import {
   Target,
   PartyPopper,
   Lightbulb,
+  Fan,
   Sprout,
   Droplet,
   Droplets,
@@ -97,8 +100,22 @@ const ACTIONS: string[] = [
   "기록을 남긴다",
 ];
 
-// 실물 LED 연동 대상: 행동이 LED/조명 계열인 규칙만
+// ━━━ 실물 연동 대상 행동 분류 (ACTIONS의 실제 문자열 기준) ━━━
+//   ▸ 조명 계열   "조명(LED)을 켠다" → devices.led_on  (켜기/끄기 토글)
+//   ▸ 환기팬 계열 "환기팬을 켠다"    → devices.fan_on  (켜기/끄기 토글)
+//   ▸ 물 주기 계열 "물을 준다"       → devices.pump_on (1회 급수 — 보드가 4초 후 스스로 끔)
+//     ※ "물 주기를 줄인다"는 급수를 '줄이는' 행동이므로 실물 급수 대상이 아니다.
+//   그 외(알림·차광 커튼·기록)는 가상으로만 동작한다.
+type ActuatorKind = "led" | "fan" | "pump";
 const isLedAction = (action: string) => /LED|조명/i.test(action);
+const isFanAction = (action: string) => /환기|팬/.test(action);
+const isPumpAction = (action: string) => action === "물을 준다";
+function actuatorKind(action: string): ActuatorKind | null {
+  if (isLedAction(action)) return "led";
+  if (isFanAction(action)) return "fan";
+  if (isPumpAction(action)) return "pump";
+  return null;
+}
 
 // ━━━ 규칙 시뮬레이터: 가상 상황(situation) 타입 ━━━
 //   학생이 만든 규칙이 "실제로 반응하는지" 확인하기 위한 가짜 현재 상태.
@@ -581,33 +598,44 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   );
 }
 
-// ━━━ 캡스톤 실물 연동: LED 규칙을 진짜 보드에 적용하는 작은 데모 ━━━
+// ━━━ 캡스톤 실물 연동: 규칙을 진짜 보드의 액추에이터에 적용하는 데모 ━━━
 //   교육용 Supabase 환경변수가 있을 때(실물 모드)만 렌더된다.
-//   행동이 LED/조명 계열인 규칙만 골라, 조건을 "실제 최신 센서값"으로 평가하고
-//   발동 여부에 따라 devices.led_on을 진짜로 바꾼다. 가상 모드 동작은 그대로.
-function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
-  const deviceId = `esp32-${room.padStart(2, "0")}`;
-  const ledRules = state.automation_rules.filter((r) => isLedAction(r.action));
+//   행동이 조명(LED)·환기팬·물 주기 계열인 규칙을 골라, 조건을 "실제 최신 센서값"으로
+//   평가하고 발동 여부에 따라 devices.led_on/fan_on/pump_on을 진짜로 바꾼다.
+//   가상 모드(시뮬레이터) 동작은 그대로.
+//
+//   ⚠ 펌프 안전장치: 실물 급수는 보드당 최소 60초 간격(쿨다운)으로만 보낸다.
+//     10초 주기 자동 평가에서 조건이 계속 참이어도 연속 급수로 물이 넘치지 않게 하기
+//     위한 장치다. 보드 전체 쿨다운이므로 "같은 규칙 재급수 최소 60초"도 자연히 보장된다.
+const PUMP_COOLDOWN_MS = 60_000;
 
-  const [linked, setLinked] = useState(false); // "실물 LED 연동" 토글 (10초 주기 자동 평가)
+function RealActuatorBridge({ room, state }: { room: string; state: RoomState }) {
+  const deviceId = `esp32-${room.padStart(2, "0")}`;
+  const actRules = state.automation_rules.filter((r) => actuatorKind(r.action) !== null);
+
+  const [linked, setLinked] = useState(false); // "실물 연동" 토글 (10초 주기 자동 평가)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
     at: string;
     reading: EduReading | null;
     firedIds: number[];
-    ledOn: boolean;
+    ledOn: boolean | null; // null = LED 규칙이 없어서 건드리지 않음
+    fanOn: boolean | null; // null = 환기팬 규칙이 없어서 건드리지 않음
+    pump: "sent" | "cooldown" | "idle" | null; // null = 물 주기 규칙 없음
+    cooldownLeft: number; // pump가 "cooldown"일 때 남은 초
   } | null>(null);
 
-  // state는 렌더마다 새 파생값(ledRules 등)을 만들므로 ref로 최신값만 들고 간다
+  // state는 렌더마다 새 파생값(actRules 등)을 만들므로 ref로 최신값만 들고 간다
   // — evaluate의 함수 정체성을 고정해 10초 인터벌이 렌더마다 리셋(연쇄 호출)되는 것을 막는다
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
   const busyRef = useRef(false); // 평가 중복 실행 방지
+  const pumpLastAtRef = useRef(0); // 마지막 "실물 급수 성공" 시각 (0 = 아직 없음)
 
-  // 규칙 조건을 실제 최신 센서값으로 평가 → 발동하면 실물 LED ON, 아니면 OFF
+  // 규칙 조건을 실제 최신 센서값으로 평가 → 발동 여부를 실물 액추에이터에 반영
   const evaluate = useCallback(async () => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -615,7 +643,7 @@ function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
     setError(null);
     try {
       const s = stateRef.current;
-      const rules = s.automation_rules.filter((r) => isLedAction(r.action));
+      const rules = s.automation_rules.filter((r) => actuatorKind(r.action) !== null);
       const rows = await fetchRecentReadings(deviceId, 1);
       const reading = rows[rows.length - 1] ?? null;
       // 가상 시뮬레이터와 똑같은 판정 함수를 재사용하되, 센서 항목만 실제 값으로 덮어쓴다
@@ -626,13 +654,52 @@ function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
         if (reading.soil != null) sit.soil = reading.soil;
       }
       const fired = rules.filter((r) => evalCondition(r.condition, sit));
-      const want = fired.length > 0;
-      await setDeviceLed(deviceId, want);
+      const firedOf = (kind: ActuatorKind) =>
+        fired.filter((r) => actuatorKind(r.action) === kind);
+      const hasKind = (kind: ActuatorKind) =>
+        rules.some((r) => actuatorKind(r.action) === kind);
+
+      // LED·팬: 해당 규칙이 있을 때만 토글 (없는 액추에이터는 건드리지 않는다)
+      const ops: Promise<unknown>[] = [];
+      let ledOn: boolean | null = null;
+      if (hasKind("led")) {
+        ledOn = firedOf("led").length > 0;
+        ops.push(setDeviceLed(deviceId, ledOn));
+      }
+      let fanOn: boolean | null = null;
+      if (hasKind("fan")) {
+        fanOn = firedOf("fan").length > 0;
+        ops.push(setDeviceFan(deviceId, fanOn));
+      }
+      await Promise.all(ops);
+
+      // 펌프: 발동 시 1회 급수(보드가 4초 후 스스로 끔) — 단, 60초 쿨다운(물넘침 방지)
+      let pump: "sent" | "cooldown" | "idle" | null = null;
+      let cooldownLeft = 0;
+      if (hasKind("pump")) {
+        if (firedOf("pump").length > 0) {
+          const since = Date.now() - pumpLastAtRef.current;
+          if (since >= PUMP_COOLDOWN_MS) {
+            await startDevicePump(deviceId);
+            pumpLastAtRef.current = Date.now(); // 전송 성공 시에만 쿨다운 시작
+            pump = "sent";
+          } else {
+            pump = "cooldown";
+            cooldownLeft = Math.ceil((PUMP_COOLDOWN_MS - since) / 1000);
+          }
+        } else {
+          pump = "idle";
+        }
+      }
+
       setResult({
         at: new Date().toISOString(),
         reading,
         firedIds: fired.map((r) => r.id),
-        ledOn: want,
+        ledOn,
+        fanOn,
+        pump,
+        cooldownLeft,
       });
     } catch {
       setError("보드·데이터베이스와 통신하지 못했어요. 인터넷 확인 후 다시 시도해 보세요.");
@@ -653,23 +720,28 @@ function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
     };
   }, [linked, evaluate]);
 
+  // 규칙별 발동 배지 문구 (액추에이터 종류별)
+  const firedLabel = (kind: ActuatorKind | null) =>
+    kind === "led" ? "발동! → LED ON" : kind === "fan" ? "발동! → 팬 ON" : "발동! → 급수 1회";
+
   return (
     <section className="mt-8 rounded-3xl bg-bg-card border border-brd p-6 sm:p-8">
       <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
-        <Lightbulb className="w-5 h-5 text-g1" /> 실물 LED 연동 — 내 규칙이 진짜 기계를 움직여요
+        <Lightbulb className="w-5 h-5 text-g1" /> 실물 연동 — 내 규칙이 진짜 기계를 움직여요
       </h2>
       <p className="text-sm text-txt2 leading-relaxed mb-5">
-        행동이 <b className="text-g1">‘조명(LED)을 켠다’</b>인 규칙을{" "}
-        <b>내 보드의 실제 최신 센서값</b>으로 평가해서, 발동하면 내 자리 보드(
-        <span className="font-mono text-xs">{deviceId}</span>)의 <b>실물 LED가 진짜로 켜져요</b>.
-        연동을 켜면 10초마다 자동으로 다시 평가해요.
+        행동이 <b className="text-g1">‘조명(LED)을 켠다’·‘환기팬을 켠다’·‘물을 준다’</b>인
+        규칙을 <b>내 보드의 실제 최신 센서값</b>으로 평가해서, 발동하면 내 자리 보드(
+        <span className="font-mono text-xs">{deviceId}</span>)의{" "}
+        <b>실물 LED·환기팬·워터펌프가 진짜로 움직여요</b>. 연동을 켜면 10초마다 자동으로
+        다시 평가해요.
       </p>
 
-      {ledRules.length === 0 ? (
+      {actRules.length === 0 ? (
         <p className="text-sm text-txt3 text-center py-6 border border-dashed border-brd rounded-2xl">
-          아직 LED 규칙이 없어요. 위 규칙 만들기에서 행동을{" "}
-          <b className="text-txt2">‘조명(LED)을 켠다’</b>로 골라 규칙을 만들면 여기서 실물로
-          시험할 수 있어요.
+          아직 실물로 움직일 규칙이 없어요. 위 규칙 만들기에서 행동을{" "}
+          <b className="text-txt2">‘조명(LED)을 켠다’·‘환기팬을 켠다’·‘물을 준다’</b> 중
+          하나로 골라 규칙을 만들면 여기서 실물로 시험할 수 있어요.
         </p>
       ) : (
         <>
@@ -681,7 +753,7 @@ function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
                 linked ? "bg-red text-white" : "bg-g1 text-white"
               }`}
             >
-              {linked ? "실물 LED 연동 끄기" : "실물 LED 연동 켜기 (10초마다 자동)"}
+              {linked ? "실물 연동 끄기" : "실물 연동 켜기 (10초마다 자동)"}
             </button>
             <button
               onClick={evaluate}
@@ -690,17 +762,51 @@ function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
             >
               {busy ? "평가 중…" : "지금 바로 평가하기"}
             </button>
-            {result && (
-              <span
-                className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                  result.ledOn ? "bg-[#FFF3C4] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
-                }`}
-              >
-                {result.ledOn ? "● 실물 LED 켜짐" : "○ 실물 LED 꺼짐"} · {fmtTime(result.at)}{" "}
-                평가
-              </span>
-            )}
           </div>
+
+          {result && (
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              {result.ledOn !== null && (
+                <span
+                  className={`inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full ${
+                    result.ledOn ? "bg-[#FFF3C4] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
+                  }`}
+                >
+                  <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                  {result.ledOn ? "실물 LED 켜짐" : "실물 LED 꺼짐"}
+                </span>
+              )}
+              {result.fanOn !== null && (
+                <span
+                  className={`inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full ${
+                    result.fanOn ? "bg-[#E9F2FC] text-[#2B6CB0]" : "bg-[#F2F2EE] text-txt3"
+                  }`}
+                >
+                  <Fan className="w-3.5 h-3.5 shrink-0" />
+                  {result.fanOn ? "환기팬 켜짐" : "환기팬 꺼짐"}
+                </span>
+              )}
+              {result.pump !== null && (
+                <span
+                  className={`inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full ${
+                    result.pump === "sent"
+                      ? "bg-[#E9F2FC] text-[#2B6CB0]"
+                      : result.pump === "cooldown"
+                        ? "bg-[#FFF8E7] text-[#B45309]"
+                        : "bg-[#F2F2EE] text-txt3"
+                  }`}
+                >
+                  <Droplets className="w-3.5 h-3.5 shrink-0" />
+                  {result.pump === "sent"
+                    ? "급수 1회 (4초) 보냄"
+                    : result.pump === "cooldown"
+                      ? `급수 대기 — 물넘침 방지 ${result.cooldownLeft}초 남음`
+                      : "펌프 대기 (조건 미충족)"}
+                </span>
+              )}
+              <span className="text-xs font-bold text-txt3">{fmtTime(result.at)} 평가</span>
+            </div>
+          )}
 
           {result?.reading ? (
             <p className="text-xs font-bold text-txt2 mb-3">
@@ -718,7 +824,7 @@ function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
           ) : null}
 
           <div className="space-y-2.5">
-            {ledRules.map((r) => {
+            {actRules.map((r) => {
               const fired = result?.firedIds.includes(r.id) ?? false;
               return (
                 <div
@@ -732,7 +838,7 @@ function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
                       fired ? "bg-g1 text-white" : "bg-[#F2F2EE] text-txt3"
                     }`}
                   >
-                    {fired ? "발동! → LED ON" : "대기"}
+                    {fired ? firedLabel(actuatorKind(r.action)) : "대기"}
                   </span>
                   <p className="text-sm text-txt2 flex-1 min-w-0 leading-snug">
                     만약 <b className={fired ? "text-g1" : "text-txt"}>{r.condition}</b> →{" "}
@@ -748,9 +854,10 @@ function RealLedBridge({ room, state }: { room: string; state: RoomState }) {
       {error && <p className="text-xs font-bold text-red mt-3">{error}</p>}
 
       <p className="text-xs text-txt3 leading-relaxed mt-4">
-        수업 데모라서 <b>LED 행동만</b> 실물로 연동해요. 물 주기·환기팬 같은 다른 행동은
-        아직 가상으로만 움직여요. 보드는 약 2초마다 값을 확인하니, 발동 후 잠깐 기다리면
-        실물 LED가 반응해요.
+        보드는 약 2초마다 값을 확인하니, 발동 후 잠깐 기다리면 실물이 반응해요. <b>물 주기</b>는
+        물넘침 방지를 위해 <b>한 번에 4초씩, 최소 60초 간격</b>으로만 실물 급수를 해요.
+        (&lsquo;물 주기를 줄인다&rsquo;는 급수를 줄이는 행동이라 실물 연동 대상이 아니에요.)
+        알림·차광 커튼·기록 같은 나머지 행동은 가상으로만 움직여요.
       </p>
     </section>
   );
@@ -981,8 +1088,8 @@ export default function AppPreviewPage() {
       {/* 검증: 만든 규칙이 가상 상황에 반응하는지 시뮬레이션 */}
       <RuleSimulator room={room} state={state} />
 
-      {/* 실물 모드일 때만: LED 규칙을 진짜 보드에 적용하는 데모 (가상 모드 동작은 그대로) */}
-      {eduConfigured() && <RealLedBridge room={room} state={state} />}
+      {/* 실물 모드일 때만: 규칙을 진짜 보드의 액추에이터에 적용하는 데모 (가상 모드 동작은 그대로) */}
+      {eduConfigured() && <RealActuatorBridge room={room} state={state} />}
 
       {/* 다리: 실습 구조가 실제 서비스의 뼈대임을 연결 */}
       <RealAppBridge />

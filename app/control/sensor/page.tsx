@@ -22,6 +22,9 @@ import {
   fetchRecentReadings,
   fetchDevice,
   setDeviceLed,
+  setDeviceFan,
+  startDevicePump,
+  pumpColumnAvailable,
   secondsSince,
   hasFreshReading,
   EduReading,
@@ -58,6 +61,7 @@ import {
   Smartphone,
   Lightbulb,
   LightbulbOff,
+  Fan,
   Wifi,
   WifiOff,
   Database,
@@ -186,9 +190,14 @@ function RealSensorLab({
   const [failCount, setFailCount] = useState(0);
   const [ledPending, setLedPending] = useState(false);
   const [ledMsg, setLedMsg] = useState<string | null>(null);
+  const [fanPending, setFanPending] = useState(false);
+  const [fanMsg, setFanMsg] = useState<string | null>(null);
+  const [pumpPending, setPumpPending] = useState(false); // PATCH 전송 중 (연타 방지 1차)
+  const [pumpMsg, setPumpMsg] = useState<string | null>(null);
 
   const lastIdRef = useRef<number>(0);
   const activatedRef = useRef(active);
+  const pumpRunningRef = useRef(false); // pump_on=true를 한 번이라도 봤는가 (완료 감지용)
 
   // 신선도 배지용 1초 시계
   useEffect(() => {
@@ -265,6 +274,68 @@ function RealSensorLab({
       setLedPending(false);
     }
   };
+
+  // 환기팬 토글 → devices.fan_on PATCH → 보드가 폴링으로 읽어 실제 팬 반영
+  const toggleFan = async () => {
+    if (fanPending) return;
+    const want = !(device?.fan_on ?? false);
+    setFanPending(true);
+    setFanMsg(null);
+    try {
+      const updated = await setDeviceFan(deviceId, want);
+      if (updated) {
+        setDevice(updated);
+        setFanMsg(
+          want
+            ? "명령 전송 완료! 실제 보드의 환기팬이 돌아가요 (보드가 2초마다 확인해요)"
+            : "명령 전송 완료! 실제 보드의 환기팬이 멈춰요"
+        );
+      } else {
+        setFanMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
+      }
+    } catch {
+      setFanMsg("명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.");
+    } finally {
+      setFanPending(false);
+    }
+  };
+
+  // 워터펌프 1회 급수 — pump_on=true PATCH → 보드가 4초 급수 후 스스로 false로 되돌림.
+  // 폴링으로 false 복귀를 감지해 "급수 완료"를 표시한다.
+  const pumpOn = device?.pump_on ?? false;
+  const pumpSupported = pumpColumnAvailable(); // false면 DB에 migration-002 미적용
+  const runPump = async () => {
+    if (pumpPending || pumpOn) return; // 연타·급수 중 재전송 방지
+    setPumpPending(true);
+    setPumpMsg(null);
+    try {
+      const updated = await startDevicePump(deviceId);
+      if (updated) {
+        setDevice(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
+        setPumpMsg("급수 명령 전송! 보드가 4초 동안 물을 주고 스스로 멈춰요…");
+      } else {
+        setPumpMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
+      }
+    } catch {
+      setPumpMsg(
+        pumpColumnAvailable()
+          ? "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요."
+          : "데이터베이스에 아직 펌프 준비가 안 됐어요. 선생님께 알려주세요. (migration-002 실행 필요)"
+      );
+    } finally {
+      setPumpPending(false);
+    }
+  };
+
+  // 급수 완료 감지: pump_on true → (보드가 4초 뒤 스스로 끔) → 폴링에서 false로 복귀
+  useEffect(() => {
+    if (pumpOn) {
+      pumpRunningRef.current = true;
+    } else if (pumpRunningRef.current) {
+      pumpRunningRef.current = false;
+      setPumpMsg("급수 완료! 보드가 4초 급수를 마치고 스스로 펌프를 껐어요.");
+    }
+  }, [pumpOn]);
 
   const last = readings[readings.length - 1];
   const ageSec = last ? secondsSince(last.created_at, now) : null;
@@ -383,14 +454,17 @@ function RealSensorLab({
               </p>
             </div>
 
-            {/* ② 실물 LED 제어 */}
+            {/* ② 실물 액추에이터 제어 — LED·환기팬·워터펌프 */}
             <div className="bg-bg-card border border-brd rounded-2xl p-5">
-              <StepTitle n={2}>실물 LED 켜보기 (원격 제어)</StepTitle>
+              <StepTitle n={2}>실물 기계 움직여보기 (원격 제어)</StepTitle>
               <p className="text-sm text-txt2 leading-relaxed mb-3">
-                버튼을 누르면 데이터베이스의 <span className="font-mono text-xs">led_on</span>{" "}
-                값이 바뀌고, 보드가 그 값을 읽어 <b className="text-g1">실제 LED가 켜져요</b>.
+                버튼을 누르면 데이터베이스의{" "}
+                <span className="font-mono text-xs">led_on·fan_on·pump_on</span> 값이 바뀌고,
+                보드가 그 값을 읽어 <b className="text-g1">실제 LED·환기팬·워터펌프가 움직여요</b>.
                 내가 만든 앱이 진짜 기계를 움직이는 순간!
               </p>
+
+              {/* LED 토글 */}
               <div className="flex items-center gap-3 flex-wrap">
                 <button
                   onClick={toggleLed}
@@ -427,9 +501,79 @@ function RealSensorLab({
                   {ledMsg}
                 </p>
               )}
-              <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
-                보드는 약 2초마다 값을 확인해요 — 누르고 잠깐(2~3초) 기다리면 실물 LED가
-                반응해요.
+
+              {/* 환기팬 토글 */}
+              <div className="mt-4 pt-4 border-t border-brd flex items-center gap-3 flex-wrap">
+                <button
+                  onClick={toggleFan}
+                  disabled={fanPending}
+                  className={`font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 ${
+                    device?.fan_on ? "bg-bg-main border-2 border-brd text-txt2" : "bg-g1 text-white"
+                  }`}
+                >
+                  <Fan
+                    className="w-4 h-4 shrink-0"
+                    style={device?.fan_on ? { animation: "spin 1.2s linear infinite" } : undefined}
+                  />
+                  {device?.fan_on ? "환기팬 끄기" : "환기팬 켜기"}
+                </button>
+                <span
+                  className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
+                    device?.fan_on ? "bg-[#E9F2FC] text-[#2B6CB0]" : "bg-[#F2F2EE] text-txt3"
+                  }`}
+                >
+                  {fanPending ? "전송 중…" : device?.fan_on ? "● 환기팬 켜짐" : "○ 환기팬 꺼짐"}
+                </span>
+              </div>
+              {fanMsg && (
+                <p
+                  className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+                  style={{ animation: "fadeIn 0.3s ease-out" }}
+                >
+                  {fanMsg}
+                </p>
+              )}
+
+              {/* 워터펌프 — 1회 급수 (4초 후 보드가 스스로 멈춤) */}
+              <div className="mt-4 pt-4 border-t border-brd flex items-center gap-3 flex-wrap">
+                <button
+                  onClick={runPump}
+                  disabled={pumpPending || pumpOn || !pumpSupported}
+                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+                >
+                  <Droplets className="w-4 h-4 shrink-0" />
+                  {pumpOn ? "급수 중… (4초)" : "물 주기 (펌프 4초)"}
+                </button>
+                <span
+                  className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
+                    pumpOn ? "bg-[#E9F2FC] text-[#2B6CB0]" : "bg-[#F2F2EE] text-txt3"
+                  }`}
+                >
+                  {pumpPending
+                    ? "전송 중…"
+                    : pumpOn
+                      ? "● 급수 중 — 곧 스스로 멈춰요"
+                      : "○ 펌프 대기"}
+                </span>
+              </div>
+              {pumpMsg && (
+                <p
+                  className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+                  style={{ animation: "fadeIn 0.3s ease-out" }}
+                >
+                  {pumpMsg}
+                </p>
+              )}
+              {!pumpSupported && (
+                <p className="mt-2 text-[11px] font-bold text-[#B45309] leading-relaxed">
+                  펌프는 데이터베이스 준비(migration-002) 후에 쓸 수 있어요 — 선생님께 알려주세요.
+                </p>
+              )}
+
+              <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
+                보드는 약 2초마다 값을 확인해요 — 누르고 잠깐(2~3초) 기다리면 실물이 반응해요.
+                펌프는 <b>한 번에 4초만</b> 물을 주고 스스로 멈추는 안전 방식이라, 급수 중에는
+                버튼이 잠겨요.
               </p>
             </div>
 
