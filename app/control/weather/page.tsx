@@ -442,7 +442,8 @@ export default function WeatherStationPage() {
                           value={keyDraft}
                           onChange={(e) => setKeyDraft(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") saveKey();
+                            // 한글 조합 중 Enter(조합 확정)에는 저장하지 않는다
+                            if (e.key === "Enter" && !e.nativeEvent.isComposing) saveKey();
                           }}
                           disabled={keyChecking}
                           placeholder="여기에 인증키 붙여넣기"
@@ -501,6 +502,20 @@ export default function WeatherStationPage() {
                         <Play className="w-3.5 h-3.5 shrink-0" />
                         실행
                       </button>
+                      {apiKey && editingKey && (
+                        /* 저장된 키가 있을 때만 — 새 키 입력을 취소하고 저장된 키 카드로 복귀 */
+                        <button
+                          onClick={() => {
+                            setEditingKey(false);
+                            setKeyDraft("");
+                            setKeyError(null);
+                          }}
+                          disabled={keyChecking}
+                          className="text-xs font-bold text-[#94a3b8] border border-[#334155] rounded-lg px-3 py-1.5 hover:text-[#e2e8f0] disabled:opacity-40 shrink-0"
+                        >
+                          취소
+                        </button>
+                      )}
                       <span className="text-[11px] font-mono text-[#94a3b8]" role="status">
                         {keyChecking
                           ? "인증키 확인 중…"

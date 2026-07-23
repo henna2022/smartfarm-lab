@@ -379,6 +379,17 @@ export function depthSummary(s: RoomState): {
 let currentRoom: string | null = null;
 const roomListeners = new Set<() => void>();
 
+// ?room 덮어쓰기는 1회용 — 소비했으면 주소에서 지운다. 남겨두면 새로고침 때마다
+// 다시 적용되어 "방 배정 다시 하기"·새 방 선택이 옛 번호로 되돌아간다.
+function stripRoomParam() {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("room")) return;
+  url.searchParams.delete("room");
+  // Next 라우터의 history.state는 그대로 유지한 채 주소만 정리
+  window.history.replaceState(window.history.state, "", url);
+}
+
 function getRoomSnapshot(): string {
   if (currentRoom == null) {
     if (typeof window === "undefined") return NO_ROOM;
@@ -387,6 +398,7 @@ function getRoomSnapshot(): string {
     if (fromQuery && ROOMS.includes(fromQuery)) {
       currentRoom = fromQuery;
       safeSet(ROOM_KEY, fromQuery);
+      stripRoomParam(); // 소비 완료 — 주소에 남은 ?room이 이후 재배정을 되돌리지 않게
     } else {
       const saved = safeGet(ROOM_KEY);
       currentRoom = saved && ROOMS.includes(saved) ? saved : NO_ROOM;
@@ -404,6 +416,7 @@ export function setRoom(r: string) {
   if (!ROOMS.includes(r)) return; // 유효하지 않은 값은 무시 (잠금 유지)
   currentRoom = r;
   safeSet(ROOM_KEY, currentRoom);
+  stripRoomParam(); // 주소에 옛 ?room이 남아 있으면 새 배정이 새로고침에 되돌아간다
   roomListeners.forEach((fn) => fn());
 }
 
@@ -411,6 +424,7 @@ export function setRoom(r: string) {
 export function clearRoom() {
   currentRoom = NO_ROOM;
   safeRemove(ROOM_KEY);
+  stripRoomParam(); // 주소에 남은 ?room이 해제 직후 새로고침으로 재배정되지 않게
   roomListeners.forEach((fn) => fn());
 }
 

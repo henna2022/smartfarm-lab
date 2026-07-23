@@ -81,13 +81,33 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toHaveCount(0);
   });
 
-  test("1b. 선생님용 — ?room=N이 잠긴 방을 덮어쓴다", async ({ page }) => {
+  test("1b. 선생님용 — ?room=N이 잠긴 방을 덮어쓴다 (1회용, 재배정을 되돌리지 않음)", async ({
+    page,
+  }) => {
     // 이미 2번 방으로 잠긴 PC에 ?room=5 로 진입 → 5번 방으로 재배정
-    await lockRoom(page, "2");
+    //   (lockRoom의 addInitScript는 로드마다 다시 심어 이후 재배정 검증을 덮어쓰므로,
+    //    여기서는 1회성으로 저장해 실제 PC와 같은 상태를 만든다)
+    await page.goto("/control");
+    await page.evaluate(() => localStorage.setItem("dg_sim_room", "2"));
     await page.goto("/control?room=5");
     await expect(page.getByText("0 / 4")).toBeVisible();
     await expect(page.getByText("5번 방 · 보드 esp32-05").first()).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("5");
+
+    // ?room 덮어쓰기는 1회용 — 소비 후 주소에서 사라진다 (새로고침이 재배정을 안 되돌림)
+    await expect(page).not.toHaveURL(/room=/);
+
+    // "방 배정 다시 하기" → 진입 화면에서 3번 방 선택 → 새로고침해도 3번 유지
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "방 배정 다시 하기 (선생님용)" }).click();
+    await expect(
+      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
+    ).toBeVisible();
+    await page.getByRole("button", { name: "3번 방", exact: true }).click();
+    await expect(page.getByText("3번 방 · 보드 esp32-03").first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("3번 방 · 보드 esp32-03").first()).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("3");
   });
 
   test("2. STEP 1 — 미배정 리다이렉트, 편집기에서 짧은 키 거부, 16자+ 키 실행 시 잠금 해제", async ({

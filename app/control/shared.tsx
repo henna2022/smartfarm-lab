@@ -116,7 +116,9 @@ export function RoomBadge({ room }: { room: string }) {
   if (!room) return null;
   return (
     <span className="text-sm font-extrabold text-white bg-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap">
-      {room}번 방 · 보드 esp32-{room.padStart(2, "0")}
+      {room}번 방
+      {/* 좁은 화면(< md)에서는 보드 번호를 숨겨 헤더가 가로로 넘치지 않게 한다 */}
+      <span className="hidden md:inline"> · 보드 esp32-{room.padStart(2, "0")}</span>
     </span>
   );
 }

@@ -8,7 +8,7 @@
 //     즉시 판정 (건강한 잎 / 병해 잎 / 신뢰도 75% 미만은 판단보류).
 //   ▸ 웹캠 권한 거부·카메라 없음 → 기존 시뮬레이션(체험 모드)으로 자동 폴백
 //     (수업 안전망 — 폴백 중임을 배너로 명시).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   useRoom,
@@ -79,6 +79,69 @@ type Mode = "real" | "fallback";
 type CamPhase = "idle" | "connecting" | "live";
 type FbPhase = "idle" | "connecting" | "ready";
 type Shot = { thumb: string; pred: Prediction | null };
+
+/** ✍️ 오늘 농장 요약 — 키 입력마다 스토어(localStorage 직렬화)+페이지 전체 리렌더가 돌지
+ *  않도록, 입력은 이 작은 컴포넌트의 로컬 상태로 받고 저장은 잠깐 멈췄을 때(0.5초)
+ *  한 번만 한다. (blur·언마운트 시에도 마지막 내용을 저장해 글자가 유실되지 않는다) */
+const SummaryCard = memo(function SummaryCard({
+  room,
+  saved,
+}: {
+  room: string;
+  saved: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const pending = useRef<{ room: string; text: string } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flush = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (pending.current) {
+      setCameraSummary(pending.current.room, pending.current.text);
+      pending.current = null;
+    }
+    setDraft(null); // 이후 표시는 스토어 값으로
+  }, []);
+
+  // 언마운트(페이지 이동) 시 저장 안 된 마지막 내용을 반드시 커밋
+  useEffect(() => flush, [flush]);
+
+  const onChange = (text: string) => {
+    setDraft(text);
+    pending.current = { room, text };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 500);
+  };
+
+  const shown = draft ?? saved;
+  return (
+    <div className="bg-g5 rounded-2xl p-5">
+      <div className="flex items-center gap-2 mb-1.5">
+        <MessageSquareText className="w-5 h-5 text-g1 shrink-0" />
+        <h3 className="text-sm font-extrabold text-g1">오늘 농장 요약</h3>
+      </div>
+      <p className="text-sm text-txt2 leading-relaxed mb-3">
+        이 판정 기록을 보고, <b>오늘 딸기 농장에 무슨 일이 있었는지 한 문장으로</b>{" "}
+        정리해보세요.
+      </p>
+      <textarea
+        value={shown}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={flush}
+        rows={3}
+        placeholder="오늘 우리 농장은 ______ 했다."
+        className="w-full resize-none rounded-xl border border-brd bg-bg-card px-3.5 py-2.5 text-sm text-txt placeholder:text-txt3 focus:outline-none focus:border-g3"
+      />
+      {shown.trim().length > 0 && (
+        <p className="mt-2 text-xs font-bold text-g1 inline-flex items-center gap-1" style={{ animation: "fadeIn 0.3s" }}>
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          요약 저장됨
+        </p>
+      )}
+    </div>
+  );
+});
 
 export default function CameraStationPage() {
   const [room] = useRoom();
@@ -776,32 +839,8 @@ export default function CameraStationPage() {
               </div>
             )}
 
-            {/* ✍️ 오늘 농장 요약 (전원 심화) */}
-            {active && (
-              <div className="bg-g5 rounded-2xl p-5">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <MessageSquareText className="w-5 h-5 text-g1 shrink-0" />
-                  <h3 className="text-sm font-extrabold text-g1">오늘 농장 요약</h3>
-                </div>
-                <p className="text-sm text-txt2 leading-relaxed mb-3">
-                  이 판정 기록을 보고, <b>오늘 딸기 농장에 무슨 일이 있었는지 한 문장으로</b>{" "}
-                  정리해보세요.
-                </p>
-                <textarea
-                  value={state.camera_summary}
-                  onChange={(e) => setCameraSummary(room, e.target.value)}
-                  rows={3}
-                  placeholder="오늘 우리 농장은 ______ 했다."
-                  className="w-full resize-none rounded-xl border border-brd bg-bg-card px-3.5 py-2.5 text-sm text-txt placeholder:text-txt3 focus:outline-none focus:border-g3"
-                />
-                {state.camera_summary.trim().length > 0 && (
-                  <p className="mt-2 text-xs font-bold text-g1 inline-flex items-center gap-1" style={{ animation: "fadeIn 0.3s" }}>
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    요약 저장됨
-                  </p>
-                )}
-              </div>
-            )}
+            {/* ✍️ 오늘 농장 요약 (전원 심화) — 로컬 드래프트 + 0.5초 디바운스 저장 (타이핑 렉 방지) */}
+            {active && <SummaryCard room={room} saved={state.camera_summary} />}
 
             {/* 🔗 개념 연결 — STEP2 AI + 실물 카메라 = 자동 병해 감시 (캡스톤 예습) */}
             <ConceptCard emoji={<Link2 className="w-5 h-5 text-g1" />} title="카메라 + 내 AI = 자동 감시">

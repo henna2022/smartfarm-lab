@@ -237,6 +237,9 @@ export default function YoloStationPage() {
 
   // ── ② 학습 ──
   const [epochs, setEpochs] = useState(15);
+  // 이번 모델이 실제로 학습한 epoch — 학습 완료 후 슬라이더를 미리 움직여도(다음 실험
+  // 준비) 실험 기록·저장 메타는 이 스냅샷 값으로 남는다
+  const trainedEpochs = useRef(epochs);
   const [phase, setPhase] = useState<Phase>("idle");
   const [curve, setCurve] = useState<Curve[]>([]);
   const headRef = useRef<Head | null>(null);
@@ -433,15 +436,23 @@ export default function YoloStationPage() {
       });
     });
 
+    trainedEpochs.current = epochs; // 지금 슬라이더 값으로 학습 — 기록·저장 메타도 이 값
+
     try {
       const head = t.createHead();
-      await t.trainHead(head, trainEmb, trainLabels, epochs, (epoch, loss, acc) => {
-        if (!alive()) return;
-        setCurve((c) => [
-          ...c,
-          { epoch, loss: +loss.toFixed(3), acc: +(acc * 100).toFixed(1) },
-        ]);
-      });
+      try {
+        await t.trainHead(head, trainEmb, trainLabels, epochs, (epoch, loss, acc) => {
+          if (!alive()) return;
+          setCurve((c) => [
+            ...c,
+            { epoch, loss: +loss.toFixed(3), acc: +(acc * 100).toFixed(1) },
+          ]);
+        });
+      } catch (err) {
+        // 학습 실패 시 방금 만든 헤드(옵티마이저 변수 포함)를 즉시 해제 — 재시도마다 텐서가 새지 않게
+        t.disposeHead(head);
+        throw err;
+      }
       if (!alive()) {
         t.disposeHead(head);
         return;
@@ -488,7 +499,7 @@ export default function YoloStationPage() {
       }
       const accuracy = Math.round((correct / holdout.length) * 100);
       setFinalAcc(accuracy);
-      addYoloRun(room, { epoch: epochs, accuracy }); // 실험 로그 (epoch별 비교)
+      addYoloRun(room, { epoch: trainedEpochs.current, accuracy }); // 실험 로그 (epoch별 비교)
       try {
         // 방 번호별 IndexedDB 저장 — STEP 4(웹캠)에서 이 모델을 다시 불러 쓴다
         // (IndexedDB 가 막힌 PC 도 같은 탭이면 trainer 의 메모리 폴백으로 이어진다)
@@ -496,7 +507,7 @@ export default function YoloStationPage() {
           classNames: CLASS_DEFS.map((c) => c.name),
           accuracy,
           samples: trainCount,
-          epochs,
+          epochs: trainedEpochs.current,
           savedAt: new Date().toISOString(),
         });
       } catch {
@@ -699,6 +710,10 @@ export default function YoloStationPage() {
                   aria-label="웹캠 미리보기"
                   className="w-full rounded-lg border border-brd bg-black aspect-video object-cover mb-2"
                 />
+                <p className="text-[11px] text-txt3 mb-2">
+                  같은 잎을 같은 각도로 여러 장 찍으면 정확도가 부풀어요. 잎과 각도를
+                  바꿔 가며 찍어요.
+                </p>
                 <div className="flex flex-wrap gap-1.5">
                   {CLASS_DEFS.map((cls) => (
                     <button
