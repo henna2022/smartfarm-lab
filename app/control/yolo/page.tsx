@@ -77,7 +77,9 @@ const HOLD_LABEL = "판단보류";
 const MIN_PER_CLASS = 4; // 클래스당 최소 샘플 수 (이보다 적으면 학습 버튼 잠금)
 
 type Phase = "idle" | "train" | "done";
-type Curve = { epoch: number; loss: number; acc: number };
+// 한 epoch 의 실제 학습 기록 — 값 전부 model.fit() 콜백에서 온 실측치 (연출 없음)
+// loss/valLoss 는 소수 3자리, acc/valAcc 는 % 소수 1자리로 반올림해 저장
+type Curve = { epoch: number; loss: number; acc: number; valLoss?: number; valAcc?: number };
 type Sample = { id: number; thumb: string; emb: Float32Array; source: "견본" | "웹캠" };
 type Held = { key: ClassKey; sample: Sample };
 type EvalResult = { sample: Sample; truthKey: ClassKey; pred: Prediction };
@@ -132,20 +134,75 @@ const SampleThumbGrid = memo(function SampleThumbGrid({
   );
 });
 
-/** 학습 곡선(recharts) — curve 배열이 바뀔 때(=epoch 진행)만 리렌더 */
-const TrainCurveChart = memo(function TrainCurveChart({ curve }: { curve: Curve[] }) {
+// Colab 풍 학습 곡선 2종(손실·정확도) — props(curve 참조)가 바뀔 때(=epoch 진행)만 리렌더.
+// tick/margin 은 매 렌더 새 객체가 되지 않도록 모듈 상수로 둔다 (memo 무력화 방지).
+const CHART_TICK = { fontSize: 9 } as const;
+const CHART_MARGIN = { top: 4, right: 4, bottom: 0, left: 0 } as const;
+const ACC_DOMAIN: [number, number] = [0, 100];
+
+/** 손실 곡선 — 학습(실선)·검증(점선). 색약 대응: 색이 없어도 선 모양으로 구분된다 */
+const LossChart = memo(function LossChart({ curve }: { curve: Curve[] }) {
   return (
-    <ResponsiveContainer width="100%" height={150}>
-      <LineChart data={curve}>
+    <ResponsiveContainer width="100%" height={124}>
+      <LineChart data={curve} margin={CHART_MARGIN}>
         <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="epoch" tick={{ fontSize: 10 }} />
-        <YAxis tick={{ fontSize: 10 }} />
+        <XAxis dataKey="epoch" tick={CHART_TICK} />
+        <YAxis tick={CHART_TICK} width={32} />
         <Tooltip />
-        {/* 색약 대응: loss는 점선 — 색이 없어도 정확도(실선)와 구분된다 */}
-        <Line type="monotone" dataKey="loss" stroke="#F08080" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
-        <Line type="monotone" dataKey="acc" stroke="#4ECAA0" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="loss" name="학습 loss" stroke="#C0392B" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="valLoss" name="검증 loss" stroke="#E08E79" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
+  );
+});
+
+/** 정확도 곡선 — 학습(실선)·검증(점선), 0~100% 고정 축 */
+const AccChart = memo(function AccChart({ curve }: { curve: Curve[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={124}>
+      <LineChart data={curve} margin={CHART_MARGIN}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis dataKey="epoch" tick={CHART_TICK} />
+        <YAxis tick={CHART_TICK} width={32} domain={ACC_DOMAIN} />
+        <Tooltip />
+        <Line type="monotone" dataKey="acc" name="학습 acc" stroke="#2D7A5F" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="valAcc" name="검증 acc" stroke="#4ECAA0" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+});
+
+/** Colab 풍 epoch 로그 — curve 에서 그대로 유도해 그린다 (별도 상태 없음, 실측값 그대로) */
+const EpochLogPanel = memo(function EpochLogPanel({
+  curve,
+  total,
+}: {
+  curve: Curve[];
+  total: number;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  // 새 epoch 줄이 붙을 때마다 맨 아래로 자동 스크롤
+  useEffect(() => {
+    const el = boxRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [curve]);
+  return (
+    <div
+      ref={boxRef}
+      role="log"
+      aria-label="epoch별 학습 로그"
+      tabIndex={0}
+      className="mt-2 rounded-lg bg-[#20272A] text-[#D8E2DB] font-mono text-[10px] leading-4 px-2.5 py-2 max-h-[92px] overflow-auto thin-scroll whitespace-pre"
+    >
+      {curve.map((p) => (
+        <div key={p.epoch}>
+          {`Epoch ${p.epoch}/${total} — loss ${p.loss.toFixed(3)} — acc ${p.acc.toFixed(1)}%` +
+            (p.valLoss != null && p.valAcc != null
+              ? ` — val_loss ${p.valLoss.toFixed(3)} — val_acc ${p.valAcc.toFixed(1)}%`
+              : "")}
+        </div>
+      ))}
+    </div>
   );
 });
 
@@ -242,7 +299,13 @@ export default function YoloStationPage() {
   const trainedEpochs = useRef(epochs);
   const [phase, setPhase] = useState<Phase>("idle");
   const [curve, setCurve] = useState<Curve[]>([]);
+  // 로그의 "Epoch n/총횟수" 표기용 — 학습 시작 시점의 epoch 스냅샷 (렌더에서 ref를 읽지 않기 위한 상태)
+  const [curveTotal, setCurveTotal] = useState(epochs);
   const headRef = useRef<Head | null>(null);
+  // 홀드아웃 분할 고정 — 같은 샘플 구성(sig)이면 같은 시험 문제(heldIds)를 재사용한다.
+  // epoch 5/15/30 비교 미션이 같은 문제로 채점되고, 학습 중 val 곡선과 ③ 홀드아웃
+  // 테스트가 정확히 같은 문제를 쓰게 된다. 샘플이 바뀌면(추가·비우기) 새로 뽑는다.
+  const splitRef = useRef<{ sig: string; heldIds: Set<number> } | null>(null);
   const [holdout, setHoldout] = useState<Held[]>([]);
   const [trainCount, setTrainCount] = useState(0);
   const runId = useRef(0);
@@ -419,35 +482,69 @@ export default function YoloStationPage() {
     setFinalAcc(null);
     clearYoloTests(room); // 혼동행렬은 "이번 모델"의 성적표만 담는다
 
-    // 홀드아웃 분리 — 클래스별 25%(최소 2장)는 학습에 안 쓰고 시험용으로 숨겨둔다
+    // 홀드아웃 분리 — 클래스별 25%(최소 2장)는 학습에 안 쓰고 시험용으로 숨겨둔다.
+    // 샘플 구성이 그대로면 지난 학습과 같은 분할을 재사용한다 (고정 홀드아웃).
+    const sig = CLASS_DEFS.map((c) => samples[c.key].map((s) => s.id).join(".")).join("|");
+    let heldIds = splitRef.current?.sig === sig ? splitRef.current.heldIds : null;
+    if (!heldIds) {
+      const ids = new Set<number>();
+      CLASS_DEFS.forEach((cls) => {
+        const pool = shuffle(samples[cls.key]);
+        const nHold = Math.min(
+          Math.max(2, Math.floor(pool.length * 0.25)),
+          pool.length - MIN_PER_CLASS + 1
+        );
+        pool.slice(0, nHold).forEach((s) => ids.add(s.id));
+      });
+      heldIds = ids;
+      splitRef.current = { sig, heldIds: ids };
+    }
+    // 분할 적용 — 홀드아웃 샘플은 학습 데이터에 절대 넣지 않고, fit 의 검증
+    // 데이터(val 곡선)와 ③ 홀드아웃 테스트에만 쓴다
     const held: Held[] = [];
     const trainEmb: Float32Array[] = [];
     const trainLabels: number[] = [];
+    const valEmb: Float32Array[] = [];
+    const valLabels: number[] = [];
     CLASS_DEFS.forEach((cls, idx) => {
-      const pool = shuffle(samples[cls.key]);
-      const nHold = Math.min(
-        Math.max(2, Math.floor(pool.length * 0.25)),
-        pool.length - MIN_PER_CLASS + 1
-      );
-      pool.slice(0, nHold).forEach((sample) => held.push({ key: cls.key, sample }));
-      pool.slice(nHold).forEach((s) => {
-        trainEmb.push(s.emb);
-        trainLabels.push(idx);
+      samples[cls.key].forEach((s) => {
+        if (heldIds!.has(s.id)) {
+          held.push({ key: cls.key, sample: s });
+          valEmb.push(s.emb);
+          valLabels.push(idx);
+        } else {
+          trainEmb.push(s.emb);
+          trainLabels.push(idx);
+        }
       });
     });
 
     trainedEpochs.current = epochs; // 지금 슬라이더 값으로 학습 — 기록·저장 메타도 이 값
+    setCurveTotal(epochs);
 
     try {
       const head = t.createHead();
       try {
-        await t.trainHead(head, trainEmb, trainLabels, epochs, (epoch, loss, acc) => {
-          if (!alive()) return;
-          setCurve((c) => [
-            ...c,
-            { epoch, loss: +loss.toFixed(3), acc: +(acc * 100).toFixed(1) },
-          ]);
-        });
+        await t.trainHead(
+          head,
+          trainEmb,
+          trainLabels,
+          epochs,
+          (epoch, s) => {
+            if (!alive()) return;
+            setCurve((c) => [
+              ...c,
+              {
+                epoch,
+                loss: +s.loss.toFixed(3),
+                acc: +(s.acc * 100).toFixed(1),
+                valLoss: s.valLoss != null ? +s.valLoss.toFixed(3) : undefined,
+                valAcc: s.valAcc != null ? +(s.valAcc * 100).toFixed(1) : undefined,
+              },
+            ]);
+          },
+          { embeddings: valEmb, labels: valLabels }
+        );
       } catch (err) {
         // 학습 실패 시 방금 만든 헤드(옵티마이저 변수 포함)를 즉시 해제 — 재시도마다 텐서가 새지 않게
         t.disposeHead(head);
@@ -754,8 +851,9 @@ export default function YoloStationPage() {
             className="w-full accent-g1 mb-2"
           />
           <p className="text-xs text-txt3 mb-4">
-            샘플의 25%는 시험용으로 <b>숨겨두고(홀드아웃)</b> 나머지로만 학습해요. 많이
-            반복할수록 좋아지지만 <b>어느 순간부터 거의 안 올라요(수확체감)</b>.
+            샘플의 25%는 시험용으로 <b>숨겨두고(홀드아웃)</b> 나머지로만 학습해요. 숨긴
+            문제로는 epoch마다 <b>검증(val) 점수</b>만 매겨요. 많이 반복할수록 좋아지지만{" "}
+            <b>어느 순간부터 거의 안 올라요(수확체감)</b>.
           </p>
 
           <button
@@ -779,20 +877,31 @@ export default function YoloStationPage() {
             </p>
           )}
 
-          {/* 진행 그래프 — model.fit() 콜백의 진짜 loss/accuracy */}
+          {/* 진행 그래프·로그 — 전부 model.fit() 콜백의 진짜 loss/accuracy */}
           {curve.length > 0 && (
             <div className="mt-4">
-              <div className="flex gap-4 text-xs mb-1 px-0.5">
-                <span>
-                  loss(점선) <b className="text-red">{lastLoss}</b>
-                </span>
-                <span>
-                  정확도(실선) <b className="text-g1">{lastAcc}%</b>
-                </span>
+              <div className="flex items-center justify-between text-[11px] mb-1 px-0.5">
+                <span className="font-bold text-txt2">학습 곡선</span>
+                <span className="text-txt3">실선 학습 · 점선 검증(홀드아웃)</span>
               </div>
-              <TrainCurveChart curve={curve} />
-              <p className="text-[11px] text-txt3 mt-1">
-                위 숫자는 연출이 아니라 <b>model.fit()이 방금 계산한 실제 값</b>이에요.
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <p className="text-[11px] font-bold text-txt3 px-0.5">
+                    손실(loss) <b className="text-red">{lastLoss}</b>
+                  </p>
+                  <LossChart curve={curve} />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold text-txt3 px-0.5">
+                    정확도(acc) <b className="text-g1">{lastAcc}%</b>
+                  </p>
+                  <AccChart curve={curve} />
+                </div>
+              </div>
+              <EpochLogPanel curve={curve} total={curveTotal} />
+              <p className="text-[11px] text-txt3 mt-1.5">
+                학습이 잘 되면 손실은 줄고 정확도는 올라요. 모든 값은{" "}
+                <b>model.fit()이 방금 계산한 실제 숫자</b>예요.
               </p>
             </div>
           )}
@@ -1002,8 +1111,9 @@ export default function YoloStationPage() {
                   <p className="text-xs text-txt3 mt-3 flex items-start gap-1.5">
                     <Eye className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span>
-                      시험 문제(홀드아웃)가 매번 무작위로 바뀌니 정확도가 조금씩 다를 수
-                      있어요 — 진짜 AI 실험이 원래 그래요.
+                      샘플 구성이 그대로면 시험 문제(홀드아웃)도 그대로 유지돼요 —
+                      epoch만 바꿔 다시 학습하면 같은 문제로 공정하게 비교할 수 있어요.
+                      (샘플을 추가하거나 비우면 문제를 새로 뽑아요)
                     </span>
                   </p>
                 )}

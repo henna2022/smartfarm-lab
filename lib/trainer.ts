@@ -101,35 +101,64 @@ export function createHead(numClasses: number = NUM_CLASSES): tf.Sequential {
   return head;
 }
 
-// ━━━ 헤드 학습 — epoch 마다 loss/accuracy 콜백 (UI 그래프용) ━━━
+// ━━━ 헤드 학습 — epoch 마다 loss/accuracy 콜백 (UI 그래프·로그용) ━━━
+
+/** model.fit() 이 epoch 마다 실제로 계산한 값 — UI 는 이 숫자를 그대로 그린다 */
+export interface EpochStats {
+  loss: number;
+  acc: number; // 0~1
+  valLoss?: number; // validation 데이터를 준 경우에만
+  valAcc?: number; // 0~1
+}
+
+/**
+ * validation 을 주면 model.fit() 의 validationData 로 전달된다 — 검증 샘플은
+ * 가중치 학습에 전혀 쓰이지 않고, epoch 마다 점수만 매긴다.
+ * (STEP 2 는 홀드아웃 시험 문제를 그대로 넘겨 val 곡선을 그린다)
+ */
 export async function trainHead(
   head: tf.Sequential,
   embeddings: Float32Array[],
   labels: number[],
   epochs: number,
-  onEpoch: (epoch: number, loss: number, acc: number) => void
-): Promise<{ loss: number; acc: number }> {
-  const n = embeddings.length;
-  const flat = new Float32Array(n * EMBED_DIM);
-  embeddings.forEach((e, i) => flat.set(e, i * EMBED_DIM));
-  const xs = tf.tensor2d(flat, [n, EMBED_DIM]);
-  const labelsT = tf.tensor1d(labels, "int32");
-  const ys = tf.oneHot(labelsT, NUM_CLASSES);
-  labelsT.dispose();
+  onEpoch: (epoch: number, stats: EpochStats) => void,
+  validation?: { embeddings: Float32Array[]; labels: number[] }
+): Promise<EpochStats> {
+  const toXs = (embs: Float32Array[]) => {
+    const flat = new Float32Array(embs.length * EMBED_DIM);
+    embs.forEach((e, i) => flat.set(e, i * EMBED_DIM));
+    return tf.tensor2d(flat, [embs.length, EMBED_DIM]);
+  };
+  const toYs = (lab: number[]) => {
+    const t = tf.tensor1d(lab, "int32");
+    const ys = tf.oneHot(t, NUM_CLASSES);
+    t.dispose();
+    return ys;
+  };
+  const xs = toXs(embeddings);
+  const ys = toYs(labels);
+  const hasVal = !!validation && validation.embeddings.length > 0;
+  const valXs = hasVal ? toXs(validation!.embeddings) : null;
+  const valYs = hasVal ? toYs(validation!.labels) : null;
   try {
-    let last = { loss: 0, acc: 0 };
+    let last: EpochStats = { loss: 0, acc: 0 };
     await head.fit(xs, ys, {
       epochs,
       batchSize: 16,
       shuffle: true,
+      ...(valXs && valYs
+        ? { validationData: [valXs, valYs] as [tf.Tensor, tf.Tensor] }
+        : {}),
       callbacks: {
         onEpochEnd: async (epoch, logs) => {
           last = {
             loss: logs?.loss ?? 0,
             acc: logs?.acc ?? logs?.accuracy ?? 0,
+            valLoss: logs?.val_loss,
+            valAcc: logs?.val_acc ?? logs?.val_accuracy,
           };
-          onEpoch(epoch + 1, last.loss, last.acc);
-          await tf.nextFrame(); // UI(그래프)가 epoch 마다 실시간으로 갱신되도록
+          onEpoch(epoch + 1, last);
+          await tf.nextFrame(); // UI(그래프·로그)가 epoch 마다 실시간으로 갱신되도록
         },
       },
     });
@@ -137,6 +166,8 @@ export async function trainHead(
   } finally {
     xs.dispose();
     ys.dispose();
+    valXs?.dispose();
+    valYs?.dispose();
   }
 }
 

@@ -189,6 +189,12 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       timeout: 120_000,
     });
 
+    // Colab풍 epoch 로그 — 마지막 epoch 줄까지 실제 fit 값(val 포함)으로 찍힌다
+    const epochLog = page.getByRole("log", { name: "epoch별 학습 로그" });
+    await expect(epochLog).toBeVisible();
+    await expect(epochLog).toContainText("Epoch 15/15");
+    await expect(epochLog).toContainText("val_acc");
+
     // 홀드아웃 평가 → 혼동행렬 표시 + 스테이션 연결
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
