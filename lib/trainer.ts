@@ -172,13 +172,22 @@ export async function predictImage(
 }
 
 // ━━━ 방 번호별 모델 저장/불러오기 (IndexedDB) ━━━
+
+// 메모리 폴백 — IndexedDB가 막힌 PC(키오스크·시크릿 모드 등)에서도 "같은 탭" 안에서는
+// STEP 2 → STEP 4 연계가 끊기지 않도록, 마지막 학습 head를 방 번호와 함께 모듈에 보관한다.
+// (dynamic import 모듈은 탭 안에서 1회만 로드되므로 페이지 이동에도 유지된다)
+let lastHeadInMemory: { room: string; head: tf.LayersModel; meta: ModelMeta } | null =
+  null;
+
 export async function saveHead(
   room: string,
   head: tf.LayersModel,
   meta: ModelMeta
 ): Promise<void> {
-  await head.save(headUrl(room));
+  // IndexedDB 성공 여부와 무관하게 메모리·메타부터 남긴다 (같은 탭 폴백 + STEP 4 안내용)
+  lastHeadInMemory = { room, head, meta };
   safeSet(metaKey(room), JSON.stringify(meta));
+  await head.save(headUrl(room)); // 실패 시 throw — 호출부가 조용히 넘겨도 폴백은 이미 확보됨
 }
 
 export function getMeta(room: string): ModelMeta | null {
@@ -194,13 +203,25 @@ export async function loadHead(
   room: string
 ): Promise<{ head: tf.LayersModel; meta: ModelMeta } | null> {
   const meta = getMeta(room);
-  if (!meta) return null;
-  try {
-    const head = await tf.loadLayersModel(headUrl(room));
-    return { head, meta };
-  } catch {
-    return null; // IndexedDB 가 지워졌거나 접근 불가 — "먼저 STEP 2" 안내로 이어짐
+  if (meta) {
+    try {
+      const head = await tf.loadLayersModel(headUrl(room));
+      return { head, meta };
+    } catch {
+      /* IndexedDB 가 지워졌거나 접근 불가 — 아래 메모리 폴백으로 */
+    }
   }
+  // 같은 탭에서 STEP 2를 마친 경우 — IndexedDB 없이도 메모리의 head를 그대로 쓴다
+  const mem = lastHeadInMemory;
+  if (mem && mem.room === room) {
+    try {
+      mem.head.getWeights(); // 재학습 등으로 dispose 됐으면 여기서 throw
+      return { head: mem.head, meta: mem.meta };
+    } catch {
+      lastHeadInMemory = null;
+    }
+  }
+  return null;
 }
 
 export async function deleteHead(room: string): Promise<void> {
@@ -209,6 +230,7 @@ export async function deleteHead(room: string): Promise<void> {
   } catch {
     /* 저장된 모델이 없으면 무시 */
   }
+  if (lastHeadInMemory?.room === room) lastHeadInMemory = null;
   safeRemove(metaKey(room));
 }
 

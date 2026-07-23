@@ -26,6 +26,7 @@ import {
   startDevicePump,
   pumpColumnAvailable,
   secondsSince,
+  serverNow,
   hasFreshReading,
   EduReading,
   EduDevice,
@@ -196,6 +197,10 @@ function RealSensorLab({
   const [pumpMsg, setPumpMsg] = useState<string | null>(null);
 
   const lastIdRef = useRef<number>(0);
+  // 신선도 판정용 — "newest id가 마지막으로 바뀐" 로컬 시각. PC 시계가 서버와 어긋나도
+  // (시계 스큐) created_at 비교와 달리 로컬 경과 시간만 쓰므로 판정이 틀어지지 않는다.
+  const [lastArrivalAt, setLastArrivalAt] = useState<number | null>(null);
+  const pollSeqRef = useRef(0); // 폴링 응답 순서 역전 가드 (늦게 도착한 옛 응답 무시)
   const activatedRef = useRef(active);
   const pumpRunningRef = useRef(false); // pump_on=true를 한 번이라도 봤는가 (완료 감지용)
 
@@ -209,18 +214,28 @@ function RealSensorLab({
   useEffect(() => {
     let stopped = false;
     const poll = async () => {
+      const seq = ++pollSeqRef.current;
       try {
         const [rows, dev] = await Promise.all([
           fetchRecentReadings(deviceId, 60),
           fetchDevice(deviceId),
         ]);
-        if (stopped) return;
+        // 순서 역전 가드 — 더 새 요청이 이미 나갔으면 이 (옛) 응답은 버린다
+        if (stopped || seq !== pollSeqRef.current) return;
         setReadings(rows);
         if (dev) setDevice(dev);
         setFailCount(0);
         const newest = rows[rows.length - 1];
         if (newest && newest.id !== lastIdRef.current) {
+          const isFirst = lastIdRef.current === 0;
           lastIdRef.current = newest.id;
+          // 신선도 기준 시각 갱신 — 첫 관측은 실제 도착 시점을 모르므로 서버 시계
+          // (Date 헤더 보정) 기준 나이만큼 과거로 되돌려 "오래된 값이 새로 온 척"을 막는다
+          setLastArrivalAt(
+            isFirst
+              ? Date.now() - secondsSince(newest.created_at, serverNow()) * 1000
+              : Date.now()
+          );
           setPing((p) => p + 1); // 실제 수신에 맞춰 애니메이션 재생
           // 첫 실물 측정값이 도착한 순간 스테이션 연결(완료) 처리 — 가상 모드와 같은 규칙
           if (!activatedRef.current) {
@@ -239,7 +254,7 @@ function RealSensorLab({
           }
         }
       } catch {
-        if (!stopped) setFailCount((c) => c + 1);
+        if (!stopped && seq === pollSeqRef.current) setFailCount((c) => c + 1);
       }
     };
     poll();
@@ -338,7 +353,11 @@ function RealSensorLab({
   }, [pumpOn]);
 
   const last = readings[readings.length - 1];
-  const ageSec = last ? secondsSince(last.created_at, now) : null;
+  // 신선도 = "마지막으로 새 측정값이 도착한 로컬 시각"으로부터의 경과 (시계 스큐 무관)
+  const ageSec =
+    last && lastArrivalAt != null
+      ? Math.max(0, Math.round((now - lastArrivalAt) / 1000))
+      : null;
   const stale = ageSec == null || ageSec > STALE_SEC;
   const troubled = failCount >= 5; // 연속 실패 → 네트워크 문제 안내
 
@@ -656,15 +675,12 @@ function RealSensorLab({
                 <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />내 앱에서 확인</span>}>
                   실물 보드가 연결됐어요! 실시간 분석 기능이 켜졌어요.
                 </DoneBanner>
-                <button
-                  onClick={() => {
-                    deactivateStation(room, "sensor");
-                    activatedRef.current = false;
-                  }}
-                  className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
-                >
-                  연결 해제
-                </button>
+                {/* 실물 모드에는 "연결 해제" 버튼이 없다 — 폴링이 곧바로 다시 연결해
+                    버튼이 무의미하고 학생을 혼란스럽게 하기 때문 (가상 모드는 그대로) */}
+                <p className="text-xs text-txt3 leading-relaxed">
+                  실물 모드에서는 연결을 끊을 필요가 없어요 — 보드가 살아있는 동안
+                  자동으로 연결돼요.
+                </p>
               </>
             )}
           </>

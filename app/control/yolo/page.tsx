@@ -110,6 +110,14 @@ export default function YoloStationPage() {
   });
   const [loadingCls, setLoadingCls] = useState<ClassKey | null>(null);
   const [loadProgress, setLoadProgress] = useState<[number, number]>([0, 0]);
+  // 견본 로드 상태 — 네트워크 순단으로 일부만 로드되면 "partial"로 두고 이어받기 허용.
+  // manifest 장수를 전부 채웠을 때만 "done"(버튼 잠금) 판정한다.
+  const [bundled, setBundled] = useState<Record<ClassKey, "none" | "partial" | "done">>({
+    healthy: "none",
+    diseased: "none",
+  });
+  // 학습·캡처·판정 실패를 침묵시키지 않기 위한 한 줄 오류 배너
+  const [opError, setOpError] = useState<string | null>(null);
   const idSeq = useRef(0);
 
   // ── 웹캠 캡처 ──
@@ -184,26 +192,45 @@ export default function YoloStationPage() {
     CLASS_DEFS.every((c) => samples[c.key].length >= MIN_PER_CLASS);
 
   // ━━━ ① 견본 불러오기 (이미지 → 임베딩 추출까지) ━━━
+  //   네트워크 순단으로 중간에 실패해도: 이미 로드된 파일은 스킵하고 이어받고,
+  //   manifest 장수를 다 못 채웠으면 완료 판정하지 않는다 (버튼 재활성 → 재시도 가능).
   const loadBundled = async (key: ClassKey) => {
-    if (aiStatus !== "ready" || running) return;
-    if (samples[key].some((s) => s.source === "견본")) return; // 이미 불러옴
+    if (aiStatus !== "ready" || running || bundled[key] === "done") return;
     setLoadingCls(key);
+    setOpError(null);
+    // 이어받기: 이미 성공한 견본(썸네일 URL = 원본 URL)은 다시 받지 않는다
+    const already = new Set(
+      samples[key].filter((s) => s.source === "견본").map((s) => s.thumb)
+    );
+    let loaded = already.size;
+    let total = 0;
     try {
       const t = await ensureTrainer();
       const res = await fetch("/train-samples/manifest.json");
+      if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
       const manifest = (await res.json()) as Record<ClassKey, string[]>;
       const files = manifest[key] ?? [];
-      setLoadProgress([0, files.length]);
-      for (let i = 0; i < files.length; i++) {
-        const url = `/train-samples/${key}/${files[i]}`;
+      total = files.length;
+      setLoadProgress([loaded, total]);
+      for (const file of files) {
+        const url = `/train-samples/${key}/${file}`;
+        if (already.has(url)) continue; // 이미 로드됨 — 스킵
         const img = await t.loadImageEl(url);
         const emb = await t.embedImage(img); // 견본 1장 → 1280차원 임베딩
         const sample: Sample = { id: ++idSeq.current, thumb: url, emb, source: "견본" };
         setSamples((s) => ({ ...s, [key]: [...s[key], sample] }));
-        setLoadProgress([i + 1, files.length]);
+        loaded++;
+        setLoadProgress([loaded, total]);
       }
     } catch {
-      /* 네트워크/디코딩 실패 — 버튼이 다시 활성화되므로 재시도 가능 */
+      /* 아래에서 부분 로드 여부로 판정 — 버튼이 다시 활성화되므로 이어받기 가능 */
+    }
+    if (total > 0 && loaded >= total) {
+      setBundled((b) => ({ ...b, [key]: "done" }));
+    } else if (loaded > 0) {
+      setBundled((b) => ({ ...b, [key]: "partial" }));
+    } else {
+      setOpError("견본을 불러오지 못했어요 — 네트워크를 확인하고 다시 눌러보세요.");
     }
     setLoadingCls(null);
   };
@@ -211,14 +238,31 @@ export default function YoloStationPage() {
   const clearClass = (key: ClassKey) => {
     if (running) return;
     setSamples((s) => ({ ...s, [key]: [] }));
+    setBundled((b) => ({ ...b, [key]: "none" }));
     setPhase("idle");
+    // 지워진 샘플 기준의 옛 시험 문제·성적이 남지 않도록 평가 상태도 초기화
+    setHoldout([]);
+    setEvalResults([]);
+    setEvaluated(false);
+    setFinalAcc(null);
   };
 
   // ━━━ 웹캠 켜기/끄기/캡처 ━━━
+  const stopWebcam = () => {
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+    setWebcam("off");
+    setCamReady(false);
+  };
+
   const startWebcam = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480 },
+      });
+      // USB가 뽑히는 등 트랙이 끊기면(수동 stop()은 ended를 발생시키지 않음) 웹캠을 정리
+      stream.getVideoTracks().forEach((tr) => {
+        tr.onended = () => stopWebcam();
       });
       streamRef.current = stream;
       setWebcam("on");
@@ -227,17 +271,11 @@ export default function YoloStationPage() {
     }
   };
 
-  const stopWebcam = () => {
-    streamRef.current?.getTracks().forEach((tr) => tr.stop());
-    streamRef.current = null;
-    setWebcam("off");
-    setCamReady(false);
-  };
-
   const captureTo = async (key: ClassKey) => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || capturing) return;
     setCapturing(true);
+    setOpError(null);
     try {
       const t = await ensureTrainer();
       const canvas = t.snapshotToCanvas(video); // 중앙 정사각형 224×224
@@ -248,7 +286,7 @@ export default function YoloStationPage() {
         [key]: [...s[key], { id: ++idSeq.current, thumb, emb, source: "웹캠" }],
       }));
     } catch {
-      /* 캡처 실패 시 조용히 무시 — 다시 누르면 됨 */
+      setOpError("웹캠 캡처에 실패했어요 — 다시 눌러보세요.");
     }
     setCapturing(false);
   };
@@ -261,6 +299,7 @@ export default function YoloStationPage() {
     const t = await ensureTrainer();
 
     setPhase("train");
+    setOpError(null);
     setCurve([]);
     setEvalResults([]);
     setEvaluated(false);
@@ -303,7 +342,10 @@ export default function YoloStationPage() {
       setTrainCount(trainEmb.length);
       setPhase("done");
     } catch {
-      if (alive()) setPhase("idle");
+      if (alive()) {
+        setPhase("idle");
+        setOpError("학습이 중단됐어요 — 다시 시도해 보세요.");
+      }
     }
   };
 
@@ -316,39 +358,46 @@ export default function YoloStationPage() {
     const t = await ensureTrainer();
 
     setEvaluating(true);
+    setOpError(null);
     setEvalResults([]);
     clearYoloTests(room);
-    let correct = 0;
-    const results: EvalResult[] = [];
-    for (const { key, sample } of holdout) {
-      const pred = await t.predictEmbedding(head, sample.emb);
-      if (!alive()) return;
-      const truth = key === "healthy" ? ("건강" as const) : ("병" as const);
-      const predLabel = pred.classIdx === 0 ? ("건강" as const) : ("병" as const);
-      addYoloTest(room, { truth, pred: predLabel });
-      if (truth === predLabel) correct++;
-      results.push({ sample, truthKey: key, pred });
-      setEvalResults([...results]);
-      await sleep(180); // 한 장씩 채점되는 게 보이도록
-    }
-    const accuracy = Math.round((correct / holdout.length) * 100);
-    setFinalAcc(accuracy);
-    addYoloRun(room, { epoch: epochs, accuracy }); // 실험 로그 (epoch별 비교)
     try {
-      // 방 번호별 IndexedDB 저장 — STEP 4(웹캠)에서 이 모델을 다시 불러 쓴다
-      await t.saveHead(room, head, {
-        classNames: CLASS_DEFS.map((c) => c.name),
-        accuracy,
-        samples: trainCount,
-        epochs,
-        savedAt: new Date().toISOString(),
-      });
+      let correct = 0;
+      const results: EvalResult[] = [];
+      for (const { key, sample } of holdout) {
+        const pred = await t.predictEmbedding(head, sample.emb);
+        if (!alive()) return;
+        const truth = key === "healthy" ? ("건강" as const) : ("병" as const);
+        const predLabel = pred.classIdx === 0 ? ("건강" as const) : ("병" as const);
+        addYoloTest(room, { truth, pred: predLabel });
+        if (truth === predLabel) correct++;
+        results.push({ sample, truthKey: key, pred });
+        setEvalResults([...results]);
+        await sleep(180); // 한 장씩 채점되는 게 보이도록
+      }
+      const accuracy = Math.round((correct / holdout.length) * 100);
+      setFinalAcc(accuracy);
+      addYoloRun(room, { epoch: epochs, accuracy }); // 실험 로그 (epoch별 비교)
+      try {
+        // 방 번호별 IndexedDB 저장 — STEP 4(웹캠)에서 이 모델을 다시 불러 쓴다
+        // (IndexedDB 가 막힌 PC 도 같은 탭이면 trainer 의 메모리 폴백으로 이어진다)
+        await t.saveHead(room, head, {
+          classNames: CLASS_DEFS.map((c) => c.name),
+          accuracy,
+          samples: trainCount,
+          epochs,
+          savedAt: new Date().toISOString(),
+        });
+      } catch {
+        /* IndexedDB 저장 실패 — STEP 4 는 메모리 폴백/안내 문구로 이어진다 */
+      }
+      activateStation(room, "yolo", { accuracy, images: totalSamples });
+      setEvaluated(true);
     } catch {
-      /* IndexedDB 가 막힌 PC — STEP 4 에서 "먼저 STEP 2" 안내로 이어진다 */
+      if (alive()) setOpError("채점 중 문제가 생겼어요 — 다시 시도해 보세요.");
+    } finally {
+      setEvaluating(false);
     }
-    activateStation(room, "yolo", { accuracy, images: totalSamples });
-    setEvaluating(false);
-    setEvaluated(true);
   };
 
   // ━━━ ④ 진단 체험 — 시험 문제 중 한 장을 무작위로 진단해 DB 에 기록 ━━━
@@ -356,6 +405,7 @@ export default function YoloStationPage() {
     const head = headRef.current;
     if (!head || judging || holdout.length === 0) return;
     setJudging(true);
+    setOpError(null);
     try {
       const t = await ensureTrainer();
       const { sample } = holdout[Math.floor(Math.random() * holdout.length)];
@@ -368,7 +418,7 @@ export default function YoloStationPage() {
       insertDiagnosis(room, { crop: "딸기", label, confidence: pred.confidence });
       setLastDiagThumb(sample.thumb);
     } catch {
-      /* 판정 실패 — 다시 누르면 됨 */
+      setOpError("판정에 실패했어요 — 다시 눌러보세요.");
     }
     setJudging(false);
   };
@@ -435,6 +485,13 @@ export default function YoloStationPage() {
             페이지를 새로고침 해보세요.
           </div>
         )}
+
+        {/* 학습·캡처·판정 실패를 침묵시키지 않는 한 줄 오류 배너 */}
+        {opError && (
+          <div className="rounded-xl border border-[#f7c9c9] bg-[#fef2f2] px-4 py-3 text-sm font-bold text-red flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" /> {opError}
+          </div>
+        )}
       </div>
 
       {/* ━━━ Teachable Machine 풍 3단: 수집 → 학습 → 평가 ━━━ */}
@@ -455,7 +512,7 @@ export default function YoloStationPage() {
             {CLASS_DEFS.map((cls) => {
               const list = samples[cls.key];
               const loading = loadingCls === cls.key;
-              const hasBundled = list.some((s) => s.source === "견본");
+              const bundledState = bundled[cls.key];
               return (
                 <div key={cls.key} className="rounded-xl border-2 p-3" style={{ borderColor: cls.color }}>
                   <div className="flex items-center gap-2 mb-2">
@@ -481,15 +538,17 @@ export default function YoloStationPage() {
 
                   <button
                     onClick={() => loadBundled(cls.key)}
-                    disabled={aiStatus !== "ready" || running || hasBundled}
+                    disabled={aiStatus !== "ready" || running || bundledState === "done"}
                     aria-label={`${cls.name} 견본 불러오기`}
                     className="w-full inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-bold text-xs px-3 py-2 rounded-lg disabled:opacity-50 hover:border-g3 mb-2"
                   >
                     <Camera className="w-3.5 h-3.5 shrink-0" />
                     {loading
                       ? `임베딩 추출 중… ${loadProgress[0]}/${loadProgress[1]}`
-                      : hasBundled
+                      : bundledState === "done"
                       ? "견본 불러오기 완료"
+                      : bundledState === "partial"
+                      ? "일부만 불러왔어요 — 다시 눌러 이어받기"
                       : "견본 불러오기 (딸기 잎 16장)"}
                   </button>
 

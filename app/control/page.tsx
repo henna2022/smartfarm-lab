@@ -52,7 +52,7 @@ const STATIONS: {
     href: "/control/yolo",
     n: 2,
     Icon: Search,
-    title: "AI 비전(YOLO) 학습",
+    title: "AI 비전 학습",
     desc: "작물 사진으로 병해충 찾는 AI를 학습시켜요",
   },
   {

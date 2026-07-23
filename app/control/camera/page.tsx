@@ -98,11 +98,16 @@ export default function CameraStationPage() {
   const trainerRef = useRef<Trainer | null>(null);
   const modelRef = useRef<LoadedModel | null>(null); // 판정용 head (렌더링에는 안 씀)
   const [modelMeta, setModelMeta] = useState<LoadedModel["meta"] | null>(null);
-  const [modelStatus, setModelStatus] = useState<"loading" | "ready" | "none">("loading");
+  // "blocked": 학습 메타는 있는데 모델을 못 불러옴 — 브라우저 저장(IndexedDB)이 제한된 PC.
+  //            (같은 탭에서 STEP 2를 마치고 오면 trainer의 메모리 폴백으로 "ready"가 된다)
+  const [modelStatus, setModelStatus] = useState<
+    "loading" | "ready" | "none" | "blocked"
+  >("loading");
 
   // ── 촬영·판정 ──
   const [lastShot, setLastShot] = useState<Shot | null>(null);
   const [judging, setJudging] = useState(false);
+  const [shotError, setShotError] = useState<string | null>(null);
 
   // ── 가상 폴백 (기존 시뮬레이션) ──
   const [fbPhase, setFbPhase] = useState<FbPhase>(active && mode === "fallback" ? "ready" : "idle");
@@ -134,7 +139,8 @@ export default function CameraStationPage() {
           // 첫 촬영이 빠르도록 특징 추출기 미리 로드 (셀프호스팅 /models/)
           t.loadExtractor().catch(() => undefined);
         } else {
-          setModelStatus("none");
+          // 메타는 있는데 모델 로드 실패 → IndexedDB가 제한된 PC (새 탭/새로고침 상태)
+          setModelStatus(t.getMeta(room) ? "blocked" : "none");
         }
       } catch {
         if (aliveFlag) setModelStatus("none");
@@ -165,6 +171,22 @@ export default function CameraStationPage() {
   const currentLabel =
     devices.find((d) => d.deviceId === deviceId)?.label || "USB 웹캠";
 
+  const disconnect = () => {
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+    setCamPhase("idle");
+    setVideoReady(false);
+    deactivateStation(room, "camera");
+  };
+
+  // USB가 뽑히는 등 트랙이 끊기면 "연결된 척"으로 남지 않게 정리
+  // (수동 stop()은 ended 이벤트를 발생시키지 않으므로 disconnect와 충돌하지 않는다)
+  const watchTrackEnd = (stream: MediaStream) => {
+    stream.getVideoTracks().forEach((tr) => {
+      tr.onended = () => disconnect();
+    });
+  };
+
   // ━━━ ① 웹캠 연결 (실패 시 가상 폴백으로 전환) ━━━
   const connect = async () => {
     setCamPhase("connecting");
@@ -172,6 +194,7 @@ export default function CameraStationPage() {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 1280, height: 720 },
       });
+      watchTrackEnd(stream);
       streamRef.current = stream;
       const devs = (await navigator.mediaDevices.enumerateDevices()).filter(
         (d) => d.kind === "videoinput"
@@ -198,6 +221,7 @@ export default function CameraStationPage() {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { deviceId: { exact: id }, width: 1280, height: 720 },
       });
+      watchTrackEnd(stream);
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = stream;
       setDeviceId(id);
@@ -211,19 +235,12 @@ export default function CameraStationPage() {
     }
   };
 
-  const disconnect = () => {
-    streamRef.current?.getTracks().forEach((tr) => tr.stop());
-    streamRef.current = null;
-    setCamPhase("idle");
-    setVideoReady(false);
-    deactivateStation(room, "camera");
-  };
-
   // ━━━ ③ 촬영 → 내 모델로 판정 → 가상 DB 저장 ━━━
   const capture = async () => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || judging) return;
     setJudging(true);
+    setShotError(null);
     try {
       const t = await ensureTrainer();
       const canvas = t.snapshotToCanvas(video, 320); // 중앙 정사각형 스냅샷
@@ -243,7 +260,7 @@ export default function CameraStationPage() {
       });
       setLastShot({ thumb, pred });
     } catch {
-      /* 촬영 실패 — 다시 누르면 됨 */
+      setShotError("촬영·판정에 실패했어요 — 다시 눌러보세요.");
     }
     setJudging(false);
   };
@@ -449,6 +466,25 @@ export default function CameraStationPage() {
                   </div>
                 </div>
               )}
+              {modelStatus === "blocked" && (
+                <div className="bg-[#fffbeb] border border-[#fde68a] rounded-xl p-3.5">
+                  <p className="text-sm font-bold text-[#B45309] flex items-center gap-1.5 mb-1.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0" /> 이 PC는 브라우저
+                    저장(IndexedDB)이 제한돼 있어요 — 같은 탭에서 STEP 2를 마치고 오면
+                    돼요.
+                  </p>
+                  <p className="text-xs text-txt2 mb-2.5">
+                    STEP 2 학습 기록은 있지만 모델을 다시 불러올 수 없었어요. 이 탭 그대로
+                    STEP 2에서 학습·평가를 마친 뒤 돌아오면 AI 판정을 쓸 수 있어요.
+                  </p>
+                  <Link
+                    href="/control/yolo"
+                    className="inline-block bg-g1 text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition"
+                  >
+                    STEP 2로 가서 학습하기
+                  </Link>
+                </div>
+              )}
               {modelStatus === "none" && (
                 <div className="bg-[#fffbeb] border border-[#fde68a] rounded-xl p-3.5">
                   <p className="text-sm font-bold text-[#B45309] flex items-center gap-1.5 mb-1.5">
@@ -499,6 +535,11 @@ export default function CameraStationPage() {
                     ? "촬영 · AI 판정"
                     : "촬영 (스냅샷 저장)"}
                 </button>
+                {shotError && (
+                  <p className="mt-2 text-xs font-bold text-red flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {shotError}
+                  </p>
+                )}
 
                 {lastShot && (
                   <div

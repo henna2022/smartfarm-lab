@@ -57,6 +57,16 @@ export function pumpColumnAvailable(): boolean {
   return !pumpColumnMissing;
 }
 
+// ━━━ 서버 시계 오프셋 (PC 시계 스큐 보정) ━━━
+// 학생 PC 시계가 빠르거나 느리면 created_at 기반 신선도 판정이 항상 실패/성공할 수 있다.
+// 매 REST 응답의 Date 헤더(서버 현재 시각, 초 단위 정밀도)로 오프셋을 갱신해 둔다.
+let serverClockOffsetMs = 0; // (서버 시각 − 로컬 시각)
+
+/** 서버 시계 기준의 "지금" — Date 헤더 오프셋으로 보정된 epoch ms (보정 전엔 로컬 시각) */
+export function serverNow(): number {
+  return Date.now() + serverClockOffsetMs;
+}
+
 // ━━━ 공통 REST 호출 (타임아웃 5초, 실패 시 throw) ━━━
 async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!EDU_URL || !EDU_KEY) {
@@ -75,6 +85,12 @@ async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
         ...(init.headers ?? {}),
       },
     });
+    // 응답 Date 헤더로 서버 시계 오프셋 갱신 (신선도 판정의 시계 스큐 보정용)
+    const dateHeader = res.headers.get("date");
+    if (dateHeader) {
+      const serverMs = new Date(dateHeader).getTime();
+      if (!isNaN(serverMs)) serverClockOffsetMs = serverMs - Date.now();
+    }
     if (!res.ok) {
       throw new Error(`교육용 Supabase 응답 오류: HTTP ${res.status}`);
     }
@@ -170,8 +186,12 @@ export function secondsSince(createdAt: string, now: number = Date.now()): numbe
   return Math.max(0, Math.round((now - t) / 1000));
 }
 
-/** 최근 60초 안에 들어온 측정값이 있는가 — 실물 모드 진입(프로브) 판정 */
+/**
+ * 최근 60초 안에 들어온 측정값이 있는가 — 실물 모드 진입(프로브) 판정.
+ * PC 시계가 빠른 경우에도 오판하지 않도록, 로컬 시각 대신
+ * 직전 응답의 Date 헤더로 보정한 서버 시각(serverNow) 기준으로 판정한다.
+ */
 export function hasFreshReading(rows: EduReading[], windowSec = 60): boolean {
   const last = rows[rows.length - 1];
-  return last != null && secondsSince(last.created_at) <= windowSec;
+  return last != null && secondsSince(last.created_at, serverNow()) <= windowSec;
 }

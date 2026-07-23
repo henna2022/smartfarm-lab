@@ -69,7 +69,7 @@ const LABEL_COLOR: Record<string, string> = {
 
 const STEP_LINKS: { key: Station; href: string; label: string }[] = [
   { key: "weather", href: "/control/weather", label: "STEP 1 · 공공데이터 날씨" },
-  { key: "yolo", href: "/control/yolo", label: "STEP 2 · AI 비전(YOLO)" },
+  { key: "yolo", href: "/control/yolo", label: "STEP 2 · AI 비전 학습" },
   { key: "sensor", href: "/control/sensor", label: "STEP 3 · IoT 센서" },
   { key: "camera", href: "/control/camera", label: "STEP 4 · 카메라(영상)" },
 ];
@@ -634,6 +634,13 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
   }, [state]);
   const busyRef = useRef(false); // 평가 중복 실행 방지
   const pumpLastAtRef = useRef(0); // 마지막 "실물 급수 성공" 시각 (0 = 아직 없음)
+  // 직전에 "전송 성공한" LED·팬 값 — 변화가 있을 때만 PATCH 한다.
+  // (10초마다 무조건 전송하면, 발동 규칙이 없을 때 STEP 3에서 수동으로 켠 LED를
+  //  강제로 꺼버리는 문제가 있었다. null = 아직 전송한 적 없음)
+  const lastSentRef = useRef<{ led: boolean | null; fan: boolean | null }>({
+    led: null,
+    fan: null,
+  });
 
   // 규칙 조건을 실제 최신 센서값으로 평가 → 발동 여부를 실물 액추에이터에 반영
   const evaluate = useCallback(async () => {
@@ -659,17 +666,32 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
       const hasKind = (kind: ActuatorKind) =>
         rules.some((r) => actuatorKind(r.action) === kind);
 
-      // LED·팬: 해당 규칙이 있을 때만 토글 (없는 액추에이터는 건드리지 않는다)
+      // LED·팬: 해당 규칙이 있을 때만, 그리고 "직전 전송값에서 바뀌었을 때만" PATCH
+      // (변화 없는데 매번 전송하면 STEP 3 수동 조작을 강제로 되돌려 버린다)
       const ops: Promise<unknown>[] = [];
       let ledOn: boolean | null = null;
       if (hasKind("led")) {
         ledOn = firedOf("led").length > 0;
-        ops.push(setDeviceLed(deviceId, ledOn));
+        const want = ledOn;
+        if (lastSentRef.current.led !== want) {
+          ops.push(
+            setDeviceLed(deviceId, want).then(() => {
+              lastSentRef.current.led = want; // 전송 성공 시에만 기억 (실패 시 다음 평가에서 재시도)
+            })
+          );
+        }
       }
       let fanOn: boolean | null = null;
       if (hasKind("fan")) {
         fanOn = firedOf("fan").length > 0;
-        ops.push(setDeviceFan(deviceId, fanOn));
+        const want = fanOn;
+        if (lastSentRef.current.fan !== want) {
+          ops.push(
+            setDeviceFan(deviceId, want).then(() => {
+              lastSentRef.current.fan = want;
+            })
+          );
+        }
       }
       await Promise.all(ops);
 
@@ -712,6 +734,8 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
   // 연동 ON이면 즉시 1회 + 10초마다 자동 평가
   useEffect(() => {
     if (!linked) return;
+    // 연동을 새로 켰을 때는 규칙 상태를 한 번 재확립한다 (그 사이 수동 조작이 있었을 수 있음)
+    lastSentRef.current = { led: null, fan: null };
     const first = setTimeout(evaluate, 0); // 즉시 1회 (effect 본문 밖에서 setState)
     const t = setInterval(evaluate, 10_000);
     return () => {
@@ -854,6 +878,8 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
       {error && <p className="text-xs font-bold text-red mt-3">{error}</p>}
 
       <p className="text-xs text-txt3 leading-relaxed mt-4">
+        연동 중에는 STEP 3 수동 스위치보다 <b>규칙이 우선</b>해요 — 규칙의 발동 상태가
+        바뀌면 그 상태로 LED·팬을 맞춰요.{" "}
         보드는 약 2초마다 값을 확인하니, 발동 후 잠깐 기다리면 실물이 반응해요. <b>물 주기</b>는
         물넘침 방지를 위해 <b>한 번에 4초씩, 최소 60초 간격</b>으로만 실물 급수를 해요.
         (&lsquo;물 주기를 줄인다&rsquo;는 급수를 줄이는 행동이라 실물 연동 대상이 아니에요.)
