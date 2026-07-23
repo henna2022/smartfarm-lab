@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { openVirtualSensorLab } from "./helpers";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -131,7 +132,8 @@ test.describe("axe-core 접근성 감사", () => {
   });
 
   test("STEP 3 /control/sensor — 전원 켠 후", async ({ page }) => {
-    await page.goto("/control/sensor");
+    // 실물 보드가 live인 환경이면 실물 모드로 진입하므로 가상 모드로 맞춘 뒤 진행
+    await openVirtualSensorLab(page);
     await page.getByRole("button", { name: "전원 켜기" }).click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
     await expect(page.getByText("센서✓")).toBeVisible();

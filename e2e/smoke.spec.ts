@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openVirtualSensorLab } from "./helpers";
 
 // ━━━ 수업 전 배포 회귀 스모크 테스트 ━━━
 //   ▸ 전 STEP(허브·1~4·캡스톤·퀴즈·초기화)의 핵심 흐름을 UI + localStorage 양쪽으로 검증.
@@ -181,7 +182,12 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
   test("4. STEP 3 — 전원·측정값 전송·센서 완료 배지·물 주기 시 토양수분 +20 이상", async ({
     page,
   }) => {
-    await page.goto("/control/sensor");
+    // 실물 보드가 live인 환경(프로덕션)이면 실물 모드로 진입하므로,
+    // 가상 모드 · 전원 꺼짐 상태로 맞춘 뒤 기존 시나리오를 진행한다.
+    await openVirtualSensorLab(page);
+
+    // 실물 모드가 실측값을 가상 스토어에 미러링해 뒀을 수 있음 → 개수는 기준점 대비 검증
+    const base = ((await readState(page))?.sensor_readings ?? []).length;
 
     await page.getByRole("button", { name: "전원 켜기" }).click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
@@ -191,17 +197,17 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
 
     let state = await readState(page);
     expect(state.stations.sensor.active).toBe(true);
-    expect(state.sensor_readings).toHaveLength(1);
-    const firstSoil = state.sensor_readings[0].soil;
+    expect(state.sensor_readings).toHaveLength(base + 1);
+    const firstSoil = state.sensor_readings[base].soil;
     expect(typeof firstSoil).toBe("number");
 
     // 물 주기 → 마지막 행 soil이 직전보다 20 이상 증가
     await page.getByRole("button", { name: "물 주기 (토양수분 ↑)" }).click();
     await expect
       .poll(async () => ((await readState(page))?.sensor_readings ?? []).length)
-      .toBe(2);
+      .toBe(base + 2);
     state = await readState(page);
-    const lastSoil = state.sensor_readings[1].soil;
+    const lastSoil = state.sensor_readings[base + 1].soil;
     expect(lastSoil - firstSoil).toBeGreaterThanOrEqual(20);
   });
 
