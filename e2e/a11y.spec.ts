@@ -25,7 +25,7 @@ function seededState() {
       weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
       yolo: { active: true, payload: { accuracy: 92, images: 100 } },
       sensor: { active: true, payload: { device_id: "esp32-01" } },
-      camera: { active: true, payload: { url: "https://cam.doctorgreen.app/live" } },
+      camera: { active: true, payload: { url: "https://cam.smartfarm.app/live" } },
     },
     weather_cache: [{ id: 1, created_at: now, region: "서울", temp: 25, sky: "맑음" }],
     diagnoses: [{ id: 2, created_at: now, crop: "딸기", label: "건강한 잎", confidence: 88 }],
@@ -142,7 +142,7 @@ test.describe("axe-core 접근성 감사", () => {
   });
 
   test("STEP 3 /control/sensor — 전원 켠 후", async ({ page }) => {
-    // 실물 보드가 live인 환경이면 실물 모드로 진입하므로 가상 모드로 맞춘 뒤 진행
+    // 실물 보드가 live인 환경이면 실물 모드로 진입하므로 체험 모드로 맞춘 뒤 진행
     await openVirtualSensorLab(page);
     await page.getByRole("button", { name: "전원 켜기" }).click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();

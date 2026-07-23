@@ -6,7 +6,7 @@
 //     USB 웹캠을 열어 라이브 프리뷰 + 스냅샷 촬영.
 //   ▸ 촬영한 스냅샷은 STEP 2에서 학습해 IndexedDB 에 저장한 "내 모델"로
 //     즉시 판정 (건강한 잎 / 병해 잎 / 신뢰도 75% 미만은 판단보류).
-//   ▸ 웹캠 권한 거부·카메라 없음 → 기존 가상 시뮬레이션으로 자동 폴백
+//   ▸ 웹캠 권한 거부·카메라 없음 → 기존 시뮬레이션(체험 모드)으로 자동 폴백
 //     (수업 안전망 — 폴백 중임을 배너로 명시).
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -59,10 +59,10 @@ type Prediction = import("@/lib/trainer").Prediction;
 const HOLD_THRESHOLD = 75;
 const HOLD_LABEL = "판단보류";
 
-// 가상 폴백 모드에서 쓰는 장면 목록 (기존 시뮬레이션과 동일)
+// 체험 모드 폴백에서 쓰는 장면 목록 (기존 시뮬레이션과 동일)
 const SCENES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
 
-// note 종류별 아이콘/색 — 타임라인 배지 구분용 (AI 판정 결과 + 가상 장면 모두 지원)
+// note 종류별 아이콘/색 — 타임라인 배지 구분용 (AI 판정 결과 + 체험 모드 장면 모두 지원)
 type NoteMeta = { Icon: LucideIcon; badge: string };
 function noteMeta(note: string): NoteMeta {
   if (note.includes("건강")) return { Icon: Leaf, badge: "bg-g5 border-g4 text-g1" };
@@ -111,7 +111,7 @@ export default function CameraStationPage() {
   const [judging, setJudging] = useState(false);
   const [shotError, setShotError] = useState<string | null>(null);
 
-  // ── 가상 폴백 (기존 시뮬레이션) ──
+  // ── 체험 모드 폴백 (기존 시뮬레이션) ──
   const [fbPhase, setFbPhase] = useState<FbPhase>(active && mode === "fallback" ? "ready" : "idle");
   const [camUrl, setCamUrl] = useState<string | null>(null);
 
@@ -189,7 +189,7 @@ export default function CameraStationPage() {
     });
   };
 
-  // ━━━ ① 웹캠 연결 (실패 시 가상 폴백으로 전환) ━━━
+  // ━━━ ① 웹캠 연결 (실패 시 체험 모드로 전환) ━━━
   const connect = async () => {
     setCamPhase("connecting");
     try {
@@ -209,7 +209,7 @@ export default function CameraStationPage() {
         devs.find((d) => d.deviceId === settings?.deviceId)?.label || "USB 웹캠";
       activateStation(room, "camera", { url: `usb://${label}` });
     } catch {
-      // 권한 거부·카메라 없음 → 수업이 멈추지 않게 가상 시뮬레이션으로
+      // 권한 거부·카메라 없음 → 수업이 멈추지 않게 체험 모드 시뮬레이션으로
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
       setCamPhase("idle");
@@ -237,7 +237,7 @@ export default function CameraStationPage() {
     }
   };
 
-  // ━━━ ③ 촬영 → 내 모델로 판정 → 가상 DB 저장 ━━━
+  // ━━━ ③ 촬영 → 내 모델로 판정 → 실습용 DB 저장 ━━━
   const capture = async () => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || judging) return;
@@ -267,11 +267,11 @@ export default function CameraStationPage() {
     setJudging(false);
   };
 
-  // ━━━ 가상 폴백 (기존 시뮬레이션 흐름 유지) ━━━
+  // ━━━ 체험 모드 폴백 (기존 시뮬레이션 흐름 유지) ━━━
   const fbConnect = () => {
     setFbPhase("connecting");
     setTimeout(() => {
-      setCamUrl("https://cam.doctorgreen.app/live");
+      setCamUrl("https://cam.smartfarm.app/live");
       setFbPhase("ready");
     }, 1000);
   };
@@ -340,12 +340,12 @@ export default function CameraStationPage() {
               <b>AI의 눈</b>이 돼요.
             </ConceptCard>
 
-            {/* 폴백 배너 — 가상 시뮬레이션으로 진행 중임을 명시 */}
+            {/* 폴백 배너 — 체험 모드로 진행 중임을 명시 */}
             {mode === "fallback" && (
-              <div className="rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="rounded-xl bg-[#fffbeb] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p className="text-sm font-bold text-[#B45309] flex items-center gap-2 flex-1 min-w-[220px]">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
-                  웹캠을 사용할 수 없어 <b>가상 시뮬레이션</b>으로 진행 중이에요.
+                  웹캠을 사용할 수 없어 <b>체험 모드</b>로 진행 중이에요.
                 </p>
                 <button
                   onClick={retryReal}
@@ -358,7 +358,7 @@ export default function CameraStationPage() {
 
             {/* ① 카메라 연결 */}
             {mode === "real" ? (
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                 <StepTitle n={1}>웹캠 연결하기</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
                   책상 위 <b>NC-150 USB 웹캠</b>을 연결해요. 브라우저가 카메라 사용 허락을
@@ -378,7 +378,7 @@ export default function CameraStationPage() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="bg-g5 border border-g4 rounded-xl p-3.5 flex items-center gap-2.5">
+                    <div className="bg-g5 rounded-xl p-3.5 flex items-center gap-2.5">
                       <CheckCircle2 className="w-5 h-5 text-g1 shrink-0" />
                       <div className="min-w-0">
                         <p className="text-[11px] text-txt3">연결된 카메라</p>
@@ -413,11 +413,11 @@ export default function CameraStationPage() {
                 )}
               </div>
             ) : (
-              /* 폴백: 기존 가상 연결 흐름 */
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
-                <StepTitle n={1}>카메라 연결하기 (가상)</StepTitle>
+              /* 폴백: 기존 체험 모드 연결 흐름 */
+              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+                <StepTitle n={1}>카메라 연결하기 (체험 모드)</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
-                  실제 웹캠 대신, 버튼 한 번으로 연결되는 가상 카메라로 흐름을 체험해요.
+                  실제 웹캠 대신, 버튼 한 번으로 연결되는 체험용 카메라로 같은 흐름을 익혀요.
                 </p>
                 {fbPhase === "idle" ? (
                   <button
@@ -432,7 +432,7 @@ export default function CameraStationPage() {
                     카메라 찾는 중…
                   </div>
                 ) : (
-                  <div className="bg-g5 border border-g4 rounded-xl p-3.5 flex items-center gap-2.5">
+                  <div className="bg-g5 rounded-xl p-3.5 flex items-center gap-2.5">
                     <CheckCircle2 className="w-5 h-5 text-g1 shrink-0" />
                     <div className="min-w-0">
                       <p className="text-[11px] text-txt3">연결된 카메라 주소</p>
@@ -446,7 +446,7 @@ export default function CameraStationPage() {
             )}
 
             {/* ② 내 AI 모델 (STEP 2 에서 저장한 것) */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <StepTitle n={2}>내 AI 모델 불러오기</StepTitle>
               {modelStatus === "loading" && (
                 <p className="text-sm font-bold text-txt3">
@@ -454,7 +454,7 @@ export default function CameraStationPage() {
                 </p>
               )}
               {modelStatus === "ready" && modelMeta && (
-                <div className="bg-g5 border border-g4 rounded-xl p-3.5 flex items-start gap-2.5">
+                <div className="bg-g5 rounded-xl p-3.5 flex items-start gap-2.5">
                   <Brain className="w-5 h-5 text-g1 shrink-0 mt-0.5" />
                   <div className="min-w-0 text-sm">
                     <p className="font-extrabold text-g1">
@@ -469,7 +469,7 @@ export default function CameraStationPage() {
                 </div>
               )}
               {modelStatus === "blocked" && (
-                <div className="bg-[#fffbeb] border border-[#fde68a] rounded-xl p-3.5">
+                <div className="bg-[#fffbeb] rounded-xl p-3.5">
                   <p className="text-sm font-bold text-[#B45309] flex items-center gap-1.5 mb-1.5">
                     <AlertTriangle className="w-4 h-4 shrink-0" /> 이 PC는 브라우저
                     저장(IndexedDB)이 제한돼 있어요 — 같은 탭에서 STEP 2를 마치고 오면
@@ -488,7 +488,7 @@ export default function CameraStationPage() {
                 </div>
               )}
               {modelStatus === "none" && (
-                <div className="bg-[#fffbeb] border border-[#fde68a] rounded-xl p-3.5">
+                <div className="bg-[#fffbeb] rounded-xl p-3.5">
                   <p className="text-sm font-bold text-[#B45309] flex items-center gap-1.5 mb-1.5">
                     <AlertTriangle className="w-4 h-4 shrink-0" /> 저장된 모델이 없어요 —
                     먼저 STEP 2에서 학습하세요.
@@ -508,7 +508,7 @@ export default function CameraStationPage() {
 
             {/* ③ 촬영 → 판정 */}
             {mode === "real" ? (
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                 <StepTitle n={3}>촬영하고 AI 판정 받기</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
                   잎(또는 견본 사진)을 웹캠 앞에 대고 촬영해요. 스냅샷이{" "}
@@ -519,7 +519,7 @@ export default function CameraStationPage() {
                   ) : (
                     <>저장되고,</>
                   )}{" "}
-                  결과는 가상 DB에 쌓여요.
+                  결과는 실습용 DB에 쌓여요.
                 </p>
                 <button
                   onClick={capture}
@@ -545,7 +545,7 @@ export default function CameraStationPage() {
 
                 {lastShot && (
                   <div
-                    className="mt-4 rounded-xl border border-brd bg-bg-main p-4 flex items-center gap-4"
+                    className="mt-4 rounded-xl bg-bg-main p-4 flex items-center gap-4"
                     style={{ animation: "fadeIn 0.3s ease-out" }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- 웹캠 스냅샷 dataURL */}
@@ -595,10 +595,10 @@ export default function CameraStationPage() {
               </div>
             ) : (
               /* 폴백: 기존 라이브/스냅샷 흐름 */
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
-                <StepTitle n={3}>라이브 켜기 · 스냅샷 찍기 (가상)</StepTitle>
+              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+                <StepTitle n={3}>라이브 켜기 · 스냅샷 찍기 (체험 모드)</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
-                  라이브를 켜면 가상 카메라가 스냅샷(프레임)을 보내요. 보낼 때마다 가상
+                  라이브를 켜면 체험용 카메라가 스냅샷(프레임)을 보내요. 보낼 때마다 실습용
                   DB에 쌓여요.
                 </p>
                 {!active ? (
@@ -629,7 +629,7 @@ export default function CameraStationPage() {
             )}
 
             {/* 실제 코드 연결 — 촬영 → 판정이 코드로는 이렇게 */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <StepTitle n={4}>이게 실제 코드예요</StepTitle>
               <p className="text-sm text-txt2 mb-3">
                 방금 누른 버튼이 실행한 코드예요. <b>결과 자리</b>는 판정할 때마다 자동으로
@@ -649,9 +649,9 @@ export default function CameraStationPage() {
         }
         right={
           <>
-            {/* 라이브 프리뷰 — 실물 웹캠 or 가상 */}
+            {/* 라이브 프리뷰 — 실물 웹캠 or 체험 모드 */}
             {mode === "real" ? (
-              <div className="rounded-2xl overflow-hidden border border-brd bg-[#10241c] aspect-video relative">
+              <div className="rounded-2xl overflow-hidden bg-[#10241c] aspect-video relative">
                 <video
                   ref={videoRef}
                   autoPlay
@@ -681,7 +681,7 @@ export default function CameraStationPage() {
                 )}
               </div>
             ) : (
-              <div className="rounded-2xl overflow-hidden border border-brd bg-[#10241c] aspect-video relative flex items-center justify-center">
+              <div className="rounded-2xl overflow-hidden bg-[#10241c] aspect-video relative flex items-center justify-center">
                 {fbLive ? (
                   <>
                     <Sprout className="w-12 h-12 text-g3" style={{ animation: "simPulse 2s infinite" }} />
@@ -690,7 +690,7 @@ export default function CameraStationPage() {
                       LIVE
                     </div>
                     <div className="absolute top-2 right-2 bg-[#B45309]/85 text-white text-[10px] font-bold px-2 py-1 rounded-md">
-                      가상 시뮬레이션
+                      체험 모드
                     </div>
                     <div className="absolute bottom-2 right-2 text-white/70 text-[10px] font-mono">
                       {state.camera_frames.length} frames
@@ -720,7 +720,7 @@ export default function CameraStationPage() {
 
             {/* 🗓 판정 로그 타임라인 (라이브 active일 때) */}
             {active && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                 <div className="flex items-center gap-2 mb-1">
                   <Calendar className="w-5 h-5 shrink-0" />
                   <h3 className="text-sm font-extrabold">판정 로그 타임라인</h3>
@@ -778,7 +778,7 @@ export default function CameraStationPage() {
 
             {/* ✍️ 오늘 농장 요약 (전원 심화) */}
             {active && (
-              <div className="bg-g5 border border-g4 rounded-2xl p-5">
+              <div className="bg-g5 rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-1.5">
                   <MessageSquareText className="w-5 h-5 text-g1 shrink-0" />
                   <h3 className="text-sm font-extrabold text-g1">오늘 농장 요약</h3>

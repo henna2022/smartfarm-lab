@@ -16,8 +16,8 @@ const paperlogy = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "닥터 그린 · 가상 실습실",
-  description: "AI 비전·IoT 센서·공공데이터를 직접 연결해 스마트팜 앱을 완성하는 가상 실습 (교육용)",
+  title: "스마트팜 실습실",
+  description: "AI 비전·IoT 센서·공공데이터를 직접 연결해 스마트팜 앱을 완성하는 교육용 실습실",
 };
 
 export const viewport: Viewport = {

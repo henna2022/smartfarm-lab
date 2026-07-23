@@ -15,7 +15,7 @@ export default function Error({
 }) {
   useEffect(() => {
     // 교사가 개발자도구(F12) 콘솔에서 원인을 확인할 수 있게 남김
-    console.error("[닥터 그린] 화면 오류:", error);
+    console.error("[스마트팜 실습실] 화면 오류:", error);
   }, [error]);
 
   const retry = unstable_retry ?? reset;

@@ -84,7 +84,7 @@ const CONDITIONS: { source: Station; label: string }[] = [
   { source: "sensor", label: "습도가 40% 아래로 내려가면(건조)" },
   { source: "sensor", label: "습도가 80%를 넘으면(과습)" },
   { source: "sensor", label: "온도가 30°C를 넘으면" },
-  // 40%는 실제 닥터그린 앱 결합 진단의 딸기 '마름' 경계(적정범위 하한)와 같은 값
+  // 40%는 실제 스마트팜 서비스 결합 진단의 딸기 마름 경계(적정범위 하한)와 같은 값
   { source: "sensor", label: "토양수분이 40% 아래로 내려가면(마름)" },
   { source: "camera", label: "열매가 감지되면" },
   { source: "camera", label: "잎이 시들어 보이면" },
@@ -105,7 +105,7 @@ const ACTIONS: string[] = [
 //   ▸ 환기팬 계열 "환기팬을 켠다"    → devices.fan_on  (켜기/끄기 토글)
 //   ▸ 물 주기 계열 "물을 준다"       → devices.pump_on (1회 급수 — 보드가 4초 후 스스로 끔)
 //     ※ "물 주기를 줄인다"는 급수를 '줄이는' 행동이므로 실물 급수 대상이 아니다.
-//   그 외(알림·차광 커튼·기록)는 가상으로만 동작한다.
+//   그 외(알림·차광 커튼·기록)는 화면 안에서만 동작한다.
 type ActuatorKind = "led" | "fan" | "pump";
 const isLedAction = (action: string) => /LED|조명/i.test(action);
 const isFanAction = (action: string) => /환기|팬/.test(action);
@@ -117,7 +117,7 @@ function actuatorKind(action: string): ActuatorKind | null {
   return null;
 }
 
-// ━━━ 규칙 시뮬레이터: 가상 상황(situation) 타입 ━━━
+// ━━━ 규칙 시뮬레이터: 시뮬레이션 상황(situation) 타입 ━━━
 //   학생이 만든 규칙이 "실제로 반응하는지" 확인하기 위한 가짜 현재 상태.
 type Sit = {
   sky: "맑음" | "구름" | "비";
@@ -198,7 +198,7 @@ function Locked({ step, href, label }: { step: string; href: string; label: stri
       className="flex items-center gap-2 bg-[#F4F4F1] border border-dashed border-brd rounded-2xl p-4 text-txt3"
     >
       <Lock className="w-5 h-5 shrink-0" />
-      <p className="text-[12px] leading-snug">
+      <p className="text-[12px] leading-normal">
         <b className="text-txt2">{step}</b>을 먼저 연결하면 {label}이 켜져요 ›
       </p>
     </Link>
@@ -227,7 +227,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
   };
 
   return (
-    <section className="mt-10 rounded-3xl bg-bg-card border border-brd p-6 sm:p-8">
+    <section className="mt-10 rounded-3xl bg-bg-card p-6 sm:p-8 shadow-sm">
       <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
         <Settings className="w-5 h-5 text-g1" /> 스마트팜 자동화 규칙 만들기
       </h2>
@@ -238,7 +238,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
       </p>
 
       {/* 규칙 입력 (조건 + 행동 → 추가) */}
-      <div className="rounded-2xl bg-g5 border border-g4 p-4 sm:p-5 mb-6">
+      <div className="rounded-2xl bg-g5 p-4 sm:p-5 mb-6">
         <div className="grid sm:grid-cols-[1fr_auto_1fr_auto] gap-3 items-end">
           <label className="block">
             <span className="text-xs font-bold text-g1 mb-1.5 block">만약 (조건)</span>
@@ -307,7 +307,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
               style={{ animation: "fadeIn 0.3s" }}
             >
               <SourceBadge source={r.source} />
-              <p className="text-sm text-txt2 flex-1 min-w-0 leading-snug">
+              <p className="text-sm text-txt2 flex-1 min-w-0 leading-normal">
                 만약 <b className="text-txt">{r.condition}</b> →{" "}
                 <b className="text-g1">{r.action}</b>
               </p>
@@ -324,7 +324,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
       </div>
 
       {/* 데이터 조합 유도: 4개 데이터 사용 현황 + 목표 안내 */}
-      <div className="rounded-2xl bg-[#FAFAF7] border border-brd p-4 sm:p-5">
+      <div className="rounded-2xl bg-[#FAFAF7] p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3">
           <span className="text-sm font-extrabold text-g1">데이터 조합 현황</span>
           <span className="text-xs font-bold text-txt2">
@@ -380,7 +380,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
   );
 }
 
-// ━━━ 규칙 시뮬레이터: 만든 규칙이 가상 상황에 반응하는지 검증 ━━━
+// ━━━ 규칙 시뮬레이터: 만든 규칙이 시뮬레이션 상황에 반응하는지 검증 ━━━
 //   설계(RuleBuilder) → 검증(여기) → 수정 의 학습 루프를 완성한다.
 function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   const [sit, setSit] = useState<Sit>(() => initSit(state));
@@ -402,7 +402,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   };
 
   return (
-    <section className="mt-8 rounded-3xl bg-bg-card border border-brd p-6 sm:p-8">
+    <section className="mt-8 rounded-3xl bg-bg-card p-6 sm:p-8 shadow-sm">
       <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
         <Settings className="w-5 h-5 text-g1" /> 규칙 시뮬레이터
       </h2>
@@ -412,7 +412,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
       </p>
 
       {/* 상황 조절 */}
-      <div className="rounded-2xl bg-[#FAFAF7] border border-brd p-4 sm:p-5 mb-6">
+      <div className="rounded-2xl bg-[#FAFAF7] p-4 sm:p-5 mb-6">
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <span className="text-xs font-extrabold text-txt2">빠른 상황 프리셋</span>
           <button
@@ -568,7 +568,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
                   >
                     {fired ? (<><span className="inline-block w-2 h-2 rounded-full bg-red mr-1 align-middle" />작동!</>) : (<><span className="inline-block w-2 h-2 rounded-full border border-txt3 mr-1 align-middle" />대기</>)}
                   </span>
-                  <p className="text-sm text-txt2 flex-1 min-w-0 leading-snug">
+                  <p className="text-sm text-txt2 flex-1 min-w-0 leading-normal">
                     만약 <b className={fired ? "text-g1" : "text-txt"}>{r.condition}</b> →{" "}
                     <b className={fired ? "text-g1" : "text-txt2"}>{r.action}</b>
                   </p>
@@ -580,7 +580,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
       )}
 
       {/* 심화 콜아웃: 사진+센서 결합으로 "원인"까지 (과습/물부족) */}
-      <div className="mt-6 rounded-2xl bg-g5 border border-g4 p-4 sm:p-5">
+      <div className="mt-6 rounded-2xl bg-g5 p-4 sm:p-5">
         <p className="text-sm text-txt2 leading-relaxed mb-3">
           <Lightbulb className="inline w-4 h-4 align-[-0.15em] text-g1" />{" "}
           <b className="text-g1">심화</b> — 사진과 센서를 함께 보면 ‘원인’까지 알 수 있어요.
@@ -602,7 +602,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
 //   교육용 Supabase 환경변수가 있을 때(실물 모드)만 렌더된다.
 //   행동이 조명(LED)·환기팬·물 주기 계열인 규칙을 골라, 조건을 "실제 최신 센서값"으로
 //   평가하고 발동 여부에 따라 devices.led_on/fan_on/pump_on을 진짜로 바꾼다.
-//   가상 모드(시뮬레이터) 동작은 그대로.
+//   체험 모드(시뮬레이터) 동작은 그대로.
 //
 //   ⚠ 펌프 안전장치: 실물 급수는 보드당 최소 60초 간격(쿨다운)으로만 보낸다.
 //     10초 주기 자동 평가에서 조건이 계속 참이어도 연속 급수로 물이 넘치지 않게 하기
@@ -653,7 +653,7 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
       const rules = s.automation_rules.filter((r) => actuatorKind(r.action) !== null);
       const rows = await fetchRecentReadings(deviceId, 1);
       const reading = rows[rows.length - 1] ?? null;
-      // 가상 시뮬레이터와 똑같은 판정 함수를 재사용하되, 센서 항목만 실제 값으로 덮어쓴다
+      // 시뮬레이터와 똑같은 판정 함수를 재사용하되, 센서 항목만 실제 값으로 덮어쓴다
       const sit = initSit(s);
       if (reading) {
         if (reading.temp != null) sit.temp = reading.temp;
@@ -749,7 +749,7 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
     kind === "led" ? "발동! → LED ON" : kind === "fan" ? "발동! → 팬 ON" : "발동! → 급수 1회";
 
   return (
-    <section className="mt-8 rounded-3xl bg-bg-card border border-brd p-6 sm:p-8">
+    <section className="mt-8 rounded-3xl bg-bg-card p-6 sm:p-8 shadow-sm">
       <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
         <Lightbulb className="w-5 h-5 text-g1" /> 실물 연동 — 내 규칙이 진짜 기계를 움직여요
       </h2>
@@ -864,7 +864,7 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
                   >
                     {fired ? firedLabel(actuatorKind(r.action)) : "대기"}
                   </span>
-                  <p className="text-sm text-txt2 flex-1 min-w-0 leading-snug">
+                  <p className="text-sm text-txt2 flex-1 min-w-0 leading-normal">
                     만약 <b className={fired ? "text-g1" : "text-txt"}>{r.condition}</b> →{" "}
                     <b className={fired ? "text-g1" : "text-txt2"}>{r.action}</b>
                   </p>
@@ -883,7 +883,7 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
         보드는 약 2초마다 값을 확인하니, 발동 후 잠깐 기다리면 실물이 반응해요. <b>물 주기</b>는
         물넘침 방지를 위해 <b>한 번에 4초씩, 최소 60초 간격</b>으로만 실물 급수를 해요.
         (&lsquo;물 주기를 줄인다&rsquo;는 급수를 줄이는 행동이라 실물 연동 대상이 아니에요.)
-        알림·차광 커튼·기록 같은 나머지 행동은 가상으로만 움직여요.
+        알림·차광 커튼·기록 같은 나머지 행동은 화면 안에서만 움직여요.
       </p>
     </section>
   );
@@ -892,9 +892,9 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
 // ━━━ 실제 앱 미리보기(다리): 실습 구조가 실제 서비스의 뼈대임을 연결 ━━━
 function RealAppBridge() {
   return (
-    <section className="mt-8 rounded-3xl bg-[#FAFAF7] border border-brd p-6 sm:p-8">
+    <section className="mt-8 rounded-3xl bg-bg-card p-6 sm:p-8 shadow-sm">
       <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
-        <Sprout className="w-5 h-5 text-g1" /> 진짜 닥터그린 앱은?
+        <Sprout className="w-5 h-5 text-g1" /> 실제 스마트팜 서비스는?
       </h2>
       <p className="text-sm text-txt2 leading-relaxed">
         네가 연결한 4가지(<b className="text-txt">날씨·AI·센서·카메라</b>)가 실제 앱에서도 똑같이
@@ -954,7 +954,7 @@ export default function AppPreviewPage() {
               <p className="text-sm text-g4">4개 기능을 모두 직접 연결했어요.</p>
             </div>
           ) : (
-            <div className="rounded-3xl bg-bg-card border border-brd p-7 mb-6">
+            <div className="rounded-3xl bg-bg-card p-7 mb-6 shadow-sm">
               <h1 className="text-2xl font-extrabold mb-1.5">내 스마트팜 앱</h1>
               <p className="text-sm text-txt2 leading-relaxed">
                 연결한 기능만 살아나요. 지금 <b className="text-g1">{done}/4</b> 완성! 남은
@@ -983,7 +983,7 @@ export default function AppPreviewPage() {
                 <Link
                   key={s.key}
                   href={s.href}
-                  className="flex items-center justify-between bg-bg-card border border-brd rounded-2xl px-4 py-3 hover:border-g3 transition"
+                  className="flex items-center justify-between bg-bg-card rounded-2xl px-4 py-3 shadow-sm hover:shadow-md transition"
                 >
                   <span className="text-sm font-bold">{s.label}</span>
                   <span
@@ -1007,14 +1007,14 @@ export default function AppPreviewPage() {
         {/* 오른쪽: 폰 사이즈 결과물 */}
         <div className="app-mock mx-auto lg:mx-0">
           <div className="flex items-center justify-center gap-1 bg-[#1f2933] text-white text-center text-[11px] py-1.5 font-bold">
-            <Sprout className="w-3.5 h-3.5" /> 닥터 그린
+            <Sprout className="w-3.5 h-3.5" /> 내 스마트팜
           </div>
           <div className="p-3 space-y-3 max-h-[640px] overflow-y-auto thin-scroll">
             {/* 홈 · 날씨 */}
             <div>
               <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">홈 · 오늘 날씨</p>
               {weather ? (
-                <div className="flex items-center gap-3 bg-bg-card border border-brd rounded-2xl p-4">
+                <div className="flex items-center gap-3 bg-bg-card rounded-2xl p-4 shadow-sm">
                   {skyIcon(weather.sky, "w-8 h-8 text-g1 shrink-0")}
                   <div>
                     <p className="text-base font-extrabold">
@@ -1032,7 +1032,7 @@ export default function AppPreviewPage() {
             <div>
               <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">AI 진단</p>
               {diag ? (
-                <div className="bg-bg-card border border-brd rounded-2xl p-4">
+                <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
                   <div className="flex items-center justify-between mb-1">
                     <span
                       className="text-[12px] font-extrabold px-2 py-0.5 rounded-full text-white"
@@ -1062,7 +1062,7 @@ export default function AppPreviewPage() {
             <div>
               <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">실시간 분석</p>
               {sensor && chart.length > 0 ? (
-                <div className="bg-bg-card border border-brd rounded-2xl p-3">
+                <div className="bg-bg-card rounded-2xl p-3 shadow-sm">
                   <div className="flex gap-2 mb-2">
                     <span className="inline-flex items-center gap-1 text-[12px] font-bold text-orange">
                       <Thermometer className="w-3.5 h-3.5" /> {sensor.temp}°C
@@ -1094,7 +1094,7 @@ export default function AppPreviewPage() {
             <div>
               <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">실시간 카메라</p>
               {camOn ? (
-                <div className="rounded-2xl overflow-hidden border border-brd bg-[#10241c] aspect-video relative flex items-center justify-center">
+                <div className="rounded-2xl overflow-hidden bg-[#10241c] aspect-video relative flex items-center justify-center">
                   <Sprout className="w-9 h-9 text-g3" style={{ animation: "simPulse 2s infinite" }} />
                   <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/60 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" style={{ animation: "simPulse 1.2s infinite" }} />
@@ -1112,10 +1112,10 @@ export default function AppPreviewPage() {
       {/* 캡스톤 종합 활동: 4개 데이터를 규칙으로 조합하기 */}
       <RuleBuilder room={room} state={state} />
 
-      {/* 검증: 만든 규칙이 가상 상황에 반응하는지 시뮬레이션 */}
+      {/* 검증: 만든 규칙이 시뮬레이션 상황에 반응하는지 확인 */}
       <RuleSimulator room={room} state={state} />
 
-      {/* 실물 모드일 때만: 규칙을 진짜 보드의 액추에이터에 적용하는 데모 (가상 모드 동작은 그대로) */}
+      {/* 실물 모드일 때만: 규칙을 진짜 보드의 액추에이터에 적용하는 데모 (체험 모드 동작은 그대로) */}
       {eduConfigured() && <RealActuatorBridge room={room} state={state} />}
 
       {/* 다리: 실습 구조가 실제 서비스의 뼈대임을 연결 */}

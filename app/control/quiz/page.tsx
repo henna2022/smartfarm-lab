@@ -1,9 +1,9 @@
 "use client";
 
-// ━━━ 마무리 골든벨 퀴즈 (PC 레이아웃, 완전 가상) ━━━
+// ━━━ 마무리 골든벨 퀴즈 (PC 레이아웃, 로컬 채점) ━━━
 //   ▸ 4개 스테이션에서 배운 핵심 개념을 7문항으로 되짚어요.
 //   ▸ 답을 고르고 "채점하기"를 누르면 자동 채점 + 해설이 공개돼요.
-//   ▸ 점수는 방(room)별 가상 상태에 저장되어 교사확인 화면 배지에도 보여요.
+//   ▸ 점수는 방(room)별 실습 상태에 저장되어 교사확인 화면 배지에도 보여요.
 import { useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -321,9 +321,10 @@ export default function QuizPage() {
               <div className="bg-g5 border border-g4 rounded-2xl p-6 text-center">
                 <Flag className="w-12 h-12 text-g1 mx-auto mb-2" />
                 <p className="text-sm font-bold text-txt2 leading-relaxed">
-                  7문제를 모두 풀고 채점하면
+                  {/* 두 줄 배치: 아랫줄이 윗줄보다 길게 끊는다 (한국어 조판 관례) */}
+                  7문제를 모두 풀고
                   <br />
-                  여기에 점수가 나타나요!
+                  채점하면 여기에 점수가 나타나요!
                 </p>
               </div>
             )}

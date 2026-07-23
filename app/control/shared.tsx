@@ -1,11 +1,11 @@
 "use client";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 가상 실습실 공용 컴포넌트 (PC/데스크탑 레이아웃)
+// 실습실 공용 컴포넌트 (PC/데스크탑 레이아웃)
 //   ▸ LabShell    — 상단 바 + 넓은 중앙 컨테이너
-//   ▸ LabColumns  — 2단(왼쪽 조작 / 오른쪽 가상 Supabase 고정)
+//   ▸ LabColumns  — 2단(왼쪽 조작 / 오른쪽 실습용 Supabase 고정)
 //   ▸ ConceptCard / StatusPill / StepTitle / FlowDiagram
-//   ▸ SupabasePanel — 가상 Supabase 테이블(행 INSERT 연출) ★핵심
+//   ▸ SupabasePanel — 실습용 Supabase 테이블(행 INSERT 연출) ★핵심
 //   ▸ CodeView    — 타이핑 없이 자동으로 값이 채워지는 읽기용 코드
 //   ▸ Term        — 어려운 용어에 붙이는 클릭형 설명 말풍선
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -60,7 +60,7 @@ export function LabShell({
           )}
           <Link href="/control" className="flex items-center gap-2 font-extrabold text-g1">
             <Sprout className="w-5 h-5 shrink-0" />
-            <span className="text-[15px] hidden sm:inline">닥터 그린 · 가상 실습실</span>
+            <span className="text-[15px] hidden sm:inline">스마트팜 실습실</span>
           </Link>
           <div className="ml-auto flex items-center gap-2.5">{right}</div>
           <Image
@@ -325,7 +325,7 @@ export function ConceptCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-g5 border border-g4 rounded-2xl p-5">
+    <div className="bg-g5 rounded-2xl p-5">
       <div className="flex items-center gap-2 mb-1.5">
         <span className="text-lg">{emoji}</span>
         <h3 className="text-sm font-extrabold text-g1">{title}</h3>
@@ -350,7 +350,7 @@ export function StepTitle({ n, children }: { n: number; children: React.ReactNod
 // ━━━ 전송 흐름 애니메이션: [출발] → 인터넷 → [Supabase] ━━━
 export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey: number }) {
   return (
-    <div className="relative bg-bg-card border border-brd rounded-2xl px-5 py-3.5 overflow-hidden">
+    <div className="relative bg-bg-main rounded-2xl px-5 py-3.5 overflow-hidden">
       <div className="flex items-center justify-between gap-2 text-xs font-bold">
         <span className="text-txt2 whitespace-nowrap">{from}</span>
         <span className="text-txt3">·· 인터넷 ··</span>
@@ -405,7 +405,7 @@ export function CodeView({ parts }: { parts: CodePart[] }) {
   );
 }
 
-// ━━━ 가상 Supabase 테이블 패널 ★수업의 핵심 시각화 ★ ━━━
+// ━━━ 실습용 Supabase 테이블 패널 ★수업의 핵심 시각화 ★ ━━━
 export type Column = { key: string; label: string };
 
 export function SupabasePanel({
@@ -442,10 +442,10 @@ export function SupabasePanel({
     : null;
 
   return (
-    <div className="rounded-2xl border border-brd overflow-hidden bg-bg-card shadow-sm">
+    <div className="rounded-2xl overflow-hidden bg-bg-card shadow-sm">
       <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
         <Database className="w-4 h-4 text-white shrink-0" />
-        <span className="text-[13px] font-bold text-white">가상 Supabase</span>
+        <span className="text-[13px] font-bold text-white whitespace-nowrap">실습용 Supabase</span>
         <span className="text-xs font-mono text-[#9aa5b1] truncate">public.{table}</span>
         <span className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
           <span className="w-1.5 h-1.5 rounded-full bg-g3 inline-block" /> live

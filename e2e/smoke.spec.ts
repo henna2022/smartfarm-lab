@@ -12,7 +12,7 @@ const KMA_KEY = `dg_kma_key:${ROOM}`;
 
 // STEP 2 실제 학습 모델의 진단 라벨 (2클래스 + 판단보류)
 const DIAG_LABELS = ["건강한 잎", "병해 의심", "판단보류"];
-// STEP 4 가상 폴백 모드의 장면 목록
+// STEP 4 체험 모드 폴백의 장면 목록
 const CAMERA_NOTES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
 const HOLD_THRESHOLD = 75;
 
@@ -32,7 +32,7 @@ function seededState() {
       weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
       yolo: { active: true, payload: { accuracy: 92, images: 100 } },
       sensor: { active: true, payload: { device_id: "esp32-01" } },
-      camera: { active: true, payload: { url: "https://cam.doctorgreen.app/live" } },
+      camera: { active: true, payload: { url: "https://cam.smartfarm.app/live" } },
     },
     weather_cache: [{ id: 1, created_at: now, region: "서울", temp: 25, sky: "맑음" }],
     diagnoses: [{ id: 2, created_at: now, crop: "딸기", label: "건강한 잎", confidence: 88 }],
@@ -48,7 +48,7 @@ function seededState() {
   };
 }
 
-test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
+test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("1. 진입 — 첫 방문은 방 선택 화면, 번호를 누르면 잠기고 허브로", async ({
     page,
   }) => {
@@ -221,13 +221,13 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     page,
   }) => {
     // 실물 보드가 live인 환경(프로덕션)이면 실물 모드로 진입하므로,
-    // 가상 모드 · 전원 꺼짐 상태로 맞춘 뒤 기존 시나리오를 진행한다.
+    // 체험 모드 · 전원 꺼짐 상태로 맞춘 뒤 기존 시나리오를 진행한다.
     await openVirtualSensorLab(page);
 
-    // 실물 모드가 실측값을 가상 스토어에 미러링해 뒀을 수 있음 → 개수는 기준점 대비 검증
+    // 실물 모드가 실측값을 실습용 스토어에 미러링해 뒀을 수 있음 → 개수는 기준점 대비 검증
     const base = ((await readState(page))?.sensor_readings ?? []).length;
 
-    // 실물 모드 전용 액추에이터 버튼(펌프·환기팬)은 가상 모드에 나타나지 않는다
+    // 실물 모드 전용 액추에이터 버튼(펌프·환기팬)은 체험 모드에 나타나지 않는다
     await expect(page.getByRole("button", { name: "물 주기 (펌프 4초)" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "환기팬 켜기" })).toHaveCount(0);
 
@@ -285,7 +285,7 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     expect(state.camera_frames[0].note).toBe("스냅샷");
   });
 
-  test("5b. STEP 4 — 웹캠 실패 시 가상 시뮬레이션 폴백(배너·라이브·장면 저장)", async ({
+  test("5b. STEP 4 — 웹캠 실패 시 체험 모드 폴백(배너·라이브·장면 저장)", async ({
     page,
   }) => {
     // getUserMedia 를 강제로 실패시켜 폴백 경로 검증 (권한 거부/카메라 없음 상황)
@@ -298,9 +298,9 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
 
     await page.getByRole("button", { name: "웹캠 연결하기" }).click();
     // 폴백 배너 명시
-    await expect(page.getByText("가상 시뮬레이션", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("체험 모드", { exact: false }).first()).toBeVisible();
 
-    // 기존 가상 흐름: 연결(~1초) → 라이브 켜기 → LIVE + 프레임 저장
+    // 기존 체험 모드 흐름: 연결(~1초) → 라이브 켜기 → LIVE + 프레임 저장
     await page.getByRole("button", { name: "카메라 연결하기" }).click();
     await page.getByRole("button", { name: "라이브 켜기" }).click();
     await expect(page.getByText("LIVE", { exact: true })).toBeVisible();

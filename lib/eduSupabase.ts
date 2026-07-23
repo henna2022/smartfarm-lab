@@ -6,7 +6,7 @@
 //   ▸ 환경변수 두 개가 모두 있어야 "실물 모드"가 켜진다:
 //       NEXT_PUBLIC_EDU_SUPABASE_URL       (예: https://xxxx.supabase.co)
 //       NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY  (anon public 키)
-//   ▸ 없으면 eduConfigured()가 false → 각 화면은 기존 가상 시뮬레이션으로
+//   ▸ 없으면 eduConfigured()가 false → 각 화면은 기존 체험 모드 시뮬레이션으로
 //     자동 폴백한다 (수업 안전망).
 //   ▸ 스키마: supabase/schema.sql · 펌웨어: hexa-smart-farm/src/main.cpp
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -132,7 +132,7 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
       // pump_on 컬럼이 없는 구 DB면 PostgREST가 400을 던진다 → 레거시 컬럼으로 재시도.
       // 레거시 select까지 실패하면 진짜 네트워크/설정 문제 → 그대로 throw (기존 동작).
       const rows = await query(DEVICE_COLS_LEGACY).catch(() => {
-        throw err; // 원래 오류를 보존해 상위의 실패 처리(가상 폴백 등)로 넘긴다
+        throw err; // 원래 오류를 보존해 상위의 실패 처리(체험 모드 폴백 등)로 넘긴다
       });
       pumpColumnMissing = true; // 이후 폴링은 곧장 레거시 컬럼으로
       return normalizeDevice(rows[0]);

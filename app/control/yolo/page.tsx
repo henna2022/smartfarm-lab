@@ -187,7 +187,7 @@ const EvalResultsGrid = memo(function EvalResultsGrid({
 });
 
 
-// 가상 Supabase 패널 — props(rows 참조)가 안 바뀌면 리렌더 생략.
+// 실습용 Supabase 패널 — props(rows 참조)가 안 바뀌면 리렌더 생략.
 // columns/format 이 매 렌더마다 새 참조면 memo 가 무력화되므로 모듈 상수로 둔다.
 const MemoSupabasePanel = memo(SupabasePanel);
 const DIAG_COLUMNS = [
@@ -580,18 +580,18 @@ export default function YoloStationPage() {
 
         {/* AI 엔진 상태 배지 */}
         {aiStatus === "loading" && (
-          <div className="rounded-xl border border-brd bg-bg-card px-4 py-3 text-sm font-bold text-txt3">
+          <div className="rounded-xl bg-bg-card shadow-sm px-4 py-3 text-sm font-bold text-txt3">
             AI 엔진 준비 중… (MobileNet 특징 추출기 로딩)
           </div>
         )}
         {aiStatus === "ready" && (
-          <div className="rounded-xl border border-g4 bg-g5 px-4 py-3 text-sm font-bold text-g1 flex items-center gap-2">
+          <div className="rounded-xl bg-g5 px-4 py-3 text-sm font-bold text-g1 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" /> AI 준비 완료 — 특징 추출기가 이
             컴퓨터에 로드됐어요
           </div>
         )}
         {aiStatus === "error" && (
-          <div className="rounded-xl border border-[#f7c9c9] bg-[#fef2f2] px-4 py-3 text-sm font-bold text-red flex items-center gap-2">
+          <div className="rounded-xl bg-[#fef2f2] px-4 py-3 text-sm font-bold text-red flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" /> AI 엔진을 불러오지 못했어요.
             페이지를 새로고침 해보세요.
           </div>
@@ -599,7 +599,7 @@ export default function YoloStationPage() {
 
         {/* 학습·캡처·판정 실패를 침묵시키지 않는 한 줄 오류 배너 */}
         {opError && (
-          <div className="rounded-xl border border-[#f7c9c9] bg-[#fef2f2] px-4 py-3 text-sm font-bold text-red flex items-center gap-2">
+          <div className="rounded-xl bg-[#fef2f2] px-4 py-3 text-sm font-bold text-red flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" /> {opError}
           </div>
         )}
@@ -608,7 +608,7 @@ export default function YoloStationPage() {
       {/* ━━━ Teachable Machine 풍 3단: 수집 → 학습 → 평가 ━━━ */}
       <div className="grid lg:grid-cols-3 gap-5 items-start mb-7">
         {/* ① 클래스별 샘플 수집 */}
-        <div className="bg-bg-card border border-brd rounded-2xl p-5">
+        <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
           <StepTitle n={1}>샘플 모으기 (라벨링)</StepTitle>
           <p className="text-sm text-txt2 mb-4">
             사진을 클래스 상자에 넣는 일이 곧{" "}
@@ -670,7 +670,7 @@ export default function YoloStationPage() {
           </div>
 
           {/* 웹캠 캡처로 샘플 추가 */}
-          <div className="mt-4 rounded-xl border border-brd bg-bg-main p-3">
+          <div className="mt-4 rounded-xl bg-bg-main p-3">
             <p className="text-xs font-bold text-txt2 mb-2 flex items-center gap-1.5">
               <Video className="w-3.5 h-3.5 shrink-0" /> 웹캠으로 직접 추가 (선택)
             </p>
@@ -725,7 +725,7 @@ export default function YoloStationPage() {
         </div>
 
         {/* ② 학습 */}
-        <div className="bg-bg-card border border-brd rounded-2xl p-5">
+        <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
           <StepTitle n={2}>학습</StepTitle>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-sm font-bold">반복 횟수 (epoch)</span>
@@ -790,7 +790,7 @@ export default function YoloStationPage() {
         </div>
 
         {/* ③ 평가 — 홀드아웃 테스트 + 혼동행렬 */}
-        <div className="bg-bg-card border border-brd rounded-2xl p-5">
+        <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
           <StepTitle n={3}>평가 (홀드아웃 테스트)</StepTitle>
           {phase !== "done" ? (
             <p className="text-sm text-txt3">
@@ -877,9 +877,9 @@ export default function YoloStationPage() {
       <LabColumns
         left={
           <>
-            {/* ④ 진단 체험 — 결과가 가상 DB(diagnoses)에 쌓인다 */}
+            {/* ④ 진단 체험 — 결과가 실습용 DB(diagnoses)에 쌓인다 */}
             {evaluated && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                 <StepTitle n={4}>새 사진으로 진단하기</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
                   방금 학습한 <b>내 모델</b>에 시험 문제 한 장을 무작위로 넣어봐요. 신뢰도가{" "}
@@ -896,7 +896,7 @@ export default function YoloStationPage() {
 
                 {lastDiag && lastDiagThumb && (
                   <div
-                    className="mt-4 rounded-xl border border-brd bg-bg-main p-4 flex items-center gap-4"
+                    className="mt-4 rounded-xl bg-bg-main p-4 flex items-center gap-4"
                     style={{ animation: "fadeIn 0.3s ease-out" }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
@@ -942,7 +942,7 @@ export default function YoloStationPage() {
 
             {/* ⑤ 실험 기록 (전원 심화) */}
             {state.yolo_runs.length > 0 && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-5">
+              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                 <StepTitle n={5}>실험 기록 — epoch별 정확도 비교</StepTitle>
                 <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
                   <Target className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1013,7 +1013,7 @@ export default function YoloStationPage() {
             />
             {active && (
               <>
-                <div className="bg-g5 border border-g4 rounded-2xl p-4 flex items-start gap-2.5">
+                <div className="bg-g5 rounded-2xl p-4 flex items-start gap-2.5">
                   <Database className="w-4 h-4 text-g1 shrink-0 mt-0.5" />
                   <p className="text-xs text-txt2 leading-relaxed">
                     학습된 모델은 <b>이 PC 브라우저(IndexedDB)</b>에 방 번호별로

@@ -41,9 +41,25 @@ body {
   color: var(--color-txt);
   font-family: var(--font-paperlogy), -apple-system, BlinkMacSystemFont,
                "Apple SD Gothic Neo", sans-serif;
-  letter-spacing: -0.3px;
+  /* 한국어 타이포그래피: 단어(조사 포함)가 중간에 끊기지 않게 + 여유 있는 자간·행간 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  letter-spacing: 0.01em;
+  line-height: 1.7;
   margin: 0;
   padding: 0;
+}
+
+/* 제목은 본문보다 조금 조이되 답답하지 않게. 두 줄로 접힐 때는 줄 길이를 고르게(balance) */
+h1, h2, h3, h4 {
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+/* 코드·표 등 고정폭 영역은 자간 보정 제외 */
+pre, code, .font-mono {
+  letter-spacing: 0;
 }
 
 .phone-frame {
@@ -65,7 +81,7 @@ body {
   to { opacity: 1; transform: none; }
 }
 
-/* /control 가상 실습실 — 데이터 전송/삽입 연출 */
+/* /control 실습실 — 데이터 전송/삽입 연출 */
 @keyframes simFlow {
   0%   { left: 4%;  opacity: 0; }
   15%  { opacity: 1; }
@@ -104,6 +120,6 @@ body {
   box-shadow: 0 30px 60px -20px rgba(27, 94, 75, 0.35);
 }
 
-/* 커스텀 스크롤바 (가상 DB/목업) */
+/* 커스텀 스크롤바 (실습용 DB/목업) */
 .thin-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
 .thin-scroll::-webkit-scrollbar-thumb { background: #d8d8d2; border-radius: 8px; }

@@ -19,7 +19,7 @@ import { safeGet, safeSet, safeRemove } from "@/lib/sim";
 export const IMG_SIZE = 224; // MobileNet 입력 크기
 export const EMBED_DIM = 1280; // 특징 추출기 출력(임베딩) 차원
 export const NUM_CLASSES = 2; // 건강한 잎 / 병해 잎
-/** 판단보류 기준 — 실제 닥터그린 앱과 동일. 신뢰도가 이 값(%) 미만이면 단정하지 않는다. */
+/** 판단보류 기준 — 실제 스마트팜 서비스와 동일. 신뢰도가 이 값(%) 미만이면 단정하지 않는다. */
 export const HOLD_THRESHOLD = 75;
 
 /** 클래스 정의 — 인덱스가 곧 라벨 (0=건강, 1=병해) */

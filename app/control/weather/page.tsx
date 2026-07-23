@@ -4,7 +4,7 @@
 // 학생은 data.go.kr에서 인증키 발급 과정을 배우고 키를 붙여넣는다. 그 키는 화면의
 // "잠금 해제" 연출에만 쓰이고(로컬 형식 검사만, 실제 KMA 검증 없음), 네트워크로
 // 전송하지 않는다. 실제 기상청 호출은 서버 프록시 /api/kma가 서버 키로 수행한다.
-// (호출은 CORS 때문에 서버 프록시를 거친다. 가상 DB 연출은 기존 유지)
+// (호출은 CORS 때문에 서버 프록시를 거친다. 실습용 DB 연출은 기존 유지)
 import { useEffect, useState } from "react";
 import {
   CloudSun,
@@ -316,7 +316,7 @@ export default function WeatherStationPage() {
             </ConceptCard>
 
             {/* ① 인증키 입력 */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <StepTitle n={1}>인증키 붙여넣기</StepTitle>
               <p className="text-sm text-txt2 mb-3">
                 공공데이터포털(
@@ -344,7 +344,7 @@ export default function WeatherStationPage() {
               </p>
 
               {/* 🪪 발급 방법 자세히 보기 (접기/펼치기) — 실제 절차를 번호 배지로 안내 */}
-              <div className="mb-3 rounded-xl border border-g4 bg-g5/60 overflow-hidden">
+              <div className="mb-3 rounded-xl bg-g5/60 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowKeyGuide((v) => !v)}
@@ -388,7 +388,7 @@ export default function WeatherStationPage() {
               </div>
 
               {apiKey && !editingKey ? (
-                <div className="bg-g5 border border-g4 rounded-xl p-3.5 flex items-center gap-2.5">
+                <div className="bg-g5 rounded-xl p-3.5 flex items-center gap-2.5">
                   <CircleCheckBig className="w-5 h-5 text-g1 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] text-txt3">저장된 인증키 · {room}번 방</p>
@@ -519,7 +519,7 @@ export default function WeatherStationPage() {
             </div>
 
             {/* ② 코드에 키가 들어가는 모습 */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <StepTitle n={2}>이 키가 실제 코드에 들어가요</StepTitle>
               <p className="text-sm text-txt2 mb-3">
                 붙여넣은 키가{" "}
@@ -670,7 +670,7 @@ export default function WeatherStationPage() {
                         ) : (
                           <span className="inline-flex items-center gap-1.5">
                             <FlaskConical className="w-4 h-4" />
-                            체험 모드로 진행 (가상 날씨)
+                            체험 모드로 진행 (시뮬레이션 날씨)
                           </span>
                         )}
                       </button>
@@ -685,7 +685,7 @@ export default function WeatherStationPage() {
         right={
           <>
             {latest && (
-              <div className="flex items-center gap-3 bg-bg-card border border-brd rounded-2xl p-4">
+              <div className="flex items-center gap-3 bg-bg-card rounded-2xl p-4 shadow-sm">
                 <SkyIcon sky={latest.sky} className="w-9 h-9 text-g1 shrink-0" />
                 <div>
                   <p className="text-base font-extrabold">

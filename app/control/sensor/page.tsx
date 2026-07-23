@@ -3,7 +3,7 @@
 // ━━━ STEP 3 — IoT 센서 연결 ━━━
 //   ▸ 실물 모드: 교육용 Supabase 환경변수가 있고, 내 방 보드(esp32-NN)가
 //     최근 60초 안에 데이터를 보냈으면 → 진짜 간이 스마트팜 보드 값을 2초 폴링으로 표시.
-//   ▸ 가상 모드: 그 외에는 기존 "완전 가상 ESP32" 시뮬레이션으로 자동 폴백.
+//   ▸ 체험 모드: 그 외에는 기존 시뮬레이션(체험 모드)으로 자동 폴백.
 //     (보드가 안 켜져도 수업이 멈추지 않는 안전망)
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -76,7 +76,7 @@ const POLL_MS = 2000; // 보드 전송 주기와 같은 2초 폴링
 const STALE_SEC = 15; // 이 시간 넘게 새 값이 없으면 "오프라인 의심" 경고
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 진입점 — 실물/가상 모드 판정 후 해당 실습 화면을 렌더
+// 진입점 — 실물/체험 모드 판정 후 해당 실습 화면을 렌더
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 export default function SensorStationPage() {
   const [room] = useRoom();
@@ -95,7 +95,7 @@ export default function SensorStationPage() {
       const rows = await fetchRecentReadings(deviceId, 5);
       setMode(hasFreshReading(rows) ? "real" : "virtual");
     } catch {
-      setMode("virtual"); // 네트워크·설정 문제 → 수업은 가상 모드로 계속
+      setMode("virtual"); // 네트워크·설정 문제 → 수업은 체험 모드로 계속
     }
   }, [deviceId]);
 
@@ -124,7 +124,7 @@ export default function SensorStationPage() {
           <p className="text-base font-extrabold">실물 보드를 찾는 중…</p>
           <p className="text-sm text-txt3 mt-1 font-mono">{deviceId}</p>
           <p className="text-xs text-txt3 mt-2">
-            보드가 응답하지 않으면 가상 모드로 자동 전환돼요.
+            보드가 응답하지 않으면 체험 모드로 자동 전환돼요.
           </p>
         </div>
       </LabShell>
@@ -145,13 +145,13 @@ export default function SensorStationPage() {
     <VirtualSensorLab
       room={room}
       deviceId={deviceId}
-      // 환경변수는 있는데 보드가 조용할 때만 "가상 모드" 배너 + 다시 찾기 버튼
+      // 환경변수는 있는데 보드가 조용할 때만 "체험 모드" 배너 + 다시 찾기 버튼
       banner={
         configured ? (
-          <div className="rounded-2xl border-2 border-[#F0C36D] bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">
+          <div className="rounded-2xl bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">
             <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0" />
             <p className="text-sm text-txt2 leading-relaxed flex-1 min-w-[220px]">
-              <b className="text-[#B45309]">가상 모드로 진행 중</b> — 내 보드(
+              <b className="text-[#B45309]">체험 모드로 진행 중</b> — 내 보드(
               <span className="font-mono">{deviceId}</span>)의 최근 데이터가 없어요. 보드
               전원과 WiFi를 확인하고 다시 찾아보세요. 그동안 실습은 시뮬레이션으로 계속돼요.
             </p>
@@ -237,12 +237,12 @@ function RealSensorLab({
               : Date.now()
           );
           setPing((p) => p + 1); // 실제 수신에 맞춰 애니메이션 재생
-          // 첫 실물 측정값이 도착한 순간 스테이션 연결(완료) 처리 — 가상 모드와 같은 규칙
+          // 첫 실물 측정값이 도착한 순간 스테이션 연결(완료) 처리 — 체험 모드와 같은 규칙
           if (!activatedRef.current) {
             activatedRef.current = true;
             activateStation(room, "sensor", { device_id: deviceId, mode: "real" });
           }
-          // 최신 실물 값을 가상 스토어에도 한 줄 미러링 — 캡스톤 '내 앱' 미리보기와
+          // 최신 실물 값을 실습용 스토어에도 한 줄 미러링 — 캡스톤 내 앱 미리보기와
           // 규칙 시뮬레이터 초기값이 실제 값으로 자연스럽게 채워진다
           if (newest.temp != null && newest.hum != null) {
             insertSensor(room, {
@@ -406,7 +406,7 @@ function RealSensorLab({
             </ConceptCard>
 
             {/* ① 내 보드 상태 */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <StepTitle n={1}>내 보드 확인하기</StepTitle>
               <div
                 className={`rounded-xl p-4 border-2 transition ${
@@ -452,7 +452,7 @@ function RealSensorLab({
                 {troubled && (
                   <p className="mt-2 text-[11px] text-red font-bold leading-relaxed">
                     데이터베이스 연결이 계속 실패하고 있어요. 인터넷 상태를 확인하거나, 아래의
-                    &lsquo;가상 모드로 전환&rsquo;으로 실습을 이어가세요.
+                    &lsquo;체험 모드로 전환&rsquo;으로 실습을 이어가세요.
                   </p>
                 )}
               </div>
@@ -474,7 +474,7 @@ function RealSensorLab({
             </div>
 
             {/* ② 실물 액추에이터 제어 — LED·환기팬·워터펌프 */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <StepTitle n={2}>실물 기계 움직여보기 (원격 제어)</StepTitle>
               <p className="text-sm text-txt2 leading-relaxed mb-3">
                 버튼을 누르면 데이터베이스의{" "}
@@ -596,13 +596,13 @@ function RealSensorLab({
               </p>
             </div>
 
-            {/* 안전망: 언제든 가상 모드로 */}
+            {/* 안전망: 언제든 체험 모드로 */}
             <button
               onClick={onSwitchVirtual}
               className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-g3"
             >
               <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-              가상 모드로 전환 (시뮬레이션 실습)
+              체험 모드로 전환 (시뮬레이션 실습)
             </button>
           </>
         }
@@ -631,7 +631,7 @@ function RealSensorLab({
               </div>
             )}
             {chart.length > 0 && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-4">
+              <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
                 <p className="text-xs font-bold text-txt2 mb-1">실시간 측정 추이 (실물)</p>
                 <p className="text-[11px] text-txt3 mb-1">
                   <span className="text-orange font-bold">온도(실선)</span> ·{" "}
@@ -659,7 +659,7 @@ function RealSensorLab({
                   실물 보드가 연결됐어요! 실시간 분석 기능이 켜졌어요.
                 </DoneBanner>
                 {/* 실물 모드에는 "연결 해제" 버튼이 없다 — 폴링이 곧바로 다시 연결해
-                    버튼이 무의미하고 학생을 혼란스럽게 하기 때문 (가상 모드는 그대로) */}
+                    버튼이 무의미하고 학생을 혼란스럽게 하기 때문 (체험 모드는 그대로) */}
                 <p className="text-xs text-txt3 leading-relaxed">
                   실물 모드에서는 연결을 끊을 필요가 없어요 — 보드가 살아있는 동안
                   자동으로 연결돼요.
@@ -674,11 +674,11 @@ function RealSensorLab({
 }
 
 // ━━━ 실물 모드용 테이블 패널 — 진짜 Supabase의 최근 행을 그대로 보여준다 ━━━
-//   (shared.tsx의 SupabasePanel은 "가상 Supabase" 라벨이라 실물용을 따로 둔다)
+//   (shared.tsx의 SupabasePanel은 "실습용 Supabase" 라벨이라 실물용을 따로 둔다)
 function RealTablePanel({ deviceId, rows }: { deviceId: string; rows: EduReading[] }) {
   const view = [...rows].reverse().slice(0, 8);
   return (
-    <div className="rounded-2xl border border-brd overflow-hidden bg-bg-card shadow-sm">
+    <div className="rounded-2xl overflow-hidden bg-bg-card shadow-sm">
       <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
         <Database className="w-4 h-4 text-white shrink-0" />
         <span className="text-[13px] font-bold text-white">교육용 Supabase (실제)</span>
@@ -734,7 +734,7 @@ function RealTablePanel({ deviceId, rows }: { deviceId: string; rows: EduReading
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 가상 모드 — 기존 "완전 가상 ESP32" 시뮬레이션 (수업 안전망, 동작 동일)
+// 체험 모드 — 기존 ESP32 시뮬레이션 (수업 안전망, 동작 동일)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 function VirtualSensorLab({
   room,
@@ -906,7 +906,7 @@ function VirtualSensorLab({
             </ConceptCard>
 
             {/* ① 전원 */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <StepTitle n={1}>센서 보드 전원 켜기</StepTitle>
               <div
                 className={`rounded-xl p-4 border-2 transition ${
@@ -944,7 +944,7 @@ function VirtualSensorLab({
             {power && (
               <>
                 {/* ② 슬라이더 */}
-                <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                   <StepTitle n={2}>센서가 재는 값 (직접 조절)</StepTitle>
                   <div className="space-y-4">
                     <div>
@@ -1000,7 +1000,7 @@ function VirtualSensorLab({
                 </div>
 
                 {/* ③ 전송 */}
-                <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                   <StepTitle n={3}>측정값 전송하기</StepTitle>
                   <div className="mb-3">
                     <FlowDiagram from={<span className="inline-flex items-center gap-1"><Thermometer className="w-3.5 h-3.5 shrink-0" />센서 → ESP32</span>} pingKey={ping} />
@@ -1048,7 +1048,7 @@ function VirtualSensorLab({
                 </div>
 
                 {/* ④ 🔎 이상치 탐정 게임 */}
-                <div className="bg-bg-card border border-brd rounded-2xl p-5">
+                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center gap-2 mb-2">
                     <Search className="w-5 h-5 shrink-0" />
                     <h2 className="text-base font-extrabold">이상치 탐정</h2>
@@ -1166,7 +1166,7 @@ function VirtualSensorLab({
               </div>
             )}
             {chart.length > 0 && (
-              <div className="bg-bg-card border border-brd rounded-2xl p-4">
+              <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
                 <p className="text-xs font-bold text-txt2 mb-1">실시간 측정 추이</p>
                 <p className="text-[11px] text-txt3 mb-1">
                   <span className="text-orange font-bold">온도(실선)</span> ·{" "}

@@ -1,6 +1,6 @@
 "use client";
 
-// ━━━ 가상 실습실 허브 (PC 레이아웃) ━━━
+// ━━━ 실습실 허브 (PC 레이아웃) ━━━
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -47,7 +47,7 @@ const STATIONS: {
     n: 1,
     Icon: CloudSun,
     title: "공공데이터 날씨 연결",
-    desc: "기상청 공공 API로 우리 동네 날씨를 받아와요",
+    desc: "기상청 API로 날씨를 받아와요",
   },
   {
     key: "yolo",
@@ -55,7 +55,7 @@ const STATIONS: {
     n: 2,
     Icon: Search,
     title: "AI 비전 학습",
-    desc: "작물 사진으로 병해충 찾는 AI를 학습시켜요",
+    desc: "병해충 찾는 AI를 학습시켜요",
   },
   {
     key: "sensor",
@@ -63,7 +63,7 @@ const STATIONS: {
     n: 3,
     Icon: Thermometer,
     title: "IoT 센서 연결",
-    desc: "온습도 센서 값을 실시간으로 전송해요",
+    desc: "센서 값을 실시간으로 보내요",
   },
   {
     key: "camera",
@@ -71,7 +71,7 @@ const STATIONS: {
     n: 4,
     Icon: Camera,
     title: "카메라(영상) 연결",
-    desc: "작물을 실시간으로 보는 카메라를 연결해요",
+    desc: "작물을 보는 카메라를 연결해요",
   },
 ];
 
@@ -82,10 +82,11 @@ function RoomEntryScreen({ onSelect }: { onSelect: (room: string) => void }) {
       <div className="w-full max-w-2xl text-center">
         <div className="flex items-center justify-center gap-2 font-extrabold text-g1 mb-6">
           <Sprout className="w-6 h-6 shrink-0" />
-          <span className="text-base">닥터 그린 · 가상 실습실</span>
+          <span className="text-base">스마트팜 실습실</span>
         </div>
         <h1 className="text-3xl font-extrabold mb-2">
-          선생님이 알려준 내 방 번호를 눌러 시작해요
+          {/* 좁은 화면에서 두 줄로 접힐 때 아랫줄이 더 길게 끊기도록 뒷부분을 묶는다 */}
+          선생님이 알려준 <span className="inline-block">내 방 번호를 눌러 시작해요</span>
         </h1>
         <p className="text-sm text-txt2 mb-8">
           내 보드에 붙은 스티커 번호와 같아요. 한 번 고르면 이 PC에 고정돼요.
@@ -157,19 +158,19 @@ export default function ControlHubPage() {
     >
       {/* 학교 PC 저장 제한 안내 (localStorage 차단 시에만 표시) */}
       {storageLimited && (
-        <p className="mb-4 text-xs text-txt3 bg-bg-card border border-brd rounded-xl px-4 py-2.5">
+        <p className="mb-4 text-xs text-txt3 bg-bg-card rounded-xl px-4 py-2.5 shadow-sm">
           ⚠️ 이 PC는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요
         </p>
       )}
 
       {/* 상단: 방 선택 + 진행도 */}
-      <section className="bg-bg-card border border-brd rounded-3xl p-6 lg:p-7 mb-7">
+      <section className="bg-bg-card rounded-3xl p-6 lg:p-7 mb-7 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-[560px]">
-            <h1 className="text-2xl font-extrabold mb-1.5">스마트팜 가상 실습실</h1>
+            <h1 className="text-2xl font-extrabold mb-1.5">스마트팜 실습실</h1>
             <p className="text-sm text-txt2 leading-relaxed">
               아래 4단계를 직접 연결해서 <b className="text-g1">나만의 스마트팜 앱</b>을
-              완성해요. 모두 가상 환경이라 마음껏 눌러봐도 안전해요.
+              완성해요. 연습용 공간이라 마음껏 눌러봐도 괜찮아요.
             </p>
             <p className="mt-2.5 text-xs font-bold text-txt3">
               본 교육 프로그램 제작 · 이주원
@@ -190,7 +191,7 @@ export default function ControlHubPage() {
         </div>
 
         {/* 배정된 방 — 고정 표시 (학생용 변경 버튼 없음) */}
-        <div className="mt-6 pt-5 border-t border-brd flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div className="mt-6 pt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="text-base font-extrabold text-g1">{room}번 방</span>
           <span className="text-txt3">·</span>
           <span className="text-sm font-mono font-bold text-txt2">
@@ -203,14 +204,14 @@ export default function ControlHubPage() {
       </section>
 
       {/* 4개 스테이션 */}
-      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+      <section className="grid sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
         {STATIONS.map((s) => {
           const on = state.stations[s.key].active;
           return (
             <Link
               key={s.key}
               href={s.href}
-              className="group bg-bg-card border border-brd rounded-3xl p-6 hover:border-g3 hover:shadow-md transition"
+              className="group bg-bg-card rounded-3xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition"
             >
               <div className="flex items-center justify-between mb-3">
                 <s.Icon className="w-9 h-9 text-g1" />
@@ -224,7 +225,7 @@ export default function ControlHubPage() {
               </div>
               <p className="text-xs font-extrabold text-g1 mb-1">STEP {s.n}</p>
               <h2 className="text-lg font-extrabold mb-1.5">{s.title}</h2>
-              <p className="text-sm text-txt3 leading-snug">{s.desc}</p>
+              <p className="text-sm text-txt3 whitespace-nowrap">{s.desc}</p>
               <span className="inline-block mt-4 text-sm font-bold text-g1 group-hover:translate-x-0.5 transition-transform">
                 열기 →
               </span>
@@ -233,11 +234,11 @@ export default function ControlHubPage() {
         })}
       </section>
 
-      {/* 가상 데이터베이스 개요 */}
+      {/* 실습용 데이터베이스 개요 */}
       <section>
         <div className="flex items-center gap-2 mb-3">
           <Database className="w-5 h-5 text-g1 shrink-0" />
-          <h2 className="text-lg font-extrabold">가상 데이터베이스</h2>
+          <h2 className="text-lg font-extrabold">실습용 데이터베이스</h2>
           <span className="text-xs text-txt3">
             버튼을 누르면 데이터가 이 테이블들로 전송돼요
           </span>
@@ -302,7 +303,7 @@ export default function ControlHubPage() {
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
-              if (confirm(`${room}번 방의 가상 데이터를 모두 지울까요?`)) resetRoom(room);
+              if (confirm(`${room}번 방의 실습 데이터를 모두 지울까요?`)) resetRoom(room);
             }}
             className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2.5 hover:border-g3"
           >

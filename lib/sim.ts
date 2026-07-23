@@ -1,12 +1,12 @@
 "use client";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 교육용 "완전 가상" 시뮬레이션 스토어 (/control 실습실 전용)
+// 교육용 로컬 시뮬레이션 스토어 (/control 실습실 전용)
 //
 //   ▸ 실제 네트워크 / 실제 Supabase 를 전혀 쓰지 않는다.
 //   ▸ 모든 데이터는 브라우저(localStorage) 안에서만 살아 있다.
-//   ▸ 학생은 방 번호(1~15)별로 자기만의 "가상 데이터베이스"를 가진다.
-//   ▸ 스테이션(날씨·YOLO·센서)에서 버튼을 누르면 가상 테이블에 행이 INSERT
+//   ▸ 학생은 방 번호(1~15)별로 자기만의 "실습용 데이터베이스"를 가진다.
+//   ▸ 스테이션(날씨·YOLO·센서)에서 버튼을 누르면 실습용 테이블에 행이 INSERT
 //     되고, 이를 화면에서 "Supabase 로 전송되는 것처럼" 보여준다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -14,8 +14,8 @@ import { useCallback, useSyncExternalStore } from "react";
 
 export type Station = "weather" | "yolo" | "sensor" | "camera";
 
-// ━━━ 가상 테이블 행 타입 (실제 Supabase 스키마를 흉내) ━━━
-// 공통 베이스: 모든 가상 테이블 행이 가지는 컬럼.
+// ━━━ 실습용 테이블 행 타입 (실제 Supabase 스키마를 흉내) ━━━
+// 공통 베이스: 모든 실습용 테이블 행이 가지는 컬럼.
 export interface SimRow {
   id: number;
   created_at: string;
@@ -37,7 +37,7 @@ export interface SensorRow extends SimRow {
   soil?: number; // 토양수분(%) — 실물 센서 보드에도 있는 항목, 물 주기(관수) 판단 기준 (구 저장분에는 없음)
 }
 export interface CameraRow extends SimRow {
-  file: string; // 가상 스냅샷 파일명 (예: frame_0007.jpg)
+  file: string; // 시뮬레이션 스냅샷 파일명 (예: frame_0007.jpg)
   note: string; // 카메라가 본 것 (예: 딸기 잎 감지)
 }
 
@@ -427,7 +427,7 @@ export function useRoom(): [string, (room: string) => void] {
   return [room, setRoom];
 }
 
-// ━━━ 훅: 특정 방의 가상 상태 (변경 시 자동 리렌더) ━━━
+// ━━━ 훅: 특정 방의 실습 상태 (변경 시 자동 리렌더) ━━━
 export function useRoomState(room: string): RoomState {
   const subscribeRoom = useCallback(
     (cb: () => void) => subscribe((changed) => (changed === room ? cb() : undefined)),
