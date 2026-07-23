@@ -15,7 +15,7 @@ import {
   Station,
   RoomState,
 } from "@/lib/sim";
-import { LabShell, RoomBadge, fmtTime } from "../shared";
+import { LabShell, RoomBadge, fmtTime, useRequireRoom } from "../shared";
 import {
   eduConfigured,
   fetchRecentReadings,
@@ -927,6 +927,7 @@ function RealAppBridge() {
 
 export default function AppPreviewPage() {
   const [room] = useRoom();
+  useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
   const done = completedCount(state);
 

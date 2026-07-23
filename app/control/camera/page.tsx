@@ -31,6 +31,7 @@ import {
   DoneBanner,
   fmtTime,
   Term,
+  useRequireRoom,
 } from "../shared";
 import {
   Camera,
@@ -81,6 +82,7 @@ type Shot = { thumb: string; pred: Prediction | null };
 
 export default function CameraStationPage() {
   const [room] = useRoom();
+  useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
   const active = state.stations.camera.active;
 

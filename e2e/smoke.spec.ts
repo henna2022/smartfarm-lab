@@ -1,12 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openVirtualSensorLab } from "./helpers";
+import { openVirtualSensorLab, lockRoom, ROOM } from "./helpers";
 
 // ━━━ 수업 전 배포 회귀 스모크 테스트 ━━━
 //   ▸ 전 STEP(허브·1~4·캡스톤·퀴즈·초기화)의 핵심 흐름을 UI + localStorage 양쪽으로 검증.
 //   ▸ Playwright는 테스트마다 새 브라우저 컨텍스트를 쓰므로 localStorage는 항상 빈 상태에서 시작.
+//   ▸ 방 번호는 진입 화면에서 잠기므로, 진입 흐름 자체를 검증하는 테스트(1·1b) 외에는
+//     lockRoom()으로 잠금을 미리 심고 시작한다.
 //   ▸ 실제 KMA(기상청) 네트워크 호출은 하지 않는다 — STEP 1은 키 검증·잠금 해제까지만.
-
-const ROOM = "1"; // 기본 방 (dg_sim_room 미설정 시 DEFAULT_ROOM)
 const STATE_KEY = `dg_sim_state:${ROOM}`;
 const KMA_KEY = `dg_kma_key:${ROOM}`;
 
@@ -44,28 +44,63 @@ function seededState() {
     yolo_tests: [],
     camera_summary: "",
     automation_rules: [],
-    reflections: {},
     quiz: null,
   };
 }
 
 test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
-  test("1. 허브 — 방 15개·진행도 0/4·상단 버튼", async ({ page }) => {
+  test("1. 진입 — 첫 방문은 방 선택 화면, 번호를 누르면 잠기고 허브로", async ({
+    page,
+  }) => {
     await page.goto("/control");
 
-    // 방 버튼 1~15
-    await expect(page.getByRole("button", { name: /^([1-9]|1[0-5])$/ })).toHaveCount(15);
-    // 진행도 "0 / 4"
+    // 첫 방문(잠금 없음): 전용 진입 화면 + 방 버튼 1~15
+    await expect(
+      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^([1-9]|1[0-5])번 방$/ })
+    ).toHaveCount(15);
+
+    // 배정받은 번호를 누르면 곧바로 허브
+    await page.getByRole("button", { name: "3번 방", exact: true }).click();
     await expect(page.getByText("0 / 4")).toBeVisible();
+    // 방은 고정 배지로 표시 (변경 버튼 없음)
+    await expect(page.getByText("3번 방 · 보드 esp32-03").first()).toBeVisible();
     // 상단 버튼/링크
     await expect(page.getByRole("link", { name: "마무리 퀴즈" })).toBeVisible();
     await expect(page.getByRole("button", { name: "선생님 확인" })).toBeVisible();
     await expect(page.getByRole("link", { name: "내 앱" })).toBeVisible();
+
+    // localStorage에 잠금 저장 + 새로고침해도 진입 화면 없이 허브 유지
+    expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("3");
+    await page.reload();
+    await expect(page.getByText("0 / 4")).toBeVisible();
+    await expect(
+      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
+    ).toHaveCount(0);
   });
 
-  test("2. STEP 1 — 카드 ③ 잠금, 짧은 키 거부, 16자+ 키 저장 시 잠금 해제", async ({
+  test("1b. 선생님용 — ?room=N이 잠긴 방을 덮어쓴다", async ({ page }) => {
+    // 이미 2번 방으로 잠긴 PC에 ?room=5 로 진입 → 5번 방으로 재배정
+    await lockRoom(page, "2");
+    await page.goto("/control?room=5");
+    await expect(page.getByText("0 / 4")).toBeVisible();
+    await expect(page.getByText("5번 방 · 보드 esp32-05").first()).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("5");
+  });
+
+  test("2. STEP 1 — 미배정 리다이렉트, 편집기에서 짧은 키 거부, 16자+ 키 실행 시 잠금 해제", async ({
     page,
   }) => {
+    // 방이 잠기지 않은 채 STEP에 직접 들어가면 진입 화면으로 돌려보낸다
+    await page.goto("/control/weather");
+    await expect(
+      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
+    ).toBeVisible();
+
+    // 방 잠금 후 재진입
+    await lockRoom(page);
     await page.goto("/control/weather");
 
     // 카드 ③ 잠김 문구
@@ -74,19 +109,21 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     ).toBeVisible();
     await expect(page.getByText("잠김")).toBeVisible();
 
-    const input = page.getByPlaceholder("일반 인증키(Decoding)를 여기에 붙여넣기");
-    const saveBtn = page.getByRole("button", { name: "인증키 저장" });
+    // VSCode풍 편집기 — 파일 탭·serviceKey 빈칸·▶ 실행 버튼
+    await expect(page.getByText("weather.js")).toBeVisible();
+    const input = page.getByLabel("기상청 인증키");
+    const runBtn = page.getByRole("button", { name: "실행" });
 
-    // 15자 이하 키 → 거부
+    // 15자 이하 키 → 거부 (같은 안내 문구)
     await input.fill("a".repeat(15));
-    await saveBtn.click();
+    await runBtn.click();
     await expect(page.getByText("인증키가 너무 짧아요")).toBeVisible();
     expect(await page.evaluate((k) => localStorage.getItem(k), KMA_KEY)).toBeNull();
 
-    // 16자 이상 키 → 저장(약 1초 "확인 중…" 연출) 후 잠금 해제
+    // 16자 이상 키 → 실행(약 1초 "인증키 확인 중…" 연출) 후 잠금 해제
     const validKey = "TESTKEY1234567890ABCDEF";
     await input.fill(validKey);
-    await saveBtn.click();
+    await runBtn.click();
     await expect(page.getByText("저장된 인증키")).toBeVisible();
     await expect(
       page.getByText("아직 인증키가 없어서 날씨 기능이 작동하지 않아요")
@@ -105,6 +142,7 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
   }) => {
     // 실제 tfjs 학습(임베딩 추출 포함)이 도는 테스트 — CPU 백엔드 폴백까지 감안해 여유 있게
     test.setTimeout(300_000);
+    await lockRoom(page);
     await page.goto("/control/yolo");
 
     // 셀프호스팅 MobileNet 특징 추출기 로드 완료
@@ -219,6 +257,7 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     page,
   }) => {
     // launchOptions 의 가짜 카메라(--use-fake-device-for-media-stream)로 실물 흐름 검증
+    await lockRoom(page);
     await page.goto("/control/camera");
 
     // 새 브라우저 컨텍스트 → IndexedDB 에 STEP 2 모델이 없음 → 안내 표시
@@ -250,6 +289,7 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     page,
   }) => {
     // getUserMedia 를 강제로 실패시켜 폴백 경로 검증 (권한 거부/카메라 없음 상황)
+    await lockRoom(page);
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = () =>
         Promise.reject(new DOMException("denied", "NotAllowedError"));
@@ -276,6 +316,7 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     page,
   }) => {
     // 4 STEP 완료 상태를 localStorage에 시드 (페이지 스크립트 실행 전 주입)
+    await lockRoom(page);
     await page.addInitScript(
       ([key, state]) => {
         localStorage.setItem(key as string, JSON.stringify(state));
@@ -318,6 +359,7 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
   });
 
   test("7. 퀴즈 — 문항 7개·임의 답 선택 후 채점 동작", async ({ page }) => {
+    await lockRoom(page);
     await page.goto("/control/quiz");
 
     const fieldsets = page.locator("fieldset");
@@ -339,8 +381,11 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     expect(state.quiz.score).toBeLessThanOrEqual(7);
   });
 
-  test("8. 초기화 — 키·상태 시드 후 '이 방 초기화'로 모두 삭제", async ({ page }) => {
-    // 진행 상태 + STEP 1 인증키 시드
+  test("8. 초기화 — 키·상태 시드 후 '이 방 초기화'로 모두 삭제 (방 잠금은 유지)", async ({
+    page,
+  }) => {
+    // 방 잠금 + 진행 상태 + STEP 1 인증키 시드
+    await lockRoom(page);
     await page.addInitScript(
       ([stateKey, kmaKey, state]) => {
         localStorage.setItem(stateKey as string, JSON.stringify(state));
@@ -376,5 +421,11 @@ test.describe("닥터그린 가상 실습실 회귀 스모크", () => {
     expect(state.yolo_runs).toEqual([]);
     expect(state.automation_rules).toEqual([]);
     expect(state.quiz).toBeNull();
+
+    // '이 방 초기화'는 데이터만 지운다 — 방 배정 잠금은 풀리지 않는다
+    expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe(ROOM);
+    await expect(
+      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
+    ).toHaveCount(0);
   });
 });

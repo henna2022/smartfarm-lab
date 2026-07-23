@@ -72,13 +72,13 @@ export interface RoomState {
   yolo_tests: YoloTest[]; // STEP2 혼동행렬(정답 vs 예측)
   camera_summary: string; // STEP4 카메라가 본 것 요약
   automation_rules: AutoRule[]; // 캡스톤 자동화 규칙
-  reflections: Record<string, string>; // 단계별 성찰 메모
   quiz: { score: number; total: number; at: string } | null; // 마무리 골든벨 퀴즈 결과
 }
 
 // ━━━ 방 번호 1~15 ━━━
 export const ROOMS: string[] = Array.from({ length: 15 }, (_, i) => String(i + 1));
-export const DEFAULT_ROOM = "1";
+/** 방 미배정 상태 — 허브가 방 선택(진입) 화면을 보여주는 기준 */
+export const NO_ROOM = "";
 
 const ROOM_KEY = "dg_sim_room";
 const stateKey = (room: string) => `dg_sim_state:${room}`;
@@ -154,10 +154,11 @@ function emptyState(): RoomState {
     yolo_tests: [],
     camera_summary: "",
     automation_rules: [],
-    reflections: {},
     quiz: null,
   };
 }
+// 참고: 예전 저장분에 있던 reflections("생각 정리") 필드는 load()의 스프레드 병합으로
+// 읽기는 그대로 허용된다(크래시 없음). 쓰기·표시만 하지 않는다.
 
 // ━━━ 인메모리 캐시 + 구독자 (간단한 외부 스토어) ━━━
 const cache = new Map<string, RoomState>();
@@ -332,12 +333,6 @@ export function removeRule(room: string, id: number) {
   save(room, { ...s, automation_rules: s.automation_rules.filter((r) => r.id !== id) });
 }
 
-// ━━━ 단계별 성찰 메모(key별로 교체, 불변 객체) ━━━
-export function setReflection(room: string, key: string, text: string) {
-  const s = load(room);
-  save(room, { ...s, reflections: { ...s.reflections, [key]: text } });
-}
-
 // ━━━ 마무리 골든벨 퀴즈 결과(불변 갱신) ━━━
 export function setQuizResult(room: string, score: number, total: number) {
   const s = load(room);
@@ -365,7 +360,6 @@ export function depthSummary(s: RoomState): {
   rules: number;
   sources: number;
   experiments: number;
-  reflections: number;
   camera: boolean;
   quiz: string | null;
 } {
@@ -373,28 +367,50 @@ export function depthSummary(s: RoomState): {
     rules: s.automation_rules.length,
     sources: automationSourcesUsed(s).length,
     experiments: s.yolo_runs.length,
-    reflections: Object.values(s.reflections).filter((v) => v.trim().length > 0).length,
     camera: s.camera_summary.trim().length > 0,
     quiz: s.quiz ? s.quiz.score + "/" + s.quiz.total : null,
   };
 }
 
-// ━━━ 현재 방 번호 외부 스토어 ━━━
+// ━━━ 현재 방 번호 외부 스토어 (교사 배정 후 잠금) ━━━
+//   ▸ 학생은 진입 화면에서 한 번 고르면 그 뒤로 바꿀 수 없다(잠금).
+//   ▸ 선생님용 예외: ① URL ?room=N 으로 덮어쓰기(하드 로드 시 반영),
+//     ② 허브의 "방 배정 다시 하기"(clearRoom)로 잠금 해제.
 let currentRoom: string | null = null;
 const roomListeners = new Set<() => void>();
 
 function getRoomSnapshot(): string {
   if (currentRoom == null) {
-    if (typeof window === "undefined") return DEFAULT_ROOM;
-    const saved = safeGet(ROOM_KEY);
-    currentRoom = saved && ROOMS.includes(saved) ? saved : DEFAULT_ROOM;
+    if (typeof window === "undefined") return NO_ROOM;
+    // 선생님용: ?room=N 이 있으면 잠긴 방보다 우선한다 (PC 사전 세팅·잘못 고른 방 교정)
+    const fromQuery = new URLSearchParams(window.location.search).get("room");
+    if (fromQuery && ROOMS.includes(fromQuery)) {
+      currentRoom = fromQuery;
+      safeSet(ROOM_KEY, fromQuery);
+    } else {
+      const saved = safeGet(ROOM_KEY);
+      currentRoom = saved && ROOMS.includes(saved) ? saved : NO_ROOM;
+    }
   }
   return currentRoom;
 }
 
+/** 현재 잠긴 방 번호 (미배정이면 NO_ROOM) — 훅 밖(가드·이벤트 핸들러)에서 사용 */
+export function getLockedRoom(): string {
+  return getRoomSnapshot();
+}
+
 export function setRoom(r: string) {
-  currentRoom = ROOMS.includes(r) ? r : DEFAULT_ROOM;
+  if (!ROOMS.includes(r)) return; // 유효하지 않은 값은 무시 (잠금 유지)
+  currentRoom = r;
   safeSet(ROOM_KEY, currentRoom);
+  roomListeners.forEach((fn) => fn());
+}
+
+/** 선생님용: 방 배정 잠금 해제 — 진입 화면으로 돌아간다 (방별 데이터는 그대로 유지) */
+export function clearRoom() {
+  currentRoom = NO_ROOM;
+  safeRemove(ROOM_KEY);
   roomListeners.forEach((fn) => fn());
 }
 
@@ -406,7 +422,7 @@ export function useRoom(): [string, (room: string) => void] {
       return () => roomListeners.delete(cb);
     },
     getRoomSnapshot,
-    () => DEFAULT_ROOM
+    () => NO_ROOM
   );
   return [room, setRoom];
 }

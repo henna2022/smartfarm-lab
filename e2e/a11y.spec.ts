@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { openVirtualSensorLab } from "./helpers";
+import { openVirtualSensorLab, lockRoom } from "./helpers";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -37,7 +37,6 @@ function seededState() {
     yolo_tests: [],
     camera_summary: "",
     automation_rules: [],
-    reflections: {},
     quiz: null,
   };
 }
@@ -77,27 +76,37 @@ async function scan(page: Page, screen: string) {
 test.describe("axe-core 접근성 감사", () => {
   test.skip(!RUN_A11Y, "A11Y=1일 때만 실행 (smoke 8종과 분리)");
 
+  test("진입 — 방 선택 화면", async ({ page }) => {
+    await page.goto("/control");
+    await expect(
+      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
+    ).toBeVisible();
+    await scan(page, "00-room-entry");
+  });
+
   test("허브 /control", async ({ page }) => {
+    await lockRoom(page);
     await page.goto("/control");
     await expect(page.getByText("0 / 4")).toBeVisible();
     await scan(page, "01-hub");
   });
 
   test("허브 — 선생님 확인 오버레이", async ({ page }) => {
+    await lockRoom(page);
     await page.goto("/control");
     await page.getByRole("button", { name: "선생님 확인" }).click();
     await scan(page, "02-hub-teacher-overlay");
   });
 
-  test("STEP 1 /control/weather — 초기 + 키 저장 후", async ({ page }) => {
+  test("STEP 1 /control/weather — 초기(편집기) + 키 실행 후", async ({ page }) => {
+    await lockRoom(page);
     await page.goto("/control/weather");
     await expect(page.getByText("잠김")).toBeVisible();
+    await expect(page.getByText("weather.js")).toBeVisible();
     await scan(page, "03-weather-locked");
 
-    await page
-      .getByPlaceholder("일반 인증키(Decoding)를 여기에 붙여넣기")
-      .fill("TESTKEY1234567890ABCDEF");
-    await page.getByRole("button", { name: "인증키 저장" }).click();
+    await page.getByLabel("기상청 인증키").fill("TESTKEY1234567890ABCDEF");
+    await page.getByRole("button", { name: "실행" }).click();
     await expect(page.getByText("저장된 인증키")).toBeVisible();
     await expect(page.getByText("켜짐")).toBeVisible();
     await scan(page, "04-weather-unlocked");
@@ -105,6 +114,7 @@ test.describe("axe-core 접근성 감사", () => {
 
   test("STEP 2 /control/yolo — 견본 로드 + 학습·평가 완료 후", async ({ page }) => {
     test.setTimeout(300_000); // 실제 tfjs 학습(임베딩 추출 포함)이 도는 화면
+    await lockRoom(page);
     await page.goto("/control/yolo");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
@@ -141,6 +151,7 @@ test.describe("axe-core 접근성 감사", () => {
   });
 
   test("STEP 4 /control/camera — 실물 웹캠(가짜 카메라) 라이브 켠 후", async ({ page }) => {
+    await lockRoom(page);
     await page.goto("/control/camera");
     await page.getByRole("button", { name: "웹캠 연결하기" }).click();
     await expect(page.getByText("LIVE", { exact: true })).toBeVisible({
@@ -151,6 +162,7 @@ test.describe("axe-core 접근성 감사", () => {
   });
 
   test("캡스톤 /control/app — 4 STEP 완료 시드", async ({ page }) => {
+    await lockRoom(page);
     await page.addInitScript(
       ([key, state]) => {
         localStorage.setItem(key as string, JSON.stringify(state));
@@ -163,6 +175,7 @@ test.describe("axe-core 접근성 감사", () => {
   });
 
   test("퀴즈 /control/quiz", async ({ page }) => {
+    await lockRoom(page);
     await page.goto("/control/quiz");
     await expect(page.locator("fieldset")).toHaveCount(7);
     await scan(page, "10-quiz");

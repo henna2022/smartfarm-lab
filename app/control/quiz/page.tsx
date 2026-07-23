@@ -20,6 +20,7 @@ import {
   ConceptCard,
   StepTitle,
   DoneBanner,
+  useRequireRoom,
 } from "../shared";
 import {
   Flag,
@@ -121,6 +122,7 @@ function comment(score: number): ReactNode {
 
 export default function QuizPage() {
   const [room] = useRoom();
+  useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
 
   // 문항별 선택(보기 문자열). null = 아직 안 고름

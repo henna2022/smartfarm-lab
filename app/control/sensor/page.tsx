@@ -15,7 +15,6 @@ import {
   insertSensor,
   activateStation,
   deactivateStation,
-  setReflection,
 } from "@/lib/sim";
 import {
   eduConfigured,
@@ -44,6 +43,7 @@ import {
   DoneBanner,
   fmtTime,
   Term,
+  useRequireRoom,
 } from "../shared";
 import {
   Thermometer,
@@ -53,7 +53,6 @@ import {
   Wind,
   Search,
   RotateCcw,
-  MessageSquareText,
   PartyPopper,
   Eye,
   Power,
@@ -81,6 +80,7 @@ const STALE_SEC = 15; // 이 시간 넘게 새 값이 없으면 "오프라인 �
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 export default function SensorStationPage() {
   const [room] = useRoom();
+  useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const deviceId = `esp32-${room.padStart(2, "0")}`;
   const configured = eduConfigured();
 
@@ -594,23 +594,6 @@ function RealSensorLab({
                 펌프는 <b>한 번에 4초만</b> 물을 주고 스스로 멈추는 안전 방식이라, 급수 중에는
                 버튼이 잠겨요.
               </p>
-            </div>
-
-            {/* ③ 생각 정리(성찰) — 가상 모드와 같은 키를 사용 */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
-              <div className="flex items-center gap-2 mb-2">
-                <MessageSquareText className="w-5 h-5 shrink-0" />
-                <h2 className="text-base font-extrabold">
-                  생각 정리 — 화면의 값이 진짜 센서에서 온다는 걸 어떻게 확인할 수 있을까요?
-                </h2>
-              </div>
-              <textarea
-                value={state.reflections["sensor"] ?? ""}
-                onChange={(e) => setReflection(room, "sensor", e.target.value)}
-                rows={3}
-                placeholder="예: 센서에 입김을 불었더니 그래프의 습도가 바로 올라갔어요."
-                className="w-full rounded-xl border border-brd bg-bg-main p-3 text-sm text-txt2 leading-relaxed resize-none focus:outline-none focus:border-g3"
-              />
             </div>
 
             {/* 안전망: 언제든 가상 모드로 */}
@@ -1158,22 +1141,6 @@ function VirtualSensorLab({
                   </p>
                 </div>
 
-                {/* ⑤ 🤔 생각 정리(성찰) */}
-                <div className="bg-bg-card border border-brd rounded-2xl p-5">
-                  <div className="flex items-center gap-2 mb-2">
-                    <MessageSquareText className="w-5 h-5 shrink-0" />
-                    <h2 className="text-base font-extrabold">
-                      생각 정리 — 데이터에서 이상한 값을 빨리 찾아내면 농장에 어떤 도움이 될까요?
-                    </h2>
-                  </div>
-                  <textarea
-                    value={state.reflections["sensor"] ?? ""}
-                    onChange={(e) => setReflection(room, "sensor", e.target.value)}
-                    rows={3}
-                    placeholder="예: 물통이 새거나 센서가 고장 났을 때 빨리 알아채서 작물을 지킬 수 있어요."
-                    className="w-full rounded-xl border border-brd bg-bg-main p-3 text-sm text-txt2 leading-relaxed resize-none focus:outline-none focus:border-g3"
-                  />
-                </div>
               </>
             )}
           </>

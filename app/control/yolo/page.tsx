@@ -24,7 +24,6 @@ import {
   clearYoloRuns,
   addYoloTest,
   clearYoloTests,
-  setReflection,
 } from "@/lib/sim";
 import {
   LabShell,
@@ -38,6 +37,7 @@ import {
   DoneBanner,
   fmtTime,
   Term,
+  useRequireRoom,
 } from "../shared";
 import {
   Camera,
@@ -50,7 +50,6 @@ import {
   Check,
   X,
   FlaskConical,
-  MessageSquareText,
   Search,
   Brain,
   Smartphone,
@@ -187,65 +186,6 @@ const EvalResultsGrid = memo(function EvalResultsGrid({
   );
 });
 
-/** ⑥ 생각 정리 — 키 입력마다 스토어(localStorage 직렬화)+페이지 전체 리렌더가 돌지
- *  않도록, 입력은 이 작은 컴포넌트의 로컬 상태로 받고 저장은 잠깐 멈췄을 때(0.5초)
- *  한 번만 한다. (blur·언마운트 시에도 마지막 내용을 저장해 글자가 유실되지 않는다) */
-const ReflectionCard = memo(function ReflectionCard({
-  room,
-  saved,
-}: {
-  room: string;
-  saved: string;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const pending = useRef<{ room: string; text: string } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const flush = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    if (pending.current) {
-      setReflection(pending.current.room, "yolo", pending.current.text);
-      pending.current = null;
-    }
-    setDraft(null); // 이후 표시는 스토어 값으로
-  }, []);
-
-  // 언마운트(페이지 이동) 시 저장 안 된 마지막 내용을 반드시 커밋
-  useEffect(() => flush, [flush]);
-
-  const onChange = (text: string) => {
-    setDraft(text);
-    pending.current = { room, text };
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(flush, 500);
-  };
-
-  const shown = draft ?? saved;
-  return (
-    <div className="bg-bg-card border border-brd rounded-2xl p-5">
-      <StepTitle n={6}>생각 정리</StepTitle>
-      <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
-        <MessageSquareText className="w-4 h-4 shrink-0 mt-0.5" />
-        <span>
-          AI 정확도를 높이려면 어떻게 해야 할까요? (샘플 수·epoch 실험에서 알게 된
-          점을 적어보세요)
-        </span>
-      </p>
-      <textarea
-        value={shown}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={flush}
-        rows={3}
-        placeholder="예: epoch를 늘리면 정확도가 오르지만 어느 순간부터는 거의 안 올랐다…"
-        className="w-full rounded-xl border border-brd bg-bg-main p-3 text-sm text-txt2 resize-y focus:border-g1 focus:outline-none"
-      />
-      {shown.trim().length > 0 && (
-        <p className="text-xs text-g1 font-bold mt-2">✓ 저장됨</p>
-      )}
-    </div>
-  );
-});
 
 // 가상 Supabase 패널 — props(rows 참조)가 안 바뀌면 리렌더 생략.
 // columns/format 이 매 렌더마다 새 참조면 memo 가 무력화되므로 모듈 상수로 둔다.
@@ -262,6 +202,7 @@ const diagFormat = (k: string, v: unknown) =>
 
 export default function YoloStationPage() {
   const [room] = useRoom();
+  useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
   const active = state.stations.yolo.active;
 
@@ -1059,9 +1000,6 @@ export default function YoloStationPage() {
                 </button>
               </div>
             )}
-
-            {/* ⑥ 생각 정리 (전원) — 로컬 드래프트 + 0.5초 디바운스 저장 (타이핑 렉 방지) */}
-            <ReflectionCard room={room} saved={state.reflections["yolo"] ?? ""} />
           </>
         }
         right={

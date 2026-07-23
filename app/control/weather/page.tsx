@@ -22,7 +22,7 @@ import {
   LockOpen,
   MapPin,
   FlaskConical,
-  MessageSquareText,
+  Play,
   Smartphone,
   type LucideIcon,
 } from "lucide-react";
@@ -32,7 +32,6 @@ import {
   insertWeather,
   activateStation,
   deactivateStation,
-  setReflection,
   safeGet,
   safeSet,
 } from "@/lib/sim";
@@ -49,6 +48,7 @@ import {
   DoneBanner,
   fmtTime,
   Term,
+  useRequireRoom,
 } from "../shared";
 
 // 위치 권한이 없을 때 쓰는 대표 지역의 기상청 격자(nx, ny) + 체험 모드용 기준값
@@ -94,15 +94,33 @@ const KEY_STEPS: { title: string; desc: React.ReactNode }[] = [
     desc: "활용신청 후 몇 초~1분이면 마이페이지에 키가 보여요. 두 종류 중 Decoding 키를 복사해요.",
   },
   {
-    title: "복사한 키를 아래 칸에 붙여넣기 → 인증키 저장",
-    desc: "복사한 일반 인증키(Decoding)를 아래 ①의 입력칸에 붙여넣고 ‘인증키 저장’을 눌러요.",
+    title: "복사한 키를 아래 코드의 빈칸에 붙여넣기 → ▶ 실행",
+    desc: "복사한 일반 인증키(Decoding)를 아래 ① 코드의 serviceKey 빈칸에 붙여넣고 ▶ 실행을 눌러요.",
   },
 ];
+
+// ━━━ ① VSCode풍 편집기 — 코드 한 줄 (줄 번호 + 구문 강조) ━━━
+//   ▸ 외부 편집기 라이브러리 없이 마크업/Tailwind로만 구성.
+//   ▸ 다크 배경(#0f172a) 위 텍스트 색은 전부 대비 4.5:1 이상을 쓴다.
+function EditorLine({ n, children }: { n: number; children?: React.ReactNode }) {
+  return (
+    <div className="flex items-center min-w-max">
+      <span
+        aria-hidden="true"
+        className="w-10 shrink-0 pr-3 text-right text-[#94a3b8] select-none"
+      >
+        {n}
+      </span>
+      <div className="flex items-center whitespace-pre pr-4">{children ?? " "}</div>
+    </div>
+  );
+}
 
 type Phase = "idle" | "locating" | "fetching" | "sim";
 
 export default function WeatherStationPage() {
   const [room] = useRoom();
+  useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
   const active = state.stations.weather.active;
 
@@ -390,32 +408,105 @@ export default function WeatherStationPage() {
                   </button>
                 </div>
               ) : (
+                /* VSCode풍 편집기 — serviceKey 빈칸에 인증키를 붙여넣고 ▶ 실행 */
                 <>
-                  <div className="flex gap-2">
-                    <input
-                      value={keyDraft}
-                      onChange={(e) => setKeyDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") saveKey();
-                      }}
-                      disabled={keyChecking}
-                      placeholder="일반 인증키(Decoding)를 여기에 붙여넣기"
-                      className="flex-1 min-w-0 bg-bg-main border border-brd rounded-xl px-3.5 py-2.5 text-[13px] font-mono focus:outline-none focus:border-g3 disabled:opacity-60"
-                    />
-                    <button
-                      onClick={saveKey}
-                      disabled={!keyDraft.trim() || keyChecking}
-                      className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 shrink-0"
-                    >
-                      {keyChecking ? (
-                        "인증키 확인 중…"
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5">
-                          <KeyRound className="w-4 h-4" />
-                          인증키 저장
+                  <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
+                    {/* 창 타이틀 바 */}
+                    <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
+                      <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
+                        <span className="w-3 h-3 rounded-full bg-[#f87171]" />
+                        <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
+                        <span className="w-3 h-3 rounded-full bg-[#34d399]" />
+                      </span>
+                      <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
+                        weather.js
+                      </span>
+                    </div>
+
+                    {/* 코드 영역 — 줄 번호 + 구문 강조, serviceKey 문자열이 입력칸 */}
+                    <div className="font-mono text-[12.5px] leading-relaxed py-3 overflow-x-auto thin-scroll">
+                      <EditorLine n={1}>
+                        <span className="text-[#94a3b8]">
+                          {"// 기상청 날씨 요청 — serviceKey에 인증키를 넣고 실행해요"}
                         </span>
-                      )}
-                    </button>
+                      </EditorLine>
+                      <EditorLine n={2}>
+                        <span className="text-[#c792ea]">const</span>
+                        <span className="text-[#e2e8f0]"> serviceKey = </span>
+                        <span className="text-[#7ee2b8]">&quot;</span>
+                        <label htmlFor="kma-key-input" className="sr-only">
+                          기상청 인증키
+                        </label>
+                        <input
+                          id="kma-key-input"
+                          value={keyDraft}
+                          onChange={(e) => setKeyDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") saveKey();
+                          }}
+                          disabled={keyChecking}
+                          placeholder="여기에 인증키 붙여넣기"
+                          autoComplete="off"
+                          spellCheck={false}
+                          className="w-[30ch] bg-transparent font-mono text-[12.5px] text-[#fde68a] placeholder:text-[#94a3b8] border-b border-dashed border-[#94a3b8] focus:border-[#7ee2b8] focus:outline-none disabled:opacity-60 px-1"
+                        />
+                        <span className="text-[#7ee2b8]">&quot;</span>
+                        <span className="text-[#e2e8f0]">;</span>
+                      </EditorLine>
+                      <EditorLine n={3} />
+                      <EditorLine n={4}>
+                        <span className="text-[#c792ea]">const</span>
+                        <span className="text-[#e2e8f0]"> url = </span>
+                        <span className="text-[#7ee2b8]">
+                          &quot;https://apis.data.go.kr/1360000&quot;
+                        </span>
+                      </EditorLine>
+                      <EditorLine n={5}>
+                        <span className="text-[#e2e8f0]">{"  + "}</span>
+                        <span className="text-[#7ee2b8]">
+                          &quot;/VilageFcstInfoService_2.0/getUltraSrtNcst&quot;
+                        </span>
+                      </EditorLine>
+                      <EditorLine n={6}>
+                        <span className="text-[#e2e8f0]">{"  + "}</span>
+                        <span className="text-[#7ee2b8]">&quot;?serviceKey=&quot;</span>
+                        <span className="text-[#e2e8f0]"> + serviceKey</span>
+                      </EditorLine>
+                      <EditorLine n={7}>
+                        <span className="text-[#e2e8f0]">{"  + "}</span>
+                        <span className="text-[#7ee2b8]">
+                          &quot;&amp;dataType=JSON&amp;nx=60&amp;ny=127&quot;
+                        </span>
+                        <span className="text-[#e2e8f0]">;</span>
+                      </EditorLine>
+                      <EditorLine n={8} />
+                      <EditorLine n={9}>
+                        <span className="text-[#c792ea]">const</span>
+                        <span className="text-[#e2e8f0]"> res = </span>
+                        <span className="text-[#c792ea]">await</span>
+                        <span className="text-[#e2e8f0]"> </span>
+                        <span className="text-[#82aaff]">fetch</span>
+                        <span className="text-[#e2e8f0]">(url); </span>
+                        <span className="text-[#94a3b8]">{"// 기상청에 요청"}</span>
+                      </EditorLine>
+                    </div>
+
+                    {/* 실행 바 */}
+                    <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
+                      <button
+                        onClick={saveKey}
+                        disabled={!keyDraft.trim() || keyChecking}
+                        className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
+                      >
+                        <Play className="w-3.5 h-3.5 shrink-0" />
+                        실행
+                      </button>
+                      <span className="text-[11px] font-mono text-[#94a3b8]" role="status">
+                        {keyChecking
+                          ? "인증키 확인 중…"
+                          : "빈칸에 인증키를 붙여넣고 실행을 눌러요 (키는 이 PC에만 저장돼요)"}
+                      </span>
+                    </div>
                   </div>
                   {keyError && (
                     <p className="flex items-start gap-1.5 text-xs font-bold text-[#C0392B] mt-2">
@@ -589,23 +680,6 @@ export default function WeatherStationPage() {
               )}
             </div>
 
-            {/* 🤔 생각 정리 — 성찰 입력 (전원, state.reflections["weather"]에 저장) */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
-              <h3 className="flex items-center gap-1.5 text-base font-extrabold mb-1">
-                <MessageSquareText className="w-4 h-4 shrink-0" />
-                생각 정리
-              </h3>
-              <p className="text-sm text-txt2 mb-3">
-                나라가 날씨 데이터를 누구나 무료로 쓰게 여는 이유는 뭘까요?
-              </p>
-              <textarea
-                value={state.reflections["weather"] ?? ""}
-                onChange={(e) => setReflection(room, "weather", e.target.value)}
-                rows={3}
-                placeholder="내 생각을 자유롭게 적어보세요."
-                className="w-full resize-none rounded-xl border border-brd bg-bg-main px-3.5 py-2.5 text-sm text-txt placeholder:text-txt3 focus:outline-none focus:border-g3"
-              />
-            </div>
           </>
         }
         right={

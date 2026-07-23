@@ -9,6 +9,7 @@ import {
   useRoom,
   useRoomState,
   resetRoom,
+  clearRoom,
   completedCount,
   isStorageLimited,
 } from "@/lib/sim";
@@ -28,6 +29,7 @@ import {
   Smartphone,
   Database,
   Flag,
+  Sprout,
   type LucideIcon,
 } from "lucide-react";
 
@@ -73,6 +75,42 @@ const STATIONS: {
   },
 ];
 
+// ━━━ 진입 화면 — 첫 방문 시 선생님이 배정한 방 번호를 한 번 고르면 잠긴다 ━━━
+function RoomEntryScreen({ onSelect }: { onSelect: (room: string) => void }) {
+  return (
+    <main className="lab-page min-h-screen flex items-center justify-center px-6 py-12">
+      <div className="w-full max-w-2xl text-center">
+        <div className="flex items-center justify-center gap-2 font-extrabold text-g1 mb-6">
+          <Sprout className="w-6 h-6 shrink-0" />
+          <span className="text-base">닥터 그린 · 가상 실습실</span>
+        </div>
+        <h1 className="text-3xl font-extrabold mb-2">
+          선생님이 알려준 내 방 번호를 눌러 시작해요
+        </h1>
+        <p className="text-sm text-txt2 mb-8">
+          내 보드에 붙은 스티커 번호와 같아요. 한 번 고르면 이 PC에 고정돼요.
+        </p>
+        <div className="grid grid-cols-5 gap-3 max-w-md mx-auto">
+          {ROOMS.map((r) => (
+            <button
+              key={r}
+              onClick={() => onSelect(r)}
+              aria-label={`${r}번 방`}
+              className="h-16 rounded-2xl text-xl font-extrabold bg-bg-card border border-brd text-txt2 hover:border-g3 hover:text-g1 active:scale-[0.97] transition"
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        <p className="mt-8 text-xs text-txt3">
+          잘못 골랐다면 선생님께 말해요. (선생님: 허브의 ‘방 배정 다시 하기’ 또는 주소 뒤에
+          ?room=번호)
+        </p>
+      </div>
+    </main>
+  );
+}
+
 export default function ControlHubPage() {
   const [room, setRoom] = useRoom();
   const state = useRoomState(room);
@@ -84,6 +122,16 @@ export default function ControlHubPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- isStorageLimited()는 localStorage 쓰기 프로브라 렌더 중 호출 불가, SSR 불일치 방지 위해 마운트 후 1회만 반영(설계 의도)
     setStorageLimited(isStorageLimited());
   }, []);
+
+  // SSR/하이드레이션 중에는 방 값이 아직 없어(NO_ROOM) 진입 화면이 잘못 스치듯 보일 수
+  // 있다 → 마운트 후에 진입 화면/허브를 결정한다.
+  const [mounted, setMounted] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 하이드레이션 완료 후에만 잠긴 방 값을 신뢰할 수 있어 마운트 1회 게이트가 설계 의도
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return <div className="lab-page min-h-screen" />;
+
+  // 아직 방이 배정되지 않은 첫 방문 → 전용 진입 화면 (고르면 바로 허브로)
+  if (!room) return <RoomEntryScreen onSelect={setRoom} />;
 
   return (
     <LabShell
@@ -141,24 +189,16 @@ export default function ControlHubPage() {
           </div>
         </div>
 
-        {/* 방 번호 1~15 */}
-        <div className="mt-6 pt-5 border-t border-brd">
-          <p className="text-xs font-bold text-txt2 mb-2.5">내 방 번호를 골라주세요</p>
-          <div className="flex flex-wrap gap-2">
-            {ROOMS.map((r) => (
-              <button
-                key={r}
-                onClick={() => setRoom(r)}
-                className={`w-12 h-12 rounded-xl text-base font-bold transition ${
-                  r === room
-                    ? "bg-g1 text-white"
-                    : "bg-bg-main border border-brd text-txt2 hover:border-g3"
-                }`}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
+        {/* 배정된 방 — 고정 표시 (학생용 변경 버튼 없음) */}
+        <div className="mt-6 pt-5 border-t border-brd flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="text-base font-extrabold text-g1">{room}번 방</span>
+          <span className="text-txt3">·</span>
+          <span className="text-sm font-mono font-bold text-txt2">
+            보드 esp32-{room.padStart(2, "0")}
+          </span>
+          <span className="text-xs text-txt3">
+            방 번호는 고정이에요. 바꿔야 하면 선생님께 말해요.
+          </span>
         </div>
       </section>
 
@@ -280,6 +320,21 @@ export default function ControlHubPage() {
             className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
           >
             모든 방 초기화 (선생님용)
+          </button>
+          <button
+            onClick={() => {
+              if (
+                confirm("이 PC의 방 배정을 다시 할까요? 방 선택 화면으로 돌아갑니다.") &&
+                confirm(
+                  "방 잠금만 풀립니다. 방 데이터는 남아 있어요. 정말 진행할까요?"
+                )
+              ) {
+                clearRoom();
+              }
+            }}
+            className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
+          >
+            방 배정 다시 하기 (선생님용)
           </button>
         </div>
       </section>

@@ -12,10 +12,19 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Sprout, X, Check, Database, ClipboardCheck } from "lucide-react";
-import { depthSummary, RoomState, SimRow, Station, StationState } from "@/lib/sim";
+import {
+  depthSummary,
+  getLockedRoom,
+  NO_ROOM,
+  RoomState,
+  SimRow,
+  Station,
+  StationState,
+} from "@/lib/sim";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
@@ -102,12 +111,22 @@ export function StatusPill({ active }: { active: boolean }) {
   );
 }
 
+// ━━━ 방 배지 — 교사가 배정한 방을 고정 표시 (학생용 변경 버튼 없음) ━━━
 export function RoomBadge({ room }: { room: string }) {
+  if (!room) return null;
   return (
     <span className="text-sm font-extrabold text-white bg-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap">
-      {room}번 방
+      {room}번 방 · 보드 esp32-{room.padStart(2, "0")}
     </span>
   );
+}
+
+// ━━━ 방 배정 가드 — 아직 방이 잠기지 않은 채 STEP 화면에 오면 진입 화면(/control)으로 ━━━
+export function useRequireRoom() {
+  const router = useRouter();
+  useEffect(() => {
+    if (getLockedRoom() === NO_ROOM) router.replace("/control");
+  }, [router]);
 }
 
 // ━━━ 교사 모니터링(ADR-001 옵션 A: 무서버 "진행 코드") ━━━
@@ -240,7 +259,6 @@ export function TeacherCheckButton({
           <DepthBadge label="자동화 규칙" value={`${depth.rules}개`} on={depth.rules > 0} />
           <DepthBadge label="데이터" value={`${depth.sources}종`} on={depth.sources > 0} />
           <DepthBadge label="AI 실험" value={`${depth.experiments}회`} on={depth.experiments > 0} />
-          <DepthBadge label="성찰" value={`${depth.reflections}개`} on={depth.reflections > 0} />
           <DepthBadge label="카메라 요약" value={depth.camera ? "✓" : "–"} on={depth.camera} />
           <DepthBadge label="퀴즈" value={depth.quiz ?? "–"} on={depth.quiz != null} />
         </div>
