@@ -50,8 +50,8 @@
 
 ### 배포·테스트 상태
 
-- **프로덕션 배포 완료**(2026-07-23, 사용자 승인 후 `vercel --prod`): `22289cd` 시점 코드. 즉 **프로덕션에서 LED·팬·펌프 실물 제어 전부 가능**.
-- e2e 스모크 **9종**(`e2e/smoke.spec.ts` — 허브/STEP1/STEP2/STEP3/STEP4/STEP4폴백(5b)/캡스톤/퀴즈/초기화) 로컬·프로덕션 9/9 통과(prod e2e 2026-07-23, 최종 배포 후 재확인). a11y **8종**(`e2e/a11y.spec.ts`, axe serious 0건 유지). 실행: `npm run test:e2e` / `test:e2e:prod` / `test:a11y` / `preflight`(수업 전 원커맨드, `scripts/preflight.sh`).
+- **프로덕션 배포 완료**(2026-07-23 저녁, 사용자 직접 `vercel --prod`): `a787700` 시점 코드 — 실물 제어 3종 + 실습 위주 개편(방 번호 교사 고정 진입·STEP1 코드 편집기·생각 정리 제거·"가상"→"체험 모드"·닥터그린 명칭 제거·STEP2 렉 수정·타이포/외곽선 정돈) 전부 반영. 참고: 에이전트의 `vercel --prod` 실행은 권한 분류기가 차단 — 배포는 사용자가 직접 실행하는 체제.
+- e2e 스모크 **10종**(`e2e/smoke.spec.ts` — 진입/방잠금/?room재정의(1b)/STEP1/STEP2/STEP3/STEP4/STEP4폴백(5b)/캡스톤/퀴즈/초기화) 로컬·프로덕션 10/10 통과(prod e2e 2026-07-23 저녁, a787700 배포 후). a11y **9종**(`e2e/a11y.spec.ts`, 진입 화면 포함, axe serious 0건 유지). 실행: `npm run test:e2e` / `test:e2e:prod` / `test:a11y` / `preflight`(수업 전 원커맨드, `scripts/preflight.sh`).
 - 실기기 종단 리허설 성공(2026-07-23, 과학관 현장): 실보드(esp32-01) 실측값이 2초 주기로 Supabase → 프로덕션 STEP 3 실물 모드에 표시, 원격 `led_on=true` → 실물 LED 점등, LCD 정상(사용자 육안 확인).
 - **esp32-00 원격 종단검증 성공**(2026-07-23 오후): LED·팬·펌프 전 단계를 시리얼 타임스탬프로 입증 — 펌프는 `pump_on=true` 후 자동 리셋까지 ~8초, 재급수도 정상. 팬 회전·물 분사의 육안 확인만 남음(§6-3).
 
