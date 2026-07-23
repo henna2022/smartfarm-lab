@@ -10,7 +10,7 @@
 //     public/train-samples/ 에 커밋). 건강한 잎=정상(0) 박스, 병해 잎=역병·시들음병·
 //     잎끝마름·황화 박스 중 증상이 또렷한 것.
 //   ▸ 학습된 모델은 방 번호별 IndexedDB 저장 → STEP 4 웹캠 판정에서 재사용.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts";
@@ -93,6 +93,172 @@ function shuffle<T>(arr: readonly T[]): T[] {
   }
   return a;
 }
+
+// ━━━ 렌더 비용이 큰 서브트리는 memo 로 분리 ━━━
+//   학습 epoch·채점·타이핑 등으로 페이지가 리렌더될 때마다 썸네일 32장·recharts·
+//   테이블까지 전부 다시 그리면 저사양 PC에서 눈에 띄게 버벅인다. props(배열 참조)가
+//   바뀔 때만 다시 그리도록 잘라낸다.
+
+/** 클래스별 샘플 썸네일 그리드 — samples[key] 배열이 바뀔 때만 리렌더 */
+const SampleThumbGrid = memo(function SampleThumbGrid({
+  list,
+  name,
+}: {
+  list: Sample[];
+  name: string;
+}) {
+  return (
+    <div
+      className="grid grid-cols-6 gap-1 max-h-[96px] overflow-y-auto thin-scroll"
+      role="region"
+      aria-label={`${name} 샘플 목록`}
+      tabIndex={0}
+    >
+      {list.map((s) => (
+        <div
+          key={s.id}
+          className="relative rounded-sm overflow-hidden border border-brd aspect-square"
+        >
+          {/* 임베딩까지 끝난 실제 학습 샘플 썸네일 */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠 dataURL 썸네일 */}
+          <img src={s.thumb} alt="" className="w-full h-full object-cover" />
+          {s.source === "웹캠" && (
+            <span className="absolute bottom-0 right-0 bg-black/60 text-white text-[7px] font-bold px-0.5 rounded-tl">
+              캠
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+});
+
+/** 학습 곡선(recharts) — curve 배열이 바뀔 때(=epoch 진행)만 리렌더 */
+const TrainCurveChart = memo(function TrainCurveChart({ curve }: { curve: Curve[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={150}>
+      <LineChart data={curve}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis dataKey="epoch" tick={{ fontSize: 10 }} />
+        <YAxis tick={{ fontSize: 10 }} />
+        <Tooltip />
+        {/* 색약 대응: loss는 점선 — 색이 없어도 정확도(실선)와 구분된다 */}
+        <Line type="monotone" dataKey="loss" stroke="#F08080" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="acc" stroke="#4ECAA0" strokeWidth={2} dot={false} isAnimationActive={false} />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+});
+
+/** 채점 결과 썸네일 그리드 — evalResults 배열이 바뀔 때만 리렌더 */
+const EvalResultsGrid = memo(function EvalResultsGrid({
+  results,
+}: {
+  results: EvalResult[];
+}) {
+  return (
+    <div className="grid grid-cols-4 gap-1.5 mb-3">
+      {results.map((r, i) => {
+        const ok = (r.truthKey === "healthy") === (r.pred.classIdx === 0);
+        return (
+          <div key={i} className="relative rounded-md overflow-hidden border border-brd aspect-square">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
+            <img src={r.sample.thumb} alt="" className="w-full h-full object-cover" />
+            <span
+              className={`absolute top-0.5 left-0.5 rounded-full bg-white/90 p-0.5 ${
+                ok ? "text-g1" : "text-red"
+              }`}
+            >
+              {ok ? (
+                <Check className="w-3.5 h-3.5" strokeWidth={3} />
+              ) : (
+                <X className="w-3.5 h-3.5" strokeWidth={3} />
+              )}
+            </span>
+            {r.pred.hold && (
+              <span className="absolute bottom-0 inset-x-0 bg-[#B45309]/90 text-white text-[7px] font-bold text-center leading-3">
+                {HOLD_LABEL}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+});
+
+/** ⑥ 생각 정리 — 키 입력마다 스토어(localStorage 직렬화)+페이지 전체 리렌더가 돌지
+ *  않도록, 입력은 이 작은 컴포넌트의 로컬 상태로 받고 저장은 잠깐 멈췄을 때(0.5초)
+ *  한 번만 한다. (blur·언마운트 시에도 마지막 내용을 저장해 글자가 유실되지 않는다) */
+const ReflectionCard = memo(function ReflectionCard({
+  room,
+  saved,
+}: {
+  room: string;
+  saved: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const pending = useRef<{ room: string; text: string } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flush = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (pending.current) {
+      setReflection(pending.current.room, "yolo", pending.current.text);
+      pending.current = null;
+    }
+    setDraft(null); // 이후 표시는 스토어 값으로
+  }, []);
+
+  // 언마운트(페이지 이동) 시 저장 안 된 마지막 내용을 반드시 커밋
+  useEffect(() => flush, [flush]);
+
+  const onChange = (text: string) => {
+    setDraft(text);
+    pending.current = { room, text };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 500);
+  };
+
+  const shown = draft ?? saved;
+  return (
+    <div className="bg-bg-card border border-brd rounded-2xl p-5">
+      <StepTitle n={6}>생각 정리</StepTitle>
+      <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
+        <MessageSquareText className="w-4 h-4 shrink-0 mt-0.5" />
+        <span>
+          AI 정확도를 높이려면 어떻게 해야 할까요? (샘플 수·epoch 실험에서 알게 된
+          점을 적어보세요)
+        </span>
+      </p>
+      <textarea
+        value={shown}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={flush}
+        rows={3}
+        placeholder="예: epoch를 늘리면 정확도가 오르지만 어느 순간부터는 거의 안 올랐다…"
+        className="w-full rounded-xl border border-brd bg-bg-main p-3 text-sm text-txt2 resize-y focus:border-g1 focus:outline-none"
+      />
+      {shown.trim().length > 0 && (
+        <p className="text-xs text-g1 font-bold mt-2">✓ 저장됨</p>
+      )}
+    </div>
+  );
+});
+
+// 가상 Supabase 패널 — props(rows 참조)가 안 바뀌면 리렌더 생략.
+// columns/format 이 매 렌더마다 새 참조면 memo 가 무력화되므로 모듈 상수로 둔다.
+const MemoSupabasePanel = memo(SupabasePanel);
+const DIAG_COLUMNS = [
+  { key: "id", label: "id" },
+  { key: "crop", label: "crop" },
+  { key: "label", label: "label" },
+  { key: "confidence", label: "conf" },
+  { key: "created_at", label: "created_at" },
+];
+const diagFormat = (k: string, v: unknown) =>
+  k === "created_at" ? fmtTime(v) : k === "confidence" ? `${v}%` : String(v ?? "—");
 
 export default function YoloStationPage() {
   const [room] = useRoom();
@@ -221,6 +387,9 @@ export default function YoloStationPage() {
         setSamples((s) => ({ ...s, [key]: [...s[key], sample] }));
         loaded++;
         setLoadProgress([loaded, total]);
+        // CPU 백엔드 PC에서는 임베딩 1장이 수백 ms 메인스레드를 점유한다 —
+        // 장 사이에 한 프레임 양보해야 진행 표시·썸네일이 실제로 그려진다.
+        await t.nextFrame();
       }
     } catch {
       /* 아래에서 부분 로드 여부로 판정 — 버튼이 다시 활성화되므로 이어받기 가능 */
@@ -333,10 +502,11 @@ export default function YoloStationPage() {
         ]);
       });
       if (!alive()) {
-        head.dispose();
+        t.disposeHead(head);
         return;
       }
-      headRef.current?.dispose();
+      // dispose()만으로는 옵티마이저 변수(adam 모멘트)가 안 지워져 재학습마다 텐서가 샌다
+      if (headRef.current) t.disposeHead(headRef.current);
       headRef.current = head;
       setHoldout(shuffle(held));
       setTrainCount(trainEmb.length);
@@ -552,30 +722,7 @@ export default function YoloStationPage() {
                       : "견본 불러오기 (딸기 잎 16장)"}
                   </button>
 
-                  {list.length > 0 && (
-                    <div
-                      className="grid grid-cols-6 gap-1 max-h-[96px] overflow-y-auto thin-scroll"
-                      role="region"
-                      aria-label={`${cls.name} 샘플 목록`}
-                      tabIndex={0}
-                    >
-                      {list.map((s) => (
-                        <div
-                          key={s.id}
-                          className="relative rounded-sm overflow-hidden border border-brd aspect-square"
-                        >
-                          {/* 임베딩까지 끝난 실제 학습 샘플 썸네일 */}
-                          {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠 dataURL 썸네일 */}
-                          <img src={s.thumb} alt="" className="w-full h-full object-cover" />
-                          {s.source === "웹캠" && (
-                            <span className="absolute bottom-0 right-0 bg-black/60 text-white text-[7px] font-bold px-0.5 rounded-tl">
-                              캠
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {list.length > 0 && <SampleThumbGrid list={list} name={cls.name} />}
                 </div>
               );
             })}
@@ -687,17 +834,7 @@ export default function YoloStationPage() {
                   정확도(실선) <b className="text-g1">{lastAcc}%</b>
                 </span>
               </div>
-              <ResponsiveContainer width="100%" height={150}>
-                <LineChart data={curve}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="epoch" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip />
-                  {/* 색약 대응: loss는 점선 — 색이 없어도 정확도(실선)와 구분된다 */}
-                  <Line type="monotone" dataKey="loss" stroke="#F08080" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="acc" stroke="#4ECAA0" strokeWidth={2} dot={false} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
+              <TrainCurveChart curve={curve} />
               <p className="text-[11px] text-txt3 mt-1">
                 위 숫자는 연출이 아니라 <b>model.fit()이 방금 계산한 실제 값</b>이에요.
               </p>
@@ -738,36 +875,7 @@ export default function YoloStationPage() {
                   : "홀드아웃 테스트 시작"}
               </button>
 
-              {evalResults.length > 0 && (
-                <div className="grid grid-cols-4 gap-1.5 mb-3">
-                  {evalResults.map((r, i) => {
-                    const ok =
-                      (r.truthKey === "healthy") === (r.pred.classIdx === 0);
-                    return (
-                      <div key={i} className="relative rounded-md overflow-hidden border border-brd aspect-square">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
-                        <img src={r.sample.thumb} alt="" className="w-full h-full object-cover" />
-                        <span
-                          className={`absolute top-0.5 left-0.5 rounded-full bg-white/90 p-0.5 ${
-                            ok ? "text-g1" : "text-red"
-                          }`}
-                        >
-                          {ok ? (
-                            <Check className="w-3.5 h-3.5" strokeWidth={3} />
-                          ) : (
-                            <X className="w-3.5 h-3.5" strokeWidth={3} />
-                          )}
-                        </span>
-                        {r.pred.hold && (
-                          <span className="absolute bottom-0 inset-x-0 bg-[#B45309]/90 text-white text-[7px] font-bold text-center leading-3">
-                            {HOLD_LABEL}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              {evalResults.length > 0 && <EvalResultsGrid results={evalResults} />}
 
               {tests.length > 0 && (
                 <>
@@ -952,45 +1060,18 @@ export default function YoloStationPage() {
               </div>
             )}
 
-            {/* ⑥ 생각 정리 (전원) */}
-            <div className="bg-bg-card border border-brd rounded-2xl p-5">
-              <StepTitle n={6}>생각 정리</StepTitle>
-              <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
-                <MessageSquareText className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  AI 정확도를 높이려면 어떻게 해야 할까요? (샘플 수·epoch 실험에서 알게 된
-                  점을 적어보세요)
-                </span>
-              </p>
-              <textarea
-                value={state.reflections["yolo"] ?? ""}
-                onChange={(e) => setReflection(room, "yolo", e.target.value)}
-                rows={3}
-                placeholder="예: epoch를 늘리면 정확도가 오르지만 어느 순간부터는 거의 안 올랐다…"
-                className="w-full rounded-xl border border-brd bg-bg-main p-3 text-sm text-txt2 resize-y focus:border-g1 focus:outline-none"
-              />
-              {(state.reflections["yolo"] ?? "").trim().length > 0 && (
-                <p className="text-xs text-g1 font-bold mt-2">✓ 저장됨</p>
-              )}
-            </div>
+            {/* ⑥ 생각 정리 (전원) — 로컬 드래프트 + 0.5초 디바운스 저장 (타이핑 렉 방지) */}
+            <ReflectionCard room={room} saved={state.reflections["yolo"] ?? ""} />
           </>
         }
         right={
           <>
-            <SupabasePanel
+            <MemoSupabasePanel
               table="diagnoses"
-              columns={[
-                { key: "id", label: "id" },
-                { key: "crop", label: "crop" },
-                { key: "label", label: "label" },
-                { key: "confidence", label: "conf" },
-                { key: "created_at", label: "created_at" },
-              ]}
+              columns={DIAG_COLUMNS}
               rows={state.diagnoses}
               emptyHint="모델을 학습·평가한 뒤 '진단하기'를 누르면 결과가 쌓여요."
-              format={(k, v) =>
-                k === "created_at" ? fmtTime(v) : k === "confidence" ? `${v}%` : String(v ?? "—")
-              }
+              format={diagFormat}
             />
             {active && (
               <>

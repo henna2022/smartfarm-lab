@@ -140,6 +140,26 @@ export async function trainHead(
   }
 }
 
+/** 학습이 끝난 헤드를 완전히 해제 — 모델 가중치뿐 아니라 model.fit()이 만든
+ *  옵티마이저 슬롯 변수(adam 모멘트 등)까지 함께 dispose 한다.
+ *  (LayersModel.dispose()는 옵티마이저 변수를 해제하지 않아, "다시 학습"을
+ *   반복할 때마다 텐서가 ~10개씩 새는 원인이었다) */
+export function disposeHead(head: tf.LayersModel): void {
+  try {
+    head.optimizer?.dispose();
+  } catch {
+    /* compile 전이거나 이미 해제된 경우 — 가중치 해제는 계속 진행 */
+  }
+  head.dispose();
+}
+
+/** 무거운 연산(임베딩 추출 등) 사이에 브라우저가 한 프레임 그릴 틈을 준다.
+ *  CPU 백엔드 폴백 PC에서는 임베딩 1장이 수백 ms 메인스레드를 점유하므로,
+ *  장 사이마다 이걸 기다려야 진행 표시·썸네일이 실제로 화면에 그려진다. */
+export function nextFrame(): Promise<void> {
+  return tf.nextFrame();
+}
+
 // ━━━ 판정 ━━━
 export async function predictEmbedding(
   head: tf.LayersModel,
