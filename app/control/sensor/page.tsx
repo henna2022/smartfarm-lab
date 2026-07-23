@@ -2,7 +2,7 @@
 
 // ━━━ STEP 3 — IoT 센서 연결 ━━━
 //   ▸ 실물 모드: 교육용 Supabase 환경변수가 있고, 내 방 보드(esp32-NN)가
-//     최근 60초 안에 데이터를 보냈으면 → 진짜 헥사보드 값을 2초 폴링으로 표시.
+//     최근 60초 안에 데이터를 보냈으면 → 진짜 간이 스마트팜 보드 값을 2초 폴링으로 표시.
 //   ▸ 가상 모드: 그 외에는 기존 "완전 가상 ESP32" 시뮬레이션으로 자동 폴백.
 //     (보드가 안 켜져도 수업이 멈추지 않는 안전망)
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -165,7 +165,7 @@ export default function SensorStationPage() {
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 실물 모드 — 진짜 헥사보드(ESP32) 값을 2초 폴링으로 보여주고 LED를 제어
+// 실물 모드 — 진짜 간이 스마트팜(ESP32) 보드 값을 2초 폴링으로 보여주고 LED를 제어
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 function RealSensorLab({
   room,
@@ -329,7 +329,7 @@ function RealSensorLab({
                     <Cpu className={`w-6 h-6 shrink-0 ${stale ? "text-[#B45309]" : "text-g1"}`} />
                     <div>
                       <p className="text-sm font-extrabold">
-                        헥사보드 (실물){" "}
+                        간이 스마트팜 보드 (실물){" "}
                         <span className="text-[10px] font-extrabold text-white bg-g1 rounded-full px-2 py-0.5 align-middle">
                           실물 모드
                         </span>

@@ -2,7 +2,7 @@
 -- 닥터그린 교육용 Supabase 스키마 (실물 스마트팜 수업 전용, 일회성 프로젝트)
 --
 --   ▸ Supabase 대시보드 → SQL Editor 에 이 파일 전체를 붙여넣고 Run 하면 끝.
---   ▸ 학생용 헥사보드(ESP32) 16대가 anon 키로 직접 POST/GET 한다.
+--   ▸ 학생용 간이 스마트팜(ESP32) 보드 16대가 anon 키로 직접 POST/GET 한다.
 --     (펌웨어: hexa-smart-farm/src/main.cpp — 2초마다 sensor_readings INSERT,
 --      devices.led_on 폴링해서 LED 반영)
 --   ▸ 교육 전용 일회성 프로젝트라서 정책을 단순·명시적으로 열어 둔다.
