@@ -73,6 +73,8 @@ export interface RoomState {
   camera_summary: string; // STEP4 카메라가 본 것 요약
   automation_rules: AutoRule[]; // 캡스톤 자동화 규칙
   quiz: { score: number; total: number; at: string } | null; // 마무리 골든벨 퀴즈 결과
+  gpio_guesses: Record<string, string>; // STEP3 GPIO 탐구 — 핀 번호별 학생 추측
+  sql_attempts: { runs: number; errors: number }; // STEP3 SQL 콘솔 — 실행·오류 횟수 (교사 참고용)
 }
 
 // ━━━ 방 번호 1~15 ━━━
@@ -155,6 +157,8 @@ function emptyState(): RoomState {
     camera_summary: "",
     automation_rules: [],
     quiz: null,
+    gpio_guesses: {},
+    sql_attempts: { runs: 0, errors: 0 },
   };
 }
 // 참고: 예전 저장분에 있던 reflections("생각 정리") 필드는 load()의 스프레드 병합으로
@@ -331,6 +335,28 @@ export function addRule(room: string, rule: Omit<AutoRule, "id">): AutoRule {
 export function removeRule(room: string, id: number) {
   const s = load(room);
   save(room, { ...s, automation_rules: s.automation_rules.filter((r) => r.id !== id) });
+}
+
+// ━━━ STEP3: GPIO 탐구 — 핀 번호별 학생 추측 저장 ━━━
+export function setGpioGuess(room: string, pin: number, guess: string) {
+  const s = load(room);
+  save(room, { ...s, gpio_guesses: { ...s.gpio_guesses, [String(pin)]: guess } });
+}
+
+export function clearGpioGuesses(room: string) {
+  const s = load(room);
+  save(room, { ...s, gpio_guesses: {} });
+}
+
+// ━━━ STEP3: SQL 콘솔 실행 기록 (교사 참고용 — 몇 번 시도하고 몇 번 틀렸는지) ━━━
+export function recordSqlAttempt(room: string, ok: boolean) {
+  const s = load(room);
+  // 예전 저장분에는 sql_attempts가 없을 수 있다 (load 병합으로 기본값이 채워지지만 방어)
+  const cur = s.sql_attempts ?? { runs: 0, errors: 0 };
+  save(room, {
+    ...s,
+    sql_attempts: { runs: cur.runs + 1, errors: cur.errors + (ok ? 0 : 1) },
+  });
 }
 
 // ━━━ 마무리 골든벨 퀴즈 결과(불변 갱신) ━━━

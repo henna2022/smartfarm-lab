@@ -178,6 +178,12 @@ export function StepWizard({
     i: 0,
     done: new Set(),
   });
+  // 복원 전 초기값(객체 동일성으로 식별)은 절대 저장하지 않는다.
+  //   ▸ 마운트 시 복원 effect(setNav 예약)와 저장 effect(아직 초기 nav)가 같은 패스에
+  //     돌기 때문에, 이 가드가 없으면 초기 빈 값이 저장분을 덮어쓴다. 특히 개발 모드
+  //     StrictMode 는 마운트 effect 를 두 번 돌려 두 번째 복원이 방금 덮어쓴 빈 값을
+  //     읽게 되어(메모리 폴백 우선) 완료 목록이 통째로 사라진다.
+  const initialNav = useRef(nav);
   const restored = useRef(false);
   const navigated = useRef(false); // 첫 마운트에 포커스를 훔치지 않기 위한 플래그
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -210,6 +216,7 @@ export function StepWizard({
   // 위치·완료 목록 저장 (복원 전에는 초기값으로 덮어쓰지 않는다)
   useEffect(() => {
     if (!restored.current) return;
+    if (nav === initialNav.current) return; // 복원 전 초기값 — 저장 금지 (위 주석 참고)
     safeSet(storageKey, JSON.stringify({ i: nav.i, done: [...nav.done] }));
   }, [nav, storageKey]);
 

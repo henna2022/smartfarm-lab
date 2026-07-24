@@ -95,12 +95,29 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await expectNoHorizontalOverflow(page, "hub");
   });
 
-  test("STEP 1 /control/weather — 잠김(편집기) 상태", async ({ page }) => {
+  test("STEP 1 /control/weather — 위저드 3개 화면 전부", async ({ page }) => {
     await lockRoom(page);
+    // 위저드 완료 목록을 시드 — 3개 칩이 전부 눌리는 상태로 만들어 화면별 폭을 검사
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "dg_wizard:weather:1",
+        JSON.stringify({ i: 0, done: ["guide", "editor", "live"] })
+      );
+    });
     await page.goto("/control/weather");
-    await expect(page.getByText("잠김")).toBeVisible();
+    const screens: [string, string][] = [
+      ["1단계 발급 절차", "weather-guide"],
+      ["2단계 키 입력", "weather-editor"],
+      ["3단계 실황 확인", "weather-live"],
+    ];
+    for (const [chip, name] of screens) {
+      await page.getByRole("button", { name: chip }).click();
+      await expectNoHorizontalOverflow(page, name);
+    }
+    // 편집기 파일 탭이 화면 안에 있는지 확인 (컨테이너 안에서만 가로 스크롤)
+    await page.getByRole("button", { name: "2단계 키 입력" }).click();
     await expect(page.getByText("weather.js")).toBeVisible();
-    await expectNoHorizontalOverflow(page, "weather");
+    await expectNoHorizontalOverflow(page, "weather-editor-2");
   });
 
   test("STEP 2 /control/yolo — 위저드 5개 화면 전부", async ({ page }) => {
@@ -131,20 +148,114 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     }
   });
 
-  test("STEP 3 /control/sensor — 체험 모드, 전원 켜고 전송 후", async ({ page }) => {
+  test("STEP 3 /control/sensor — 체험 모드 위저드 3개 화면 전부", async ({ page }) => {
+    // 위저드 완료 목록 시드 → 칩으로 화면별 순회 (openVirtualSensorLab는 1단계에서 시작)
+    await lockRoom(page);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "dg_wizard:sensor:1",
+        JSON.stringify({ i: 0, done: ["power", "measure", "detective"] })
+      );
+    });
+    // 교육용 Supabase 호출을 차단해 체험 모드로 결정적으로 진입한다.
+    //   실물 보드가 live면 실물 위저드가 먼저 마운트되며, 실물 단계 키 기준으로
+    //   완료 목록을 걸러 저장해 체험 모드용 시드(power·detective)가 사라지기 때문.
+    await page.route("**/rest/v1/**", (route) => route.abort());
     await openVirtualSensorLab(page);
     await page.getByRole("button", { name: "전원 켜기" }).click();
+    await expectNoHorizontalOverflow(page, "sensor-power");
+
+    await page.getByRole("button", { name: "2단계 측정 실험" }).click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
     await expect(page.getByText("센서✓")).toBeVisible();
-    await expectNoHorizontalOverflow(page, "sensor");
+    await expectNoHorizontalOverflow(page, "sensor-measure");
+
+    await page.getByRole("button", { name: "3단계 이상치 탐정" }).click();
+    await expect(page.getByRole("button", { name: "탐정 시작" })).toBeVisible();
+    await expectNoHorizontalOverflow(page, "sensor-detective");
   });
 
-  test("STEP 4 /control/camera — 시드 상태", async ({ page }) => {
+  test("STEP 3 /control/sensor — 실물 모드(목) 위저드 5개 화면 전부", async ({ page }) => {
+    // 교육용 Supabase REST 라우트 목으로 실물 모드 재현 (env 미설정 빌드는 skip)
+    await lockRoom(page);
+    const deviceId = "esp32-01";
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "dg_wizard:sensor:1",
+        JSON.stringify({ i: 0, done: ["board", "lcd", "gpio", "measure", "control"] })
+      );
+    });
+    await page.route("**/rest/v1/sensor_readings**", (route) =>
+      route.fulfill({
+        json: Array.from({ length: 5 }, (_, i) => ({
+          id: 100 - i,
+          device_id: deviceId,
+          temp: 24,
+          hum: 60,
+          soil: 55,
+          created_at: new Date(Date.now() - i * 2000).toISOString(),
+        })),
+      })
+    );
+    await page.route("**/rest/v1/devices**", (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: deviceId,
+            led_on: false,
+            fan_on: false,
+            pump_on: false,
+            lcd_name: null,
+            probe_pin: null,
+            updated_at: new Date().toISOString(),
+          },
+        ],
+      })
+    );
+    await page.goto("/control/sensor");
+
+    const realBadge = page.getByText("실물 모드");
+    const powerBtn = page.getByRole("button", { name: /전원 (켜|끄)기/ });
+    await expect(realBadge.or(powerBtn).first()).toBeVisible({ timeout: 30_000 });
+    if (!(await realBadge.isVisible())) {
+      test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
+    }
+
+    const screens: [string, string][] = [
+      ["1단계 내 보드", "sensor-real-board"],
+      ["2단계 LCD 이름", "sensor-real-lcd"],
+      ["3단계 GPIO 탐구", "sensor-real-gpio"],
+      ["4단계 센서 실험", "sensor-real-measure"],
+      ["5단계 원격 제어", "sensor-real-control"],
+    ];
+    for (const [chip, name] of screens) {
+      await page.getByRole("button", { name: chip }).click();
+      await expectNoHorizontalOverflow(page, name);
+    }
+  });
+
+  test("STEP 4 /control/camera — 위저드 3개 화면 전부 (시드 상태)", async ({ page }) => {
     await lockRoom(page);
     await seedState(page);
+    // 위저드 완료 목록 시드 → 칩으로 화면별 순회
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "dg_wizard:camera:1",
+        JSON.stringify({ i: 0, done: ["connect", "judge", "record"] })
+      );
+    });
     await page.goto("/control/camera");
+    const screens: [string, string][] = [
+      ["1단계 웹캠 연결", "camera-connect"],
+      ["2단계 AI 판정", "camera-judge"],
+      ["3단계 기록·요약", "camera-record"],
+    ];
+    for (const [chip, name] of screens) {
+      await page.getByRole("button", { name: chip }).click();
+      await expectNoHorizontalOverflow(page, name);
+    }
+    await page.getByRole("button", { name: "2단계 AI 판정" }).click();
     await expect(page.getByText("내 AI 모델 불러오기")).toBeVisible();
-    await expectNoHorizontalOverflow(page, "camera");
   });
 
   test("캡스톤 /control/app — 4 STEP 완료 + 규칙 1개 시드", async ({ page }) => {

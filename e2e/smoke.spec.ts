@@ -110,7 +110,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("3");
   });
 
-  test("2. STEP 1 — 미배정 리다이렉트, 편집기에서 짧은 키 거부, 16자+ 키 실행 시 잠금 해제", async ({
+  test("2. STEP 1 — 미배정 리다이렉트, 위저드 3단계(발급 절차→키 입력 게이트→실황), 짧은 키 거부", async ({
     page,
   }) => {
     // 방이 잠기지 않은 채 STEP에 직접 들어가면 진입 화면으로 돌려보낸다
@@ -123,14 +123,22 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await lockRoom(page);
     await page.goto("/control/weather");
 
-    // 카드 ③ 잠김 문구
-    await expect(
-      page.getByText("아직 인증키가 없어서 날씨 기능이 작동하지 않아요")
-    ).toBeVisible();
-    await expect(page.getByText("잠김")).toBeVisible();
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    const prevBtn = page.getByRole("button", { name: "‹ 이전" });
 
-    // VSCode풍 편집기 — 파일 탭·serviceKey 빈칸·▶ 실행 버튼
+    // 위저드 1단계 — 발급 절차 안내 (항상 통과 가능, 첫 단계라 이전은 잠김)
+    await expect(page.getByRole("heading", { name: "인증키 발급 받기" })).toBeVisible();
+    await expect(prevBtn).toBeDisabled();
+    await expect(page.getByText("인증키 발급 방법 (2분)")).toBeVisible();
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
+
+    // 위저드 2단계 — VSCode풍 편집기: 키 저장 전에는 다음 버튼이 잠긴다
+    await expect(
+      page.getByRole("heading", { name: "인증키 넣고 실행하기" })
+    ).toBeVisible();
     await expect(page.getByText("weather.js")).toBeVisible();
+    await expect(nextBtn).toBeDisabled();
     const input = page.getByLabel("기상청 인증키");
     const runBtn = page.getByRole("button", { name: "실행" });
 
@@ -140,21 +148,30 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("인증키가 너무 짧아요")).toBeVisible();
     expect(await page.evaluate((k) => localStorage.getItem(k), KMA_KEY)).toBeNull();
 
-    // 16자 이상 키 → 실행(약 1초 "인증키 확인 중…" 연출) 후 잠금 해제
+    // 16자 이상 키 → 실행(약 1초 "인증키 확인 중…" 연출) 후 게이트 해제
     const validKey = "TESTKEY1234567890ABCDEF";
     await input.fill(validKey);
     await runBtn.click();
     await expect(page.getByText("저장된 인증키")).toBeVisible();
+    // 방별 localStorage에 키 저장 확인
+    expect(await page.evaluate((k) => localStorage.getItem(k), KMA_KEY)).toBe(validKey);
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
+
+    // 위저드 3단계 — 실황: 켜짐 배지 + 실제 호출 버튼 활성 (클릭 안 함 — 실제 KMA 호출 금지)
     await expect(
-      page.getByText("아직 인증키가 없어서 날씨 기능이 작동하지 않아요")
-    ).toBeHidden();
+      page.getByRole("heading", { name: "진짜 날씨 받아오기" })
+    ).toBeVisible();
     await expect(page.getByText("켜짐")).toBeVisible();
-    // 실제 호출 버튼이 활성화됨 (클릭하지 않는다 — 실제 KMA 호출 금지)
     await expect(
       page.getByRole("button", { name: "내 위치 날씨 가져오기" })
     ).toBeEnabled();
-    // 방별 localStorage에 키 저장 확인
-    expect(await page.evaluate((k) => localStorage.getItem(k), KMA_KEY)).toBe(validKey);
+
+    // 새로고침해도 하던 단계(실황)에서 이어진다
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "진짜 날씨 받아오기" })
+    ).toBeVisible();
   });
 
   test("3. STEP 2 — 위저드 5단계 순회·견본 16장×2·진짜 전이학습·홀드아웃 평가·진단(75 미만은 판단보류)", async ({
@@ -283,7 +300,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
   });
 
-  test("4. STEP 3 — 전원·측정값 전송·센서 완료 배지·물 주기 시 토양수분 +20 이상", async ({
+  test("4. STEP 3 체험 모드 — 위저드(전원 게이트→측정→탐정)·센서 완료 배지·물 주기 시 토양수분 +20 이상", async ({
     page,
   }) => {
     // 실물 보드가 live인 환경(프로덕션)이면 실물 모드로 진입하므로,
@@ -293,11 +310,24 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 실물 모드가 실측값을 실습용 스토어에 미러링해 뒀을 수 있음 → 개수는 기준점 대비 검증
     const base = ((await readState(page))?.sensor_readings ?? []).length;
 
-    // 실물 모드 전용 액추에이터 버튼(펌프·환기팬)은 체험 모드에 나타나지 않는다
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+
+    // 위저드 1단계 — 전원 (켜기 전에는 다음 잠김) + 실물 전용 활동(LCD·GPIO) 잠금 안내
+    await expect(
+      page.getByRole("heading", { name: "센서 보드 전원 켜기" })
+    ).toBeVisible();
+    await expect(
+      page.getByText("실물 보드가 연결되면 할 수", { exact: false })
+    ).toBeVisible();
+    await expect(nextBtn).toBeDisabled();
+    await page.getByRole("button", { name: "전원 켜기" }).click();
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
+
+    // 위저드 2단계 — 측정 실험 (실물 모드 전용 액추에이터 버튼은 나타나지 않는다)
+    await expect(page.getByRole("heading", { name: "측정값 보내기" })).toBeVisible();
     await expect(page.getByRole("button", { name: "물 주기 (펌프 4초)" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "환기팬 켜기" })).toHaveCount(0);
-
-    await page.getByRole("button", { name: "전원 켜기" }).click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
 
     // 진행 배지 '센서' 완료 (ProgressBadge: "센서✓")
@@ -317,24 +347,211 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     state = await readState(page);
     const lastSoil = state.sensor_readings[base + 1].soil;
     expect(lastSoil - firstSoil).toBeGreaterThanOrEqual(20);
+
+    // 위저드 3단계 — 이상치 탐정 화면 진입
+    await nextBtn.click();
+    await expect(page.getByRole("heading", { name: "이상치 탐정" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "탐정 시작" })).toBeVisible();
   });
 
-  test("5. STEP 4 — 실물 웹캠 연결·LIVE·촬영(모델 없음 → 스냅샷)·frame_0001.jpg 저장", async ({
+  test("4b. STEP 3 실물 모드 — SQL 콘솔 엄격 검사(대문자·세미콜론·컬럼·남의 보드 거부)와 정상 실행·GPIO 채점", async ({
+    page,
+  }) => {
+    // 교육용 Supabase REST를 라우트 목으로 대체해 실물 모드를 결정적으로 재현한다.
+    //   (환경변수가 없는 빌드에서는 요청 자체가 없어 체험 모드가 되므로 skip)
+    await lockRoom(page);
+    const deviceId = "esp32-01";
+    const patches: Record<string, unknown>[] = [];
+    const deviceRow = () => ({
+      id: deviceId,
+      led_on: false,
+      fan_on: false,
+      pump_on: false,
+      lcd_name: null,
+      probe_pin: null,
+      updated_at: new Date().toISOString(),
+    });
+    // PostgREST 규약대로 최신순(desc) 배열 — 최근 60초 이내 값이라 실물 모드로 판정된다
+    const freshReadings = () =>
+      Array.from({ length: 5 }, (_, i) => ({
+        id: 100 - i,
+        device_id: deviceId,
+        temp: 24,
+        hum: 60,
+        soil: 55,
+        created_at: new Date(Date.now() - i * 2000).toISOString(),
+      }));
+    await page.route("**/rest/v1/sensor_readings**", (route) =>
+      route.fulfill({ json: freshReadings() })
+    );
+    await page.route("**/rest/v1/devices**", (route) => {
+      if (route.request().method() === "PATCH") {
+        patches.push(route.request().postDataJSON() as Record<string, unknown>);
+      }
+      return route.fulfill({ json: [deviceRow()] });
+    });
+    await page.goto("/control/sensor");
+
+    const realBadge = page.getByText("실물 모드");
+    const powerBtn = page.getByRole("button", { name: /전원 (켜|끄)기/ });
+    await expect(realBadge.or(powerBtn).first()).toBeVisible({ timeout: 30_000 });
+    if (!(await realBadge.isVisible())) {
+      test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — 실물 모드 화면은 env 설정 시 검증");
+    }
+
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    const runBtn = page.getByRole("button", { name: "실행" });
+
+    // 위저드 1단계 — 내 보드 확인
+    await expect(page.getByRole("heading", { name: "내 보드 확인하기" })).toBeVisible();
+    await nextBtn.click();
+
+    // 위저드 2단계 — LCD SQL 콘솔: 학생이 문장 전체를 직접 타이핑, 엄격 검사
+    await expect(
+      page.getByRole("heading", { name: "LCD에 내 이름 띄우기" })
+    ).toBeVisible();
+    const lcdInput = page.getByLabel("LCD 이름 변경 SQL 입력");
+
+    // (오류 1) 대문자 키워드 거부
+    await lcdInput.fill(`UPDATE public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
+    await runBtn.click();
+    await expect(page.getByText("SQL 키워드는 소문자로 써요")).toBeVisible();
+    // (오류 2) 세미콜론 누락 거부
+    await lcdInput.fill(`update public.devices set lcd_name = 'HANA' where id = '${deviceId}'`);
+    await runBtn.click();
+    await expect(page.getByText("세미콜론(;)으로 끝나야 해요")).toBeVisible();
+    // (오류 3) 허용 외 컬럼 거부 — 임의 SQL 실행 차단
+    await lcdInput.fill(`update public.devices set led_name = 'HANA' where id = '${deviceId}';`);
+    await runBtn.click();
+    await expect(page.getByText("lcd_name만 바꿀 수 있어요")).toBeVisible();
+    // (오류 4) 남의 보드 거부
+    await lcdInput.fill(`update public.devices set lcd_name = 'HANA' where id = 'esp32-05';`);
+    await runBtn.click();
+    await expect(page.getByText(`내 보드(${deviceId})만 바꿀 수 있어요`)).toBeVisible();
+    // 오류 4건 동안 PATCH 요청은 한 건도 나가지 않았다
+    expect(patches.filter((p) => "lcd_name" in p || "probe_pin" in p)).toHaveLength(0);
+
+    // 정상 실행 → 성공 줄 + lcd_name PATCH 1건
+    await lcdInput.fill(`update public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
+    await runBtn.click();
+    await expect(page.getByText("UPDATE 1 — 1개 행이 바뀌었어요")).toBeVisible();
+    expect(patches.filter((p) => p.lcd_name === "HANA")).toHaveLength(1);
+    await nextBtn.click();
+
+    // 위저드 3단계 — GPIO 탐구: 후보 밖 핀 거부 → 미배선 핀(26)으로 정상 실행 → 관찰·채점
+    await expect(
+      page.getByRole("heading", { name: "GPIO 탐구", exact: true })
+    ).toBeVisible();
+    const probeInput = page.getByLabel("GPIO 신호 보내기 SQL 입력");
+    await probeInput.fill(`update public.devices set probe_pin = 99 where id = '${deviceId}';`);
+    await runBtn.click();
+    await expect(page.getByText("핀만 시험할 수 있어요")).toBeVisible();
+    await probeInput.fill(`update public.devices set probe_pin = 26 where id = '${deviceId}';`);
+    await runBtn.click();
+    await expect(page.getByText("UPDATE 1 — 1개 행이 바뀌었어요")).toBeVisible();
+    expect(patches.filter((p) => p.probe_pin === 26)).toHaveLength(1);
+
+    // 다섯 핀 관찰 결과를 기록하고 채점 → 정답 매핑(18 LED·19 팬·23 펌프·26/27 없음)이면 5/5
+    const answers: Record<string, string> = {
+      "18": "led",
+      "19": "fan",
+      "23": "pump",
+      "26": "none",
+      "27": "none",
+    };
+    for (const [pin, val] of Object.entries(answers)) {
+      await page.getByLabel(`GPIO ${pin} 관찰 결과`).selectOption(val);
+    }
+    await page.getByRole("button", { name: "채점하기" }).click();
+    await expect(page.getByText("5 / 5 맞혔어요")).toBeVisible();
+    await expect(page.getByText("어떻게 배선했는지", { exact: false })).toBeVisible();
+  });
+
+  test("4c. STEP 3 실물 모드 — migration-003 미적용 DB 폴백: LCD·GPIO 활동이 준비 안내로 잠긴다", async ({
+    page,
+  }) => {
+    // lcd_name·probe_pin 컬럼이 없는 구 DB를 재현 — 확장 셀렉트에는 400, pump 셀렉트에는 정상 응답
+    await lockRoom(page);
+    const deviceId = "esp32-01";
+    await page.route("**/rest/v1/sensor_readings**", (route) =>
+      route.fulfill({
+        json: Array.from({ length: 5 }, (_, i) => ({
+          id: 100 - i,
+          device_id: deviceId,
+          temp: 24,
+          hum: 60,
+          soil: 55,
+          created_at: new Date(Date.now() - i * 2000).toISOString(),
+        })),
+      })
+    );
+    await page.route("**/rest/v1/devices**", (route) => {
+      if (route.request().url().includes("lcd_name")) {
+        return route.fulfill({
+          status: 400,
+          json: { message: "column devices.lcd_name does not exist" },
+        });
+      }
+      return route.fulfill({
+        json: [
+          {
+            id: deviceId,
+            led_on: false,
+            fan_on: false,
+            pump_on: false,
+            updated_at: new Date().toISOString(),
+          },
+        ],
+      });
+    });
+    await page.goto("/control/sensor");
+
+    const realBadge = page.getByText("실물 모드");
+    const powerBtn = page.getByRole("button", { name: /전원 (켜|끄)기/ });
+    await expect(realBadge.or(powerBtn).first()).toBeVisible({ timeout: 30_000 });
+    if (!(await realBadge.isVisible())) {
+      test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
+    }
+
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    await nextBtn.click();
+    // LCD 단계 — SQL 콘솔 대신 조용한 준비 안내
+    await expect(
+      page.getByRole("heading", { name: "LCD에 내 이름 띄우기" })
+    ).toBeVisible();
+    await expect(page.getByText("이 활동은 선생님 준비 후 열려요")).toBeVisible();
+    await expect(page.getByLabel("LCD 이름 변경 SQL 입력")).toHaveCount(0);
+    await nextBtn.click();
+    // GPIO 단계 — 같은 안내, 원격 제어(⑤)는 pump 컬럼 기준으로 그대로 동작
+    await expect(page.getByText("이 활동은 선생님 준비 후 열려요")).toBeVisible();
+    await expect(page.getByLabel("GPIO 신호 보내기 SQL 입력")).toHaveCount(0);
+  });
+
+  test("5. STEP 4 — 위저드(연결 게이트→판정→기록)·실물 웹캠 LIVE·촬영(모델 없음 → 스냅샷)", async ({
     page,
   }) => {
     // launchOptions 의 가짜 카메라(--use-fake-device-for-media-stream)로 실물 흐름 검증
     await lockRoom(page);
     await page.goto("/control/camera");
 
-    // 새 브라우저 컨텍스트 → IndexedDB 에 STEP 2 모델이 없음 → 안내 표시
-    await expect(page.getByText("저장된 모델이 없어요", { exact: false })).toBeVisible({
-      timeout: 60_000,
-    });
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
 
+    // 위저드 1단계 — 웹캠 연결 (연결 전에는 다음 잠김)
+    await expect(page.getByRole("heading", { name: "웹캠 연결하기" })).toBeVisible();
+    await expect(nextBtn).toBeDisabled();
     await page.getByRole("button", { name: "웹캠 연결하기" }).click();
     await expect(page.getByText("LIVE", { exact: true })).toBeVisible({
       timeout: 30_000,
     });
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
+
+    // 위저드 2단계 — 새 브라우저 컨텍스트 → IndexedDB 에 STEP 2 모델이 없음 → 안내 표시
+    await expect(page.getByRole("heading", { name: "내 모델로 판정하기" })).toBeVisible();
+    await expect(page.getByText("저장된 모델이 없어요", { exact: false })).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(nextBtn).toBeDisabled(); // 촬영 전에는 잠김
 
     // 모델이 없어도 촬영(스냅샷 저장)은 가능
     await page.getByRole("button", { name: "촬영 (스냅샷 저장)" }).click();
@@ -349,9 +566,16 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(String(state.stations.camera.payload.url)).toMatch(/^usb:\/\//);
     expect(state.camera_frames[0].file).toBe("frame_0001.jpg");
     expect(state.camera_frames[0].note).toBe("스냅샷");
+
+    // 위저드 3단계 — 장면 저장·요약 (타임라인 + 오늘 농장 요약)
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
+    await expect(page.getByRole("heading", { name: "장면 저장과 요약" })).toBeVisible();
+    await expect(page.getByText("판정 로그 타임라인")).toBeVisible();
+    await expect(page.getByText("오늘 농장 요약")).toBeVisible();
   });
 
-  test("5b. STEP 4 — 웹캠 실패 시 체험 모드 폴백(배너·라이브·장면 저장)", async ({
+  test("5b. STEP 4 — 웹캠 실패 시 체험 모드 폴백(배너·연결 게이트·라이브·장면 저장)", async ({
     page,
   }) => {
     // getUserMedia 를 강제로 실패시켜 폴백 경로 검증 (권한 거부/카메라 없음 상황)
@@ -362,12 +586,17 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     });
     await page.goto("/control/camera");
 
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+
     await page.getByRole("button", { name: "웹캠 연결하기" }).click();
     // 폴백 배너 명시
     await expect(page.getByText("체험 모드", { exact: false }).first()).toBeVisible();
 
-    // 기존 체험 모드 흐름: 연결(~1초) → 라이브 켜기 → LIVE + 프레임 저장
+    // 기존 체험 모드 흐름: 연결(~1초) → 게이트 해제 → 다음 → 라이브 켜기 → LIVE + 프레임 저장
+    await expect(nextBtn).toBeDisabled();
     await page.getByRole("button", { name: "카메라 연결하기" }).click();
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
     await page.getByRole("button", { name: "라이브 켜기" }).click();
     await expect(page.getByText("LIVE", { exact: true })).toBeVisible();
 

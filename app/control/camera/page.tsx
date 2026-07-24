@@ -17,21 +17,23 @@ import {
   setCameraSummary,
   activateStation,
   deactivateStation,
+  wizardKey,
 } from "@/lib/sim";
 import {
   LabShell,
-  LabColumns,
   RoomBadge,
   ProgressBadge,
   StationTitle,
   ConceptCard,
   StepTitle,
   CodeView,
+  StepWizard,
   SupabasePanel,
   DoneBanner,
   fmtTime,
   Term,
   useRequireRoom,
+  type WizardSubStep,
 } from "../shared";
 import {
   Camera,
@@ -233,6 +235,19 @@ export default function CameraStationPage() {
     }
   }, [camPhase, deviceId]);
 
+  // 위저드에서 다른 세부 단계로 갔다 돌아오면 <video> 가 새로 마운트되므로,
+  // ref 콜백에서도 같은 스트림 연결을 수행한다 (STEP 2 의 attachVideo 패턴)
+  const attachVideo = (el: HTMLVideoElement | null) => {
+    videoRef.current = el;
+    if (el && streamRef.current && el.srcObject !== streamRef.current) {
+      el.srcObject = streamRef.current;
+      // 새로 마운트된 video 는 첫 프레임이 다시 도착할 때까지 촬영을 잠근다
+      // (도착 전에 찍으면 빈 화면이 찍힌다 — onLoadedData 가 다시 풀어준다)
+      if (el.readyState < 2) setVideoReady(false);
+      el.play().catch(() => undefined);
+    }
+  };
+
   const currentLabel =
     devices.find((d) => d.deviceId === deviceId)?.label || "USB 웹캠";
 
@@ -369,23 +384,82 @@ export default function CameraStationPage() {
       : null
     : null;
 
-  return (
-    <LabShell
-      backHref="/control"
-      right={<RoomBadge room={room} />}
-      progress={<ProgressBadge room={room} stations={state.stations} />}
-    >
-      <StationTitle
-        step={4}
-        emoji={<Camera className="w-8 h-8 text-g1" />}
-        title="실물 카메라 연결"
-        sub="책상 위 USB 웹캠(NC-150)으로 진짜 잎을 찍어 내 AI로 판정해요"
-        active={active}
-      />
-
-      <LabColumns
-        left={
+  // ── 미리보기 (실물 웹캠 or 체험 모드) — 여러 세부 단계에서 재사용 (한 번에 하나만 마운트) ──
+  const preview =
+    mode === "real" ? (
+      <div className="rounded-2xl overflow-hidden bg-[#10241c] aspect-video relative">
+        <video
+          ref={attachVideo}
+          autoPlay
+          playsInline
+          muted
+          onLoadedData={() => setVideoReady(true)} // 첫 프레임 도착 → 촬영 버튼 활성화
+          aria-label="웹캠 라이브 프리뷰"
+          className={`w-full h-full object-cover ${live ? "" : "hidden"}`}
+        />
+        {live ? (
           <>
+            <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/60 text-white text-[11px] font-bold px-2 py-1 rounded-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" style={{ animation: "simPulse 1.2s infinite" }} />
+              LIVE
+            </div>
+            <div className="absolute bottom-2 right-2 text-white/70 text-[10px] font-mono">
+              {state.camera_frames.length} frames
+            </div>
+          </>
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="text-center text-white/40">
+              <Camera className="w-8 h-8 mb-1 mx-auto block" />
+              <p className="text-xs">아직 웹캠이 연결되지 않았어요</p>
+            </div>
+          </div>
+        )}
+      </div>
+    ) : (
+      <div className="rounded-2xl overflow-hidden bg-[#10241c] aspect-video relative flex items-center justify-center">
+        {fbLive ? (
+          <>
+            <Sprout className="w-12 h-12 text-g3" style={{ animation: "simPulse 2s infinite" }} />
+            <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/60 text-white text-[11px] font-bold px-2 py-1 rounded-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" style={{ animation: "simPulse 1.2s infinite" }} />
+              LIVE
+            </div>
+            <div className="absolute top-2 right-2 bg-[#B45309]/85 text-white text-[10px] font-bold px-2 py-1 rounded-md">
+              체험 모드
+            </div>
+            <div className="absolute bottom-2 right-2 text-white/70 text-[10px] font-mono">
+              {state.camera_frames.length} frames
+            </div>
+          </>
+        ) : (
+          <div className="text-center text-white/40">
+            <Camera className="w-8 h-8 mb-1 mx-auto block" />
+            <p className="text-xs">아직 카메라가 연결되지 않았어요</p>
+          </div>
+        )}
+      </div>
+    );
+
+  // 연결 완료 판정 — 실물 라이브·체험 연결·이미 연결된 스테이션(새로고침 뒤) 모두 통과
+  const connectReady = live || (mode === "fallback" && fbPhase === "ready") || active;
+
+  // ━━━ 세부 단계 구성 — 한 화면에 하나씩 (StepWizard) ━━━
+  const steps: WizardSubStep[] = [
+    // ── ① 웹캠 연결 ──
+    {
+      key: "connect",
+      label: "웹캠 연결",
+      title: mode === "real" ? "웹캠 연결하기" : "카메라 연결하기 (체험 모드)",
+      sub:
+        mode === "real"
+          ? "책상 위 USB 웹캠을 브라우저에 연결해요"
+          : "체험용 카메라로 같은 연결 흐름을 익혀요",
+      ready: connectReady,
+      readyHint: "카메라가 연결되면 다음으로 갈 수 있어요.",
+      content: (
+        <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
+          <div className="space-y-5 min-w-0">
             <ConceptCard emoji={<RadioTower className="w-5 h-5 text-g1" />} title="웹캠은 어떻게 AI의 눈이 될까요?">
               USB 웹캠은 <b>혼자선 아무것도 몰라요</b> — 그냥 영상만 보내죠. 브라우저가{" "}
               <code className="bg-bg-main px-1 rounded">
@@ -403,26 +477,10 @@ export default function CameraStationPage() {
               <b>AI의 눈</b>이 돼요.
             </ConceptCard>
 
-            {/* 폴백 배너 — 체험 모드로 진행 중임을 명시 */}
-            {mode === "fallback" && (
-              <div className="rounded-xl bg-[#fffbeb] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <p className="text-sm font-bold text-[#B45309] flex items-center gap-2 flex-1 min-w-[220px]">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  웹캠을 사용할 수 없어 <b>체험 모드</b>로 진행 중이에요.
-                </p>
-                <button
-                  onClick={retryReal}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-txt2 border border-brd bg-bg-card rounded-lg px-3 py-1.5 hover:border-g3"
-                >
-                  <RefreshCw className="w-3.5 h-3.5 shrink-0" /> 웹캠 다시 시도
-                </button>
-              </div>
-            )}
-
-            {/* ① 카메라 연결 */}
+            {/* 카메라 연결 */}
             {mode === "real" ? (
               <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                <StepTitle n={1}>웹캠 연결하기</StepTitle>
+                <StepTitle n={1}>USB 웹캠 열기</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
                   책상 위 <b>NC-150 USB 웹캠</b>을 연결해요. 브라우저가 카메라 사용 허락을
                   물으면 <b>허용</b>을 눌러주세요.
@@ -478,7 +536,7 @@ export default function CameraStationPage() {
             ) : (
               /* 폴백: 기존 체험 모드 연결 흐름 */
               <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                <StepTitle n={1}>카메라 연결하기 (체험 모드)</StepTitle>
+                <StepTitle n={1}>체험용 카메라 열기</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
                   실제 웹캠 대신, 버튼 한 번으로 연결되는 체험용 카메라로 같은 흐름을 익혀요.
                 </p>
@@ -508,9 +566,26 @@ export default function CameraStationPage() {
               </div>
             )}
 
-            {/* ② 내 AI 모델 (STEP 2 에서 저장한 것) */}
+          </div>
+          <aside className="space-y-4 min-w-0">{preview}</aside>
+        </div>
+      ),
+    },
+
+    // ── ② 내 모델 불러와 실시간 판정 ──
+    {
+      key: "judge",
+      label: "AI 판정",
+      title: "내 모델로 판정하기",
+      sub: "STEP 2에서 학습한 내 모델을 불러와, 촬영한 장면을 바로 판정해요",
+      ready: state.camera_frames.length > 0,
+      readyHint: "한 장 촬영하면 다음으로 갈 수 있어요.",
+      content: (
+        <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
+          <div className="space-y-5 min-w-0">
+            {/* 내 AI 모델 (STEP 2 에서 저장한 것) */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={2}>내 AI 모델 불러오기</StepTitle>
+              <StepTitle n={1}>내 AI 모델 불러오기</StepTitle>
               {modelStatus === "loading" && (
                 <p className="text-sm font-bold text-txt3">
                   이 방({room}번)의 저장된 모델을 확인 중…
@@ -569,10 +644,10 @@ export default function CameraStationPage() {
               )}
             </div>
 
-            {/* ③ 촬영 → 판정 */}
+            {/* 촬영 → 판정 */}
             {mode === "real" ? (
               <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                <StepTitle n={3}>촬영하고 AI 판정 받기</StepTitle>
+                <StepTitle n={2}>촬영하고 AI 판정 받기</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
                   잎(또는 견본 사진)을 웹캠 앞에 대고 촬영해요. 스냅샷이{" "}
                   {modelStatus === "ready" ? (
@@ -659,7 +734,7 @@ export default function CameraStationPage() {
             ) : (
               /* 폴백: 기존 라이브/스냅샷 흐름 */
               <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                <StepTitle n={3}>라이브 켜기 · 스냅샷 찍기 (체험 모드)</StepTitle>
+                <StepTitle n={2}>라이브 켜기 · 스냅샷 찍기 (체험 모드)</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
                   라이브를 켜면 체험용 카메라가 스냅샷(프레임)을 보내요. 보낼 때마다 실습용
                   DB에 쌓여요.
@@ -693,7 +768,7 @@ export default function CameraStationPage() {
 
             {/* 실제 코드 연결 — 촬영 → 판정이 코드로는 이렇게 */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={4}>이게 실제 코드예요</StepTitle>
+              <StepTitle n={3}>이게 실제 코드예요</StepTitle>
               <p className="text-sm text-txt2 mb-3">
                 방금 누른 버튼이 실행한 코드예요. <b>결과 자리</b>는 판정할 때마다 자동으로
                 채워져요.
@@ -708,66 +783,81 @@ export default function CameraStationPage() {
                 ]}
               />
             </div>
-          </>
-        }
-        right={
-          <>
-            {/* 라이브 프리뷰 — 실물 웹캠 or 체험 모드 */}
-            {mode === "real" ? (
-              <div className="rounded-2xl overflow-hidden bg-[#10241c] aspect-video relative">
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  onLoadedData={() => setVideoReady(true)} // 첫 프레임 도착 → 촬영 버튼 활성화
-                  aria-label="웹캠 라이브 프리뷰"
-                  className={`w-full h-full object-cover ${live ? "" : "hidden"}`}
-                />
-                {live ? (
-                  <>
-                    <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/60 text-white text-[11px] font-bold px-2 py-1 rounded-md">
-                      <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" style={{ animation: "simPulse 1.2s infinite" }} />
-                      LIVE
-                    </div>
-                    <div className="absolute bottom-2 right-2 text-white/70 text-[10px] font-mono">
-                      {state.camera_frames.length} frames
-                    </div>
-                  </>
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center text-white/40">
-                      <Camera className="w-8 h-8 mb-1 mx-auto block" />
-                      <p className="text-xs">아직 웹캠이 연결되지 않았어요</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="rounded-2xl overflow-hidden bg-[#10241c] aspect-video relative flex items-center justify-center">
-                {fbLive ? (
-                  <>
-                    <Sprout className="w-12 h-12 text-g3" style={{ animation: "simPulse 2s infinite" }} />
-                    <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/60 text-white text-[11px] font-bold px-2 py-1 rounded-md">
-                      <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" style={{ animation: "simPulse 1.2s infinite" }} />
-                      LIVE
-                    </div>
-                    <div className="absolute top-2 right-2 bg-[#B45309]/85 text-white text-[10px] font-bold px-2 py-1 rounded-md">
-                      체험 모드
-                    </div>
-                    <div className="absolute bottom-2 right-2 text-white/70 text-[10px] font-mono">
-                      {state.camera_frames.length} frames
-                    </div>
-                  </>
-                ) : (
-                  <div className="text-center text-white/40">
-                    <Camera className="w-8 h-8 mb-1 mx-auto block" />
-                    <p className="text-xs">아직 카메라가 연결되지 않았어요</p>
-                  </div>
-                )}
-              </div>
-            )}
+          </div>
+          <aside className="space-y-4 min-w-0">{preview}</aside>
+        </div>
+      ),
+    },
 
+    // ── ③ 장면 저장·요약 ──
+    {
+      key: "record",
+      label: "기록·요약",
+      title: "장면 저장과 요약",
+      sub: "판정 기록이 쌓이는 걸 보고, 오늘 농장을 한 문장으로 정리해요",
+      content: (
+        <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
+          <div className="space-y-5 min-w-0">
+            {/* 🗓 판정 로그 타임라인 */}
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-1">
+                <Calendar className="w-5 h-5 shrink-0" />
+                <h3 className="text-sm font-extrabold">판정 로그 타임라인</h3>
+              </div>
+              <p className="text-xs text-txt3 mb-4">
+                카메라가 시간마다 무엇을 봤는지 위에서 아래로 쌓여요.{" "}
+                <b className="text-g1">몇 장 더 찍어 기록을 쌓아보세요.</b>
+              </p>
+
+              {state.camera_frames.length === 0 ? (
+                <p className="text-sm text-txt3 text-center py-6">
+                  아직 기록이 없어요. 이전 단계에서 촬영해 보세요.
+                </p>
+              ) : (
+                <ol className="relative ml-2 border-l-2 border-g4 space-y-4">
+                  {[...state.camera_frames]
+                    .slice()
+                    .reverse()
+                    .map((f, idx) => {
+                      const meta = noteMeta(f.note);
+                      const Icon = meta.Icon;
+                      const latest = idx === 0; // 가장 최근 항목 강조
+                      return (
+                        <li key={f.id} className="relative pl-5">
+                          <span
+                            className={`absolute -left-[9px] top-1.5 w-4 h-4 rounded-full ${
+                              latest ? "bg-g1 ring-2 ring-g4" : "bg-g4"
+                            }`}
+                          />
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`font-mono ${
+                                latest ? "text-g1 font-bold text-[13px]" : "text-txt3 text-[12px]"
+                              }`}
+                            >
+                              {fmtTime(f.created_at)}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${meta.badge}`}
+                            >
+                              <Icon className="w-3 h-3 shrink-0" />
+                              {f.note}
+                            </span>
+                            {latest && (
+                              <span className="text-[10px] font-bold text-g1">← 방금</span>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                </ol>
+              )}
+            </div>
+
+            {/* ✍️ 오늘 농장 요약 (전원 심화) — 로컬 드래프트 + 0.5초 디바운스 저장 (타이핑 렉 방지) */}
+            <SummaryCard room={room} saved={state.camera_summary} />
+          </div>
+          <aside className="space-y-4 min-w-0">
             <SupabasePanel
               table="camera_frames"
               columns={[
@@ -780,67 +870,6 @@ export default function CameraStationPage() {
               emptyHint="아직 촬영이 없어요. 웹캠을 연결하고 '촬영'을 눌러보세요."
               format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
             />
-
-            {/* 🗓 판정 로그 타임라인 (라이브 active일 때) */}
-            {active && (
-              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                <div className="flex items-center gap-2 mb-1">
-                  <Calendar className="w-5 h-5 shrink-0" />
-                  <h3 className="text-sm font-extrabold">판정 로그 타임라인</h3>
-                </div>
-                <p className="text-xs text-txt3 mb-4">
-                  카메라가 시간마다 무엇을 봤는지 위에서 아래로 쌓여요.{" "}
-                  <b className="text-g1">몇 장 더 찍어 기록을 쌓아보세요.</b>
-                </p>
-
-                {state.camera_frames.length === 0 ? (
-                  <p className="text-sm text-txt3 text-center py-6">
-                    아직 기록이 없어요. 왼쪽 ③에서 촬영해 보세요.
-                  </p>
-                ) : (
-                  <ol className="relative ml-2 border-l-2 border-g4 space-y-4">
-                    {[...state.camera_frames]
-                      .slice()
-                      .reverse()
-                      .map((f, idx) => {
-                        const meta = noteMeta(f.note);
-                        const Icon = meta.Icon;
-                        const latest = idx === 0; // 가장 최근 항목 강조
-                        return (
-                          <li key={f.id} className="relative pl-5">
-                            <span
-                              className={`absolute -left-[9px] top-1.5 w-4 h-4 rounded-full ${
-                                latest ? "bg-g1 ring-2 ring-g4" : "bg-g4"
-                              }`}
-                            />
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span
-                                className={`font-mono ${
-                                  latest ? "text-g1 font-bold text-[13px]" : "text-txt3 text-[12px]"
-                                }`}
-                              >
-                                {fmtTime(f.created_at)}
-                              </span>
-                              <span
-                                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${meta.badge}`}
-                              >
-                                <Icon className="w-3 h-3 shrink-0" />
-                                {f.note}
-                              </span>
-                              {latest && (
-                                <span className="text-[10px] font-bold text-g1">← 방금</span>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                  </ol>
-                )}
-              </div>
-            )}
-
-            {/* ✍️ 오늘 농장 요약 (전원 심화) — 로컬 드래프트 + 0.5초 디바운스 저장 (타이핑 렉 방지) */}
-            {active && <SummaryCard room={room} saved={state.camera_summary} />}
 
             {/* 🔗 개념 연결 — STEP2 AI + 실물 카메라 = 자동 병해 감시 (캡스톤 예습) */}
             <ConceptCard emoji={<Link2 className="w-5 h-5 text-g1" />} title="카메라 + 내 AI = 자동 감시">
@@ -862,9 +891,46 @@ export default function CameraStationPage() {
                 </button>
               </>
             )}
-          </>
-        }
+          </aside>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <LabShell
+      backHref="/control"
+      right={<RoomBadge room={room} />}
+      progress={<ProgressBadge room={room} stations={state.stations} />}
+    >
+      <StationTitle
+        step={4}
+        emoji={<Camera className="w-8 h-8 text-g1" />}
+        title="실물 카메라 연결"
+        sub="책상 위 USB 웹캠(NC-150)으로 진짜 잎을 찍어 내 AI로 판정해요"
+        active={active}
       />
+
+      {/* 폴백 배너 — 어느 세부 단계에서든 보이게 위저드 밖에 둔다 */}
+      {mode === "fallback" && (
+        <div className="mt-4 rounded-xl bg-[#fffbeb] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-sm font-bold text-[#B45309] flex items-center gap-2 flex-1 min-w-[220px]">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            웹캠을 사용할 수 없어 <b>체험 모드</b>로 진행 중이에요.
+          </p>
+          <button
+            onClick={retryReal}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-txt2 border border-brd bg-bg-card rounded-lg px-3 py-1.5 hover:border-g3"
+          >
+            <RefreshCw className="w-3.5 h-3.5 shrink-0" /> 웹캠 다시 시도
+          </button>
+        </div>
+      )}
+
+      {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
+      <div className="mt-5">
+        <StepWizard storageKey={wizardKey("camera", room)} steps={steps} />
+      </div>
     </LabShell>
   );
 }

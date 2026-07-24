@@ -98,18 +98,31 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "02-hub-teacher-overlay");
   });
 
-  test("STEP 1 /control/weather — 초기(편집기) + 키 실행 후", async ({ page }) => {
+  test("STEP 1 /control/weather — 위저드 단계별(발급 절차·편집기·실황) 스캔", async ({ page }) => {
     await lockRoom(page);
     await page.goto("/control/weather");
-    await expect(page.getByText("잠김")).toBeVisible();
-    await expect(page.getByText("weather.js")).toBeVisible();
-    await scan(page, "03-weather-locked");
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
 
+    // 1단계 — 발급 절차
+    await expect(page.getByRole("heading", { name: "인증키 발급 받기" })).toBeVisible();
+    await scan(page, "03-weather-guide");
+
+    // 2단계 — 편집기 (키 입력 전)
+    await nextBtn.click();
+    await expect(page.getByText("weather.js")).toBeVisible();
+    await scan(page, "03b-weather-editor");
+
+    // 키 실행 후 (저장된 키 카드)
     await page.getByLabel("기상청 인증키").fill("TESTKEY1234567890ABCDEF");
     await page.getByRole("button", { name: "실행" }).click();
     await expect(page.getByText("저장된 인증키")).toBeVisible();
-    await expect(page.getByText("켜짐")).toBeVisible();
     await scan(page, "04-weather-unlocked");
+
+    // 3단계 — 실황 (켜짐 배지 + 호출 버튼, 클릭 안 함)
+    await nextBtn.click();
+    await expect(page.getByRole("heading", { name: "진짜 날씨 받아오기" })).toBeVisible();
+    await expect(page.getByText("켜짐")).toBeVisible();
+    await scan(page, "04b-weather-live");
   });
 
   test("STEP 2 /control/yolo — 위저드 단계별(견본·웹캠·학습·평가·진단) 스캔", async ({ page }) => {
@@ -164,24 +177,109 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "06c-yolo-diagnose");
   });
 
-  test("STEP 3 /control/sensor — 전원 켠 후", async ({ page }) => {
+  test("STEP 3 /control/sensor — 체험 모드 위저드 단계별(전원·측정·탐정) 스캔", async ({ page }) => {
     // 실물 보드가 live인 환경이면 실물 모드로 진입하므로 체험 모드로 맞춘 뒤 진행
     await openVirtualSensorLab(page);
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+
+    // 1단계 — 전원 켠 상태
     await page.getByRole("button", { name: "전원 켜기" }).click();
+    await scan(page, "07-sensor-power");
+
+    // 2단계 — 측정 실험 (전송 후 배지·그래프·테이블 렌더 상태)
+    await nextBtn.click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
     await expect(page.getByText("센서✓")).toBeVisible();
-    await scan(page, "07-sensor-on");
+    await scan(page, "07b-sensor-measure");
+
+    // 3단계 — 이상치 탐정
+    await nextBtn.click();
+    await expect(page.getByRole("button", { name: "탐정 시작" })).toBeVisible();
+    await scan(page, "07c-sensor-detective");
   });
 
-  test("STEP 4 /control/camera — 실물 웹캠(가짜 카메라) 라이브 켠 후", async ({ page }) => {
+  test("STEP 3 /control/sensor — 실물 모드(목) LCD·GPIO SQL 콘솔 스캔", async ({ page }) => {
+    // 교육용 Supabase REST를 라우트 목으로 대체해 실물 모드를 결정적으로 재현
+    // (환경변수 없는 빌드는 요청이 없어 체험 모드 → skip)
+    await lockRoom(page);
+    const deviceId = "esp32-01";
+    const deviceRow = () => ({
+      id: deviceId,
+      led_on: false,
+      fan_on: false,
+      pump_on: false,
+      lcd_name: null,
+      probe_pin: null,
+      updated_at: new Date().toISOString(),
+    });
+    const freshReadings = () =>
+      Array.from({ length: 5 }, (_, i) => ({
+        id: 100 - i,
+        device_id: deviceId,
+        temp: 24,
+        hum: 60,
+        soil: 55,
+        created_at: new Date(Date.now() - i * 2000).toISOString(),
+      }));
+    await page.route("**/rest/v1/sensor_readings**", (route) =>
+      route.fulfill({ json: freshReadings() })
+    );
+    await page.route("**/rest/v1/devices**", (route) =>
+      route.fulfill({ json: [deviceRow()] })
+    );
+    await page.goto("/control/sensor");
+
+    const realBadge = page.getByText("실물 모드");
+    const powerBtn = page.getByRole("button", { name: /전원 (켜|끄)기/ });
+    await expect(realBadge.or(powerBtn).first()).toBeVisible({ timeout: 30_000 });
+    if (!(await realBadge.isVisible())) {
+      test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
+    }
+
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    await scan(page, "07d-sensor-real-board");
+
+    // LCD SQL 콘솔 — 오류 콘솔까지 띄운 상태로 스캔 (빨간 패널 대비 검증)
+    await nextBtn.click();
+    await page
+      .getByLabel("LCD 이름 변경 SQL 입력")
+      .fill(`UPDATE public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
+    await page.getByRole("button", { name: "실행" }).click();
+    await expect(page.getByText("SQL 키워드는 소문자로 써요")).toBeVisible();
+    await scan(page, "07e-sensor-lcd-sql");
+
+    // GPIO 탐구 — 관찰 기록 셀렉트까지 렌더된 상태로 스캔
+    await nextBtn.click();
+    await expect(
+      page.getByRole("heading", { name: "GPIO 탐구", exact: true })
+    ).toBeVisible();
+    await scan(page, "07f-sensor-gpio");
+  });
+
+  test("STEP 4 /control/camera — 위저드 단계별(연결·판정·기록) 스캔", async ({ page }) => {
     await lockRoom(page);
     await page.goto("/control/camera");
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+
+    // 1단계 — 실물 웹캠(가짜 카메라) 라이브 켠 후
     await page.getByRole("button", { name: "웹캠 연결하기" }).click();
     await expect(page.getByText("LIVE", { exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await page.getByRole("button", { name: "촬영 (스냅샷 저장)" }).click();
     await scan(page, "08-camera-live");
+
+    // 2단계 — 모델 안내 + 촬영 후
+    await nextBtn.click();
+    await page.getByRole("button", { name: "촬영 (스냅샷 저장)" }).click();
+    await expect(page.getByAltText("방금 촬영한 스냅샷")).toBeVisible({
+      timeout: 30_000,
+    });
+    await scan(page, "08b-camera-judge");
+
+    // 3단계 — 타임라인 + 오늘 농장 요약
+    await nextBtn.click();
+    await expect(page.getByText("판정 로그 타임라인")).toBeVisible();
+    await scan(page, "08c-camera-record");
   });
 
   test("캡스톤 /control/app — 4 STEP 완료 시드", async ({ page }) => {

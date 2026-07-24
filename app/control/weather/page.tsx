@@ -34,21 +34,23 @@ import {
   deactivateStation,
   safeGet,
   safeSet,
+  wizardKey,
 } from "@/lib/sim";
 import {
   LabShell,
-  LabColumns,
   RoomBadge,
   ProgressBadge,
   StationTitle,
   ConceptCard,
   StepTitle,
   CodeView,
+  StepWizard,
   SupabasePanel,
   DoneBanner,
   fmtTime,
   Term,
   useRequireRoom,
+  type WizardSubStep,
 } from "../shared";
 
 // 위치 권한이 없을 때 쓰는 대표 지역의 기상청 격자(nx, ny) + 체험 모드용 기준값
@@ -132,7 +134,6 @@ export default function WeatherStationPage() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showRegions, setShowRegions] = useState(false);
-  const [showKeyGuide, setShowKeyGuide] = useState(false); // "발급 방법 자세히 보기" 펼침 상태
   const [selRegion, setSelRegion] = useState(REGIONS[0]);
   const [lastGrid, setLastGrid] = useState<{ nx: number; ny: number } | null>(null);
 
@@ -283,111 +284,104 @@ export default function WeatherStationPage() {
 
   const latest = state.weather_cache[state.weather_cache.length - 1];
 
-  return (
-    <LabShell
-      backHref="/control"
-      right={<RoomBadge room={room} />}
-      progress={<ProgressBadge room={room} stations={state.stations} />}
-    >
-      <StationTitle
-        step={1}
-        emoji={<CloudSun className="w-8 h-8 text-g1" />}
-        title="공공데이터 날씨 연결"
-        sub="진짜 기상청 공공 API를 호출해 지금 날씨를 받아와요"
-        active={active}
-      />
+  // ━━━ 세부 단계 구성 — 한 화면에 하나씩 (StepWizard) ━━━
+  const steps: WizardSubStep[] = [
+    // ── ① 인증키 발급 절차 ──
+    {
+      key: "guide",
+      label: "발급 절차",
+      title: "인증키 발급 받기",
+      sub: "공공데이터포털(data.go.kr)에서 기상청 인증키를 발급받아요",
+      content: (
+        <div className="space-y-5 max-w-3xl">
+          <ConceptCard emoji={<Landmark className="w-5 h-5 text-g1" />} title="이번엔 진짜 공공데이터예요!">
+            날씨·미세먼지 같은 정보는{" "}
+            <Term
+              word="공공데이터"
+              desc="나라가 국민 누구나 쓸 수 있게 무료로 공개하는 정보예요. 날씨, 미세먼지가 대표적이에요."
+            />
+            로 <b>정부가 무료로 공개</b>해요(data.go.kr). 단, 누가 쓰는지 확인하려고{" "}
+            <Term
+              word="인증키"
+              desc="공공데이터를 쓰려는 사람이 누구인지 확인하는 출입증 같은 거예요."
+            />
+            (출입증)가 필요해요. 이 화면은 시뮬레이션이 아니라{" "}
+            <b>진짜 기상청 서버</b>에 지금 이 순간의 날씨를 물어봅니다.
+          </ConceptCard>
 
-      <LabColumns
-        left={
-          <>
-            <ConceptCard emoji={<Landmark className="w-5 h-5 text-g1" />} title="이번엔 진짜 공공데이터예요!">
-              날씨·미세먼지 같은 정보는{" "}
-              <Term
-                word="공공데이터"
-                desc="나라가 국민 누구나 쓸 수 있게 무료로 공개하는 정보예요. 날씨, 미세먼지가 대표적이에요."
-              />
-              로 <b>정부가 무료로 공개</b>해요(data.go.kr). 단, 누가 쓰는지 확인하려고{" "}
-              <Term
-                word="인증키"
-                desc="공공데이터를 쓰려는 사람이 누구인지 확인하는 출입증 같은 거예요."
-              />
-              (출입증)가 필요해요. 이 화면은 시뮬레이션이 아니라{" "}
-              <b>진짜 기상청 서버</b>에 지금 이 순간의 날씨를 물어봅니다.
-            </ConceptCard>
-
-            {/* ① 인증키 입력 */}
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={1}>인증키 붙여넣기</StepTitle>
-              <p className="text-sm text-txt2 mb-3">
-                공공데이터포털(
-                <a
-                  href={DATA_GO_KR_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-bold text-g1 underline underline-offset-2"
-                >
-                  data.go.kr ↗
-                </a>
-                )에서 <b>‘기상청_단기예보 조회서비스’</b> 활용신청 후, 마이페이지의{" "}
-                <b>
-                  일반 인증키(
-                  <Term
-                    word="Decoding"
-                    desc="발급 페이지에는 Encoding/Decoding 두 가지 키가 있어요. 여기엔 Decoding 키를 붙여넣으면 돼요. (Encoding 키를 넣어도 자동으로 변환해 줘요)"
-                  />
-                  )
-                </b>
-                를 복사해 붙여넣어 주세요.
-                <span className="block text-xs text-txt3 mt-1.5">
-                  방금 신청했다면 키가 등록되기까지 몇 분~1시간 정도 걸릴 수 있어요.
-                </span>
-              </p>
-
-              {/* 🪪 발급 방법 자세히 보기 (접기/펼치기) — 실제 절차를 번호 배지로 안내 */}
-              <div className="mb-3 rounded-xl bg-g5/60 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setShowKeyGuide((v) => !v)}
-                  aria-expanded={showKeyGuide}
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 text-left"
-                >
-                  <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-g1">
-                    <KeyRound className="w-4 h-4 shrink-0" />
-                    인증키 발급 방법 (2분)
+          {/* 🪪 발급 실제 절차 — 번호 배지 카드 */}
+          <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <p className="inline-flex items-center gap-1.5 text-sm font-extrabold text-g1 mb-3">
+              <KeyRound className="w-4 h-4 shrink-0" />
+              인증키 발급 방법 (2분)
+            </p>
+            <ol className="space-y-3">
+              {KEY_STEPS.map((s, i) => (
+                <li key={i} className="flex gap-2.5">
+                  <span className="shrink-0 mt-0.5 w-5 h-5 rounded-full bg-g1 text-white text-[11px] font-extrabold flex items-center justify-center">
+                    {i + 1}
                   </span>
-                  <span className="ml-auto text-xs font-bold text-g1">
-                    {showKeyGuide ? "접기 ▲" : "자세히 보기 ▼"}
-                  </span>
-                </button>
-                {showKeyGuide && (
-                  <div className="px-3.5 pb-3.5 pt-1" style={{ animation: "fadeIn 0.25s ease-out" }}>
-                    <ol className="space-y-2.5">
-                      {KEY_STEPS.map((s, i) => (
-                        <li key={i} className="flex gap-2.5">
-                          <span className="shrink-0 mt-0.5 w-5 h-5 rounded-full bg-g1 text-white text-[11px] font-extrabold flex items-center justify-center">
-                            {i + 1}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-[13px] font-bold text-txt leading-snug">{s.title}</p>
-                            <p className="text-xs text-txt2 leading-relaxed mt-0.5">{s.desc}</p>
-                          </div>
-                        </li>
-                      ))}
-                    </ol>
-                    <a
-                      href={DATA_GO_KR_URL}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 mt-3 bg-g1 text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition"
-                    >
-                      <Link2 className="w-4 h-4 shrink-0" />
-                      data.go.kr 열기 (새 탭)
-                    </a>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-bold text-txt leading-snug">{s.title}</p>
+                    <p className="text-xs text-txt2 leading-relaxed mt-0.5">{s.desc}</p>
                   </div>
-                )}
-              </div>
+                </li>
+              ))}
+            </ol>
+            <a
+              href={DATA_GO_KR_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 mt-4 bg-g1 text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition"
+            >
+              <Link2 className="w-4 h-4 shrink-0" />
+              data.go.kr 열기 (새 탭)
+            </a>
+          </div>
 
-              {apiKey && !editingKey ? (
+          <p className="text-sm text-txt3">
+            방금 신청했다면 키가 등록되기까지 몇 분~1시간 정도 걸릴 수 있어요. 키를 이미
+            복사해 뒀다면 바로 다음으로 가요.
+          </p>
+        </div>
+      ),
+    },
+
+    // ── ② 코드 편집기에서 키 입력·실행 (gate: 키 저장) ──
+    {
+      key: "editor",
+      label: "키 입력",
+      title: "인증키 넣고 실행하기",
+      sub: "복사한 인증키를 코드의 빈칸에 붙여넣고 실행해요",
+      ready: !!apiKey,
+      readyHint: "인증키를 붙여넣고 실행하면 다음으로 갈 수 있어요.",
+      content: (
+        <div className="space-y-5 max-w-3xl">
+          <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <StepTitle n={1}>인증키 붙여넣기</StepTitle>
+            <p className="text-sm text-txt2 mb-3">
+              공공데이터포털(
+              <a
+                href={DATA_GO_KR_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="font-bold text-g1 underline underline-offset-2"
+              >
+                data.go.kr ↗
+              </a>
+              )에서 <b>‘기상청_단기예보 조회서비스’</b> 활용신청 후, 마이페이지의{" "}
+              <b>
+                일반 인증키(
+                <Term
+                  word="Decoding"
+                  desc="발급 페이지에는 Encoding/Decoding 두 가지 키가 있어요. 여기엔 Decoding 키를 붙여넣으면 돼요. (Encoding 키를 넣어도 자동으로 변환해 줘요)"
+                />
+                )
+              </b>
+              를 복사해 붙여넣어 주세요.
+            </p>
+
+            {apiKey && !editingKey ? (
                 <div className="bg-g5 rounded-xl p-3.5 flex items-center gap-2.5">
                   <CircleCheckBig className="w-5 h-5 text-g1 shrink-0" />
                   <div className="min-w-0 flex-1">
@@ -532,11 +526,23 @@ export default function WeatherStationPage() {
                   )}
                 </>
               )}
-            </div>
+          </div>
+        </div>
+      ),
+    },
 
-            {/* ② 코드에 키가 들어가는 모습 */}
+    // ── ③ 내 위치 실황 확인 ──
+    {
+      key: "live",
+      label: "실황 확인",
+      title: "진짜 날씨 받아오기",
+      sub: "내 위치의 지금 날씨를 기상청에서 받아와 데이터베이스에 쌓아요",
+      content: (
+        <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
+          <div className="space-y-5 min-w-0">
+            {/* 코드에 키가 들어가는 모습 */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={2}>이 키가 실제 코드에 들어가요</StepTitle>
+              <StepTitle n={1}>이 키가 실제 코드에 들어가요</StepTitle>
               <p className="text-sm text-txt2 mb-3">
                 붙여넣은 키가{" "}
                 <b>
@@ -563,7 +569,7 @@ export default function WeatherStationPage() {
               />
             </div>
 
-            {/* ③ 실제 호출 — 인증키를 저장해야 잠금이 풀린다 */}
+            {/* 실제 호출 — 인증키를 저장해야 잠금이 풀린다 (새로고침 후 키가 지워진 경우 대비) */}
             <div
               className={`rounded-2xl p-5 transition-colors ${
                 apiKey
@@ -572,7 +578,7 @@ export default function WeatherStationPage() {
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <StepTitle n={3}>진짜 날씨 받아오기</StepTitle>
+                <StepTitle n={2}>내 위치 실황 확인</StepTitle>
                 <span
                   className={`shrink-0 text-[11px] font-bold rounded-full px-2.5 py-1 ${
                     apiKey
@@ -604,7 +610,7 @@ export default function WeatherStationPage() {
                     아직 인증키가 없어서 날씨 기능이 작동하지 않아요
                   </p>
                   <p className="text-xs text-txt3 mt-1">
-                    위 ①에서 인증키를 저장하면 이 버튼이 살아나요.
+                    이전 단계(키 입력)에서 인증키를 저장하면 이 버튼이 살아나요.
                   </p>
                   <button
                     disabled
@@ -695,11 +701,9 @@ export default function WeatherStationPage() {
                 </>
               )}
             </div>
+          </div>
 
-          </>
-        }
-        right={
-          <>
+          <aside className="space-y-4 min-w-0">
             {latest && (
               <div className="flex items-center gap-3 bg-bg-card rounded-2xl p-4 shadow-sm">
                 <SkyIcon sky={latest.sky} className="w-9 h-9 text-g1 shrink-0" />
@@ -721,7 +725,7 @@ export default function WeatherStationPage() {
                 { key: "created_at", label: "created_at" },
               ]}
               rows={state.weather_cache}
-              emptyHint="아직 호출 전이에요. ③에서 '내 위치 날씨 가져오기'를 눌러보세요."
+              emptyHint="아직 호출 전이에요. '내 위치 날씨 가져오기'를 눌러보세요."
               format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
             />
             {active && (
@@ -745,9 +749,30 @@ export default function WeatherStationPage() {
                 </button>
               </>
             )}
-          </>
-        }
+          </aside>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <LabShell
+      backHref="/control"
+      right={<RoomBadge room={room} />}
+      progress={<ProgressBadge room={room} stations={state.stations} />}
+    >
+      <StationTitle
+        step={1}
+        emoji={<CloudSun className="w-8 h-8 text-g1" />}
+        title="공공데이터 날씨 연결"
+        sub="진짜 기상청 공공 API를 호출해 지금 날씨를 받아와요"
+        active={active}
       />
+
+      {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
+      <div className="mt-5">
+        <StepWizard storageKey={wizardKey("weather", room)} steps={steps} />
+      </div>
     </LabShell>
   );
 }

@@ -37,24 +37,45 @@ export interface EduDevice {
   // 워터펌프 1회 급수: true로 PATCH 하면 보드가 4초 급수 후 스스로 false로 되돌린다.
   // migration-002 이전 DB에는 컬럼이 없을 수 있음 → 읽기 폴백 시 false로 채운다.
   pump_on: boolean;
+  // LCD 1행 표시 텍스트: 앱이 넣으면 보드가 1602 LCD에 표시(ASCII 16자 제한은 보드가 정제).
+  // null/빈 값이면 기본 타이틀. migration-003 이전 DB에는 컬럼이 없다 → 읽기 폴백 시 null.
+  lcd_name: string | null;
+  // GPIO 탐구: 앱이 핀 번호를 넣으면 보드가 화이트리스트 핀만 잠깐 펄스 주고
+  // 스스로 null로 되돌린다(pump_on과 같은 1회성 규약). migration-003 이전 DB에는 없다.
+  probe_pin: number | null;
   updated_at: string;
 }
 
-// DB에서 막 내려온 행 — 구 스키마(migration-002 미적용)면 pump_on이 없다
-type RawDevice = Omit<EduDevice, "pump_on"> & { pump_on?: boolean };
+// DB에서 막 내려온 행 — 구 스키마면 pump_on(migration-002)·lcd_name·probe_pin(migration-003)이 없다
+type RawDevice = Omit<EduDevice, "pump_on" | "lcd_name" | "probe_pin"> & {
+  pump_on?: boolean;
+  lcd_name?: string | null;
+  probe_pin?: number | null;
+};
 
 function normalizeDevice(row: RawDevice | undefined): EduDevice | null {
   if (!row) return null;
-  return { ...row, pump_on: row.pump_on ?? false };
+  return {
+    ...row,
+    pump_on: row.pump_on ?? false,
+    lcd_name: row.lcd_name ?? null,
+    probe_pin: row.probe_pin ?? null,
+  };
 }
 
-// pump_on 컬럼이 없는 구 DB를 한 번 감지하면 기억해 두고, 이후에는
-// 곧바로 레거시 컬럼만 select 한다 (2초 폴링마다 400 응답을 반복하지 않기 위해)
+// 컬럼이 없는 구 DB를 한 번 감지하면 기억해 두고, 이후에는 곧바로 있는 컬럼만
+// select 한다 (2초 폴링마다 400 응답을 반복하지 않기 위해 — 펌웨어의 3단계 폴백과 동일)
 let pumpColumnMissing = false;
+let exploreColumnsMissing = false; // lcd_name·probe_pin (migration-003)
 
 /** DB에 pump_on 컬럼이 있다고 알려져 있는가 — false면 migration-002 실행 필요 */
 export function pumpColumnAvailable(): boolean {
   return !pumpColumnMissing;
+}
+
+/** DB에 lcd_name·probe_pin 컬럼이 있다고 알려져 있는가 — false면 migration-003 실행 필요 */
+export function exploreColumnsAvailable(): boolean {
+  return !exploreColumnsMissing;
 }
 
 // ━━━ 서버 시계 오프셋 (PC 시계 스큐 보정) ━━━
@@ -116,25 +137,47 @@ export async function fetchRecentReadings(
   return rows.reverse();
 }
 
-const DEVICE_COLS = "id,led_on,fan_on,pump_on,updated_at";
+// 3단계 폴백 셀렉트 (펌웨어 firmware/src/main.cpp와 같은 구성)
+//   tier 0: migration-003 이후 전체 / tier 1: migration-002까지 / tier 2: 최초 스키마
+const DEVICE_COLS_FULL = "id,led_on,fan_on,pump_on,lcd_name,probe_pin,updated_at";
+const DEVICE_COLS_PUMP = "id,led_on,fan_on,pump_on,updated_at"; // migration-003 이전 DB용
 const DEVICE_COLS_LEGACY = "id,led_on,fan_on,updated_at"; // migration-002 이전 DB용
 
-/** 보드 한 대의 제어 상태(led_on·fan_on·pump_on)를 읽는다. 없으면 null. */
+/** 보드 한 대의 제어 상태(led_on·fan_on·pump_on·lcd_name·probe_pin)를 읽는다. 없으면 null. */
 export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
   const query = (cols: string) =>
     rest<RawDevice[]>(`devices?id=eq.${encodeURIComponent(deviceId)}&select=${cols}`);
 
-  if (!pumpColumnMissing) {
+  // 없는 컬럼을 select 하면 PostgREST가 400을 던진다 → 한 단계 좁은 컬럼으로 재시도.
+  // 마지막 폴백까지 실패하면 진짜 네트워크/설정 문제 → 원래 오류를 보존해 throw.
+  if (!exploreColumnsMissing && !pumpColumnMissing) {
     try {
-      const rows = await query(DEVICE_COLS);
+      const rows = await query(DEVICE_COLS_FULL);
       return normalizeDevice(rows[0]);
     } catch (err) {
-      // pump_on 컬럼이 없는 구 DB면 PostgREST가 400을 던진다 → 레거시 컬럼으로 재시도.
-      // 레거시 select까지 실패하면 진짜 네트워크/설정 문제 → 그대로 throw (기존 동작).
+      try {
+        const rows = await query(DEVICE_COLS_PUMP);
+        exploreColumnsMissing = true; // migration-003 미적용 — 이후 폴링은 pump 컬럼까지만
+        return normalizeDevice(rows[0]);
+      } catch {
+        const rows = await query(DEVICE_COLS_LEGACY).catch(() => {
+          throw err; // 원래 오류를 보존해 상위의 실패 처리(체험 모드 폴백 등)로 넘긴다
+        });
+        exploreColumnsMissing = true;
+        pumpColumnMissing = true; // migration-002도 미적용 — 이후 폴링은 곧장 레거시 컬럼으로
+        return normalizeDevice(rows[0]);
+      }
+    }
+  }
+  if (!pumpColumnMissing) {
+    try {
+      const rows = await query(DEVICE_COLS_PUMP);
+      return normalizeDevice(rows[0]);
+    } catch (err) {
       const rows = await query(DEVICE_COLS_LEGACY).catch(() => {
-        throw err; // 원래 오류를 보존해 상위의 실패 처리(체험 모드 폴백 등)로 넘긴다
+        throw err;
       });
-      pumpColumnMissing = true; // 이후 폴링은 곧장 레거시 컬럼으로
+      pumpColumnMissing = true;
       return normalizeDevice(rows[0]);
     }
   }
@@ -142,11 +185,11 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
   return normalizeDevice(rows[0]);
 }
 
-// 액추에이터 공통 PATCH — 갱신된 행을 반환 (없으면 device_id가 시드에 없는 것).
+// 액추에이터·탐구 공통 PATCH — 갱신된 행을 반환 (없으면 device_id가 시드에 없는 것).
 // ESP32가 폴링(약 2초)으로 devices 행을 읽어 실물에 반영한다.
 async function patchDevice(
   deviceId: string,
-  body: Partial<Pick<EduDevice, "led_on" | "fan_on" | "pump_on">>
+  body: Partial<Pick<EduDevice, "led_on" | "fan_on" | "pump_on" | "lcd_name" | "probe_pin">>
 ): Promise<EduDevice | null> {
   const rows = await rest<RawDevice[]>(
     `devices?id=eq.${encodeURIComponent(deviceId)}`,
@@ -177,6 +220,28 @@ export function setDeviceFan(deviceId: string, on: boolean): Promise<EduDevice |
  */
 export function startDevicePump(deviceId: string): Promise<EduDevice | null> {
   return patchDevice(deviceId, { pump_on: true });
+}
+
+/**
+ * LCD 1행 텍스트 설정 — devices.lcd_name PATCH.
+ * 보드가 폴링(약 2초)으로 읽어 1602 LCD에 표시한다 (ASCII·16자 제한은 보드가 정제).
+ * null을 넣으면 기본 타이틀로 되돌아간다.
+ * migration-003 미적용 DB에서는 400으로 실패한다 (호출 전 exploreColumnsAvailable() 확인 권장).
+ */
+export function setDeviceLcdName(
+  deviceId: string,
+  name: string | null
+): Promise<EduDevice | null> {
+  return patchDevice(deviceId, { lcd_name: name });
+}
+
+/**
+ * GPIO 탐구 신호 — devices.probe_pin PATCH.
+ * 보드가 화이트리스트 핀만 잠깐 펄스 주고 스스로 null로 되돌린다(1회성 규약).
+ * migration-003 미적용 DB에서는 400으로 실패한다 (호출 전 exploreColumnsAvailable() 확인 권장).
+ */
+export function sendProbePin(deviceId: string, pin: number): Promise<EduDevice | null> {
+  return patchDevice(deviceId, { probe_pin: pin });
 }
 
 /** created_at → "몇 초 전인지" (음수 방지: PC와 서버 시계가 어긋나도 0으로 클램프) */
