@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test:e2e": "playwright test",
     "test:a11y": "A11Y=1 playwright test e2e/a11y.spec.ts",
+    "test:mobile": "MOBILE=1 playwright test e2e/mobile.spec.ts",
     "test:e2e:prod": "E2E_BASE_URL=https://doctor-green-edu.vercel.app playwright test",
     "preflight": "bash scripts/preflight.sh"
   },

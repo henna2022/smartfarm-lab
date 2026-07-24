@@ -225,7 +225,7 @@ export default function ControlHubPage() {
               </div>
               <p className="text-xs font-extrabold text-g1 mb-1">STEP {s.n}</p>
               <h2 className="text-lg font-extrabold mb-1.5">{s.title}</h2>
-              <p className="text-sm text-txt3 whitespace-nowrap">{s.desc}</p>
+              <p className="text-sm text-txt3 whitespace-nowrap max-sm:whitespace-normal">{s.desc}</p>
               <span className="inline-block mt-4 text-sm font-bold text-g1 group-hover:translate-x-0.5 transition-transform">
                 열기 →
               </span>

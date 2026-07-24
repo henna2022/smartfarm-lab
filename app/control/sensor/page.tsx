@@ -609,7 +609,8 @@ function RealSensorLab({
         right={
           <>
             {last && (
-              <div className="flex gap-3">
+              /* < sm: 숫자(text-3xl)가 줄바꿈되지 않아 3칸 가로 배치가 넘친다 → 세로로 쌓기 */
+              <div className="flex gap-3 max-sm:flex-col">
                 <div className="flex-1 bg-[#FFF3E6] rounded-2xl p-4 text-center">
                   <p className="text-xs text-txt3">실시간 온도</p>
                   <p className="text-3xl font-extrabold text-orange">
@@ -1148,7 +1149,8 @@ function VirtualSensorLab({
         right={
           <>
             {last && (
-              <div className="flex gap-3">
+              /* < sm: 숫자(text-3xl)가 줄바꿈되지 않아 3칸 가로 배치가 넘친다 → 세로로 쌓기 */
+              <div className="flex gap-3 max-sm:flex-col">
                 <div className="flex-1 bg-[#FFF3E6] rounded-2xl p-4 text-center">
                   <p className="text-xs text-txt3">실시간 온도</p>
                   <p className="text-3xl font-extrabold text-orange">{last.temp}°C</p>

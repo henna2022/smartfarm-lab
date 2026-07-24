@@ -111,7 +111,9 @@ pre, code, .font-mono {
 
 /* 결과물(완성 앱) — 폰 사이즈 목업 */
 .app-mock {
-  width: 390px;
+  /* 390px 고정폭이면 좁은 화면에서 그리드 트랙(min-content)까지 밀어 가로 스크롤이
+     생긴다 — min()으로 화면 폭에 맞춰 줄어들게 한다 */
+  width: min(390px, 100%);
   max-width: 100%;
   border-radius: 36px;
   border: 10px solid #1f2933;

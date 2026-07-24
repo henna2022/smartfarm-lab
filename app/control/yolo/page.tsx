@@ -884,7 +884,8 @@ export default function YoloStationPage() {
                 <span className="font-bold text-txt2">학습 곡선</span>
                 <span className="text-txt3">실선 학습 · 점선 검증(홀드아웃)</span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              {/* < sm: 두 차트를 세로로 쌓아 각 곡선이 온전한 폭으로 읽히게 한다 */}
+              <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-2">
                 <div>
                   <p className="text-[11px] font-bold text-txt3 px-0.5">
                     손실(loss) <b className="text-red">{lastLoss}</b>

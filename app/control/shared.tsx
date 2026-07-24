@@ -46,38 +46,45 @@ export function LabShell({
 }) {
   return (
     <div className="lab-page">
-      <header className="sticky top-0 z-20 border-b border-brd bg-white/85 backdrop-blur-md">
-        <div className="max-w-[1200px] mx-auto px-6 lg:px-8 h-16 flex items-center gap-4">
-          {backHref ? (
-            <Link
-              href={backHref}
-              className="flex items-center gap-1.5 text-sm font-bold text-txt2 hover:text-g1 shrink-0"
-            >
-              ‹ {backLabel}
+      {/* 헤더와 진행 배지를 한 sticky 래퍼로 묶는다 — 좁은 화면에서 헤더가 두 줄로
+          접혀 높이가 변해도(top-16 고정 오프셋 불가) 진행 배지가 정확히 아래 붙는다 */}
+      <div className="sticky top-0 z-20">
+        <header className="border-b border-brd bg-white/85 backdrop-blur-md">
+          {/* < sm: 한 줄(뒤로·로고) + 배지 줄로 접어 가로 넘침을 없앤다. sm 이상은 기존 한 줄 그대로 */}
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 max-sm:h-auto max-sm:py-2 flex flex-wrap sm:flex-nowrap items-center gap-4 max-sm:gap-x-2.5 max-sm:gap-y-1.5">
+            {backHref ? (
+              <Link
+                href={backHref}
+                className="flex items-center gap-1.5 text-sm font-bold text-txt2 hover:text-g1 shrink-0"
+              >
+                ‹ {backLabel}
+              </Link>
+            ) : (
+              <span className="w-4" />
+            )}
+            <Link href="/control" className="flex items-center gap-2 font-extrabold text-g1">
+              <Sprout className="w-5 h-5 shrink-0" />
+              <span className="text-[15px] hidden sm:inline">스마트팜 실습실</span>
             </Link>
-          ) : (
-            <span className="w-4" />
-          )}
-          <Link href="/control" className="flex items-center gap-2 font-extrabold text-g1">
-            <Sprout className="w-5 h-5 shrink-0" />
-            <span className="text-[15px] hidden sm:inline">스마트팜 실습실</span>
-          </Link>
-          <div className="ml-auto flex items-center gap-2.5">{right}</div>
-          <Image
-            src="/seoulraim_logo.png"
-            alt="서울로봇인공지능과학관"
-            width={903}
-            height={526}
-            className="shrink-0 ml-2 h-6 w-auto"
-          />
-        </div>
-      </header>
-      {progress && (
-        <div className="sticky top-16 z-10 border-b border-brd bg-g5/95 backdrop-blur-md">
-          <div className="max-w-[1200px] mx-auto px-6 lg:px-8 py-2.5">{progress}</div>
-        </div>
-      )}
-      <main className="max-w-[1200px] mx-auto px-6 lg:px-8 py-8">{children}</main>
+            <div className="ml-auto flex items-center gap-2.5 max-sm:order-4 max-sm:ml-0 max-sm:basis-full max-sm:flex-wrap max-sm:justify-end max-sm:gap-1.5">
+              {right}
+            </div>
+            <Image
+              src="/seoulraim_logo.png"
+              alt="서울로봇인공지능과학관"
+              width={903}
+              height={526}
+              className="shrink-0 ml-2 h-6 w-auto max-sm:order-3 max-sm:ml-auto max-sm:h-5"
+            />
+          </div>
+        </header>
+        {progress && (
+          <div className="border-b border-brd bg-g5/95 backdrop-blur-md">
+            <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5">{progress}</div>
+          </div>
+        )}
+      </div>
+      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
     </div>
   );
 }
@@ -158,7 +165,7 @@ export function ProgressBadge({
 }) {
   if (!room) return null; // 방이 아직 선택되지 않았으면 표시하지 않음
   return (
-    <div className="flex items-center gap-3 flex-wrap text-lg sm:text-xl leading-none">
+    <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap text-base sm:text-xl leading-none">
       <span className="font-extrabold text-g1 whitespace-nowrap">
         방 {room.padStart(2, "0")}
       </span>
@@ -567,10 +574,10 @@ export function Term({ word, desc }: { word: string; desc: string }) {
       </button>
       <span
         role="tooltip"
-        className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 rounded-xl bg-g1 text-white text-xs leading-relaxed px-3 py-2.5 shadow-lg transition-opacity ${
-          open
-            ? "opacity-100"
-            : "opacity-0 pointer-events-none group-hover:opacity-100"
+        className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 max-w-[calc(100vw-24px)] rounded-xl bg-g1 text-white text-xs leading-relaxed px-3 py-2.5 shadow-lg ${
+          // 닫힘 상태는 display:none — opacity-0으로 남겨두면 화면 밖으로 뻗은
+          // 말풍선 폭만큼 좁은 화면에서 가로 스크롤이 생긴다
+          open ? "block" : "hidden group-hover:block"
         }`}
       >
         {desc}

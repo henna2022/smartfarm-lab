@@ -944,7 +944,9 @@ export default function AppPreviewPage() {
 
   return (
     <LabShell backHref="/control" right={<RoomBadge room={room} />}>
-      <div className="grid lg:grid-cols-[1fr_minmax(0,420px)] gap-10 items-start">
+      {/* 기본 1열은 minmax(0,1fr) — 자동 트랙이면 폰 목업(390px)이 트랙을 밀어 좁은
+          화면에서 가로 스크롤이 생긴다 */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_minmax(0,420px)] gap-10 items-start">
         {/* 왼쪽: 성취 + 안내 */}
         <div>
           {done === 4 ? (

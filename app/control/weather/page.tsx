@@ -107,7 +107,7 @@ function EditorLine({ n, children }: { n: number; children?: React.ReactNode }) 
     <div className="flex items-center min-w-max">
       <span
         aria-hidden="true"
-        className="w-10 shrink-0 pr-3 text-right text-[#94a3b8] select-none"
+        className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8] select-none"
       >
         {n}
       </span>
@@ -424,7 +424,8 @@ export default function WeatherStationPage() {
                     </div>
 
                     {/* 코드 영역 — 줄 번호 + 구문 강조, serviceKey 문자열이 입력칸 */}
-                    <div className="font-mono text-[12.5px] leading-relaxed py-3 overflow-x-auto thin-scroll">
+                    {/* < sm: 코드 글자를 한 단계 줄여 가로 스크롤 거리를 줄인다 (컨테이너 안에서만 스크롤) */}
+                    <div className="font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed py-3 overflow-x-auto thin-scroll">
                       <EditorLine n={1}>
                         <span className="text-[#94a3b8]">
                           {"// 기상청 날씨 요청 — serviceKey에 인증키를 넣고 실행해요"}
@@ -449,7 +450,7 @@ export default function WeatherStationPage() {
                           placeholder="여기에 인증키 붙여넣기"
                           autoComplete="off"
                           spellCheck={false}
-                          className="w-[30ch] bg-transparent font-mono text-[12.5px] text-[#fde68a] placeholder:text-[#94a3b8] border-b border-dashed border-[#94a3b8] focus:border-[#7ee2b8] focus:outline-none disabled:opacity-60 px-1"
+                          className="w-[30ch] max-sm:w-[21ch] bg-transparent font-mono text-[12.5px] max-sm:text-[11px] text-[#fde68a] placeholder:text-[#94a3b8] border-b border-dashed border-[#94a3b8] focus:border-[#7ee2b8] focus:outline-none disabled:opacity-60 px-1"
                         />
                         <span className="text-[#7ee2b8]">&quot;</span>
                         <span className="text-[#e2e8f0]">;</span>
