@@ -122,6 +122,10 @@ const MIN_EPOCH_MS = 500;
  * validation 을 주면 model.fit() 의 validationData 로 전달된다 — 검증 샘플은
  * 가중치 학습에 전혀 쓰이지 않고, epoch 마다 점수만 매긴다.
  * (STEP 2 는 홀드아웃 시험 문제를 그대로 넘겨 val 곡선을 그린다)
+ *
+ * minEpochMs — epoch 하나의 최소 표시 시간(ms). 본 학습은 기본값(500ms)으로
+ * 곡선을 눈으로 따라갈 리듬을 만들고, STEP 2 의 비교 실험(데이터 양·라벨 오염)은
+ * 더 짧은 값(예: 150ms)으로 빠르게 돌린다. 어느 쪽이든 값은 실측치 그대로다.
  */
 export async function trainHead(
   head: tf.Sequential,
@@ -129,7 +133,8 @@ export async function trainHead(
   labels: number[],
   epochs: number,
   onEpoch: (epoch: number, stats: EpochStats) => void,
-  validation?: { embeddings: Float32Array[]; labels: number[] }
+  validation?: { embeddings: Float32Array[]; labels: number[] },
+  minEpochMs: number = MIN_EPOCH_MS
 ): Promise<EpochStats> {
   const toXs = (embs: Float32Array[]) => {
     const flat = new Float32Array(embs.length * EMBED_DIM);
@@ -169,7 +174,7 @@ export async function trainHead(
           await tf.nextFrame(); // UI(그래프·로그)가 epoch 마다 실시간으로 갱신되도록
           // 실제 계산이 MIN_EPOCH_MS 보다 빨리 끝났으면 남는 시간만큼 기다린다
           // (느린 PC 에서 계산이 이미 그보다 오래 걸렸으면 추가 대기 없음)
-          const remain = MIN_EPOCH_MS - (performance.now() - epochStart);
+          const remain = minEpochMs - (performance.now() - epochStart);
           if (remain > 0) await new Promise((r) => setTimeout(r, remain));
           epochStart = performance.now();
         },

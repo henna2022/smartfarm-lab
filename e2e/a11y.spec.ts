@@ -86,9 +86,23 @@ test.describe("axe-core 접근성 감사", () => {
 
   test("허브 /control", async ({ page }) => {
     await lockRoom(page);
+    // 선생님용 리더보드 펼침 상태까지 스캔 — REST는 목으로 결정적 렌더
+    await page.route("**/rest/v1/room_scores**", (route) =>
+      route.fulfill({
+        json: [{ room: 3, val_acc: 0.917, samples: 24, updated_at: new Date().toISOString() }],
+      })
+    );
     await page.goto("/control");
     await expect(page.getByText("0 / 4")).toBeVisible();
     await scan(page, "01-hub");
+
+    // env 미설정 빌드에서는 리더보드가 없으므로 접힘 스캔까지만
+    const lbBtn = page.getByRole("button", { name: /방별 리더보드/ });
+    if (await lbBtn.isVisible()) {
+      await lbBtn.click();
+      await expect(page.getByText("91.7%")).toBeVisible();
+      await scan(page, "01b-hub-leaderboard");
+    }
   });
 
   test("허브 — 선생님 확인 오버레이", async ({ page }) => {
@@ -125,9 +139,11 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "04b-weather-live");
   });
 
-  test("STEP 2 /control/yolo — 위저드 단계별(견본·웹캠·학습·평가·진단) 스캔", async ({ page }) => {
+  test("STEP 2 /control/yolo — 위저드 단계별(견본·웹캠·학습·평가·품질 실험·판단보류 실험·진단) 스캔", async ({ page }) => {
     test.setTimeout(300_000); // 실제 tfjs 학습(임베딩 추출 포함)이 도는 화면
     await lockRoom(page);
+    // 평가 후 리더보드 upsert가 라이브 DB로 나가지 않게 차단 (helper는 조용히 넘어간다)
+    await page.route("**/rest/v1/room_scores**", (route) => route.abort());
     await page.goto("/control/yolo");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
@@ -168,13 +184,27 @@ test.describe("axe-core 접근성 감사", () => {
     });
     await scan(page, "06b-yolo-eval");
 
-    // 5단계 — 진단 (판정 결과·실습용 Supabase 패널 렌더 상태)
+    // 5단계 — 데이터 품질 실험 (실험 A 결과·비교 숫자까지 렌더된 상태)
+    await nextBtn.click();
+    await page.getByRole("button", { name: /실험 A 시작/ }).click();
+    await expect(
+      page.getByText("데이터가 적으면 모델이 배울 재료가 부족해요")
+    ).toBeVisible({ timeout: 120_000 });
+    await scan(page, "06d-yolo-quality");
+
+    // 6단계 — 판단보류 기준 실험 (슬라이더를 움직여 통계가 갱신된 상태)
+    await nextBtn.click();
+    await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").press("End");
+    await expect(page.getByText("판정한 비율")).toBeVisible();
+    await scan(page, "06e-yolo-threshold");
+
+    // 7단계 — 진단 (판정 결과·실습용 Supabase 패널 렌더 상태)
     await nextBtn.click();
     await page.getByRole("button", { name: "새 잎 사진 진단하기" }).click();
     await expect(page.getByAltText("방금 진단한 잎 사진")).toBeVisible({
       timeout: 30_000,
     });
-    await scan(page, "06c-yolo-diagnose");
+    await scan(page, "06f-yolo-diagnose");
   });
 
   test("STEP 3 /control/sensor — 체험 모드 위저드 단계별(전원·측정·탐정) 스캔", async ({ page }) => {

@@ -11,7 +11,12 @@
 //     잎끝마름·황화 박스 중 증상이 또렷한 것.
 //   ▸ 학습된 모델은 방 번호별 IndexedDB 저장 → STEP 4 웹캠 판정에서 재사용.
 //   ▸ 화면 구성: StepWizard(공용) — 세부 단계를 한 화면에 하나씩 크게 보여준다.
-//     ① 견본 데이터 → ② 웹캠 추가(선택) → ③ 학습 → ④ 홀드아웃 평가 → ⑤ 진단
+//     ① 견본 데이터 → ② 웹캠 추가(선택) → ③ 학습 → ④ 홀드아웃 평가
+//     → ⑤ 데이터 품질 실험(양·라벨 오염 비교) → ⑥ 판단보류 기준 실험 → ⑦ 진단
+//   ▸ ⑤⑥의 비교 학습은 전부 임시 헤드로만 돈다 — ④에서 저장한 내 모델(IndexedDB)은
+//     절대 덮어쓰지 않고, 숫자만 읽은 뒤 즉시 dispose 한다.
+//   ▸ ④ 평가 후 방의 최고 검증 정확도를 room_scores 에 upsert — 테이블이 없는 DB는
+//     조용히 건너뛴다 (lib/eduSupabase.ts 의 기능 감지 패턴).
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -26,8 +31,11 @@ import {
   clearYoloRuns,
   addYoloTest,
   clearYoloTests,
+  addYoloQuality,
+  clearYoloQuality,
   wizardKey,
 } from "@/lib/sim";
+import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import {
   LabShell,
   RoomBadge,
@@ -78,6 +86,8 @@ type ClassKey = (typeof CLASS_DEFS)[number]["key"];
 const HOLD_THRESHOLD = 75;
 const HOLD_LABEL = "판단보류";
 const MIN_PER_CLASS = 4; // 클래스당 최소 샘플 수 (이보다 적으면 학습 버튼 잠금)
+const EXP_PER_CLASS = 4; // 실험 A(데이터 양) — 클래스당 이만큼만 남기고 학습
+const EXP_EPOCH_MS = 150; // 비교 실험 페이싱 — 본 학습(500ms)보다 빠르게, 값은 실측치 그대로
 
 type Phase = "idle" | "train" | "done";
 // 한 epoch 의 실제 학습 기록 — 값 전부 model.fit() 콜백에서 온 실측치 (연출 없음)
@@ -247,6 +257,42 @@ const EvalResultsGrid = memo(function EvalResultsGrid({
 });
 
 
+/** 비교 실험 결과 — 기준(전체 데이터)과 실험 조건의 검증 정확도를 나란히 (전부 실측치) */
+function CompareStat({
+  baseLabel,
+  baseAcc,
+  expLabel,
+  expAcc,
+}: {
+  baseLabel: string;
+  baseAcc: number;
+  expLabel: string;
+  expAcc: number;
+}) {
+  const delta = Math.round((baseAcc - expAcc) * 10) / 10;
+  return (
+    <div className="mt-4">
+      <div className="grid grid-cols-2 gap-3 max-w-md">
+        <div className="rounded-xl bg-bg-main p-4">
+          <p className="text-xs font-bold text-txt3">{baseLabel}</p>
+          <p className="text-3xl font-extrabold text-g1 leading-none mt-1.5">{baseAcc}%</p>
+        </div>
+        <div className="rounded-xl bg-bg-main p-4">
+          <p className="text-xs font-bold text-txt3">{expLabel}</p>
+          <p className="text-3xl font-extrabold text-txt2 leading-none mt-1.5">{expAcc}%</p>
+        </div>
+      </div>
+      <p className="text-xs text-txt3 mt-2">
+        {delta > 0
+          ? `이번 실험에서는 검증 정확도가 ${delta}%p 떨어졌어요.`
+          : delta < 0
+          ? `이번 실험에서는 오히려 ${Math.abs(delta)}%p 올랐어요 — 무작위로 뽑다 보면 이런 판도 나와요. 다시 돌려 보세요.`
+          : "이번 실험에서는 점수가 같았어요 — 다시 돌리면 달라질 수 있어요."}
+      </p>
+    </div>
+  );
+}
+
 // 실습용 Supabase 패널 — props(rows 참조)가 안 바뀌면 리렌더 생략.
 // columns/format 이 매 렌더마다 새 참조면 memo 가 무력화되므로 모듈 상수로 둔다.
 const MemoSupabasePanel = memo(SupabasePanel);
@@ -319,7 +365,22 @@ export default function YoloStationPage() {
   const [evalResults, setEvalResults] = useState<EvalResult[]>([]);
   const [finalAcc, setFinalAcc] = useState<number | null>(null);
 
-  // ── ④ 진단 체험 ──
+  // ── ⑤ 데이터 품질 실험 (임시 헤드로만 학습 — 저장 모델은 안 건드림) ──
+  const [expPhase, setExpPhase] = useState<null | "A" | "B">(null);
+  const [expProgress, setExpProgress] = useState<[number, number]>([0, 0]);
+  const [expA, setExpA] = useState<{ acc: number } | null>(null);
+  const [expB, setExpB] = useState<{ acc: number; nBad: number; thumbs: string[] } | null>(
+    null
+  );
+
+  // ── ⑥ 판단보류 기준 실험 (④ 홀드아웃 결과를 기준만 바꿔 다시 채점) ──
+  const [threshold, setThreshold] = useState(HOLD_THRESHOLD);
+  const [thresholdMoved, setThresholdMoved] = useState(false);
+
+  // ── 리더보드 — 이번 평가로 방 최고 기록이 실제로 올라갔을 때만 true ──
+  const [scorePosted, setScorePosted] = useState(false);
+
+  // ── ⑦ 진단 체험 ──
   const [judging, setJudging] = useState(false);
   const [lastDiagThumb, setLastDiagThumb] = useState<string | null>(null);
 
@@ -370,7 +431,8 @@ export default function YoloStationPage() {
     }
   };
 
-  const running = phase === "train" || evaluating || loadingCls !== null;
+  const running =
+    phase === "train" || evaluating || loadingCls !== null || expPhase !== null;
   const totalSamples = samples.healthy.length + samples.diseased.length;
   const canTrain =
     aiStatus === "ready" &&
@@ -434,6 +496,9 @@ export default function YoloStationPage() {
     setEvalResults([]);
     setEvaluated(false);
     setFinalAcc(null);
+    setExpA(null);
+    setExpB(null);
+    setScorePosted(false);
   };
 
   // ━━━ 웹캠 켜기/끄기/캡처 ━━━
@@ -493,6 +558,9 @@ export default function YoloStationPage() {
     setEvalResults([]);
     setEvaluated(false);
     setFinalAcc(null);
+    setExpA(null); // 비교 실험 결과는 기준(이번 모델)이 바뀌면 무효
+    setExpB(null);
+    setScorePosted(false);
     clearYoloTests(room); // 혼동행렬은 "이번 모델"의 성적표만 담는다
 
     // 홀드아웃 분리 — 클래스별 25%(최소 2장)는 학습에 안 쓰고 시험용으로 숨겨둔다.
@@ -592,6 +660,7 @@ export default function YoloStationPage() {
     setEvaluating(true);
     setOpError(null);
     setEvalResults([]);
+    setScorePosted(false);
     clearYoloTests(room);
     try {
       let correct = 0;
@@ -627,6 +696,14 @@ export default function YoloStationPage() {
       }
       activateStation(room, "yolo", { accuracy, images: totalSamples });
       setEvaluated(true);
+      // 방의 최고 기록일 때만 리더보드(room_scores)에 upsert — 테이블이 없는 DB나
+      // 네트워크 실패는 helper 가 조용히 false 를 돌려준다 (오류 UI 없음, 수업 흐름 우선)
+      const posted = await upsertRoomScoreIfBetter(
+        parseInt(room, 10),
+        accuracy,
+        trainCount
+      );
+      if (posted && alive()) setScorePosted(true);
     } catch {
       if (alive()) setOpError("채점 중 문제가 생겼어요 — 다시 시도해 보세요.");
     } finally {
@@ -634,7 +711,97 @@ export default function YoloStationPage() {
     }
   };
 
-  // ━━━ ④ 진단 체험 — 시험 문제 중 한 장을 무작위로 진단해 DB 에 기록 ━━━
+  // ━━━ ⑤ 데이터 품질 실험 — 같은 홀드아웃(시험 문제)으로 조건만 바꿔 다시 학습 ━━━
+  //   ▸ mode "A": 학습 데이터를 클래스당 EXP_PER_CLASS 장만 남긴다 (데이터 양)
+  //   ▸ mode "B": 무작위 nBad 장의 라벨을 반대로 뒤집는다 (라벨 오염) — 이 실험
+  //     안에서만 뒤집을 뿐, 진짜 샘플·저장 모델(IndexedDB)은 절대 바꾸지 않는다
+  //   ▸ 임시 헤드로만 학습하고 숫자만 읽은 뒤 즉시 dispose — ④의 내 모델은 그대로
+  const runQualityExp = async (mode: "A" | "B", nBad = 0) => {
+    const heldIds = splitRef.current?.heldIds;
+    if (!evaluated || running || !heldIds || finalAcc == null) return;
+    const my = ++runId.current;
+    const alive = () => my === runId.current;
+    const t = await ensureTrainer();
+
+    setExpPhase(mode);
+    setOpError(null);
+    const epochsUsed = trainedEpochs.current; // 본 학습과 같은 반복 횟수로 공정 비교
+    setExpProgress([0, epochsUsed]);
+
+    // ④와 정확히 같은 분할 — 홀드아웃은 그대로 시험 문제로만 쓴다
+    const valEmb: Float32Array[] = [];
+    const valLabels: number[] = [];
+    const pool: { emb: Float32Array; label: number; thumb: string }[] = [];
+    CLASS_DEFS.forEach((cls, idx) => {
+      samples[cls.key].forEach((s) => {
+        if (heldIds.has(s.id)) {
+          valEmb.push(s.emb);
+          valLabels.push(idx);
+        } else {
+          pool.push({ emb: s.emb, label: idx, thumb: s.thumb });
+        }
+      });
+    });
+
+    let picked: { emb: Float32Array; label: number; thumb: string }[];
+    let badThumbs: string[] = [];
+    if (mode === "A") {
+      // 실험 A — 클래스당 EXP_PER_CLASS 장만 무작위로 남긴다 (홀드아웃은 이미 제외됨)
+      picked = CLASS_DEFS.flatMap((_, idx) =>
+        shuffle(pool.filter((p) => p.label === idx)).slice(0, EXP_PER_CLASS)
+      );
+    } else {
+      // 실험 B — 무작위 nBad 장의 라벨을 반대로 (0↔1)
+      const bad = new Set(shuffle(pool).slice(0, nBad));
+      badThumbs = [...bad].map((p) => p.thumb);
+      picked = pool.map((p) => (bad.has(p) ? { ...p, label: 1 - p.label } : p));
+    }
+
+    const head = t.createHead();
+    try {
+      const last = await t.trainHead(
+        head,
+        picked.map((p) => p.emb),
+        picked.map((p) => p.label),
+        epochsUsed,
+        (epoch) => {
+          if (alive()) setExpProgress([epoch, epochsUsed]);
+        },
+        { embeddings: valEmb, labels: valLabels },
+        EXP_EPOCH_MS // 비교 실험은 빠른 페이싱 — 값은 model.fit() 실측치 그대로
+      );
+      const acc = last.valAcc != null ? +(last.valAcc * 100).toFixed(1) : null;
+      if (alive() && acc != null) {
+        if (mode === "A") {
+          setExpA({ acc });
+          addYoloQuality(room, {
+            kind: "양",
+            detail: `클래스당 ${EXP_PER_CLASS}장`,
+            baseAcc: finalAcc,
+            expAcc: acc,
+            at: new Date().toISOString(),
+          });
+        } else {
+          setExpB({ acc, nBad, thumbs: badThumbs });
+          addYoloQuality(room, {
+            kind: "라벨",
+            detail: `라벨 ${nBad}장 오염`,
+            baseAcc: finalAcc,
+            expAcc: acc,
+            at: new Date().toISOString(),
+          });
+        }
+      }
+    } catch {
+      if (alive()) setOpError("비교 학습이 중단됐어요 — 다시 시도해 보세요.");
+    } finally {
+      // 임시 헤드는 옵티마이저 변수까지 즉시 해제 — ④에서 저장한 headRef 는 그대로
+      t.disposeHead(head);
+      if (alive()) setExpPhase(null);
+    }
+  };
+
+  // ━━━ ⑦ 진단 체험 — 시험 문제 중 한 장을 무작위로 진단해 DB 에 기록 ━━━
   const diagnose = async () => {
     const head = headRef.current;
     if (!head || judging || holdout.length === 0) return;
@@ -673,6 +840,28 @@ export default function YoloStationPage() {
   const holdCount = evalResults.filter((r) => r.pred.hold).length;
 
   const samplesReady = CLASS_DEFS.every((c) => samples[c.key].length >= MIN_PER_CLASS);
+
+  // ⑤ 게이트 — 실험 A 를 한 번이라도 돌렸는가 (기록은 방별 스토어에 저장 → 새로고침에도 유지)
+  const qualityRuns = state.yolo_quality ?? [];
+  const qualityDone = qualityRuns.some((q) => q.kind === "양");
+
+  // ⑥ 판단보류 기준 실험 — ④ 홀드아웃 평가에서 내 모델이 실제로 낸 장별 신뢰도
+  // (evalResults의 pred.confidence)를 기준(threshold)만 바꿔 다시 채점한다
+  const thresholdStats = (() => {
+    if (evalResults.length === 0) return null;
+    const total = evalResults.length;
+    const judged = evalResults.filter((r) => r.pred.confidence >= threshold);
+    const correct = judged.filter(
+      (r) => (r.truthKey === "healthy") === (r.pred.classIdx === 0)
+    ).length;
+    return {
+      total,
+      judged: judged.length,
+      coverage: Math.round((judged.length / total) * 100),
+      accJudged:
+        judged.length > 0 ? Math.round((correct / judged.length) * 1000) / 10 : null,
+    };
+  })();
 
   // ━━━ 세부 단계 구성 — 한 화면에 하나씩 (StepWizard) ━━━
   const steps: WizardSubStep[] = [
@@ -999,6 +1188,13 @@ export default function YoloStationPage() {
                       <p className="text-xs text-txt3 mt-1.5">
                         학습 화면의 검증 곡선 마지막 값과 같은 문제로 매긴 점수예요.
                       </p>
+                      {/* 리더보드 upsert 가 실제로 성공했을 때만 보여준다 (연출 없음) */}
+                      {scorePosted && (
+                        <p className="text-sm text-g1 font-bold mt-2 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" /> 우리 방 기록이
+                          리더보드에 올라갔어요. (허브의 선생님용 리더보드에서 볼 수 있어요)
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -1115,7 +1311,266 @@ export default function YoloStationPage() {
         ),
     },
 
-    // ── ⑤ 진단해 보기 ──
+    // ── ⑤ 데이터 품질 실험 (양·라벨 오염 비교 — 임시 헤드로만 학습) ──
+    {
+      key: "quality",
+      label: "데이터 실험",
+      title: "데이터 품질 실험",
+      sub: "데이터의 양과 라벨이 모델 실력을 어떻게 바꾸는지 직접 실험해요",
+      ready: qualityDone,
+      readyHint: "실험 A를 한 번 돌리면 다음으로 갈 수 있어요.",
+      content: (
+        <div className="space-y-5">
+          <ConceptCard
+            emoji={<FlaskConical className="w-5 h-5 text-g1" />}
+            title="모델 실력은 데이터가 정해요"
+          >
+            같은 시험 문제(홀드아웃)를 두고 <b>학습 데이터만 조건을 바꿔</b> 다시
+            학습해 봐요. 아래 숫자는 전부 방금 돌린 model.fit()의 실제 결과예요. 비교
+            실험은 빠른 속도로 돌고, ④에서 저장한 <b>내 모델은 그대로 남아요</b>.
+          </ConceptCard>
+
+          {!evaluated ? (
+            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+              <p className="text-sm sm:text-base text-txt3">
+                학습과 홀드아웃 평가를 마치면 비교 실험을 할 수 있어요. (새로 고침을
+                했다면 학습 단계부터 다시 진행해요)
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* 실험 A — 데이터 양 */}
+              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+                <h3 className="text-base font-extrabold mb-1.5">
+                  실험 A — 데이터가 적으면 어떻게 될까?
+                </h3>
+                <p className="text-sm text-txt2 mb-3">
+                  지금 모델은 <b>{trainCount}장</b>으로 학습했어요. 클래스당{" "}
+                  <b>{EXP_PER_CLASS}장</b>(총 {EXP_PER_CLASS * 2}장)만 무작위로 남기고
+                  같은 반복 횟수로 다시 학습하면, 같은 시험 문제에서 몇 점이 나올까요?
+                </p>
+                <button
+                  onClick={() => runQualityExp("A")}
+                  disabled={running}
+                  className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                >
+                  <FlaskConical className="w-4 h-4 shrink-0" />
+                  {expPhase === "A"
+                    ? `비교 학습 중… epoch ${expProgress[0]}/${expProgress[1]}`
+                    : expA
+                    ? "실험 A 다시 돌리기"
+                    : `실험 A 시작 — 클래스당 ${EXP_PER_CLASS}장으로 학습`}
+                </button>
+                {expA && finalAcc != null && (
+                  <>
+                    <CompareStat
+                      baseLabel={`전체 데이터 ${trainCount}장`}
+                      baseAcc={finalAcc}
+                      expLabel={`클래스당 ${EXP_PER_CLASS}장`}
+                      expAcc={expA.acc}
+                    />
+                    <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
+                      <Eye className="w-4 h-4 shrink-0 mt-0.5" /> 데이터가 적으면 모델이
+                      배울 재료가 부족해요.
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {/* 실험 B — 라벨 오염 */}
+              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+                <h3 className="text-base font-extrabold mb-1.5">
+                  실험 B — 라벨이 틀리면 어떻게 될까?
+                </h3>
+                <p className="text-sm text-txt2 mb-3">
+                  학습 사진 몇 장의 라벨(정답표)을 <b>일부러 반대로</b> 붙이고 다시
+                  학습해 봐요. 라벨은 이 실험 안에서만 뒤집어요 — 진짜 데이터와 저장된
+                  모델은 그대로예요.
+                </p>
+                <div className="flex flex-wrap gap-2 max-w-xl">
+                  {[2, 4].map((n) => (
+                    <button
+                      key={n}
+                      onClick={() => runQualityExp("B", n)}
+                      disabled={running}
+                      className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3 disabled:opacity-50"
+                    >
+                      {expPhase === "B"
+                        ? `비교 학습 중… epoch ${expProgress[0]}/${expProgress[1]}`
+                        : `${n}장 오염해 학습`}
+                    </button>
+                  ))}
+                </div>
+                {expB && finalAcc != null && (
+                  <>
+                    <div className="mt-4">
+                      <p className="text-xs font-bold text-txt3 mb-1.5">
+                        라벨을 뒤집은 사진 {expB.nBad}장 (이 실험에서만)
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {expB.thumbs.map((thumb, i) => (
+                          <div
+                            key={i}
+                            className="relative w-14 h-14 rounded-md overflow-hidden border-2 border-red"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
+                            <img src={thumb} alt="" className="w-full h-full object-cover" />
+                            <span className="absolute bottom-0 inset-x-0 bg-red/90 text-white text-[7px] font-bold text-center leading-3">
+                              라벨 뒤집음
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <CompareStat
+                      baseLabel="라벨이 전부 맞을 때"
+                      baseAcc={finalAcc}
+                      expLabel={`라벨 ${expB.nBad}장 오염`}
+                      expAcc={expB.acc}
+                    />
+                    <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
+                      <Eye className="w-4 h-4 shrink-0 mt-0.5" /> 잘못된 라벨은 모델을
+                      헷갈리게 해요.
+                    </p>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* 실험 기록 — 방별 스토어에 저장돼 새로고침에도 남는다 */}
+          {qualityRuns.length > 0 && (
+            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+              <h3 className="text-base font-extrabold mb-2">실험 기록 — 데이터 품질</h3>
+              <div className="overflow-hidden rounded-xl border border-brd max-w-xl">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-txt3 bg-[#F7F7F4]">
+                      <th className="text-left font-semibold px-3 py-2">실험</th>
+                      <th className="text-left font-semibold px-3 py-2">조건</th>
+                      <th className="text-left font-semibold px-3 py-2">기준 정확도</th>
+                      <th className="text-left font-semibold px-3 py-2">실험 정확도</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {qualityRuns.map((q, i) => (
+                      <tr key={i} className="border-t border-brd">
+                        <td className="px-3 py-2 font-bold text-txt2">
+                          {q.kind === "양" ? "A 데이터 양" : "B 라벨 오염"}
+                        </td>
+                        <td className="px-3 py-2 text-txt2">{q.detail}</td>
+                        <td className="px-3 py-2 font-mono font-bold text-g1">
+                          {q.baseAcc}%
+                        </td>
+                        <td className="px-3 py-2 font-mono font-extrabold text-txt2">
+                          {q.expAcc}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <button
+                onClick={() => clearYoloQuality(room)}
+                className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
+              >
+                기록 지우기
+              </button>
+            </div>
+          )}
+        </div>
+      ),
+    },
+
+    // ── ⑥ 판단보류 기준 실험 (④ 홀드아웃 결과를 기준만 바꿔 다시 채점) ──
+    {
+      key: "threshold",
+      label: "판단보류 실험",
+      title: "판단보류 기준 실험",
+      sub: "기준 신뢰도를 바꾸면 판정하는 장수와 정확도가 어떻게 달라지는지 봐요",
+      // 데이터가 있으면 슬라이더를 한 번 움직여야 다음으로 — 새로 고침 등으로 데이터가
+      // 없으면 잠그지 않는다 (다시 하려면 어차피 학습부터 돌아가야 하므로)
+      ready: thresholdStats === null ? true : thresholdMoved,
+      readyHint: "슬라이더를 한 번 움직여 보면 다음으로 갈 수 있어요.",
+      content: (
+        <div className="space-y-5">
+          <ConceptCard
+            emoji={<AlertTriangle className="w-5 h-5 text-g1" />}
+            title="모를 때 모른다고 말하는 기준"
+          >
+            신뢰도가 기준보다 낮으면 {HOLD_LABEL} — 판정 자체를 안 해요. 아래 숫자는
+            ④ 홀드아웃 평가에서 내 모델이 장마다 실제로 낸 신뢰도를, 기준만 바꿔
+            다시 채점한 값이에요.
+          </ConceptCard>
+
+          {thresholdStats === null ? (
+            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+              <p className="text-sm sm:text-base text-txt3">
+                홀드아웃 평가를 마치면 이 실험을 할 수 있어요. (새로 고침을 했다면
+                학습 단계부터 다시 진행해요)
+              </p>
+            </div>
+          ) : (
+            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm max-w-2xl">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-sm sm:text-base font-bold">기준 신뢰도</span>
+                <span className="text-xl font-extrabold text-g1">{threshold}%</span>
+              </div>
+              <input
+                type="range"
+                min={50}
+                max={95}
+                value={threshold}
+                aria-label="판단보류 기준 신뢰도 (50~95%)"
+                onChange={(e) => {
+                  setThreshold(+e.target.value);
+                  setThresholdMoved(true);
+                }}
+                className="w-full accent-g1 mb-4"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-bg-main p-4">
+                  <p className="text-xs font-bold text-txt3">판정한 비율</p>
+                  <p className="text-3xl font-extrabold text-g1 leading-none mt-1.5">
+                    {thresholdStats.coverage}%
+                  </p>
+                  <p className="text-xs text-txt3 mt-1.5">
+                    {thresholdStats.judged}/{thresholdStats.total}장 판정 ·{" "}
+                    {thresholdStats.total - thresholdStats.judged}장 {HOLD_LABEL}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-bg-main p-4">
+                  <p className="text-xs font-bold text-txt3">판정한 것 중 정확도</p>
+                  <p className="text-3xl font-extrabold text-g1 leading-none mt-1.5">
+                    {thresholdStats.accJudged != null
+                      ? `${thresholdStats.accJudged}%`
+                      : "—"}
+                  </p>
+                  <p className="text-xs text-txt3 mt-1.5">
+                    {thresholdStats.judged > 0
+                      ? "보류한 장은 빼고 매긴 점수예요"
+                      : "전부 보류라 매길 점수가 없어요"}
+                  </p>
+                </div>
+              </div>
+              <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
+                <Eye className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  기준을 높일수록(깐깐할수록) 판정하는 장수는 줄고, 판정한 것의
+                  정확도는 대체로 올라요. 확실할 때만 말하게 되는 거예요.
+                </span>
+              </p>
+              <p className="text-xs text-txt3 mt-2.5">
+                이 슬라이더는 이 실험 화면에만 적용돼요. ⑦ 진단과 STEP 4의 실제{" "}
+                {HOLD_LABEL} 기준은 {HOLD_THRESHOLD}%로 그대로예요.
+              </p>
+            </div>
+          )}
+        </div>
+      ),
+    },
+
+    // ── ⑦ 진단해 보기 ──
     {
       key: "diagnose",
       label: "진단",

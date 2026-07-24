@@ -36,6 +36,10 @@ function seededState() {
     camera_frames: [{ id: 40, created_at: now, file: "frame_0001.jpg", note: "딸기 잎 감지" }],
     yolo_runs: [{ epoch: 15, accuracy: 92 }],
     yolo_tests: [],
+    yolo_quality: [
+      { kind: "양", detail: "클래스당 4장", baseAcc: 92, expAcc: 75, at: now },
+      { kind: "라벨", detail: "라벨 4장 오염", baseAcc: 92, expAcc: 62.5, at: now },
+    ],
     camera_summary: "",
     automation_rules: [
       {
@@ -87,12 +91,29 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await expectNoHorizontalOverflow(page, "room-entry");
   });
 
-  test("허브 /control — 4 STEP 시드 상태", async ({ page }) => {
+  test("허브 /control — 4 STEP 시드 상태 (선생님용 리더보드 펼침 포함)", async ({ page }) => {
     await lockRoom(page);
     await seedState(page);
+    // 리더보드 REST 목 — 표가 채워진 최악 폭 상태로 측정
+    await page.route("**/rest/v1/room_scores**", (route) =>
+      route.fulfill({
+        json: [
+          { room: 13, val_acc: 0.917, samples: 32, updated_at: new Date().toISOString() },
+          { room: 1, val_acc: 0.875, samples: 24, updated_at: new Date().toISOString() },
+        ],
+      })
+    );
     await page.goto("/control");
     await expect(page.getByText("4 / 4")).toBeVisible();
     await expectNoHorizontalOverflow(page, "hub");
+
+    // env 미설정 빌드에서는 리더보드가 없다 — 있으면 펼친 상태 폭도 검사
+    const lbBtn = page.getByRole("button", { name: /방별 리더보드/ });
+    if (await lbBtn.isVisible()) {
+      await lbBtn.click();
+      await expect(page.getByText("91.7%")).toBeVisible();
+      await expectNoHorizontalOverflow(page, "hub-leaderboard");
+    }
   });
 
   test("STEP 1 /control/weather — 위저드 3개 화면 전부", async ({ page }) => {
@@ -120,15 +141,18 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await expectNoHorizontalOverflow(page, "weather-editor-2");
   });
 
-  test("STEP 2 /control/yolo — 위저드 5개 화면 전부", async ({ page }) => {
+  test("STEP 2 /control/yolo — 위저드 7개 화면 전부", async ({ page }) => {
     test.setTimeout(180_000); // 특징 추출기(MobileNet) 로딩 대기
     await lockRoom(page);
     await seedState(page);
-    // 위저드 완료 목록을 시드 — 5개 칩이 전부 눌리는 상태로 만들어 화면별 폭을 검사
+    // 위저드 완료 목록을 시드 — 7개 칩이 전부 눌리는 상태로 만들어 화면별 폭을 검사
     await page.addInitScript(() => {
       localStorage.setItem(
         "dg_wizard:yolo:1",
-        JSON.stringify({ i: 0, done: ["samples", "webcam", "train", "eval", "diagnose"] })
+        JSON.stringify({
+          i: 0,
+          done: ["samples", "webcam", "train", "eval", "quality", "threshold", "diagnose"],
+        })
       );
     });
     await page.goto("/control/yolo");
@@ -140,7 +164,9 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
       ["2단계 웹캠 추가", "yolo-webcam"],
       ["3단계 학습", "yolo-train"],
       ["4단계 홀드아웃 평가", "yolo-eval"],
-      ["5단계 진단", "yolo-diagnose"],
+      ["5단계 데이터 실험", "yolo-quality"],
+      ["6단계 판단보류 실험", "yolo-threshold"],
+      ["7단계 진단", "yolo-diagnose"],
     ];
     for (const [chip, name] of screens) {
       await page.getByRole("button", { name: chip }).click();

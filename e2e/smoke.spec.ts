@@ -174,12 +174,24 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
   });
 
-  test("3. STEP 2 — 위저드 5단계 순회·견본 16장×2·진짜 전이학습·홀드아웃 평가·진단(75 미만은 판단보류)", async ({
+  test("3. STEP 2 — 위저드 7단계 순회·진짜 전이학습·홀드아웃 평가·리더보드 upsert·품질 실험·판단보류 실험·진단", async ({
     page,
   }) => {
     // 실제 tfjs 학습(임베딩 추출 포함)이 도는 테스트 — CPU 백엔드 폴백까지 감안해 여유 있게
     test.setTimeout(300_000);
     await lockRoom(page);
+    // 리더보드 REST는 라우트 목으로 — 라이브 DB에 room_scores가 없어도 결정적으로
+    // 검증하고, 실측 점수가 라이브 리더보드에 올라가는 것도 막는다.
+    const rsGets: string[] = [];
+    const rsPosts: Record<string, unknown>[] = [];
+    await page.route("**/rest/v1/room_scores**", (route) => {
+      if (route.request().method() === "POST") {
+        rsPosts.push(...(route.request().postDataJSON() as Record<string, unknown>[]));
+        return route.fulfill({ status: 201, json: route.request().postDataJSON() });
+      }
+      rsGets.push(route.request().url());
+      return route.fulfill({ json: [] }); // 기존 기록 없음 → 이번 점수가 새 기록
+    });
     await page.goto("/control/yolo");
 
     // 셀프호스팅 MobileNet 특징 추출기 로드 완료
@@ -264,7 +276,70 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.stations.yolo.active).toBe(true);
     expect(state.stations.yolo.payload.images).toBe(32);
 
-    // 위저드 5단계(진단) — 새 잎 사진 진단 5회, 실제 모델 판정 결과가 DB에 쌓인다
+    // 리더보드 upsert — 방 1의 실측 검증 정확도가 0~1 real로 POST 된다
+    //   (교육용 Supabase env 미설정 빌드는 요청 자체가 없으므로 이 검증만 생략)
+    if (rsGets.length + rsPosts.length > 0) {
+      expect(rsPosts).toHaveLength(1);
+      expect(rsPosts[0].room).toBe(1);
+      expect((rsPosts[0].val_acc as number) * 100).toBeCloseTo(
+        state.yolo_runs[0].accuracy,
+        5
+      );
+      expect(rsPosts[0].samples).toBe(24); // 32장 중 홀드아웃 8장 제외
+      await expect(
+        page.getByText("우리 방 기록이 리더보드에 올라갔어요", { exact: false })
+      ).toBeVisible();
+    } else {
+      console.log("교육용 Supabase env 미설정 빌드 — 리더보드 upsert 검증 생략");
+    }
+
+    // 위저드 5단계(데이터 품질 실험) — 실험 A를 돌리기 전에는 다음이 잠긴다
+    await nextBtn.click();
+    await expect(page.getByRole("heading", { name: "데이터 품질 실험" })).toBeVisible();
+    await expect(nextBtn).toBeDisabled();
+
+    // 실험 A — 클래스당 4장으로 다시 학습(임시 헤드), 실측 비교 숫자가 나란히 뜬다
+    await page.getByRole("button", { name: /실험 A 시작/ }).click();
+    await expect(
+      page.getByText("데이터가 적으면 모델이 배울 재료가 부족해요")
+    ).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText("전체 데이터 24장")).toBeVisible();
+    // 나란히 비교 라벨 — 실험 기록 표에도 같은 문구가 있어 first()로 짚는다
+    await expect(page.getByText("클래스당 4장", { exact: true }).first()).toBeVisible();
+
+    // 실험 기록이 방 스토어에 실측치로 저장된다 (기준 = ④ 홀드아웃 정확도)
+    state = await readState(page);
+    expect(state.yolo_quality).toHaveLength(1);
+    expect(state.yolo_quality[0].kind).toBe("양");
+    expect(state.yolo_quality[0].baseAcc).toBe(state.yolo_runs[0].accuracy);
+    expect(state.yolo_quality[0].expAcc).toBeGreaterThanOrEqual(0);
+    expect(state.yolo_quality[0].expAcc).toBeLessThanOrEqual(100);
+    // 화면의 실험 정확도 = 저장된 실측치 그대로
+    await expect(page.getByText(`${state.yolo_quality[0].expAcc}%`).first()).toBeVisible();
+
+    // 실험 A를 마치면 게이트가 열린다 → 6단계(판단보류 기준 실험)
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
+    await expect(
+      page.getByRole("heading", { name: "판단보류 기준 실험" })
+    ).toBeVisible();
+    await expect(nextBtn).toBeDisabled(); // 슬라이더를 움직이기 전에는 잠김
+
+    // 기준 50%로 — 2클래스 최고 확률은 항상 50% 이상이라 전부 판정된다 (결정적)
+    const thSlider = page.getByLabel("판단보류 기준 신뢰도 (50~95%)");
+    await thSlider.press("Home");
+    await expect(thSlider).toHaveValue("50");
+    await expect(page.getByText("8/8장 판정 · 0장 판단보류")).toBeVisible();
+    // 전부 판정하면 "판정한 것 중 정확도" = ④ 홀드아웃 정확도와 같은 실측치
+    await expect(page.getByText(`${state.yolo_runs[0].accuracy}%`).first()).toBeVisible();
+
+    // 기준 95%로 — 표시 기준·판정 통계가 즉시 갱신된다
+    await thSlider.press("End");
+    await expect(thSlider).toHaveValue("95");
+    await expect(page.getByText(/\d\/8장 판정/)).toBeVisible();
+    await expect(nextBtn).toBeEnabled(); // 슬라이더를 움직였으므로 게이트 해제
+
+    // 위저드 7단계(진단) — 새 잎 사진 진단 5회, 실제 모델 판정 결과가 DB에 쌓인다
     await nextBtn.click();
     await expect(page.getByRole("heading", { name: "진단해 보기" })).toBeVisible();
     const diagBtn = page.getByRole("button", { name: "새 잎 사진 진단하기" });
@@ -298,6 +373,72 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(
       page.getByRole("heading", { name: "견본 데이터 불러오기" })
     ).toBeVisible();
+  });
+
+  test("3b. 리더보드 허브(선생님용) — 목 REST로 표 렌더·정렬·점수 없는 방 제외", async ({
+    page,
+  }) => {
+    // 교육용 Supabase REST를 라우트 목으로 대체 — 라이브 DB 상태와 무관하게 결정적 검증
+    await lockRoom(page);
+    const now = new Date().toISOString();
+    await page.route("**/rest/v1/room_scores**", (route) =>
+      route.fulfill({
+        json: [
+          { room: 3, val_acc: 0.917, samples: 24, updated_at: now },
+          { room: 1, val_acc: 0.875, samples: 32, updated_at: now },
+          { room: 7, val_acc: null, samples: null, updated_at: now },
+        ],
+      })
+    );
+    await page.goto("/control");
+    await expect(page.getByText("0 / 4")).toBeVisible();
+
+    // env 미설정 빌드에서는 리더보드 자체를 그리지 않는다 → 검증 생략
+    const lbBtn = page.getByRole("button", { name: /방별 리더보드/ });
+    if (!(await lbBtn.isVisible())) {
+      test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
+    }
+
+    // 기본은 접힘 — 펼치면 정확도 내림차순 표가 뜬다
+    await expect(page.getByText("91.7%")).toHaveCount(0);
+    await lbBtn.click();
+    await expect(page.getByText("91.7%")).toBeVisible();
+    await expect(page.getByText("87.5%")).toBeVisible();
+    await expect(page.getByText("24장")).toBeVisible();
+    // 점수가 아직 없는 방(null)은 표에 넣지 않는다
+    await expect(page.getByText("7번 방")).toHaveCount(0);
+    // 1위 행(3번 방)이 맨 위
+    const rows = page.locator("tbody tr").filter({ hasText: "번 방" });
+    await expect(rows.first()).toContainText("3번 방");
+    await expect(rows.first()).toContainText("91.7%");
+  });
+
+  test("3c. 리더보드 — room_scores 미설치 DB 폴백: 오류 없이 빈 안내만 보인다", async ({
+    page,
+  }) => {
+    // migration-003 이전 DB 재현 — room_scores 요청에 404
+    await lockRoom(page);
+    await page.route("**/rest/v1/room_scores**", (route) =>
+      route.fulfill({
+        status: 404,
+        json: { message: 'relation "public.room_scores" does not exist' },
+      })
+    );
+    await page.goto("/control");
+    await expect(page.getByText("0 / 4")).toBeVisible();
+
+    const lbBtn = page.getByRole("button", { name: /방별 리더보드/ });
+    if (!(await lbBtn.isVisible())) {
+      test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
+    }
+
+    await lbBtn.click();
+    // 오류 UI 없이 담백한 빈 안내만 — 허브의 다른 기능은 그대로
+    await expect(
+      page.getByText("아직 올라온 기록이 없어요", { exact: false })
+    ).toBeVisible();
+    await expect(page.getByText(/오류|실패/)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "내 앱" })).toBeVisible();
   });
 
   test("4. STEP 3 체험 모드 — 위저드(전원 게이트→측정→탐정)·센서 완료 배지·물 주기 시 토양수분 +20 이상", async ({

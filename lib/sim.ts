@@ -50,6 +50,13 @@ export interface YoloTest {
   truth: "건강" | "병";
   pred: "건강" | "병";
 } // STEP2 혼동행렬
+export interface YoloQualityRun {
+  kind: "양" | "라벨"; // 실험 A(데이터 양) / 실험 B(라벨 오염)
+  detail: string; // 예: "클래스당 4장" / "라벨 2장 오염"
+  baseAcc: number; // 기준(전체 데이터) 검증 정확도 %
+  expAcc: number; // 실험 조건 검증 정확도 %
+  at: string; // ISO 시각
+} // STEP2 데이터 품질 실험 기록
 export interface AutoRule {
   id: number;
   source: Station;
@@ -70,6 +77,7 @@ export interface RoomState {
   camera_frames: CameraRow[];
   yolo_runs: YoloRun[]; // STEP2 실험 로그(에폭별 정확도)
   yolo_tests: YoloTest[]; // STEP2 혼동행렬(정답 vs 예측)
+  yolo_quality: YoloQualityRun[]; // STEP2 데이터 품질 실험(데이터 양·라벨 오염)
   camera_summary: string; // STEP4 카메라가 본 것 요약
   automation_rules: AutoRule[]; // 캡스톤 자동화 규칙
   quiz: { score: number; total: number; at: string } | null; // 마무리 골든벨 퀴즈 결과
@@ -154,6 +162,7 @@ function emptyState(): RoomState {
     camera_frames: [],
     yolo_runs: [],
     yolo_tests: [],
+    yolo_quality: [],
     camera_summary: "",
     automation_rules: [],
     quiz: null,
@@ -305,6 +314,18 @@ export function addYoloRun(room: string, run: YoloRun) {
 export function clearYoloRuns(room: string) {
   const s = load(room);
   save(room, { ...s, yolo_runs: [] });
+}
+
+// ━━━ STEP2: 데이터 품질 실험 기록(데이터 양·라벨 오염 비교) ━━━
+export function addYoloQuality(room: string, q: YoloQualityRun) {
+  const s = load(room);
+  // 예전 저장분에는 yolo_quality가 없을 수 있다 (load 병합으로 기본값이 채워지지만 방어)
+  save(room, { ...s, yolo_quality: [...(s.yolo_quality ?? []), q].slice(-8) });
+}
+
+export function clearYoloQuality(room: string) {
+  const s = load(room);
+  save(room, { ...s, yolo_quality: [] });
 }
 
 // ━━━ STEP2: 혼동행렬 테스트 결과(정답 vs 예측) ━━━

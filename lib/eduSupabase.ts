@@ -244,6 +244,84 @@ export function sendProbePin(deviceId: string, pin: number): Promise<EduDevice |
   return patchDevice(deviceId, { probe_pin: pin });
 }
 
+// ━━━ 방별 리더보드 (room_scores — migration-003) ━━━
+//   ▸ STEP 2 홀드아웃 평가가 끝나면 방의 최고 검증 정확도를 upsert 하고,
+//     허브의 선생님용 리더보드가 폴링으로 읽는다.
+//   ▸ migration-003 이전 DB에는 테이블이 없다 → PostgREST가 4xx를 던진다.
+//     한 번 감지하면 기억해 두고 이후 호출은 조용히 건너뛴다
+//     (exploreColumnsMissing과 같은 기능 감지 패턴 — 오류 UI 없음).
+
+export interface RoomScoreRow {
+  room: number; // 방 번호 1~15
+  val_acc: number | null; // 검증 정확도 (0~1)
+  samples: number | null; // 학습에 쓴 샘플 수
+  updated_at: string;
+}
+
+let roomScoresTableMissing = false;
+
+/** DB에 room_scores 테이블이 있다고 알려져 있는가 — false면 migration-003 실행 필요 */
+export function roomScoresAvailable(): boolean {
+  return !roomScoresTableMissing;
+}
+
+// 테이블/스키마가 없어서 난 4xx만 "미설치"로 기억한다 (네트워크 순단은 다음에 재시도)
+function markRoomScoresMissing(err: unknown) {
+  const msg = err instanceof Error ? err.message : "";
+  if (/HTTP (400|404|406)/.test(msg)) roomScoresTableMissing = true;
+}
+
+/**
+ * 리더보드 전체를 검증 정확도 내림차순으로 읽는다.
+ * 미설정·미설치·오류면 null (호출부는 오류 UI 없이 마지막 값을 유지하면 된다).
+ */
+export async function fetchRoomScores(): Promise<RoomScoreRow[] | null> {
+  if (!eduConfigured() || roomScoresTableMissing) return null;
+  try {
+    return await rest<RoomScoreRow[]>(
+      "room_scores?select=room,val_acc,samples,updated_at" +
+        "&order=val_acc.desc.nullslast&limit=15"
+    );
+  } catch (err) {
+    markRoomScoresMissing(err);
+    return null;
+  }
+}
+
+/**
+ * 방의 기록이 기존보다 좋을 때만 upsert 한다 (먼저 읽고 비교 — 최고 기록 유지).
+ * valAccPct 는 %(0~100) — DB에는 0~1 real 로 저장한다 (migration-003 규약).
+ * 성공적으로 "새 기록"을 올렸을 때만 true. 실패·미설치·기존 기록 이하는 false (조용히).
+ */
+export async function upsertRoomScoreIfBetter(
+  room: number,
+  valAccPct: number,
+  samples: number
+): Promise<boolean> {
+  if (!eduConfigured() || roomScoresTableMissing) return false;
+  if (!Number.isInteger(room) || room < 1 || room > 15) return false;
+  const valAcc = Math.max(0, Math.min(1, valAccPct / 100));
+  try {
+    const rows = await rest<Pick<RoomScoreRow, "room" | "val_acc">[]>(
+      `room_scores?room=eq.${room}&select=room,val_acc`
+    );
+    const prev = rows[0]?.val_acc;
+    if (prev != null && prev >= valAcc) return false; // 기존 최고 기록 유지
+    await rest<RoomScoreRow[]>("room_scores", {
+      method: "POST",
+      // 같은 방 행이 이미 있으면 병합(upsert). return=representation — rest()는 JSON 본문을 기대한다
+      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify([
+        { room, val_acc: valAcc, samples, updated_at: new Date().toISOString() },
+      ]),
+    });
+    return true;
+  } catch (err) {
+    markRoomScoresMissing(err);
+    return false;
+  }
+}
+
 /** created_at → "몇 초 전인지" (음수 방지: PC와 서버 시계가 어긋나도 0으로 클램프) */
 export function secondsSince(createdAt: string, now: number = Date.now()): number {
   const t = new Date(createdAt).getTime();
