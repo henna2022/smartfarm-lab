@@ -38,6 +38,27 @@ void setLed(bool on) {
   g_ledOn = on;
 }
 
+// ── LCD 1번째 줄: 기본 타이틀 또는 학생 이름(devices.lcd_name) ──
+// HD44780 은 한글을 못 그리므로 출력 가능한 ASCII(32~126)만 남기고 16자로 자른다.
+// 정제 결과가 비면(null/빈 문자열/비ASCII만) 기본 타이틀(LCD_TITLE)로 복귀.
+// 마지막 표시값을 캐시해 값이 바뀔 때만 다시 그린다 (폴링마다 LCD 쓰기 방지).
+static char g_lcdName[17] = "\x01";  // 부팅 직후 첫 호출이 반드시 그리도록 유효하지 않은 초기값
+void applyLcdName(const char *raw) {
+  char clean[17];
+  int n = 0;
+  for (const char *p = raw; *p && n < 16; ++p) {
+    if (*p >= 32 && *p < 127) clean[n++] = *p;
+  }
+  clean[n] = '\0';
+  if (strcmp(clean, g_lcdName) == 0) return;
+  strcpy(g_lcdName, clean);
+  char line[17];
+  snprintf(line, sizeof(line), "%-16s", n > 0 ? clean : LCD_TITLE);  // 16칸 패딩 (잔상 제거)
+  lcd.setCursor(0, 0);
+  lcd.print(line);
+  Serial.printf("[LCD] 1행 표시: %s\n", n > 0 ? clean : LCD_TITLE " (기본)");
+}
+
 // ── LCD 2번째 줄에 온습도 표시 ──
 void updateLcd(float temp, float hum) {
   char line[17];
@@ -91,8 +112,8 @@ void postReading(float temp, float hum, int soil) {
 }
 
 #ifdef EDU_BUILD
-// ── 급수 완료 후 devices.pump_on 을 false 로 되돌림 (PATCH) ──
-void clearPumpFlag() {
+// ── devices 자기 행 PATCH 공용 헬퍼 (1회성 플래그 자가 리셋용) ──
+static void patchDeviceSelf(const char *body, const char *tag) {
   HTTPClient http;
   String url = String(SUPABASE_URL) + "/rest/v1/devices?id=eq." + DEVICE_ID;
   http.begin(url);
@@ -100,12 +121,18 @@ void clearPumpFlag() {
   http.addHeader("apikey", SUPABASE_API_KEY);
   http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
   http.addHeader("Prefer", "return=minimal");
-  int code = http.PATCH("{\"pump_on\": false}");
+  int code = http.PATCH(body);
   if (code < 200 || code >= 300) {
-    Serial.printf("[CTRL] pump_on 리셋 실패 HTTP %d\n", code);
+    Serial.printf("[CTRL] %s 리셋 실패 HTTP %d\n", tag, code);
   }
   http.end();
 }
+
+// ── 급수 완료 후 devices.pump_on 을 false 로 되돌림 (PATCH) ──
+void clearPumpFlag() { patchDeviceSelf("{\"pump_on\": false}", "pump_on"); }
+
+// ── GPIO 탐구 처리 후 devices.probe_pin 을 null 로 되돌림 (PATCH) ──
+static void clearProbePin() { patchDeviceSelf("{\"probe_pin\": null}", "probe_pin"); }
 
 // ── 펌프 쿨다운 (물넘침 방지 — 보드측 최후 방어선) ──────────────
 // 캡스톤 앱은 자체 60초 클라이언트 쿨다운(전송 시각 기준)을 두지만,
@@ -139,6 +166,69 @@ void runPumpOnce() {
   clearPumpFlag();               // 스스로 pump_on=false 로 되돌림 (1회성 보장)
   Serial.println("[CTRL] PUMP 1회 급수 완료");
 }
+
+// ── GPIO 탐구 모드 (devices.probe_pin) ─────────────────────────
+// 학생이 앱에서 핀 번호를 넣으면(devices.probe_pin) 보드가 폴링에서 감지해
+// "화이트리스트에 있는 핀만" 잠깐 HIGH 펄스를 주고, pump_on 과 같은 1회성
+// 규약으로 probe_pin 을 스스로 null 로 되돌린다. 목록 밖 핀은 절대 건드리지
+// 않는다 (시리얼 로그만 남기고 플래그 리셋).
+//
+// 화이트리스트 설계 (wiring.md 실측 배선 기준):
+//   18 LED2  — 추가 LED 조명, HIGH-active. 1.5초 펄스 → 불이 깜빡 켜졌다 꺼짐.
+//   19 FAN   — 환기팬, HIGH-active. 1.5초 펄스 → 팬이 잠깐 돈다.
+//   23 PUMP  — 워터펌프. 침수 방지를 위해 1.0초만, 기존 급수 쿨다운(PUMP_COOLDOWN_MS)
+//              적용 — 쿨다운 중이면 펄스 없이 플래그만 리셋.
+//   26, 27   — 미배선 데코이. 이 키트에서 물리적으로 아무 것도 연결돼 있지 않고
+//              (배선: 4·18·19·21·22·23·25·34 사용, 32/33/35/36/39 는 토양센서 증설
+//              예약), 스트래핑 핀(0/2/5/12/15)도 입력전용 핀(34/35/36/39)도 아니라
+//              HIGH 펄스가 전기적으로 무해하다. "핀을 켰는데 아무 일도 안 일어난다"
+//              를 직접 겪게 하는 게 교육 목적.
+struct ProbePin {
+  uint8_t  pin;
+  uint16_t pulseMs;
+  const char *label;
+};
+static const ProbePin PROBE_WHITELIST[] = {
+  { LED2_PIN, 1500, "LED2"  },   // GPIO 18
+  { FAN_PIN,  1500, "FAN"   },   // GPIO 19
+  { PUMP_PIN, 1000, "PUMP"  },   // GPIO 23 (쿨다운 공유)
+  { 26,       1500, "DECOY" },   // 미배선 — 무반응이 정상
+  { 27,       1500, "DECOY" },   // 미배선 — 무반응이 정상
+};
+
+// 펄스 동안 blocking (최대 1.5초 < 급수 4초) — 센서 전송 1회 결손은 허용 범위.
+void handleProbe(int pin) {
+  const ProbePin *hit = nullptr;
+  for (const ProbePin &p : PROBE_WHITELIST) {
+    if ((int)p.pin == pin) { hit = &p; break; }
+  }
+  if (!hit) {
+    Serial.printf("[PROBE] GPIO %d — 화이트리스트 밖, 핀 미조작 · 플래그만 리셋\n", pin);
+    clearProbePin();
+    return;
+  }
+  if (hit->pin == PUMP_PIN) {
+    // 펌프는 탐구 모드에서도 기존 급수 쿨다운을 그대로 지킨다 (물넘침 최후 방어선).
+    unsigned long sincePump = millis() - g_pumpLastStartMs;  // 오버플로 안전
+    if (g_pumpHasRun && sincePump < PUMP_COOLDOWN_MS) {
+      Serial.printf("[PROBE] GPIO %d (PUMP) — 쿨다운 중이라 펄스 생략 (남은 %lu초) · 플래그만 리셋\n",
+                    pin, (PUMP_COOLDOWN_MS - sincePump + 999UL) / 1000UL);
+      clearProbePin();
+      return;
+    }
+    g_pumpLastStartMs = millis();  // 탐구 펄스도 급수 이력으로 계산 (쿨다운 우회 방지)
+    g_pumpHasRun = true;
+  }
+  Serial.printf("[PROBE] GPIO %d (%s) — %u ms HIGH 펄스 시작\n", pin, hit->label, hit->pulseMs);
+  pinMode(hit->pin, OUTPUT);       // 데코이 핀은 setup 에서 초기화하지 않으므로 여기서
+  digitalWrite(hit->pin, HIGH);
+  delay(hit->pulseMs);
+  // 펄스 후 원래 논리 상태로 복원 — LED2/FAN 은 토글 상태(g_ledOn/g_fanOn) 유지, 나머지는 LOW
+  bool restoreHigh = (hit->pin == LED2_PIN && g_ledOn) || (hit->pin == FAN_PIN && g_fanOn);
+  digitalWrite(hit->pin, restoreHigh ? HIGH : LOW);
+  clearProbePin();
+  Serial.printf("[PROBE] GPIO %d 펄스 완료 · probe_pin 리셋\n", pin);
+}
 #endif
 
 // ── devices 테이블에서 제어 상태 GET (호출자가 http.end() 책임) ──
@@ -157,21 +247,29 @@ void pollControl() {
 
   HTTPClient http;
 #ifdef EDU_BUILD
-  // pump_on 컬럼 마이그레이션 전 15대 호환:
-  // select 실패(HTTP 400) 시 기존 led_on,fan_on 만으로 즉시 폴백하고,
-  // 이후 20회 폴링(약 1분)마다 pump_on 포함 select 를 재시도해
-  // 마이그레이션이 끝나면 재부팅 없이 자동 복귀한다.
-  static bool pumpColOk = true;
+  // 컬럼 마이그레이션 전 호환 (기존 pump_on 폴백 패턴의 일반화):
+  //   tier 0: led_on,fan_on,pump_on,lcd_name,probe_pin  (migration-003 이후 전체)
+  //   tier 1: led_on,fan_on,pump_on                     (migration-002 까지 적용된 DB)
+  //   tier 2: led_on,fan_on                             (초판 스키마)
+  // 없는 컬럼을 select 하면 HTTP 400 이므로 한 단계씩 좁혀 즉시 재시도하고,
+  // 이후 20회 폴링(약 1분)마다 tier 0 부터 다시 시도해 마이그레이션이 끝나면
+  // 재부팅 없이 자동 복귀한다. (평시 요청 수는 폴링당 1회 그대로)
+  static const char *SEL_TIERS[] = {
+    "led_on,fan_on,pump_on,lcd_name,probe_pin",
+    "led_on,fan_on,pump_on",
+    "led_on,fan_on",
+  };
+  static uint8_t selTier = 0;
   static uint16_t pollCount = 0;
-  if (!pumpColOk && (++pollCount % 20 == 0)) pumpColOk = true;
+  if (selTier > 0 && (++pollCount % 20 == 0)) selTier = 0;
 
-  int code = getDeviceState(http, pumpColOk ? "led_on,fan_on,pump_on"
-                                            : "led_on,fan_on");
-  if (code == 400 && pumpColOk) {
-    pumpColOk = false;
-    Serial.println("[CTRL] pump_on select 실패(컬럼 없음?) → led_on,fan_on 폴백");
+  int code = getDeviceState(http, SEL_TIERS[selTier]);
+  while (code == 400 && selTier < 2) {
+    selTier++;
+    Serial.printf("[CTRL] select 실패(컬럼 없음?) → 폴백 tier %u: %s\n",
+                  selTier, SEL_TIERS[selTier]);
     http.end();
-    code = getDeviceState(http, "led_on,fan_on");
+    code = getDeviceState(http, SEL_TIERS[selTier]);
   }
 #else
   int code = getDeviceState(http, "led_on,fan_on");
@@ -208,6 +306,13 @@ void pollControl() {
           runPumpOnce();
         }
       }
+      // LCD 이름(lcd_name): 설정되면 1행에 표시, 비우면 기본 타이틀 복귀.
+      // 폴백 tier 에선 키가 없어 "" 가 되고, 캐시 비교 덕에 LCD 재쓰기는 없다.
+      applyLcdName(doc[0]["lcd_name"] | "");
+      // GPIO 탐구(probe_pin): 숫자가 들어 있으면 1회 처리 후 스스로 null 리셋.
+      // (null 이거나 폴백 tier 로 키 자체가 없으면 is<int>() 가 false → 아무것도 안 함)
+      JsonVariant probe = doc[0]["probe_pin"];
+      if (probe.is<int>()) handleProbe(probe.as<int>());
 #endif
     }
   }

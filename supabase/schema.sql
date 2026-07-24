@@ -3,10 +3,13 @@
 --
 --   ▸ Supabase 대시보드 → SQL Editor 에 이 파일 전체를 붙여넣고 Run 하면 끝.
 --   ▸ 학생용 간이 스마트팜(ESP32) 보드 16대가 anon 키로 직접 POST/GET 한다.
---     (펌웨어: hexa-smart-farm/src/main.cpp — 2초마다 sensor_readings INSERT,
---      devices.led_on·fan_on·pump_on 폴링해서 LED·환기팬·워터펌프 반영)
---   ▸ 이 파일은 "새 프로젝트용 완전판"이다 — migration-002(액추에이터 확장)까지
---     반영돼 있어, 새로 만드는 프로젝트는 이 파일 하나만 실행하면 된다.
+--     (펌웨어: firmware/src/main.cpp — 2초마다 sensor_readings INSERT,
+--      devices.led_on·fan_on·pump_on·lcd_name·probe_pin 폴링해서
+--      LED·환기팬·워터펌프·LCD 이름 표시·GPIO 탐구 반영)
+--   ▸ 이 파일은 "새 프로젝트용 완전판"이다 — migration-002(액추에이터 확장)와
+--     migration-003(탐구 활동 확장 + 리더보드)까지 반영돼 있어,
+--     새로 만드는 프로젝트는 이 파일 하나만 실행하면 된다.
+--     여러 번 실행해도 안전(멱등)하다.
 --   ▸ 교육 전용 일회성 프로젝트라서 정책을 단순·명시적으로 열어 둔다.
 --     실서비스라면 이렇게 열면 안 된다!
 -- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -34,11 +37,19 @@ create table if not exists public.devices (
   fan_on     boolean not null default false,       -- 환기팬 켜기/끄기 토글
   -- 워터펌프 1회 급수: 앱이 true로 바꾸면 보드가 4초 급수 후 스스로 false로 되돌린다
   pump_on    boolean not null default false,
+  -- LCD 이름 표시: 앱이 넣으면 보드가 1602 LCD 1행에 표시 (ASCII 16자 정제는 보드가).
+  -- null/빈 값이면 기본 타이틀로 복귀.
+  lcd_name   text,
+  -- GPIO 탐구 모드: 앱이 핀 번호를 넣으면 보드가 화이트리스트 핀만 잠깐 펄스 주고
+  -- 스스로 null로 되돌린다(pump_on과 같은 1회성 규약). 목록 밖 핀은 무시+리셋만.
+  probe_pin  smallint,
   updated_at timestamptz not null default now()
 );
 
 -- 기존 프로젝트에서 이 파일을 다시 실행해도 새 컬럼이 보강되도록 (멱등)
-alter table public.devices add column if not exists pump_on boolean not null default false;
+alter table public.devices add column if not exists pump_on   boolean not null default false;
+alter table public.devices add column if not exists lcd_name  text;
+alter table public.devices add column if not exists probe_pin smallint;
 
 -- updated_at 자동 갱신 트리거 (anon에게 updated_at 쓰기 권한을 주지 않아도 갱신됨)
 create or replace function public.set_updated_at()
@@ -100,17 +111,56 @@ create policy "edu anon update devices"
   with check (true);
 
 -- ━━━ 5) 테이블 권한(grant) — RLS와 별개로 컬럼 단위 제한 ━━━
--- devices는 led_on·fan_on·pump_on 세 컬럼만 UPDATE 허용 (id·updated_at은 앱이 못 바꾼다)
+-- devices는 led_on·fan_on·pump_on·lcd_name·probe_pin 다섯 컬럼만 UPDATE 허용
+-- (id·updated_at은 앱이 못 바꾼다)
 revoke insert, update, delete on public.sensor_readings from anon;
 grant  select, insert         on public.sensor_readings to   anon;
 grant  usage on all sequences in schema public          to   anon;  -- identity id 채번용
 
 revoke insert, update, delete on public.devices from anon;
 grant  select                 on public.devices to   anon;
-grant  update (led_on, fan_on, pump_on) on public.devices to anon;
+grant  update (led_on, fan_on, pump_on, lcd_name, probe_pin) on public.devices to anon;
 
--- ━━━ 6) 수업 후 초기화 ━━━
+-- ━━━ 6) 리더보드 테이블 (웹 기능용 — 보드는 사용하지 않음) ━━━
+-- 방(1~15)별 모델 검증 정확도 리더보드. 방당 한 행, 앱이 upsert 한다.
+create table if not exists public.room_scores (
+  room       int primary key check (room between 1 and 15),
+  val_acc    real,                                  -- 검증 정확도 (0~1)
+  samples    int,                                   -- 학습에 쓴 샘플 수
+  updated_at timestamptz default now()
+);
+
+-- RLS: devices 와 같은 "일회성 수업 anon 신뢰 모델" — anon 키 하나로 반 전체가
+-- 읽고 쓴다(select/insert/update, delete 불가). 실서비스라면 이렇게 열면 안 된다!
+alter table public.room_scores enable row level security;
+
+drop policy if exists "edu anon select room_scores" on public.room_scores;
+create policy "edu anon select room_scores"
+  on public.room_scores for select
+  to anon
+  using (true);
+
+drop policy if exists "edu anon insert room_scores" on public.room_scores;
+create policy "edu anon insert room_scores"
+  on public.room_scores for insert
+  to anon
+  with check (true);
+
+drop policy if exists "edu anon update room_scores" on public.room_scores;
+create policy "edu anon update room_scores"
+  on public.room_scores for update
+  to anon
+  using (true)
+  with check (true);
+
+revoke insert, update, delete on public.room_scores from anon;
+grant  select, insert, update on public.room_scores to   anon;
+
+-- ━━━ 7) 수업 후 초기화 ━━━
 -- 다음 수업 전에 측정값만 싹 비우고 싶으면 아래 한 줄의 주석을 풀어 실행:
 -- truncate sensor_readings;
 -- 액추에이터 상태까지 초기화하려면:
--- update public.devices set led_on = false, fan_on = false, pump_on = false;
+-- update public.devices set led_on = false, fan_on = false, pump_on = false,
+--   lcd_name = null, probe_pin = null;
+-- 리더보드까지 비우려면:
+-- truncate room_scores;
