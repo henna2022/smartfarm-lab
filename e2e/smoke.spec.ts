@@ -157,7 +157,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(await page.evaluate((k) => localStorage.getItem(k), KMA_KEY)).toBe(validKey);
   });
 
-  test("3. STEP 2 — 견본 16장×2 로드·진짜 전이학습·홀드아웃 평가·진단(75 미만은 판단보류)", async ({
+  test("3. STEP 2 — 위저드 5단계 순회·견본 16장×2·진짜 전이학습·홀드아웃 평가·진단(75 미만은 판단보류)", async ({
     page,
   }) => {
     // 실제 tfjs 학습(임베딩 추출 포함)이 도는 테스트 — CPU 백엔드 폴백까지 감안해 여유 있게
@@ -170,6 +170,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       timeout: 90_000,
     });
 
+    // 위저드 1단계(견본 데이터) — 샘플을 모으기 전에는 다음 버튼이 잠겨 있다
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    const prevBtn = page.getByRole("button", { name: "‹ 이전" });
+    await expect(
+      page.getByRole("heading", { name: "견본 데이터 불러오기" })
+    ).toBeVisible();
+    await expect(nextBtn).toBeDisabled();
+    await expect(prevBtn).toBeDisabled(); // 첫 단계에서는 이전도 잠김
+
     // 클래스별 견본 로드 (이미지 → 임베딩 추출까지 실제 수행)
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
     await expect(page.getByText("16장", { exact: true })).toHaveCount(1, {
@@ -180,10 +189,20 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       timeout: 120_000,
     });
 
-    // epoch 기본값 15
-    await expect(page.locator('input[type="range"]')).toHaveValue("15");
+    // 샘플이 채워지면 다음 버튼이 열린다 → 2단계(웹캠 추가, 선택)는 건너뛴다
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
+    await expect(
+      page.getByRole("heading", { name: "웹캠으로 내 데이터 추가" })
+    ).toBeVisible();
+    await nextBtn.click();
 
-    // 학습 시작 → model.fit() 완료까지 대기
+    // 위저드 3단계(학습) — epoch 기본값 15
+    await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
+    await expect(page.locator('input[type="range"]')).toHaveValue("15");
+    await expect(nextBtn).toBeDisabled(); // 학습 전에는 잠김
+
+    // 학습 시작 → model.fit() 완료까지 대기 (epoch당 최소 0.5초 페이싱 포함)
     await page.getByRole("button", { name: "학습 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 학습" })).toBeVisible({
       timeout: 120_000,
@@ -195,12 +214,22 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(epochLog).toContainText("Epoch 15/15");
     await expect(epochLog).toContainText("val_acc");
 
-    // 홀드아웃 평가 → 혼동행렬 표시 + 스테이션 연결
+    // 대표 숫자는 검증(홀드아웃) 정확도 — 훈련 정확도는 보조 표기
+    await expect(page.getByText("검증(홀드아웃) 정확도").first()).toBeVisible();
+    await expect(page.getByText("훈련 정확도", { exact: true })).toBeVisible();
+
+    // 위저드 4단계(홀드아웃 평가) → 혼동행렬 표시 + 스테이션 연결
+    await nextBtn.click();
+    await expect(
+      page.getByRole("heading", { name: "홀드아웃 평가" })
+    ).toBeVisible();
+    await expect(nextBtn).toBeDisabled(); // 채점 전에는 잠김
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
       timeout: 60_000,
     });
     await expect(page.getByText("실제 \\ 판정")).toBeVisible();
+    await expect(page.getByText("검증(홀드아웃) 정확도")).toBeVisible();
 
     let state = await readState(page);
     // 홀드아웃: 클래스별 16장의 25% = 4장씩, 총 8건의 혼동행렬 기록
@@ -218,7 +247,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.stations.yolo.active).toBe(true);
     expect(state.stations.yolo.payload.images).toBe(32);
 
-    // 새 잎 사진 진단 5회 — 실제 모델 판정 결과가 DB에 쌓인다
+    // 위저드 5단계(진단) — 새 잎 사진 진단 5회, 실제 모델 판정 결과가 DB에 쌓인다
+    await nextBtn.click();
+    await expect(page.getByRole("heading", { name: "진단해 보기" })).toBeVisible();
     const diagBtn = page.getByRole("button", { name: "새 잎 사진 진단하기" });
     await expect(diagBtn).toBeVisible();
     for (let i = 0; i < 5; i++) {
@@ -241,6 +272,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         expect(d.label).toBe("판단보류");
       }
     }
+
+    // 위저드 위치는 방별로 저장 — 새로고침해도 5단계(진단)에서 이어진다
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "진단해 보기" })).toBeVisible();
+    // 완료한 단계는 상단 칩으로 되돌아갈 수 있다
+    await page.getByRole("button", { name: "1단계 견본 데이터" }).click();
+    await expect(
+      page.getByRole("heading", { name: "견본 데이터 불러오기" })
+    ).toBeVisible();
   });
 
   test("4. STEP 3 — 전원·측정값 전송·센서 완료 배지·물 주기 시 토양수분 +20 이상", async ({

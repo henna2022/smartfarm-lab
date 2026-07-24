@@ -112,13 +112,16 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "04-weather-unlocked");
   });
 
-  test("STEP 2 /control/yolo — 견본 로드 + 학습·평가 완료 후", async ({ page }) => {
+  test("STEP 2 /control/yolo — 위저드 단계별(견본·웹캠·학습·평가·진단) 스캔", async ({ page }) => {
     test.setTimeout(300_000); // 실제 tfjs 학습(임베딩 추출 포함)이 도는 화면
     await lockRoom(page);
     await page.goto("/control/yolo");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
     });
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+
+    // 1단계 — 견본 데이터 불러오기
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
     await expect(page.getByText("16장", { exact: true })).toHaveCount(1, {
       timeout: 120_000,
@@ -129,16 +132,36 @@ test.describe("axe-core 접근성 감사", () => {
     });
     await scan(page, "05-yolo-samples");
 
+    // 2단계 — 웹캠 추가(선택)
+    await nextBtn.click();
+    await expect(
+      page.getByRole("heading", { name: "웹캠으로 내 데이터 추가" })
+    ).toBeVisible();
+    await scan(page, "05b-yolo-webcam");
+
+    // 3단계 — 학습 (곡선·로그·검증 정확도 대표 표기까지 렌더된 상태)
+    await nextBtn.click();
     await page.getByRole("button", { name: "학습 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 학습" })).toBeVisible({
       timeout: 120_000,
     });
+    await scan(page, "06-yolo-trained");
+
+    // 4단계 — 홀드아웃 평가 (혼동행렬·실험 기록 렌더 상태)
+    await nextBtn.click();
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
       timeout: 60_000,
     });
+    await scan(page, "06b-yolo-eval");
+
+    // 5단계 — 진단 (판정 결과·실습용 Supabase 패널 렌더 상태)
+    await nextBtn.click();
     await page.getByRole("button", { name: "새 잎 사진 진단하기" }).click();
-    await scan(page, "06-yolo-trained");
+    await expect(page.getByAltText("방금 진단한 잎 사진")).toBeVisible({
+      timeout: 30_000,
+    });
+    await scan(page, "06c-yolo-diagnose");
   });
 
   test("STEP 3 /control/sensor — 전원 켠 후", async ({ page }) => {

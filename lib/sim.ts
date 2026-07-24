@@ -339,9 +339,17 @@ export function setQuizResult(room: string, score: number, total: number) {
   save(room, { ...s, quiz: { score, total, at: new Date().toISOString() } });
 }
 
+// ━━━ 세부 단계 위저드 위치 저장 키 (STEP 페이지의 StepWizard 가 사용) ━━━
+export const wizardKey = (station: Station, room: string) =>
+  `dg_wizard:${station}:${room}`;
+
 export function resetRoom(room: string) {
   // "처음부터 다시"이므로 STEP1 인증키(dg_kma_key)도 함께 지워 잠금 상태로 되돌린다
   safeRemove("dg_kma_key:" + room);
+  // 세부 단계 위저드 위치도 첫 단계로 되돌린다 (STEP별 저장분 삭제)
+  (Object.keys(emptyState().stations) as Station[]).forEach((st) =>
+    safeRemove(wizardKey(st, room))
+  );
   save(room, emptyState());
 }
 

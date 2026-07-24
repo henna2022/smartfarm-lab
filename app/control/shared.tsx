@@ -14,13 +14,15 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Sprout, X, Check, Database, ClipboardCheck } from "lucide-react";
 import {
   depthSummary,
   getLockedRoom,
   NO_ROOM,
   RoomState,
+  safeGet,
+  safeSet,
   SimRow,
   Station,
   StationState,
@@ -136,6 +138,201 @@ export function useRequireRoom() {
   useEffect(() => {
     if (getLockedRoom() === NO_ROOM) router.replace("/control");
   }, [router]);
+}
+
+// ━━━ 세부 단계 위저드 — 한 화면에 한 단계씩 크고 직관적으로 ━━━
+//   ▸ STEP 페이지가 세부 단계(①②③…)를 한 화면에 다 쌓지 않고, 한 번에 하나씩
+//     크게 보여준다. 이전/다음 버튼(하단)과 상단 단계 표시줄로 이동한다.
+//   ▸ 현재 위치·완료 목록은 방+스텝별 localStorage(safeGet/safeSet)에 저장 —
+//     새로고침해도 하던 자리에서 이어진다.
+//   ▸ 완료한 단계는 표시줄 칩을 눌러 언제든 다시 볼 수 있다.
+//   ▸ 단계가 ready=false 를 선언하면 다음 버튼이 잠긴다 (예: 견본을 다 모으기 전).
+//   ▸ 접근성: 이동 시 새 단계 제목으로 포커스 이동, 현재 칩에 aria-current="step".
+
+export interface WizardSubStep {
+  key: string;
+  /** 단계 표시줄 칩에 들어갈 짧은 라벨 */
+  label: string;
+  /** 화면 상단 큰 제목 */
+  title: string;
+  /** 제목 아래 한 줄 설명 */
+  sub?: string;
+  /** false 면 다음 버튼 잠금 (기본 true) */
+  ready?: boolean;
+  /** 다음 버튼이 잠겨 있을 때 옆에 보여줄 안내 한 줄 */
+  readyHint?: string;
+  /** 건너뛰어도 되는 단계 표시 */
+  optional?: boolean;
+  content: React.ReactNode;
+}
+
+export function StepWizard({
+  storageKey,
+  steps,
+}: {
+  /** 방+스텝별 저장 키 — lib/sim 의 wizardKey(station, room) 사용 */
+  storageKey: string;
+  steps: WizardSubStep[];
+}) {
+  const [nav, setNav] = useState<{ i: number; done: ReadonlySet<string> }>({
+    i: 0,
+    done: new Set(),
+  });
+  const restored = useRef(false);
+  const navigated = useRef(false); // 첫 마운트에 포커스를 훔치지 않기 위한 플래그
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const headingId = useId();
+
+  // 저장된 위치·완료 목록 복원 — SSR 에는 저장소가 없어 마운트 후 1회만 가능
+  useEffect(() => {
+    let i = 0;
+    let done = new Set<string>();
+    try {
+      const raw = safeGet(storageKey);
+      if (raw) {
+        const p = JSON.parse(raw) as { i?: number; done?: string[] };
+        if (typeof p.i === "number") {
+          i = Math.min(Math.max(0, Math.floor(p.i)), steps.length - 1);
+        }
+        if (Array.isArray(p.done)) {
+          done = new Set(p.done.filter((k) => steps.some((s) => s.key === k)));
+        }
+      }
+    } catch {
+      /* 손상된 저장분은 무시하고 처음부터 */
+    }
+    restored.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR엔 저장소가 없어 마운트 후에만 복원 가능한 표준 게이트 (하이드레이션 불일치 방지)
+    setNav({ i, done });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- steps 는 렌더마다 새 배열이지만 키 구성은 고정 — storageKey(방+스텝) 기준으로만 복원한다
+  }, [storageKey]);
+
+  // 위치·완료 목록 저장 (복원 전에는 초기값으로 덮어쓰지 않는다)
+  useEffect(() => {
+    if (!restored.current) return;
+    safeSet(storageKey, JSON.stringify({ i: nav.i, done: [...nav.done] }));
+  }, [nav, storageKey]);
+
+  // 사용자가 이동했을 때만 새 단계 제목으로 포커스 이동
+  useEffect(() => {
+    if (navigated.current) headingRef.current?.focus();
+  }, [nav.i]);
+
+  const cur = steps[Math.min(nav.i, steps.length - 1)];
+  const ready = cur.ready !== false;
+  const isLast = nav.i >= steps.length - 1;
+
+  const go = (to: number, markDone = false) => {
+    navigated.current = true;
+    setNav((n) => ({
+      i: Math.min(Math.max(0, to), steps.length - 1),
+      done: markDone ? new Set(n.done).add(steps[n.i].key) : n.done,
+    }));
+  };
+
+  return (
+    <div>
+      {/* 단계 표시줄 — 완료(✓)·현재(aria-current)·예정 칩 */}
+      <nav aria-label="세부 단계" className="mb-6">
+        <ol className="flex flex-wrap gap-1.5 sm:gap-2">
+          {steps.map((s, i) => {
+            const isCur = i === nav.i;
+            const isDone = nav.done.has(s.key);
+            const clickable = isDone || i <= nav.i;
+            return (
+              <li key={s.key}>
+                <button
+                  type="button"
+                  disabled={!clickable}
+                  aria-label={`${i + 1}단계 ${s.label}`}
+                  aria-current={isCur ? "step" : undefined}
+                  onClick={() => {
+                    if (!isCur) go(i);
+                  }}
+                  className={`flex items-center gap-1.5 rounded-full border-2 pl-1.5 pr-3 py-1.5 text-sm font-bold transition ${
+                    isCur
+                      ? "bg-g1 border-g1 text-white"
+                      : isDone
+                      ? "bg-g5 border-g3 text-g1 hover:border-g1"
+                      : "bg-[#F2F2EE] border-brd text-txt3"
+                  }`}
+                >
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                      isCur
+                        ? "bg-white text-g1"
+                        : isDone
+                        ? "bg-g1 text-white"
+                        : "bg-white text-txt3"
+                    }`}
+                  >
+                    {isDone && !isCur ? (
+                      <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                    ) : (
+                      i + 1
+                    )}
+                  </span>
+                  {/* 좁은 화면에서는 현재 단계만 라벨을 펼친다 (aria-label 로 이름은 유지) */}
+                  <span className={`whitespace-nowrap ${isCur ? "" : "max-sm:hidden"}`}>
+                    {s.label}
+                    {s.optional ? <span className="font-normal opacity-80"> (선택)</span> : null}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      {/* 현재 단계 — 큰 제목 + 내용 (제목은 이동 시 포커스를 받는다) */}
+      <section aria-labelledby={headingId}>
+        <div className="mb-5">
+          <p className="text-xs font-extrabold text-g1">
+            단계 {nav.i + 1} / {steps.length}
+          </p>
+          <h2
+            id={headingId}
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-2xl sm:text-3xl font-extrabold leading-tight outline-none mt-0.5"
+          >
+            {cur.title}
+          </h2>
+          {cur.sub && <p className="text-sm sm:text-base text-txt2 mt-1.5">{cur.sub}</p>}
+        </div>
+        <div key={cur.key}>{cur.content}</div>
+      </section>
+
+      {/* 하단 이동 버튼 — 크고 명확하게 */}
+      <div className="mt-8 flex items-center gap-3 flex-wrap">
+        <button
+          type="button"
+          onClick={() => go(nav.i - 1)}
+          disabled={nav.i === 0}
+          className="inline-flex items-center gap-1.5 text-base font-extrabold text-txt2 bg-white border-2 border-brd rounded-2xl px-6 py-3.5 hover:border-g3 disabled:opacity-40 active:scale-[0.98] transition"
+        >
+          ‹ 이전
+        </button>
+        {!isLast && (
+          <div className="ml-auto flex items-center gap-3 min-w-0">
+            {!ready && cur.readyHint && (
+              <p className="text-xs sm:text-sm font-bold text-txt3 text-right">
+                {cur.readyHint}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => go(nav.i + 1, true)}
+              disabled={!ready}
+              className="inline-flex items-center gap-1.5 text-base font-extrabold text-white bg-g1 rounded-2xl px-8 py-3.5 disabled:opacity-40 active:scale-[0.98] transition shrink-0"
+            >
+              다음 ›
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 // ━━━ 교사 모니터링(ADR-001 옵션 A: 무서버 "진행 코드") ━━━

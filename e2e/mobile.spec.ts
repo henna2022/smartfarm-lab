@@ -103,15 +103,32 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await expectNoHorizontalOverflow(page, "weather");
   });
 
-  test("STEP 2 /control/yolo — AI 준비 완료 후", async ({ page }) => {
+  test("STEP 2 /control/yolo — 위저드 5개 화면 전부", async ({ page }) => {
     test.setTimeout(180_000); // 특징 추출기(MobileNet) 로딩 대기
     await lockRoom(page);
     await seedState(page);
+    // 위저드 완료 목록을 시드 — 5개 칩이 전부 눌리는 상태로 만들어 화면별 폭을 검사
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "dg_wizard:yolo:1",
+        JSON.stringify({ i: 0, done: ["samples", "webcam", "train", "eval", "diagnose"] })
+      );
+    });
     await page.goto("/control/yolo");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
     });
-    await expectNoHorizontalOverflow(page, "yolo");
+    const screens: [string, string][] = [
+      ["1단계 견본 데이터", "yolo-samples"],
+      ["2단계 웹캠 추가", "yolo-webcam"],
+      ["3단계 학습", "yolo-train"],
+      ["4단계 홀드아웃 평가", "yolo-eval"],
+      ["5단계 진단", "yolo-diagnose"],
+    ];
+    for (const [chip, name] of screens) {
+      await page.getByRole("button", { name: chip }).click();
+      await expectNoHorizontalOverflow(page, name);
+    }
   });
 
   test("STEP 3 /control/sensor — 체험 모드, 전원 켜고 전송 후", async ({ page }) => {

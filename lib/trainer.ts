@@ -111,6 +111,13 @@ export interface EpochStats {
   valAcc?: number; // 0~1
 }
 
+/** epoch 하나가 화면에서 차지하는 최소 시간(ms) — 임베딩 위 dense 헤드는 실제
+ *  계산이 수십 ms 만에 끝나 곡선이 한 번에 튀어 오른다. 계산을 마친 뒤 남는
+ *  시간만큼 기다려 곡선·로그가 눈으로 따라갈 리듬으로 그려지게 한다.
+ *  그리는 속도만 늦출 뿐, 값은 전부 model.fit() 의 실측치 그대로다.
+ *  (STEP 4 판정·견본 임베딩 단계와는 무관 — trainHead 에서만 적용) */
+const MIN_EPOCH_MS = 500;
+
 /**
  * validation 을 주면 model.fit() 의 validationData 로 전달된다 — 검증 샘플은
  * 가중치 학습에 전혀 쓰이지 않고, epoch 마다 점수만 매긴다.
@@ -142,6 +149,7 @@ export async function trainHead(
   const valYs = hasVal ? toYs(validation!.labels) : null;
   try {
     let last: EpochStats = { loss: 0, acc: 0 };
+    let epochStart = performance.now();
     await head.fit(xs, ys, {
       epochs,
       batchSize: 16,
@@ -159,6 +167,11 @@ export async function trainHead(
           };
           onEpoch(epoch + 1, last);
           await tf.nextFrame(); // UI(그래프·로그)가 epoch 마다 실시간으로 갱신되도록
+          // 실제 계산이 MIN_EPOCH_MS 보다 빨리 끝났으면 남는 시간만큼 기다린다
+          // (느린 PC 에서 계산이 이미 그보다 오래 걸렸으면 추가 대기 없음)
+          const remain = MIN_EPOCH_MS - (performance.now() - epochStart);
+          if (remain > 0) await new Promise((r) => setTimeout(r, remain));
+          epochStart = performance.now();
         },
       },
     });
