@@ -38,6 +38,13 @@ vercel --prod     # 배포
 - **환경변수(production 필수)**: `KMA_SERVICE_KEY` — 기상청 공공데이터 인증키. 미설정 시 전 학생이 체험 모드(가상 날씨)로만 진행됩니다. `vercel env add KMA_SERVICE_KEY` 후 재배포.
 - 스택: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Recharts · lucide-react · Paperlogy 로컬 폰트
 
+## 펌웨어 (firmware/)
+
+수업용 간이 스마트팜 키트(ESP32) 펌웨어가 [`firmware/`](firmware/)에 함께 있습니다
+(PlatformIO, env `edu00~16`, 일괄 플래시 `firmware/scripts/flash_edu.sh` — 상세: [`firmware/README.md`](firmware/README.md)).
+2026-07-23 구 hexa-smart-farm 저장소에서 이관됐고, 구 저장소는 보관용입니다.
+실자격증명 파일 `firmware/include/config_edu.h`는 gitignore 대상이라 커밋되지 않습니다.
+
 ## 수업 자료
 
 - 강사용 운영 가이드: [`docs/instructor-guide.md`](docs/instructor-guide.md)

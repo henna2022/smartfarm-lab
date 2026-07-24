@@ -45,3 +45,11 @@ yarn-error.log*
 next-env.d.ts
 node_modules/
 .next/
+
+# ── firmware (PlatformIO) ──
+# 빌드 산출물
+firmware/.pio/
+.pio/
+# 민감정보 (WiFi 자격증명·Supabase API 키) — 절대 커밋 금지
+# 예제(firmware/include/config_edu.example.h)만 추적됩니다.
+firmware/include/config_edu.h

@@ -12,13 +12,13 @@
 |---|---|---|---|
 | **doctor_green** | `/Users/henna/Desktop/doctor_green` | 본 서비스(실제 스마트팜 앱, Next.js 16) + `docs/`(교안 docx·슬라이드 pptx·활동지 PDF) + `training/`(AI Hub 딸기 YOLO 학습 파이프라인) | git repo, 현재 브랜치 `training/aihub-data-prep`(clean, **origin 푸시됨**), 원격 `henna2022/doctor-green` |
 | **doctor-green-edu** | `/Users/henna/Desktop/doctor-green-edu` | 수업용 실습실 웹앱 (본 서비스와 의도적으로 분리된 독립 프로젝트). Vercel 배포: https://doctor-green-edu.vercel.app | git repo(비공개 `henna2022/doctor-green-edu`), 현재 브랜치 **`real-lab`**(clean, **origin 푸시됨**, main 미병합) |
-| **hexa-smart-farm** | `/Users/henna/Desktop/hexa-smart-farm` | ESP32 간이 스마트팜 키트 펌웨어 (PlatformIO). 보드 17대(esp32-00~16) 프로비저닝 | git repo(**신규 비공개 `github.com/henna2022/hexa-smart-farm`**, 2026-07-23 초기 커밋·푸시). 비밀 파일 2종(`include/config.h`, `include/config_edu.h`) gitignore, `config_edu.example.h`는 실측 핀맵으로 갱신됨, README에 PC 이어받기 절차 수록 |
+| **hexa-smart-farm** | `/Users/henna/Desktop/hexa-smart-farm` | (구) ESP32 펌웨어 저장소 — **`doctor-green-edu/firmware/` 디렉터리로 통합(2026-07-23), 구 저장소는 보관용(read-only)**. 레거시(원조 보드) env·config 이력은 구 저장소에만 남음 | git repo(비공개 `github.com/henna2022/hexa-smart-farm`), README 상단에 이관 공지 |
 
-**세 저장소 모두 GitHub 완비** → "다른 PC에서 작업 = GitHub clone" 워크플로가 공식화됨(비밀 파일만 별도 복사: edu `.env.local`, hexa `config_edu.h`).
+**저장소 GitHub 완비** → "다른 PC에서 작업 = GitHub clone" 워크플로가 공식화됨(비밀 파일만 별도 복사: edu `.env.local`, `firmware/include/config_edu.h`).
 
 **수업 정보**: 서울로봇인공지능과학관, 고등학생 15명, 120분 1차시, **2026년 7월 말 예정**(ADR 기준 마감 ~7/25). 학생 1인 1보드(방 번호 N ↔ `esp32-NN`), 예비 1대.
 
-데이터 흐름: **ESP32 보드 → (WiFi) → 교육용 Supabase REST 직접 POST/폴링 ← 실습실 웹앱(PostgREST 2초 폴링)**. 중간 서버 없음. 펌웨어: `hexa-smart-farm/src/main.cpp`, 앱 클라이언트: `doctor-green-edu/lib/eduSupabase.ts`.
+데이터 흐름: **ESP32 보드 → (WiFi) → 교육용 Supabase REST 직접 POST/폴링 ← 실습실 웹앱(PostgREST 2초 폴링)**. 중간 서버 없음. 펌웨어: `doctor-green-edu/firmware/src/main.cpp`, 앱 클라이언트: `doctor-green-edu/lib/eduSupabase.ts`.
 
 ---
 
@@ -62,7 +62,7 @@
 ### 교육용 Supabase (본 서비스 Supabase와 **완전 별개**, 수업 전용 일회성)
 
 - URL: `https://abqdshwwfyiodplvehli.supabase.co`
-- anon 키 위치(⚠️ 문서·커밋에 원문 금지): `doctor-green-edu/.env.local`(`NEXT_PUBLIC_EDU_SUPABASE_URL` / `NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY`), `hexa-smart-farm/include/config_edu.h`(`SUPABASE_URL` / `SUPABASE_API_KEY`, gitignore 대상). **수업 후 프로젝트·키 폐기 전제.**
+- anon 키 위치(⚠️ 문서·커밋에 원문 금지): `doctor-green-edu/.env.local`(`NEXT_PUBLIC_EDU_SUPABASE_URL` / `NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY`), `doctor-green-edu/firmware/include/config_edu.h`(`SUPABASE_URL` / `SUPABASE_API_KEY`, gitignore 대상). **수업 후 프로젝트·키 폐기 전제.**
 - 스키마: `doctor-green-edu/supabase/schema.sql` (신규 프로젝트용 완전판, migration-002까지 반영·커밋됨)
   - `sensor_readings`(device_id/temp/hum/soil/created_at, 보드가 2초마다 INSERT) — RLS: anon INSERT+SELECT만
   - `devices`(id/led_on/fan_on/pump_on/updated_at, 시드 esp32-00~16) — RLS: anon SELECT+UPDATE, grant는 `led_on, fan_on, pump_on` 컬럼만
@@ -78,7 +78,7 @@
 
 ## 4. 하드웨어 확정 사실 (실측 2026-07-23)
 
-현역 하드웨어는 **간이 스마트팜 키트 16+1대**. 원조 헥사보드는 **레거시(완전 미사용, 사용자 확정)** — 배선이 다르므로 혼용 금지(`platformio.ini`의 `esp32dev` env + `include/config.h`는 이력 보존용). 근거 문서: `hexa-smart-farm/docs/wiring.md`, `docs/edu-provisioning.md`, 실값: `include/config_edu.h`.
+현역 하드웨어는 **간이 스마트팜 키트 16+1대**. 원조 헥사보드는 **레거시(완전 미사용, 사용자 확정)** — 배선이 다르므로 혼용 금지(레거시 `esp32dev` env + `config.h` 이력은 구 hexa-smart-farm 저장소에만 보존, firmware/에는 미이관). 근거 문서: `firmware/docs/wiring.md`, `firmware/docs/edu-provisioning.md`, 실값: `firmware/include/config_edu.h`.
 
 ### 핀맵 (config_edu.h 기준, pindiag/actdiag 실측 — 팬·펌프·보조LED는 actdiag 스윕+사용자 육안 식별)
 
@@ -94,11 +94,11 @@
 
 ### 디바이스·플래시
 
-- `esp32-00` = 교사 테스트 보드(**현재 플래시된 보드**, LED·팬·펌프 원격 종단검증 완료 §2), `esp32-01`~`16` = 학생용(방 번호 1:1). **02~16은 미플래시** → `cd /Users/henna/Desktop/hexa-smart-farm && ./scripts/flash_edu.sh 2 16` (1대씩 꽂으며 진행; 업로드 직후 LCD에 `esp32-NN` 5초 표시 → 그때 스티커 라벨링, 나중엔 구분 불가). 플래시 세션 때 **보드 온라인 감시 모니터 재가동** 병행.
+- `esp32-00` = 교사 테스트 보드(**현재 플래시된 보드**, LED·팬·펌프 원격 종단검증 완료 §2), `esp32-01`~`16` = 학생용(방 번호 1:1). **02~16은 미플래시** → `cd /Users/henna/Desktop/doctor-green-edu/firmware && ./scripts/flash_edu.sh 2 16` (1대씩 꽂으며 진행; 업로드 직후 LCD에 `esp32-NN` 5초 표시 → 그때 스티커 라벨링, 나중엔 구분 불가). 플래시 세션 때 **보드 온라인 감시 모니터 재가동** 병행.
 - WiFi: `ROBOT-SCIENCE`(과학관) — `config_edu.h`에 하드코딩(gitignore). 2.4GHz만 지원, 캡티브 포털 불가.
 - 빌드: `default_envs = edu01`(`platformio.ini`) — env 미지정 `pio run`도 edu 빌드. CP2102(USB 허브 경유, `/dev/cu.usbserial-0001`) 기준 **첫 플래시 대당 ~5.5분 / 증분 ~20초** (16대 전체 ≈ 1.5시간, 여유 확보 필수).
 - 진단 도구(15대 검수에 재사용): `pio run -e pindiag -t upload`(`src/pindiag/` — DHT 핀 스캔 + ADC1 6핀 1초 주기 스캔), `pio run -e actdiag -t upload`(`src/actdiag/` — 팬·펌프 GPIO 스윕, LCD에 후보 핀 표시).
-- **시리얼 판독 주의**: pyserial로 모니터링 시 `dtr=False, rts=False`로 열어야 함 — 기본값이면 DTR/RTS가 보드를 리셋 홀드 상태로 잡는다. 반대로 RTS 펄스를 주면 원격 리부팅 가능. (저장소에 미문서화 — hexa-smart-farm 문서에 추가할 가치 있음)
+- **시리얼 판독 주의**: pyserial로 모니터링 시 `dtr=False, rts=False`로 열어야 함 — 기본값이면 DTR/RTS가 보드를 리셋 홀드 상태로 잡는다. 반대로 RTS 펄스를 주면 원격 리부팅 가능. (`firmware/README.md` "시리얼 판독 팁" 절에 문서화됨)
 
 ---
 
@@ -114,7 +114,7 @@
 
 ## 6. 미완료 작업 (우선순위순)
 
-1. **15대 플래시 + 라벨링**(다음 기회에): `./scripts/flash_edu.sh 2 16` (§4) + **보드 온라인 감시 모니터 재가동**. 핀·보정값은 1호기 실측 기준 로트 동일 가정 — 이상 보드는 pindiag로 개별 확인. **⚠️ 플래시 전 필수**: 펌프 쿨다운 55초 펌웨어(hexa `3def28b`, 컴파일 검증만 됨)를 esp32-00에 먼저 플래시해 하드웨어 검증(급수 1회 → 즉시 재요청이 "쿨다운 중이라 무시" 로그와 함께 급수 없이 플래그만 리셋 → 55초 후 재급수 정상) 통과 후 15대 진행.
+1. **15대 플래시 + 라벨링**(다음 기회에): `cd /Users/henna/Desktop/doctor-green-edu/firmware && ./scripts/flash_edu.sh 2 16` (§4) + **보드 온라인 감시 모니터 재가동**. 핀·보정값은 1호기 실측 기준 로트 동일 가정 — 이상 보드는 pindiag로 개별 확인. **⚠️ 플래시 전 필수**: 펌프 쿨다운 55초 펌웨어(현 `firmware/src/main.cpp`, 컴파일 검증만 됨)를 esp32-00에 먼저 플래시해 하드웨어 검증(급수 1회 → 즉시 재요청이 "쿨다운 중이라 무시" 로그와 함께 급수 없이 플래그만 리셋 → 55초 후 재급수 정상) 통과 후 15대 진행.
 2. ~~교안 전면 개편 완료 후 슬라이드·PDF 재작업~~ **완료(2026-07-23)**: 교안 개편은 커밋 `b2f36b8`(실물 기준 120분 재배분, 23쪽), 이후 슬라이드 33장(`닥터그린_수업_슬라이드.pptx`, 백업 `*.backup-20260723.pptx`)·교안 인쇄용 PDF(23쪽)·활동지 PDF(부록 B 재추출) 전부 실물 기준으로 재작업됨. 심화 모듈 슬라이드 24~28은 변경 없음(현행 유지로 판단).
 3. ~~액추에이터 육안 확인~~ **완료(2026-07-23)**: 팬 실제 회전·펌프 물 분사 사용자 육안 확인 답변 수령.
 4. **NC-150 단독(학생 PC 없는 자리) 스트리밍**: ESP32에 USB 웹캠 직결은 불가로 결론 — **라즈베리파이 수배 대기**(사용자). 현재 STEP 4는 학생 PC에 NC-150을 꽂는 구성으로 동작하므로 수업 블로커는 아님.
@@ -129,7 +129,7 @@
 - **e2e를 "고치지" 말 것**: 실물 보드가 live면 STEP 3이 실물 모드로 열리는데, `e2e/helpers.ts`의 `openVirtualSensorLab`이 "가상 모드로 전환" 버튼으로 빠져나와 결정적으로 통과하게 견고화돼 있다(커밋 174d363). 테스트에 **센서 절대값 검증을 넣지 말 것** — 기준점 대비(개수 증가 등)로만 검증하는 패턴 유지.
 - **프로덕션 env는 빌드 타임 인라인**(`NEXT_PUBLIC_*`) — Vercel env 변경만으로는 반영 안 됨, 재배포 필수.
 - **ADR·커밋 메시지에 본 서비스 키 유출을 언급하지 말 것** — GitHub push protection이 차단했던 이력 있음(`docs/ADR-001` 관련 메모리). 키 회전 건은 문서에 "키 회전"으로만 지칭.
-- **`config_edu.example.h`는 2026-07-23 실측 핀맵으로 갱신됨**(DHT=25, SOIL=34, 보정 2530/950, LED2=18, FAN=19, PUMP=23) — 이제 예제에서 재생성해도 핀은 안전하다. 단 WiFi 자격증명·Supabase 키는 예제에 없으므로 실파일(`config_edu.h`, gitignore) 분실 시 별도 복원 필요. 기준값 교차 확인: §4 표·`docs/wiring.md`.
+- **`firmware/include/config_edu.example.h`는 2026-07-23 실측 핀맵으로 갱신됨**(DHT=25, SOIL=34, 보정 2530/950, LED2=18, FAN=19, PUMP=23) — 이제 예제에서 재생성해도 핀은 안전하다. 단 WiFi 자격증명·Supabase 키는 예제에 없으므로 실파일(`firmware/include/config_edu.h`, gitignore) 분실 시 별도 복원 필요. 기준값 교차 확인: §4 표·`firmware/docs/wiring.md`.
 - **교육용 anon 키는 수업 후 폐기 전제** — 공개 노출에 과민할 필요는 없지만, 문서·커밋에 원문을 남기지 말고 위치만 가리킬 것(§3).
 - **ADC 주의**: WiFi 사용 중 ESP32 ADC2 핀은 못 읽는다 — 토양수분 추가 센서는 ADC1(32/33/35/36/39)만.
 - doctor-green-edu는 **Next.js 16** — 학습 데이터와 API가 다를 수 있음. doctor_green 쪽 `AGENTS.md` 규칙(코드 작성 전 `node_modules/next/dist/docs/` 확인)을 edu에도 준용할 것.

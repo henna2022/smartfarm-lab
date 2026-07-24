@@ -8,7 +8,7 @@
 //       NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY  (anon public 키)
 //   ▸ 없으면 eduConfigured()가 false → 각 화면은 기존 체험 모드 시뮬레이션으로
 //     자동 폴백한다 (수업 안전망).
-//   ▸ 스키마: supabase/schema.sql · 펌웨어: hexa-smart-farm/src/main.cpp
+//   ▸ 스키마: supabase/schema.sql · 펌웨어: firmware/src/main.cpp
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 // NEXT_PUBLIC_* 은 빌드 시점에 번들에 인라인된다 (동적 접근 불가 — 반드시 풀네임으로)
