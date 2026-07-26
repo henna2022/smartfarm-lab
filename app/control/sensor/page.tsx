@@ -856,6 +856,10 @@ function RealSensorLab({
     setProbeErr(null);
     setProbeOk(null);
     setProbeMsg(null);
+    // 보낸 시각은 잠그기 **전에** 찍는다 — 아래 해제 효과가 이 값으로 "아직 이른 해제"를
+    // 걸러내는데, PATCH 응답을 기다린 뒤에 찍으면 그 사이에 효과가 먼저 돌아
+    // (0 기준이라 경과가 무한대로 보여) 잠금이 그 자리에서 풀린다.
+    probeSentAt.current = Date.now();
     setProbeCooling(true);
     try {
       const updated = await sendProbePin(deviceId, n);
@@ -866,7 +870,6 @@ function RealSensorLab({
         setProbeMsg(
           `GPIO ${n}에 신호를 보냈어요 — 보드에서 무슨 일이 생기는지 잘 지켜보세요. 보드가 처리한 뒤 probe_pin 값은 스스로 null로 돌아가요.`
         );
-        probeSentAt.current = Date.now();
         // 실패 안전장치 — 보드가 끝내 리셋하지 않아도 이만큼 지나면 잠금을 푼다.
         // 보통은 아래 효과가 probe_pin=null 을 보고 더 일찍 푼다.
         probeTimer.current = setTimeout(() => setProbeCooling(false), PROBE_MAX_LOCK_MS);
@@ -894,7 +897,9 @@ function RealSensorLab({
     if (Date.now() - probeSentAt.current < PROBE_COOLDOWN_MS) return;
     if (probeTimer.current) clearTimeout(probeTimer.current);
     setProbeCooling(false);
-  }, [probeCooling, device?.probe_pin]);
+    // now(1초 틱)를 함께 본다 — probe_pin 이 계속 null 인 채로 최소 대기만 지나는
+    // 경우에도(보드가 폴링 사이에 처리해 버린 때) 잠금이 제때 풀리게.
+  }, [probeCooling, device?.probe_pin, now]);
 
   const guesses = state.gpio_guesses;
   const allGuessed = GPIO_PINS.every((p) => (guesses[String(p)] ?? "") !== "");
