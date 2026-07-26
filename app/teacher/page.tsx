@@ -29,27 +29,44 @@ function ResetPanel() {
 
   const run = async () => {
     if (busy || pin.length === 0) return;
-    if (
-      !confirm(
-        "리더보드·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?"
-      )
-    ) {
-      return;
-    }
     setBusy(true);
     setResults(null);
     setMessage(null);
     try {
-      const res = await fetch("/api/reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin }),
-      });
-      if (res.status === 403) {
+      const post = (verify?: boolean) =>
+        fetch("/api/reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(verify ? { pin, verify: true } : { pin }),
+        });
+
+      // ① 비밀번호부터 확인한다 — 틀린 비밀번호로도 "되돌릴 수 없어요" 경고를 먼저
+      //    보게 되면 그 경고가 무뎌진다. 이 호출은 아무것도 지우지 않는다.
+      const check = await post(true);
+      if (check.status === 403) {
         setMessage("비밀번호가 맞지 않아요.");
+        setPin("");
         return;
       }
-      // 시도 제한에 걸린 경우 — 서버가 이유를 문장으로 준다
+      if (check.status === 429) {
+        setMessage("시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.");
+        return;
+      }
+      if (!check.ok) {
+        setMessage(`초기화 요청이 실패했어요. (HTTP ${check.status})`);
+        return;
+      }
+
+      // ② 비밀번호가 맞을 때만 되돌릴 수 없다는 경고를 띄운다
+      if (
+        !confirm(
+          "리더보드·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?"
+        )
+      ) {
+        return;
+      }
+
+      const res = await post();
       if (res.status === 429) {
         setMessage("시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.");
         return;

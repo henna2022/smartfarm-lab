@@ -103,8 +103,8 @@ const KEY_STEPS: { title: string; desc: React.ReactNode }[] = [
     desc: "활용신청 후 몇 초~1분이면 마이페이지에 키가 보여요. 두 종류 중 Decoding 키를 복사해요.",
   },
   {
-    title: "복사한 키를 아래 코드의 빈칸에 붙여넣기 → ▶ 실행",
-    desc: "복사한 일반 인증키(Decoding)를 아래 ① 코드의 serviceKey 빈칸에 붙여넣고 ▶ 실행을 눌러요.",
+    title: "복사한 키를 다음 화면의 코드 빈칸에 붙여넣기 → ▶ 실행",
+    desc: "복사한 일반 인증키(Decoding)는 다음 단계 「인증키 넣고 실행하기」 화면의 코드 편집기에 붙여넣고 ▶ 실행을 눌러요.",
   },
 ];
 
@@ -251,7 +251,7 @@ export default function WeatherStationPage() {
   const fetchMyLocation = () => {
     setErrorMsg(null);
     if (!("geolocation" in navigator)) {
-      setErrorMsg("이 브라우저는 위치 기능을 지원하지 않아요. 아래에서 지역을 골라 주세요.");
+      setErrorMsg("이 브라우저는 위치 기능을 지원하지 않아요. 지역 버튼으로 골라 주세요.");
       setShowRegions(true);
       return;
     }
@@ -261,7 +261,7 @@ export default function WeatherStationPage() {
       () => {
         setPhase("idle");
         setErrorMsg(
-          "위치 권한을 얻지 못했어요. 아래에서 지역을 골라도 진짜 날씨를 받아올 수 있어요."
+          "위치 권한을 얻지 못했어요. 지역 버튼으로 골라도 진짜 날씨를 받아올 수 있어요."
         );
         setShowRegions(true);
       },

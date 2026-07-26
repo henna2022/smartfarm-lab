@@ -121,6 +121,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "BAD_PIN" }, { status: 403 });
   }
 
+  // 비밀번호만 확인하고 끝낸다 — 화면이 "정말 지울까요?"를 묻기 전에 쓴다.
+  // 틀린 비밀번호로도 되돌릴 수 없다는 경고를 먼저 보게 되면, 그 경고가 무뎌진다.
+  if (body.verify === true) {
+    return NextResponse.json({ ok: true, verified: true });
+  }
+
   const results: TargetResult[] = [];
   const note = (target: string, r: { ok: boolean; status: number }, hint: string) =>
     results.push({

@@ -294,6 +294,20 @@ function CompareStat({
   );
 }
 
+// ━━━ 단계를 떠나면 웹캠을 끈다 ━━━
+//   위저드는 단계 내용만 갈아끼우고 페이지는 그대로 마운트돼 있다. 그래서 웹캠 단계를
+//   벗어나도 <video> 만 사라지고 MediaStream 은 살아 있어, 카메라 표시등이 계속 켜진 채
+//   남는다(학생은 껐다고 생각한다). 이 컴포넌트가 단계 언마운트에 맞춰 스트림을 끊는다.
+function StopWebcamOnLeave({ stop }: { stop: () => void }) {
+  const ref = useRef(stop);
+  useEffect(() => {
+    ref.current = stop;
+  }, [stop]);
+  // 언마운트(= 단계 이탈·페이지 이동) 시점에만 끈다
+  useEffect(() => () => ref.current(), []);
+  return null;
+}
+
 // 실습용 Supabase 패널 — props(rows 참조)가 안 바뀌면 리렌더 생략.
 // columns/format 이 매 렌더마다 새 참조면 memo 가 무력화되므로 모듈 상수로 둔다.
 const MemoSupabasePanel = memo(SupabasePanel);
@@ -967,6 +981,7 @@ export default function YoloStationPage() {
       sub: "내가 직접 찍은 사진을 학습 데이터에 더해요. 이 단계는 건너뛰어도 돼요.",
       content: (
         <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm max-w-2xl">
+          <StopWebcamOnLeave stop={stopWebcam} />
           <p className="text-sm text-txt2 mb-3 flex items-center gap-1.5">
             <Video className="w-4 h-4 shrink-0" /> 지금까지 모은 샘플:{" "}
             {CLASS_DEFS.map((cls, i) => (
@@ -1370,9 +1385,15 @@ export default function YoloStationPage() {
                       expLabel={`클래스당 ${EXP_PER_CLASS}장`}
                       expAcc={expA.acc}
                     />
+                    {/* 결론은 학생이 본 숫자에 맞춰 말한다 — 홀드아웃이 8장뿐이라
+                        눈금이 12.5%p 단위이고, 실제로 절반 가까이는 오르거나 같게 나온다.
+                        그때도 "데이터가 적으면 부족해요"만 띄우면 화면이 자기 결과와
+                        모순되고, 학생은 실험을 믿지 않게 된다. */}
                     <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
-                      <Eye className="w-4 h-4 shrink-0 mt-0.5" /> 데이터가 적으면 모델이
-                      배울 재료가 부족해요.
+                      <Eye className="w-4 h-4 shrink-0 mt-0.5" />
+                      {finalAcc - expA.acc > 0
+                        ? "데이터가 적으면 모델이 배울 재료가 부족해요."
+                        : "이번 판은 적은 데이터가 더 나았네요 — 시험 문제가 8장뿐이라 한 장만 달라져도 12.5%p가 움직여요. 여러 번 돌려 보면 대체로 데이터가 많은 쪽이 유리해요."}
                     </p>
                   </>
                 )}

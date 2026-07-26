@@ -625,7 +625,7 @@ export default function CameraStationPage() {
                     href="/control/yolo"
                     className="inline-block bg-g1 text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition"
                   >
-                    STEP 2로 가서 학습하기
+                    STEP 2로 가서 평가까지 마치기
                   </Link>
                 </div>
               )}
@@ -633,7 +633,7 @@ export default function CameraStationPage() {
                 <div className="bg-[#fffbeb] rounded-xl p-3.5">
                   <p className="text-sm font-bold text-[#B45309] flex items-center gap-1.5 mb-1.5">
                     <AlertTriangle className="w-4 h-4 shrink-0" /> 저장된 모델이 없어요 —
-                    먼저 STEP 2에서 학습하세요.
+                    STEP 2의 홀드아웃 평가까지 마쳐야 모델이 저장돼요.
                   </p>
                   <p className="text-xs text-txt2 mb-2.5">
                     모델 없이도 <b>촬영(스냅샷 저장)</b>은 할 수 있어요. AI 판정만 빠져요.

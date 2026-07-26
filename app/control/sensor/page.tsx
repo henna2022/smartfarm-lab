@@ -104,6 +104,12 @@ const STALE_SEC = 50;
 // 학생이 다음 핀을 덮어써서 앞 핀이 영영 펄스를 내지 않는다.
 const PROBE_COOLDOWN_MS = 4000;
 const PROBE_MAX_LOCK_MS = 30_000; // 보드가 끝내 응답하지 않아도 이만큼이면 푼다
+// 펌프(23번)는 급수 쿨다운 55초를 급수와 공유한다. 쿨다운 중이면 보드가 펄스를
+// 생략하고 플래그만 되돌리는데, 앱에서는 그것이 "정상 처리"와 똑같이 보인다 —
+// 학생은 23번을 "아무 일 없음"으로 확신하고 채점에서 틀린다. 그래서 앱이 마지막
+// 급수 시각을 기억해 두었다가, 쿨다운이 풀리기 전에는 아예 보내지 않고 남은 시간을
+// 알려준다. 보드가 명령을 받아 가는 지연까지 감안해 55초보다 넉넉하게 잡는다.
+const PUMP_COOLDOWN_GUARD_MS = 95_000;
 
 // ━━━ GPIO 탐구 — 후보 핀과 정답 (firmware/src/main.cpp 화이트리스트와 동일) ━━━
 const GPIO_PINS = [18, 19, 23, 26, 27] as const;
@@ -616,6 +622,7 @@ function RealSensorLab({
   const [graded, setGraded] = useState(false);
   const probeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const probeSentAt = useRef<number>(0);
+  const lastPumpAt = useRef<number>(0); // 물 주기·23번 탐구로 펌프가 돈 마지막 시각
   const pinOrder = useMemo(() => stablePinOrder(room), [room]);
 
   const lastIdRef = useRef<number>(0);
@@ -758,6 +765,7 @@ function RealSensorLab({
       const updated = await startDevicePump(deviceId);
       if (updated) {
         setDevice(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
+        lastPumpAt.current = Date.now(); // 23번 탐구가 이 시각을 보고 쿨다운을 안내한다
         setPumpMsg("급수 명령 전송! 보드가 4초 동안 물을 주고 스스로 멈춰요…");
       } else {
         setPumpMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
@@ -856,6 +864,19 @@ function RealSensorLab({
     setProbeErr(null);
     setProbeOk(null);
     setProbeMsg(null);
+    // 23번은 쿨다운 중이면 보드가 조용히 건너뛴다 → 보내기 전에 막고 이유를 말한다
+    if (n === 23) {
+      const left = PUMP_COOLDOWN_GUARD_MS - (Date.now() - lastPumpAt.current);
+      if (lastPumpAt.current > 0 && left > 0) {
+        setProbeMsg(
+          `23번은 방금 물이 나온 뒤라 보드가 쉬는 중이에요 — 지금 보내면 아무 일도 일어나지 않아요. ${Math.ceil(
+            left / 1000
+          )}초 뒤에 다시 시험해 주세요.`
+        );
+        return;
+      }
+      lastPumpAt.current = Date.now();
+    }
     // 보낸 시각은 잠그기 **전에** 찍는다 — 아래 해제 효과가 이 값으로 "아직 이른 해제"를
     // 걸러내는데, PATCH 응답을 기다린 뒤에 찍으면 그 사이에 효과가 먼저 돌아
     // (0 기준이라 경과가 무한대로 보여) 잠금이 그 자리에서 풀린다.
