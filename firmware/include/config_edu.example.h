@@ -73,7 +73,7 @@
 #define LCD_ADDR 0x27
 #define LCD_SDA  21
 #define LCD_SCL  22
-#define LCD_TITLE "Doctor Green"
+#define LCD_TITLE "RAIM Smart Farm"
 
 // ── 전송 주기 (밀리초) ─────────────────────────
 #define SEND_INTERVAL_MS 2000
