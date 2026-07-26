@@ -91,10 +91,16 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await expectNoHorizontalOverflow(page, "room-entry");
   });
 
-  test("허브 /control — 4 STEP 시드 상태 (선생님용 리더보드 펼침 포함)", async ({ page }) => {
+  test("허브 /control — 4 STEP 시드 상태", async ({ page }) => {
     await lockRoom(page);
     await seedState(page);
-    // 리더보드 REST 목 — 표가 채워진 최악 폭 상태로 측정
+    await page.goto("/control");
+    await expect(page.getByText("4 / 4")).toBeVisible();
+    await expectNoHorizontalOverflow(page, "hub");
+  });
+
+  test("선생님 화면 /teacher — 리더보드 표가 채워진 상태", async ({ page }) => {
+    // 표가 채워진 최악 폭 상태로 측정
     await page.route("**/rest/v1/room_scores**", (route) =>
       route.fulfill({
         json: [
@@ -103,17 +109,9 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
         ],
       })
     );
-    await page.goto("/control");
-    await expect(page.getByText("4 / 4")).toBeVisible();
-    await expectNoHorizontalOverflow(page, "hub");
-
-    // env 미설정 빌드에서는 리더보드가 없다 — 있으면 펼친 상태 폭도 검사
-    const lbBtn = page.getByRole("button", { name: /방별 리더보드/ });
-    if (await lbBtn.isVisible()) {
-      await lbBtn.click();
-      await expect(page.getByText("91.7%")).toBeVisible();
-      await expectNoHorizontalOverflow(page, "hub-leaderboard");
-    }
+    await page.goto("/teacher");
+    await expect(page.getByRole("heading", { name: "방별 리더보드" })).toBeVisible();
+    await expectNoHorizontalOverflow(page, "teacher-leaderboard");
   });
 
   test("STEP 1 /control/weather — 위저드 3개 화면 전부", async ({ page }) => {
@@ -179,13 +177,13 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await lockRoom(page);
     await page.addInitScript(() => {
       localStorage.setItem(
-        "dg_wizard:sensor:1",
+        "dg_wizard:sensor:1:virtual",
         JSON.stringify({ i: 0, done: ["power", "measure", "detective"] })
       );
     });
     // 교육용 Supabase 호출을 차단해 체험 모드로 결정적으로 진입한다.
-    //   실물 보드가 live면 실물 위저드가 먼저 마운트되며, 실물 단계 키 기준으로
-    //   완료 목록을 걸러 저장해 체험 모드용 시드(power·detective)가 사라지기 때문.
+    //   (실물/체험은 저장 키가 나뉘어 있어 시드가 서로를 덮어쓰지는 않지만,
+    //    실물 보드가 live면 실물 화면이 먼저 뜨므로 진입 자체를 못 박는다)
     await page.route("**/rest/v1/**", (route) => route.abort());
     await openVirtualSensorLab(page);
     await page.getByRole("button", { name: "전원 켜기" }).click();
@@ -207,7 +205,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     const deviceId = "esp32-01";
     await page.addInitScript(() => {
       localStorage.setItem(
-        "dg_wizard:sensor:1",
+        "dg_wizard:sensor:1:real",
         JSON.stringify({ i: 0, done: ["board", "lcd", "gpio", "measure", "control"] })
       );
     });
@@ -295,7 +293,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
   test("퀴즈 /control/quiz", async ({ page }) => {
     await lockRoom(page);
     await page.goto("/control/quiz");
-    await expect(page.locator("fieldset")).toHaveCount(7);
+    await expect(page.locator("fieldset")).toHaveCount(9);
     await expectNoHorizontalOverflow(page, "quiz");
   });
 });

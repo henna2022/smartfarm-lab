@@ -375,11 +375,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
   });
 
-  test("3b. 리더보드 허브(선생님용) — 목 REST로 표 렌더·정렬·점수 없는 방 제외", async ({
+  test("3b. 선생님 화면 /teacher — 리더보드 표 렌더·정렬·점수 없는 방 제외", async ({
     page,
   }) => {
     // 교육용 Supabase REST를 라우트 목으로 대체 — 라이브 DB 상태와 무관하게 결정적 검증
-    await lockRoom(page);
     const now = new Date().toISOString();
     await page.route("**/rest/v1/room_scores**", (route) =>
       route.fulfill({
@@ -390,18 +389,19 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         ],
       })
     );
-    await page.goto("/control");
-    await expect(page.getByText("0 / 4")).toBeVisible();
+    // 교사 PC 에는 방 배정이 없다 — 방 잠금 없이 바로 열려야 한다
+    await page.goto("/teacher");
+    await expect(page.getByRole("heading", { name: "방별 리더보드" })).toBeVisible();
+    await expect(
+      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
+    ).toHaveCount(0);
 
-    // env 미설정 빌드에서는 리더보드 자체를 그리지 않는다 → 검증 생략
-    const lbBtn = page.getByRole("button", { name: /방별 리더보드/ });
-    if (!(await lbBtn.isVisible())) {
+    // env 미설정 빌드에서는 표 대신 안내만 나온다 → 검증 생략
+    if (await page.getByText("교육용 데이터베이스가 설정되지 않은").isVisible()) {
       test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
     }
 
-    // 기본은 접힘 — 펼치면 정확도 내림차순 표가 뜬다
-    await expect(page.getByText("91.7%")).toHaveCount(0);
-    await lbBtn.click();
+    // 접기 없이 바로 정확도 내림차순 표가 뜬다
     await expect(page.getByText("91.7%")).toBeVisible();
     await expect(page.getByText("87.5%")).toBeVisible();
     await expect(page.getByText("24장")).toBeVisible();
@@ -413,32 +413,47 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(rows.first()).toContainText("91.7%");
   });
 
-  test("3c. 리더보드 — room_scores 미설치 DB 폴백: 오류 없이 빈 안내만 보인다", async ({
+  test("3d. 학생 허브에는 리더보드 표가 없다 (선생님 화면으로 분리)", async ({ page }) => {
+    await lockRoom(page);
+    await page.route("**/rest/v1/room_scores**", (route) =>
+      route.fulfill({
+        json: [{ room: 3, val_acc: 0.917, samples: 24, updated_at: new Date().toISOString() }],
+      })
+    );
+    await page.goto("/control");
+    await expect(page.getByText("0 / 4")).toBeVisible();
+    // 펼치기 버튼도, 점수도 학생 화면에는 그리지 않는다
+    await expect(page.getByRole("button", { name: /방별 리더보드/ })).toHaveCount(0);
+    await expect(page.getByText("91.7%")).toHaveCount(0);
+    // 찾아갈 수 있는 조용한 링크만 남는다
+    await expect(
+      page.getByRole("link", { name: /방별 리더보드 \(선생님용\)/ })
+    ).toHaveAttribute("href", "/teacher");
+  });
+
+  test("3c. 선생님 화면 — room_scores 미설치 DB 폴백: 오류 없이 빈 안내만 보인다", async ({
     page,
   }) => {
     // migration-003 이전 DB 재현 — room_scores 요청에 404
-    await lockRoom(page);
     await page.route("**/rest/v1/room_scores**", (route) =>
       route.fulfill({
         status: 404,
         json: { message: 'relation "public.room_scores" does not exist' },
       })
     );
-    await page.goto("/control");
-    await expect(page.getByText("0 / 4")).toBeVisible();
+    await page.goto("/teacher");
+    await expect(page.getByRole("heading", { name: "방별 리더보드" })).toBeVisible();
 
-    const lbBtn = page.getByRole("button", { name: /방별 리더보드/ });
-    if (!(await lbBtn.isVisible())) {
+    if (await page.getByText("교육용 데이터베이스가 설정되지 않은").isVisible()) {
       test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
     }
 
-    await lbBtn.click();
-    // 오류 UI 없이 담백한 빈 안내만 — 허브의 다른 기능은 그대로
+    // 오류 UI 없이 담백한 빈 안내만 — 화면의 다른 요소는 그대로
     await expect(
       page.getByText("아직 올라온 기록이 없어요", { exact: false })
     ).toBeVisible();
     await expect(page.getByText(/오류|실패/)).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "내 앱" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "실습실로 ›" })).toBeVisible();
   });
 
   test("4. STEP 3 체험 모드 — 위저드(전원 게이트→측정→탐정)·센서 완료 배지·물 주기 시 토양수분 +20 이상", async ({
@@ -525,10 +540,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.route("**/rest/v1/sensor_readings**", (route) =>
       route.fulfill({ json: freshReadings() })
     );
-    await page.route("**/rest/v1/devices**", (route) => {
-      if (route.request().method() === "PATCH") {
-        patches.push(route.request().postDataJSON() as Record<string, unknown>);
-      }
+    // 읽기(폴링)는 Supabase 로 직접, 쓰기는 우리 서버(/api/device)를 거친다
+    await page.route("**/rest/v1/devices**", (route) => route.fulfill({ json: [deviceRow()] }));
+    await page.route("**/api/device", (route) => {
+      const sent = route.request().postDataJSON() as { patch: Record<string, unknown> };
+      patches.push(sent.patch);
       return route.fulfill({ json: [deviceRow()] });
     });
     await page.goto("/control/sensor");
@@ -625,6 +641,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
           created_at: new Date(Date.now() - i * 2000).toISOString(),
         })),
       })
+    );
+    // migration-003 미적용 DB: lcd_name·probe_pin 을 건드리는 요청은 400.
+    // 읽기는 Supabase 직접(select 폴백 확인), 쓰기는 /api/device 경유.
+    await page.route("**/api/device", (route) =>
+      route.fulfill({ status: 502, json: { error: "UPSTREAM_ERROR", status: 400 } })
     );
     await page.route("**/rest/v1/devices**", (route) => {
       if (route.request().url().includes("lcd_name")) {
@@ -794,27 +815,28 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("규칙 1개가 작동해요")).toBeVisible();
   });
 
-  test("7. 퀴즈 — 문항 7개·임의 답 선택 후 채점 동작", async ({ page }) => {
+  test("7. 퀴즈 — 문항 9개·임의 답 선택 후 채점 동작", async ({ page }) => {
     await lockRoom(page);
     await page.goto("/control/quiz");
 
+    const QUIZ_COUNT = 9;
     const fieldsets = page.locator("fieldset");
-    await expect(fieldsets).toHaveCount(7);
+    await expect(fieldsets).toHaveCount(QUIZ_COUNT);
 
     // 전부 임의(첫 번째 보기) 선택
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < QUIZ_COUNT; i++) {
       await fieldsets.nth(i).locator("label").first().click();
     }
     await page.getByRole("button", { name: "채점하기" }).click();
 
     // 점수 표시 + 방 상태에 저장
     await expect(page.getByText("이번 점수")).toBeVisible();
-    await expect(page.getByText(/\/7/).first()).toBeVisible();
+    await expect(page.getByText(new RegExp(`/${QUIZ_COUNT}`)).first()).toBeVisible();
     const state = await readState(page);
     expect(state.quiz).not.toBeNull();
-    expect(state.quiz.total).toBe(7);
+    expect(state.quiz.total).toBe(QUIZ_COUNT);
     expect(state.quiz.score).toBeGreaterThanOrEqual(0);
-    expect(state.quiz.score).toBeLessThanOrEqual(7);
+    expect(state.quiz.score).toBeLessThanOrEqual(QUIZ_COUNT);
   });
 
   test("8. 초기화 — 키·상태 시드 후 '이 방 초기화'로 모두 삭제 (방 잠금은 유지)", async ({
@@ -863,5 +885,97 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(
       page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
     ).toHaveCount(0);
+  });
+
+  // ━━━ 2026-07-25 QA 에서 고친 것들의 회귀 방지 ━━━
+
+  test("9. STEP 3 위저드 — 실물/체험 저장 키 분리 (모드를 바꿔도 단계가 잘리지 않는다)", async ({
+    page,
+  }) => {
+    // 실물 화면에서 마지막 단계(i=4)까지 갔던 상태를 심는다
+    await lockRoom(page);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "dg_wizard:sensor:1:real",
+        JSON.stringify({ i: 4, done: ["board", "lcd", "gpio", "measure", "control"] })
+      );
+    });
+    await page.route("**/rest/v1/**", (route) => route.abort()); // 체험 모드로 진입
+    await page.goto("/control/sensor");
+
+    // 체험 화면은 제 키(:virtual)가 비어 있으므로 1단계에서 시작한다.
+    // (키를 공유하던 때는 위치가 2로 잘려 전원도 안 켠 채 '이상치 탐정'에 떨어졌다)
+    await expect(page.getByRole("heading", { name: "센서 보드 전원 켜기" })).toBeVisible();
+    await expect(page.getByText("단계 1 / 3")).toBeVisible();
+
+    // 실물 저장분은 그대로 — 체험 화면이 덮어쓰지 않는다
+    expect(
+      await page.evaluate(() =>
+        JSON.parse(localStorage.getItem("dg_wizard:sensor:1:real") ?? "null")
+      )
+    ).toEqual({ i: 4, done: ["board", "lcd", "gpio", "measure", "control"] });
+  });
+
+  test("10. STEP 1~4·캡스톤 헤더에서 선생님 확인 화면을 바로 열 수 있다", async ({ page }) => {
+    // 교사가 순회 없이 "다 같이 화면 들어보세요"를 하려면 학생이 허브로 돌아갈 필요가 없어야 한다
+    await lockRoom(page);
+    await page.route("**/rest/v1/**", (route) => route.abort());
+    for (const path of [
+      "/control/weather",
+      "/control/yolo",
+      "/control/sensor",
+      "/control/camera",
+      "/control/app",
+    ]) {
+      await page.goto(path);
+      await page.getByRole("button", { name: "선생님 확인" }).click();
+      await expect(page.getByRole("dialog", { name: "선생님 확인 화면" })).toBeVisible();
+      await expect(page.getByText("R01-", { exact: false })).toBeVisible();
+      await page.getByRole("button", { name: "닫기" }).click();
+    }
+    // 캡스톤에도 방·스테이션 진행 배지가 붙었다
+    await expect(page.getByText("방 01")).toBeVisible();
+  });
+
+  test("11. STEP 4 파일명 — 테이블 상한(80행)을 넘겨도 이전 번호에서 이어진다", async ({
+    page,
+  }) => {
+    await lockRoom(page);
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException("denied", "NotAllowedError"));
+    });
+    // 이미 85장을 찍어 앞쪽이 잘려나간 상태 (배열 길이 80, 마지막 번호 0085)
+    await page.addInitScript(
+      ([key, state]) => {
+        const now = new Date().toISOString();
+        const seeded = state as Record<string, any>;
+        // 카메라는 미연결로 되돌린다 — 연결 흐름(라이브 켜기)부터 밟아야 새 프레임이 생긴다
+        seeded.stations.camera = { active: false, payload: {} };
+        seeded.camera_frames = Array.from({ length: 80 }, (_, i) => ({
+          id: 1000 + i,
+          created_at: now,
+          file: `frame_${String(i + 6).padStart(4, "0")}.jpg`,
+          note: "딸기 잎 감지",
+        }));
+        localStorage.setItem(key as string, JSON.stringify(seeded));
+      },
+      [STATE_KEY, seededState()] as const
+    );
+    await page.goto("/control/camera");
+
+    const before = await readState(page);
+    expect(before.camera_frames).toHaveLength(80);
+    expect(before.camera_frames.at(-1).file).toBe("frame_0085.jpg");
+
+    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
+    await page.getByRole("button", { name: "카메라 연결하기" }).click();
+    await page.getByRole("button", { name: "다음 ›" }).click();
+    await page.getByRole("button", { name: "라이브 켜기" }).click();
+
+    // 배열 길이로 번호를 매기던 때는 frame_0081.jpg 로 되돌아가 파일명이 겹쳤다
+    await expect
+      .poll(async () => (await readState(page)).camera_frames.at(-1).file)
+      .toBe("frame_0086.jpg");
   });
 });

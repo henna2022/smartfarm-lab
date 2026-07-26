@@ -40,6 +40,7 @@ import {
   LabShell,
   RoomBadge,
   ProgressBadge,
+  TeacherCheckButton,
   StationTitle,
   ConceptCard,
   StepTitle,
@@ -53,14 +54,20 @@ import {
   type WizardSubStep,
 } from "../shared";
 
-// 위치 권한이 없을 때 쓰는 대표 지역의 기상청 격자(nx, ny) + 체험 모드용 기준값
+// 위치 권한이 없을 때 쓰는 대표 지역의 기상청 격자(nx, ny) + 체험 모드용 지역 편차
+//   기준 기온을 여름값으로 박아두면 겨울에 이 수업을 다시 열었을 때 체험 모드가
+//   26°C를 내놓는다. 달별 평년 기온에 지역 편차를 더해 만든다.
 const REGIONS = [
-  { name: "서울", nx: 60, ny: 127, base: 26, skies: ["맑음", "구름"] },
-  { name: "대전", nx: 67, ny: 100, base: 28, skies: ["맑음", "구름", "비"] },
-  { name: "광주", nx: 58, ny: 74, base: 29, skies: ["구름", "비"] },
-  { name: "부산", nx: 98, ny: 76, base: 25, skies: ["맑음", "구름"] },
-  { name: "제주", nx: 52, ny: 38, base: 27, skies: ["비", "구름"] },
+  { name: "서울", nx: 60, ny: 127, offset: -1, skies: ["맑음", "구름"] },
+  { name: "대전", nx: 67, ny: 100, offset: 1, skies: ["맑음", "구름", "비"] },
+  { name: "광주", nx: 58, ny: 74, offset: 2, skies: ["구름", "비"] },
+  { name: "부산", nx: 98, ny: 76, offset: -2, skies: ["맑음", "구름"] },
+  { name: "제주", nx: 52, ny: 38, offset: 0, skies: ["비", "구름"] },
 ];
+// 1~12월 대략적인 평년 기온 (체험 모드 전용 — 실제 값은 언제나 기상청에서 받아온다)
+const MONTH_BASE_TEMP = [1, 3, 8, 15, 20, 24, 27, 28, 24, 17, 10, 3];
+const simBaseTemp = (region: (typeof REGIONS)[number]) =>
+  MONTH_BASE_TEMP[new Date().getMonth()] + region.offset;
 // 하늘 상태 → lucide 아이콘 (맑음/구름/비/눈, 그 외엔 온도계로 대체)
 const SKY_ICON: Record<string, LucideIcon> = {
   맑음: Sun,
@@ -275,7 +282,7 @@ export default function WeatherStationPage() {
     setTimeout(() => {
       const r = selRegion;
       const sky = r.skies[Math.floor(Math.random() * r.skies.length)];
-      const temp = +(r.base + (Math.random() * 4 - 2)).toFixed(1);
+      const temp = +(simBaseTemp(r) + (Math.random() * 4 - 2)).toFixed(1);
       insertWeather(room, { region: r.name, temp, sky });
       activateStation(room, "weather", { region: r.name, temp, sky });
       setPhase("idle");
@@ -340,8 +347,9 @@ export default function WeatherStationPage() {
           </div>
 
           <p className="text-sm text-txt3">
-            방금 신청했다면 키가 등록되기까지 몇 분~1시간 정도 걸릴 수 있어요. 키를 이미
-            복사해 뒀다면 바로 다음으로 가요.
+            신청과 키 발급은 즉시 끝나요. 다만 새로 받은 키가 기상청 서버에 반영되기까지
+            최대 1시간이 걸릴 수 있어요. 오늘 실습은 수업용 서버 키로 호출하니 그동안에도
+            그대로 진행돼요.
           </p>
         </div>
       ),
@@ -374,7 +382,7 @@ export default function WeatherStationPage() {
                 일반 인증키(
                 <Term
                   word="Decoding"
-                  desc="발급 페이지에는 Encoding/Decoding 두 가지 키가 있어요. 여기엔 Decoding 키를 붙여넣으면 돼요. (Encoding 키를 넣어도 자동으로 변환해 줘요)"
+                  desc="발급 페이지에는 Encoding/Decoding 두 가지 키가 있어요. 여기엔 Decoding 키를 붙여넣어요."
                 />
                 )
               </b>
@@ -513,7 +521,7 @@ export default function WeatherStationPage() {
                       )}
                       <span className="text-[11px] font-mono text-[#94a3b8]" role="status">
                         {keyChecking
-                          ? "인증키 확인 중…"
+                          ? "인증키를 저장하는 중…"
                           : "빈칸에 인증키를 붙여넣고 실행을 눌러요 (키는 이 PC에만 저장돼요)"}
                       </span>
                     </div>
@@ -542,7 +550,7 @@ export default function WeatherStationPage() {
           <div className="space-y-5 min-w-0">
             {/* 코드에 키가 들어가는 모습 */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={1}>이 키가 실제 코드에 들어가요</StepTitle>
+              <StepTitle n={1}>내 키를 넣으면 이런 요청이 돼요</StepTitle>
               <p className="text-sm text-txt2 mb-3">
                 붙여넣은 키가{" "}
                 <b>
@@ -552,12 +560,12 @@ export default function WeatherStationPage() {
                   />{" "}
                   자리
                 </b>
-                에, 내 위치는 기상청 격자 좌표(nx, ny)로 바뀌어 들어가요. 아래는 이 앱이{" "}
-                <b>진짜로 실행하는 호출 코드</b>예요.
+                에, 내 위치는 기상청 격자 좌표(nx, ny)로 바뀌어 들어가요. 기상청에 보내는
+                요청은 이렇게 생겼어요.
               </p>
               <CodeView
                 parts={[
-                  "// app/api/kma/route.ts (실제 앱 코드)\n",
+                  "// 내 키로 만든 기상청 요청\n",
                   'const url =\n  "https://apis.data.go.kr/1360000/"\n  + "VilageFcstInfoService_2.0/getUltraSrtNcst"\n  + "?serviceKey=',
                   { slot: "인증키", value: keyMasked },
                   '"\n  + "&base_date=오늘&base_time=지금&dataType=JSON"\n  + "&nx=',
@@ -567,6 +575,15 @@ export default function WeatherStationPage() {
                   '";\nconst res = await fetch(url); // 기상청에 진짜 요청!',
                 ]}
               />
+              {/* 학생 키는 화면 밖으로 나가지 않는다 — 실제 호출은 서버 키로 한다.
+                  이 사실을 감추면 "아무 문자열이나 넣어도 되네"를 발견한 순간
+                  STEP 1이 통째로 무너지므로, 이유까지 그대로 밝힌다. */}
+              <p className="mt-2.5 text-[11px] text-txt3 leading-relaxed">
+                아래 버튼이 보내는 호출은 <b className="text-txt2">수업용 서버 키</b>로
+                나가요. 내 키는 이 PC에만 두고 밖으로 보내지 않아요 — 인증키는 남에게
+                알려주면 안 되니까요. 집에서 같은 코드를 실행할 때 내 키를 넣으면 똑같이
+                동작해요.
+              </p>
             </div>
 
             {/* 실제 호출 — 인증키를 저장해야 잠금이 풀린다 (새로고침 후 키가 지워진 경우 대비) */}
@@ -607,7 +624,7 @@ export default function WeatherStationPage() {
                     <Lock className="w-9 h-9" />
                   </div>
                   <p className="text-sm font-bold text-txt2">
-                    아직 인증키가 없어서 날씨 기능이 작동하지 않아요
+                    아직 인증키가 없어서 날씨 기능이 잠겨 있어요
                   </p>
                   <p className="text-xs text-txt3 mt-1">
                     이전 단계(키 입력)에서 인증키를 저장하면 이 버튼이 살아나요.
@@ -758,7 +775,12 @@ export default function WeatherStationPage() {
   return (
     <LabShell
       backHref="/control"
-      right={<RoomBadge room={room} />}
+      right={
+        <>
+          <RoomBadge room={room} />
+          <TeacherCheckButton room={room} state={state} />
+        </>
+      }
       progress={<ProgressBadge room={room} stations={state.stations} />}
     >
       <StationTitle

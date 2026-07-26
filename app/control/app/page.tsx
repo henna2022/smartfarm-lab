@@ -15,7 +15,15 @@ import {
   Station,
   RoomState,
 } from "@/lib/sim";
-import { LabShell, RoomBadge, fmtTime, useRequireRoom } from "../shared";
+import {
+  LabShell,
+  RoomBadge,
+  ProgressBadge,
+  TeacherCheckButton,
+  fmtTime,
+  josa,
+  useRequireRoom,
+} from "../shared";
 import {
   eduConfigured,
   fetchRecentReadings,
@@ -76,14 +84,17 @@ const STEP_LINKS: { key: Station; href: string; label: string }[] = [
 
 // ━━━ 캡스톤: 자동화 규칙 빌더용 상수 ━━━
 // 각 조건은 어떤 데이터(source)에서 오는지 함께 저장한다 (데이터 조합 유도의 핵심).
+//   ▸ 온도 조건은 출처가 둘이라 이름으로 구분한다 — "바깥 기온"은 STEP 1 날씨,
+//     "센서 온도"는 STEP 3 내 보드. 예전에는 둘 다 센서 온도로 판정해 날씨 조건이
+//     날씨를 보지 않았다(구 라벨은 lib/sim 의 LEGACY_CONDITION_LABELS 가 치환한다).
 const CONDITIONS: { source: Station; label: string }[] = [
   { source: "weather", label: "비가 온다는 예보면" },
-  { source: "weather", label: "기온이 30°C를 넘으면" },
+  { source: "weather", label: "바깥 기온이 30°C를 넘으면" },
   { source: "yolo", label: "병해가 의심되면" },
   { source: "yolo", label: "해충 흔적이 보이면" },
   { source: "sensor", label: "습도가 40% 아래로 내려가면(건조)" },
   { source: "sensor", label: "습도가 80%를 넘으면(과습)" },
-  { source: "sensor", label: "온도가 30°C를 넘으면" },
+  { source: "sensor", label: "센서 온도가 30°C를 넘으면" },
   // 40%는 실제 스마트팜 서비스 결합 진단의 딸기 마름 경계(적정범위 하한)와 같은 값
   { source: "sensor", label: "토양수분이 40% 아래로 내려가면(마름)" },
   { source: "camera", label: "열매가 감지되면" },
@@ -119,9 +130,15 @@ function actuatorKind(action: string): ActuatorKind | null {
 
 // ━━━ 규칙 시뮬레이터: 시뮬레이션 상황(situation) 타입 ━━━
 //   학생이 만든 규칙이 "실제로 반응하는지" 확인하기 위한 가짜 현재 상태.
+// 기상청이 돌려주는 하늘 상태 4종 — 겨울에 "눈"이 오면 예전에는 맑음으로 떨어졌다
+const SKY_OPTIONS = ["맑음", "구름", "비", "눈"] as const;
+const isSkyOption = (v: string): v is (typeof SKY_OPTIONS)[number] =>
+  (SKY_OPTIONS as readonly string[]).includes(v);
+
 type Sit = {
-  sky: "맑음" | "구름" | "비";
-  temp: number;
+  sky: (typeof SKY_OPTIONS)[number];
+  airTemp: number; // 바깥 기온(°C) — STEP 1 공공데이터 날씨에서 온 값
+  temp: number; // 센서 온도(°C) — STEP 3 내 보드가 잰 값
   hum: number;
   soil: number; // 토양수분(%)
   aiLabel: "건강한 잎" | "병해 의심" | "해충 흔적";
@@ -132,12 +149,12 @@ type Sit = {
 // 조건 label → 불리언 판정 함수. 매핑에 없는 label은 조용히 false.
 const CONDITION_EVAL: Record<string, (s: Sit) => boolean> = {
   "비가 온다는 예보면": (s) => s.sky === "비",
-  "기온이 30°C를 넘으면": (s) => s.temp > 30,
+  "바깥 기온이 30°C를 넘으면": (s) => s.airTemp > 30, // 날씨(STEP 1)에서 온 기온
   "병해가 의심되면": (s) => s.aiLabel === "병해 의심",
   "해충 흔적이 보이면": (s) => s.aiLabel === "해충 흔적",
   "습도가 40% 아래로 내려가면(건조)": (s) => s.hum < 40,
   "습도가 80%를 넘으면(과습)": (s) => s.hum > 80,
-  "온도가 30°C를 넘으면": (s) => s.temp > 30,
+  "센서 온도가 30°C를 넘으면": (s) => s.temp > 30, // 내 보드(STEP 3)가 잰 온도
   "토양수분이 40% 아래로 내려가면(마름)": (s) => s.soil < 40, // 딸기 '마름' 경계 40%와 정합
   "열매가 감지되면": (s) => s.fruit === true,
   "잎이 시들어 보이면": (s) => s.wilt === true,
@@ -153,12 +170,12 @@ function initSit(state: RoomState): Sit {
   const w = state.weather_cache[state.weather_cache.length - 1];
   const sr = state.sensor_readings[state.sensor_readings.length - 1];
   const dg = state.diagnoses[state.diagnoses.length - 1];
-  const sky: Sit["sky"] =
-    w && (w.sky === "맑음" || w.sky === "구름" || w.sky === "비") ? w.sky : "맑음";
+  const sky: Sit["sky"] = w && isSkyOption(w.sky) ? w.sky : "맑음";
   const aiLabel: Sit["aiLabel"] =
     dg && (dg.label === "병해 의심" || dg.label === "해충 흔적") ? dg.label : "건강한 잎";
   return {
     sky,
+    airTemp: w ? w.temp : 24, // 아직 날씨를 안 받아왔으면 조건이 걸리지 않는 평범한 값
     temp: sr ? sr.temp : 24,
     hum: sr ? sr.hum : 60,
     soil: sr?.soil ?? 55,
@@ -198,8 +215,11 @@ function Locked({ step, href, label }: { step: string; href: string; label: stri
       className="flex items-center gap-2 bg-[#F4F4F1] border border-dashed border-brd rounded-2xl p-4 text-txt3"
     >
       <Lock className="w-5 h-5 shrink-0" />
+      {/* 조사는 앞말에 따라 달라진다 — "STEP 2를"/"STEP 3을", "날씨가"/"AI 진단이" */}
       <p className="text-[12px] leading-normal">
-        <b className="text-txt2">{step}</b>을 먼저 연결하면 {label}이 켜져요 ›
+        <b className="text-txt2">{step}</b>
+        {josa(step, "을/를")} 먼저 연결하면 {label}
+        {josa(label, "이/가")} 켜져요 ›
       </p>
     </Link>
   );
@@ -289,7 +309,9 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
           </button>
         </div>
         <p className="text-xs text-txt3 leading-relaxed mt-3">
-          물 주기는 공기 습도가 아니라 흙(토양수분)으로 판단해요.
+          물 주기는 공기 습도가 아니라 흙(토양수분)으로 판단해요. 온도 조건은 두
+          가지예요 — <b className="text-txt2">바깥 기온</b>은 STEP 1 날씨에서,{" "}
+          <b className="text-txt2">센서 온도</b>는 STEP 3 내 보드에서 와요.
         </p>
       </div>
 
@@ -386,6 +408,22 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   const [sit, setSit] = useState<Sit>(() => initSit(state));
   const set = <K extends keyof Sit>(k: K, v: Sit[K]) => setSit((s) => ({ ...s, [k]: v }));
 
+  // 하이드레이션 첫 렌더에서 useRoomState 는 서버 스냅샷(빈 상태)을 준다 → 위 초기값이
+  // 방 데이터가 아니라 기본값으로 잡힌다. 방 데이터가 실제로 도착하면 한 번만 다시 채운다.
+  // (한 번뿐이라 그 뒤 학생이 움직인 조절 막대를 덮어쓰지 않는다)
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current) return;
+    const hasRoomData =
+      state.weather_cache.length > 0 ||
+      state.sensor_readings.length > 0 ||
+      state.diagnoses.length > 0;
+    if (!hasRoomData) return; // 아직 아무 데이터도 없으면 기본값이 곧 정답이다
+    seeded.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 하이드레이션 이후에만 신뢰할 수 있는 방 데이터로 초기 상황을 1회 채우는 게 설계 의도
+    setSit(initSit(state));
+  }, [state]);
+
   const rules = state.automation_rules;
   const firedCount = rules.filter((r) => evalCondition(r.condition, sit)).length;
 
@@ -416,13 +454,17 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <span className="text-xs font-extrabold text-txt2">빠른 상황 프리셋</span>
           <button
-            onClick={() => setSit((s) => ({ ...s, sky: "맑음", temp: 28, hum: 30, soil: 22 }))}
+            onClick={() =>
+              setSit((s) => ({ ...s, sky: "맑음", airTemp: 33, temp: 28, hum: 30, soil: 22 }))
+            }
             className="inline-flex items-center gap-1 text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
           >
             <Sun className="w-3.5 h-3.5" /> 맑고 건조
           </button>
           <button
-            onClick={() => setSit((s) => ({ ...s, sky: "비", temp: 22, hum: 92, soil: 85 }))}
+            onClick={() =>
+              setSit((s) => ({ ...s, sky: "비", airTemp: 21, temp: 22, hum: 92, soil: 85 }))
+            }
             className="inline-flex items-center gap-1 text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
           >
             <CloudRain className="w-3.5 h-3.5" /> 폭우
@@ -445,10 +487,29 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
               onChange={(e) => set("sky", e.target.value as Sit["sky"])}
               className="w-full text-sm font-bold bg-bg-card border border-brd rounded-xl px-3 py-2.5 focus:border-g3 focus:outline-none"
             >
-              <option value="맑음">맑음</option>
-              <option value="구름">구름</option>
-              <option value="비">비</option>
+              {SKY_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
             </select>
+          </label>
+
+          {/* 바깥 기온 — 날씨에서 오는 값. 아래 센서 온도와 출처가 다르다 */}
+          <label className="block">
+            <span className="text-xs font-bold text-txt2 mb-1.5 flex items-center gap-1.5">
+              <SourceBadge source="weather" /> 바깥 기온{" "}
+              <b className="text-g1">{sit.airTemp}°C</b>
+            </span>
+            <input
+              type="range"
+              min={-10}
+              max={45}
+              value={sit.airTemp}
+              onChange={(e) => set("airTemp", Number(e.target.value))}
+              aria-label="바깥 기온"
+              className="w-full accent-g1"
+            />
           </label>
 
           <label className="block">
@@ -468,7 +529,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
 
           <label className="block">
             <span className="text-xs font-bold text-txt2 mb-1.5 flex items-center gap-1.5">
-              <SourceBadge source="sensor" /> 온도{" "}
+              <SourceBadge source="sensor" /> 센서 온도{" "}
               <b className="text-g1">{sit.temp}°C</b>
             </span>
             <input
@@ -477,7 +538,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
               max={45}
               value={sit.temp}
               onChange={(e) => set("temp", Number(e.target.value))}
-              aria-label="온도"
+              aria-label="센서 온도"
               className="w-full accent-g1"
             />
           </label>
@@ -758,7 +819,7 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
         규칙을 <b>내 보드의 실제 최신 센서값</b>으로 평가해서, 발동하면 내 자리 보드(
         <span className="font-mono text-xs">{deviceId}</span>)의{" "}
         <b>실물 LED·환기팬·워터펌프가 진짜로 움직여요</b>. 연동을 켜면 10초마다 자동으로
-        다시 평가해요.
+        다시 평가해요. (날씨 조건은 STEP 1에서 받아온 날씨로 평가해요)
       </p>
 
       {actRules.length === 0 ? (
@@ -880,7 +941,7 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
       <p className="text-xs text-txt3 leading-relaxed mt-4">
         연동 중에는 STEP 3 수동 스위치보다 <b>규칙이 우선</b>해요 — 규칙의 발동 상태가
         바뀌면 그 상태로 LED·팬을 맞춰요.{" "}
-        보드는 약 2초마다 값을 확인하니, 발동 후 잠깐 기다리면 실물이 반응해요. <b>물 주기</b>는
+        보드는 약 3초마다 값을 확인하니, 발동 후 잠깐 기다리면 실물이 반응해요. <b>물 주기</b>는
         물넘침 방지를 위해 <b>한 번에 4초씩, 최소 60초 간격</b>으로만 실물 급수를 해요.
         (&lsquo;물 주기를 줄인다&rsquo;는 급수를 줄이는 행동이라 실물 연동 대상이 아니에요.)
         알림·차광 커튼·기록 같은 나머지 행동은 화면 안에서만 움직여요.
@@ -943,7 +1004,16 @@ export default function AppPreviewPage() {
   }));
 
   return (
-    <LabShell backHref="/control" right={<RoomBadge room={room} />}>
+    <LabShell
+      backHref="/control"
+      right={
+        <>
+          <RoomBadge room={room} />
+          <TeacherCheckButton room={room} state={state} />
+        </>
+      }
+      progress={<ProgressBadge room={room} stations={state.stations} />}
+    >
       {/* 기본 1열은 minmax(0,1fr) — 자동 트랙이면 폰 목업(390px)이 트랙을 밀어 좁은
           화면에서 가로 스크롤이 생긴다 */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_minmax(0,420px)] gap-10 items-start">

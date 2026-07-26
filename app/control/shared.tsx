@@ -80,10 +80,15 @@ export function LabShell({
             />
           </div>
         </header>
+        {/* 이름 있는 section = 랜드마크 — 헤더와 main 사이의 이 줄이 어느 랜드마크에도
+            속하지 않으면 보조기술 사용자가 건너뛸 수 없다 (axe "region") */}
         {progress && (
-          <div className="border-b border-brd bg-g5/95 backdrop-blur-md">
+          <section
+            aria-label="실습 진행 상황"
+            className="border-b border-brd bg-g5/95 backdrop-blur-md"
+          >
             <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5">{progress}</div>
-          </div>
+          </section>
         )}
       </div>
       <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
@@ -531,17 +536,24 @@ export function StationTitle({
 export function ConceptCard({
   emoji,
   title,
+  headingLevel = 3,
   children,
 }: {
   emoji: React.ReactNode;
   title: string;
+  /**
+   * 기본 h3 — 위저드가 그리는 h2 아래에 놓이는 STEP 화면 기준.
+   * 위저드가 없어 h1 바로 다음에 오는 화면(퀴즈)은 2를 넘겨 제목 단계를 건너뛰지 않게 한다.
+   */
+  headingLevel?: 2 | 3;
   children: React.ReactNode;
 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <div className="bg-g5 rounded-2xl p-5">
       <div className="flex items-center gap-2 mb-1.5">
         <span className="text-lg">{emoji}</span>
-        <h3 className="text-sm font-extrabold text-g1">{title}</h3>
+        <Heading className="text-sm font-extrabold text-g1">{title}</Heading>
       </div>
       <p className="text-sm text-txt2 leading-relaxed">{children}</p>
     </div>
@@ -745,6 +757,43 @@ export function DoneBanner({
   );
 }
 
+// ━━━ 한국어 조사 자동 선택 ━━━
+//   앞말이 변수일 때("STEP 2"/"STEP 3", "날씨"/"AI 진단") 조사를 글자로 박아두면
+//   둘 중 하나는 반드시 틀린다. 앞말의 받침 유무를 보고 조사를 고른다.
+//   ▸ 한글은 유니코드 종성으로, 숫자는 한국어 읽기(1 일, 2 이 …)로 판정한다.
+//   ▸ 그 밖의 글자는 받침 없음으로 본다 — 이 앱이 넘기는 값은 위 두 가지뿐이다.
+const DIGIT_HAS_FINAL: Record<string, boolean> = {
+  "0": true, // 영
+  "1": true, // 일
+  "2": false, // 이
+  "3": true, // 삼
+  "4": false, // 사
+  "5": false, // 오
+  "6": true, // 육
+  "7": true, // 칠
+  "8": true, // 팔
+  "9": false, // 구
+};
+
+function hasFinalConsonant(word: string): boolean {
+  const last = word.trim().slice(-1);
+  if (!last) return false;
+  if (last in DIGIT_HAS_FINAL) return DIGIT_HAS_FINAL[last];
+  const code = last.charCodeAt(0);
+  // 한글 음절(가~힣): (코드 − 가) % 28 이 0이면 받침 없음
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0;
+  return false;
+}
+
+/**
+ * 앞말에 맞는 조사 하나를 고른다. 예: josa("STEP 2", "을/를") → "를"
+ * 짝은 "받침 있을 때/없을 때" 순서로만 받는다(와/과는 순서가 뒤집혀 있어 넣지 않는다).
+ */
+export function josa(word: string, pair: "을/를" | "이/가" | "은/는"): string {
+  const [withFinal, withoutFinal] = pair.split("/");
+  return hasFinalConsonant(word) ? withFinal : withoutFinal;
+}
+
 export function fmtTime(v: unknown): string {
   if (typeof v !== "string") return "—";
   const d = new Date(v);
@@ -756,6 +805,7 @@ export function fmtTime(v: unknown): string {
 export function Term({ word, desc }: { word: string; desc: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const tipId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -768,15 +818,20 @@ export function Term({ word, desc }: { word: string; desc: string }) {
 
   return (
     <span ref={ref} className="relative inline-block group">
+      {/* title 속성은 쓰지 않는다 — 아래 말풍선과 네이티브 툴팁이 겹쳐 뜨고,
+          보조기술에서 버튼 이름이 낱말 대신 설명문으로 읽힐 수 있다.
+          설명은 aria-describedby 로 말풍선에 연결한다. */}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        title={desc}
+        aria-expanded={open}
+        aria-describedby={tipId}
         className="underline decoration-dotted underline-offset-2 cursor-help font-bold text-g1"
       >
         {word}
       </button>
       <span
+        id={tipId}
         role="tooltip"
         className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 max-w-[calc(100vw-24px)] rounded-xl bg-g1 text-white text-xs leading-relaxed px-3 py-2.5 shadow-lg ${
           // 닫힘 상태는 display:none — opacity-0으로 남겨두면 화면 밖으로 뻗은

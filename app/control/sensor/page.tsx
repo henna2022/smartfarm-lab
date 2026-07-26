@@ -46,6 +46,7 @@ import {
   LabShell,
   RoomBadge,
   ProgressBadge,
+  TeacherCheckButton,
   StationTitle,
   ConceptCard,
   StepTitle,
@@ -695,7 +696,7 @@ function RealSensorLab({
         setDevice(updated);
         setLedMsg(
           want
-            ? "명령 전송 완료! 실제 보드의 LED가 켜집니다 (보드가 2초마다 확인해요)"
+            ? "명령 전송 완료! 실제 보드의 LED가 켜집니다 (보드가 약 3초마다 확인해요)"
             : "명령 전송 완료! 실제 보드의 LED가 꺼집니다"
         );
       } else {
@@ -720,7 +721,7 @@ function RealSensorLab({
         setDevice(updated);
         setFanMsg(
           want
-            ? "명령 전송 완료! 실제 보드의 환기팬이 돌아가요 (보드가 2초마다 확인해요)"
+            ? "명령 전송 완료! 실제 보드의 환기팬이 돌아가요 (보드가 약 3초마다 확인해요)"
             : "명령 전송 완료! 실제 보드의 환기팬이 멈춰요"
         );
       } else {
@@ -1101,7 +1102,7 @@ function RealSensorLab({
                 </span>
               </p>
               <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
-                보드는 약 2초마다 값을 확인해요 — 실행하고 잠깐 기다리면 내 보드의 LCD가
+                보드는 약 3초마다 값을 확인해요 — 실행하고 잠깐 기다리면 내 보드의 LCD가
                 바뀌어요. &lsquo;지우기&rsquo;는 값을 null로 되돌려 기본 화면으로 돌아가요.
               </p>
             </div>
@@ -1184,6 +1185,17 @@ function RealSensorLab({
                   처리하고 나면 <span className="font-mono">probe_pin</span> 값은 스스로
                   null로 돌아가요 — 그래서 같은 핀도 다시 시험할 수 있어요.
                 </p>
+
+                {/* 펌프 핀(23)은 보드측 급수 쿨다운(55초)을 공유한다 — 쿨다운 중에는
+                    펄스가 생략되어 "무반응"으로 보이므로, 오답 기록을 막는 안내. */}
+                <div className="mt-3 rounded-xl bg-[#FFF8E7] px-4 py-3 flex items-start gap-2.5">
+                  <Droplets className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
+                  <p className="text-[11px] text-txt2 leading-relaxed">
+                    물 펌프가 연결된 핀은 물넘침을 막으려고 한 번 돌고 나면 약 1분 쉬어요.
+                    방금 물을 줬거나 같은 핀을 막 시험했다면, 반응이 없어도 잠시 뒤 다시
+                    시험해 보세요.
+                  </p>
+                </div>
                 {probeMsg && (
                   <p
                     className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
@@ -1466,7 +1478,7 @@ function RealSensorLab({
               )}
 
               <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
-                보드는 약 2초마다 값을 확인해요 — 누르고 잠깐(2~3초) 기다리면 실물이 반응해요.
+                보드는 약 3초마다 값을 확인해요 — 누르고 잠깐(2~3초) 기다리면 실물이 반응해요.
                 펌프는 <b>한 번에 4초만</b> 물을 주고 스스로 멈추는 안전 방식이라, 급수 중에는
                 버튼이 잠겨요.
               </p>
@@ -1496,7 +1508,12 @@ function RealSensorLab({
   return (
     <LabShell
       backHref="/control"
-      right={<RoomBadge room={room} />}
+      right={
+        <>
+          <RoomBadge room={room} />
+          <TeacherCheckButton room={room} state={state} />
+        </>
+      }
       progress={<ProgressBadge room={room} stations={state.stations} />}
     >
       <StationTitle
@@ -1509,7 +1526,7 @@ function RealSensorLab({
 
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩 (위치는 방별 저장, 폴링은 계속 돈다) */}
       <div className="mt-5">
-        <StepWizard storageKey={wizardKey("sensor", room)} steps={steps} />
+        <StepWizard storageKey={wizardKey("sensor", room, "real")} steps={steps} />
       </div>
 
       {/* 안전망: 언제든 체험 모드로 (어느 세부 단계에서든 보이게 위저드 밖에 둔다) */}
@@ -1703,6 +1720,10 @@ function VirtualSensorLab({
   };
 
   const detBusy = detPhase === "running";
+  // 그래프에서 한 칸 차이는 눈으로 가려내기 어려워 맞은 것으로 쳐준다.
+  // 다만 "정답!"만 띄우면 학생이 자기가 고른 순번을 맞혔다고 잘못 기억하므로,
+  // 딱 맞힌 경우와 한 칸 빗나간 경우를 문구로 구분한다.
+  const detExact = guess !== null && guess === spikeSeq;
   const detCorrect =
     guess !== null && spikeSeq !== null && Math.abs(guess - spikeSeq) <= 1;
 
@@ -2078,10 +2099,15 @@ function VirtualSensorLab({
                     style={{ animation: "fadeIn 0.3s ease-out" }}
                   >
                     <p className="text-sm font-extrabold flex items-center gap-1.5">
-                      {detCorrect ? (
+                      {detExact ? (
                         <>
                           <PartyPopper className="w-4 h-4 shrink-0" />
                           {`정답! ${spikeSeq}번째에서 습도가 확 튀었어요`}
+                        </>
+                      ) : detCorrect ? (
+                        <>
+                          <PartyPopper className="w-4 h-4 shrink-0" />
+                          {`거의 정답! 실제로 튄 건 ${spikeSeq}번째예요 — 한 칸 차이는 맞은 것으로 봐요`}
                         </>
                       ) : (
                         `아쉬워요. 실제로는 ${spikeSeq}번째였어요`
@@ -2119,7 +2145,12 @@ function VirtualSensorLab({
   return (
     <LabShell
       backHref="/control"
-      right={<RoomBadge room={room} />}
+      right={
+        <>
+          <RoomBadge room={room} />
+          <TeacherCheckButton room={room} state={state} />
+        </>
+      }
       progress={<ProgressBadge room={room} stations={state.stations} />}
     >
       <StationTitle
@@ -2134,7 +2165,7 @@ function VirtualSensorLab({
 
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
       <div className="mt-5">
-        <StepWizard storageKey={wizardKey("sensor", room)} steps={steps} />
+        <StepWizard storageKey={wizardKey("sensor", room, "virtual")} steps={steps} />
       </div>
     </LabShell>
   );

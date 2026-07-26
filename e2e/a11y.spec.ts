@@ -86,23 +86,21 @@ test.describe("axe-core 접근성 감사", () => {
 
   test("허브 /control", async ({ page }) => {
     await lockRoom(page);
-    // 선생님용 리더보드 펼침 상태까지 스캔 — REST는 목으로 결정적 렌더
+    await page.goto("/control");
+    await expect(page.getByText("0 / 4")).toBeVisible();
+    await scan(page, "01-hub");
+  });
+
+  test("선생님 화면 /teacher — 리더보드 표", async ({ page }) => {
+    // REST는 목으로 결정적 렌더 (방 잠금 없이 열려야 하는 화면)
     await page.route("**/rest/v1/room_scores**", (route) =>
       route.fulfill({
         json: [{ room: 3, val_acc: 0.917, samples: 24, updated_at: new Date().toISOString() }],
       })
     );
-    await page.goto("/control");
-    await expect(page.getByText("0 / 4")).toBeVisible();
-    await scan(page, "01-hub");
-
-    // env 미설정 빌드에서는 리더보드가 없으므로 접힘 스캔까지만
-    const lbBtn = page.getByRole("button", { name: /방별 리더보드/ });
-    if (await lbBtn.isVisible()) {
-      await lbBtn.click();
-      await expect(page.getByText("91.7%")).toBeVisible();
-      await scan(page, "01b-hub-leaderboard");
-    }
+    await page.goto("/teacher");
+    await expect(page.getByRole("heading", { name: "방별 리더보드" })).toBeVisible();
+    await scan(page, "01b-teacher-leaderboard");
   });
 
   test("허브 — 선생님 확인 오버레이", async ({ page }) => {
@@ -328,7 +326,7 @@ test.describe("axe-core 접근성 감사", () => {
   test("퀴즈 /control/quiz", async ({ page }) => {
     await lockRoom(page);
     await page.goto("/control/quiz");
-    await expect(page.locator("fieldset")).toHaveCount(7);
+    await expect(page.locator("fieldset")).toHaveCount(9);
     await scan(page, "10-quiz");
   });
 });

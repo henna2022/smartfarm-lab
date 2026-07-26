@@ -1,7 +1,7 @@
 "use client";
 
 // ━━━ 마무리 골든벨 퀴즈 (PC 레이아웃, 로컬 채점) ━━━
-//   ▸ 4개 스테이션에서 배운 핵심 개념을 7문항으로 되짚어요.
+//   ▸ 4개 스테이션에서 배운 핵심 개념을 9문항으로 되짚어요.
 //   ▸ 답을 고르고 "채점하기"를 누르면 자동 채점 + 해설이 공개돼요.
 //   ▸ 점수는 방(room)별 실습 상태에 저장되어 교사확인 화면 배지에도 보여요.
 import { useState } from "react";
@@ -83,6 +83,22 @@ const QUIZZES: Quiz[] = [
     explain: "ESP32는 온습도 같은 센서 값을 인터넷으로 데이터베이스에 보내주는 작은 컴퓨터예요.",
   },
   {
+    type: "mc",
+    q: "데이터베이스에 이미 있는 줄의 값을 바꾸는 명령은?",
+    options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
+    answer: "UPDATE",
+    explain:
+      "STEP 3에서 LCD에 이름을 띄우고 GPIO 핀을 시험할 때 직접 타이핑한 문장이 update ... set ... where ... 예요. 새 줄을 추가하는 것은 INSERT예요.",
+  },
+  {
+    type: "ox",
+    q: "핀이 무슨 일을 하는지는 핀 번호가 정한다.",
+    options: OX,
+    answer: "X",
+    explain:
+      "18번이 LED, 19번이 팬, 23번이 펌프였던 것은 그렇게 배선했기 때문이에요. 26번과 27번처럼 아무것도 연결하지 않은 핀은 신호를 보내도 아무 일이 없어요. 배선도 없이 핀 번호만 보면 알 수 없으니까, 신호를 보내고 관찰하는 탐구를 한 거예요.",
+  },
+  {
     type: "ox",
     q: "AI 진단 신뢰도가 75% 미만이면, 앱은 함부로 단정하지 않고 판단을 보류하는 게 안전하다.",
     options: OX,
@@ -101,13 +117,13 @@ const QUIZZES: Quiz[] = [
 const TOTAL = QUIZZES.length;
 
 function comment(score: number): ReactNode {
-  if (score >= 6)
+  if (score >= 8)
     return (
       <span className="inline-flex items-center justify-center gap-1.5">
         <Trophy className="w-4 h-4 shrink-0" /> 훌륭해요! 핵심을 확실히 이해했어요.
       </span>
     );
-  if (score >= 4)
+  if (score >= 5)
     return (
       <span className="inline-flex items-center justify-center gap-1.5">
         <ThumbsUp className="w-4 h-4 shrink-0" /> 좋아요! 조금만 더 다지면 완벽해요.
@@ -185,8 +201,13 @@ export default function QuizPage() {
       <LabColumns
         left={
           <>
-            <ConceptCard emoji={<Target className="w-5 h-5 text-g1" />} title="골든벨, 이렇게 풀어요">
-              각 문제에서 답을 하나씩 골라요. 7문제를 모두 고른 뒤{" "}
+            {/* 이 화면은 위저드가 없어 h1 다음이 곧바로 이 카드다 — h2로 맞춰 제목 단계를 건너뛰지 않게 한다 */}
+            <ConceptCard
+              emoji={<Target className="w-5 h-5 text-g1" />}
+              title="골든벨, 이렇게 풀어요"
+              headingLevel={2}
+            >
+              각 문제에서 답을 하나씩 골라요. {TOTAL}문제를 모두 고른 뒤{" "}
               <b>채점하기</b>를 누르면 맞은 개수와 <b>해설</b>이 한꺼번에 공개돼요. 언제든
               다시 풀 수 있어요.
             </ConceptCard>
@@ -322,7 +343,7 @@ export default function QuizPage() {
                 <Flag className="w-12 h-12 text-g1 mx-auto mb-2" />
                 <p className="text-sm font-bold text-txt2 leading-relaxed">
                   {/* 두 줄 배치: 아랫줄이 윗줄보다 길게 끊는다 (한국어 조판 관례) */}
-                  7문제를 모두 풀고
+                  {TOTAL}문제를 모두 풀고
                   <br />
                   채점하면 여기에 점수가 나타나요!
                 </p>

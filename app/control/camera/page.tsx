@@ -18,11 +18,13 @@ import {
   activateStation,
   deactivateStation,
   wizardKey,
+  type CameraRow,
 } from "@/lib/sim";
 import {
   LabShell,
   RoomBadge,
   ProgressBadge,
+  TeacherCheckButton,
   StationTitle,
   ConceptCard,
   StepTitle,
@@ -63,6 +65,16 @@ const HOLD_LABEL = "판단보류";
 
 // 체험 모드 폴백에서 쓰는 장면 목록 (기존 시뮬레이션과 동일)
 const SCENES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
+
+// 다음 스냅샷 파일명 — 마지막 행의 번호에서 이어 붙인다.
+//   실습용 테이블은 최근 80행만 보관하므로, 배열 길이로 번호를 매기면 오래된 행이
+//   밀려난 뒤 같은 파일명이 다시 만들어진다.
+function nextFrameName(rows: readonly CameraRow[]): string {
+  const last = rows[rows.length - 1];
+  const prev = last ? Number(/frame_(\d+)/.exec(last.file)?.[1] ?? 0) : 0;
+  const n = (Number.isFinite(prev) ? prev : 0) + 1;
+  return `frame_${String(n).padStart(4, "0")}.jpg`;
+}
 
 // note 종류별 아이콘/색 — 타임라인 배지 구분용 (AI 판정 결과 + 체험 모드 장면 모두 지원)
 type NoteMeta = { Icon: LucideIcon; badge: string };
@@ -333,11 +345,7 @@ export default function CameraStationPage() {
           ? `${HOLD_LABEL} ${pred.confidence}%`
           : `${pred.className} ${pred.confidence}%`;
       }
-      const n = state.camera_frames.length + 1;
-      insertCameraFrame(room, {
-        file: `frame_${String(n).padStart(4, "0")}.jpg`,
-        note,
-      });
+      insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       setLastShot({ thumb, pred });
     } catch {
       setShotError("촬영·판정에 실패했어요 — 다시 눌러보세요.");
@@ -355,12 +363,8 @@ export default function CameraStationPage() {
   };
 
   const fbCapture = () => {
-    const n = state.camera_frames.length + 1;
     const scene = SCENES[Math.floor(Math.random() * SCENES.length)];
-    insertCameraFrame(room, {
-      file: `frame_${String(n).padStart(4, "0")}.jpg`,
-      note: scene,
-    });
+    insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note: scene });
   };
 
   const fbGoLive = () => {
@@ -900,7 +904,12 @@ export default function CameraStationPage() {
   return (
     <LabShell
       backHref="/control"
-      right={<RoomBadge room={room} />}
+      right={
+        <>
+          <RoomBadge room={room} />
+          <TeacherCheckButton room={room} state={state} />
+        </>
+      }
       progress={<ProgressBadge room={room} stations={state.stations} />}
     >
       <StationTitle

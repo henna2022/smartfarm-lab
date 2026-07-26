@@ -40,6 +40,7 @@ import {
   LabShell,
   RoomBadge,
   ProgressBadge,
+  TeacherCheckButton,
   StationTitle,
   ConceptCard,
   StepWizard,
@@ -82,7 +83,7 @@ const CLASS_DEFS = [
 ] as const;
 type ClassKey = (typeof CLASS_DEFS)[number]["key"];
 
-// 판단보류 기준 — lib/trainer.ts 의 HOLD_THRESHOLD 와 같은 값 (마무리 골든벨 6번 문항)
+// 판단보류 기준 — lib/trainer.ts 의 HOLD_THRESHOLD 와 같은 값 (마무리 골든벨 8번 문항)
 const HOLD_THRESHOLD = 75;
 const HOLD_LABEL = "판단보류";
 const MIN_PER_CLASS = 4; // 클래스당 최소 샘플 수 (이보다 적으면 학습 버튼 잠금)
@@ -1690,7 +1691,12 @@ export default function YoloStationPage() {
   return (
     <LabShell
       backHref="/control"
-      right={<RoomBadge room={room} />}
+      right={
+        <>
+          <RoomBadge room={room} />
+          <TeacherCheckButton room={room} state={state} />
+        </>
+      }
       progress={<ProgressBadge room={room} stations={state.stations} />}
     >
       <StationTitle

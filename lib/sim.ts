@@ -183,6 +183,10 @@ const EMPTY: RoomState = emptyState(); // 서버 스냅샷용 안정 참조
 //   라벨 문구가 바뀌면 여기에 한 줄만 추가하면 구 저장 규칙이 로드 시 자동 치환된다.
 const LEGACY_CONDITION_LABELS: Record<string, string> = {
   "토양수분이 30% 아래로 내려가면(마름)": "토양수분이 40% 아래로 내려가면(마름)",
+  // 2026-07-25 — 온도 조건 둘이 이름만 다르고 판정은 똑같이 센서 온도를 봤다.
+  // 날씨 조건이 날씨를 보도록 고치면서 출처가 드러나는 이름으로 나눴다.
+  "기온이 30°C를 넘으면": "바깥 기온이 30°C를 넘으면",
+  "온도가 30°C를 넘으면": "센서 온도가 30°C를 넘으면",
 };
 
 function migrateRules(rules: AutoRule[]): AutoRule[] {
@@ -387,16 +391,24 @@ export function setQuizResult(room: string, score: number, total: number) {
 }
 
 // ━━━ 세부 단계 위저드 위치 저장 키 (STEP 페이지의 StepWizard 가 사용) ━━━
-export const wizardKey = (station: Station, room: string) =>
-  `dg_wizard:${station}:${room}`;
+//   variant 는 같은 STEP 안에서 단계 구성이 다른 화면을 가를 때 쓴다.
+//   STEP 3 이 그렇다 — 실물 5단계(board·lcd·gpio·measure·control)와 체험 3단계
+//   (power·measure·detective)가 키를 공유하면, 실물 ⑤에서 체험으로 넘어갈 때
+//   위치가 마지막 단계로 잘려 전원도 안 켠 채 "이상치 탐정"에 떨어진다.
+export const WIZARD_VARIANTS = ["real", "virtual"] as const;
+export type WizardVariant = (typeof WIZARD_VARIANTS)[number];
+
+export const wizardKey = (station: Station, room: string, variant?: WizardVariant) =>
+  `dg_wizard:${station}:${room}` + (variant ? `:${variant}` : "");
 
 export function resetRoom(room: string) {
   // "처음부터 다시"이므로 STEP1 인증키(dg_kma_key)도 함께 지워 잠금 상태로 되돌린다
   safeRemove("dg_kma_key:" + room);
-  // 세부 단계 위저드 위치도 첫 단계로 되돌린다 (STEP별 저장분 삭제)
-  (Object.keys(emptyState().stations) as Station[]).forEach((st) =>
-    safeRemove(wizardKey(st, room))
-  );
+  // 세부 단계 위저드 위치도 첫 단계로 되돌린다 (STEP별 저장분 + variant 저장분 전부)
+  (Object.keys(emptyState().stations) as Station[]).forEach((st) => {
+    safeRemove(wizardKey(st, room));
+    WIZARD_VARIANTS.forEach((v) => safeRemove(wizardKey(st, room, v)));
+  });
   save(room, emptyState());
 }
 
