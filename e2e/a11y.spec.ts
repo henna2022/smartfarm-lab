@@ -185,8 +185,13 @@ test.describe("axe-core 접근성 감사", () => {
     // 5단계 — 데이터 품질 실험 (실험 A 결과·비교 숫자까지 렌더된 상태)
     await nextBtn.click();
     await page.getByRole("button", { name: /실험 A 시작/ }).click();
+    // 결론 문구는 결과에 따라 갈린다 — 정확도가 떨어졌으면 "배울 재료가 부족해요",
+    // 오르거나 같으면 "이번 판은 적은 데이터가 더 나았네요…". 홀드아웃이 8장뿐이라
+    // 절반 가까이 후자가 나오므로 둘 중 하나가 뜨는 것으로 검증한다.
     await expect(
-      page.getByText("데이터가 적으면 모델이 배울 재료가 부족해요")
+      page
+        .getByText(/데이터가 적으면 모델이 배울 재료가 부족해요|이번 판은 적은 데이터가 더 나았네요/)
+        .first()
     ).toBeVisible({ timeout: 120_000 });
     await scan(page, "06d-yolo-quality");
 

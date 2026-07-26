@@ -300,8 +300,13 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 실험 A — 클래스당 4장으로 다시 학습(임시 헤드), 실측 비교 숫자가 나란히 뜬다
     await page.getByRole("button", { name: /실험 A 시작/ }).click();
+    // 결론 문구는 결과에 따라 갈린다 — 정확도가 떨어졌으면 "배울 재료가 부족해요",
+    // 오르거나 같으면 "이번 판은 적은 데이터가 더 나았네요…". 홀드아웃이 8장뿐이라
+    // 절반 가까이 후자가 나오므로 둘 중 하나가 뜨는 것으로 검증한다.
     await expect(
-      page.getByText("데이터가 적으면 모델이 배울 재료가 부족해요")
+      page
+        .getByText(/데이터가 적으면 모델이 배울 재료가 부족해요|이번 판은 적은 데이터가 더 나았네요/)
+        .first()
     ).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText("전체 데이터 24장")).toBeVisible();
     // 나란히 비교 라벨 — 실험 기록 표에도 같은 문구가 있어 first()로 짚는다
