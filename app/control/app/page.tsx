@@ -234,12 +234,18 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
 
   const rules = state.automation_rules;
   const sources = automationSourcesUsed(state);
-  const canAdd = condIdx !== "" && action !== "";
+  // 같은 조건·행동 조합은 한 번만 — 목록이 같은 줄로 뒤덮이면 무엇을 만들었는지
+  // 알아보기 어렵고, 실물 연동에서도 같은 명령을 두 번 보내는 셈이 된다.
+  const duplicate =
+    condIdx !== "" &&
+    action !== "" &&
+    rules.some((r) => r.condition === CONDITIONS[condIdx].label && r.action === action);
+  const canAdd = condIdx !== "" && action !== "" && !duplicate;
   // 목표: 규칙 3개 이상 AND 서로 다른 데이터 3종 이상
   const goalMet = rules.length >= 3 && sources.length >= 3;
 
   const add = () => {
-    if (condIdx === "" || action === "") return;
+    if (!canAdd) return;
     const c = CONDITIONS[condIdx];
     addRule(room, { source: c.source, condition: c.label, action });
     setCondIdx("");
@@ -308,6 +314,11 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
             ＋ 규칙 추가
           </button>
         </div>
+        {duplicate && (
+          <p className="text-xs font-bold text-[#B45309] mt-3">
+            이미 같은 규칙을 만들었어요 — 조건이나 행동을 바꿔 보세요.
+          </p>
+        )}
         <p className="text-xs text-txt3 leading-relaxed mt-3">
           물 주기는 공기 습도가 아니라 흙(토양수분)으로 판단해요. 온도 조건은 두
           가지예요 — <b className="text-txt2">바깥 기온</b>은 STEP 1 날씨에서,{" "}
