@@ -68,6 +68,59 @@ function getFcstBase() {
   return { base_date: fmtDate(d), base_time: `${pad2(d.getUTCHours())}30` };
 }
 
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 상류 호출 절약 + 남용 방지
+//   ▸ 배포 URL이 공개라 외부에서 이 라우트를 반복 호출하면 운영자 계정의 일일
+//     트래픽이 소진되고, 그 순간 수업 전원이 체험 모드로 떨어진다.
+//   ▸ 초단기실황은 매시 정각 관측이라 60초 캐시로도 "지금 날씨"가 흐려지지 않는다.
+//     한 교실 15명이 같은 지역 버튼을 누르면 상류 호출은 1회로 접힌다.
+//   ▸ 서버리스라 인스턴스가 여러 개일 수 있어 둘 다 최선 노력 방어다. 그래도
+//     한 인스턴스에 몰리는 실제 수업 패턴(같은 공인 IP·같은 격자)은 대부분 흡수한다.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const CACHE_TTL_MS = 60_000;
+const CACHE_MAX = 200;
+const RATE_WINDOW_MS = 60_000;
+// 분당 IP별 요청 수. 교실 15명이 하나의 공인 IP(NAT)로 나가므로 넉넉해야 한다 —
+// 전원이 동시에 눌러 재시도까지 해도 분당 40~50이고, 이 값에 걸리면 막으려던 것
+// (수업이 멈추는 상황)을 스스로 만들게 된다. 상류 호출을 실제로 줄이는 건 위 캐시이고,
+// 이 제한은 스크립트로 긁는 외부 남용만 끊는 상한이다.
+const RATE_MAX = 120;
+
+const gridCache = new Map<string, { at: number; body: unknown }>();
+const rateHits = new Map<string, number[]>();
+
+function overRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const recent = (rateHits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+  recent.push(now);
+  rateHits.set(ip, recent);
+  if (rateHits.size > 1000) {
+    // 창을 벗어난 IP 정리 — 오래 살아 있는 인스턴스에서 맵이 무한히 자라지 않게
+    for (const [k, v] of rateHits) {
+      if (v.every((t) => now - t >= RATE_WINDOW_MS)) rateHits.delete(k);
+    }
+  }
+  return recent.length > RATE_MAX;
+}
+
+function cacheGet(key: string): unknown | null {
+  const hit = gridCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at >= CACHE_TTL_MS) {
+    gridCache.delete(key);
+    return null;
+  }
+  return hit.body;
+}
+
+function cacheSet(key: string, body: unknown) {
+  if (gridCache.size >= CACHE_MAX) {
+    const oldest = gridCache.keys().next().value;
+    if (oldest !== undefined) gridCache.delete(oldest);
+  }
+  gridCache.set(key, { at: Date.now(), body });
+}
+
 const PTY_TEXT: Record<string, string> = {
   "0": "없음", "1": "비", "2": "비/눈", "3": "눈",
   "5": "빗방울", "6": "빗방울눈날림", "7": "눈날림",
@@ -126,6 +179,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (overRateLimit(ip)) {
+    return NextResponse.json(
+      {
+        error: "RATE_LIMITED",
+        friendly: "요청이 너무 잦아요. 잠시 후 다시 눌러 주세요.",
+      },
+      { status: 429 }
+    );
+  }
+
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -150,6 +214,11 @@ export async function POST(req: NextRequest) {
 
   const encodedKey = encodeURIComponent(KMA_SERVICE_KEY);
   const t = getNcstBase();
+
+  // 같은 격자·같은 발표시각이면 60초 동안 상류를 다시 부르지 않는다
+  const cacheKey = `${nx}:${ny}:${t.base_date}${t.base_time}`;
+  const cached = cacheGet(cacheKey);
+  if (cached) return NextResponse.json(cached);
 
   try {
     const url =
@@ -218,7 +287,7 @@ export async function POST(req: NextRequest) {
     else if ([3, 7].includes(pty)) sky = "눈";
     else sky = (await fetchSky(encodedKey, nx, ny)) ?? "맑음";
 
-    return NextResponse.json({
+    const payload = {
       source: "KMA",
       nx,
       ny,
@@ -231,7 +300,9 @@ export async function POST(req: NextRequest) {
       pty,
       ptyText: PTY_TEXT[String(pty)] ?? "없음",
       sky,
-    });
+    };
+    cacheSet(cacheKey, payload); // 성공 응답만 캐시 — 오류는 다음 시도에서 다시 부른다
+    return NextResponse.json(payload);
   } catch (e) {
     // 주의: 서버 키가 들어간 URL·응답은 절대 로깅하지 않는다
     const status = e instanceof UpstreamError ? e.status : 502;

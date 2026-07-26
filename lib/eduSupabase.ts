@@ -185,21 +185,35 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
   return normalizeDevice(rows[0]);
 }
 
-// 액추에이터·탐구 공통 PATCH — 갱신된 행을 반환 (없으면 device_id가 시드에 없는 것).
-// ESP32가 폴링(약 2초)으로 devices 행을 읽어 실물에 반영한다.
+// 액추에이터·탐구 공통 쓰기 — 갱신된 행을 반환 (없으면 device_id가 시드에 없는 것).
+// ESP32가 폴링(약 3초 — CONTROL_POLL_MS)으로 devices 행을 읽어 실물에 반영한다.
+//
+// 읽기(폴링)와 달리 쓰기는 Supabase 로 직접 보내지 않고 우리 서버(/api/device)를
+// 거친다 — anon 키가 브라우저 번들에 그대로 들어 있어, 직접 PATCH 구조에서는
+// 개발자도구로 아무 방 보드나 조작할 수 있기 때문이다. 서버가 값·핀 번호를 검증하고
+// 요청 수를 제한하며, 서비스 키를 넣으면 DB 쪽 anon 쓰기까지 잠글 수 있다
+// (supabase/migration-005-lockdown.sql).
 async function patchDevice(
   deviceId: string,
   body: Partial<Pick<EduDevice, "led_on" | "fan_on" | "pump_on" | "lcd_name" | "probe_pin">>
 ): Promise<EduDevice | null> {
-  const rows = await rest<RawDevice[]>(
-    `devices?id=eq.${encodeURIComponent(deviceId)}`,
-    {
-      method: "PATCH",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify(body),
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch("/api/device", {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deviceId, patch: body }),
+    });
+    if (!res.ok) {
+      throw new Error(`보드 제어 응답 오류: HTTP ${res.status}`);
     }
-  );
-  return normalizeDevice(rows[0]);
+    const rows = (await res.json()) as RawDevice[];
+    return normalizeDevice(Array.isArray(rows) ? rows[0] : undefined);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** 실물 LED 켜기/끄기 — devices.led_on PATCH */
@@ -224,7 +238,7 @@ export function startDevicePump(deviceId: string): Promise<EduDevice | null> {
 
 /**
  * LCD 1행 텍스트 설정 — devices.lcd_name PATCH.
- * 보드가 폴링(약 2초)으로 읽어 1602 LCD에 표시한다 (ASCII·16자 제한은 보드가 정제).
+ * 보드가 폴링(약 3초)으로 읽어 1602 LCD에 표시한다 (ASCII·16자 제한은 보드가 정제).
  * null을 넣으면 기본 타이틀로 되돌아간다.
  * migration-003 미적용 DB에서는 400으로 실패한다 (호출 전 exploreColumnsAvailable() 확인 권장).
  */
@@ -307,7 +321,7 @@ export async function upsertRoomScoreIfBetter(
     );
     const prev = rows[0]?.val_acc;
     if (prev != null && prev >= valAcc) return false; // 기존 최고 기록 유지
-    await rest<RoomScoreRow[]>("room_scores", {
+    const saved = await rest<RoomScoreRow[]>("room_scores", {
       method: "POST",
       // 같은 방 행이 이미 있으면 병합(upsert). return=representation — rest()는 JSON 본문을 기대한다
       headers: { Prefer: "resolution=merge-duplicates,return=representation" },
@@ -315,7 +329,12 @@ export async function upsertRoomScoreIfBetter(
         { room, val_acc: valAcc, samples, updated_at: new Date().toISOString() },
       ]),
     });
-    return true;
+    // 위에서 읽고 여기서 쓰는 사이에 다른 탭이 더 좋은 기록을 올렸을 수 있다.
+    // migration-004 의 room_scores_keep_best 트리거가 그런 경우 기존 값을 지키므로,
+    // 돌아온 행이 우리가 보낸 값인지 확인해야 "새 기록" 안내가 사실이 된다.
+    // (val_acc 는 real 이라 왕복에 미세한 오차가 생긴다 → 허용 오차로 비교)
+    const stored = saved[0]?.val_acc;
+    return stored != null && Math.abs(stored - valAcc) < 1e-4;
   } catch (err) {
     markRoomScoresMissing(err);
     return false;

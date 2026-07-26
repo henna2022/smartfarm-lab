@@ -1,6 +1,6 @@
-# 닥터 그린 · 가상 실습실 (doctor-green-edu)
+# 스마트팜 실습실 (doctor-green-edu)
 
-서울로봇인공지능과학관 고등학생 120분 수업용 **스마트팜 가상 실습실**.
+서울로봇인공지능과학관 고등학생 120분 수업용 **스마트팜 실습실**.
 학생이 날씨·AI 비전·IoT 센서·카메라를 한 단계씩 "연결"해 나만의 스마트팜 앱을 완성하는 체험형 웹앱입니다.
 
 - 배포: https://doctor-green-edu.vercel.app (루트 접속 시 `/control`로 리다이렉트)
@@ -12,7 +12,7 @@
 
 | 단계 | 내용 | 동작 방식 |
 |---|---|---|
-| STEP 1 | 공공데이터 날씨 연결 | **실제 기상청 초단기실황 API** 호출 — 서버 보관 키(`KMA_SERVICE_KEY`) 사용, 키/네트워크 문제 시 🧪 체험 모드(가상 날씨)로 폴백 |
+| STEP 1 | 공공데이터 날씨 연결 | **실제 기상청 초단기실황 API** 호출 — 서버 보관 키(`KMA_SERVICE_KEY`) 사용, 키/네트워크 문제 시 🧪 체험 모드(시뮬레이션 날씨)로 폴백 |
 | STEP 2 | AI 비전(YOLO) 학습 | 클라이언트 시뮬레이션 |
 | STEP 3 | IoT 센서 연결 | 클라이언트 시뮬레이션 |
 | STEP 4 | 카메라(영상) 연결 | 클라이언트 시뮬레이션 |
@@ -20,7 +20,15 @@
 | 마무리 퀴즈 | 골든벨 퀴즈 | 클라이언트 |
 | 선생님 확인 | 방 번호·스테이션 진행 코드(예: `R07-…`)를 전체화면으로 표시 — 교사가 순회 없이 일괄 확인 | 로컬 (무서버) |
 
-보조 API 라우트: `app/api/kma`(기상청 프록시), `app/api/geocode`(OSM 역지오코딩, 키 불필요).
+보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요), `app/api/device`(보드 제어 쓰기 프록시).
+
+### 보드 제어 쓰기가 서버를 거치는 이유
+
+교육용 Supabase의 anon 키는 `NEXT_PUBLIC_`이라 브라우저 번들에 그대로 들어갑니다. 브라우저가 Supabase로 직접 PATCH 하는 구조에서는 개발자도구에서 같은 키로 **아무 방 보드나** 조작할 수 있습니다. 그래서 읽기(2초 폴링)는 Supabase로 직접 가지만, **쓰기는 전부 `/api/device`를 거칩니다** — 서버가 보드 이름·컬럼·GPIO 핀·LCD 규격을 검증하고 요청 수를 제한합니다.
+
+`EDU_SUPABASE_SERVICE_KEY`(서버 전용)를 넣고 [`supabase/migration-005-lockdown.sql`](supabase/migration-005-lockdown.sql)을 적용하면 DB 단에서도 anon 쓰기가 잠깁니다(보드의 자가 리셋만 허용). 키를 비워 두면 서버가 기존처럼 anon 키로 쓰므로 동작은 그대로입니다.
+
+인증이 없는 수업용 구조라 **"요청한 브라우저가 정말 그 방인지"는 서버도 알 수 없습니다.** 위 조치가 없애는 것은 임의 값·임의 핀·무제한 반복이지 방 사칭이 아닙니다.
 
 ## 개발·배포
 
@@ -35,7 +43,7 @@ vercel --prod     # 배포
 
 - **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인** — 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다.
 
-- **환경변수(production 필수)**: `KMA_SERVICE_KEY` — 기상청 공공데이터 인증키. 미설정 시 전 학생이 체험 모드(가상 날씨)로만 진행됩니다. `vercel env add KMA_SERVICE_KEY` 후 재배포.
+- **환경변수(production 필수)**: `KMA_SERVICE_KEY` — 기상청 공공데이터 인증키. 미설정 시 전 학생이 체험 모드(시뮬레이션 날씨)로만 진행됩니다. `vercel env add KMA_SERVICE_KEY` 후 재배포.
 - 스택: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Recharts · lucide-react · Paperlogy 로컬 폰트
 
 ## 펌웨어 (firmware/)
