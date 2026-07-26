@@ -398,6 +398,8 @@ export default function YoloStationPage() {
   // ── ⑦ 진단 체험 ──
   const [judging, setJudging] = useState(false);
   const [lastDiagThumb, setLastDiagThumb] = useState<string | null>(null);
+  // 이 PC 에 저장된 모델 정보 (새로 고침 뒤 화면 상태와 실제를 구분하기 위해)
+  const [savedMeta, setSavedMeta] = useState<{ accuracy: number } | null>(null);
 
   const ensureTrainer = useCallback(async (): Promise<Trainer> => {
     if (!trainerRef.current) {
@@ -413,6 +415,8 @@ export default function YoloStationPage() {
     (async () => {
       try {
         const t = await ensureTrainer();
+        // 이전에 학습해 저장해 둔 모델이 있는지 먼저 확인한다 (새로 고침 복귀용)
+        if (alive) setSavedMeta(t.getMeta(room));
         await t.loadExtractor();
         if (alive) setAiStatus("ready");
       } catch {
@@ -426,7 +430,7 @@ export default function YoloStationPage() {
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
     };
-  }, [ensureTrainer]);
+  }, [ensureTrainer, room]);
 
   // 웹캠 켜짐 → <video> 에 스트림 연결
   // (위저드에서 웹캠 단계를 떠났다 돌아오면 <video> 가 새로 마운트되므로,
@@ -1251,10 +1255,27 @@ export default function YoloStationPage() {
                       </span>
                     )}
                   </div>
+                  {/* 해설은 이번 성적표에서 실제로 많이 난 실수를 짚는다 — 오탐이 0인데
+                      오탐 이야기만 하면 학생이 자기 표와 글을 연결하지 못한다. */}
                   <p className="text-xs text-txt3 mt-2.5 leading-relaxed">
-                    <b>오탐(건강한 잎을 병이라고 오해)</b>이 많으면 농부가 멀쩡한 작물에
-                    약을 치게 돼요. 그래서 신뢰도 <b>{HOLD_THRESHOLD}% 미만</b>이면{" "}
-                    {HOLD_LABEL} — 좋은 AI는 모를 때 &lsquo;모른다&rsquo;고 말해요.
+                    {FN > FP ? (
+                      <>
+                        <b>놓침(병든 잎을 건강하다고 지나침)</b>이 많으면 병이 번진 뒤에야
+                        발견하게 돼요.
+                      </>
+                    ) : FP > FN ? (
+                      <>
+                        <b>오탐(건강한 잎을 병이라고 오해)</b>이 많으면 농부가 멀쩡한 작물에
+                        약을 치게 돼요.
+                      </>
+                    ) : (
+                      <>
+                        <b>오탐</b>은 멀쩡한 작물에 약을 치게 하고, <b>놓침</b>은 병을 늦게
+                        발견하게 해요. 같은 정확도라도 어느 쪽 실수인지가 중요해요.
+                      </>
+                    )}{" "}
+                    그래서 신뢰도 <b>{HOLD_THRESHOLD}% 미만</b>이면 {HOLD_LABEL} — 좋은 AI는
+                    모를 때 &lsquo;모른다&rsquo;고 말해요.
                   </p>
                 </>
               )}
@@ -1660,11 +1681,27 @@ export default function YoloStationPage() {
                   </div>
                 )}
               </div>
+            ) : savedMeta ? (
+              // 새로 고침 뒤 — 화면의 학습 상태(견본·모델)는 메모리라 사라졌지만
+              // 저장된 모델은 남아 있다. 같은 화면에 "아직 못 해요"와 "다 됐어요"가
+              // 같이 뜨던 모순을 없애고, 지금 실제로 할 수 있는 일을 말한다.
+              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+                <p className="text-sm sm:text-base text-txt2 leading-relaxed">
+                  새로 고쳐서 이 화면의 견본과 학습 상태는 사라졌어요. 하지만{" "}
+                  <b>학습해 둔 모델은 이 PC에 저장돼 있어요</b> (홀드아웃 정확도{" "}
+                  {savedMeta.accuracy}%) — <b>STEP 4</b>에서 웹캠으로 찍은
+                  잎을 판정하는 데 그대로 쓸 수 있어요.
+                </p>
+                <p className="text-sm text-txt3 leading-relaxed mt-2.5">
+                  여기서 다시 진단해 보려면 위의 <b>① 견본 데이터</b> 단계로 돌아가 견본을
+                  다시 불러오고 학습·평가를 한 번 더 하면 돼요.
+                </p>
+              </div>
             ) : (
               <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                 <p className="text-sm sm:text-base text-txt3">
-                  학습과 홀드아웃 평가를 마치면 내 모델로 진단할 수 있어요. (새로 고침을
-                  했다면 학습 단계부터 다시 진행해요)
+                  학습과 홀드아웃 평가를 마치면 내 모델로 진단할 수 있어요. 새로 고쳤다면
+                  위의 <b>① 견본 데이터</b> 단계부터 다시 진행해요.
                 </p>
               </div>
             )}
