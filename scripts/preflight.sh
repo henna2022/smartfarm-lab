@@ -24,7 +24,7 @@ else
 fi
 
 step "4/5 프로덕션 회귀 스모크 (전 STEP)"
-npm run test:e2e:prod --silent && ok "프로덕션 8종 통과" || bad "프로덕션 회귀 실패"
+npm run test:e2e:prod --silent && ok "프로덕션 회귀 통과 (smoke 19종)" || bad "프로덕션 회귀 실패"
 
 step "5/5 접근성 (critical/serious 0 기준)"
 npm run test:a11y --silent >/dev/null 2>&1 && ok "접근성 통과" || bad "접근성 위반 발생 — npm run test:a11y로 상세 확인"

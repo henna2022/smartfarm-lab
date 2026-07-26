@@ -20,7 +20,9 @@
 | 마무리 퀴즈 | 골든벨 퀴즈 | 클라이언트 |
 | 선생님 확인 | 방 번호·스테이션 진행 코드(예: `R07-…`)를 전체화면으로 표시 — 교사가 순회 없이 일괄 확인 | 로컬 (무서버) |
 
-보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요), `app/api/device`(보드 제어 쓰기 프록시).
+선생님 전용 화면 `/teacher` — 방별 리더보드(10초 갱신)와 실습 데이터 초기화 패널. 방 배정 없이 열립니다.
+
+보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요), `app/api/device`(보드 제어 쓰기 프록시), `app/api/reset`(실습 데이터 초기화 · PIN 서버 검사 · 분당 8회), `app/api/test-mode`(단계 잠금 해제 비밀번호 검사).
 
 ### 보드 제어 쓰기가 서버를 거치는 이유
 
@@ -41,9 +43,18 @@ npm run preflight      # 수업 전 원커맨드 점검 (lint·build·서버 키
 vercel --prod     # 배포
 ```
 
-- **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인** — 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다.
+- **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인** — 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다. 총 42종(smoke 19 · a11y 11 · mobile 12).
 
-- **환경변수(production 필수)**: `KMA_SERVICE_KEY` — 기상청 공공데이터 인증키. 미설정 시 전 학생이 체험 모드(시뮬레이션 날씨)로만 진행됩니다. `vercel env add KMA_SERVICE_KEY` 후 재배포.
+- **환경변수** (모두 `vercel env add` 후 **재배포**해야 반영됩니다)
+
+  | 변수 | 필수 | 용도 |
+  |---|---|---|
+  | `KMA_SERVICE_KEY` | 필수 | 기상청 인증키. 없으면 전 학생이 체험 모드 날씨 |
+  | `NEXT_PUBLIC_EDU_SUPABASE_URL` | 실물 모드 | 교육용 Supabase — 없으면 STEP 3·캡스톤이 체험 모드 |
+  | `NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY` | 실물 모드 | 위와 한 쌍 (브라우저 번들에 인라인됨) |
+  | `EDU_SUPABASE_SERVICE_KEY` | 권장 | 서버 경유 쓰기·초기화 삭제 권한·migration-005 전제 |
+  | `EDU_RESET_PIN` | 권장 | `/teacher` 초기화 PIN (미설정 시 코드 기본값 `4300`) |
+  | `EDU_TEST_PIN` | 선택 | 단계 잠금 해제용 테스트 모드 비밀번호 (미설정 시 `0526`) |
 - 스택: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Recharts · lucide-react · Paperlogy 로컬 폰트
 
 ## 펌웨어 (firmware/)

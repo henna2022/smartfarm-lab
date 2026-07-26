@@ -33,7 +33,7 @@
 - [x] 커밋·푸시 완료(2026-07-26, `real-lab`) — 보안(서버 경유 쓰기·migration 004·005), `/teacher` 분리, 캡스톤 온도 조건 분리, QA 반영 수정 2건
 - [x] **프로덕션 배포 완료**(2026-07-26) — 배포본 상대 회귀 42종 통과, `/teacher`·`/api/device`·`/api/reset`·`/api/test-mode` 정상 응답 확인
 - [x] 검증 통과 — tsc·lint·build, 로컬·프로덕션 회귀 각 42종(smoke 19·a11y 11·mobile 12), 접근성 위반 0건
-- [ ] 배포 후 `npm run test:e2e:prod` 재실행 (e2e 총 41종)
+- [x] 배포 후 `npm run test:e2e:prod` 재실행 — 42종(smoke 19·a11y 11·mobile 12) 전부 통과
 - [ ] 배포본에서 신규 화면 육안 확인: `/teacher` 접속, 리더보드 표시, 초기화 패널 PIN 입력
 
 ---
@@ -48,7 +48,8 @@
 | `NEXT_PUBLIC_EDU_SUPABASE_URL` | 실물 모드 스위치 | 등록됨 |
 | `NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY` | 실물 모드 스위치 | 등록됨 |
 | `EDU_SUPABASE_SERVICE_KEY` | 서버 경유 쓰기·초기화 API·migration-005 전제 | 등록됨(2026-07-26) — 반영은 재배포 후 |
-| `EDU_RESET_PIN` | `/teacher` 초기화 PIN | 등록됨(2026-07-26) — 미등록이면 코드 기본값 `4300`이 쓰이므로 반드시 별도 값 |
+| `EDU_RESET_PIN` | `/teacher` 초기화 PIN | 등록됨(2026-07-26) — 미등록이면 코드 기본값 `4300`. 틀린 입력 분당 8회 제한 |
+| `EDU_TEST_PIN` | 테스트 모드(단계 잠금 해제) 비밀번호 | 미등록 — 코드 기본값 `0526` 사용 중. 바꾸려면 등록 후 재배포 |
 
 - [ ] `NEXT_PUBLIC_*`은 **빌드 타임에 번들로 인라인**됩니다. 값을 바꿨으면 재배포해야 반영됩니다
 - [ ] 서비스 키 없이 배포하면 `/api/reset`의 측정값·리더보드 삭제가 실패합니다 (실패를 그대로 알려주도록 돼 있음)
@@ -56,8 +57,8 @@
 ### 교육용 Supabase
 
 - [ ] **프로젝트 일시정지 여부 확인** — 무료 플랜은 1주 미사용 시 자동 정지. 베타테스트 며칠 전과 전날 각각 대시보드에서 확인
-- [ ] migration-002 (액추에이터) — 적용 완료
-- [ ] migration-003 (LCD 이름·GPIO 탐구·리더보드) — 적용 완료
+- [x] migration-002 (액추에이터) — 적용 완료
+- [x] migration-003 (LCD 이름·GPIO 탐구·리더보드) — 적용 완료
 - [x] **migration-004 실행** — 적용 완료(라이브 DB에서 제약 위반 400 응답으로 확인). 값 화이트리스트·LCD 규격·측정값 범위·리더보드 최고 기록 트리거
 - [ ] **migration-005 실행** — **미적용**(2026-07-26 롤백함). 지금은 anon 키로 남의 방 보드를 직접 PATCH 할 수 있는 상태가 그대로다(QA 실측 확인). ① 서비스 키 Vercel 등록(완료) → ② **재배포** → ③ SQL 실행 순서를 지킬 것. 적용 후 LED 켜기·물 주기 자가 리셋 확인, 이상하면 파일 맨 아래 롤백 한 줄
 - [ ] 베타테스트 직전 초기화: `truncate sensor_readings;` / `truncate room_scores;` / `update public.devices set led_on=false, fan_on=false, pump_on=false, lcd_name=null, probe_pin=null;`
@@ -171,7 +172,7 @@
 | 웹캠 인식 실패 | 사전 포트 테스트 | STEP 4 체험 모드 |
 | PC 저장 제한 | 사전 IndexedDB 점검 | 경고 배너 확인 후 새로고침 자제 |
 | migration-005 순서 실수 | 서비스 키 → 재배포 → SQL 순서 준수 | 파일 맨 아래 롤백 한 줄 |
-| GPIO 23번 무반응 오답 | 쿨다운은 급수 시작 시각부터 55초 — 실측 70초 넘음 | **약 2분 뒤** 재시험 안내 |
+| GPIO 23번 무반응 오답 | 앱이 쿨다운 중 전송을 막고 남은 초를 표시(가드 95초) | 화면이 알려주는 초만큼 기다렸다 재시험 |
 
 ---
 
