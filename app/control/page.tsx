@@ -8,16 +8,11 @@ import {
   Station,
   useRoom,
   useRoomState,
-  resetRoom,
   clearRoom,
   completedCount,
   isStorageLimited,
 } from "@/lib/sim";
-import {
-  eduConfigured,
-  fetchRoomScores,
-  type RoomScoreRow,
-} from "@/lib/eduSupabase";
+import { resetRoomFully, resetAllRoomsFully } from "@/lib/resetLocal";
 import {
   LabShell,
   SupabasePanel,
@@ -35,7 +30,6 @@ import {
   Database,
   Flag,
   Sprout,
-  Trophy,
   type LucideIcon,
 } from "lucide-react";
 
@@ -115,105 +109,6 @@ function RoomEntryScreen({ onSelect }: { onSelect: (room: string) => void }) {
         </p>
       </div>
     </main>
-  );
-}
-
-// ━━━ 방별 리더보드 (선생님용) — room_scores 를 10초 폴링으로 읽는 접이식 표 ━━━
-//   ▸ 각 방이 STEP 2 홀드아웃 평가에서 낸 최고 검증 정확도 (실측치 upsert).
-//   ▸ 기본은 접힘 — 학생 화면에서 눈에 띄지 않게 하고, 선생님이 펼쳐서 본다.
-//   ▸ room_scores 테이블이 없는 DB(migration-003 이전)나 네트워크 순단이면
-//     fetchRoomScores 가 null 을 돌려준다 — 오류 UI 없이 빈 안내만 보여준다.
-function TeacherLeaderboard() {
-  const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<RoomScoreRow[] | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    const tick = async () => {
-      const r = await fetchRoomScores();
-      // null(미설치·순단)은 조용히 무시 — 마지막으로 받은 표를 그대로 둔다
-      if (alive && r) setRows(r);
-    };
-    tick();
-    const id = setInterval(tick, 10_000); // 펼쳐져 있는 동안만 폴링
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [open]);
-
-  // 교육용 Supabase 미설정 빌드에서는 아예 그리지 않는다 (죽은 UI 방지)
-  if (!eduConfigured()) return null;
-
-  const scored = (rows ?? []).filter((r) => r.val_acc != null);
-
-  return (
-    <section className="mt-8">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="inline-flex items-center gap-2 text-sm font-bold text-txt2 border border-brd rounded-xl px-4 py-2.5 hover:border-g3"
-      >
-        <Trophy className="w-4 h-4 text-g1 shrink-0" />
-        방별 리더보드 (선생님용)
-        <span className="text-txt3 font-normal">{open ? "접기" : "펼치기"}</span>
-      </button>
-
-      {open && (
-        <div className="mt-3 bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-          <p className="text-xs text-txt3 mb-3">
-            각 방이 STEP 2 홀드아웃 평가에서 낸 최고 검증 정확도예요. 10초마다 새로
-            고쳐요.
-          </p>
-          {scored.length === 0 ? (
-            <p className="text-sm text-txt3 py-4">
-              아직 올라온 기록이 없어요. 방에서 홀드아웃 평가를 마치면 최고 기록이
-              여기에 올라와요.
-            </p>
-          ) : (
-            <div className="overflow-x-auto thin-scroll">
-              <table className="w-full text-sm max-w-xl">
-                <thead>
-                  <tr className="text-txt3 bg-[#F7F7F4]">
-                    <th className="text-left font-semibold px-3 py-2">순위</th>
-                    <th className="text-left font-semibold px-3 py-2">방</th>
-                    <th className="text-left font-semibold px-3 py-2">검증 정확도</th>
-                    <th className="text-left font-semibold px-3 py-2">표본 수</th>
-                    <th className="text-left font-semibold px-3 py-2 whitespace-nowrap">
-                      갱신 시각
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {scored.map((r, i) => (
-                    <tr key={r.room} className={`border-t border-brd ${i === 0 ? "bg-g5" : ""}`}>
-                      <td className="px-3 py-2 font-mono font-bold text-txt3">{i + 1}</td>
-                      <td className="px-3 py-2 font-extrabold text-txt2 whitespace-nowrap">
-                        {r.room}번 방
-                      </td>
-                      <td
-                        className={`px-3 py-2 font-mono font-extrabold ${
-                          i === 0 ? "text-g1" : "text-txt2"
-                        }`}
-                      >
-                        {(r.val_acc! * 100).toFixed(1)}%
-                      </td>
-                      <td className="px-3 py-2 font-mono text-txt2">
-                        {r.samples != null ? `${r.samples}장` : "—"}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-txt3 whitespace-nowrap">
-                        {fmtTime(r.updated_at)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -406,9 +301,13 @@ export default function ControlHubPage() {
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
+          {/* 학습 모델은 IndexedDB 에 따로 있다 — resetRoom 만으로는 남아서
+              STEP 4 가 옛 모델을 집어 든다. resetRoomFully 가 둘 다 지운다. */}
           <button
             onClick={() => {
-              if (confirm(`${room}번 방의 실습 데이터를 모두 지울까요?`)) resetRoom(room);
+              if (confirm(`${room}번 방의 실습 데이터를 모두 지울까요?`)) {
+                void resetRoomFully(room);
+              }
             }}
             className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2.5 hover:border-g3"
           >
@@ -420,7 +319,7 @@ export default function ControlHubPage() {
                 confirm("모든 방(1~15번)의 데이터를 초기화할까요?") &&
                 confirm("15개 방의 모든 학생 기록이 삭제됩니다. 정말 진행할까요?")
               ) {
-                ROOMS.forEach((r) => resetRoom(r));
+                void resetAllRoomsFully();
               }
             }}
             className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
@@ -442,10 +341,15 @@ export default function ControlHubPage() {
           >
             방 배정 다시 하기 (선생님용)
           </button>
+          {/* 방별 리더보드는 학생 화면에서 떼어내 /teacher 로 옮겼다.
+              여기에는 찾아갈 수 있게 조용한 링크만 남긴다 (표는 학생 화면에 그리지 않는다) */}
+          <Link
+            href="/teacher"
+            className="text-xs font-bold text-txt3 px-3 py-2 hover:text-g1 underline underline-offset-2"
+          >
+            방별 리더보드 (선생님용) ↗
+          </Link>
         </div>
-
-        {/* 방별 리더보드 — 선생님용 접이식 (학생 화면에서는 접혀 있어 눈에 안 띈다) */}
-        <TeacherLeaderboard />
       </section>
     </LabShell>
   );
