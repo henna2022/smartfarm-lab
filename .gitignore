@@ -40,6 +40,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# claude code (개인 설정만 제외 — launch.json 은 프로젝트 공용이라 추적한다)
+.claude/settings.local.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
