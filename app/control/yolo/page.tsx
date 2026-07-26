@@ -1193,7 +1193,7 @@ export default function YoloStationPage() {
                       {scorePosted && (
                         <p className="text-sm text-g1 font-bold mt-2 flex items-center gap-1.5">
                           <CheckCircle2 className="w-4 h-4 shrink-0" /> 우리 방 기록이
-                          리더보드에 올라갔어요. (허브의 선생님용 리더보드에서 볼 수 있어요)
+                          리더보드에 올라갔어요. (선생님 화면에서 방별 기록을 볼 수 있어요)
                         </p>
                       )}
                     </div>

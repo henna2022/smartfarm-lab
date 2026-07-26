@@ -186,7 +186,8 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
 }
 
 // 액추에이터·탐구 공통 쓰기 — 갱신된 행을 반환 (없으면 device_id가 시드에 없는 것).
-// ESP32가 폴링(약 3초 — CONTROL_POLL_MS)으로 devices 행을 읽어 실물에 반영한다.
+// ESP32가 폴링으로 devices 행을 읽어 실물에 반영한다. 설정은 3초(CONTROL_POLL_MS)지만
+// 루프가 전부 블로킹이라 실측 반응은 보통 5~16초다 (2026-07-26 esp32-01 실측).
 //
 // 읽기(폴링)와 달리 쓰기는 Supabase 로 직접 보내지 않고 우리 서버(/api/device)를
 // 거친다 — anon 키가 브라우저 번들에 그대로 들어 있어, 직접 PATCH 구조에서는
@@ -238,7 +239,7 @@ export function startDevicePump(deviceId: string): Promise<EduDevice | null> {
 
 /**
  * LCD 1행 텍스트 설정 — devices.lcd_name PATCH.
- * 보드가 폴링(약 3초)으로 읽어 1602 LCD에 표시한다 (ASCII·16자 제한은 보드가 정제).
+ * 보드가 폴링으로 읽어 1602 LCD에 표시한다 — 실측 반응 5~16초 (ASCII·16자 제한은 보드가 정제).
  * null을 넣으면 기본 타이틀로 되돌아간다.
  * migration-003 미적용 DB에서는 400으로 실패한다 (호출 전 exploreColumnsAvailable() 확인 권장).
  */
@@ -349,11 +350,15 @@ export function secondsSince(createdAt: string, now: number = Date.now()): numbe
 }
 
 /**
- * 최근 60초 안에 들어온 측정값이 있는가 — 실물 모드 진입(프로브) 판정.
+ * 최근 windowSec 안에 들어온 측정값이 있는가 — 실물 모드 진입(프로브) 판정.
  * PC 시계가 빠른 경우에도 오판하지 않도록, 로컬 시각 대신
  * 직전 응답의 Date 헤더로 보정한 서버 시각(serverNow) 기준으로 판정한다.
+ *
+ * 기본 120초: 보드의 전송 주기 설정은 2초지만 실측 간격은 중앙값 8초·최대 45초다
+ * (2026-07-26 esp32-01, TLS 핸드셰이크가 매 요청 새로 일어난다). 60초로 두면
+ * 살아 있는 보드를 놓쳐 체험 모드로 열리는 방이 생긴다.
  */
-export function hasFreshReading(rows: EduReading[], windowSec = 60): boolean {
+export function hasFreshReading(rows: EduReading[], windowSec = 120): boolean {
   const last = rows[rows.length - 1];
   return last != null && secondsSince(last.created_at, serverNow()) <= windowSec;
 }

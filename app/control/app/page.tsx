@@ -941,7 +941,7 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
       <p className="text-xs text-txt3 leading-relaxed mt-4">
         연동 중에는 STEP 3 수동 스위치보다 <b>규칙이 우선</b>해요 — 규칙의 발동 상태가
         바뀌면 그 상태로 LED·팬을 맞춰요.{" "}
-        보드는 약 3초마다 값을 확인하니, 발동 후 잠깐 기다리면 실물이 반응해요. <b>물 주기</b>는
+        보드는 명령을 받아 가는 데 보통 10초쯤 걸리니, 발동 후 기다리면 실물이 반응해요. <b>물 주기</b>는
         물넘침 방지를 위해 <b>한 번에 4초씩, 최소 60초 간격</b>으로만 실물 급수를 해요.
         (&lsquo;물 주기를 줄인다&rsquo;는 급수를 줄이는 행동이라 실물 연동 대상이 아니에요.)
         알림·차광 커튼·기록 같은 나머지 행동은 화면 안에서만 움직여요.

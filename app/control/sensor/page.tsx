@@ -91,9 +91,19 @@ import {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 공통 상수
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const POLL_MS = 2000; // 보드 전송 주기와 같은 2초 폴링
-const STALE_SEC = 15; // 이 시간 넘게 새 값이 없으면 "오프라인 의심" 경고
-const PROBE_COOLDOWN_MS = 4000; // GPIO 신호 후 보드 폴링 지연을 감안한 재전송 잠금
+const POLL_MS = 2000; // 앱의 조회 주기 (보드 전송 주기와는 별개)
+// 이 시간 넘게 새 값이 없으면 "오프라인 의심" 경고.
+//   ▸ 보드의 전송 주기 설정은 2초지만, 실측(2026-07-26 esp32-01, 39개 구간)은
+//     중앙값 8.3초·평균 10.3초·최대 45.3초였다. TLS 핸드셰이크가 매 요청 새로
+//     일어나 루프 한 바퀴가 그만큼 걸린다. 급수 직후가 특히 길다.
+//   ▸ 15초로 두면 정상 보드에서 경고가 수시로 뜬다 — 그것도 학생이 가장 집중해서
+//     보는 물 주기 직후에. 실측 최대의 조금 위로 올려 오경보를 없앤다.
+const STALE_SEC = 50;
+// GPIO 신호 후 재전송 잠금의 **최소** 시간. 실제 해제는 보드가 probe_pin 을
+// 스스로 null 로 되돌렸을 때다 (아래 효과) — 실측 반응은 10~16초라 4초 고정이면
+// 학생이 다음 핀을 덮어써서 앞 핀이 영영 펄스를 내지 않는다.
+const PROBE_COOLDOWN_MS = 4000;
+const PROBE_MAX_LOCK_MS = 30_000; // 보드가 끝내 응답하지 않아도 이만큼이면 푼다
 
 // ━━━ GPIO 탐구 — 후보 핀과 정답 (firmware/src/main.cpp 화이트리스트와 동일) ━━━
 const GPIO_PINS = [18, 19, 23, 26, 27] as const;
@@ -600,10 +610,11 @@ function RealSensorLab({
   const [probeErr, setProbeErr] = useState<string | null>(null);
   const [probeOk, setProbeOk] = useState<string | null>(null); // 실행 결과 줄
   const [probeMsg, setProbeMsg] = useState<string | null>(null);
-  const [probeCooling, setProbeCooling] = useState(false); // 신호 후 ~4초 재전송 잠금
+  const [probeCooling, setProbeCooling] = useState(false); // 보드가 처리할 때까지 재전송 잠금
   const [triedPins, setTriedPins] = useState<ReadonlySet<number>>(new Set());
   const [graded, setGraded] = useState(false);
   const probeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const probeSentAt = useRef<number>(0);
   const pinOrder = useMemo(() => stablePinOrder(room), [room]);
 
   const lastIdRef = useRef<number>(0);
@@ -696,7 +707,7 @@ function RealSensorLab({
         setDevice(updated);
         setLedMsg(
           want
-            ? "명령 전송 완료! 실제 보드의 LED가 켜집니다 (보드가 약 3초마다 확인해요)"
+            ? "명령 전송 완료! 실제 보드의 LED가 켜집니다 (보드가 명령을 받아 가는 데 보통 10초쯤 걸려요)"
             : "명령 전송 완료! 실제 보드의 LED가 꺼집니다"
         );
       } else {
@@ -721,7 +732,7 @@ function RealSensorLab({
         setDevice(updated);
         setFanMsg(
           want
-            ? "명령 전송 완료! 실제 보드의 환기팬이 돌아가요 (보드가 약 3초마다 확인해요)"
+            ? "명령 전송 완료! 실제 보드의 환기팬이 돌아가요 (보드가 명령을 받아 가는 데 보통 10초쯤 걸려요)"
             : "명령 전송 완료! 실제 보드의 환기팬이 멈춰요"
         );
       } else {
@@ -792,7 +803,7 @@ function RealSensorLab({
       if (updated) {
         setDevice(updated);
         setLcdOk("UPDATE 1 — 1개 행이 바뀌었어요");
-        setLcdMsg("보드가 2~3초 안에 LCD에 표시해요. 내 보드 화면을 확인해 보세요.");
+        setLcdMsg("보드가 명령을 받아 갈 때까지 10초쯤 걸려요. 내 보드 화면을 지켜보세요.");
       } else {
         setLcdMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
       }
@@ -818,7 +829,7 @@ function RealSensorLab({
       const updated = await setDeviceLcdName(deviceId, null);
       if (updated) {
         setDevice(updated);
-        setLcdMsg("값을 null로 되돌렸어요 — 보드가 2~3초 안에 기본 화면으로 돌아가요.");
+        setLcdMsg("값을 null로 되돌렸어요 — 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.");
       } else {
         setLcdMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
       }
@@ -853,7 +864,10 @@ function RealSensorLab({
         setProbeMsg(
           `GPIO ${n}에 신호를 보냈어요 — 보드에서 무슨 일이 생기는지 잘 지켜보세요. 보드가 처리한 뒤 probe_pin 값은 스스로 null로 돌아가요.`
         );
-        probeTimer.current = setTimeout(() => setProbeCooling(false), PROBE_COOLDOWN_MS);
+        probeSentAt.current = Date.now();
+        // 실패 안전장치 — 보드가 끝내 리셋하지 않아도 이만큼 지나면 잠금을 푼다.
+        // 보통은 아래 효과가 probe_pin=null 을 보고 더 일찍 푼다.
+        probeTimer.current = setTimeout(() => setProbeCooling(false), PROBE_MAX_LOCK_MS);
       } else {
         setProbeMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
         setProbeCooling(false);
@@ -867,6 +881,18 @@ function RealSensorLab({
       setProbeCooling(false);
     }
   };
+
+  // ━━━ GPIO 재전송 잠금 해제 — 보드가 probe_pin 을 스스로 null 로 되돌렸을 때 ━━━
+  //   보드 반응은 실측 10~16초라 고정 4초로 풀면 학생이 다음 핀을 덮어써서 앞 핀이
+  //   영영 펄스를 내지 않는다(그 핀을 "아무 일 없음"으로 오기록하게 된다).
+  //   PATCH 직후 뒤늦게 도착하는 옛 폴링 응답을 null 로 오해하지 않도록 최소 대기를 둔다.
+  useEffect(() => {
+    if (!probeCooling) return;
+    if (device?.probe_pin != null) return;
+    if (Date.now() - probeSentAt.current < PROBE_COOLDOWN_MS) return;
+    if (probeTimer.current) clearTimeout(probeTimer.current);
+    setProbeCooling(false);
+  }, [probeCooling, device?.probe_pin]);
 
   const guesses = state.gpio_guesses;
   const allGuessed = GPIO_PINS.every((p) => (guesses[String(p)] ?? "") !== "");
@@ -1102,7 +1128,7 @@ function RealSensorLab({
                 </span>
               </p>
               <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
-                보드는 약 3초마다 값을 확인해요 — 실행하고 잠깐 기다리면 내 보드의 LCD가
+                보드는 명령을 받아 가는 데 보통 10초쯤 걸려요 — 실행하고 기다리면 내 보드의 LCD가
                 바뀌어요. &lsquo;지우기&rsquo;는 값을 null로 되돌려 기본 화면으로 돌아가요.
               </p>
             </div>
@@ -1174,7 +1200,7 @@ function RealSensorLab({
                   success={probeOk}
                   statusText={
                     probeCooling
-                      ? "보드가 신호를 보내는 중… 보드를 지켜보세요"
+                      ? "보드가 신호를 처리하는 중… 보드를 지켜보세요 (다 되면 잠금이 풀려요)"
                       : "문장을 다 쓰고 실행을 눌러요"
                   }
                 />
@@ -1191,7 +1217,7 @@ function RealSensorLab({
                 <div className="mt-3 rounded-xl bg-[#FFF8E7] px-4 py-3 flex items-start gap-2.5">
                   <Droplets className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
                   <p className="text-[11px] text-txt2 leading-relaxed">
-                    물 펌프가 연결된 핀은 물넘침을 막으려고 한 번 돌고 나면 약 1분 쉬어요.
+                    물 펌프가 연결된 핀은 물넘침을 막으려고 한 번 돌고 나면 1분 넘게 쉬어요.
                     방금 물을 줬거나 같은 핀을 막 시험했다면, 반응이 없어도 잠시 뒤 다시
                     시험해 보세요.
                   </p>
@@ -1478,7 +1504,7 @@ function RealSensorLab({
               )}
 
               <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
-                보드는 약 3초마다 값을 확인해요 — 누르고 잠깐(2~3초) 기다리면 실물이 반응해요.
+                보드는 명령을 받아 가는 데 보통 10초쯤 걸려요 — 누르고 기다리면 실물이 반응해요.
                 펌프는 <b>한 번에 4초만</b> 물을 주고 스스로 멈추는 안전 방식이라, 급수 중에는
                 버튼이 잠겨요.
               </p>
