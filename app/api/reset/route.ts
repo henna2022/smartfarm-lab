@@ -21,6 +21,30 @@ const ANON_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
 const SERVICE_KEY = process.env.EDU_SUPABASE_SERVICE_KEY;
 const RESET_PIN = process.env.EDU_RESET_PIN ?? "4300";
 
+// ━━━ PIN 시도 제한 ━━━
+//   ▸ PIN 은 짧고(교사가 수업 중에 입력한다) 학생 허브에 /teacher 링크가 보인다.
+//     제한이 없으면 콘솔에서 fetch 를 돌려 네 자리를 전수로 훑는 데 몇 초면 된다
+//     — 그 끝에 지워지는 건 반 전체의 측정값과 리더보드다.
+//   ▸ 선생님의 정상 사용은 수업당 몇 번뿐이라 분당 8회면 넉넉하다.
+//   ▸ 다른 라우트와 같은 최선 노력 방어다(서버리스라 인스턴스별). 그래도
+//     "한 브라우저가 초당 수십 번"이라는 유일한 현실적 공격 모양은 끊는다.
+const PIN_WINDOW_MS = 60_000;
+const PIN_MAX = 8;
+const pinHits = new Map<string, number[]>();
+
+function overPinLimit(ip: string): boolean {
+  const now = Date.now();
+  const recent = (pinHits.get(ip) ?? []).filter((t) => now - t < PIN_WINDOW_MS);
+  recent.push(now);
+  pinHits.set(ip, recent);
+  if (pinHits.size > 500) {
+    for (const [k, v] of pinHits) {
+      if (v.every((t) => now - t >= PIN_WINDOW_MS)) pinHits.delete(k);
+    }
+  }
+  return recent.length > PIN_MAX;
+}
+
 type TargetResult = { target: string; ok: boolean; detail: string };
 
 async function call(
@@ -73,6 +97,17 @@ async function countRoomScores(): Promise<number> {
 export async function POST(req: NextRequest) {
   if (!EDU_URL || !ANON_KEY) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
+  }
+
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (overPinLimit(ip)) {
+    return NextResponse.json(
+      {
+        error: "RATE_LIMITED",
+        friendly: "시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.",
+      },
+      { status: 429 }
+    );
   }
 
   let body: Record<string, unknown>;

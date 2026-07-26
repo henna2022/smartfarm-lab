@@ -49,6 +49,11 @@ function ResetPanel() {
         setMessage("비밀번호가 맞지 않아요.");
         return;
       }
+      // 시도 제한에 걸린 경우 — 서버가 이유를 문장으로 준다
+      if (res.status === 429) {
+        setMessage("시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.");
+        return;
+      }
       if (!res.ok) {
         setMessage(`초기화 요청이 실패했어요. (HTTP ${res.status})`);
         return;
