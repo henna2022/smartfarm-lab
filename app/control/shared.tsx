@@ -15,7 +15,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
-import { Sprout, X, Check, Database, ClipboardCheck } from "lucide-react";
+import { Sprout, X, Check, Database, ClipboardCheck, FlaskConical } from "lucide-react";
 import {
   depthSummary,
   getLockedRoom,
@@ -27,6 +27,7 @@ import {
   Station,
   StationState,
 } from "@/lib/sim";
+import { setTestMode, unlockTestMode, useTestMode } from "@/lib/testMode";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
@@ -171,6 +172,52 @@ export interface WizardSubStep {
   content: React.ReactNode;
 }
 
+// ━━━ 테스트 모드 스위치 (단계 표시줄 오른쪽 끝) ━━━
+//   ▸ 켜면 앞 단계를 끝내지 않아도 다음 버튼·단계 칩이 열린다. 리허설·화면 점검용.
+//   ▸ 켤 때만 비밀번호를 묻고, 검사는 서버(/api/test-mode)가 한다.
+//   ▸ 이 PC 전체에 적용되고 방을 바꿔도 유지된다 — 끄는 것은 같은 버튼을 다시 누르기.
+function TestModeToggle() {
+  const on = useTestMode();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const click = async () => {
+    setMsg(null);
+    if (on) {
+      setTestMode(false);
+      return;
+    }
+    const pin = window.prompt("테스트 모드 비밀번호를 넣어 주세요 (선생님용)");
+    if (pin == null || pin === "") return;
+    setBusy(true);
+    setMsg(await unlockTestMode(pin.trim()));
+    setBusy(false);
+  };
+
+  return (
+    <div className="ml-auto shrink-0 text-right">
+      <button
+        type="button"
+        onClick={click}
+        disabled={busy}
+        aria-pressed={on}
+        className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-bold transition disabled:opacity-40 ${
+          on
+            ? "bg-g1 border-g1 text-white"
+            : "bg-white border-brd text-txt3 hover:border-g3"
+        }`}
+      >
+        <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+        {on ? "테스트 모드 켜짐 · 끄기" : "테스트 모드"}
+      </button>
+      {on && (
+        <p className="mt-1 text-[11px] font-bold text-g1">단계 잠금이 풀려 있어요</p>
+      )}
+      {msg && <p className="mt-1 text-[11px] font-bold text-[#C0392B]">{msg}</p>}
+    </div>
+  );
+}
+
 export function StepWizard({
   storageKey,
   steps,
@@ -231,7 +278,9 @@ export function StepWizard({
   }, [nav.i]);
 
   const cur = steps[Math.min(nav.i, steps.length - 1)];
-  const ready = cur.ready !== false;
+  // 테스트 모드가 켜져 있으면 단계 잠금을 전부 무시한다 (교사·검수자용, lib/testMode)
+  const testMode = useTestMode();
+  const ready = testMode || cur.ready !== false;
   const isLast = nav.i >= steps.length - 1;
 
   const go = (to: number, markDone = false) => {
@@ -245,12 +294,13 @@ export function StepWizard({
   return (
     <div>
       {/* 단계 표시줄 — 완료(✓)·현재(aria-current)·예정 칩 */}
-      <nav aria-label="세부 단계" className="mb-6">
-        <ol className="flex flex-wrap gap-1.5 sm:gap-2">
+      <nav aria-label="세부 단계" className="mb-6 flex items-start gap-3">
+        <ol className="flex flex-wrap gap-1.5 sm:gap-2 min-w-0">
           {steps.map((s, i) => {
             const isCur = i === nav.i;
             const isDone = nav.done.has(s.key);
-            const clickable = isDone || i <= nav.i;
+            // 아직 안 끝낸 앞 단계로는 건너뛸 수 없다 (테스트 모드는 예외)
+            const clickable = testMode || isDone || i <= nav.i;
             return (
               <li key={s.key}>
                 <button
@@ -294,6 +344,7 @@ export function StepWizard({
             );
           })}
         </ol>
+        <TestModeToggle />
       </nav>
 
       {/* 현재 단계 — 큰 제목 + 내용 (제목은 이동 시 포커스를 받는다) */}

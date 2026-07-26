@@ -978,4 +978,32 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       .poll(async () => (await readState(page)).camera_frames.at(-1).file)
       .toBe("frame_0086.jpg");
   });
+
+  test("12. 단계 잠금 — 앞 단계를 끝내야 다음으로, 테스트 모드는 그 잠금을 푼다", async ({
+    page,
+  }) => {
+    await openVirtualSensorLab(page); // 전원 꺼짐 · 1단계에서 시작
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    const step2Chip = page.getByRole("button", { name: "2단계 측정 실험" });
+
+    // 앞 단계를 끝내기 전에는 다음 버튼도, 단계 칩으로 건너뛰기도 막힌다
+    await expect(nextBtn).toBeDisabled();
+    await expect(step2Chip).toBeDisabled();
+
+    // 테스트 모드 — 비밀번호는 서버(/api/test-mode)가 검사한다
+    page.once("dialog", (d) => d.accept("틀린비번"));
+    await page.getByRole("button", { name: "테스트 모드" }).click();
+    await expect(page.getByText("비밀번호가 맞지 않아요.")).toBeVisible();
+    await expect(nextBtn).toBeDisabled();
+
+    page.once("dialog", (d) => d.accept("0526"));
+    await page.getByRole("button", { name: "테스트 모드" }).click();
+    await expect(nextBtn).toBeEnabled();
+    await expect(step2Chip).toBeEnabled();
+
+    // 끄면 잠금이 그대로 돌아온다
+    await page.getByRole("button", { name: /테스트 모드 켜짐/ }).click();
+    await expect(nextBtn).toBeDisabled();
+    await expect(step2Chip).toBeDisabled();
+  });
 });

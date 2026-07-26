@@ -255,6 +255,10 @@ test.describe("axe-core 접근성 감사", () => {
     await page.route("**/rest/v1/devices**", (route) =>
       route.fulfill({ json: [deviceRow()] })
     );
+    // 제어 쓰기는 서버(/api/device)를 거친다 — 실물 보드를 건드리지 않도록 여기서 막는다
+    await page.route("**/api/device", (route) =>
+      route.fulfill({ json: [{ ...deviceRow(), lcd_name: "HANA" }] })
+    );
     await page.goto("/control/sensor");
 
     const realBadge = page.getByText("실물 모드");
@@ -275,6 +279,14 @@ test.describe("axe-core 접근성 감사", () => {
     await page.getByRole("button", { name: "실행" }).click();
     await expect(page.getByText("SQL 키워드는 소문자로 써요")).toBeVisible();
     await scan(page, "07e-sensor-lcd-sql");
+
+    // 오류를 고쳐 한 번 성공해야 다음 단계가 열린다 (단계 잠금)
+    await expect(nextBtn).toBeDisabled();
+    await page
+      .getByLabel("LCD 이름 변경 SQL 입력")
+      .fill(`update public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
+    await page.getByRole("button", { name: "실행" }).click();
+    await expect(nextBtn).toBeEnabled();
 
     // GPIO 탐구 — 관찰 기록 셀렉트까지 렌더된 상태로 스캔
     await nextBtn.click();

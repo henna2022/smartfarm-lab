@@ -602,6 +602,7 @@ function RealSensorLab({
   const [lcdSql, setLcdSql] = useState("");
   const [lcdErr, setLcdErr] = useState<string | null>(null);
   const [lcdOk, setLcdOk] = useState<string | null>(null); // 실행 결과 줄
+  const [lcdDone, setLcdDone] = useState(false); // 한 번이라도 이름을 넣었는가 (다음 단계 조건)
   const [lcdPending, setLcdPending] = useState(false);
   const [lcdMsg, setLcdMsg] = useState<string | null>(null);
 
@@ -803,6 +804,7 @@ function RealSensorLab({
       if (updated) {
         setDevice(updated);
         setLcdOk("UPDATE 1 — 1개 행이 바뀌었어요");
+        setLcdDone(true);
         setLcdMsg("보드가 명령을 받아 갈 때까지 10초쯤 걸려요. 내 보드 화면을 지켜보세요.");
       } else {
         setLcdMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
@@ -971,6 +973,8 @@ function RealSensorLab({
       label: "내 보드",
       title: "내 보드 확인하기",
       sub: "내 자리의 진짜 보드가 살아서 값을 보내고 있는지 확인해요",
+      ready: readings.length > 0,
+      readyHint: "내 보드의 첫 측정값이 도착하면 다음으로 갈 수 있어요.",
       content: (
         <div className="space-y-5 max-w-3xl">
           <ConceptCard emoji={<RadioTower className="w-5 h-5 text-g1" />} title="지금 보는 값은 진짜예요!">
@@ -1069,6 +1073,9 @@ function RealSensorLab({
       label: "LCD 이름",
       title: "LCD에 내 이름 띄우기",
       sub: "SQL 한 문장을 직접 타이핑해서 내 보드의 LCD 화면 글자를 바꿔요",
+      // migration-003 미적용이면 활동 자체가 닫혀 있으므로 잠그지 않는다(수업이 멈춘다)
+      ready: !exploreSupported || lcdDone || device?.lcd_name != null,
+      readyHint: "SQL을 실행해 LCD에 이름을 한 번 띄우면 다음으로 갈 수 있어요.",
       content: (
         <div className="space-y-5 max-w-3xl">
           {!exploreSupported ? (
@@ -1143,6 +1150,8 @@ function RealSensorLab({
       label: "GPIO 탐구",
       title: "GPIO 탐구",
       sub: "핀에 신호를 보내 보드에서 무슨 일이 생기는지 직접 알아내요",
+      ready: !exploreSupported || graded,
+      readyHint: "다섯 핀을 기록하고 채점하면 다음으로 갈 수 있어요.",
       content: (
         <div className="space-y-5 max-w-3xl">
           {!exploreSupported ? (
@@ -1918,6 +1927,8 @@ function VirtualSensorLab({
       label: "측정 실험",
       title: "측정값 보내기",
       sub: "센서가 재는 값을 조절해서 전송하고, 데이터베이스에 쌓이는 걸 봐요",
+      ready: rows.length > 0,
+      readyHint: "측정값을 한 번 보내면 다음으로 갈 수 있어요.",
       content: !power ? (
         powerGuard
       ) : (
