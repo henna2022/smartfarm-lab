@@ -10,11 +10,13 @@ import { openVirtualSensorLab, lockRoom } from "./helpers";
 
 const RUN_MOBILE = !!process.env.MOBILE;
 
-// 라이브 리더보드 보호 — a11y.spec.ts 와 같은 이유로 쓰기 경로를 통째로 끊는다.
-// 이 스위트는 상태를 시드해서 화면만 여는 편이지만, 앞으로 평가를 실제로 도는
-// 테스트가 늘어도 운영 DB 가 오염되지 않도록 공통으로 막아 둔다.
+// 운영 데이터 보호 — a11y.spec.ts 와 같은 이유로 쓰기 경로를 통째로 끊는다.
+// 이 스위트는 가로 오버플로만 재므로 밖으로 쓸 일이 없다. 지금은 위저드 칩만
+// 눌러 순회하지만, 제어 버튼을 누르는 테스트가 하나만 늘어도 실물 보드로 나간다.
+const WRITE_PATHS = ["**/api/score", "**/api/device", "**/api/reset"];
+
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/score", (route) => route.abort());
+  for (const p of WRITE_PATHS) await page.route(p, (route) => route.abort());
 });
 
 const ROOM = "1";

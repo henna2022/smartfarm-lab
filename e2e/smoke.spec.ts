@@ -49,6 +49,16 @@ function seededState() {
 }
 
 test.describe("스마트팜 실습실 회귀 스모크", () => {
+  // ━━━ 초기화 API 안전망 ━━━
+  //   이 스위트는 /api/reset 을 검증하지 않는다(교사 전용 화면·PIN 필요). 그런데
+  //   한 번이라도 실수로 맞는 PIN 과 함께 호출되면 반 전체의 측정값과 리더보드가
+  //   지워진다 — e2e 가 낼 수 있는 사고 중 제일 크다. 값이 싸므로 아예 막아 둔다.
+  //   (초기화 패널을 실제로 검증하는 테스트를 나중에 추가한다면, 그 테스트 안에서
+  //    page.route 를 다시 걸면 된다 — 나중에 등록한 라우트가 이긴다.)
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/reset", (route) => route.abort());
+  });
+
   test("1. 진입 — 첫 방문은 방 선택 화면, 번호를 누르면 잠기고 허브로", async ({
     page,
   }) => {

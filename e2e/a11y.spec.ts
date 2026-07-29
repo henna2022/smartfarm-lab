@@ -14,15 +14,19 @@ import path from "node:path";
 const RUN_A11Y = !!process.env.A11Y;
 const OUT_DIR = path.join(__dirname, "..", "test-results", "a11y");
 
-// ━━━ 라이브 리더보드 보호 (전 테스트 공통) ━━━
-//   이 스위트는 STEP 2 를 실제로 학습·평가까지 돌린다 — 그 끝에 리더보드 upsert 가
-//   따라붙어서, 막지 않으면 스캔을 돌릴 때마다 실측 점수가 운영 DB 의 1번 방 기록을
-//   덮어쓴다. 쓰기 경로는 /api/score 한 곳이므로 여기서 통째로 끊는다.
-//   (예전에는 브라우저가 Supabase 로 직접 써서 **/rest/v1/room_scores** 를 막았는데,
-//    쓰기가 서버 경유로 바뀌면서 그 목이 아무것도 잡지 못하게 됐다 — 실제로 한 번
-//    새 나갔다. 읽기 목은 각 테스트에 그대로 두고, 쓰기만 여기서 공통으로 막는다.)
+// ━━━ 운영 데이터 보호 (전 테스트 공통) ━━━
+//   이 스위트는 접근성만 본다 — 밖으로 무언가를 쓸 일이 없다. 그런데 화면을 실제로
+//   조작하며 스캔하기 때문에, 막지 않으면 쓰기가 그대로 운영 DB·실물 보드로 나간다.
+//   실제로 한 번 새 나갔다: STEP 2 를 학습·평가까지 돌린 끝의 리더보드 upsert 가
+//   1번 방 기록을 덮어썼다. 그때 걸어 둔 목은 **/rest/v1/room_scores** 였는데,
+//   쓰기가 서버 경유로 바뀌면서 아무것도 잡지 못하는 상태였다.
+//   그래서 개별 목에 기대지 않고 쓰기 경로 전부를 여기서 끊는다.
+//   (읽기 목은 각 테스트에 그대로 둔다. Playwright 는 나중에 등록한 라우트가
+//    이기므로, 개별 테스트가 자기 목을 더 얹는 것도 그대로 동작한다.)
+const WRITE_PATHS = ["**/api/score", "**/api/device", "**/api/reset"];
+
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/score", (route) => route.abort());
+  for (const p of WRITE_PATHS) await page.route(p, (route) => route.abort());
 });
 
 const ROOM = "1";
