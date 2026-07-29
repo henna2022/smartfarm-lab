@@ -118,7 +118,7 @@ export function LabShell({
             속하지 않으면 보조기술 사용자가 건너뛸 수 없다 (axe "region") */}
         {progress && (
           <section
-            aria-label="실습 진행 상황"
+            aria-label={pick(lang, "실습 진행 상황", "Activity progress")}
             className="border-b border-brd bg-g5/95 backdrop-blur-md"
           >
             <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5">{progress}</div>

@@ -1078,10 +1078,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(
       page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
     ).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ko");
     await page.getByRole("button", { name: "Switch to English" }).click();
     await expect(page.getByText("room number your teacher gave you")).toBeVisible();
+    // 문서 언어 선언도 따라 바뀌어야 한다 — 안 그러면 화면 낭독기가 영어 문장을
+    // 한국어 음성엔진으로 읽는다 (axe 의 html-has-lang 은 존재만 보므로 못 잡는다)
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.reload();
     await expect(page.getByText("room number your teacher gave you")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en"); // 새로고침 뒤에도
     expect(await page.evaluate(() => localStorage.getItem("dg_lang"))).toBe("en");
 
     // ② en 상태로 방 선택 → 허브도 영어. 저장 데이터(하늘 상태 등)는 값이 한국어인 채
@@ -1093,11 +1098,76 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // ③ 다시 한국어로 — 토글 라벨은 "누르면 바뀔 언어"를 보여준다
     await page.getByRole("button", { name: "한국어로 전환" }).click();
     await expect(page.getByRole("link", { name: "마무리 퀴즈" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ko"); // 되돌아오는 방향도
 
     // ④ ?lang=en 파라미터 — 1회 소비 후 주소에서 사라지고 언어만 남는다
     await page.goto("/control?lang=en");
     await expect(page.getByRole("link", { name: "My app" })).toBeVisible();
     await expect(page).not.toHaveURL(/lang=/);
     expect(await page.evaluate(() => localStorage.getItem("dg_lang"))).toBe("en");
+  });
+
+  test("15. 영어 모드 — 전 화면에 번역이 빠진 한국어가 남아 있지 않다", async ({ page }) => {
+    test.setTimeout(120_000);
+    // ━━━ 왜 이 테스트가 필요한가 ━━━
+    //   a11y·mobile 스위트는 한국어로만 돈다. 그래서 영어 화면은 사람이 눈으로 볼 때만
+    //   검증되는데, 문구는 앞으로도 계속 고쳐진다 — COPY 한 쪽에만 손대고 넘어가면
+    //   영어 수업에서 그 자리만 한국어로 남는다. 화면을 실제로 열어 보이는 글자를
+    //   훑는 것이 그걸 잡는 가장 확실한 방법이다.
+    //
+    //   빈 상태(방금 방을 배정받은 상태)로만 훑는다. 실습을 진행한 상태에는 저장된
+    //   데이터 값(지역·하늘상태·라벨)이 한국어로 그대로 보이는 것이 **설계**이기
+    //   때문이다 — DB 테이블 뷰와 SQL 문은 실제로 저장된 값을 보여줘야 한다
+    //   (lib/lang.ts·weather/page.tsx 의 표시 맵 규칙).
+    const PAGES = [
+      "/control",
+      "/control/weather",
+      "/control/yolo",
+      "/control/sensor",
+      "/control/camera",
+      "/control/app",
+      "/control/quiz",
+      "/teacher",
+    ];
+    // 영어 화면에 한국어로 남아 있는 것이 맞는 것들
+    const ALLOWED = new Set([
+      "한국어", // 언어 토글은 "누르면 바뀔 언어"를 그 언어로 보여준다
+      "[aria-label] 한국어로 전환",
+      "[alt] 서울로봇인공지능과학관", // 기관 고유명사
+    ]);
+
+    await page.addInitScript(() => {
+      localStorage.setItem("dg_sim_room", "1");
+      localStorage.setItem("dg_lang", "en");
+    });
+
+    const offenders: string[] = [];
+    for (const path of PAGES) {
+      await page.goto(path);
+      await page.waitForTimeout(800); // 마운트 후 언어 반영까지
+      const hits = await page.evaluate(() => {
+        const out = new Set<string>();
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let n: Node | null;
+        while ((n = walk.nextNode())) {
+          const el = n.parentElement;
+          if (!el || el.closest("script,style")) continue;
+          // 화면에 실제로 보이는 것만
+          if (!(el.offsetWidth || el.offsetHeight || el.getClientRects().length)) continue;
+          const t = (n.textContent || "").trim();
+          if (/[가-힣]/.test(t)) out.add(t.slice(0, 70));
+        }
+        document.querySelectorAll("[aria-label],[placeholder],[title],[alt]").forEach((el) => {
+          for (const a of ["aria-label", "placeholder", "title", "alt"]) {
+            const v = el.getAttribute(a);
+            if (v && /[가-힣]/.test(v)) out.add(`[${a}] ${v.slice(0, 70)}`);
+          }
+        });
+        return [...out];
+      });
+      hits.filter((h) => !ALLOWED.has(h)).forEach((h) => offenders.push(`${path} — ${h}`));
+    }
+
+    expect(offenders, `영어 모드에 한국어가 남아 있어요:\n${offenders.join("\n")}`).toEqual([]);
   });
 });

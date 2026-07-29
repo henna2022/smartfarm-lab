@@ -77,8 +77,19 @@ export function getLang(): Lang {
   return safeGet(KEY) === "en" ? "en" : "ko";
 }
 
+// ━━━ <html lang> 동기화 ━━━
+//   app/layout.tsx 는 서버 컴포넌트라 lang="ko" 로 고정 렌더된다(그래야 하이드레이션이
+//   맞는다). 그대로 두면 영어로 바꿔도 문서는 계속 "한국어"라고 선언돼 있어서,
+//   화면 낭독기가 영어 문장을 한국어 음성엔진으로 읽는다 — 알아들을 수 없게 된다.
+//   axe 의 html-has-lang 은 속성이 "있는지"만 보므로 이 어긋남을 잡지 못한다.
+//   React 렌더 밖에서 속성만 바꾸므로 하이드레이션에는 영향이 없다.
+function syncDocumentLang(l: Lang) {
+  if (typeof document !== "undefined") document.documentElement.lang = l;
+}
+
 export function setLang(l: Lang) {
   safeSet(KEY, l);
+  syncDocumentLang(l);
   emit();
 }
 
@@ -109,6 +120,8 @@ export function useLang(): Lang {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     consumeLangParam();
+    // 저장된 언어가 en 인 채로 새로 연 경우 — setLang 을 거치지 않으므로 여기서 맞춘다
+    syncDocumentLang(getLang());
     // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR 마크업과 첫 클라이언트 렌더를 ko로 일치시키기 위한 표준 마운트 게이트(설계 의도, ControlHubPage와 같은 이유)
     setMounted(true);
   }, []);
