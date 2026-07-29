@@ -27,7 +27,7 @@ import {
   Station,
   StationState,
 } from "@/lib/sim";
-import { setTestMode, unlockTestMode, useTestMode } from "@/lib/testMode";
+import { turnOffTestMode, unlockTestMode, useTestMode } from "@/lib/testMode";
 import { Lang, pick, setLang, useLang } from "@/lib/lang";
 
 const cell = (row: SimRow, key: string): unknown =>
@@ -222,7 +222,7 @@ function TestModeToggle() {
   const click = async () => {
     setMsg(null);
     if (on) {
-      setTestMode(false);
+      await turnOffTestMode();
       return;
     }
     const pin = window.prompt(

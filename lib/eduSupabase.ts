@@ -304,9 +304,15 @@ export async function fetchRoomScores(): Promise<RoomScoreRow[] | null> {
 }
 
 /**
- * 방의 기록이 기존보다 좋을 때만 upsert 한다 (먼저 읽고 비교 — 최고 기록 유지).
+ * 방의 기록이 기존보다 좋을 때만 upsert 한다 (최고 기록 유지).
  * valAccPct 는 %(0~100) — DB에는 0~1 real 로 저장한다 (migration-003 규약).
  * 성공적으로 "새 기록"을 올렸을 때만 true. 실패·미설치·기존 기록 이하는 false (조용히).
+ *
+ * 읽기(fetchRoomScores)와 달리 쓰기는 Supabase 로 직접 보내지 않고 우리 서버
+ * (/api/score)를 거친다 — anon 키가 브라우저 번들에 그대로 있어, 직접 upsert
+ * 구조에서는 개발자도구로 학습 없이 아무 방이나 100% 로 올릴 수 있기 때문이다.
+ * 서버가 방 번호·정확도·표본 수를 검증하고 요청 수를 제한하며, 서비스 키를 넣으면
+ * DB 쪽 anon 쓰기까지 잠글 수 있다 (supabase/migration-006-scores-lockdown.sql).
  */
 export async function upsertRoomScoreIfBetter(
   room: number,
@@ -315,30 +321,24 @@ export async function upsertRoomScoreIfBetter(
 ): Promise<boolean> {
   if (!eduConfigured() || roomScoresTableMissing) return false;
   if (!Number.isInteger(room) || room < 1 || room > 15) return false;
-  const valAcc = Math.max(0, Math.min(1, valAccPct / 100));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const rows = await rest<Pick<RoomScoreRow, "room" | "val_acc">[]>(
-      `room_scores?room=eq.${room}&select=room,val_acc`
-    );
-    const prev = rows[0]?.val_acc;
-    if (prev != null && prev >= valAcc) return false; // 기존 최고 기록 유지
-    const saved = await rest<RoomScoreRow[]>("room_scores", {
+    const res = await fetch("/api/score", {
       method: "POST",
-      // 같은 방 행이 이미 있으면 병합(upsert). return=representation — rest()는 JSON 본문을 기대한다
-      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-      body: JSON.stringify([
-        { room, val_acc: valAcc, samples, updated_at: new Date().toISOString() },
-      ]),
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ room, valAccPct, samples }),
     });
-    // 위에서 읽고 여기서 쓰는 사이에 다른 탭이 더 좋은 기록을 올렸을 수 있다.
-    // migration-004 의 room_scores_keep_best 트리거가 그런 경우 기존 값을 지키므로,
-    // 돌아온 행이 우리가 보낸 값인지 확인해야 "새 기록" 안내가 사실이 된다.
-    // (val_acc 는 real 이라 왕복에 미세한 오차가 생긴다 → 허용 오차로 비교)
-    const stored = saved[0]?.val_acc;
-    return stored != null && Math.abs(stored - valAcc) < 1e-4;
-  } catch (err) {
-    markRoomScoresMissing(err);
+    if (!res.ok) return false; // 오류 UI 없음 — 수업 흐름 우선 (기존 동작 그대로)
+    const data = (await res.json()) as { posted?: boolean; tableMissing?: boolean };
+    // migration-003 미적용 DB — 한 번 알면 이후 호출은 조용히 건너뛴다
+    if (data.tableMissing) roomScoresTableMissing = true;
+    return data.posted === true;
+  } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

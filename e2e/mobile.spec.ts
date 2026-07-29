@@ -10,6 +10,13 @@ import { openVirtualSensorLab, lockRoom } from "./helpers";
 
 const RUN_MOBILE = !!process.env.MOBILE;
 
+// 라이브 리더보드 보호 — a11y.spec.ts 와 같은 이유로 쓰기 경로를 통째로 끊는다.
+// 이 스위트는 상태를 시드해서 화면만 여는 편이지만, 앞으로 평가를 실제로 도는
+// 테스트가 늘어도 운영 DB 가 오염되지 않도록 공통으로 막아 둔다.
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/score", (route) => route.abort());
+});
+
 const ROOM = "1";
 const STATE_KEY = `dg_sim_state:${ROOM}`;
 

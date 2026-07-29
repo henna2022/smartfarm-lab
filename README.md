@@ -23,13 +23,19 @@
 
 선생님 전용 화면 `/teacher` — 방별 리더보드(10초 갱신)와 실습 데이터 초기화 패널. 방 배정 없이 열립니다.
 
-보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요), `app/api/device`(보드 제어 쓰기 프록시), `app/api/reset`(실습 데이터 초기화 · PIN 서버 검사 · 분당 8회), `app/api/test-mode`(단계 잠금 해제 비밀번호 검사).
+보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 격자 범위 검사 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요 · 요청 제한), `app/api/device`(보드 제어 쓰기 프록시 · IP/보드별 제한), `app/api/score`(리더보드 기록 쓰기 프록시), `app/api/reset`(실습 데이터 초기화 · PIN 서버 검사 · 분당 8회), `app/api/test-mode`(단계 잠금 해제 비밀번호 검사).
+
+요청 제한의 기준이 되는 요청자 IP는 [`lib/rateLimit.ts`](lib/rateLimit.ts)의 `clientIp()` 한 곳에서 정한다. `x-forwarded-for`의 맨 왼쪽 값은 클라이언트가 직접 써 보낼 수 있어(요청마다 바꾸면 제한이 통째로 무력화된다) 쓰지 않고, 앞단이 채우는 `x-vercel-forwarded-for` → `x-real-ip` → `x-forwarded-for`의 맨 오른쪽 순으로 읽는다.
 
 ### 보드 제어 쓰기가 서버를 거치는 이유
 
 교육용 Supabase의 anon 키는 `NEXT_PUBLIC_`이라 브라우저 번들에 그대로 들어갑니다. 브라우저가 Supabase로 직접 PATCH 하는 구조에서는 개발자도구에서 같은 키로 **아무 방 보드나** 조작할 수 있습니다. 그래서 읽기(2초 폴링)는 Supabase로 직접 가지만, **쓰기는 전부 `/api/device`를 거칩니다** — 서버가 보드 이름·컬럼·GPIO 핀·LCD 규격을 검증하고 요청 수를 제한합니다.
 
-`EDU_SUPABASE_SERVICE_KEY`(서버 전용)를 넣고 [`supabase/migration-005-lockdown.sql`](supabase/migration-005-lockdown.sql)을 적용하면 DB 단에서도 anon 쓰기가 잠깁니다(보드의 자가 리셋만 허용). 키를 비워 두면 서버가 기존처럼 anon 키로 쓰므로 동작은 그대로입니다.
+`EDU_SUPABASE_SERVICE_KEY`(서버 전용)를 넣고 [`supabase/migration-005-lockdown.sql`](supabase/migration-005-lockdown.sql)을 적용하면 DB 단에서도 anon 쓰기가 잠깁니다(보드의 자가 리셋만 허용). 키를 비워 두면 서버가 기존처럼 anon 키로 쓰므로 동작은 그대로입니다. 리더보드(`room_scores`)도 같은 구조입니다 — 쓰기는 `app/api/score`를 거치고, [`supabase/migration-006-scores-lockdown.sql`](supabase/migration-006-scores-lockdown.sql)을 적용하면 anon 직접 쓰기가 잠깁니다(읽기는 그대로 열려 있어야 `/teacher` 리더보드가 보입니다). 둘 다 **서비스 키 등록 → 재배포 → SQL 실행** 순서를 지켜야 합니다.
+
+측정값(`sensor_readings`)만은 보드가 anon 키로 직접 INSERT 하는 구조라 같은 수를 쓸 수 없습니다. 대신 [`supabase/migration-007-readings-throttle.sql`](supabase/migration-007-readings-throttle.sql)이 보드당 최소 간격(1초)을 걸어 도배를 막습니다 — 실측 전송 간격이 8초대라 정상 전송은 걸리지 않고, 앱·펌웨어 변경도 필요 없어 순서를 지킬 것이 없습니다.
+
+테스트 모드(단계 잠금 해제)는 켜져 있다는 사실 자체를 서버가 HMAC 으로 서명한 httpOnly 쿠키로 들고 있습니다. 브라우저 스크립트가 그 쿠키를 읽지도 쓰지도 못하므로, 개발자도구에서 저장소 값을 바꾸는 것만으로는 잠금이 열리지 않습니다. 서명 비밀은 `EDU_TEST_SECRET`(선택 · 미설정 시 비밀번호에서 파생)입니다.
 
 인증이 없는 수업용 구조라 **"요청한 브라우저가 정말 그 방인지"는 서버도 알 수 없습니다.** 위 조치가 없애는 것은 임의 값·임의 핀·무제한 반복이지 방 사칭이 아닙니다.
 

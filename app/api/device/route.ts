@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, createRateLimiter } from "@/lib/rateLimit";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 보드 제어 프록시 (STEP 3 원격 제어 · SQL 콘솔 · 캡스톤 실물 연동)
@@ -20,8 +21,11 @@ const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
 const ANON_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
 const SERVICE_KEY = process.env.EDU_SUPABASE_SERVICE_KEY;
 
-// 수업에 존재하는 보드만 (교사 테스트 00 + 학생 01~16)
-const DEVICE_ID = /^esp32-(0[0-9]|1[0-6])$/;
+// 앱이 실제로 여는 보드만 — 방 번호 1~15(+예비 16)가 esp32-01~16 에 1:1로 붙는다.
+// 교사 테스트 보드 esp32-00 은 뺀다: 앱에 0번 방이 없어(lib/sim 의 ROOMS) 정상 흐름에서는
+// 절대 이 값이 오지 않고, 열어 두면 학생이 교탁 보드를 원격으로 켜고 끌 수 있을 뿐이다.
+// 교사는 00 번을 SQL·시리얼로 다룬다 (docs/beta-test-checklist.md 머리말).
+const DEVICE_ID = /^esp32-(0[1-9]|1[0-6])$/;
 // firmware/src/main.cpp 화이트리스트 · supabase/migration-004 제약과 같은 목록
 const PROBE_PINS = [18, 19, 23, 26, 27];
 // 1602 LCD 1행에 표시할 수 있는 값 (앱 SQL 검사기와 같은 규격)
@@ -30,22 +34,12 @@ const LCD_NAME = /^[A-Za-z0-9 ]{1,16}$/;
 // 요청 제한 — /api/kma 와 같은 최선 노력 방어(서버리스라 인스턴스별).
 // 교실 15명이 같은 공인 IP로 나가고, 실물 연동은 10초마다 평가하며 한 번에
 // 최대 2건(LED·팬)을 보낸다 → 분당 180 이상은 정상 사용으로 보기 어렵다.
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX = 240;
-const rateHits = new Map<string, number[]>();
+const ipLimit = createRateLimiter({ windowMs: 60_000, max: 240 });
 
-function overRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const recent = (rateHits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
-  recent.push(now);
-  rateHits.set(ip, recent);
-  if (rateHits.size > 1000) {
-    for (const [k, v] of rateHits) {
-      if (v.every((t) => now - t >= RATE_WINDOW_MS)) rateHits.delete(k);
-    }
-  }
-  return recent.length > RATE_MAX;
-}
+// 보드 한 대 기준 상한 — IP 제한만 두면 한 브라우저가 240회를 16대에 흩뿌려
+// 남의 방 펌프를 계속 눌러댈 수 있다. 실물 연동은 10초마다 평가하며 한 번에
+// 최대 2건(LED·팬)을 보내므로, 보드 하나당 분당 40이면 정상 사용에 넉넉하다.
+const deviceLimit = createRateLimiter({ windowMs: 60_000, max: 40, maxKeys: 100 });
 
 type Patch = Partial<{
   led_on: boolean;
@@ -102,8 +96,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
   }
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (overRateLimit(ip)) {
+  if (ipLimit.over(clientIp(req))) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
@@ -118,10 +111,18 @@ export async function POST(req: NextRequest) {
   if (!DEVICE_ID.test(deviceId)) {
     return NextResponse.json({ error: "BAD_DEVICE_ID" }, { status: 400 });
   }
-
   const checked = validatePatch(body.patch);
   if (!checked.ok) {
     return NextResponse.json({ error: "BAD_PATCH", why: checked.why }, { status: 400 });
+  }
+
+  // 보드별 상한은 **상류에 실제로 나갈 요청만** 센다.
+  //   ▸ 규격을 통과한 보드 이름만 — 아무 문자열이나 맵에 쌓이지 않게.
+  //   ▸ 값 검사 뒤에 — 앞에 두면 엉터리 patch 를 40번 보내는 것만으로 그 방의
+  //     한도를 태워, 정작 그 방 학생의 정상 조작이 1분간 429가 된다. 상류에
+  //     닿지도 않는 요청으로 남의 방을 막을 수 있으면 제한이 공격 도구가 된다.
+  if (deviceLimit.over(deviceId)) {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
   // 서비스 키가 있으면 그것으로 — anon 쓰기를 DB에서 잠근 뒤에도 이 경로만 살아 있다

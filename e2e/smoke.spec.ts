@@ -180,17 +180,12 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 실제 tfjs 학습(임베딩 추출 포함)이 도는 테스트 — CPU 백엔드 폴백까지 감안해 여유 있게
     test.setTimeout(300_000);
     await lockRoom(page);
-    // 리더보드 REST는 라우트 목으로 — 라이브 DB에 room_scores가 없어도 결정적으로
-    // 검증하고, 실측 점수가 라이브 리더보드에 올라가는 것도 막는다.
-    const rsGets: string[] = [];
+    // 리더보드 쓰기는 서버(/api/score)를 거친다 — 라우트 목으로 결정적으로 검증하고,
+    // 실측 점수가 라이브 리더보드에 올라가는 것도 막는다(서버가 아예 돌지 않는다).
     const rsPosts: Record<string, unknown>[] = [];
-    await page.route("**/rest/v1/room_scores**", (route) => {
-      if (route.request().method() === "POST") {
-        rsPosts.push(...(route.request().postDataJSON() as Record<string, unknown>[]));
-        return route.fulfill({ status: 201, json: route.request().postDataJSON() });
-      }
-      rsGets.push(route.request().url());
-      return route.fulfill({ json: [] }); // 기존 기록 없음 → 이번 점수가 새 기록
+    await page.route("**/api/score", (route) => {
+      rsPosts.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ json: { posted: true } }); // 기존 기록 없음 → 새 기록
     });
     await page.goto("/control/yolo");
 
@@ -283,15 +278,13 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.stations.yolo.active).toBe(true);
     expect(state.stations.yolo.payload.images).toBe(32);
 
-    // 리더보드 upsert — 방 1의 실측 검증 정확도가 0~1 real로 POST 된다
+    // 리더보드 upsert — 방 1의 실측 검증 정확도가 %(0~100)로 서버에 POST 된다
+    //   (0~1 real 변환·최고 기록 비교는 이제 서버가 한다 — app/api/score/route.ts)
     //   (교육용 Supabase env 미설정 빌드는 요청 자체가 없으므로 이 검증만 생략)
-    if (rsGets.length + rsPosts.length > 0) {
+    if (rsPosts.length > 0) {
       expect(rsPosts).toHaveLength(1);
       expect(rsPosts[0].room).toBe(1);
-      expect((rsPosts[0].val_acc as number) * 100).toBeCloseTo(
-        state.yolo_runs[0].accuracy,
-        5
-      );
+      expect(rsPosts[0].valAccPct as number).toBeCloseTo(state.yolo_runs[0].accuracy, 5);
       expect(rsPosts[0].samples).toBe(24); // 32장 중 홀드아웃 8장 제외
       await expect(
         page.getByText("우리 방 기록이 리더보드에 올라갔어요", { exact: false })

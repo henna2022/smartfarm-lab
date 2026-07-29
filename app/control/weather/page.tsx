@@ -163,6 +163,8 @@ const ERROR_EN: Record<string, string> = {
     "The server doesn't have a KMA API key set up right now. Please continue in 🧪 demo mode.",
   RATE_LIMITED: "Too many requests. Please wait a moment and try again.",
   NO_LOCATION: "A location (lat, lon) or grid (nx, ny) is required.",
+  OUT_OF_RANGE:
+    "KMA observations are only available inside Korea. Please pick a region below.",
   UPSTREAM_REJECTED:
     "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 demo mode.",
   BAD_RESPONSE:

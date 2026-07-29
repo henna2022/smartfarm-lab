@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchUpstream, UpstreamError } from "@/lib/upstream";
+import { clientIp, createRateLimiter } from "@/lib/rateLimit";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 기상청 초단기실황 프록시 (STEP 1 실습용)
@@ -87,21 +88,7 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 120;
 
 const gridCache = new Map<string, { at: number; body: unknown }>();
-const rateHits = new Map<string, number[]>();
-
-function overRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const recent = (rateHits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
-  recent.push(now);
-  rateHits.set(ip, recent);
-  if (rateHits.size > 1000) {
-    // 창을 벗어난 IP 정리 — 오래 살아 있는 인스턴스에서 맵이 무한히 자라지 않게
-    for (const [k, v] of rateHits) {
-      if (v.every((t) => now - t >= RATE_WINDOW_MS)) rateHits.delete(k);
-    }
-  }
-  return recent.length > RATE_MAX;
-}
+const rateLimit = createRateLimiter({ windowMs: RATE_WINDOW_MS, max: RATE_MAX });
 
 function cacheGet(key: string): unknown | null {
   const hit = gridCache.get(key);
@@ -120,6 +107,23 @@ function cacheSet(key: string, body: unknown) {
   }
   gridCache.set(key, { at: Date.now(), body });
 }
+
+// ━━━ 격자 범위 검사 ━━━
+//   ▸ 60초 캐시는 "같은 격자면 상류를 다시 부르지 않는다"로 상류 호출을 접는데,
+//     격자 값을 검사하지 않으면 매 요청 다른 nx·ny 를 넣어 캐시를 헛돌게 할 수
+//     있다. 캐시는 200칸에서 가장 오래된 것부터 버리므로, 무작위 격자를 흘려
+//     넣으면 교실이 방금 채운 칸이 밀려나고 모든 요청이 상류로 나간다.
+//     한 번 나갈 때마다 실황·예보 두 번이라 운영자 일일 쿼터가 그만큼 빨리 준다.
+//   ▸ 기상청 5km 격자는 남한을 덮는 유한한 판이다. 그 밖 좌표는 상류에도 자료가
+//     없어 어차피 NO_DATA 로 끝난다 — 나가기 전에 여기서 끊는다.
+const GRID_NX_MAX = 149;
+const GRID_NY_MAX = 253;
+const inGrid = (nx: number, ny: number) =>
+  Number.isInteger(nx) && nx >= 1 && nx <= GRID_NX_MAX &&
+  Number.isInteger(ny) && ny >= 1 && ny <= GRID_NY_MAX;
+// 남한을 넉넉히 감싸는 위경도 상자 (제주 남단·독도까지 포함)
+const IN_KOREA = (lat: number, lon: number) =>
+  lat >= 32 && lat <= 40 && lon >= 123 && lon <= 133;
 
 const PTY_TEXT: Record<string, string> = {
   "0": "없음", "1": "비", "2": "비/눈", "3": "눈",
@@ -179,8 +183,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (overRateLimit(ip)) {
+  if (rateLimit.over(clientIp(req))) {
     return NextResponse.json(
       {
         error: "RATE_LIMITED",
@@ -203,11 +206,31 @@ export async function POST(req: NextRequest) {
   let nx = Number(body.nx);
   let ny = Number(body.ny);
   if (Number.isFinite(lat) && Number.isFinite(lon)) {
+    if (!IN_KOREA(lat, lon)) {
+      return NextResponse.json(
+        {
+          error: "OUT_OF_RANGE",
+          friendly:
+            "기상청 실황은 우리나라 안에서만 받아올 수 있어요. 아래에서 지역을 골라 주세요.",
+        },
+        { status: 400 }
+      );
+    }
     ({ nx, ny } = latLonToKmaGrid(lat, lon));
   }
   if (!Number.isFinite(nx) || !Number.isFinite(ny)) {
     return NextResponse.json(
       { error: "NO_LOCATION", friendly: "위치(lat, lon) 또는 격자(nx, ny)가 필요해요." },
+      { status: 400 }
+    );
+  }
+  if (!inGrid(nx, ny)) {
+    return NextResponse.json(
+      {
+        error: "OUT_OF_RANGE",
+        friendly:
+          "기상청 실황은 우리나라 안에서만 받아올 수 있어요. 아래에서 지역을 골라 주세요.",
+      },
       { status: 400 }
     );
   }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 실습 데이터 초기화 (선생님 화면 전용)
@@ -19,7 +20,7 @@ import { NextRequest, NextResponse } from "next/server";
 const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
 const ANON_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
 const SERVICE_KEY = process.env.EDU_SUPABASE_SERVICE_KEY;
-const RESET_PIN = process.env.EDU_RESET_PIN ?? "4300";
+const RESET_PIN = pinFromEnv(process.env.EDU_RESET_PIN, "4300");
 
 // ━━━ PIN 시도 제한 ━━━
 //   ▸ PIN 은 짧고(교사가 수업 중에 입력한다) 학생 허브에 /teacher 링크가 보인다.
@@ -28,22 +29,9 @@ const RESET_PIN = process.env.EDU_RESET_PIN ?? "4300";
 //   ▸ 선생님의 정상 사용은 수업당 몇 번뿐이라 분당 8회면 넉넉하다.
 //   ▸ 다른 라우트와 같은 최선 노력 방어다(서버리스라 인스턴스별). 그래도
 //     "한 브라우저가 초당 수십 번"이라는 유일한 현실적 공격 모양은 끊는다.
-const PIN_WINDOW_MS = 60_000;
-const PIN_MAX = 8;
-const pinHits = new Map<string, number[]>();
-
-function overPinLimit(ip: string): boolean {
-  const now = Date.now();
-  const recent = (pinHits.get(ip) ?? []).filter((t) => now - t < PIN_WINDOW_MS);
-  recent.push(now);
-  pinHits.set(ip, recent);
-  if (pinHits.size > 500) {
-    for (const [k, v] of pinHits) {
-      if (v.every((t) => now - t >= PIN_WINDOW_MS)) pinHits.delete(k);
-    }
-  }
-  return recent.length > PIN_MAX;
-}
+//   ▸ 요청자 IP 판별은 lib/rateLimit 의 clientIp 로 모았다 — 위조 가능한
+//     헤더 칸을 세면 이 제한이 있으나 마나가 된다.
+const pinLimit = createRateLimiter({ windowMs: 60_000, max: 8, maxKeys: 500 });
 
 type TargetResult = { target: string; ok: boolean; detail: string };
 
@@ -99,17 +87,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
   }
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (overPinLimit(ip)) {
-    return NextResponse.json(
-      {
-        error: "RATE_LIMITED",
-        friendly: "시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.",
-      },
-      { status: 429 }
-    );
-  }
-
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -117,7 +94,22 @@ export async function POST(req: NextRequest) {
     body = {};
   }
 
-  if (typeof body.pin !== "string" || body.pin !== RESET_PIN) {
+  // 세는 것은 **틀린 시도만**이다.
+  //   교실은 전원이 하나의 공인 IP(NAT)로 나간다. 맞는 비밀번호까지 같은 카운터를
+  //   쓰면, 학생이 틀린 비밀번호를 분당 8번씩 계속 던지는 것만으로 선생님의 초기화를
+  //   수업 내내 막을 수 있다 — 제한이 곧 공격 도구가 된다.
+  //   맞는 비밀번호를 아는 사람은 어차피 지울 수 있으므로 통과시켜도 잃는 것이 없고,
+  //   전수 대입은 틀린 시도를 세는 것만으로 그대로 끊긴다.
+  if (typeof body.pin !== "string" || !body.pin || body.pin !== RESET_PIN) {
+    if (pinLimit.over(clientIp(req))) {
+      return NextResponse.json(
+        {
+          error: "RATE_LIMITED",
+          friendly: "시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.",
+        },
+        { status: 429 }
+      );
+    }
     return NextResponse.json({ error: "BAD_PIN" }, { status: 403 });
   }
 

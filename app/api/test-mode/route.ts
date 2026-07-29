@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHmac, timingSafeEqual } from "crypto";
+import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 테스트 모드 잠금 해제 (세부 단계 잠금 우회 — 교사·검수자용)
@@ -7,40 +9,68 @@ import { NextRequest, NextResponse } from "next/server";
 //     그러면 앞 단계를 건너뛰는 것이 반 전체에 퍼진다.
 //   ▸ /api/reset 과 같은 성격의 잠금이다 — 실수·장난을 막는 장치이지 보안이 아니다.
 //     그래서 같은 방식으로 시도 횟수를 제한한다.
-//   ▸ 통과해도 서버가 하는 일은 없다. 브라우저가 자기 화면의 잠금을 푸는 것뿐이다.
+//
+// ━━━ 왜 켜짐 상태를 서버가 서명해서 들고 있나 ━━━
+//   예전에는 통과 뒤 브라우저가 localStorage 에 dg_test_mode="1" 을 적는 것으로
+//   끝냈다. 그러면 비밀번호를 아예 몰라도 개발자도구에 한 줄
+//       localStorage.setItem('dg_test_mode','1')
+//   이면 잠금이 통째로 열린다 — 막으려던 "장난"이 정확히 이 모양이라, 서버 검사가
+//   사실상 아무것도 지키지 못하고 있었다.
+//   이제 통과하면 서버가 HMAC 으로 서명한 값을 httpOnly 쿠키에 담아 준다.
+//     · httpOnly 라 브라우저 스크립트가 읽지도 쓰지도 못한다.
+//     · 같은 이름의 쿠키를 손으로 만들어도 서명이 맞지 않아 GET 검사에서 떨어진다.
+//     · 서명 재료(비밀번호·서버 비밀)는 서버 밖으로 나가지 않는다.
+//   남는 한계: 화면을 그리는 판단 자체는 결국 브라우저 안에 있다. 개발자도구로
+//   자바스크립트를 직접 건드리는 수준까지는 이 방식으로도 못 막는다 — 그건 학생
+//   인증이 있어야 하는 이야기이고, 이 수업의 범위 밖이다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const TEST_PIN = process.env.EDU_TEST_PIN ?? "0526";
+const TEST_PIN = pinFromEnv(process.env.EDU_TEST_PIN, "0526");
 
-const WINDOW_MS = 60_000;
-const MAX_TRIES = 8;
-const hits = new Map<string, number[]>();
+// 서명 비밀. 따로 넣지 않으면 비밀번호에서 만든다 — 토큰을 위조하려면 어차피
+// 비밀번호가 필요하고, 비밀번호를 이미 아는 사람은 그냥 켜면 되므로 손해가 없다.
+const SECRET = process.env.EDU_TEST_SECRET?.trim() || `dg-test-mode:${TEST_PIN}`;
 
-function overLimit(ip: string): boolean {
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 500) {
-    for (const [k, v] of hits) {
-      if (v.every((t) => now - t >= WINDOW_MS)) hits.delete(k);
-    }
+const COOKIE = "dg_tm";
+const MAX_AGE_S = 12 * 60 * 60; // 수업 하루치 — 다음 날에는 다시 비밀번호를 묻는다
+
+const tryLimit = createRateLimiter({ windowMs: 60_000, max: 8, maxKeys: 500 });
+// GET 은 서명 검사만 하는 값싼 경로지만(상류 호출 없음), 그래도 상한은 둔다.
+// 화면마다 마운트 때 한 번 부르므로 넉넉해야 한다.
+const checkLimit = createRateLimiter({ windowMs: 60_000, max: 600 });
+
+// httpOnly — 브라우저 스크립트가 읽지도 쓰지도 못하게 하는 것이 이 잠금의 핵심이다.
+// secure 는 프로덕션에서만: 로컬 개발·교실 내 http 접속에서도 동작해야 한다.
+const COOKIE_OPTS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  path: "/",
+  secure: process.env.NODE_ENV === "production",
+};
+
+const sign = (exp: string) => createHmac("sha256", SECRET).update(exp).digest("hex");
+
+/** 서명·만료가 모두 성립하는 토큰인가 (형식이 조금이라도 어긋나면 false) */
+function validToken(raw: string | undefined): boolean {
+  if (!raw) return false;
+  const [exp, sig] = raw.split(".");
+  if (!exp || !sig || !/^\d+$/.test(exp)) return false;
+  if (Number(exp) < Date.now()) return false;
+  const expected = sign(exp);
+  // 길이가 다르면 timingSafeEqual 이 던진다 — 먼저 확인하고 같은 길이일 때만 비교
+  if (sig.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+}
+
+/** 현재 요청이 테스트 모드인지 — 화면이 마운트될 때마다 이걸로 확인한다 */
+export async function GET(req: NextRequest) {
+  if (checkLimit.over(clientIp(req))) {
+    return NextResponse.json({ on: false }, { status: 429 });
   }
-  return recent.length > MAX_TRIES;
+  return NextResponse.json({ on: validToken(req.cookies.get(COOKIE)?.value) });
 }
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (overLimit(ip)) {
-    return NextResponse.json(
-      {
-        error: "RATE_LIMITED",
-        friendly: "시도가 너무 잦아요. 1분 뒤에 다시 해주세요.",
-      },
-      { status: 429 }
-    );
-  }
-
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -48,9 +78,32 @@ export async function POST(req: NextRequest) {
     body = {};
   }
 
-  if (typeof body.pin !== "string" || body.pin !== TEST_PIN) {
+  // ── 끄기는 비밀번호 없이 ── 켜 둔 PC 를 정리하는 동작이라 막을 이유가 없고,
+  // 여기에 비밀번호를 요구하면 리허설 뒤 정리가 번거로워진다.
+  if (body.off === true) {
+    const res = NextResponse.json({ ok: true, on: false });
+    res.cookies.set(COOKIE, "", { ...COOKIE_OPTS, maxAge: 0 });
+    return res;
+  }
+
+  // 세는 것은 **틀린 시도만**이다 — /api/reset 과 같은 이유다. 교실이 하나의 공인
+  // IP 로 나가므로, 맞는 비밀번호까지 같은 카운터를 쓰면 학생이 틀린 값을 계속
+  // 던지는 것만으로 선생님이 리허설 중에 테스트 모드를 못 켜게 만들 수 있다.
+  if (typeof body.pin !== "string" || !body.pin || body.pin !== TEST_PIN) {
+    if (tryLimit.over(clientIp(req))) {
+      return NextResponse.json(
+        {
+          error: "RATE_LIMITED",
+          friendly: "시도가 너무 잦아요. 1분 뒤에 다시 해주세요.",
+        },
+        { status: 429 }
+      );
+    }
     return NextResponse.json({ error: "BAD_PIN" }, { status: 403 });
   }
 
-  return NextResponse.json({ ok: true });
+  const exp = String(Date.now() + MAX_AGE_S * 1000);
+  const res = NextResponse.json({ ok: true, on: true });
+  res.cookies.set(COOKIE, `${exp}.${sign(exp)}`, { ...COOKIE_OPTS, maxAge: MAX_AGE_S });
+  return res;
 }

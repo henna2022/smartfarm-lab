@@ -14,6 +14,17 @@ import path from "node:path";
 const RUN_A11Y = !!process.env.A11Y;
 const OUT_DIR = path.join(__dirname, "..", "test-results", "a11y");
 
+// ━━━ 라이브 리더보드 보호 (전 테스트 공통) ━━━
+//   이 스위트는 STEP 2 를 실제로 학습·평가까지 돌린다 — 그 끝에 리더보드 upsert 가
+//   따라붙어서, 막지 않으면 스캔을 돌릴 때마다 실측 점수가 운영 DB 의 1번 방 기록을
+//   덮어쓴다. 쓰기 경로는 /api/score 한 곳이므로 여기서 통째로 끊는다.
+//   (예전에는 브라우저가 Supabase 로 직접 써서 **/rest/v1/room_scores** 를 막았는데,
+//    쓰기가 서버 경유로 바뀌면서 그 목이 아무것도 잡지 못하게 됐다 — 실제로 한 번
+//    새 나갔다. 읽기 목은 각 테스트에 그대로 두고, 쓰기만 여기서 공통으로 막는다.)
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/score", (route) => route.abort());
+});
+
 const ROOM = "1";
 const STATE_KEY = `dg_sim_state:${ROOM}`;
 
@@ -140,8 +151,7 @@ test.describe("axe-core 접근성 감사", () => {
   test("STEP 2 /control/yolo — 위저드 단계별(견본·웹캠·시험 문제·학습·평가·품질 실험·판단보류 실험·진단) 스캔", async ({ page }) => {
     test.setTimeout(300_000); // 실제 tfjs 학습(임베딩 추출 포함)이 도는 화면
     await lockRoom(page);
-    // 평가 후 리더보드 upsert가 라이브 DB로 나가지 않게 차단 (helper는 조용히 넘어간다)
-    await page.route("**/rest/v1/room_scores**", (route) => route.abort());
+    // 평가 후 리더보드 upsert는 파일 상단 beforeEach 가 /api/score 에서 막는다
     await page.goto("/control/yolo");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
