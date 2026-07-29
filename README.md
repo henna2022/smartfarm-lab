@@ -59,9 +59,10 @@ vercel --prod     # 배포
   | `KMA_SERVICE_KEY` | 필수 | 기상청 인증키. 없으면 전 학생이 체험 모드 날씨 |
   | `NEXT_PUBLIC_EDU_SUPABASE_URL` | 실물 모드 | 교육용 Supabase — 없으면 STEP 3·캡스톤이 체험 모드 |
   | `NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY` | 실물 모드 | 위와 한 쌍 (브라우저 번들에 인라인됨) |
-  | `EDU_SUPABASE_SERVICE_KEY` | 권장 | 서버 경유 쓰기·초기화 삭제 권한·migration-005 전제 |
+  | `EDU_SUPABASE_SERVICE_KEY` | 권장 | 서버 경유 쓰기·초기화 삭제 권한·migration-005/006 전제 |
   | `EDU_RESET_PIN` | 권장 | `/teacher` 초기화 PIN (미설정 시 코드 기본값 `4300`) |
-  | `EDU_TEST_PIN` | 선택 | 단계 잠금 해제용 테스트 모드 비밀번호 (미설정 시 `0526`) |
+  | `EDU_TEST_PIN` | 선택 | 단계 잠금 해제용 테스트 모드 비밀번호 (미설정 시 `0526`). 변수를 만들고 **값을 비워 두면 안 됩니다** — 빈 값은 코드 기본값으로 되돌아갑니다 |
+  | `EDU_TEST_SECRET` | 선택 | 테스트 모드 쿠키 서명 비밀 (미설정 시 비밀번호에서 파생). 켜짐 상태는 이 서명으로만 인정되므로 브라우저 저장소 조작으로는 잠금이 열리지 않습니다 |
 - 스택: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Recharts · lucide-react · Paperlogy 로컬 폰트
 
 ## 펌웨어 (firmware/)
