@@ -15,7 +15,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
-import { Sprout, X, Check, Database, ClipboardCheck, FlaskConical } from "lucide-react";
+import { Sprout, X, Check, Database, ClipboardCheck, FlaskConical, Languages } from "lucide-react";
 import {
   depthSummary,
   getLockedRoom,
@@ -28,14 +28,41 @@ import {
   StationState,
 } from "@/lib/sim";
 import { setTestMode, unlockTestMode, useTestMode } from "@/lib/testMode";
+import { Lang, pick, setLang, useLang } from "@/lib/lang";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
 
+// ━━━ 언어 토글 — 누르면 바뀔 언어를 보여준다(현재 ko면 "English", en이면 "한국어") ━━━
+//   ▸ lib/lang 의 useLang() 이 하이드레이션 게이트를 내장하고 있어 여기서는 그냥 쓰면 된다.
+export function LangToggle({
+  className = "",
+  compact = false,
+}: {
+  className?: string;
+  /** 좁은 헤더용 — lg 미만에서 글자를 숨기고 아이콘만 남긴다 (aria-label 은 항상 유지) */
+  compact?: boolean;
+}) {
+  const lang = useLang();
+  return (
+    <button
+      type="button"
+      onClick={() => setLang(lang === "en" ? "ko" : "en")}
+      aria-label={lang === "en" ? "한국어로 전환" : "Switch to English"}
+      className={`inline-flex items-center gap-1 text-xs font-bold text-txt2 bg-white border border-brd rounded-full px-3 py-1.5 hover:border-g3 whitespace-nowrap shrink-0 ${className}`}
+    >
+      <Languages className="w-3.5 h-3.5 shrink-0" />
+      <span className={compact ? "hidden lg:inline" : undefined}>
+        {lang === "en" ? "한국어" : "English"}
+      </span>
+    </button>
+  );
+}
+
 // ━━━ 상단 바 + 넓은 컨테이너 ━━━
 export function LabShell({
   backHref,
-  backLabel = "뒤로",
+  backLabel,
   right,
   progress,
   children,
@@ -47,6 +74,7 @@ export function LabShell({
   progress?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const lang = useLang();
   return (
     <div className="lab-page">
       {/* 헤더와 진행 배지를 한 sticky 래퍼로 묶는다 — 좁은 화면에서 헤더가 두 줄로
@@ -60,18 +88,23 @@ export function LabShell({
                 href={backHref}
                 className="flex items-center gap-1.5 text-sm font-bold text-txt2 hover:text-g1 shrink-0"
               >
-                ‹ {backLabel}
+                ‹ {backLabel ?? pick(lang, "뒤로", "Back")}
               </Link>
             ) : (
               <span className="w-4" />
             )}
             <Link href="/control" className="flex items-center gap-2 font-extrabold text-g1">
               <Sprout className="w-5 h-5 shrink-0" />
-              <span className="text-[15px] hidden sm:inline">스마트팜 실습실</span>
+              <span className="text-[15px] hidden sm:inline">
+                {pick(lang, "스마트팜 실습실", "Smart Farm Lab")}
+              </span>
             </Link>
             <div className="ml-auto flex items-center gap-2.5 max-sm:order-4 max-sm:ml-0 max-sm:basis-full max-sm:flex-wrap max-sm:justify-end max-sm:gap-1.5">
               {right}
             </div>
+            {/* 오른쪽 로고(서울로봇인공지능과학관) 바로 옆 — 좁은 화면에서도 Image와 같은 order로 묶여 이동.
+                compact: 헤더에 배지·버튼이 많아 sm~lg 구간(예: 768px)에서 한 줄이 넘치므로 아이콘만 */}
+            <LangToggle compact className="max-sm:order-3" />
             <Image
               src="/seoulraim_logo.png"
               alt="서울로봇인공지능과학관"
@@ -115,25 +148,29 @@ export function LabColumns({
 
 // ━━━ 상태 뱃지 ━━━
 export function StatusPill({ active }: { active: boolean }) {
+  const lang = useLang();
   return (
     <span
       className={`text-xs font-bold px-3 py-1 rounded-full ${
         active ? "bg-g3 text-g1" : "bg-[#F2F2EE] text-txt3"
       }`}
     >
-      {active ? "● 연결됨" : "○ 미연결"}
+      {active ? pick(lang, "● 연결됨", "● Connected") : pick(lang, "○ 미연결", "○ Not connected")}
     </span>
   );
 }
 
 // ━━━ 방 배지 — 교사가 배정한 방을 고정 표시 (학생용 변경 버튼 없음) ━━━
 export function RoomBadge({ room }: { room: string }) {
+  const lang = useLang();
   if (!room) return null;
   return (
     <span className="text-sm font-extrabold text-white bg-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap">
-      {room}번 방
+      {pick(lang, `${room}번 방`, `Room ${room}`)}
       {/* 좁은 화면(< md)에서는 보드 번호를 숨겨 헤더가 가로로 넘치지 않게 한다 */}
-      <span className="hidden md:inline"> · 보드 esp32-{room.padStart(2, "0")}</span>
+      <span className="hidden md:inline">
+        {pick(lang, ` · 보드 esp32-${room.padStart(2, "0")}`, ` · Board esp32-${room.padStart(2, "0")}`)}
+      </span>
     </span>
   );
 }
@@ -177,6 +214,7 @@ export interface WizardSubStep {
 //   ▸ 켤 때만 비밀번호를 묻고, 검사는 서버(/api/test-mode)가 한다.
 //   ▸ 이 PC 전체에 적용되고 방을 바꿔도 유지된다 — 끄는 것은 같은 버튼을 다시 누르기.
 function TestModeToggle() {
+  const lang = useLang();
   const on = useTestMode();
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -187,7 +225,9 @@ function TestModeToggle() {
       setTestMode(false);
       return;
     }
-    const pin = window.prompt("테스트 모드 비밀번호를 넣어 주세요 (선생님용)");
+    const pin = window.prompt(
+      pick(lang, "테스트 모드 비밀번호를 넣어 주세요 (선생님용)", "Enter the test-mode password (for teachers)")
+    );
     if (pin == null || pin === "") return;
     setBusy(true);
     setMsg(await unlockTestMode(pin.trim()));
@@ -208,10 +248,12 @@ function TestModeToggle() {
         }`}
       >
         <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-        {on ? "테스트 모드 켜짐 · 끄기" : "테스트 모드"}
+        {on ? pick(lang, "테스트 모드 켜짐 · 끄기", "Test mode on · turn off") : pick(lang, "테스트 모드", "Test mode")}
       </button>
       {on && (
-        <p className="mt-1 text-[11px] font-bold text-g1">단계 잠금이 풀려 있어요</p>
+        <p className="mt-1 text-[11px] font-bold text-g1">
+          {pick(lang, "단계 잠금이 풀려 있어요", "Step locks are open")}
+        </p>
       )}
       {msg && <p className="mt-1 text-[11px] font-bold text-[#C0392B]">{msg}</p>}
     </div>
@@ -226,6 +268,7 @@ export function StepWizard({
   storageKey: string;
   steps: WizardSubStep[];
 }) {
+  const lang = useLang();
   const [nav, setNav] = useState<{ i: number; done: ReadonlySet<string> }>({
     i: 0,
     done: new Set(),
@@ -294,7 +337,7 @@ export function StepWizard({
   return (
     <div>
       {/* 단계 표시줄 — 완료(✓)·현재(aria-current)·예정 칩 */}
-      <nav aria-label="세부 단계" className="mb-6 flex items-start gap-3">
+      <nav aria-label={pick(lang, "세부 단계", "Sub-steps")} className="mb-6 flex items-start gap-3">
         <ol className="flex flex-wrap gap-1.5 sm:gap-2 min-w-0">
           {steps.map((s, i) => {
             const isCur = i === nav.i;
@@ -306,7 +349,7 @@ export function StepWizard({
                 <button
                   type="button"
                   disabled={!clickable}
-                  aria-label={`${i + 1}단계 ${s.label}`}
+                  aria-label={pick(lang, `${i + 1}단계 ${s.label}`, `Step ${i + 1} ${s.label}`)}
                   aria-current={isCur ? "step" : undefined}
                   onClick={() => {
                     if (!isCur) go(i);
@@ -337,7 +380,9 @@ export function StepWizard({
                   {/* 좁은 화면에서는 현재 단계만 라벨을 펼친다 (aria-label 로 이름은 유지) */}
                   <span className={`whitespace-nowrap ${isCur ? "" : "max-sm:hidden"}`}>
                     {s.label}
-                    {s.optional ? <span className="font-normal opacity-80"> (선택)</span> : null}
+                    {s.optional ? (
+                      <span className="font-normal opacity-80"> {pick(lang, "(선택)", "(optional)")}</span>
+                    ) : null}
                   </span>
                 </button>
               </li>
@@ -351,7 +396,7 @@ export function StepWizard({
       <section aria-labelledby={headingId}>
         <div className="mb-5">
           <p className="text-xs font-extrabold text-g1">
-            단계 {nav.i + 1} / {steps.length}
+            {pick(lang, `단계 ${nav.i + 1} / ${steps.length}`, `Step ${nav.i + 1} / ${steps.length}`)}
           </p>
           <h2
             id={headingId}
@@ -374,7 +419,7 @@ export function StepWizard({
           disabled={nav.i === 0}
           className="inline-flex items-center gap-1.5 text-base font-extrabold text-txt2 bg-white border-2 border-brd rounded-2xl px-6 py-3.5 hover:border-g3 disabled:opacity-40 active:scale-[0.98] transition"
         >
-          ‹ 이전
+          {pick(lang, "‹ 이전", "‹ Back")}
         </button>
         {!isLast && (
           <div className="ml-auto flex items-center gap-3 min-w-0">
@@ -389,7 +434,7 @@ export function StepWizard({
               disabled={!ready}
               className="inline-flex items-center gap-1.5 text-base font-extrabold text-white bg-g1 rounded-2xl px-8 py-3.5 disabled:opacity-40 active:scale-[0.98] transition shrink-0"
             >
-              다음 ›
+              {pick(lang, "다음 ›", "Next ›")}
             </button>
           </div>
         )}
@@ -400,11 +445,11 @@ export function StepWizard({
 
 // ━━━ 교사 모니터링(ADR-001 옵션 A: 무서버 "진행 코드") ━━━
 // 4개 스테이션 표시 순서 + 짧은 라벨(교사가 뒤에서도 한눈에 읽도록)
-const PROGRESS_STATIONS: { key: Station; label: string; code: string }[] = [
-  { key: "weather", label: "날씨", code: "W" },
-  { key: "yolo", label: "AI", code: "Y" },
-  { key: "sensor", label: "센서", code: "S" },
-  { key: "camera", label: "카메라", code: "C" },
+const PROGRESS_STATIONS: { key: Station; label: Record<Lang, string>; code: string }[] = [
+  { key: "weather", label: { ko: "날씨", en: "Weather" }, code: "W" },
+  { key: "yolo", label: { ko: "AI", en: "AI" }, code: "Y" },
+  { key: "sensor", label: { ko: "센서", en: "Sensor" }, code: "S" },
+  { key: "camera", label: { ko: "카메라", en: "Camera" }, code: "C" },
 ];
 
 /** `R07-W1Y1S0C0` 형태의 짧은 진행 코드 (교사가 순회하며 받아 적거나 화면으로 확인) */
@@ -423,11 +468,12 @@ export function ProgressBadge({
   room: string;
   stations: Record<Station, StationState>;
 }) {
+  const lang = useLang();
   if (!room) return null; // 방이 아직 선택되지 않았으면 표시하지 않음
   return (
     <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap text-base sm:text-xl leading-none">
       <span className="font-extrabold text-g1 whitespace-nowrap">
-        방 {room.padStart(2, "0")}
+        {pick(lang, "방", "Room")} {room.padStart(2, "0")}
       </span>
       <span className="text-txt3">·</span>
       <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
@@ -438,7 +484,7 @@ export function ProgressBadge({
               key={key}
               className={`font-extrabold whitespace-nowrap ${on ? "text-g1" : "text-txt3/80"}`}
             >
-              {label}
+              {label[lang]}
               {on ? "✓" : "–"}
             </span>
           );
@@ -471,6 +517,7 @@ export function TeacherCheckButton({
   /** 방 전체 상태 — 스테이션 진행 + "깊이"(규칙/실험/성찰/카메라) 요약에 사용 */
   state: RoomState;
 }) {
+  const lang = useLang();
   const [open, setOpen] = useState(false);
   const stations = state.stations;
   const depth = depthSummary(state);
@@ -487,7 +534,7 @@ export function TeacherCheckButton({
       className="fixed inset-0 z-50 bg-white overflow-y-auto"
       role="dialog"
       aria-modal="true"
-      aria-label="선생님 확인 화면"
+      aria-label={pick(lang, "선생님 확인 화면", "Teacher check screen")}
     >
       <button
         onClick={() => setOpen(false)}
@@ -495,13 +542,13 @@ export function TeacherCheckButton({
       >
         <span className="inline-flex items-center gap-1.5">
           <X className="w-4 h-4" />
-          닫기
+          {pick(lang, "닫기", "Close")}
         </span>
       </button>
       <div className="min-h-full flex flex-col items-center justify-center gap-8 p-8 py-20">
-        <p className="text-2xl font-extrabold text-txt3">선생님 확인 화면</p>
+        <p className="text-2xl font-extrabold text-txt3">{pick(lang, "선생님 확인 화면", "Teacher check screen")}</p>
         <p className="text-[clamp(64px,16vw,160px)] leading-none font-extrabold text-g1">
-          {room.padStart(2, "0")}번
+          {pick(lang, `${room.padStart(2, "0")}번`, `Room ${room.padStart(2, "0")}`)}
         </p>
         <div className="flex items-center gap-5 flex-wrap justify-center">
           {PROGRESS_STATIONS.map(({ key, label }) => {
@@ -518,18 +565,18 @@ export function TeacherCheckButton({
                 ) : (
                   <span className="text-5xl font-extrabold">–</span>
                 )}
-                <span className="text-lg font-bold">{label}</span>
+                <span className="text-lg font-bold">{label[lang]}</span>
               </div>
             );
           })}
         </div>
         {/* "깊이" 요약 — 스테이션 연결을 넘어 학생이 실제로 얼마나 파고들었는지 한 줄로 */}
         <div className="flex items-center gap-2.5 flex-wrap justify-center">
-          <DepthBadge label="자동화 규칙" value={`${depth.rules}개`} on={depth.rules > 0} />
-          <DepthBadge label="데이터" value={`${depth.sources}종`} on={depth.sources > 0} />
-          <DepthBadge label="AI 실험" value={`${depth.experiments}회`} on={depth.experiments > 0} />
-          <DepthBadge label="카메라 요약" value={depth.camera ? "✓" : "–"} on={depth.camera} />
-          <DepthBadge label="퀴즈" value={depth.quiz ?? "–"} on={depth.quiz != null} />
+          <DepthBadge label={pick(lang, "자동화 규칙", "Automation rules")} value={pick(lang, `${depth.rules}개`, String(depth.rules))} on={depth.rules > 0} />
+          <DepthBadge label={pick(lang, "데이터", "Data")} value={pick(lang, `${depth.sources}종`, String(depth.sources))} on={depth.sources > 0} />
+          <DepthBadge label={pick(lang, "AI 실험", "AI experiments")} value={pick(lang, `${depth.experiments}회`, String(depth.experiments))} on={depth.experiments > 0} />
+          <DepthBadge label={pick(lang, "카메라 요약", "Camera summary")} value={depth.camera ? "✓" : "–"} on={depth.camera} />
+          <DepthBadge label={pick(lang, "퀴즈", "Quiz")} value={depth.quiz ?? "–"} on={depth.quiz != null} />
         </div>
         <p className="font-mono text-2xl sm:text-3xl font-extrabold text-txt2 bg-bg-main border border-brd rounded-2xl px-6 py-3">
           {progressCode(room, stations)}
@@ -546,7 +593,7 @@ export function TeacherCheckButton({
       >
         <span className="inline-flex items-center gap-1.5">
           <ClipboardCheck className="w-4 h-4" />
-          선생님 확인
+          {pick(lang, "선생님 확인", "Teacher check")}
         </span>
       </button>
       {open && mounted && createPortal(overlay, document.body)}
@@ -625,11 +672,12 @@ export function StepTitle({ n, children }: { n: number; children: React.ReactNod
 
 // ━━━ 전송 흐름 애니메이션: [출발] → 인터넷 → [Supabase] ━━━
 export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey: number }) {
+  const lang = useLang();
   return (
     <div className="relative bg-bg-main rounded-2xl px-5 py-3.5 overflow-hidden">
       <div className="flex items-center justify-between gap-2 text-xs font-bold">
         <span className="text-txt2 whitespace-nowrap">{from}</span>
-        <span className="text-txt3">·· 인터넷 ··</span>
+        <span className="text-txt3">{pick(lang, "·· 인터넷 ··", "·· internet ··")}</span>
         <span className="inline-flex items-center gap-1 text-g1 whitespace-nowrap">
           <Database className="w-3.5 h-3.5 shrink-0" />
           Supabase
@@ -643,7 +691,7 @@ export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey:
         />
       )}
       <p className="mt-2 text-[11px] text-txt3 font-mono">
-        POST /rest/v1 · 측정값을 데이터베이스로 전송
+        {pick(lang, "POST /rest/v1 · 측정값을 데이터베이스로 전송", "POST /rest/v1 · sending the reading to the database")}
       </p>
     </div>
   );
@@ -688,7 +736,7 @@ export function SupabasePanel({
   table,
   columns,
   rows,
-  emptyHint = "아직 데이터가 없어요. 왼쪽에서 버튼을 눌러 전송해 보세요.",
+  emptyHint,
   format,
   maxRows = 8,
 }: {
@@ -699,6 +747,16 @@ export function SupabasePanel({
   format?: (key: string, value: unknown) => string;
   maxRows?: number;
 }) {
+  const lang = useLang();
+  // 호출부(각 화면)가 넘긴 emptyHint 는 다음 단계 몫이라 그대로 두고, 이 컴포넌트가
+  // 스스로 그리는 기본값만 언어에 맞춘다.
+  const shownEmptyHint =
+    emptyHint ??
+    pick(
+      lang,
+      "아직 데이터가 없어요. 왼쪽에서 버튼을 눌러 전송해 보세요.",
+      "No data yet. Click a button on the left to send some."
+    );
   const view = [...rows].reverse().slice(0, maxRows);
   const fmt = (k: string, v: unknown) =>
     format ? format(k, v) : v == null ? "—" : String(v);
@@ -721,7 +779,9 @@ export function SupabasePanel({
     <div className="rounded-2xl overflow-hidden bg-bg-card shadow-sm">
       <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
         <Database className="w-4 h-4 text-white shrink-0" />
-        <span className="text-[13px] font-bold text-white whitespace-nowrap">실습용 Supabase</span>
+        <span className="text-[13px] font-bold text-white whitespace-nowrap">
+          {pick(lang, "실습용 Supabase", "Practice Supabase")}
+        </span>
         <span className="text-xs font-mono text-[#9aa5b1] truncate">public.{table}</span>
         <span className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
           <span className="w-1.5 h-1.5 rounded-full bg-g3 inline-block" /> live
@@ -739,7 +799,7 @@ export function SupabasePanel({
       )}
 
       {rows.length === 0 ? (
-        <p className="px-4 py-10 text-sm text-txt3 text-center">{emptyHint}</p>
+        <p className="px-4 py-10 text-sm text-txt3 text-center">{shownEmptyHint}</p>
       ) : (
         <div className="overflow-x-auto thin-scroll">
           <table className="w-full text-xs">
@@ -776,7 +836,10 @@ export function SupabasePanel({
       )}
 
       <div className="px-4 py-2 text-[11px] text-txt3 border-t border-brd bg-[#FAFAF7]">
-        rows: {rows.length} · 실시간 반영됨{rows.length > maxRows ? ` · 최근 ${maxRows}행만 표시` : ""}
+        {pick(lang, `rows: ${rows.length} · 실시간 반영됨`, `rows: ${rows.length} · live`)}
+        {rows.length > maxRows
+          ? pick(lang, ` · 최근 ${maxRows}행만 표시`, ` · showing the latest ${maxRows} rows`)
+          : ""}
       </div>
     </div>
   );
@@ -845,11 +908,13 @@ export function josa(word: string, pair: "을/를" | "이/가" | "은/는"): str
   return hasFinalConsonant(word) ? withFinal : withoutFinal;
 }
 
-export function fmtTime(v: unknown): string {
+// lang 은 선택 인자다(기본 ko) — 기존 호출부(각 화면, 다음 단계에서 번역)를 깨지 않으면서
+// 화면이 준비되면 자기 lang 을 넘겨 로케일만 맞출 수 있게 한다.
+export function fmtTime(v: unknown, lang: Lang = "ko"): string {
   if (typeof v !== "string") return "—";
   const d = new Date(v);
   if (isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString("ko-KR", { hour12: false });
+  return d.toLocaleTimeString(lang === "en" ? "en-US" : "ko-KR", { hour12: false });
 }
 
 // ━━━ 용어 설명 말풍선 (클릭 토글이 기본, hover는 보조) ━━━

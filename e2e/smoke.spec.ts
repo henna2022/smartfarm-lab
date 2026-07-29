@@ -174,7 +174,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
   });
 
-  test("3. STEP 2 — 위저드 7단계 순회·진짜 전이학습·홀드아웃 평가·리더보드 upsert·품질 실험·판단보류 실험·진단", async ({
+  test("3. STEP 2 — 위저드 8단계 순회·진짜 전이학습·홀드아웃 평가·리더보드 upsert·품질 실험·판단보류 실험·진단", async ({
     page,
   }) => {
     // 실제 tfjs 학습(임베딩 추출 포함)이 도는 테스트 — CPU 백엔드 폴백까지 감안해 여유 있게
@@ -226,7 +226,14 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
     await nextBtn.click();
 
-    // 위저드 3단계(학습) — epoch 기본값 15
+    // 위저드 3단계(시험 문제 고르기) — 기본 자동 선택이라 다음 버튼이 바로 열린다
+    await expect(
+      page.getByRole("heading", { name: "시험 문제 고르기" })
+    ).toBeVisible();
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
+
+    // 위저드 4단계(학습) — epoch 기본값 15
     await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
     await expect(page.locator('input[type="range"]')).toHaveValue("15");
     await expect(nextBtn).toBeDisabled(); // 학습 전에는 잠김
@@ -247,7 +254,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("검증(홀드아웃) 정확도").first()).toBeVisible();
     await expect(page.getByText("훈련 정확도", { exact: true })).toBeVisible();
 
-    // 위저드 4단계(홀드아웃 평가) → 혼동행렬 표시 + 스테이션 연결
+    // 위저드 5단계(홀드아웃 평가) → 혼동행렬 표시 + 스테이션 연결
     await nextBtn.click();
     await expect(
       page.getByRole("heading", { name: "홀드아웃 평가" })
@@ -293,7 +300,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       console.log("교육용 Supabase env 미설정 빌드 — 리더보드 upsert 검증 생략");
     }
 
-    // 위저드 5단계(데이터 품질 실험) — 실험 A를 돌리기 전에는 다음이 잠긴다
+    // 위저드 6단계(데이터 품질 실험) — 실험 A를 돌리기 전에는 다음이 잠긴다
     await nextBtn.click();
     await expect(page.getByRole("heading", { name: "데이터 품질 실험" })).toBeVisible();
     await expect(nextBtn).toBeDisabled();
@@ -322,7 +329,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 화면의 실험 정확도 = 저장된 실측치 그대로
     await expect(page.getByText(`${state.yolo_quality[0].expAcc}%`).first()).toBeVisible();
 
-    // 실험 A를 마치면 게이트가 열린다 → 6단계(판단보류 기준 실험)
+    // 실험 A를 마치면 게이트가 열린다 → 7단계(판단보류 기준 실험)
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
     await expect(
@@ -344,7 +351,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText(/\d\/8장 판정/)).toBeVisible();
     await expect(nextBtn).toBeEnabled(); // 슬라이더를 움직였으므로 게이트 해제
 
-    // 위저드 7단계(진단) — 새 잎 사진 진단 5회, 실제 모델 판정 결과가 DB에 쌓인다
+    // 위저드 8단계(진단) — 새 잎 사진 진단 5회, 실제 모델 판정 결과가 DB에 쌓인다
     await nextBtn.click();
     await expect(page.getByRole("heading", { name: "진단해 보기" })).toBeVisible();
     const diagBtn = page.getByRole("button", { name: "새 잎 사진 진단하기" });
@@ -370,7 +377,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       }
     }
 
-    // 위저드 위치는 방별로 저장 — 새로고침해도 5단계(진단)에서 이어진다
+    // 위저드 위치는 방별로 저장 — 새로고침해도 8단계(진단)에서 이어진다
     await page.reload();
     await expect(page.getByRole("heading", { name: "진단해 보기" })).toBeVisible();
     // 완료한 단계는 상단 칩으로 되돌아갈 수 있다
@@ -1010,5 +1017,84 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: /테스트 모드 켜짐/ }).click();
     await expect(nextBtn).toBeDisabled();
     await expect(step2Chip).toBeDisabled();
+  });
+  test("13. STEP 2 ① — 학생이 올린 사진이 학습 데이터로 들어간다", async ({ page }) => {
+    test.setTimeout(180_000);
+    await lockRoom(page);
+    await page.goto("/control/yolo");
+    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+      timeout: 120_000,
+    });
+
+    const healthyCard = page
+      .locator("div")
+      .filter({ hasText: /^\u25cf건강한 잎/ })
+      .first();
+    const fileInputs = page.locator('input[type="file"]');
+
+    // 번들 견본 파일을 "내 사진"처럼 올린다 (임베딩까지 도는 실제 경로)
+    await fileInputs.first().setInputFiles([
+      "public/train-samples/healthy/healthy_01.jpg",
+      "public/train-samples/healthy/healthy_02.jpg",
+      "public/train-samples/healthy/healthy_03.jpg",
+    ]);
+    await expect(healthyCard.getByText("3장")).toBeVisible({ timeout: 60_000 });
+    // 출처 배지로 "내가 넣은 것"이 구분된다
+    await expect(page.getByText("내", { exact: true })).toHaveCount(3);
+
+    // 이미지가 아닌 파일은 거절하고, 이미 넣은 장수는 건드리지 않는다
+    await fileInputs.first().setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("hello"),
+    });
+    await expect(
+      page.getByText("이미지 파일만 넣을 수 있어요", { exact: false })
+    ).toBeVisible();
+    await expect(healthyCard.getByText("3장")).toBeVisible();
+
+    // 번들 견본을 한 장도 안 불러도, 업로드만으로 클래스당 4장을 채우면 학습이 열린다
+    await fileInputs
+      .first()
+      .setInputFiles(["public/train-samples/healthy/healthy_04.jpg"]);
+    await fileInputs.nth(1).setInputFiles([
+      "public/train-samples/diseased/blight_01.jpg",
+      "public/train-samples/diseased/blight_02.jpg",
+      "public/train-samples/diseased/blight_03.jpg",
+      "public/train-samples/diseased/wilt_01.jpg",
+    ]);
+    await expect(page.getByRole("button", { name: "다음 \u203a" })).toBeEnabled({
+      timeout: 60_000,
+    });
+  });
+  test("14. 언어 전환 — 토글·?lang=·새로고침 유지, 저장 데이터는 한국어 그대로", async ({
+    page,
+  }) => {
+    // ① 진입 화면: 토글로 en 전환 → 즉시 영어, 새로고침에도 유지(localStorage)
+    await page.goto("/control");
+    await expect(
+      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Switch to English" }).click();
+    await expect(page.getByText("room number your teacher gave you")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("room number your teacher gave you")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("dg_lang"))).toBe("en");
+
+    // ② en 상태로 방 선택 → 허브도 영어. 저장 데이터(하늘 상태 등)는 값이 한국어인 채
+    //    표시만 바뀌는 원칙이므로, 여기서는 UI 크롬만 확인한다
+    await page.getByRole("button", { name: "Room 1", exact: true }).click();
+    await expect(page.getByRole("link", { name: "My app" })).toBeVisible();
+    await expect(page.getByText("마무리 퀴즈")).toHaveCount(0);
+
+    // ③ 다시 한국어로 — 토글 라벨은 "누르면 바뀔 언어"를 보여준다
+    await page.getByRole("button", { name: "한국어로 전환" }).click();
+    await expect(page.getByRole("link", { name: "마무리 퀴즈" })).toBeVisible();
+
+    // ④ ?lang=en 파라미터 — 1회 소비 후 주소에서 사라지고 언어만 남는다
+    await page.goto("/control?lang=en");
+    await expect(page.getByRole("link", { name: "My app" })).toBeVisible();
+    await expect(page).not.toHaveURL(/lang=/);
+    expect(await page.evaluate(() => localStorage.getItem("dg_lang"))).toBe("en");
   });
 });

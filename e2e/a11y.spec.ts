@@ -137,7 +137,7 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "04b-weather-live");
   });
 
-  test("STEP 2 /control/yolo — 위저드 단계별(견본·웹캠·학습·평가·품질 실험·판단보류 실험·진단) 스캔", async ({ page }) => {
+  test("STEP 2 /control/yolo — 위저드 단계별(견본·웹캠·시험 문제·학습·평가·품질 실험·판단보류 실험·진단) 스캔", async ({ page }) => {
     test.setTimeout(300_000); // 실제 tfjs 학습(임베딩 추출 포함)이 도는 화면
     await lockRoom(page);
     // 평가 후 리더보드 upsert가 라이브 DB로 나가지 않게 차단 (helper는 조용히 넘어간다)
@@ -166,7 +166,14 @@ test.describe("axe-core 접근성 감사", () => {
     ).toBeVisible();
     await scan(page, "05b-yolo-webcam");
 
-    // 3단계 — 학습 (곡선·로그·검증 정확도 대표 표기까지 렌더된 상태)
+    // 3단계 — 시험 문제 고르기 (기본 자동 선택 상태 그대로 스캔)
+    await nextBtn.click();
+    await expect(
+      page.getByRole("heading", { name: "시험 문제 고르기" })
+    ).toBeVisible();
+    await scan(page, "05c-yolo-holdout");
+
+    // 4단계 — 학습 (곡선·로그·검증 정확도 대표 표기까지 렌더된 상태)
     await nextBtn.click();
     await page.getByRole("button", { name: "학습 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 학습" })).toBeVisible({
@@ -174,7 +181,7 @@ test.describe("axe-core 접근성 감사", () => {
     });
     await scan(page, "06-yolo-trained");
 
-    // 4단계 — 홀드아웃 평가 (혼동행렬·실험 기록 렌더 상태)
+    // 5단계 — 홀드아웃 평가 (혼동행렬·실험 기록 렌더 상태)
     await nextBtn.click();
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
@@ -182,7 +189,7 @@ test.describe("axe-core 접근성 감사", () => {
     });
     await scan(page, "06b-yolo-eval");
 
-    // 5단계 — 데이터 품질 실험 (실험 A 결과·비교 숫자까지 렌더된 상태)
+    // 6단계 — 데이터 품질 실험 (실험 A 결과·비교 숫자까지 렌더된 상태)
     await nextBtn.click();
     await page.getByRole("button", { name: /실험 A 시작/ }).click();
     // 결론 문구는 결과에 따라 갈린다 — 정확도가 떨어졌으면 "배울 재료가 부족해요",
@@ -195,13 +202,13 @@ test.describe("axe-core 접근성 감사", () => {
     ).toBeVisible({ timeout: 120_000 });
     await scan(page, "06d-yolo-quality");
 
-    // 6단계 — 판단보류 기준 실험 (슬라이더를 움직여 통계가 갱신된 상태)
+    // 7단계 — 판단보류 기준 실험 (슬라이더를 움직여 통계가 갱신된 상태)
     await nextBtn.click();
     await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").press("End");
     await expect(page.getByText("판정한 비율")).toBeVisible();
     await scan(page, "06e-yolo-threshold");
 
-    // 7단계 — 진단 (판정 결과·실습용 Supabase 패널 렌더 상태)
+    // 8단계 — 진단 (판정 결과·실습용 Supabase 패널 렌더 상태)
     await nextBtn.click();
     await page.getByRole("button", { name: "새 잎 사진 진단하기" }).click();
     await expect(page.getByAltText("방금 진단한 잎 사진")).toBeVisible({

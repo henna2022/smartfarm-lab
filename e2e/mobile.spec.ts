@@ -139,17 +139,26 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await expectNoHorizontalOverflow(page, "weather-editor-2");
   });
 
-  test("STEP 2 /control/yolo — 위저드 7개 화면 전부", async ({ page }) => {
+  test("STEP 2 /control/yolo — 위저드 8개 화면 전부", async ({ page }) => {
     test.setTimeout(180_000); // 특징 추출기(MobileNet) 로딩 대기
     await lockRoom(page);
     await seedState(page);
-    // 위저드 완료 목록을 시드 — 7개 칩이 전부 눌리는 상태로 만들어 화면별 폭을 검사
+    // 위저드 완료 목록을 시드 — 8개 칩이 전부 눌리는 상태로 만들어 화면별 폭을 검사
     await page.addInitScript(() => {
       localStorage.setItem(
         "dg_wizard:yolo:1",
         JSON.stringify({
           i: 0,
-          done: ["samples", "webcam", "train", "eval", "quality", "threshold", "diagnose"],
+          done: [
+            "samples",
+            "webcam",
+            "holdout",
+            "train",
+            "eval",
+            "quality",
+            "threshold",
+            "diagnose",
+          ],
         })
       );
     });
@@ -160,11 +169,12 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     const screens: [string, string][] = [
       ["1단계 견본 데이터", "yolo-samples"],
       ["2단계 웹캠 추가", "yolo-webcam"],
-      ["3단계 학습", "yolo-train"],
-      ["4단계 홀드아웃 평가", "yolo-eval"],
-      ["5단계 데이터 실험", "yolo-quality"],
-      ["6단계 판단보류 실험", "yolo-threshold"],
-      ["7단계 진단", "yolo-diagnose"],
+      ["3단계 시험 문제", "yolo-holdout"],
+      ["4단계 학습", "yolo-train"],
+      ["5단계 홀드아웃 평가", "yolo-eval"],
+      ["6단계 데이터 실험", "yolo-quality"],
+      ["7단계 판단보류 실험", "yolo-threshold"],
+      ["8단계 진단", "yolo-diagnose"],
     ];
     for (const [chip, name] of screens) {
       await page.getByRole("button", { name: chip }).click();

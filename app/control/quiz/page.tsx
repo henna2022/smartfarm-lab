@@ -4,7 +4,7 @@
 //   ▸ 4개 스테이션에서 배운 핵심 개념을 9문항으로 되짚어요.
 //   ▸ 답을 고르고 "채점하기"를 누르면 자동 채점 + 해설이 공개돼요.
 //   ▸ 점수는 방(room)별 실습 상태에 저장되어 교사확인 화면 배지에도 보여요.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
   useRoom,
@@ -22,6 +22,7 @@ import {
   DoneBanner,
   useRequireRoom,
 } from "../shared";
+import { useLang } from "@/lib/lang";
 import {
   Flag,
   CheckCircle2,
@@ -40,13 +41,15 @@ type Quiz = {
   type: "ox" | "mc";
   q: string;
   options: string[]; // OX는 ["O", "X"], 객관식은 보기 배열
-  answer: string; // 정답(보기 문자열과 일치)
+  answer: string; // 정답(같은 언어의 보기 문자열과 일치해야 채점된다)
   explain: string;
 };
 
 const OX: [string, string] = ["O", "X"];
 
-const QUIZZES: Quiz[] = [
+// ━━━ 9문항을 언어별로 완전히 이중화한다 — options·answer·explain 모두 그 언어
+//     안에서 자기완결적이어야 채점(picked === answer)이 맞는다. ━━━
+const QUIZZES_KO: Quiz[] = [
   {
     type: "ox",
     q: "공공데이터 인증키는 다른 사람에게 알려줘도 안전하다.",
@@ -114,39 +117,203 @@ const QUIZZES: Quiz[] = [
   },
 ];
 
-const TOTAL = QUIZZES.length;
+const QUIZZES_EN: Quiz[] = [
+  {
+    type: "ox",
+    q: "It's safe to share your public-data API key with anyone else.",
+    options: OX,
+    answer: "X",
+    explain: "An API key is like an ID badge. Never share it with anyone — only you should use it.",
+  },
+  {
+    type: "mc",
+    q: "What do we call the number of times you show the AI the labeled photos, start to finish, during training?",
+    options: ["label", "epoch", "loss", "pixel"],
+    answer: "epoch",
+    explain: "Showing the training data once, start to finish, is called 1 epoch.",
+  },
+  {
+    type: "ox",
+    q: "Increasing the number of epochs without limit keeps raising accuracy without limit.",
+    options: OX,
+    answer: "X",
+    explain:
+      "Past a certain point, more epochs barely raise accuracy (diminishing returns) — and can even lead to overfitting.",
+  },
+  {
+    type: "mc",
+    q: "What do we call it when the AI wrongly predicts a healthy leaf as diseased?",
+    options: ["true positive", "false positive", "miss", "accuracy"],
+    answer: "false positive",
+    explain: "It's a false positive (FP) — flagging something as diseased when it actually isn't.",
+  },
+  {
+    type: "mc",
+    q: "What's the small computer that measures sensor values and sends them to a database over the internet?",
+    options: ["GPU", "ESP32", "Monitor", "Speaker"],
+    answer: "ESP32",
+    explain:
+      "ESP32 is a small computer that sends sensor readings like temperature and humidity to a database over the internet.",
+  },
+  {
+    type: "mc",
+    q: "Which command changes the value of a row that's already in the database?",
+    options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
+    answer: "UPDATE",
+    explain:
+      "In STEP 3, when you typed a command to show your name on the LCD and test the GPIO pins, that statement was update ... set ... where .... Adding a brand-new row is INSERT.",
+  },
+  {
+    type: "ox",
+    q: "The pin number itself determines what job a pin does.",
+    options: OX,
+    answer: "X",
+    explain:
+      "Pin 18 was the LED, 19 the fan, and 23 the pump only because that's how they were wired. Pins like 26 and 27, which aren't connected to anything, do nothing even if you send a signal. You can't tell just from the pin number without seeing the wiring — that's why we sent signals and watched what happened.",
+  },
+  {
+    type: "ox",
+    q: "When the AI diagnosis confidence is below 75%, it's safer for the app to hold judgment instead of stating a firm conclusion.",
+    options: OX,
+    answer: "O",
+    explain:
+      "Forcing a firm conclusion when confidence is low is actually risky. It's safer to hold off and let a person double-check.",
+  },
+  {
+    type: "mc",
+    q: "What do we call pairing a condition with an action, like 'if soil moisture drops below 40%, water the plants'?",
+    options: ["Database", "Automation rule", "Sensor", "API"],
+    answer: "Automation rule",
+    explain:
+      "Pairing a condition (if ~) with an action (~ happens) is called an automation rule. It's the heart of a smart farm.",
+  },
+];
 
-function comment(score: number): ReactNode {
+const QUIZZES: Record<"ko" | "en", Quiz[]> = { ko: QUIZZES_KO, en: QUIZZES_EN };
+
+const TOTAL = QUIZZES_KO.length;
+
+const QUIZ_PAGE_COPY = {
+  ko: {
+    section: "마무리",
+    title: "마무리 골든벨",
+    intro: `오늘 배운 핵심 개념을 ${TOTAL}문제로 되짚어봐요`,
+    lastScore: (score: number, total: number) => `지난 점수 ${score}/${total}`,
+    howToTitle: "골든벨, 이렇게 풀어요",
+    howToBody: (
+      <>
+        각 문제에서 답을 하나씩 골라요. {TOTAL}문제를 모두 고른 뒤{" "}
+        <b>채점하기</b>를 누르면 맞은 개수와 <b>해설</b>이 한꺼번에 공개돼요. 언제든
+        다시 풀 수 있어요.
+      </>
+    ),
+    oxPrefix: "O/X · ",
+    mcPrefix: "객관식 · ",
+    correctAnswer: "✓ 정답",
+    myAnswer: "✕ 내 답",
+    correctBanner: "정답이에요!",
+    wrongBanner: (answer: string) => `아쉬워요 — 정답은 '${answer}'`,
+    grade: "채점하기",
+    retry: "다시 풀기",
+    answeredCount: (n: number, total: number) => `${n}/${total} 문제 선택됨`,
+    answerAllHint: " · 모두 골라야 채점할 수 있어요",
+    thisScore: "이번 점수",
+    notGraded: (
+      <>
+        {TOTAL}문제를 모두 풀고
+        <br />
+        채점하면 여기에 점수가 나타나요!
+      </>
+    ),
+    toHub: "허브로",
+    doneBanner: (score: number, room: string) =>
+      `수고했어요! 골든벨을 마쳤어요. (${score}/${TOTAL}점 · 방 ${room}번에 저장됨)`,
+  },
+  en: {
+    section: "Wrap-up",
+    title: "Final Golden Bell Quiz",
+    intro: `Let's review today's key ideas with ${TOTAL} questions`,
+    lastScore: (score: number, total: number) => `Last score ${score}/${total}`,
+    howToTitle: "How to play the Golden Bell",
+    howToBody: (
+      <>
+        Pick one answer for each question. After answering all {TOTAL}, tap{" "}
+        <b>Grade it</b> to reveal your score and <b>explanations</b> all at once. You can retry
+        anytime.
+      </>
+    ),
+    oxPrefix: "True/False · ",
+    mcPrefix: "Multiple choice · ",
+    correctAnswer: "✓ Correct",
+    myAnswer: "✕ My answer",
+    correctBanner: "Correct!",
+    wrongBanner: (answer: string) => `Not quite — the answer is '${answer}'`,
+    grade: "Grade it",
+    retry: "Try again",
+    answeredCount: (n: number, total: number) => `${n}/${total} answered`,
+    answerAllHint: " · Answer all questions to grade",
+    thisScore: "This score",
+    notGraded: (
+      <>
+        Answer all {TOTAL} questions
+        <br />
+        and grade to see your score here!
+      </>
+    ),
+    toHub: "To hub",
+    doneBanner: (score: number, room: string) =>
+      `Nice work! You finished the Golden Bell. (${score}/${TOTAL} points · saved to room ${room})`,
+  },
+} as const;
+
+function comment(score: number, lang: "ko" | "en"): ReactNode {
   if (score >= 8)
     return (
       <span className="inline-flex items-center justify-center gap-1.5">
-        <Trophy className="w-4 h-4 shrink-0" /> 훌륭해요! 핵심을 확실히 이해했어요.
+        <Trophy className="w-4 h-4 shrink-0" />{" "}
+        {lang === "en" ? "Excellent! You've got the core ideas down." : "훌륭해요! 핵심을 확실히 이해했어요."}
       </span>
     );
   if (score >= 5)
     return (
       <span className="inline-flex items-center justify-center gap-1.5">
-        <ThumbsUp className="w-4 h-4 shrink-0" /> 좋아요! 조금만 더 다지면 완벽해요.
+        <ThumbsUp className="w-4 h-4 shrink-0" />{" "}
+        {lang === "en" ? "Good job! A little more review and you'll have it perfect." : "좋아요! 조금만 더 다지면 완벽해요."}
       </span>
     );
   return (
     <span className="inline-flex items-center justify-center gap-1.5">
-      <BookOpen className="w-4 h-4 shrink-0" /> 복습해봐요. 스테이션을 다시 둘러보면 금방 익힐 수 있어요.
+      <BookOpen className="w-4 h-4 shrink-0" />{" "}
+      {lang === "en"
+        ? "Time to review — revisit the stations and it'll click quickly."
+        : "복습해봐요. 스테이션을 다시 둘러보면 금방 익힐 수 있어요."}
     </span>
   );
 }
 
 export default function QuizPage() {
+  const lang = useLang();
+  const c = QUIZ_PAGE_COPY[lang];
+  const quizzes = QUIZZES[lang];
   const [room] = useRoom();
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
 
   // 문항별 선택(보기 문자열). null = 아직 안 고름
-  const [picks, setPicks] = useState<(string | null)[]>(() => QUIZZES.map(() => null));
+  const [picks, setPicks] = useState<(string | null)[]>(() => quizzes.map(() => null));
   const [graded, setGraded] = useState(false);
 
+  // 언어를 퀴즈 도중 바꾸면 picks(선택한 문자열)가 다른 언어의 options 문자열과 더 이상
+  // 일치하지 않는다 — 채점이 어긋나므로 lang이 바뀌면 선택·채점 상태를 초기화한다.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lang 전환 시 언어가 섞인 picks·채점 상태를 즉시 무효화하는 설계 의도
+    setPicks(quizzes.map(() => null));
+    setGraded(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- quizzes는 lang에서 파생되는 상수 배열이라 lang만 감시하면 충분하다
+  }, [lang]);
+
   const answeredAll = picks.every((p) => p !== null);
-  const score = picks.filter((p, i) => p === QUIZZES[i].answer).length;
+  const score = picks.filter((p, i) => p === quizzes[i].answer).length;
 
   const pick = (qi: number, opt: string) => {
     if (graded) return; // 채점 후에는 잠금(다시 풀기로 초기화)
@@ -164,7 +331,7 @@ export default function QuizPage() {
   };
 
   const retry = () => {
-    setPicks(QUIZZES.map(() => null));
+    setPicks(quizzes.map(() => null));
     setGraded(false);
   };
 
@@ -184,16 +351,14 @@ export default function QuizPage() {
         <div className="flex items-center gap-3">
           <Flag className="w-8 h-8 text-g1 shrink-0" />
           <div>
-            <p className="text-xs font-extrabold text-g1">마무리</p>
-            <h1 className="text-2xl font-extrabold leading-tight">마무리 골든벨</h1>
-            <p className="text-sm text-txt2 mt-0.5">
-              오늘 배운 핵심 개념을 {TOTAL}문제로 되짚어봐요
-            </p>
+            <p className="text-xs font-extrabold text-g1">{c.section}</p>
+            <h1 className="text-2xl font-extrabold leading-tight">{c.title}</h1>
+            <p className="text-sm text-txt2 mt-0.5">{c.intro}</p>
           </div>
         </div>
         {state.quiz && (
           <span className="text-sm font-bold px-3 py-1 rounded-full bg-g3 text-g1 whitespace-nowrap">
-            지난 점수 {state.quiz.score}/{state.quiz.total}
+            {c.lastScore(state.quiz.score, state.quiz.total)}
           </span>
         )}
       </div>
@@ -204,15 +369,13 @@ export default function QuizPage() {
             {/* 이 화면은 위저드가 없어 h1 다음이 곧바로 이 카드다 — h2로 맞춰 제목 단계를 건너뛰지 않게 한다 */}
             <ConceptCard
               emoji={<Target className="w-5 h-5 text-g1" />}
-              title="골든벨, 이렇게 풀어요"
+              title={c.howToTitle}
               headingLevel={2}
             >
-              각 문제에서 답을 하나씩 골라요. {TOTAL}문제를 모두 고른 뒤{" "}
-              <b>채점하기</b>를 누르면 맞은 개수와 <b>해설</b>이 한꺼번에 공개돼요. 언제든
-              다시 풀 수 있어요.
+              {c.howToBody}
             </ConceptCard>
 
-            {QUIZZES.map((quiz, qi) => {
+            {quizzes.map((quiz, qi) => {
               const picked = picks[qi];
               const correct = graded && picked === quiz.answer;
               const wrong = graded && picked !== quiz.answer;
@@ -228,7 +391,7 @@ export default function QuizPage() {
                   }`}
                 >
                   <StepTitle n={qi + 1}>
-                    {quiz.type === "ox" ? "O/X · " : "객관식 · "}
+                    {quiz.type === "ox" ? c.oxPrefix : c.mcPrefix}
                     {quiz.q}
                   </StepTitle>
 
@@ -266,9 +429,9 @@ export default function QuizPage() {
                             className="accent-g1"
                           />
                           <span>{opt}</span>
-                          {graded && isAnswer && <span className="ml-auto">✓ 정답</span>}
+                          {graded && isAnswer && <span className="ml-auto">{c.correctAnswer}</span>}
                           {graded && isPicked && !isAnswer && (
-                            <span className="ml-auto">✕ 내 답</span>
+                            <span className="ml-auto">{c.myAnswer}</span>
                           )}
                         </label>
                       );
@@ -283,10 +446,10 @@ export default function QuizPage() {
                       <p className={`text-sm font-extrabold flex items-center gap-1.5 ${correct ? "text-g1" : "text-red"}`}>
                         {correct ? (
                           <>
-                            정답이에요! <PartyPopper className="w-4 h-4 shrink-0" />
+                            {c.correctBanner} <PartyPopper className="w-4 h-4 shrink-0" />
                           </>
                         ) : (
-                          `아쉬워요 — 정답은 '${quiz.answer}'`
+                          c.wrongBanner(quiz.answer)
                         )}
                       </p>
                       <p className="text-sm text-txt2 leading-relaxed mt-1 flex items-start gap-1.5">
@@ -307,11 +470,11 @@ export default function QuizPage() {
                   disabled={!answeredAll}
                   className="inline-flex items-center gap-2 bg-g1 text-white font-extrabold text-sm px-6 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <CheckCircle2 className="w-4 h-4 shrink-0" /> 채점하기
+                  <CheckCircle2 className="w-4 h-4 shrink-0" /> {c.grade}
                 </button>
                 <span className="text-xs font-bold text-txt3">
-                  {picks.filter((p) => p !== null).length}/{TOTAL} 문제 선택됨
-                  {!answeredAll ? " · 모두 골라야 채점할 수 있어요" : ""}
+                  {c.answeredCount(picks.filter((p) => p !== null).length, TOTAL)}
+                  {!answeredAll ? c.answerAllHint : ""}
                 </span>
               </div>
             ) : (
@@ -319,7 +482,7 @@ export default function QuizPage() {
                 onClick={retry}
                 className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-6 py-3 rounded-xl active:scale-[0.98] transition"
               >
-                <RotateCcw className="w-4 h-4 shrink-0" /> 다시 풀기
+                <RotateCcw className="w-4 h-4 shrink-0" /> {c.retry}
               </button>
             )}
           </>
@@ -331,28 +494,26 @@ export default function QuizPage() {
                 className="bg-bg-card border-2 border-g3 rounded-2xl p-6 text-center"
                 style={{ animation: "simPop 0.5s ease-out" }}
               >
-                <p className="text-xs font-bold text-txt3">이번 점수</p>
+                <p className="text-xs font-bold text-txt3">{c.thisScore}</p>
                 <p className="text-6xl font-extrabold text-g1 leading-none my-2">
                   {score}
                   <span className="text-2xl text-txt3">/{TOTAL}</span>
                 </p>
-                <p className="text-sm font-bold text-txt2 mt-3 leading-relaxed">{comment(score)}</p>
+                <p className="text-sm font-bold text-txt2 mt-3 leading-relaxed">{comment(score, lang)}</p>
               </div>
             ) : (
               <div className="bg-g5 border border-g4 rounded-2xl p-6 text-center">
                 <Flag className="w-12 h-12 text-g1 mx-auto mb-2" />
                 <p className="text-sm font-bold text-txt2 leading-relaxed">
                   {/* 두 줄 배치: 아랫줄이 윗줄보다 길게 끊는다 (한국어 조판 관례) */}
-                  {TOTAL}문제를 모두 풀고
-                  <br />
-                  채점하면 여기에 점수가 나타나요!
+                  {c.notGraded}
                 </p>
               </div>
             )}
 
             {graded && (
-              <DoneBanner href="/control" cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />허브로</span>}>
-                수고했어요! 골든벨을 마쳤어요. ({score}/{TOTAL}점 · 방 {room}번에 저장됨)
+              <DoneBanner href="/control" cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />{c.toHub}</span>}>
+                {c.doneBanner(score, room)}
               </DoneBanner>
             )}
           </>

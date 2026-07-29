@@ -59,6 +59,7 @@ import {
   useRequireRoom,
   type WizardSubStep,
 } from "../shared";
+import { useLang, pick, type Lang } from "@/lib/lang";
 import {
   Thermometer,
   Droplet,
@@ -121,19 +122,36 @@ const GPIO_ANSWERS: Record<number, GuessKey> = {
   26: "none",
   27: "none",
 };
-const GUESS_LABELS: Record<GuessKey, string> = {
-  led: "LED 조명",
-  fan: "환기팬",
-  pump: "물 펌프",
-  none: "아무 일 없음",
+const GUESS_LABELS: Record<Lang, Record<GuessKey, string>> = {
+  ko: {
+    led: "LED 조명",
+    fan: "환기팬",
+    pump: "물 펌프",
+    none: "아무 일 없음",
+  },
+  en: {
+    led: "LED light",
+    fan: "vent fan",
+    pump: "water pump",
+    none: "nothing happened",
+  },
 };
-const GUESS_OPTIONS: { value: "" | GuessKey; label: string }[] = [
-  { value: "", label: "아직 모름" },
-  { value: "led", label: "LED 조명" },
-  { value: "fan", label: "환기팬" },
-  { value: "pump", label: "물 펌프" },
-  { value: "none", label: "아무 일 없음" },
-];
+const GUESS_OPTIONS: Record<Lang, { value: "" | GuessKey; label: string }[]> = {
+  ko: [
+    { value: "", label: "아직 모름" },
+    { value: "led", label: "LED 조명" },
+    { value: "fan", label: "환기팬" },
+    { value: "pump", label: "물 펌프" },
+    { value: "none", label: "아무 일 없음" },
+  ],
+  en: [
+    { value: "", label: "not sure yet" },
+    { value: "led", label: "LED light" },
+    { value: "fan", label: "vent fan" },
+    { value: "pump", label: "water pump" },
+    { value: "none", label: "nothing happened" },
+  ],
+};
 
 // 방 번호별로 순서는 섞이지만 같은 방에서는 항상 같은 순서 (역할 유추 방지 + 결정적 UI)
 function stablePinOrder(room: string): number[] {
@@ -162,23 +180,44 @@ type SqlCheck = { ok: true; value: string } | { ok: false; error: string };
 function checkEduSql(
   input: string,
   column: "lcd_name" | "probe_pin",
-  deviceId: string
+  deviceId: string,
+  lang: Lang = "ko"
 ): SqlCheck {
   const err = (error: string): SqlCheck => ({ ok: false, error });
+  // ko 메시지는 글자 그대로 보존 — en은 병렬로 추가한 안내문
+  const m = (ko: string, en: string): SqlCheck => err(pick(lang, ko, en));
   // PPT에서 복사할 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)만 일반 공백으로 (검사 완화 아님)
   const s = input.replace(/ /g, " ").trim();
-  if (!s) return err("선생님 화면의 SQL을 그대로 입력한 뒤 실행을 눌러요.");
-  if (s.includes("\n")) return err("문장은 줄바꿈 없이 한 줄로 이어 써요.");
+  if (!s)
+    return m(
+      "선생님 화면의 SQL을 그대로 입력한 뒤 실행을 눌러요.",
+      "Type the SQL from the teacher's screen exactly, then press Run."
+    );
+  if (s.includes("\n"))
+    return m(
+      "문장은 줄바꿈 없이 한 줄로 이어 써요.",
+      "Write the statement on one line, with no line breaks."
+    );
 
   let i = 0;
   const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
   // 다음 글자가 "정확히 한 칸"인지 — 문장이 끊겼으면 마저 쓰라고 안내
-  const spaceAfter = (label: string): string | null => {
-    if (i >= s.length) return "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.";
-    if (s[i] !== " ") return `「${label}」 뒤에 빈칸 한 칸이 필요해요.`;
+  const spaceAfter = (label: string, labelEn: string = label): string | null => {
+    if (i >= s.length)
+      return pick(
+        lang,
+        "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
+        "The statement isn't finished yet — write all the way to the semicolon (;)."
+      );
+    if (s[i] !== " ")
+      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
     i += 1;
     if (s[i] === " ")
-      return `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`;
+      return pick(
+        lang,
+        `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
+        `Use just one space — there are two or more spaces after "${labelEn}".`
+      );
     return null;
   };
 
@@ -187,8 +226,14 @@ function checkEduSql(
     const w = word();
     if (w !== "update") {
       if (w.toLowerCase() === "update")
-        return err(`SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`);
-      return err(`「${w}」는 알 수 없는 명령이에요. update로 시작해야 해요.`);
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `「${w}」는 알 수 없는 명령이에요. update로 시작해야 해요.`,
+        `"${w}" isn't a command we know. It should start with update.`
+      );
     }
     i += w.length;
   }
@@ -202,10 +247,19 @@ function checkEduSql(
     const w = word();
     if (w !== "public.devices") {
       if (w.toLowerCase() === "public.devices")
-        return err(`테이블 이름은 소문자로 써요. 지금 입력: 「${w}」`);
+        return m(
+          `테이블 이름은 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write the table name in lowercase. You typed: "${w}"`
+        );
       if (w.toLowerCase() === "devices")
-        return err(`테이블은 public.devices라고 정확히 써요. 지금 입력: 「${w}」`);
-      return err(`devices 테이블이 아니에요. 지금 입력: 「${w}」`);
+        return m(
+          `테이블은 public.devices라고 정확히 써요. 지금 입력: 「${w}」`,
+          `Write the table exactly as public.devices. You typed: "${w}"`
+        );
+      return m(
+        `devices 테이블이 아니에요. 지금 입력: 「${w}」`,
+        `That's not the devices table. You typed: "${w}"`
+      );
     }
     i += w.length;
   }
@@ -219,8 +273,14 @@ function checkEduSql(
     const w = word();
     if (w !== "set") {
       if (w.toLowerCase() === "set")
-        return err(`SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`);
-      return err(`public.devices 다음에는 set이 와야 해요. 지금 입력: 「${w}」`);
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `public.devices 다음에는 set이 와야 해요. 지금 입력: 「${w}」`,
+        `set should come after public.devices. You typed: "${w}"`
+      );
     }
     i += w.length;
   }
@@ -235,9 +295,13 @@ function checkEduSql(
     if (w !== column) {
       const bare = w.split("=")[0];
       if (bare === column && w.length > column.length)
-        return err(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`);
-      return err(
-        `이 실습에서는 ${column}만 바꿀 수 있어요. 지금 입력: 「${bare || w}」`
+        return m(
+          `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
+          `Put one space on each side of the equals sign (=). You typed: "${w}"`
+        );
+      return m(
+        `이 실습에서는 ${column}만 바꿀 수 있어요. 지금 입력: 「${bare || w}」`,
+        `In this activity you can only change ${column}. You typed: "${bare || w}"`
       );
     }
     i += w.length;
@@ -249,7 +313,10 @@ function checkEduSql(
 
   // 5) =
   if (s[i] !== "=")
-    return err(`${column} 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`);
+    return m(
+      `${column} 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
+      `An equals sign (=) should come after ${column}. You typed: "${word()}"`
+    );
   i += 1;
   {
     const e = spaceAfter("=");
@@ -260,34 +327,47 @@ function checkEduSql(
   let value = "";
   if (column === "lcd_name") {
     if (s[i] !== "'")
-      return err(`이름은 작은따옴표로 감싸요: 'HANA'. 지금 입력: 「${word()}」`);
+      return m(
+        `이름은 작은따옴표로 감싸요: 'HANA'. 지금 입력: 「${word()}」`,
+        `Wrap the name in single quotes: 'HANA'. You typed: "${word()}"`
+      );
     i += 1;
     const close = s.indexOf("'", i);
-    if (close < 0) return err("작은따옴표(')를 닫아야 해요.");
+    if (close < 0) return m("작은따옴표(')를 닫아야 해요.", "Close the single quote (').");
     value = s.slice(i, close);
-    if (!value.trim()) return err("이름을 한 글자 이상 적어요.");
+    if (!value.trim())
+      return m("이름을 한 글자 이상 적어요.", "Type at least one character for the name.");
     const bad = /[^A-Za-z0-9 ]/.exec(value);
     if (bad)
-      return err(
-        `이름은 영문·숫자만 쓸 수 있어요 (LCD가 영어만 표시해요). 지금 입력: 「${bad[0]}」`
+      return m(
+        `이름은 영문·숫자만 쓸 수 있어요 (LCD가 영어만 표시해요). 지금 입력: 「${bad[0]}」`,
+        `Names can only use letters and numbers (the LCD only shows English). You typed: "${bad[0]}"`
       );
     if (value.length > 16)
-      return err(`이름은 16자까지만 쓸 수 있어요. 지금 ${value.length}자예요.`);
+      return m(
+        `이름은 16자까지만 쓸 수 있어요. 지금 ${value.length}자예요.`,
+        `Names can be up to 16 characters. Yours is ${value.length} characters.`
+      );
     i = close + 1;
   } else {
     if (s[i] === "'")
-      return err("핀 번호는 숫자라서 따옴표 없이 써요. 예: probe_pin = 18");
+      return m(
+        "핀 번호는 숫자라서 따옴표 없이 써요. 예: probe_pin = 18",
+        "Pin numbers are numbers, so write them without quotes. Example: probe_pin = 18"
+      );
     const w = word();
-    if (!/^\d+$/.test(w)) return err(`핀 번호는 숫자로 써요. 지금 입력: 「${w}」`);
+    if (!/^\d+$/.test(w))
+      return m(`핀 번호는 숫자로 써요. 지금 입력: 「${w}」`, `Write the pin number as digits. You typed: "${w}"`);
     if (!GPIO_PINS.includes(Number(w) as (typeof GPIO_PINS)[number]))
-      return err(
-        `이 실습에서는 ${[...GPIO_PINS].join("·")} 핀만 시험할 수 있어요. 지금 입력: 「${w}」`
+      return m(
+        `이 실습에서는 ${[...GPIO_PINS].join("·")} 핀만 시험할 수 있어요. 지금 입력: 「${w}」`,
+        `In this activity you can only try pins ${[...GPIO_PINS].join("·")}. You typed: "${w}"`
       );
     value = w;
     i += w.length;
   }
   {
-    const e = spaceAfter("값");
+    const e = spaceAfter("값", "value");
     if (e) return err(e);
   }
 
@@ -296,8 +376,14 @@ function checkEduSql(
     const w = word();
     if (w !== "where") {
       if (w.toLowerCase() === "where")
-        return err(`SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`);
-      return err(`값 다음에는 where가 와야 해요. 지금 입력: 「${w}」`);
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `값 다음에는 where가 와야 해요. 지금 입력: 「${w}」`,
+        `where should come after the value. You typed: "${w}"`
+      );
     }
     i += w.length;
   }
@@ -312,8 +398,14 @@ function checkEduSql(
     if (w !== "id") {
       const bare = w.split("=")[0];
       if (bare === "id" && w.length > 2)
-        return err(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`);
-      return err(`where 다음에는 id가 와야 해요. 지금 입력: 「${bare || w}」`);
+        return m(
+          `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
+          `Put one space on each side of the equals sign (=). You typed: "${w}"`
+        );
+      return m(
+        `where 다음에는 id가 와야 해요. 지금 입력: 「${bare || w}」`,
+        `id should come after where. You typed: "${bare || w}"`
+      );
     }
     i += w.length;
   }
@@ -324,7 +416,10 @@ function checkEduSql(
 
   // 9) =
   if (s[i] !== "=")
-    return err(`id 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`);
+    return m(
+      `id 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
+      `An equals sign (=) should come after id. You typed: "${word()}"`
+    );
   i += 1;
   {
     const e = spaceAfter("=");
@@ -334,27 +429,42 @@ function checkEduSql(
   // 10) '내 보드 id'
   {
     if (s[i] !== "'")
-      return err(`보드 이름은 작은따옴표로 감싸요: '${deviceId}'. 지금 입력: 「${word()}」`);
+      return m(
+        `보드 이름은 작은따옴표로 감싸요: '${deviceId}'. 지금 입력: 「${word()}」`,
+        `Wrap the board name in single quotes: '${deviceId}'. You typed: "${word()}"`
+      );
     i += 1;
     const close = s.indexOf("'", i);
-    if (close < 0) return err("작은따옴표(')를 닫아야 해요.");
+    if (close < 0) return m("작은따옴표(')를 닫아야 해요.", "Close the single quote (').");
     const idv = s.slice(i, close);
     if (idv !== deviceId)
-      return err(
-        `내 보드(${deviceId})만 바꿀 수 있어요. 지금 입력: 「${idv}」 — 다른 방 보드를 건드리면 안 되니까요.`
+      return m(
+        `내 보드(${deviceId})만 바꿀 수 있어요. 지금 입력: 「${idv}」 — 다른 방 보드를 건드리면 안 되니까요.`,
+        `You can only change your own board (${deviceId}). You typed: "${idv}" — you shouldn't touch another room's board.`
       );
     i = close + 1;
   }
 
   // 11) 세미콜론으로 끝
-  if (i >= s.length) return err("문장은 세미콜론(;)으로 끝나야 해요.");
+  if (i >= s.length)
+    return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
   if (s[i] !== ";") {
-    if (s[i] === " ") return err("세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.");
-    return err(`마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`);
+    if (s[i] === " ")
+      return m(
+        "세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
+        "Don't add a space before the semicolon (;) — put it right after the quote."
+      );
+    return m(
+      `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
+      `The statement must end with a semicolon (;). You typed: "${s.slice(i, i + 8)}"`
+    );
   }
   i += 1;
   if (i < s.length)
-    return err(`세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`);
+    return m(
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
+      `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+    );
 
   return { ok: true, value };
 }
@@ -388,6 +498,7 @@ function SqlConsole({
   statusText: string;
   extraButtons?: React.ReactNode;
 }) {
+  const lang = useLang();
   return (
     <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
       {/* 창 타이틀 바 */}
@@ -418,7 +529,7 @@ function SqlConsole({
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           rows={3}
-          placeholder="선생님 화면의 SQL을 그대로 입력해요"
+          placeholder={pick(lang, "선생님 화면의 SQL을 그대로 입력해요", "Type the SQL from the teacher's screen")}
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
@@ -454,7 +565,7 @@ function SqlConsole({
           className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
         >
           <Play className="w-3.5 h-3.5 shrink-0" />
-          실행
+          {pick(lang, "실행", "Run")}
         </button>
         {extraButtons}
         <span className="text-[11px] font-mono text-[#94a3b8]" role="status">
@@ -467,16 +578,20 @@ function SqlConsole({
 
 // ━━━ migration-003 미적용 DB 안내 — 새 활동 2종 공용 (조용한 폴백) ━━━
 function ExploreLockedNotice() {
+  const lang = useLang();
   return (
     <div className="rounded-2xl bg-[#FFF8E7] p-5 flex items-start gap-3">
       <Lock className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
       <div>
         <p className="text-sm font-extrabold text-[#B45309]">
-          이 활동은 선생님 준비 후 열려요
+          {pick(lang, "이 활동은 선생님 준비 후 열려요", "This activity opens once the teacher sets it up")}
         </p>
         <p className="text-xs text-txt2 leading-relaxed mt-1">
-          데이터베이스에 아직 이 실습용 항목이 없어요. 준비가 끝나면 이 자리에서 바로
-          할 수 있어요. (선생님용: migration-003 실행 필요)
+          {pick(
+            lang,
+            "데이터베이스에 아직 이 실습용 항목이 없어요. 준비가 끝나면 이 자리에서 바로 할 수 있어요. (선생님용: migration-003 실행 필요)",
+            "The database doesn't have this activity's items yet. Once it's set up, you can do it right here. (For teachers: run migration-003.)"
+          )}
         </p>
       </div>
     </div>
@@ -487,6 +602,7 @@ function ExploreLockedNotice() {
 // 진입점 — 실물/체험 모드 판정 후 해당 실습 화면을 렌더
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 export default function SensorStationPage() {
+  const lang = useLang();
   const [room] = useRoom();
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const deviceId = `esp32-${room.padStart(2, "0")}`;
@@ -529,10 +645,16 @@ export default function SensorStationPage() {
           style={{ animation: "simPulse 2s ease-in-out infinite" }}
         >
           <RadioTower className="w-10 h-10 text-g1 mx-auto mb-3" />
-          <p className="text-base font-extrabold">실물 보드를 찾는 중…</p>
+          <p className="text-base font-extrabold">
+            {pick(lang, "실물 보드를 찾는 중…", "Looking for your real board…")}
+          </p>
           <p className="text-sm text-txt3 mt-1 font-mono">{deviceId}</p>
           <p className="text-xs text-txt3 mt-2">
-            보드가 응답하지 않으면 체험 모드로 자동 전환돼요.
+            {pick(
+              lang,
+              "보드가 응답하지 않으면 체험 모드로 자동 전환돼요.",
+              "If the board doesn't answer, we'll switch to virtual mode automatically."
+            )}
           </p>
         </div>
       </LabShell>
@@ -559,16 +681,27 @@ export default function SensorStationPage() {
           <div className="rounded-2xl bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">
             <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0" />
             <p className="text-sm text-txt2 leading-relaxed flex-1 min-w-[220px]">
-              <b className="text-[#B45309]">체험 모드로 진행 중</b> — 내 보드(
-              <span className="font-mono">{deviceId}</span>)의 최근 데이터가 없어요. 보드
-              전원과 WiFi를 확인하고 다시 찾아보세요. 그동안 실습은 시뮬레이션으로 계속돼요.
+              {lang === "en" ? (
+                <>
+                  <b className="text-[#B45309]">Running in virtual mode</b> — your board (
+                  <span className="font-mono">{deviceId}</span>) has no recent data. Check the
+                  board’s power and WiFi, then look again. Meanwhile the activity continues as a
+                  simulation.
+                </>
+              ) : (
+                <>
+                  <b className="text-[#B45309]">체험 모드로 진행 중</b> — 내 보드(
+                  <span className="font-mono">{deviceId}</span>)의 최근 데이터가 없어요. 보드
+                  전원과 WiFi를 확인하고 다시 찾아보세요. 그동안 실습은 시뮬레이션으로 계속돼요.
+                </>
+              )}
             </p>
             <button
               onClick={probe}
               className="shrink-0 bg-[#B45309] text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              실물 보드 다시 찾기
+              {pick(lang, "실물 보드 다시 찾기", "Look for the real board again")}
             </button>
           </div>
         ) : null
@@ -589,6 +722,7 @@ function RealSensorLab({
   deviceId: string;
   onSwitchVirtual: () => void;
 }) {
+  const lang = useLang();
   const state = useRoomState(room);
   const active = state.stations.sensor.active;
 
@@ -715,14 +849,20 @@ function RealSensorLab({
         setDevice(updated);
         setLedMsg(
           want
-            ? "명령 전송 완료! 실제 보드의 LED가 켜집니다 (보드가 명령을 받아 가는 데 보통 10초쯤 걸려요)"
-            : "명령 전송 완료! 실제 보드의 LED가 꺼집니다"
+            ? pick(
+                lang,
+                "명령 전송 완료! 실제 보드의 LED가 켜집니다 (보드가 명령을 받아 가는 데 보통 10초쯤 걸려요)",
+                "Command sent! The real board's LED turns on (it usually takes about 10 seconds for the board to pick up the command)"
+              )
+            : pick(lang, "명령 전송 완료! 실제 보드의 LED가 꺼집니다", "Command sent! The real board's LED turns off")
         );
       } else {
-        setLedMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
+        setLedMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
     } catch {
-      setLedMsg("명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.");
+      setLedMsg(
+        pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+      );
     } finally {
       setLedPending(false);
     }
@@ -740,14 +880,20 @@ function RealSensorLab({
         setDevice(updated);
         setFanMsg(
           want
-            ? "명령 전송 완료! 실제 보드의 환기팬이 돌아가요 (보드가 명령을 받아 가는 데 보통 10초쯤 걸려요)"
-            : "명령 전송 완료! 실제 보드의 환기팬이 멈춰요"
+            ? pick(
+                lang,
+                "명령 전송 완료! 실제 보드의 환기팬이 돌아가요 (보드가 명령을 받아 가는 데 보통 10초쯤 걸려요)",
+                "Command sent! The real board's vent fan starts spinning (it usually takes about 10 seconds for the board to pick up the command)"
+              )
+            : pick(lang, "명령 전송 완료! 실제 보드의 환기팬이 멈춰요", "Command sent! The real board's vent fan stops")
         );
       } else {
-        setFanMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
+        setFanMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
     } catch {
-      setFanMsg("명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.");
+      setFanMsg(
+        pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+      );
     } finally {
       setFanPending(false);
     }
@@ -766,15 +912,19 @@ function RealSensorLab({
       if (updated) {
         setDevice(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
         lastPumpAt.current = Date.now(); // 23번 탐구가 이 시각을 보고 쿨다운을 안내한다
-        setPumpMsg("급수 명령 전송! 보드가 4초 동안 물을 주고 스스로 멈춰요…");
+        setPumpMsg(pick(lang, "급수 명령 전송! 보드가 4초 동안 물을 주고 스스로 멈춰요…", "Watering command sent! The board waters for 4 seconds, then stops on its own…"));
       } else {
-        setPumpMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
+        setPumpMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
     } catch {
       setPumpMsg(
         pumpColumnAvailable()
-          ? "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요."
-          : "데이터베이스에 아직 펌프 준비가 안 됐어요. 선생님께 알려주세요. (migration-002 실행 필요)"
+          ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+          : pick(
+              lang,
+              "데이터베이스에 아직 펌프 준비가 안 됐어요. 선생님께 알려주세요. (migration-002 실행 필요)",
+              "The database isn't set up for the pump yet. Please tell your teacher. (Run migration-002.)"
+            )
       );
     } finally {
       setPumpPending(false);
@@ -787,16 +937,16 @@ function RealSensorLab({
       pumpRunningRef.current = true;
     } else if (pumpRunningRef.current) {
       pumpRunningRef.current = false;
-      setPumpMsg("급수 완료! 보드가 4초 급수를 마치고 스스로 펌프를 껐어요.");
+      setPumpMsg(pick(lang, "급수 완료! 보드가 4초 급수를 마치고 스스로 펌프를 껐어요.", "Watering done! The board finished the 4-second watering and turned the pump off by itself."));
     }
-  }, [pumpOn]);
+  }, [pumpOn, lang]);
 
   // ━━━ ② LCD에 내 이름 — SQL 직접 타이핑 → 검사 통과 시 devices.lcd_name PATCH ━━━
   const exploreSupported = exploreColumnsAvailable(); // false면 DB에 migration-003 미적용
 
   const runLcd = async () => {
     if (lcdPending) return;
-    const res = checkEduSql(lcdSql, "lcd_name", deviceId);
+    const res = checkEduSql(lcdSql, "lcd_name", deviceId, lang);
     recordSqlAttempt(room, res.ok);
     if (!res.ok) {
       setLcdErr(res.error);
@@ -811,17 +961,27 @@ function RealSensorLab({
       const updated = await setDeviceLcdName(deviceId, res.value);
       if (updated) {
         setDevice(updated);
-        setLcdOk("UPDATE 1 — 1개 행이 바뀌었어요");
+        setLcdOk(pick(lang, "UPDATE 1 — 1개 행이 바뀌었어요", "UPDATE 1 — 1 row changed"));
         setLcdDone(true);
-        setLcdMsg("보드가 명령을 받아 갈 때까지 10초쯤 걸려요. 내 보드 화면을 지켜보세요.");
+        setLcdMsg(
+          pick(
+            lang,
+            "보드가 명령을 받아 갈 때까지 10초쯤 걸려요. 내 보드 화면을 지켜보세요.",
+            "It takes about 10 seconds for the board to pick up the command. Watch your board's screen."
+          )
+        );
       } else {
-        setLcdMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
+        setLcdMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
     } catch {
       setLcdMsg(
         exploreColumnsAvailable()
-          ? "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요."
-          : "데이터베이스에 아직 이 실습 준비가 안 됐어요. 선생님께 알려주세요. (migration-003 실행 필요)"
+          ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+          : pick(
+              lang,
+              "데이터베이스에 아직 이 실습 준비가 안 됐어요. 선생님께 알려주세요. (migration-003 실행 필요)",
+              "The database isn't set up for this activity yet. Please tell your teacher. (Run migration-003.)"
+            )
       );
     } finally {
       setLcdPending(false);
@@ -839,12 +999,20 @@ function RealSensorLab({
       const updated = await setDeviceLcdName(deviceId, null);
       if (updated) {
         setDevice(updated);
-        setLcdMsg("값을 null로 되돌렸어요 — 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.");
+        setLcdMsg(
+          pick(
+            lang,
+            "값을 null로 되돌렸어요 — 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
+            "Reset the value to null — the board returns to its default screen in about 10 seconds."
+          )
+        );
       } else {
-        setLcdMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
+        setLcdMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
     } catch {
-      setLcdMsg("명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.");
+      setLcdMsg(
+        pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+      );
     } finally {
       setLcdPending(false);
     }
@@ -853,7 +1021,7 @@ function RealSensorLab({
   // ━━━ ③ GPIO 탐구 — SQL 직접 타이핑 → 검사 통과 시 devices.probe_pin PATCH ━━━
   const runProbeSql = async () => {
     if (probeCooling) return;
-    const res = checkEduSql(probeSql, "probe_pin", deviceId);
+    const res = checkEduSql(probeSql, "probe_pin", deviceId, lang);
     recordSqlAttempt(room, res.ok);
     if (!res.ok) {
       setProbeErr(res.error);
@@ -868,10 +1036,13 @@ function RealSensorLab({
     if (n === 23) {
       const left = PUMP_COOLDOWN_GUARD_MS - (Date.now() - lastPumpAt.current);
       if (lastPumpAt.current > 0 && left > 0) {
+        const leftSec = Math.ceil(left / 1000);
         setProbeMsg(
-          `23번은 방금 물이 나온 뒤라 보드가 쉬는 중이에요 — 지금 보내면 아무 일도 일어나지 않아요. ${Math.ceil(
-            left / 1000
-          )}초 뒤에 다시 시험해 주세요.`
+          pick(
+            lang,
+            `23번은 방금 물이 나온 뒤라 보드가 쉬는 중이에요 — 지금 보내면 아무 일도 일어나지 않아요. ${leftSec}초 뒤에 다시 시험해 주세요.`,
+            `Pin 23 just watered, so the board is resting — sending now won't do anything. Try again in ${leftSec} seconds.`
+          )
         );
         return;
       }
@@ -887,22 +1058,30 @@ function RealSensorLab({
       if (updated) {
         setDevice(updated);
         setTriedPins((s) => new Set(s).add(n));
-        setProbeOk("UPDATE 1 — 1개 행이 바뀌었어요");
+        setProbeOk(pick(lang, "UPDATE 1 — 1개 행이 바뀌었어요", "UPDATE 1 — 1 row changed"));
         setProbeMsg(
-          `GPIO ${n}에 신호를 보냈어요 — 보드에서 무슨 일이 생기는지 잘 지켜보세요. 보드가 처리한 뒤 probe_pin 값은 스스로 null로 돌아가요.`
+          pick(
+            lang,
+            `GPIO ${n}에 신호를 보냈어요 — 보드에서 무슨 일이 생기는지 잘 지켜보세요. 보드가 처리한 뒤 probe_pin 값은 스스로 null로 돌아가요.`,
+            `Sent a signal to GPIO ${n} — watch closely to see what happens on the board. After the board handles it, probe_pin resets to null by itself.`
+          )
         );
         // 실패 안전장치 — 보드가 끝내 리셋하지 않아도 이만큼 지나면 잠금을 푼다.
         // 보통은 아래 효과가 probe_pin=null 을 보고 더 일찍 푼다.
         probeTimer.current = setTimeout(() => setProbeCooling(false), PROBE_MAX_LOCK_MS);
       } else {
-        setProbeMsg("보드 정보를 찾지 못했어요. 선생님께 알려주세요.");
+        setProbeMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
         setProbeCooling(false);
       }
     } catch {
       setProbeMsg(
         exploreColumnsAvailable()
-          ? "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요."
-          : "데이터베이스에 아직 이 실습 준비가 안 됐어요. 선생님께 알려주세요. (migration-003 실행 필요)"
+          ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+          : pick(
+              lang,
+              "데이터베이스에 아직 이 실습 준비가 안 됐어요. 선생님께 알려주세요. (migration-003 실행 필요)",
+              "The database isn't set up for this activity yet. Please tell your teacher. (Run migration-003.)"
+            )
       );
       setProbeCooling(false);
     }
@@ -947,19 +1126,19 @@ function RealSensorLab({
     /* < sm: 숫자(text-3xl)가 줄바꿈되지 않아 3칸 가로 배치가 넘친다 → 세로로 쌓기 */
     <div className="flex gap-3 max-sm:flex-col">
       <div className="flex-1 bg-[#FFF3E6] rounded-2xl p-4 text-center">
-        <p className="text-xs text-txt3">실시간 온도</p>
+        <p className="text-xs text-txt3">{pick(lang, "실시간 온도", "Live temperature")}</p>
         <p className="text-3xl font-extrabold text-orange">
           {last.temp != null ? `${last.temp}°C` : "—"}
         </p>
       </div>
       <div className="flex-1 bg-[#E9F2FC] rounded-2xl p-4 text-center">
-        <p className="text-xs text-txt3">실시간 습도</p>
+        <p className="text-xs text-txt3">{pick(lang, "실시간 습도", "Live humidity")}</p>
         <p className="text-3xl font-extrabold text-blue">
           {last.hum != null ? `${last.hum}%` : "—"}
         </p>
       </div>
       <div className="flex-1 bg-g5 rounded-2xl p-4 text-center">
-        <p className="text-xs text-txt3">실시간 토양수분</p>
+        <p className="text-xs text-txt3">{pick(lang, "실시간 토양수분", "Live soil moisture")}</p>
         <p className="text-3xl font-extrabold text-g1">
           {last.soil != null ? `${last.soil}%` : "—"}
         </p>
@@ -970,11 +1149,15 @@ function RealSensorLab({
   const chartCard =
     chart.length > 0 ? (
       <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
-        <p className="text-xs font-bold text-txt2 mb-1">실시간 측정 추이 (실물)</p>
+        <p className="text-xs font-bold text-txt2 mb-1">
+          {pick(lang, "실시간 측정 추이 (실물)", "Live reading trend (real)")}
+        </p>
         <p className="text-[11px] text-txt3 mb-1">
-          <span className="text-orange font-bold">온도(실선)</span> ·{" "}
-          <span className="text-blue font-bold">습도(실선)</span> ·{" "}
-          <span className="font-bold" style={{ color: "#8B5A2B" }}>토양수분(점선)</span>
+          <span className="text-orange font-bold">{pick(lang, "온도(실선)", "Temp (solid)")}</span> ·{" "}
+          <span className="text-blue font-bold">{pick(lang, "습도(실선)", "Humidity (solid)")}</span> ·{" "}
+          <span className="font-bold" style={{ color: "#8B5A2B" }}>
+            {pick(lang, "토양수분(점선)", "Soil moisture (dashed)")}
+          </span>
         </p>
         <ResponsiveContainer width="100%" height={180}>
           <LineChart data={chart}>
@@ -982,10 +1165,10 @@ function RealSensorLab({
             <XAxis dataKey="time" tick={{ fontSize: 10 }} interval="preserveEnd" />
             <YAxis tick={{ fontSize: 10 }} domain={[0, 100]} />
             <Tooltip />
-            <Line type="monotone" dataKey="온도" stroke="#FFA500" strokeWidth={2} dot={false} isAnimationActive={false} />
-            <Line type="monotone" dataKey="습도" stroke="#4A90E2" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="온도" name={pick(lang, "온도", "Temp")} stroke="#FFA500" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="습도" name={pick(lang, "습도", "Humidity")} stroke="#4A90E2" strokeWidth={2} dot={false} isAnimationActive={false} />
             {/* 색약 대응: 토양수분은 점선 — 색이 없어도 다른 두 실선과 구분된다 */}
-            <Line type="monotone" dataKey="토양수분" stroke="#8B5A2B" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="토양수분" name={pick(lang, "토양수분", "Soil moisture")} stroke="#8B5A2B" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -996,30 +1179,58 @@ function RealSensorLab({
     // ── ① 내 보드 확인 ──
     {
       key: "board",
-      label: "내 보드",
-      title: "내 보드 확인하기",
-      sub: "내 자리의 진짜 보드가 살아서 값을 보내고 있는지 확인해요",
+      label: pick(lang, "내 보드", "My board"),
+      title: pick(lang, "내 보드 확인하기", "Check your board"),
+      sub: pick(lang, "내 자리의 진짜 보드가 살아서 값을 보내고 있는지 확인해요", "Check whether the real board at your seat is alive and sending readings"),
       ready: readings.length > 0,
-      readyHint: "내 보드의 첫 측정값이 도착하면 다음으로 갈 수 있어요.",
+      readyHint: pick(lang, "내 보드의 첫 측정값이 도착하면 다음으로 갈 수 있어요.", "Once your board's first reading arrives, you can move on."),
       content: (
         <div className="space-y-5 max-w-3xl">
-          <ConceptCard emoji={<RadioTower className="w-5 h-5 text-g1" />} title="지금 보는 값은 진짜예요!">
-            내 자리의{" "}
-            <b>
-              <Term
-                word="ESP32"
-                desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
-              />
-            </b>{" "}
-            보드가 온도·습도·토양수분을 재서 <b>2초마다</b> 인터넷으로{" "}
-            <b>
-              <Term
-                word="Supabase"
-                desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
-              />
-              (데이터베이스)
-            </b>
-            에 보내고 있어요. 이 화면은 그 데이터를 2초마다 물어봐서(폴링) 그래프로 그려요.
+          <ConceptCard
+            emoji={<RadioTower className="w-5 h-5 text-g1" />}
+            title={pick(lang, "지금 보는 값은 진짜예요!", "What you're seeing right now is real!")}
+          >
+            {lang === "en" ? (
+              <>
+                Your{" "}
+                <b>
+                  <Term
+                    word="ESP32"
+                    desc="The small computer in this activity that sends sensor readings over the internet."
+                  />
+                </b>{" "}
+                board at your seat measures temperature, humidity, and soil moisture, and sends
+                them over the internet to{" "}
+                <b>
+                  <Term
+                    word="Supabase"
+                    desc="A big table (a warehouse) that stores sensor readings and diagnosis results neatly."
+                  />
+                  (database)
+                </b>{" "}
+                every <b>2 seconds</b>. This screen asks for that data every 2 seconds (polling)
+                and draws it as a graph.
+              </>
+            ) : (
+              <>
+                내 자리의{" "}
+                <b>
+                  <Term
+                    word="ESP32"
+                    desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
+                  />
+                </b>{" "}
+                보드가 온도·습도·토양수분을 재서 <b>2초마다</b> 인터넷으로{" "}
+                <b>
+                  <Term
+                    word="Supabase"
+                    desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
+                  />
+                  (데이터베이스)
+                </b>
+                에 보내고 있어요. 이 화면은 그 데이터를 2초마다 물어봐서(폴링) 그래프로 그려요.
+              </>
+            )}
           </ConceptCard>
 
           <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
@@ -1034,9 +1245,9 @@ function RealSensorLab({
                   <Cpu className={`w-6 h-6 shrink-0 ${stale ? "text-[#B45309]" : "text-g1"}`} />
                   <div>
                     <p className="text-sm font-extrabold">
-                      간이 스마트팜 보드 (실물){" "}
+                      {pick(lang, "간이 스마트팜 보드 (실물)", "Simple smart farm board (real)")}{" "}
                       <span className="text-[10px] font-extrabold text-white bg-g1 rounded-full px-2 py-0.5 align-middle">
-                        실물 모드
+                        {pick(lang, "실물 모드", "Real mode")}
                       </span>
                     </p>
                     <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
@@ -1054,20 +1265,32 @@ function RealSensorLab({
                     <Wifi className="w-3.5 h-3.5 shrink-0" />
                   )}
                   {ageSec == null || ageSec === Infinity
-                    ? "수신 기록 없음"
-                    : `마지막 수신 ${ageSec}초 전`}
+                    ? pick(lang, "수신 기록 없음", "No readings received")
+                    : pick(lang, `마지막 수신 ${ageSec}초 전`, `Last received ${ageSec}s ago`)}
                 </span>
               </div>
               {stale && (
                 <p className="mt-2 text-[11px] text-[#B45309] font-bold leading-relaxed">
-                  {STALE_SEC}초 넘게 새 값이 없어요 — 보드가 꺼졌거나 WiFi가 끊겼을 수
-                  있어요. 보드의 전원과 화면(LCD)을 확인해 보세요.
+                  {pick(
+                    lang,
+                    `${STALE_SEC}초 넘게 새 값이 없어요 — 보드가 꺼졌거나 WiFi가 끊겼을 수 있어요. 보드의 전원과 화면(LCD)을 확인해 보세요.`,
+                    `There's been no new value for over ${STALE_SEC} seconds — the board may be off or its WiFi may have dropped. Check the board's power and screen (LCD).`
+                  )}
                 </p>
               )}
               {troubled && (
                 <p className="mt-2 text-[11px] text-red font-bold leading-relaxed">
-                  데이터베이스 연결이 계속 실패하고 있어요. 인터넷 상태를 확인하거나, 아래의
-                  &lsquo;체험 모드로 전환&rsquo;으로 실습을 이어가세요.
+                  {lang === "en" ? (
+                    <>
+                      The database connection keeps failing. Check your internet, or use
+                      &lsquo;Switch to virtual mode&rsquo; below to keep going.
+                    </>
+                  ) : (
+                    <>
+                      데이터베이스 연결이 계속 실패하고 있어요. 인터넷 상태를 확인하거나, 아래의
+                      &lsquo;체험 모드로 전환&rsquo;으로 실습을 이어가세요.
+                    </>
+                  )}
                 </p>
               )}
             </div>
@@ -1076,15 +1299,24 @@ function RealSensorLab({
                 from={
                   <span className="inline-flex items-center gap-1">
                     <Thermometer className="w-3.5 h-3.5 shrink-0" />
-                    실물 센서 → ESP32
+                    {pick(lang, "실물 센서 → ESP32", "Real sensor → ESP32")}
                   </span>
                 }
                 pingKey={ping}
               />
             </div>
             <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
-              초록 점이 지나갈 때마다 <b>진짜 측정값 하나가 방금 도착</b>한 거예요. 첫 값이
-              도착하는 순간 스테이션이 연결돼요.
+              {lang === "en" ? (
+                <>
+                  Every time a green dot passes by, <b>one real reading just arrived</b>. The
+                  moment the first value arrives, the station connects.
+                </>
+              ) : (
+                <>
+                  초록 점이 지나갈 때마다 <b>진짜 측정값 하나가 방금 도착</b>한 거예요. 첫 값이
+                  도착하는 순간 스테이션이 연결돼요.
+                </>
+              )}
             </p>
           </div>
 
@@ -1096,31 +1328,47 @@ function RealSensorLab({
     // ── ② LCD에 내 이름 띄우기 (NEW — SQL 편집기) ──
     {
       key: "lcd",
-      label: "LCD 이름",
-      title: "LCD에 내 이름 띄우기",
-      sub: "SQL 한 문장을 직접 타이핑해서 내 보드의 LCD 화면 글자를 바꿔요",
+      label: pick(lang, "LCD 이름", "LCD name"),
+      title: pick(lang, "LCD에 내 이름 띄우기", "Show your name on the LCD"),
+      sub: pick(
+        lang,
+        "SQL 한 문장을 직접 타이핑해서 내 보드의 LCD 화면 글자를 바꿔요",
+        "Type one SQL statement yourself to change the text on your board's LCD screen"
+      ),
       // migration-003 미적용이면 활동 자체가 닫혀 있으므로 잠그지 않는다(수업이 멈춘다)
       ready: !exploreSupported || lcdDone || device?.lcd_name != null,
-      readyHint: "SQL을 실행해 LCD에 이름을 한 번 띄우면 다음으로 갈 수 있어요.",
+      readyHint: pick(lang, "SQL을 실행해 LCD에 이름을 한 번 띄우면 다음으로 갈 수 있어요.", "Run the SQL to show your name on the LCD once, and you can move on."),
       content: (
         <div className="space-y-5 max-w-3xl">
           {!exploreSupported ? (
             <ExploreLockedNotice />
           ) : (
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={1}>SQL 문장을 직접 타이핑하기</StepTitle>
+              <StepTitle n={1}>{pick(lang, "SQL 문장을 직접 타이핑하기", "Type the SQL statement yourself")}</StepTitle>
               <p className="text-sm text-txt2 mb-3">
-                데이터베이스의{" "}
-                <span className="font-mono text-xs">devices.lcd_name</span> 값을 바꾸면, 내
-                보드가 그 값을 읽어 <b>LCD 1행에 표시</b>해요. 선생님 화면의 SQL을 보고{" "}
-                <b>처음부터 끝까지 직접</b> 입력해요 — 이름 자리에는 내 이름을{" "}
-                <b>영문·숫자 16자</b> 안으로 적어요. 틀리면 오류 메시지가 어디가
-                틀렸는지 알려줘요.
+                {lang === "en" ? (
+                  <>
+                    Change the database’s <span className="font-mono text-xs">devices.lcd_name</span>{" "}
+                    value, and your board reads it and <b>shows it on LCD line 1</b>. Look at the SQL
+                    on the teacher’s screen and type it <b>completely yourself, from start to
+                    finish</b> — for the name, write your name within <b>16 letters/digits</b>. If
+                    you get it wrong, the error message tells you exactly where.
+                  </>
+                ) : (
+                  <>
+                    데이터베이스의{" "}
+                    <span className="font-mono text-xs">devices.lcd_name</span> 값을 바꾸면, 내
+                    보드가 그 값을 읽어 <b>LCD 1행에 표시</b>해요. 선생님 화면의 SQL을 보고{" "}
+                    <b>처음부터 끝까지 직접</b> 입력해요 — 이름 자리에는 내 이름을{" "}
+                    <b>영문·숫자 16자</b> 안으로 적어요. 틀리면 오류 메시지가 어디가
+                    틀렸는지 알려줘요.
+                  </>
+                )}
               </p>
 
               <SqlConsole
                 inputId="lcd-sql-input"
-                label="LCD 이름 변경 SQL 입력"
+                label={pick(lang, "LCD 이름 변경 SQL 입력", "LCD name-change SQL input")}
                 value={lcdSql}
                 onChange={(v) => {
                   setLcdSql(v);
@@ -1130,21 +1378,24 @@ function RealSensorLab({
                 disabled={lcdPending}
                 error={lcdErr}
                 success={lcdOk}
-                statusText={lcdPending ? "실행 중…" : "문장을 다 쓰고 실행을 눌러요"}
+                statusText={pick(lang, lcdPending ? "실행 중…" : "문장을 다 쓰고 실행을 눌러요", lcdPending ? "Running…" : "Finish the statement, then press Run")}
                 extraButtons={
                   <button
                     onClick={clearLcd}
                     disabled={lcdPending}
                     className="text-xs font-bold text-[#94a3b8] border border-[#334155] rounded-lg px-3 py-1.5 hover:text-[#e2e8f0] disabled:opacity-40 shrink-0"
                   >
-                    지우기 (null)
+                    {pick(lang, "지우기 (null)", "Clear (null)")}
                   </button>
                 }
               />
 
               <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
-                실행을 누르면 이 SQL이 데이터베이스에서 실제로 실행돼요. (앱이 Supabase
-                REST로 요청을 보내면, 서버가 같은 내용의 UPDATE를 실행해요)
+                {pick(
+                  lang,
+                  "실행을 누르면 이 SQL이 데이터베이스에서 실제로 실행돼요. (앱이 Supabase REST로 요청을 보내면, 서버가 같은 내용의 UPDATE를 실행해요)",
+                  "Press Run and this SQL actually runs on the database. (The app sends a Supabase REST request, and the server runs the same UPDATE.)"
+                )}
               </p>
               {lcdMsg && (
                 <p
@@ -1155,14 +1406,24 @@ function RealSensorLab({
                 </p>
               )}
               <p className="mt-3 text-xs text-txt2">
-                지금 데이터베이스에 저장된 값:{" "}
+                {pick(lang, "지금 데이터베이스에 저장된 값:", "Value currently stored in the database:")}{" "}
                 <span className="font-mono font-bold text-g1">
-                  {device?.lcd_name ? `'${device.lcd_name}'` : "null (기본 화면)"}
+                  {device?.lcd_name ? `'${device.lcd_name}'` : pick(lang, "null (기본 화면)", "null (default screen)")}
                 </span>
               </p>
               <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
-                보드는 명령을 받아 가는 데 보통 10초쯤 걸려요 — 실행하고 기다리면 내 보드의 LCD가
-                바뀌어요. &lsquo;지우기&rsquo;는 값을 null로 되돌려 기본 화면으로 돌아가요.
+                {lang === "en" ? (
+                  <>
+                    It usually takes about 10 seconds for the board to pick up the command — run it
+                    and wait, and your board’s LCD will change. &lsquo;Clear&rsquo; resets the value
+                    to null, returning it to the default screen.
+                  </>
+                ) : (
+                  <>
+                    보드는 명령을 받아 가는 데 보통 10초쯤 걸려요 — 실행하고 기다리면 내 보드의 LCD가
+                    바뀌어요. &lsquo;지우기&rsquo;는 값을 null로 되돌려 기본 화면으로 돌아가요.
+                  </>
+                )}
               </p>
             </div>
           )}
@@ -1173,39 +1434,66 @@ function RealSensorLab({
     // ── ③ GPIO 탐구 (NEW — SQL 편집기) ──
     {
       key: "gpio",
-      label: "GPIO 탐구",
-      title: "GPIO 탐구",
-      sub: "핀에 신호를 보내 보드에서 무슨 일이 생기는지 직접 알아내요",
+      label: pick(lang, "GPIO 탐구", "GPIO explore"),
+      title: pick(lang, "GPIO 탐구", "GPIO explore"),
+      sub: pick(lang, "핀에 신호를 보내 보드에서 무슨 일이 생기는지 직접 알아내요", "Send a signal to a pin and find out for yourself what happens on the board"),
       ready: !exploreSupported || graded,
-      readyHint: "다섯 핀을 기록하고 채점하면 다음으로 갈 수 있어요.",
+      readyHint: pick(lang, "다섯 핀을 기록하고 채점하면 다음으로 갈 수 있어요.", "Record all five pins and grade them, and you can move on."),
       content: (
         <div className="space-y-5 max-w-3xl">
           {!exploreSupported ? (
             <ExploreLockedNotice />
           ) : (
             <>
-              <ConceptCard emoji={<Zap className="w-5 h-5 text-g1" />} title="핀 번호의 비밀">
-                ESP32에는{" "}
-                <Term
-                  word="GPIO"
-                  desc="보드의 다리(핀)마다 붙은 번호예요. 전기 신호를 내보내거나 받아들일 수 있어요."
-                />{" "}
-                핀이 여러 개 있고, 각 핀에 무엇이 연결돼 있는지는 <b>배선한 사람만</b>{" "}
-                알아요. 핀마다 신호를 보내 보드를 관찰하면서, 어떤 핀에 무엇이 연결돼
-                있는지 직접 알아내 보세요.
+              <ConceptCard emoji={<Zap className="w-5 h-5 text-g1" />} title={pick(lang, "핀 번호의 비밀", "The secret of pin numbers")}>
+                {lang === "en" ? (
+                  <>
+                    The ESP32 has several{" "}
+                    <Term
+                      word="GPIO"
+                      desc="A number attached to each leg (pin) of the board. It can send or receive electrical signals."
+                    />{" "}
+                    pins, and only <b>whoever wired the board</b> knows what’s connected to each
+                    one. Send a signal to each pin and watch the board to find out for yourself
+                    what’s connected where.
+                  </>
+                ) : (
+                  <>
+                    ESP32에는{" "}
+                    <Term
+                      word="GPIO"
+                      desc="보드의 다리(핀)마다 붙은 번호예요. 전기 신호를 내보내거나 받아들일 수 있어요."
+                    />{" "}
+                    핀이 여러 개 있고, 각 핀에 무엇이 연결돼 있는지는 <b>배선한 사람만</b>{" "}
+                    알아요. 핀마다 신호를 보내 보드를 관찰하면서, 어떤 핀에 무엇이 연결돼
+                    있는지 직접 알아내 보세요.
+                  </>
+                )}
               </ConceptCard>
 
               <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                <StepTitle n={1}>핀 번호를 넣은 SQL을 직접 타이핑하기</StepTitle>
+                <StepTitle n={1}>{pick(lang, "핀 번호를 넣은 SQL을 직접 타이핑하기", "Type the SQL with a pin number yourself")}</StepTitle>
                 <p className="text-sm text-txt2 mb-2">
-                  아래 다섯 핀을 하나씩 시험해요. 선생님 화면의 SQL을 보고 핀 번호만 바꿔
-                  <b> 처음부터 끝까지 직접</b> 입력하고 실행하면, 보드가 그 핀에{" "}
-                  <b>잠깐 신호를 줘요</b>. 핀에 따라 물이 살짝 나올 수 있어요 — 화분
-                  쪽도 함께 지켜보세요.
+                  {lang === "en" ? (
+                    <>
+                      Try each of the five pins below, one by one. Look at the SQL on the teacher’s
+                      screen, change only the pin number, type it <b>completely yourself, from
+                      start to finish</b>, and run it — the board gives that pin{" "}
+                      <b>a brief signal</b>. Depending on the pin, a little water may come out —
+                      keep an eye on the pot too.
+                    </>
+                  ) : (
+                    <>
+                      아래 다섯 핀을 하나씩 시험해요. 선생님 화면의 SQL을 보고 핀 번호만 바꿔
+                      <b> 처음부터 끝까지 직접</b> 입력하고 실행하면, 보드가 그 핀에{" "}
+                      <b>잠깐 신호를 줘요</b>. 핀에 따라 물이 살짝 나올 수 있어요 — 화분
+                      쪽도 함께 지켜보세요.
+                    </>
+                  )}
                 </p>
                 {/* 후보 핀 목록 (방마다 순서만 다르게 섞임) — 역할은 비밀, 시험한 핀만 ✓ */}
                 <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <span className="text-xs font-bold text-txt3">시험할 수 있는 핀:</span>
+                  <span className="text-xs font-bold text-txt3">{pick(lang, "시험할 수 있는 핀:", "Pins you can try:")}</span>
                   {pinOrder.map((p) => (
                     <span
                       key={p}
@@ -1223,7 +1511,7 @@ function RealSensorLab({
 
                 <SqlConsole
                   inputId="probe-sql-input"
-                  label="GPIO 신호 보내기 SQL 입력"
+                  label={pick(lang, "GPIO 신호 보내기 SQL 입력", "GPIO signal SQL input")}
                   value={probeSql}
                   onChange={(v) => {
                     setProbeSql(v);
@@ -1233,18 +1521,33 @@ function RealSensorLab({
                   disabled={probeCooling}
                   error={probeErr}
                   success={probeOk}
-                  statusText={
+                  statusText={pick(
+                    lang,
                     probeCooling
                       ? "보드가 신호를 처리하는 중… 보드를 지켜보세요 (다 되면 잠금이 풀려요)"
-                      : "문장을 다 쓰고 실행을 눌러요"
-                  }
+                      : "문장을 다 쓰고 실행을 눌러요",
+                    probeCooling
+                      ? "The board is handling the signal… watch the board (unlocks when it's done)"
+                      : "Finish the statement, then press Run"
+                  )}
                 />
 
                 <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
-                  실행을 누르면 이 SQL이 데이터베이스에서 실제로 실행돼요. (앱이 Supabase
-                  REST로 요청을 보내면, 서버가 같은 내용의 UPDATE를 실행해요) 보드가
-                  처리하고 나면 <span className="font-mono">probe_pin</span> 값은 스스로
-                  null로 돌아가요 — 그래서 같은 핀도 다시 시험할 수 있어요.
+                  {lang === "en" ? (
+                    <>
+                      Press Run and this SQL actually runs on the database. (The app sends a
+                      Supabase REST request, and the server runs the same UPDATE.) After the board
+                      handles it, <span className="font-mono">probe_pin</span> resets to null by
+                      itself — so you can try the same pin again.
+                    </>
+                  ) : (
+                    <>
+                      실행을 누르면 이 SQL이 데이터베이스에서 실제로 실행돼요. (앱이 Supabase
+                      REST로 요청을 보내면, 서버가 같은 내용의 UPDATE를 실행해요) 보드가
+                      처리하고 나면 <span className="font-mono">probe_pin</span> 값은 스스로
+                      null로 돌아가요 — 그래서 같은 핀도 다시 시험할 수 있어요.
+                    </>
+                  )}
                 </p>
 
                 {/* 펌프 핀(23)은 보드측 급수 쿨다운(55초)을 공유한다 — 쿨다운 중에는
@@ -1252,9 +1555,11 @@ function RealSensorLab({
                 <div className="mt-3 rounded-xl bg-[#FFF8E7] px-4 py-3 flex items-start gap-2.5">
                   <Droplets className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
                   <p className="text-[11px] text-txt2 leading-relaxed">
-                    물 펌프가 연결된 핀은 물넘침을 막으려고 한 번 돌고 나면 1분 넘게 쉬어요.
-                    방금 물을 줬거나 같은 핀을 막 시험했다면, 반응이 없어도 잠시 뒤 다시
-                    시험해 보세요.
+                    {pick(
+                      lang,
+                      "물 펌프가 연결된 핀은 물넘침을 막으려고 한 번 돌고 나면 1분 넘게 쉬어요. 방금 물을 줬거나 같은 핀을 막 시험했다면, 반응이 없어도 잠시 뒤 다시 시험해 보세요.",
+                      "The pin connected to the water pump rests for over a minute after running once, to prevent overflow. If you just watered or just tried this pin, try again in a bit even if there's no reaction."
+                    )}
                   </p>
                 </div>
                 {probeMsg && (
@@ -1269,10 +1574,13 @@ function RealSensorLab({
 
               {/* 관찰 기록 — 핀마다 무슨 일이 있었는지 추측을 남긴다 */}
               <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                <StepTitle n={2}>관찰한 것 기록하기</StepTitle>
+                <StepTitle n={2}>{pick(lang, "관찰한 것 기록하기", "Record what you observed")}</StepTitle>
                 <p className="text-sm text-txt2 mb-3">
-                  핀마다 신호를 보내고 나서, 보드에서 무슨 일이 생겼는지 골라 두세요. 다섯
-                  핀을 모두 기록하면 채점할 수 있어요.
+                  {pick(
+                    lang,
+                    "핀마다 신호를 보내고 나서, 보드에서 무슨 일이 생겼는지 골라 두세요. 다섯 핀을 모두 기록하면 채점할 수 있어요.",
+                    "After sending a signal to each pin, choose what happened on the board. Once you've recorded all five pins, you can grade them."
+                  )}
                 </p>
                 <div className="space-y-2">
                   {pinOrder.map((p) => {
@@ -1293,13 +1601,13 @@ function RealSensorLab({
                           GPIO {p}
                         </span>
                         <select
-                          aria-label={`GPIO ${p} 관찰 결과`}
+                          aria-label={pick(lang, `GPIO ${p} 관찰 결과`, `GPIO ${p} observation`)}
                           value={g}
                           disabled={graded}
                           onChange={(e) => setGpioGuess(room, p, e.target.value)}
                           className="rounded-lg border border-brd bg-bg-card px-3 py-1.5 text-sm font-bold text-txt2 focus:border-g1 focus:outline-none disabled:opacity-70"
                         >
-                          {GUESS_OPTIONS.map((o) => (
+                          {GUESS_OPTIONS[lang].map((o) => (
                             <option key={o.value} value={o.value}>
                               {o.label}
                             </option>
@@ -1316,7 +1624,9 @@ function RealSensorLab({
                             ) : (
                               <X className="w-4 h-4" strokeWidth={3} />
                             )}
-                            {correct ? "정답" : `정답은 ${GUESS_LABELS[GPIO_ANSWERS[p]]}`}
+                            {correct
+                              ? pick(lang, "정답", "Correct")
+                              : pick(lang, `정답은 ${GUESS_LABELS.ko[GPIO_ANSWERS[p]]}`, `Correct answer: ${GUESS_LABELS.en[GPIO_ANSWERS[p]]}`)}
                           </span>
                         )}
                       </div>
@@ -1330,19 +1640,31 @@ function RealSensorLab({
                     disabled={!allGuessed}
                     className="mt-4 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
                   >
-                    채점하기
+                    {pick(lang, "채점하기", "Grade it")}
                   </button>
                 ) : (
                   <div className="mt-4 space-y-3" style={{ animation: "fadeIn 0.3s ease-out" }}>
                     <p className="text-base font-extrabold text-g1">
-                      {score} / {GPIO_PINS.length} 맞혔어요
+                      {pick(lang, `${score} / ${GPIO_PINS.length} 맞혔어요`, `You got ${score} / ${GPIO_PINS.length} correct`)}
                     </p>
                     <p className="text-sm text-txt2 leading-relaxed">
-                      정답: <b>18번 LED 조명 · 19번 환기팬 · 23번 물 펌프</b>, 그리고{" "}
-                      <b>26번과 27번에는 아무 것도 연결돼 있지 않아요</b>. 핀이 무슨 일을
-                      하는지는 번호가 정하는 게 아니라, 보드를 <b>어떻게 배선했는지</b>가
-                      정해요. 그래서 배선도 없이 핀만 보면 아무도 몰라요 — 방금 우리가 한
-                      것처럼 신호를 보내 관찰하는 게 탐구예요.
+                      {lang === "en" ? (
+                        <>
+                          Answer: <b>pin 18 LED light · pin 19 vent fan · pin 23 water pump</b>, and{" "}
+                          <b>pins 26 and 27 have nothing connected</b>. What a pin does isn’t decided
+                          by its number, but by <b>how the board was wired</b>. So without a wiring
+                          diagram, nobody can tell just by looking at the pins — sending a signal and
+                          observing, like we just did, is exploration.
+                        </>
+                      ) : (
+                        <>
+                          정답: <b>18번 LED 조명 · 19번 환기팬 · 23번 물 펌프</b>, 그리고{" "}
+                          <b>26번과 27번에는 아무 것도 연결돼 있지 않아요</b>. 핀이 무슨 일을
+                          하는지는 번호가 정하는 게 아니라, 보드를 <b>어떻게 배선했는지</b>가
+                          정해요. 그래서 배선도 없이 핀만 보면 아무도 몰라요 — 방금 우리가 한
+                          것처럼 신호를 보내 관찰하는 게 탐구예요.
+                        </>
+                      )}
                     </p>
                     <button
                       onClick={() => {
@@ -1352,7 +1674,7 @@ function RealSensorLab({
                       className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-g3"
                     >
                       <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                      기록 지우고 다시 하기
+                      {pick(lang, "기록 지우고 다시 하기", "Clear and try again")}
                     </button>
                   </div>
                 )}
@@ -1366,24 +1688,38 @@ function RealSensorLab({
     // ── ④ 센서 실험 ──
     {
       key: "measure",
-      label: "센서 실험",
-      title: "센서 실험",
-      sub: "입김과 물로 진짜 센서 값을 움직여 보고, 데이터베이스에 쌓이는 걸 봐요",
+      label: pick(lang, "센서 실험", "Sensor experiment"),
+      title: pick(lang, "센서 실험", "Sensor experiment"),
+      sub: pick(
+        lang,
+        "입김과 물로 진짜 센서 값을 움직여 보고, 데이터베이스에 쌓이는 걸 봐요",
+        "Move the real sensor readings with your breath and water, and watch them pile up in the database"
+      ),
       content: (
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={1}>값을 직접 움직여 보기</StepTitle>
+              <StepTitle n={1}>{pick(lang, "값을 직접 움직여 보기", "Move the values yourself")}</StepTitle>
               <p className="text-sm text-txt2 leading-relaxed mb-3">
-                센서에 <b>입김을 불면 습도</b>가, 흙에 <b>물을 조금 주면 토양수분</b>이
-                정말로 변해요. 오른쪽 그래프와 테이블에서 값이 움직이는 걸 확인해 보세요.
+                {lang === "en" ? (
+                  <>
+                    <b>Breathe on the sensor</b> and humidity really changes; <b>water the
+                    soil a little</b> and soil moisture really changes. Watch the values move in
+                    the graph and table on the right.
+                  </>
+                ) : (
+                  <>
+                    센서에 <b>입김을 불면 습도</b>가, 흙에 <b>물을 조금 주면 토양수분</b>이
+                    정말로 변해요. 오른쪽 그래프와 테이블에서 값이 움직이는 걸 확인해 보세요.
+                  </>
+                )}
               </p>
               <div className="mb-3">
                 <FlowDiagram
                   from={
                     <span className="inline-flex items-center gap-1">
                       <Thermometer className="w-3.5 h-3.5 shrink-0" />
-                      실물 센서 → ESP32
+                      {pick(lang, "실물 센서 → ESP32", "Real sensor → ESP32")}
                     </span>
                   }
                   pingKey={ping}
@@ -1392,15 +1728,15 @@ function RealSensorLab({
               <ul className="text-sm text-txt2 space-y-1.5">
                 <li className="flex items-start gap-1.5">
                   <Wind className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>온습도 센서에 입김을 2~3초 불어요 → 습도 곡선이 올라가요.</span>
+                  <span>{pick(lang, "온습도 센서에 입김을 2~3초 불어요 → 습도 곡선이 올라가요.", "Breathe on the temp/humidity sensor for 2–3 seconds → the humidity curve rises.")}</span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <Droplets className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>토양수분 센서 쪽 흙에 물을 조금 줘요 → 토양수분 곡선이 올라가요.</span>
+                  <span>{pick(lang, "토양수분 센서 쪽 흙에 물을 조금 줘요 → 토양수분 곡선이 올라가요.", "Water the soil near the soil moisture sensor a little → the soil moisture curve rises.")}</span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <Eye className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>2초마다 새 값이 오니까, 변화가 그래프에 잡히기까지 잠깐 걸려요.</span>
+                  <span>{pick(lang, "2초마다 새 값이 오니까, 변화가 그래프에 잡히기까지 잠깐 걸려요.", "New values arrive every 2 seconds, so it takes a moment for the change to show on the graph.")}</span>
                 </li>
               </ul>
             </div>
@@ -1417,19 +1753,35 @@ function RealSensorLab({
     // ── ⑤ 원격 제어 3종 ──
     {
       key: "control",
-      label: "원격 제어",
-      title: "실물 기계 움직여보기",
-      sub: "데이터베이스 값을 바꾸면 실제 LED·환기팬·워터펌프가 움직여요",
+      label: pick(lang, "원격 제어", "Remote control"),
+      title: pick(lang, "실물 기계 움직여보기", "Move the real machines"),
+      sub: pick(
+        lang,
+        "데이터베이스 값을 바꾸면 실제 LED·환기팬·워터펌프가 움직여요",
+        "Change a database value and the real LED, vent fan, and water pump move"
+      ),
       content: (
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={1}>원격 제어 3종</StepTitle>
+              <StepTitle n={1}>{pick(lang, "원격 제어 3종", "Three remote controls")}</StepTitle>
               <p className="text-sm text-txt2 leading-relaxed mb-3">
-                버튼을 누르면 데이터베이스의{" "}
-                <span className="font-mono text-xs">led_on·fan_on·pump_on</span> 값이 바뀌고,
-                보드가 그 값을 읽어 <b className="text-g1">실제 LED·환기팬·워터펌프가 움직여요</b>.
-                내가 만든 앱이 진짜 기계를 움직이는 순간!
+                {lang === "en" ? (
+                  <>
+                    Press a button and the database’s{" "}
+                    <span className="font-mono text-xs">led_on·fan_on·pump_on</span> value
+                    changes, the board reads that value, and{" "}
+                    <b className="text-g1">the real LED, vent fan, and water pump move</b>. The
+                    moment the app you made moves a real machine!
+                  </>
+                ) : (
+                  <>
+                    버튼을 누르면 데이터베이스의{" "}
+                    <span className="font-mono text-xs">led_on·fan_on·pump_on</span> 값이 바뀌고,
+                    보드가 그 값을 읽어 <b className="text-g1">실제 LED·환기팬·워터펌프가 움직여요</b>.
+                    내가 만든 앱이 진짜 기계를 움직이는 순간!
+                  </>
+                )}
               </p>
 
               {/* LED 토글 */}
@@ -1444,12 +1796,12 @@ function RealSensorLab({
                   {device?.led_on ? (
                     <>
                       <LightbulbOff className="w-4 h-4 shrink-0" />
-                      LED 끄기
+                      {pick(lang, "LED 끄기", "Turn LED off")}
                     </>
                   ) : (
                     <>
                       <Lightbulb className="w-4 h-4 shrink-0" />
-                      LED 켜기
+                      {pick(lang, "LED 켜기", "Turn LED on")}
                     </>
                   )}
                 </button>
@@ -1458,7 +1810,11 @@ function RealSensorLab({
                     device?.led_on ? "bg-[#FFF3C4] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
                   }`}
                 >
-                  {ledPending ? "전송 중…" : device?.led_on ? "● LED 켜짐" : "○ LED 꺼짐"}
+                  {ledPending
+                    ? pick(lang, "전송 중…", "Sending…")
+                    : device?.led_on
+                      ? pick(lang, "● LED 켜짐", "● LED on")
+                      : pick(lang, "○ LED 꺼짐", "○ LED off")}
                 </span>
               </div>
               {ledMsg && (
@@ -1483,14 +1839,18 @@ function RealSensorLab({
                     className="w-4 h-4 shrink-0"
                     style={device?.fan_on ? { animation: "spin 1.2s linear infinite" } : undefined}
                   />
-                  {device?.fan_on ? "환기팬 끄기" : "환기팬 켜기"}
+                  {device?.fan_on ? pick(lang, "환기팬 끄기", "Turn fan off") : pick(lang, "환기팬 켜기", "Turn fan on")}
                 </button>
                 <span
                   className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
                     device?.fan_on ? "bg-[#E9F2FC] text-[#2B6CB0]" : "bg-[#F2F2EE] text-txt3"
                   }`}
                 >
-                  {fanPending ? "전송 중…" : device?.fan_on ? "● 환기팬 켜짐" : "○ 환기팬 꺼짐"}
+                  {fanPending
+                    ? pick(lang, "전송 중…", "Sending…")
+                    : device?.fan_on
+                      ? pick(lang, "● 환기팬 켜짐", "● Fan on")
+                      : pick(lang, "○ 환기팬 꺼짐", "○ Fan off")}
                 </span>
               </div>
               {fanMsg && (
@@ -1510,7 +1870,7 @@ function RealSensorLab({
                   className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <Droplets className="w-4 h-4 shrink-0" />
-                  {pumpOn ? "급수 중… (4초)" : "물 주기 (펌프 4초)"}
+                  {pumpOn ? pick(lang, "급수 중… (4초)", "Watering… (4s)") : pick(lang, "물 주기 (펌프 4초)", "Water (pump 4s)")}
                 </button>
                 <span
                   className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
@@ -1518,10 +1878,10 @@ function RealSensorLab({
                   }`}
                 >
                   {pumpPending
-                    ? "전송 중…"
+                    ? pick(lang, "전송 중…", "Sending…")
                     : pumpOn
-                      ? "● 급수 중 — 곧 스스로 멈춰요"
-                      : "○ 펌프 대기"}
+                      ? pick(lang, "● 급수 중 — 곧 스스로 멈춰요", "● Watering — will stop by itself soon")
+                      : pick(lang, "○ 펌프 대기", "○ Pump idle")}
                 </span>
               </div>
               {pumpMsg && (
@@ -1534,14 +1894,29 @@ function RealSensorLab({
               )}
               {!pumpSupported && (
                 <p className="mt-2 text-[11px] font-bold text-[#B45309] leading-relaxed">
-                  펌프는 데이터베이스 준비(migration-002) 후에 쓸 수 있어요 — 선생님께 알려주세요.
+                  {pick(
+                    lang,
+                    "펌프는 데이터베이스 준비(migration-002) 후에 쓸 수 있어요 — 선생님께 알려주세요.",
+                    "The pump becomes usable once the database is set up (migration-002) — please tell your teacher."
+                  )}
                 </p>
               )}
 
               <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
-                보드는 명령을 받아 가는 데 보통 10초쯤 걸려요 — 누르고 기다리면 실물이 반응해요.
-                펌프는 <b>한 번에 4초만</b> 물을 주고 스스로 멈추는 안전 방식이라, 급수 중에는
-                버튼이 잠겨요.
+                {lang === "en" ? (
+                  <>
+                    It usually takes about 10 seconds for the board to pick up the command —
+                    press it and wait, and the real thing responds. The pump is a safe design
+                    that waters for <b>only 4 seconds at a time</b> then stops on its own, so the
+                    button locks while watering.
+                  </>
+                ) : (
+                  <>
+                    보드는 명령을 받아 가는 데 보통 10초쯤 걸려요 — 누르고 기다리면 실물이 반응해요.
+                    펌프는 <b>한 번에 4초만</b> 물을 주고 스스로 멈추는 안전 방식이라, 급수 중에는
+                    버튼이 잠겨요.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -1549,14 +1924,25 @@ function RealSensorLab({
             <RealTablePanel deviceId={deviceId} rows={readings} />
             {active && (
               <>
-                <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />내 앱에서 확인</span>}>
-                  실물 보드가 연결됐어요! 실시간 분석 기능이 켜졌어요.
+                <DoneBanner
+                  href="/control/app"
+                  cta={
+                    <span className="inline-flex items-center gap-1.5">
+                      <Smartphone className="w-4 h-4" />
+                      {pick(lang, "내 앱에서 확인", "Check in my app")}
+                    </span>
+                  }
+                >
+                  {pick(lang, "실물 보드가 연결됐어요! 실시간 분석 기능이 켜졌어요.", "Your real board is connected! Live analysis is now on.")}
                 </DoneBanner>
                 {/* 실물 모드에는 "연결 해제" 버튼이 없다 — 폴링이 곧바로 다시 연결해
                     버튼이 무의미하고 학생을 혼란스럽게 하기 때문 (체험 모드는 그대로) */}
                 <p className="text-xs text-txt3 leading-relaxed">
-                  실물 모드에서는 연결을 끊을 필요가 없어요 — 보드가 살아있는 동안
-                  자동으로 연결돼요.
+                  {pick(
+                    lang,
+                    "실물 모드에서는 연결을 끊을 필요가 없어요 — 보드가 살아있는 동안 자동으로 연결돼요.",
+                    "In real mode you don't need to disconnect — it connects automatically as long as the board is alive."
+                  )}
                 </p>
               </>
             )}
@@ -1580,8 +1966,8 @@ function RealSensorLab({
       <StationTitle
         step={3}
         emoji={<Thermometer className="w-8 h-8 text-g1" />}
-        title="IoT 센서 연결 — 실물 보드"
-        sub="내 자리의 진짜 스마트팜 보드가 보내는 값이에요"
+        title={pick(lang, "IoT 센서 연결 — 실물 보드", "Connect an IoT sensor — real board")}
+        sub={pick(lang, "내 자리의 진짜 스마트팜 보드가 보내는 값이에요", "Readings sent by the real smart farm board at your seat")}
         active={active}
       />
 
@@ -1597,7 +1983,7 @@ function RealSensorLab({
           className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-g3"
         >
           <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-          체험 모드로 전환 (시뮬레이션 실습)
+          {pick(lang, "체험 모드로 전환 (시뮬레이션 실습)", "Switch to virtual mode (simulation practice)")}
         </button>
       </div>
     </LabShell>
@@ -1607,12 +1993,13 @@ function RealSensorLab({
 // ━━━ 실물 모드용 테이블 패널 — 진짜 Supabase의 최근 행을 그대로 보여준다 ━━━
 //   (shared.tsx의 SupabasePanel은 "실습용 Supabase" 라벨이라 실물용을 따로 둔다)
 function RealTablePanel({ deviceId, rows }: { deviceId: string; rows: EduReading[] }) {
+  const lang = useLang();
   const view = [...rows].reverse().slice(0, 8);
   return (
     <div className="rounded-2xl overflow-hidden bg-bg-card shadow-sm">
       <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
         <Database className="w-4 h-4 text-white shrink-0" />
-        <span className="text-[13px] font-bold text-white">교육용 Supabase (실제)</span>
+        <span className="text-[13px] font-bold text-white">{pick(lang, "교육용 Supabase (실제)", "Class Supabase (real)")}</span>
         <span className="text-xs font-mono text-[#9aa5b1] truncate">public.sensor_readings</span>
         <span className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
           <span className="w-1.5 h-1.5 rounded-full bg-g3 inline-block" /> live
@@ -1620,7 +2007,11 @@ function RealTablePanel({ deviceId, rows }: { deviceId: string; rows: EduReading
       </div>
       {view.length === 0 ? (
         <p className="px-4 py-10 text-sm text-txt3 text-center">
-          아직 도착한 측정값이 없어요. 보드가 켜져 있는지 확인해 보세요.
+          {pick(
+            lang,
+            "아직 도착한 측정값이 없어요. 보드가 켜져 있는지 확인해 보세요.",
+            "No readings have arrived yet. Check whether the board is powered on."
+          )}
         </p>
       ) : (
         <div className="overflow-x-auto thin-scroll">
@@ -1658,7 +2049,7 @@ function RealTablePanel({ deviceId, rows }: { deviceId: string; rows: EduReading
         </div>
       )}
       <div className="px-4 py-2 text-[11px] text-txt3 border-t border-brd bg-[#FAFAF7]">
-        {deviceId} · rows: {rows.length} · 2초마다 새로 가져옴
+        {deviceId} · rows: {rows.length} · {pick(lang, "2초마다 새로 가져옴", "refreshed every 2s")}
       </div>
     </div>
   );
@@ -1676,6 +2067,7 @@ function VirtualSensorLab({
   deviceId: string;
   banner?: React.ReactNode;
 }) {
+  const lang = useLang();
   const state = useRoomState(room);
   const active = state.stations.sensor.active;
 
@@ -1802,15 +2194,15 @@ function VirtualSensorLab({
     /* < sm: 숫자(text-3xl)가 줄바꿈되지 않아 3칸 가로 배치가 넘친다 → 세로로 쌓기 */
     <div className="flex gap-3 max-sm:flex-col">
       <div className="flex-1 bg-[#FFF3E6] rounded-2xl p-4 text-center">
-        <p className="text-xs text-txt3">실시간 온도</p>
+        <p className="text-xs text-txt3">{pick(lang, "실시간 온도", "Live temperature")}</p>
         <p className="text-3xl font-extrabold text-orange">{last.temp}°C</p>
       </div>
       <div className="flex-1 bg-[#E9F2FC] rounded-2xl p-4 text-center">
-        <p className="text-xs text-txt3">실시간 습도</p>
+        <p className="text-xs text-txt3">{pick(lang, "실시간 습도", "Live humidity")}</p>
         <p className="text-3xl font-extrabold text-blue">{last.hum}%</p>
       </div>
       <div className="flex-1 bg-g5 rounded-2xl p-4 text-center">
-        <p className="text-xs text-txt3">실시간 토양수분</p>
+        <p className="text-xs text-txt3">{pick(lang, "실시간 토양수분", "Live soil moisture")}</p>
         <p className="text-3xl font-extrabold text-g1">
           {last.soil != null ? `${last.soil}%` : "—"}
         </p>
@@ -1821,11 +2213,13 @@ function VirtualSensorLab({
   const chartCard =
     chart.length > 0 ? (
       <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
-        <p className="text-xs font-bold text-txt2 mb-1">실시간 측정 추이</p>
+        <p className="text-xs font-bold text-txt2 mb-1">{pick(lang, "실시간 측정 추이", "Live reading trend")}</p>
         <p className="text-[11px] text-txt3 mb-1">
-          <span className="text-orange font-bold">온도(실선)</span> ·{" "}
-          <span className="text-blue font-bold">습도(실선)</span> ·{" "}
-          <span className="font-bold" style={{ color: "#8B5A2B" }}>토양수분(점선)</span>
+          <span className="text-orange font-bold">{pick(lang, "온도(실선)", "Temp (solid)")}</span> ·{" "}
+          <span className="text-blue font-bold">{pick(lang, "습도(실선)", "Humidity (solid)")}</span> ·{" "}
+          <span className="font-bold" style={{ color: "#8B5A2B" }}>
+            {pick(lang, "토양수분(점선)", "Soil moisture (dashed)")}
+          </span>
         </p>
         <ResponsiveContainer width="100%" height={180}>
           <LineChart data={chart}>
@@ -1833,10 +2227,10 @@ function VirtualSensorLab({
             <XAxis dataKey="time" tick={{ fontSize: 10 }} interval="preserveEnd" />
             <YAxis tick={{ fontSize: 10 }} domain={[0, 100]} />
             <Tooltip />
-            <Line type="monotone" dataKey="온도" stroke="#FFA500" strokeWidth={2} dot={false} isAnimationActive={false} />
-            <Line type="monotone" dataKey="습도" stroke="#4A90E2" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="온도" name={pick(lang, "온도", "Temp")} stroke="#FFA500" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="습도" name={pick(lang, "습도", "Humidity")} stroke="#4A90E2" strokeWidth={2} dot={false} isAnimationActive={false} />
             {/* 색약 대응: 토양수분은 점선 — 색이 없어도 다른 두 실선과 구분된다 */}
-            <Line type="monotone" dataKey="토양수분" stroke="#8B5A2B" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="토양수분" name={pick(lang, "토양수분", "Soil moisture")} stroke="#8B5A2B" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -1846,7 +2240,7 @@ function VirtualSensorLab({
   const powerGuard = (
     <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
       <p className="text-sm sm:text-base text-txt3">
-        먼저 이전 단계에서 센서 보드 전원을 켜야 해요.
+        {pick(lang, "먼저 이전 단계에서 센서 보드 전원을 켜야 해요.", "First, turn on the sensor board's power in the previous step.")}
       </p>
     </div>
   );
@@ -1856,35 +2250,67 @@ function VirtualSensorLab({
     // ── ① 전원 ──
     {
       key: "power",
-      label: "전원",
-      title: "센서 보드 전원 켜기",
-      sub: "시뮬레이션 보드의 전원을 켜서 실습을 준비해요",
+      label: pick(lang, "전원", "Power"),
+      title: pick(lang, "센서 보드 전원 켜기", "Turn on the sensor board"),
+      sub: pick(lang, "시뮬레이션 보드의 전원을 켜서 실습을 준비해요", "Turn on the simulated board's power to get ready"),
       ready: power,
-      readyHint: "전원을 켜면 다음으로 갈 수 있어요.",
+      readyHint: pick(lang, "전원을 켜면 다음으로 갈 수 있어요.", "Turn on the power, and you can move on."),
       content: (
         <div className="space-y-5 max-w-3xl">
-          <ConceptCard emoji={<RadioTower className="w-5 h-5 text-g1" />} title="센서 값은 어떻게 앱까지 올까요?">
-            온습도를 재서 인터넷으로 알려주는{" "}
-            <Term
-              word="IoT"
-              desc="사물인터넷이라는 뜻으로, 주변 환경 값을 재서 인터넷으로 알려주는 작은 장치예요."
-            />{" "}
-            센서 값을 작은 컴퓨터{" "}
-            <b>
-              <Term
-                word="ESP32"
-                desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
-              />
-            </b>
-            가 인터넷으로{" "}
-            <b>
-              <Term
-                word="Supabase"
-                desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
-              />
-              (데이터베이스)
-            </b>
-            에 보내고, 앱은 그 데이터를 <b>실시간</b>으로 받아 그래프로 그려요.
+          <ConceptCard
+            emoji={<RadioTower className="w-5 h-5 text-g1" />}
+            title={pick(lang, "센서 값은 어떻게 앱까지 올까요?", "How does a sensor reading reach the app?")}
+          >
+            {lang === "en" ? (
+              <>
+                A small{" "}
+                <Term
+                  word="IoT"
+                  desc="Short for Internet of Things — a small device that measures its surroundings and reports them over the internet."
+                />{" "}
+                device measures temperature and humidity and reports them online. The small
+                computer{" "}
+                <b>
+                  <Term
+                    word="ESP32"
+                    desc="The small computer in this activity that sends sensor readings over the internet."
+                  />
+                </b>{" "}
+                sends the sensor reading over the internet to{" "}
+                <b>
+                  <Term
+                    word="Supabase"
+                    desc="A big table (a warehouse) that stores sensor readings and diagnosis results neatly."
+                  />
+                  (database)
+                </b>
+                , and the app receives that data <b>in real time</b> and draws it as a graph.
+              </>
+            ) : (
+              <>
+                온습도를 재서 인터넷으로 알려주는{" "}
+                <Term
+                  word="IoT"
+                  desc="사물인터넷이라는 뜻으로, 주변 환경 값을 재서 인터넷으로 알려주는 작은 장치예요."
+                />{" "}
+                센서 값을 작은 컴퓨터{" "}
+                <b>
+                  <Term
+                    word="ESP32"
+                    desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
+                  />
+                </b>
+                가 인터넷으로{" "}
+                <b>
+                  <Term
+                    word="Supabase"
+                    desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
+                  />
+                  (데이터베이스)
+                </b>
+                에 보내고, 앱은 그 데이터를 <b>실시간</b>으로 받아 그래프로 그려요.
+              </>
+            )}
           </ConceptCard>
 
           <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
@@ -1902,7 +2328,7 @@ function VirtualSensorLab({
                     <PowerOff className="w-6 h-6 text-txt3 shrink-0" />
                   )}
                   <div>
-                    <p className="text-sm font-extrabold">ESP32 보드</p>
+                    <p className="text-sm font-extrabold">{pick(lang, "ESP32 보드", "ESP32 board")}</p>
                     <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
                   </div>
                 </div>
@@ -1912,12 +2338,16 @@ function VirtualSensorLab({
                     power ? "bg-bg-card border border-brd text-txt2" : "bg-g1 text-white"
                   }`}
                 >
-                  {power ? "전원 끄기" : "전원 켜기"}
+                  {power ? pick(lang, "전원 끄기", "Turn power off") : pick(lang, "전원 켜기", "Turn power on")}
                 </button>
               </div>
             </div>
             <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
-              전원은 준비 단계예요. 측정값이 처음 전송되는 순간 스테이션이 연결돼요.
+              {pick(
+                lang,
+                "전원은 준비 단계예요. 측정값이 처음 전송되는 순간 스테이션이 연결돼요.",
+                "Power is just the setup step. The station connects the moment the first reading is sent."
+              )}
             </p>
           </div>
 
@@ -1925,8 +2355,18 @@ function VirtualSensorLab({
           <div className="rounded-2xl bg-bg-main border border-dashed border-brd p-4 flex items-start gap-2.5">
             <Lock className="w-4 h-4 text-txt3 shrink-0 mt-0.5" />
             <p className="text-xs text-txt2 leading-relaxed">
-              <b>LCD에 내 이름 띄우기</b>와 <b>GPIO 탐구</b>는 실물 보드가 연결되면 할 수
-              있어요. 지금은 시뮬레이션으로 센서 실습을 이어가요.
+              {lang === "en" ? (
+                <>
+                  <b>Show your name on the LCD</b> and <b>GPIO explore</b> become available once a
+                  real board is connected. For now, keep going with the sensor activity as a
+                  simulation.
+                </>
+              ) : (
+                <>
+                  <b>LCD에 내 이름 띄우기</b>와 <b>GPIO 탐구</b>는 실물 보드가 연결되면 할 수
+                  있어요. 지금은 시뮬레이션으로 센서 실습을 이어가요.
+                </>
+              )}
             </p>
           </div>
 
@@ -1940,7 +2380,7 @@ function VirtualSensorLab({
               }}
               className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
             >
-              연결 해제
+              {pick(lang, "연결 해제", "Disconnect")}
             </button>
           )}
         </div>
@@ -1950,11 +2390,15 @@ function VirtualSensorLab({
     // ── ② 측정 실험 ──
     {
       key: "measure",
-      label: "측정 실험",
-      title: "측정값 보내기",
-      sub: "센서가 재는 값을 조절해서 전송하고, 데이터베이스에 쌓이는 걸 봐요",
+      label: pick(lang, "측정 실험", "Measurement"),
+      title: pick(lang, "측정값 보내기", "Send a reading"),
+      sub: pick(
+        lang,
+        "센서가 재는 값을 조절해서 전송하고, 데이터베이스에 쌓이는 걸 봐요",
+        "Adjust what the sensor measures, send it, and watch it pile up in the database"
+      ),
       ready: rows.length > 0,
-      readyHint: "측정값을 한 번 보내면 다음으로 갈 수 있어요.",
+      readyHint: pick(lang, "측정값을 한 번 보내면 다음으로 갈 수 있어요.", "Send a reading once, and you can move on."),
       content: !power ? (
         powerGuard
       ) : (
@@ -1962,19 +2406,19 @@ function VirtualSensorLab({
           <div className="space-y-5 min-w-0">
             {/* 슬라이더 */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={1}>센서가 재는 값 (직접 조절)</StepTitle>
+              <StepTitle n={1}>{pick(lang, "센서가 재는 값 (직접 조절)", "What the sensor measures (adjust it yourself)")}</StepTitle>
               <div className="space-y-4">
                 <div>
                   <div className="flex justify-between text-sm font-bold mb-1">
                     <span className="inline-flex items-center gap-1">
                       <Thermometer className="w-4 h-4 text-orange shrink-0" />
-                      온도
+                      {pick(lang, "온도", "Temp")}
                     </span>
                     <span className="text-orange">{temp}°C</span>
                   </div>
                   <input
                     type="range" min={0} max={40} step={0.5} value={temp}
-                    aria-label="온도 (0~40도)"
+                    aria-label={pick(lang, "온도 (0~40도)", "Temperature (0-40 degrees)")}
                     onChange={(e) => setTemp(+e.target.value)}
                     className="w-full accent-orange"
                   />
@@ -1983,13 +2427,13 @@ function VirtualSensorLab({
                   <div className="flex justify-between text-sm font-bold mb-1">
                     <span className="inline-flex items-center gap-1">
                       <Droplet className="w-4 h-4 text-blue shrink-0" />
-                      습도
+                      {pick(lang, "습도", "Humidity")}
                     </span>
                     <span className="text-blue">{hum}%</span>
                   </div>
                   <input
                     type="range" min={0} max={100} step={1} value={hum}
-                    aria-label="습도 (0~100퍼센트)"
+                    aria-label={pick(lang, "습도 (0~100퍼센트)", "Humidity (0-100 percent)")}
                     onChange={(e) => setHum(+e.target.value)}
                     className="w-full accent-blue"
                   />
@@ -1998,29 +2442,46 @@ function VirtualSensorLab({
                   <div className="flex justify-between text-sm font-bold mb-1">
                     <span className="inline-flex items-center gap-1">
                       <Droplets className="w-4 h-4 text-g1 shrink-0" />
-                      토양수분
+                      {pick(lang, "토양수분", "Soil moisture")}
                     </span>
                     <span className="text-g1">{soil}%</span>
                   </div>
                   <input
                     type="range" min={0} max={100} step={1} value={soil}
-                    aria-label="토양수분 (0~100퍼센트)"
+                    aria-label={pick(lang, "토양수분 (0~100퍼센트)", "Soil moisture (0-100 percent)")}
                     onChange={(e) => setSoil(+e.target.value)}
                     className="w-full accent-g1"
                   />
                 </div>
               </div>
               <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
-                토양수분은 실물 센서 보드에도 있는 항목이에요. 공기 습도가 아니라 흙이 얼마나
-                젖어 있는지를 재서, <b>물 주기(관수)를 판단하는 기준</b>이 돼요.
+                {lang === "en" ? (
+                  <>
+                    Soil moisture is also on the real sensor board. It measures how wet the soil
+                    is, not air humidity, and becomes the <b>basis for deciding when to water</b>.
+                  </>
+                ) : (
+                  <>
+                    토양수분은 실물 센서 보드에도 있는 항목이에요. 공기 습도가 아니라 흙이 얼마나
+                    젖어 있는지를 재서, <b>물 주기(관수)를 판단하는 기준</b>이 돼요.
+                  </>
+                )}
               </p>
             </div>
 
             {/* 전송 */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={2}>측정값 전송하기</StepTitle>
+              <StepTitle n={2}>{pick(lang, "측정값 전송하기", "Send the reading")}</StepTitle>
               <div className="mb-3">
-                <FlowDiagram from={<span className="inline-flex items-center gap-1"><Thermometer className="w-3.5 h-3.5 shrink-0" />센서 → ESP32</span>} pingKey={ping} />
+                <FlowDiagram
+                  from={
+                    <span className="inline-flex items-center gap-1">
+                      <Thermometer className="w-3.5 h-3.5 shrink-0" />
+                      {pick(lang, "센서 → ESP32", "Sensor → ESP32")}
+                    </span>
+                  }
+                  pingKey={ping}
+                />
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -2029,7 +2490,7 @@ function VirtualSensorLab({
                   className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <Send className="w-4 h-4 shrink-0" />
-                  측정값 1회 전송
+                  {pick(lang, "측정값 1회 전송", "Send one reading")}
                 </button>
                 <button
                   onClick={() => setAuto((a) => !a)}
@@ -2038,7 +2499,7 @@ function VirtualSensorLab({
                     auto ? "bg-red text-white" : "bg-g3 text-g1"
                   }`}
                 >
-                  {auto ? "⏸ 자동측정 정지" : "▶ 자동측정 시작"}
+                  {auto ? pick(lang, "⏸ 자동측정 정지", "⏸ Stop auto-measure") : pick(lang, "▶ 자동측정 시작", "▶ Start auto-measure")}
                 </button>
                 <button
                   onClick={() => send(true)}
@@ -2046,7 +2507,7 @@ function VirtualSensorLab({
                   className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <Wind className="w-4 h-4 shrink-0" />
-                  입김 불기 (습도 ↑)
+                  {pick(lang, "입김 불기 (습도 ↑)", "Breathe on it (humidity ↑)")}
                 </button>
                 <button
                   onClick={() => send(false, true)}
@@ -2054,12 +2515,12 @@ function VirtualSensorLab({
                   className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <Droplets className="w-4 h-4 shrink-0" />
-                  물 주기 (토양수분 ↑)
+                  {pick(lang, "물 주기 (토양수분 ↑)", "Water it (soil moisture ↑)")}
                 </button>
               </div>
               {detBusy && (
                 <p className="mt-2 text-[11px] text-txt3">
-                  탐정 게임이 진행 중이에요. 끝나면 다시 사용할 수 있어요.
+                  {pick(lang, "탐정 게임이 진행 중이에요. 끝나면 다시 사용할 수 있어요.", "The detective game is running. You can use this again once it's done.")}
                 </p>
               )}
             </div>
@@ -2078,12 +2539,20 @@ function VirtualSensorLab({
                 { key: "created_at", label: "created_at" },
               ]}
               rows={rows}
-              emptyHint="'측정값 1회 전송'을 누르면 행이 쌓여요."
+              emptyHint={pick(lang, "'측정값 1회 전송'을 누르면 행이 쌓여요.", "Press 'Send one reading' and rows start piling up.")}
               format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
             />
             {active && (
-              <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />내 앱에서 확인</span>}>
-                실시간 분석 기능이 켜졌어요! ({rows.length}개 측정값 전송됨)
+              <DoneBanner
+                href="/control/app"
+                cta={
+                  <span className="inline-flex items-center gap-1.5">
+                    <Smartphone className="w-4 h-4" />
+                    {pick(lang, "내 앱에서 확인", "Check in my app")}
+                  </span>
+                }
+              >
+                {pick(lang, `실시간 분석 기능이 켜졌어요! (${rows.length}개 측정값 전송됨)`, `Live analysis is now on! (${rows.length} readings sent)`)}
               </DoneBanner>
             )}
           </aside>
@@ -2094,9 +2563,13 @@ function VirtualSensorLab({
     // ── ③ 이상치 탐정 ──
     {
       key: "detective",
-      label: "이상치 탐정",
-      title: "이상치 탐정",
-      sub: "여러 측정값 중 갑자기 튄 한 번(이상치)을 그래프에서 찾아내요",
+      label: pick(lang, "이상치 탐정", "Outlier detective"),
+      title: pick(lang, "이상치 탐정", "Outlier detective"),
+      sub: pick(
+        lang,
+        "여러 측정값 중 갑자기 튄 한 번(이상치)을 그래프에서 찾아내요",
+        "Find the one reading that suddenly spiked (an outlier) among many, on the graph"
+      ),
       content: !power ? (
         powerGuard
       ) : (
@@ -2104,9 +2577,19 @@ function VirtualSensorLab({
           <div className="space-y-5 min-w-0">
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <p className="text-sm text-txt2 leading-relaxed mb-3">
-                앱이 자동으로 측정값을 여러 번 보내는데,{" "}
-                <b>딱 한 번 습도가 갑자기 튀어요(이상치).</b> 오른쪽 그래프를 잘 보고,
-                몇 번째 측정에서 튀었는지 찾아보세요!
+                {lang === "en" ? (
+                  <>
+                    The app automatically sends several readings, and{" "}
+                    <b>exactly once, humidity suddenly spikes (an outlier).</b> Watch the graph
+                    on the right closely and find which reading it happened on!
+                  </>
+                ) : (
+                  <>
+                    앱이 자동으로 측정값을 여러 번 보내는데,{" "}
+                    <b>딱 한 번 습도가 갑자기 튀어요(이상치).</b> 오른쪽 그래프를 잘 보고,
+                    몇 번째 측정에서 튀었는지 찾아보세요!
+                  </>
+                )}
               </p>
 
               {detPhase === "idle" && (
@@ -2115,18 +2598,27 @@ function VirtualSensorLab({
                   className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
                 >
                   <Search className="w-4 h-4 shrink-0" />
-                  탐정 시작
+                  {pick(lang, "탐정 시작", "Start detective")}
                 </button>
               )}
 
               {detPhase === "running" && (
                 <div className="rounded-xl border-2 border-g3 bg-g5 p-4">
                   <p className="text-sm font-bold text-g1">
-                    측정값을 보내는 중… ({detSamples.length}/{DET_TOTAL})
+                    {pick(lang, `측정값을 보내는 중… (${detSamples.length}/${DET_TOTAL})`, `Sending readings… (${detSamples.length}/${DET_TOTAL})`)}
                   </p>
                   <p className="text-xs text-txt2 mt-1">
-                    오른쪽 &lsquo;실시간 측정 추이&rsquo; 그래프를 지켜보세요{" "}
-                    <Eye className="w-4 h-4 inline-block align-text-bottom" />
+                    {lang === "en" ? (
+                      <>
+                        Watch the &lsquo;live reading trend&rsquo; graph on the right{" "}
+                        <Eye className="w-4 h-4 inline-block align-text-bottom" />
+                      </>
+                    ) : (
+                      <>
+                        오른쪽 &lsquo;실시간 측정 추이&rsquo; 그래프를 지켜보세요{" "}
+                        <Eye className="w-4 h-4 inline-block align-text-bottom" />
+                      </>
+                    )}
                   </p>
                 </div>
               )}
@@ -2134,7 +2626,11 @@ function VirtualSensorLab({
               {detPhase === "choosing" && guess === null && (
                 <>
                   <p className="text-sm font-bold mb-2">
-                    그래프에서 습도가 갑자기 튄 지점이 몇 번째였을까요? 아래에서 골라보세요.
+                    {pick(
+                      lang,
+                      "그래프에서 습도가 갑자기 튄 지점이 몇 번째였을까요? 아래에서 골라보세요.",
+                      "Which reading was it, where humidity suddenly spiked on the graph? Choose below."
+                    )}
                   </p>
                   <div className="grid grid-cols-8 gap-1.5">
                     {detSamples.map((s) => (
@@ -2165,19 +2661,23 @@ function VirtualSensorLab({
                       {detExact ? (
                         <>
                           <PartyPopper className="w-4 h-4 shrink-0" />
-                          {`정답! ${spikeSeq}번째에서 습도가 확 튀었어요`}
+                          {pick(lang, `정답! ${spikeSeq}번째에서 습도가 확 튀었어요`, `Correct! Humidity spiked on reading #${spikeSeq}`)}
                         </>
                       ) : detCorrect ? (
                         <>
                           <PartyPopper className="w-4 h-4 shrink-0" />
-                          {`거의 정답! 실제로 튄 건 ${spikeSeq}번째예요 — 한 칸 차이는 맞은 것으로 봐요`}
+                          {pick(
+                            lang,
+                            `거의 정답! 실제로 튄 건 ${spikeSeq}번째예요 — 한 칸 차이는 맞은 것으로 봐요`,
+                            `Almost! It actually spiked on #${spikeSeq} — being off by one counts as correct`
+                          )}
                         </>
                       ) : (
-                        `아쉬워요. 실제로는 ${spikeSeq}번째였어요`
+                        pick(lang, `아쉬워요. 실제로는 ${spikeSeq}번째였어요`, `Not quite. It actually happened on #${spikeSeq}`)
                       )}
                     </p>
                     <p className="text-xs mt-1 text-txt2">
-                      내가 고른 순번: {guess}번째
+                      {pick(lang, `내가 고른 순번: ${guess}번째`, `Your pick: #${guess}`)}
                     </p>
                   </div>
                   <button
@@ -2185,14 +2685,23 @@ function VirtualSensorLab({
                     className="mt-3 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
                   >
                     <RotateCcw className="w-4 h-4 shrink-0" />
-                    다시 하기
+                    {pick(lang, "다시 하기", "Try again")}
                   </button>
                 </>
               )}
 
               <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
-                실제 농장에서도 &lsquo;평소와 다른 값&rsquo;을 빨리 찾아내는 게 중요해요. 그게
-                고장·이상의 신호거든요.
+                {lang === "en" ? (
+                  <>
+                    On real farms too, quickly spotting &lsquo;a value that’s different from
+                    usual&rsquo; matters — it’s a sign of a malfunction or something abnormal.
+                  </>
+                ) : (
+                  <>
+                    실제 농장에서도 &lsquo;평소와 다른 값&rsquo;을 빨리 찾아내는 게 중요해요. 그게
+                    고장·이상의 신호거든요.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -2219,8 +2728,8 @@ function VirtualSensorLab({
       <StationTitle
         step={3}
         emoji={<Thermometer className="w-8 h-8 text-g1" />}
-        title="IoT 센서 연결"
-        sub="온도·습도·토양수분 센서 값을 실시간으로 전송해요"
+        title={pick(lang, "IoT 센서 연결", "Connect an IoT sensor")}
+        sub={pick(lang, "온도·습도·토양수분 센서 값을 실시간으로 전송해요", "Send temperature, humidity, and soil moisture readings in real time")}
         active={active}
       />
 

@@ -53,6 +53,7 @@ import {
   useRequireRoom,
   type WizardSubStep,
 } from "../shared";
+import { type Lang, pick, useLang } from "@/lib/lang";
 
 // 위치 권한이 없을 때 쓰는 대표 지역의 기상청 격자(nx, ny) + 체험 모드용 지역 편차
 //   기준 기온을 여름값으로 박아두면 겨울에 이 수업을 다시 열었을 때 체험 모드가
@@ -76,6 +77,23 @@ const SKY_ICON: Record<string, LucideIcon> = {
   눈: Snowflake,
 };
 
+// 저장값(region/sky)은 데이터라서 그대로 두고, 화면 표시에만 쓰는 en 라벨 맵
+//   ▸ region: 지역 선택 버튼의 표시에만 적용 (테이블·요약 카드의 region은 원문 그대로)
+//   ▸ sky: SkyIcon 옆 텍스트·테이블 sky 칸 등 화면 표시 전반에 적용
+const REGION_EN: Record<string, string> = {
+  서울: "Seoul",
+  대전: "Daejeon",
+  광주: "Gwangju",
+  부산: "Busan",
+  제주: "Jeju",
+};
+const SKY_EN: Record<string, string> = {
+  맑음: "Sunny",
+  구름: "Cloudy",
+  비: "Rain",
+  눈: "Snow",
+};
+
 function SkyIcon({ sky, className }: { sky: string; className?: string }) {
   const Icon = SKY_ICON[sky] ?? Thermometer;
   return <Icon className={className} />;
@@ -85,28 +103,90 @@ const keyStorage = (room: string) => `dg_kma_key:${room}`;
 const DATA_GO_KR_URL = "https://www.data.go.kr/data/15084084/openapi.do";
 
 // 🪪 data.go.kr 인증키 발급 실제 절차 (승인이 즉시 나므로 간소화하지 않고 그대로 안내)
-const KEY_STEPS: { title: string; desc: React.ReactNode }[] = [
+const KEY_STEPS: { title: Record<Lang, string>; desc: Record<Lang, string> }[] = [
   {
-    title: "data.go.kr 접속 → 회원가입 / 로그인",
-    desc: "공공데이터포털에 들어가 로그인해요. 계정이 없으면 회원가입부터 (이미 있으면 로그인만).",
+    title: {
+      ko: "data.go.kr 접속 → 회원가입 / 로그인",
+      en: "Go to data.go.kr → sign up / log in",
+    },
+    desc: {
+      ko: "공공데이터포털에 들어가 로그인해요. 계정이 없으면 회원가입부터 (이미 있으면 로그인만).",
+      en: "Log in to the Public Data Portal. If you don't have an account, sign up first (otherwise just log in).",
+    },
   },
   {
-    title: "‘기상청_단기예보 조회서비스’ 검색",
-    desc: "상단 검색창에 그대로 붙여넣어 검색하면 목록 맨 위에 나와요.",
+    title: {
+      ko: "‘기상청_단기예보 조회서비스’ 검색",
+      en: "Search for “KMA_Short-term Forecast Lookup Service”",
+    },
+    desc: {
+      ko: "상단 검색창에 그대로 붙여넣어 검색하면 목록 맨 위에 나와요.",
+      en: "Paste that exact name into the search bar at the top — it shows up at the top of the results.",
+    },
   },
   {
-    title: "해당 오픈API 클릭 → [활용신청] 버튼",
-    desc: "목록에서 오픈API를 눌러 들어간 뒤 [활용신청]을 눌러요. 신청하면 즉시 자동 승인돼요.",
+    title: {
+      ko: "해당 오픈API 클릭 → [활용신청] 버튼",
+      en: "Click the open API → the [Apply to use] button",
+    },
+    desc: {
+      ko: "목록에서 오픈API를 눌러 들어간 뒤 [활용신청]을 눌러요. 신청하면 즉시 자동 승인돼요.",
+      en: "Open the API from the list, then click [Apply to use]. Approval is automatic and instant.",
+    },
   },
   {
-    title: "마이페이지 → 오픈API → 개발계정 → 일반 인증키",
-    desc: "활용신청 후 몇 초~1분이면 마이페이지에 키가 보여요. 두 종류 중 Decoding 키를 복사해요.",
+    title: {
+      ko: "마이페이지 → 오픈API → 개발계정 → 일반 인증키",
+      en: "My Page → Open API → Dev account → General API key",
+    },
+    desc: {
+      ko: "활용신청 후 몇 초~1분이면 마이페이지에 키가 보여요. 두 종류 중 Decoding 키를 복사해요.",
+      en: "A few seconds to a minute after applying, the key shows up on My Page. Copy the Decoding key (not the Encoding one).",
+    },
   },
   {
-    title: "복사한 키를 다음 화면의 코드 빈칸에 붙여넣기 → ▶ 실행",
-    desc: "복사한 일반 인증키(Decoding)는 다음 단계 「인증키 넣고 실행하기」 화면의 코드 편집기에 붙여넣고 ▶ 실행을 눌러요.",
+    title: {
+      ko: "복사한 키를 다음 화면의 코드 빈칸에 붙여넣기 → ▶ 실행",
+      en: "Paste the copied key into the blank on the next screen → ▶ Run",
+    },
+    desc: {
+      ko: "복사한 일반 인증키(Decoding)는 다음 단계 「인증키 넣고 실행하기」 화면의 코드 편집기에 붙여넣고 ▶ 실행을 눌러요.",
+      en: "Paste the general API key (Decoding) you copied into the code editor on the next step, “Enter your key and run,” then click ▶ Run.",
+    },
   },
 ];
+
+// 서버(/api/kma)가 돌려주는 data.error 코드 → en 문구. ko는 서버가 준 data.friendly를
+// 그대로 쓰고(혹은 클라이언트 전용 오류는 아래 ko 문구를 그대로), en만 이 표로 매핑한다.
+const ERROR_EN: Record<string, string> = {
+  NO_SERVER_KEY:
+    "The server doesn't have a KMA API key set up right now. Please continue in 🧪 demo mode.",
+  RATE_LIMITED: "Too many requests. Please wait a moment and try again.",
+  NO_LOCATION: "A location (lat, lon) or grid (nx, ny) is required.",
+  UPSTREAM_REJECTED:
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 demo mode.",
+  BAD_RESPONSE:
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 demo mode.",
+  UPSTREAM_ERROR:
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 demo mode.",
+  NO_DATA:
+    "There's no live data for this location yet. Try again shortly, or continue in 🧪 demo mode.",
+  FETCH_FAILED:
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 demo mode.",
+  GEO_UNSUPPORTED: "This browser doesn't support location. Pick a region button instead.",
+  GEO_DENIED:
+    "Couldn't get location permission. You can still get real weather by picking a region.",
+  NETWORK_ERROR:
+    "A network error kept us from reaching KMA. Please check your internet connection.",
+  DEFAULT: "The KMA call failed. Please try again in a moment.",
+};
+
+// 오류 상태 — ko는 서버 friendly(혹은 클라이언트 문구)를 그대로 보관하고, en은 code로
+// ERROR_EN에서 찾는다(없으면 DEFAULT).
+type ErrorInfo = { code: string; ko: string };
+function errorText(err: ErrorInfo, lang: Lang): string {
+  return lang === "en" ? ERROR_EN[err.code] ?? ERROR_EN.DEFAULT : err.ko;
+}
 
 // ━━━ ① VSCode풍 편집기 — 코드 한 줄 (줄 번호 + 구문 강조) ━━━
 //   ▸ 외부 편집기 라이브러리 없이 마크업/Tailwind로만 구성.
@@ -128,6 +208,7 @@ function EditorLine({ n, children }: { n: number; children?: React.ReactNode }) 
 type Phase = "idle" | "locating" | "fetching" | "sim";
 
 export default function WeatherStationPage() {
+  const lang = useLang();
   const [room] = useRoom();
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
@@ -139,7 +220,7 @@ export default function WeatherStationPage() {
   const [keyChecking, setKeyChecking] = useState(false); // "인증키 확인 중…" 잠금 해제 연출
   const [keyError, setKeyError] = useState<string | null>(null); // 로컬 형식 검사 실패 안내
   const [phase, setPhase] = useState<Phase>("idle");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<ErrorInfo | null>(null);
   const [showRegions, setShowRegions] = useState(false);
   const [selRegion, setSelRegion] = useState(REGIONS[0]);
   const [lastGrid, setLastGrid] = useState<{ nx: number; ny: number } | null>(null);
@@ -177,7 +258,11 @@ export default function WeatherStationPage() {
     if (!k) return;
     if (k.replace(/\s+/g, "").length < 16) {
       setKeyError(
-        "인증키가 너무 짧아요. data.go.kr에서 복사한 일반 인증키(Decoding)를 그대로 붙여넣어 주세요."
+        pick(
+          lang,
+          "인증키가 너무 짧아요. data.go.kr에서 복사한 일반 인증키(Decoding)를 그대로 붙여넣어 주세요.",
+          "That key looks too short. Please paste the exact general API key (Decoding) you copied from data.go.kr."
+        )
       );
       return;
     }
@@ -210,11 +295,12 @@ export default function WeatherStationPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || data.error) {
-        setErrorMsg(
+        const code = typeof data?.error === "string" ? data.error : "DEFAULT";
+        const ko =
           typeof data?.friendly === "string"
             ? data.friendly
-            : "기상청 호출에 실패했어요. 잠시 후 다시 시도해 주세요."
-        );
+            : "기상청 호출에 실패했어요. 잠시 후 다시 시도해 주세요.";
+        setErrorMsg({ code, ko });
         setShowRegions(true);
         setPhase("idle");
         return;
@@ -241,7 +327,10 @@ export default function WeatherStationPage() {
       activateStation(room, "weather", { region, temp, sky });
       setPhase("idle");
     } catch {
-      setErrorMsg("네트워크 오류로 기상청에 닿지 못했어요. 인터넷 연결을 확인해 주세요.");
+      setErrorMsg({
+        code: "NETWORK_ERROR",
+        ko: "네트워크 오류로 기상청에 닿지 못했어요. 인터넷 연결을 확인해 주세요.",
+      });
       setShowRegions(true);
       setPhase("idle");
     }
@@ -251,7 +340,10 @@ export default function WeatherStationPage() {
   const fetchMyLocation = () => {
     setErrorMsg(null);
     if (!("geolocation" in navigator)) {
-      setErrorMsg("이 브라우저는 위치 기능을 지원하지 않아요. 지역 버튼으로 골라 주세요.");
+      setErrorMsg({
+        code: "GEO_UNSUPPORTED",
+        ko: "이 브라우저는 위치 기능을 지원하지 않아요. 지역 버튼으로 골라 주세요.",
+      });
       setShowRegions(true);
       return;
     }
@@ -260,9 +352,10 @@ export default function WeatherStationPage() {
       (pos) => callKma({ lat: pos.coords.latitude, lon: pos.coords.longitude }, null),
       () => {
         setPhase("idle");
-        setErrorMsg(
-          "위치 권한을 얻지 못했어요. 지역 버튼으로 골라도 진짜 날씨를 받아올 수 있어요."
-        );
+        setErrorMsg({
+          code: "GEO_DENIED",
+          ko: "위치 권한을 얻지 못했어요. 지역 버튼으로 골라도 진짜 날씨를 받아올 수 있어요.",
+        });
         setShowRegions(true);
       },
       { timeout: 8000, maximumAge: 60000 }
@@ -296,31 +389,58 @@ export default function WeatherStationPage() {
     // ── ① 인증키 발급 절차 ──
     {
       key: "guide",
-      label: "발급 절차",
-      title: "인증키 발급 받기",
-      sub: "공공데이터포털(data.go.kr)에서 기상청 인증키를 발급받아요",
+      label: pick(lang, "발급 절차", "Get a key"),
+      title: pick(lang, "인증키 발급 받기", "Get your API key"),
+      sub: pick(
+        lang,
+        "공공데이터포털(data.go.kr)에서 기상청 인증키를 발급받아요",
+        "Get a KMA API key from the Public Data Portal (data.go.kr)"
+      ),
       content: (
         <div className="space-y-5 max-w-3xl">
-          <ConceptCard emoji={<Landmark className="w-5 h-5 text-g1" />} title="이번엔 진짜 공공데이터예요!">
-            날씨·미세먼지 같은 정보는{" "}
-            <Term
-              word="공공데이터"
-              desc="나라가 국민 누구나 쓸 수 있게 무료로 공개하는 정보예요. 날씨, 미세먼지가 대표적이에요."
-            />
-            로 <b>정부가 무료로 공개</b>해요(data.go.kr). 단, 누가 쓰는지 확인하려고{" "}
-            <Term
-              word="인증키"
-              desc="공공데이터를 쓰려는 사람이 누구인지 확인하는 출입증 같은 거예요."
-            />
-            (출입증)가 필요해요. 이 화면은 시뮬레이션이 아니라{" "}
-            <b>진짜 기상청 서버</b>에 지금 이 순간의 날씨를 물어봅니다.
+          <ConceptCard
+            emoji={<Landmark className="w-5 h-5 text-g1" />}
+            title={pick(lang, "이번엔 진짜 공공데이터예요!", "This time it's real public data!")}
+          >
+            {pick(
+              lang,
+              <>
+                날씨·미세먼지 같은 정보는{" "}
+                <Term
+                  word="공공데이터"
+                  desc="나라가 국민 누구나 쓸 수 있게 무료로 공개하는 정보예요. 날씨, 미세먼지가 대표적이에요."
+                />
+                로 <b>정부가 무료로 공개</b>해요(data.go.kr). 단, 누가 쓰는지 확인하려고{" "}
+                <Term
+                  word="인증키"
+                  desc="공공데이터를 쓰려는 사람이 누구인지 확인하는 출입증 같은 거예요."
+                />
+                (출입증)가 필요해요. 이 화면은 시뮬레이션이 아니라{" "}
+                <b>진짜 기상청 서버</b>에 지금 이 순간의 날씨를 물어봅니다.
+              </>,
+              <>
+                Information like weather and fine dust is released by the{" "}
+                <b>government for free</b> as{" "}
+                <Term
+                  word="public data"
+                  desc="Information the government releases for free so any citizen can use it. Weather and fine dust are common examples."
+                />{" "}
+                (data.go.kr). But to check who&apos;s using it, you need an{" "}
+                <Term
+                  word="API key"
+                  desc="Like an ID card that confirms who's using the public data."
+                />{" "}
+                (an ID card). This screen isn&apos;t a simulation — it asks the{" "}
+                <b>real KMA server</b> for the weather right now, this very moment.
+              </>
+            )}
           </ConceptCard>
 
           {/* 🪪 발급 실제 절차 — 번호 배지 카드 */}
           <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
             <p className="inline-flex items-center gap-1.5 text-sm font-extrabold text-g1 mb-3">
               <KeyRound className="w-4 h-4 shrink-0" />
-              인증키 발급 방법 (2분)
+              {pick(lang, "인증키 발급 방법 (2분)", "How to get an API key (2 min)")}
             </p>
             <ol className="space-y-3">
               {KEY_STEPS.map((s, i) => (
@@ -329,8 +449,8 @@ export default function WeatherStationPage() {
                     {i + 1}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[13px] font-bold text-txt leading-snug">{s.title}</p>
-                    <p className="text-xs text-txt2 leading-relaxed mt-0.5">{s.desc}</p>
+                    <p className="text-[13px] font-bold text-txt leading-snug">{s.title[lang]}</p>
+                    <p className="text-xs text-txt2 leading-relaxed mt-0.5">{s.desc[lang]}</p>
                   </div>
                 </li>
               ))}
@@ -342,14 +462,16 @@ export default function WeatherStationPage() {
               className="inline-flex items-center gap-1.5 mt-4 bg-g1 text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition"
             >
               <Link2 className="w-4 h-4 shrink-0" />
-              data.go.kr 열기 (새 탭)
+              {pick(lang, "data.go.kr 열기 (새 탭)", "Open data.go.kr (new tab)")}
             </a>
           </div>
 
           <p className="text-sm text-txt3">
-            신청과 키 발급은 즉시 끝나요. 다만 새로 받은 키가 기상청 서버에 반영되기까지
-            최대 1시간이 걸릴 수 있어요. 오늘 실습은 수업용 서버 키로 호출하니 그동안에도
-            그대로 진행돼요.
+            {pick(
+              lang,
+              "신청과 키 발급은 즉시 끝나요. 다만 새로 받은 키가 기상청 서버에 반영되기까지 최대 1시간이 걸릴 수 있어요. 오늘 실습은 수업용 서버 키로 호출하니 그동안에도 그대로 진행돼요.",
+              "Applying and getting the key finishes instantly. However, it can take up to an hour for a newly issued key to actually take effect on KMA's servers. Today's activity calls a classroom server key, so it works right away either way."
+            )}
           </p>
         </div>
       ),
@@ -358,42 +480,79 @@ export default function WeatherStationPage() {
     // ── ② 코드 편집기에서 키 입력·실행 (gate: 키 저장) ──
     {
       key: "editor",
-      label: "키 입력",
-      title: "인증키 넣고 실행하기",
-      sub: "복사한 인증키를 코드의 빈칸에 붙여넣고 실행해요",
+      label: pick(lang, "키 입력", "Enter key"),
+      title: pick(lang, "인증키 넣고 실행하기", "Enter your key and run"),
+      sub: pick(
+        lang,
+        "복사한 인증키를 코드의 빈칸에 붙여넣고 실행해요",
+        "Paste the copied key into the blank in the code and run it"
+      ),
       ready: !!apiKey,
-      readyHint: "인증키를 붙여넣고 실행하면 다음으로 갈 수 있어요.",
+      readyHint: pick(
+        lang,
+        "인증키를 붙여넣고 실행하면 다음으로 갈 수 있어요.",
+        "Paste your key and run it to move on."
+      ),
       content: (
         <div className="space-y-5 max-w-3xl">
           <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-            <StepTitle n={1}>인증키 붙여넣기</StepTitle>
+            <StepTitle n={1}>{pick(lang, "인증키 붙여넣기", "Paste your API key")}</StepTitle>
             <p className="text-sm text-txt2 mb-3">
-              공공데이터포털(
-              <a
-                href={DATA_GO_KR_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="font-bold text-g1 underline underline-offset-2"
-              >
-                data.go.kr ↗
-              </a>
-              )에서 <b>‘기상청_단기예보 조회서비스’</b> 활용신청 후, 마이페이지의{" "}
-              <b>
-                일반 인증키(
-                <Term
-                  word="Decoding"
-                  desc="발급 페이지에는 Encoding/Decoding 두 가지 키가 있어요. 여기엔 Decoding 키를 붙여넣어요."
-                />
-                )
-              </b>
-              를 복사해 붙여넣어 주세요.
+              {pick(
+                lang,
+                <>
+                  공공데이터포털(
+                  <a
+                    href={DATA_GO_KR_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-g1 underline underline-offset-2"
+                  >
+                    data.go.kr ↗
+                  </a>
+                  )에서 <b>‘기상청_단기예보 조회서비스’</b> 활용신청 후, 마이페이지의{" "}
+                  <b>
+                    일반 인증키(
+                    <Term
+                      word="Decoding"
+                      desc="발급 페이지에는 Encoding/Decoding 두 가지 키가 있어요. 여기엔 Decoding 키를 붙여넣어요."
+                    />
+                    )
+                  </b>
+                  를 복사해 붙여넣어 주세요.
+                </>,
+                <>
+                  After applying to use the{" "}
+                  <b>“KMA_Short-term Forecast Lookup Service”</b> on the Public Data Portal (
+                  <a
+                    href={DATA_GO_KR_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-g1 underline underline-offset-2"
+                  >
+                    data.go.kr ↗
+                  </a>
+                  ), copy the{" "}
+                  <b>
+                    general API key (
+                    <Term
+                      word="Decoding"
+                      desc="The key page shows two versions — Encoding and Decoding. Paste the Decoding one here."
+                    />
+                    )
+                  </b>{" "}
+                  from My Page and paste it below.
+                </>
+              )}
             </p>
 
             {apiKey && !editingKey ? (
                 <div className="bg-g5 rounded-xl p-3.5 flex items-center gap-2.5">
                   <CircleCheckBig className="w-5 h-5 text-g1 shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] text-txt3">저장된 인증키 · {room}번 방</p>
+                    <p className="text-[11px] text-txt3">
+                      {pick(lang, `저장된 인증키 · ${room}번 방`, `Saved API key · Room ${room}`)}
+                    </p>
                     <p className="text-[13px] font-mono font-bold text-g1 truncate">
                       {keyMasked}
                     </p>
@@ -406,7 +565,7 @@ export default function WeatherStationPage() {
                     }}
                     className="text-xs font-bold text-txt3 border border-brd rounded-lg px-3 py-1.5 hover:border-g3 shrink-0"
                   >
-                    키 변경
+                    {pick(lang, "키 변경", "Change key")}
                   </button>
                 </div>
               ) : (
@@ -430,7 +589,11 @@ export default function WeatherStationPage() {
                     <div className="font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed py-3 overflow-x-auto thin-scroll">
                       <EditorLine n={1}>
                         <span className="text-[#94a3b8]">
-                          {"// 기상청 날씨 요청 — serviceKey에 인증키를 넣고 실행해요"}
+                          {pick(
+                            lang,
+                            "// 기상청 날씨 요청 — serviceKey에 인증키를 넣고 실행해요",
+                            "// KMA weather request — put your key in serviceKey and run"
+                          )}
                         </span>
                       </EditorLine>
                       <EditorLine n={2}>
@@ -438,7 +601,7 @@ export default function WeatherStationPage() {
                         <span className="text-[#e2e8f0]"> serviceKey = </span>
                         <span className="text-[#7ee2b8]">&quot;</span>
                         <label htmlFor="kma-key-input" className="sr-only">
-                          기상청 인증키
+                          {pick(lang, "기상청 인증키", "KMA API key")}
                         </label>
                         <input
                           id="kma-key-input"
@@ -449,7 +612,7 @@ export default function WeatherStationPage() {
                             if (e.key === "Enter" && !e.nativeEvent.isComposing) saveKey();
                           }}
                           disabled={keyChecking}
-                          placeholder="여기에 인증키 붙여넣기"
+                          placeholder={pick(lang, "여기에 인증키 붙여넣기", "Paste your API key here")}
                           autoComplete="off"
                           spellCheck={false}
                           className="w-[30ch] max-sm:w-[21ch] bg-transparent font-mono text-[12.5px] max-sm:text-[11px] text-[#fde68a] placeholder:text-[#94a3b8] border-b border-dashed border-[#94a3b8] focus:border-[#7ee2b8] focus:outline-none disabled:opacity-60 px-1"
@@ -491,7 +654,9 @@ export default function WeatherStationPage() {
                         <span className="text-[#e2e8f0]"> </span>
                         <span className="text-[#82aaff]">fetch</span>
                         <span className="text-[#e2e8f0]">(url); </span>
-                        <span className="text-[#94a3b8]">{"// 기상청에 요청"}</span>
+                        <span className="text-[#94a3b8]">
+                          {pick(lang, "// 기상청에 요청", "// Request to KMA")}
+                        </span>
                       </EditorLine>
                     </div>
 
@@ -503,7 +668,7 @@ export default function WeatherStationPage() {
                         className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
                       >
                         <Play className="w-3.5 h-3.5 shrink-0" />
-                        실행
+                        {pick(lang, "실행", "Run")}
                       </button>
                       {apiKey && editingKey && (
                         /* 저장된 키가 있을 때만 — 새 키 입력을 취소하고 저장된 키 카드로 복귀 */
@@ -516,13 +681,17 @@ export default function WeatherStationPage() {
                           disabled={keyChecking}
                           className="text-xs font-bold text-[#94a3b8] border border-[#334155] rounded-lg px-3 py-1.5 hover:text-[#e2e8f0] disabled:opacity-40 shrink-0"
                         >
-                          취소
+                          {pick(lang, "취소", "Cancel")}
                         </button>
                       )}
                       <span className="text-[11px] font-mono text-[#94a3b8]" role="status">
                         {keyChecking
-                          ? "인증키를 저장하는 중…"
-                          : "빈칸에 인증키를 붙여넣고 실행을 눌러요 (키는 이 PC에만 저장돼요)"}
+                          ? pick(lang, "인증키를 저장하는 중…", "Saving your API key…")
+                          : pick(
+                              lang,
+                              "빈칸에 인증키를 붙여넣고 실행을 눌러요 (키는 이 PC에만 저장돼요)",
+                              "Paste your key into the blank and click Run (it's only stored on this PC)"
+                            )}
                       </span>
                     </div>
                   </div>
@@ -542,47 +711,95 @@ export default function WeatherStationPage() {
     // ── ③ 내 위치 실황 확인 ──
     {
       key: "live",
-      label: "실황 확인",
-      title: "진짜 날씨 받아오기",
-      sub: "내 위치의 지금 날씨를 기상청에서 받아와 데이터베이스에 쌓아요",
+      label: pick(lang, "실황 확인", "Live check"),
+      title: pick(lang, "진짜 날씨 받아오기", "Fetch real weather"),
+      sub: pick(
+        lang,
+        "내 위치의 지금 날씨를 기상청에서 받아와 데이터베이스에 쌓아요",
+        "Fetch the current weather for your location from KMA and store it in the database"
+      ),
       content: (
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
             {/* 코드에 키가 들어가는 모습 */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={1}>내 키를 넣으면 이런 요청이 돼요</StepTitle>
+              <StepTitle n={1}>
+                {pick(lang, "내 키를 넣으면 이런 요청이 돼요", "Here's the request built with your key")}
+              </StepTitle>
               <p className="text-sm text-txt2 mb-3">
-                붙여넣은 키가{" "}
-                <b>
-                  <Term
-                    word="serviceKey"
-                    desc="코드에서 인증키(출입증)를 넣는 자리 이름이에요. 여기에 내 키가 자동으로 채워져요."
-                  />{" "}
-                  자리
-                </b>
-                에, 내 위치는 기상청 격자 좌표(nx, ny)로 바뀌어 들어가요. 기상청에 보내는
-                요청은 이렇게 생겼어요.
+                {pick(
+                  lang,
+                  <>
+                    붙여넣은 키가{" "}
+                    <b>
+                      <Term
+                        word="serviceKey"
+                        desc="코드에서 인증키(출입증)를 넣는 자리 이름이에요. 여기에 내 키가 자동으로 채워져요."
+                      />{" "}
+                      자리
+                    </b>
+                    에, 내 위치는 기상청 격자 좌표(nx, ny)로 바뀌어 들어가요. 기상청에 보내는
+                    요청은 이렇게 생겼어요.
+                  </>,
+                  <>
+                    The key you pasted goes into the{" "}
+                    <b>
+                      <Term
+                        word="serviceKey"
+                        desc="The name of the spot in the code where the API key (ID card) goes. Your key fills in here automatically."
+                      />{" "}
+                      slot
+                    </b>
+                    , and your location is converted into KMA grid coordinates (nx, ny). Here&apos;s
+                    what the request sent to KMA looks like.
+                  </>
+                )}
               </p>
               <CodeView
-                parts={[
-                  "// 내 키로 만든 기상청 요청\n",
-                  'const url =\n  "https://apis.data.go.kr/1360000/"\n  + "VilageFcstInfoService_2.0/getUltraSrtNcst"\n  + "?serviceKey=',
-                  { slot: "인증키", value: keyMasked },
-                  '"\n  + "&base_date=오늘&base_time=지금&dataType=JSON"\n  + "&nx=',
-                  { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null },
-                  '&ny=',
-                  { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null },
-                  '";\nconst res = await fetch(url); // 기상청에 진짜 요청!',
-                ]}
+                parts={
+                  lang === "en"
+                    ? [
+                        "// A real KMA request built with my key\n",
+                        'const url =\n  "https://apis.data.go.kr/1360000/"\n  + "VilageFcstInfoService_2.0/getUltraSrtNcst"\n  + "?serviceKey=',
+                        { slot: "API key", value: keyMasked },
+                        '"\n  + "&base_date=today&base_time=now&dataType=JSON"\n  + "&nx=',
+                        { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null },
+                        "&ny=",
+                        { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null },
+                        '";\nconst res = await fetch(url); // Real request to KMA!',
+                      ]
+                    : [
+                        "// 내 키로 만든 기상청 요청\n",
+                        'const url =\n  "https://apis.data.go.kr/1360000/"\n  + "VilageFcstInfoService_2.0/getUltraSrtNcst"\n  + "?serviceKey=',
+                        { slot: "인증키", value: keyMasked },
+                        '"\n  + "&base_date=오늘&base_time=지금&dataType=JSON"\n  + "&nx=',
+                        { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null },
+                        "&ny=",
+                        { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null },
+                        '";\nconst res = await fetch(url); // 기상청에 진짜 요청!',
+                      ]
+                }
               />
               {/* 학생 키는 화면 밖으로 나가지 않는다 — 실제 호출은 서버 키로 한다.
                   이 사실을 감추면 "아무 문자열이나 넣어도 되네"를 발견한 순간
                   STEP 1이 통째로 무너지므로, 이유까지 그대로 밝힌다. */}
               <p className="mt-2.5 text-[11px] text-txt3 leading-relaxed">
-                아래 버튼이 보내는 호출은 <b className="text-txt2">수업용 서버 키</b>로
-                나가요. 내 키는 이 PC에만 두고 밖으로 보내지 않아요 — 인증키는 남에게
-                알려주면 안 되니까요. 집에서 같은 코드를 실행할 때 내 키를 넣으면 똑같이
-                동작해요.
+                {pick(
+                  lang,
+                  <>
+                    아래 버튼이 보내는 호출은 <b className="text-txt2">수업용 서버 키</b>로
+                    나가요. 내 키는 이 PC에만 두고 밖으로 보내지 않아요 — 인증키는 남에게
+                    알려주면 안 되니까요. 집에서 같은 코드를 실행할 때 내 키를 넣으면 똑같이
+                    동작해요.
+                  </>,
+                  <>
+                    The button below actually calls out using a{" "}
+                    <b className="text-txt2">classroom server key</b>. Your key stays only on
+                    this PC and never leaves it — because an API key should never be shared with
+                    anyone. If you run the same code at home with your own key, it works exactly
+                    the same way.
+                  </>
+                )}
               </p>
             </div>
 
@@ -595,7 +812,9 @@ export default function WeatherStationPage() {
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <StepTitle n={2}>내 위치 실황 확인</StepTitle>
+                <StepTitle n={2}>
+                  {pick(lang, "내 위치 실황 확인", "Check live weather for my location")}
+                </StepTitle>
                 <span
                   className={`shrink-0 text-[11px] font-bold rounded-full px-2.5 py-1 ${
                     apiKey
@@ -606,12 +825,12 @@ export default function WeatherStationPage() {
                   {apiKey ? (
                     <span className="inline-flex items-center gap-1">
                       <LockOpen className="w-3 h-3" />
-                      켜짐
+                      {pick(lang, "켜짐", "On")}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1">
                       <Lock className="w-3 h-3" />
-                      잠김
+                      {pick(lang, "잠김", "Locked")}
                     </span>
                   )}
                 </span>
@@ -624,10 +843,18 @@ export default function WeatherStationPage() {
                     <Lock className="w-9 h-9" />
                   </div>
                   <p className="text-sm font-bold text-txt2">
-                    아직 인증키가 없어서 날씨 기능이 잠겨 있어요
+                    {pick(
+                      lang,
+                      "아직 인증키가 없어서 날씨 기능이 잠겨 있어요",
+                      "The weather feature is locked because there's no API key yet"
+                    )}
                   </p>
                   <p className="text-xs text-txt3 mt-1">
-                    이전 단계(키 입력)에서 인증키를 저장하면 이 버튼이 살아나요.
+                    {pick(
+                      lang,
+                      "이전 단계(키 입력)에서 인증키를 저장하면 이 버튼이 살아나요.",
+                      "Save your key in the previous step (Enter key) to unlock this button."
+                    )}
                   </p>
                   <button
                     disabled
@@ -635,7 +862,7 @@ export default function WeatherStationPage() {
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <Lock className="w-4 h-4" />
-                      내 위치 날씨 가져오기
+                      {pick(lang, "내 위치 날씨 가져오기", "Get weather for my location")}
                     </span>
                   </button>
                 </div>
@@ -643,12 +870,25 @@ export default function WeatherStationPage() {
                 /* 잠금 해제 — 인증키를 저장하면 실제 호출 버튼이 살아난다 */
                 <>
                   <p className="text-sm text-txt2 mb-3">
-                    기상청{" "}
-                    <Term
-                      word="초단기실황"
-                      desc="기상청이 매시간 발표하는 '지금 실제로 관측된 날씨'예요. 기온(T1H)·습도(REH)·강수형태(PTY) 등이 들어 있어요."
-                    />
-                    에서 지금 이 순간의 날씨를 받아와요.
+                    {pick(
+                      lang,
+                      <>
+                        기상청{" "}
+                        <Term
+                          word="초단기실황"
+                          desc="기상청이 매시간 발표하는 '지금 실제로 관측된 날씨'예요. 기온(T1H)·습도(REH)·강수형태(PTY) 등이 들어 있어요."
+                        />
+                        에서 지금 이 순간의 날씨를 받아와요.
+                      </>,
+                      <>
+                        Fetch the weather for right now from KMA&apos;s{" "}
+                        <Term
+                          word="ultra-short-term observation"
+                          desc="The weather KMA actually measures and publishes every hour. It includes temperature (T1H), humidity (REH), precipitation type (PTY), and more."
+                        />
+                        .
+                      </>
+                    )}
                   </p>
                   <button
                     onClick={fetchMyLocation}
@@ -656,13 +896,13 @@ export default function WeatherStationPage() {
                     className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
                   >
                     {phase === "locating" ? (
-                      "내 위치 확인 중…"
+                      pick(lang, "내 위치 확인 중…", "Checking my location…")
                     ) : phase === "fetching" ? (
-                      "기상청에서 받아오는 중…"
+                      pick(lang, "기상청에서 받아오는 중…", "Fetching from KMA…")
                     ) : (
                       <span className="inline-flex items-center gap-1.5">
                         <MapPin className="w-4 h-4" />
-                        내 위치 날씨 가져오기
+                        {pick(lang, "내 위치 날씨 가져오기", "Get weather for my location")}
                       </span>
                     )}
                   </button>
@@ -671,7 +911,11 @@ export default function WeatherStationPage() {
                     onClick={() => setShowRegions((v) => !v)}
                     className="block mt-3 text-xs font-bold text-txt3 underline underline-offset-2 hover:text-g1"
                   >
-                    위치 권한이 어려우면 지역을 골라 호출하기
+                    {pick(
+                      lang,
+                      "위치 권한이 어려우면 지역을 골라 호출하기",
+                      "Trouble with location permission? Pick a region instead"
+                    )}
                   </button>
                   {showRegions && (
                     <div className="flex flex-wrap gap-2 mt-3">
@@ -686,7 +930,7 @@ export default function WeatherStationPage() {
                               : "bg-bg-main border border-brd text-txt2 hover:border-g3"
                           }`}
                         >
-                          {r.name}
+                          {pick(lang, r.name, REGION_EN[r.name] ?? r.name)}
                         </button>
                       ))}
                     </div>
@@ -697,7 +941,7 @@ export default function WeatherStationPage() {
                     <div className="mt-4 rounded-xl p-4 bg-[#FEF3F2] border border-[#F5C6C6]">
                       <p className="flex items-start gap-1.5 text-sm font-bold text-[#C0392B] mb-2.5">
                         <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                        <span>{errorMsg}</span>
+                        <span>{errorText(errorMsg, lang)}</span>
                       </p>
                       <button
                         onClick={runSim}
@@ -705,11 +949,15 @@ export default function WeatherStationPage() {
                         className="bg-bg-card border-2 border-brd text-txt2 font-bold text-sm px-4 py-2 rounded-xl hover:border-g3 disabled:opacity-50"
                       >
                         {phase === "sim" ? (
-                          "체험 데이터 만드는 중…"
+                          pick(lang, "체험 데이터 만드는 중…", "Generating demo data…")
                         ) : (
                           <span className="inline-flex items-center gap-1.5">
                             <FlaskConical className="w-4 h-4" />
-                            체험 모드로 진행 (시뮬레이션 날씨)
+                            {pick(
+                              lang,
+                              "체험 모드로 진행 (시뮬레이션 날씨)",
+                              "Continue in demo mode (simulated weather)"
+                            )}
                           </span>
                         )}
                       </button>
@@ -726,9 +974,11 @@ export default function WeatherStationPage() {
                 <SkyIcon sky={latest.sky} className="w-9 h-9 text-g1 shrink-0" />
                 <div>
                   <p className="text-base font-extrabold">
-                    {latest.region} {latest.temp}°C · {latest.sky}
+                    {latest.region} {latest.temp}°C · {pick(lang, latest.sky, SKY_EN[latest.sky] ?? latest.sky)}
                   </p>
-                  <p className="text-xs text-txt3">가장 최근에 받아온 날씨</p>
+                  <p className="text-xs text-txt3">
+                    {pick(lang, "가장 최근에 받아온 날씨", "Most recently fetched weather")}
+                  </p>
                 </div>
               </div>
             )}
@@ -742,8 +992,16 @@ export default function WeatherStationPage() {
                 { key: "created_at", label: "created_at" },
               ]}
               rows={state.weather_cache}
-              emptyHint="아직 호출 전이에요. '내 위치 날씨 가져오기'를 눌러보세요."
-              format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
+              emptyHint={pick(
+                lang,
+                "아직 호출 전이에요. '내 위치 날씨 가져오기'를 눌러보세요.",
+                "No data yet. Click 'Get weather for my location' below."
+              )}
+              format={(k, v) => {
+                if (k === "created_at") return fmtTime(v, lang);
+                if (k === "sky" && typeof v === "string") return pick(lang, v, SKY_EN[v] ?? v);
+                return String(v ?? "—");
+              }}
             />
             {active && (
               <>
@@ -752,17 +1010,21 @@ export default function WeatherStationPage() {
                   cta={
                     <span className="inline-flex items-center gap-1.5">
                       <Smartphone className="w-4 h-4" />
-                      내 앱에서 확인
+                      {pick(lang, "내 앱에서 확인", "Check in my app")}
                     </span>
                   }
                 >
-                  홈 화면의 날씨 기능이 켜졌어요!
+                  {pick(
+                    lang,
+                    "홈 화면의 날씨 기능이 켜졌어요!",
+                    "The weather feature is now live on the home screen!"
+                  )}
                 </DoneBanner>
                 <button
                   onClick={() => deactivateStation(room, "weather")}
                   className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
                 >
-                  연결 해제
+                  {pick(lang, "연결 해제", "Disconnect")}
                 </button>
               </>
             )}
@@ -775,6 +1037,7 @@ export default function WeatherStationPage() {
   return (
     <LabShell
       backHref="/control"
+      backLabel={pick(lang, "뒤로", "Back")}
       right={
         <>
           <RoomBadge room={room} />
@@ -786,8 +1049,12 @@ export default function WeatherStationPage() {
       <StationTitle
         step={1}
         emoji={<CloudSun className="w-8 h-8 text-g1" />}
-        title="공공데이터 날씨 연결"
-        sub="진짜 기상청 공공 API를 호출해 지금 날씨를 받아와요"
+        title={pick(lang, "공공데이터 날씨 연결", "Connect public weather data")}
+        sub={pick(
+          lang,
+          "진짜 기상청 공공 API를 호출해 지금 날씨를 받아와요",
+          "Call the real KMA public API to fetch today's weather"
+        )}
         active={active}
       />
 
