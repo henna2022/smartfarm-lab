@@ -16,6 +16,13 @@
 #define WIFI_SSID     "YOUR_CLASSROOM_WIFI_SSID"
 #define WIFI_PASSWORD "YOUR_CLASSROOM_WIFI_PASSWORD"
 
+// ── [선택] 예비 WiFi (리허설용 핫스팟 등) ──────
+// 값을 채우면 보드가 기본망·예비망 중 보이는 쪽에 자동 접속합니다.
+// 빈 문자열("")이면 기본망만 쓰는 기존 동작과 같습니다.
+// 주의: ESP32는 2.4GHz 전용 — 폰 핫스팟은 2.4GHz 모드(아이폰: 호환성 최대화)여야 잡힙니다.
+#define WIFI_SSID2     ""
+#define WIFI_PASSWORD2 ""
+
 // ── [필수] 교육용 Supabase (신설 프로젝트) ─────
 // Dashboard → Project Settings → API 에서 복사 (anon key 사용)
 #define SUPABASE_URL     "https://xxxxxxxxxxxx.supabase.co"

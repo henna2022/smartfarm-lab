@@ -16,14 +16,32 @@ bool g_ledOn = false;
 bool g_fanOn = false;
 
 // ── WiFi 연결 ──────────────────────────────
+//   기본망(WIFI_SSID)에 더해 예비망(WIFI_SSID2 — 리허설용 핫스팟 등)을 등록해 두면
+//   보이는 쪽에 자동 접속한다. 덕분에 집 테스트 → 과학관 수업을 재플래시 없이 오간다.
+//   WIFI_SSID2 가 빈 문자열이면 기존과 완전히 같은 단일망 동작이다.
+#include <WiFiMulti.h>
+static WiFiMulti wifiMulti;
+
 void connectWifi() {
-  Serial.printf("WiFi 연결 중: %s\n", WIFI_SSID);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  while (WiFi.status() != WL_CONNECTED) {
+  static bool registered = false; // 재접속 때 addAP 가 중복 누적되지 않게 1회만 등록
+  if (!registered) {
+    wifiMulti.addAP(WIFI_SSID, WIFI_PASSWORD);
+#if defined(WIFI_SSID2)
+    if (WIFI_SSID2[0] != '\0') wifiMulti.addAP(WIFI_SSID2, WIFI_PASSWORD2);
+#endif
+    registered = true;
+  }
+  Serial.printf("WiFi 연결 중: %s%s\n", WIFI_SSID,
+#if defined(WIFI_SSID2)
+                WIFI_SSID2[0] != '\0' ? " (+예비망)" :
+#endif
+                "");
+  while (wifiMulti.run() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");
   }
-  Serial.printf("\n연결 완료. IP: %s\n", WiFi.localIP().toString().c_str());
+  Serial.printf("\n연결 완료: %s · IP: %s\n", WiFi.SSID().c_str(),
+                WiFi.localIP().toString().c_str());
 }
 
 // ── LED 켜기/끄기 (네오픽셀 30개, 켜면 따뜻한 흰색) ──
