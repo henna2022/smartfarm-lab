@@ -238,14 +238,24 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
 
-    // 위저드 4단계(학습) — epoch 기본값 15
+    // 위저드 4단계(학습) — F3: epoch·learningRate 코드 셀이 기본값 그대로 뜬다
     await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
-    await expect(page.locator('input[type="range"]')).toHaveValue("15");
+    const configCell = page.locator("#yolo-config-cell");
+    await expect(configCell).toHaveValue(
+      "const config = { epochs: 15, learningRate: 0.001 };"
+    );
     await expect(nextBtn).toBeDisabled(); // 학습 전에는 잠김
+    const runCellBtn = page.getByRole("button", { name: "실행", exact: true });
 
-    // 학습 시작 → model.fit() 완료까지 대기 (epoch당 최소 0.5초 페이싱 포함)
-    await page.getByRole("button", { name: "학습 시작" }).click();
-    await expect(page.getByRole("button", { name: "다시 학습" })).toBeVisible({
+    // F3 — 세미콜론을 지우면 checkEduSql과 같은 엄격성으로 처음 어긋난 지점을 짚는다
+    await configCell.fill("const config = { epochs: 15, learningRate: 0.001 }");
+    await runCellBtn.click();
+    await expect(page.getByText("세미콜론(;)으로 끝나야 해요")).toBeVisible();
+
+    // 기본값으로 되돌려 실행 → model.fit() 완료까지 대기 (epoch당 최소 0.5초 페이싱 포함)
+    await configCell.fill("const config = { epochs: 15, learningRate: 0.001 };");
+    await runCellBtn.click();
+    await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
       timeout: 120_000,
     });
 
@@ -523,6 +533,28 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await nextBtn.click();
     await expect(page.getByRole("heading", { name: "이상치 탐정" })).toBeVisible();
     await expect(page.getByRole("button", { name: "탐정 시작" })).toBeVisible();
+
+    // 위저드 4단계 — F6(U3-1): 내 데이터 SQL로 조회하기 (마지막 단계, 뒤 게이트 없음)
+    await nextBtn.click();
+    await expect(
+      page.getByRole("heading", { name: "내 데이터 SQL로 조회하기" })
+    ).toBeVisible();
+    const sqlInput = page.getByLabel("SELECT 조회 SQL 입력");
+    const runSqlBtn = page.getByRole("button", { name: "실행", exact: true });
+    // (오류) 남의 보드 조회 거부
+    await sqlInput.fill(
+      "select temp, soil from public.sensor_readings where device_id = 'esp32-05' order by created_at desc limit 5;"
+    );
+    await runSqlBtn.click();
+    await expect(
+      page.getByText("내 보드(esp32-01)만 조회할 수 있어요", { exact: false })
+    ).toBeVisible();
+    // (정상) 판서 그대로 — 방금 만든 내 행이 결과로 돌아온다
+    await sqlInput.fill(
+      "select temp, soil from public.sensor_readings where device_id = 'esp32-01' order by created_at desc limit 5;"
+    );
+    await runSqlBtn.click();
+    await expect(page.getByText(/SELECT \d+ — \d+개 행을 찾았어요/)).toBeVisible();
   });
 
   test("4b. STEP 3 실물 모드 — SQL 콘솔 엄격 검사(대문자·세미콜론·컬럼·남의 보드 거부)와 정상 실행·GPIO 채점", async ({
@@ -730,6 +762,21 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     });
     await expect(nextBtn).toBeDisabled(); // 촬영 전에는 잠김
 
+    // F10 — 판정 코드 2줄을 직접 타이핑해 통과해야 촬영 버튼이 열린다(엄격 검사)
+    const needCodeBtn = page.getByRole("button", { name: "먼저 위 코드를 실행하세요" });
+    await expect(needCodeBtn).toBeVisible();
+    await expect(needCodeBtn).toBeDisabled();
+    const codeCell = page.getByPlaceholder("화면(또는 판서)의 코드 두 줄을 그대로 입력해요");
+    const runCodeBtn = page.getByRole("button", { name: "실행", exact: true });
+    // (오류) 세미콜론 누락 — 처음 어긋난 지점을 짚는다
+    await codeCell.fill("const shot = webcam.capture()\nconst result = model.predict(shot);");
+    await runCodeBtn.click();
+    await expect(page.getByText("세미콜론(;)으로 끝나야 해요")).toBeVisible();
+    // (정상) 두 줄 그대로 타이핑 → 게이트 통과
+    await codeCell.fill("const shot = webcam.capture();\nconst result = model.predict(shot);");
+    await runCodeBtn.click();
+    await expect(page.getByText("코드를 실행했어요", { exact: false })).toBeVisible();
+
     // 모델이 없어도 촬영(스냅샷 저장)은 가능
     await page.getByRole("button", { name: "촬영 (스냅샷 저장)" }).click();
     await expect
@@ -921,7 +968,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 체험 화면은 제 키(:virtual)가 비어 있으므로 1단계에서 시작한다.
     // (키를 공유하던 때는 위치가 2로 잘려 전원도 안 켠 채 '이상치 탐정'에 떨어졌다)
     await expect(page.getByRole("heading", { name: "센서 보드 전원 켜기" })).toBeVisible();
-    await expect(page.getByText("단계 1 / 3")).toBeVisible();
+    await expect(page.getByText("단계 1 / 4")).toBeVisible();
 
     // 실물 저장분은 그대로 — 체험 화면이 덮어쓰지 않는다
     expect(

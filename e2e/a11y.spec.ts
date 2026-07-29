@@ -187,10 +187,10 @@ test.describe("axe-core 접근성 감사", () => {
     ).toBeVisible();
     await scan(page, "05c-yolo-holdout");
 
-    // 4단계 — 학습 (곡선·로그·검증 정확도 대표 표기까지 렌더된 상태)
+    // 4단계 — 학습 (F3: epoch·learningRate 코드 셀 기본값 그대로 실행, 곡선·로그·검증 정확도까지 렌더된 상태)
     await nextBtn.click();
-    await page.getByRole("button", { name: "학습 시작" }).click();
-    await expect(page.getByRole("button", { name: "다시 학습" })).toBeVisible({
+    await page.getByRole("button", { name: "실행", exact: true }).click();
+    await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
       timeout: 120_000,
     });
     await scan(page, "06-yolo-trained");
@@ -334,8 +334,13 @@ test.describe("axe-core 접근성 감사", () => {
     });
     await scan(page, "08-camera-live");
 
-    // 2단계 — 모델 안내 + 촬영 후
+    // 2단계 — 모델 안내 + F10: 판정 코드 2줄을 직접 타이핑해 게이트를 통과한 뒤 촬영
     await nextBtn.click();
+    await page
+      .getByPlaceholder("화면(또는 판서)의 코드 두 줄을 그대로 입력해요")
+      .fill("const shot = webcam.capture();\nconst result = model.predict(shot);");
+    await page.getByRole("button", { name: "실행", exact: true }).click();
+    await expect(page.getByText("코드를 실행했어요", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "촬영 (스냅샷 저장)" }).click();
     await expect(page.getByAltText("방금 촬영한 스냅샷")).toBeVisible({
       timeout: 30_000,

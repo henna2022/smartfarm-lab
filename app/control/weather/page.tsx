@@ -24,6 +24,8 @@ import {
   FlaskConical,
   Play,
   Smartphone,
+  ChevronDown,
+  ChevronUp,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -226,6 +228,11 @@ export default function WeatherStationPage() {
   const [showRegions, setShowRegions] = useState(false);
   const [selRegion, setSelRegion] = useState(REGIONS[0]);
   const [lastGrid, setLastGrid] = useState<{ nx: number; ny: number } | null>(null);
+  // F1: 응답 원문 보기 — 가장 최근 호출의 기상청 원문 item 배열(접기 토글로 표시)
+  const [lastRawItems, setLastRawItems] = useState<{ category: string; obsrValue: string }[] | null>(
+    null
+  );
+  const [showRaw, setShowRaw] = useState(false);
 
   // 방이 바뀌면 그 방의 저장된 키를 불러온다 (새로고침해도 재입력 불필요)
   useEffect(() => {
@@ -308,6 +315,7 @@ export default function WeatherStationPage() {
         return;
       }
       setLastGrid({ nx: data.nx, ny: data.ny });
+      setLastRawItems(Array.isArray(data.items) ? data.items : null);
 
       // 위치 기반이면 역지오코딩으로 지역명 시도 (실패해도 "내 위치"로 진행)
       let region = regionName;
@@ -726,35 +734,13 @@ export default function WeatherStationPage() {
             {/* 코드에 키가 들어가는 모습 */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <StepTitle n={1}>
-                {pick(lang, "내 키를 넣으면 이런 요청이 돼요", "Here's the request built with your key")}
+                {pick(lang, "내 열쇠가 이 문을 열었어요", "My key opened this door")}
               </StepTitle>
               <p className="text-sm text-txt2 mb-3">
                 {pick(
                   lang,
-                  <>
-                    붙여넣은 키가{" "}
-                    <b>
-                      <Term
-                        word="serviceKey"
-                        desc="코드에서 인증키(출입증)를 넣는 자리 이름이에요. 여기에 내 키가 자동으로 채워져요."
-                      />{" "}
-                      자리
-                    </b>
-                    에, 내 위치는 기상청 격자 좌표(nx, ny)로 바뀌어 들어가요. 기상청에 보내는
-                    요청은 이렇게 생겼어요.
-                  </>,
-                  <>
-                    The key you pasted goes into the{" "}
-                    <b>
-                      <Term
-                        word="serviceKey"
-                        desc="The name of the spot in the code where the API key (ID card) goes. Your key fills in here automatically."
-                      />{" "}
-                      slot
-                    </b>
-                    , and your location is converted into KMA grid coordinates (nx, ny). Here&apos;s
-                    what the request sent to KMA looks like.
-                  </>
+                  "실제 기상청 호출은 서버에 보관된 키가 해요. 내가 넣은 키는 잠긴 기능을 여는 스위치예요. 진짜 키를 나눠주면 그 순간이 키 유출이라서 이렇게 만들었어요.",
+                  "The real call to KMA is made by a key kept on the server. The key you entered is just a switch that unlocks this feature. Sharing the real key would count as a key leak the moment it happened — that's why we built it this way."
                 )}
               </p>
               <CodeView
@@ -765,9 +751,9 @@ export default function WeatherStationPage() {
                         'const url =\n  "https://apis.data.go.kr/1360000/"\n  + "VilageFcstInfoService_2.0/getUltraSrtNcst"\n  + "?serviceKey=',
                         { slot: "API key", value: keyMasked },
                         '"\n  + "&base_date=today&base_time=now&dataType=JSON"\n  + "&nx=',
-                        { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null },
+                        { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null, tone: "param" },
                         "&ny=",
-                        { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null },
+                        { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null, tone: "param" },
                         '";\nconst res = await fetch(url); // Real request to KMA!',
                       ]
                     : [
@@ -775,34 +761,16 @@ export default function WeatherStationPage() {
                         'const url =\n  "https://apis.data.go.kr/1360000/"\n  + "VilageFcstInfoService_2.0/getUltraSrtNcst"\n  + "?serviceKey=',
                         { slot: "인증키", value: keyMasked },
                         '"\n  + "&base_date=오늘&base_time=지금&dataType=JSON"\n  + "&nx=',
-                        { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null },
+                        { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null, tone: "param" },
                         "&ny=",
-                        { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null },
+                        { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null, tone: "param" },
                         '";\nconst res = await fetch(url); // 기상청에 진짜 요청!',
                       ]
                 }
               />
               {/* 학생 키는 화면 밖으로 나가지 않는다 — 실제 호출은 서버 키로 한다.
-                  이 사실을 감추면 "아무 문자열이나 넣어도 되네"를 발견한 순간
-                  STEP 1이 통째로 무너지므로, 이유까지 그대로 밝힌다. */}
-              <p className="mt-2.5 text-[11px] text-txt3 leading-relaxed">
-                {pick(
-                  lang,
-                  <>
-                    아래 버튼이 보내는 호출은 <b className="text-txt2">수업용 서버 키</b>로
-                    나가요. 내 키는 이 PC에만 두고 밖으로 보내지 않아요 — 인증키는 남에게
-                    알려주면 안 되니까요. 집에서 같은 코드를 실행할 때 내 키를 넣으면 똑같이
-                    동작해요.
-                  </>,
-                  <>
-                    The button below actually calls out using a{" "}
-                    <b className="text-txt2">classroom server key</b>. Your key stays only on
-                    this PC and never leaves it — because an API key should never be shared with
-                    anyone. If you run the same code at home with your own key, it works exactly
-                    the same way.
-                  </>
-                )}
-              </p>
+                  이 사실을 카드 제목·부제에서 선제적으로 밝힌다(F2). 파란 강조는
+                  nx·ny(내 위치가 바뀐 자리), 노란 강조는 인증키 자리다. */}
             </div>
 
             {/* 실제 호출 — 인증키를 저장해야 잠금이 풀린다 (새로고침 후 키가 지워진 경우 대비) */}
@@ -984,6 +952,42 @@ export default function WeatherStationPage() {
                 </div>
               </div>
             )}
+
+            {/* F1: 응답 원문 보기 — 화면의 예쁜 숫자가 나온 원천을 학생이 직접 확인 */}
+            {lastRawItems && (
+              <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
+                <button
+                  onClick={() => setShowRaw((v) => !v)}
+                  className="flex items-center gap-1.5 text-xs font-bold text-txt3 hover:text-g1"
+                >
+                  {showRaw ? (
+                    <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  {pick(
+                    lang,
+                    "응답 원문 보기 (기상청이 보낸 그대로)",
+                    "View the raw response (exactly what KMA sent)"
+                  )}
+                </button>
+                {showRaw && (
+                  <>
+                    <pre className="mt-3 rounded-xl bg-bg-main border border-brd p-3 font-mono text-[11px] leading-relaxed text-txt2 overflow-x-auto thin-scroll">
+                      {JSON.stringify(lastRawItems, null, 2)}
+                    </pre>
+                    <p className="mt-2 text-xs text-txt3 leading-relaxed">
+                      {pick(
+                        lang,
+                        "화면의 기온은 이 원문에서 나왔어요. T1H = 기온(°C), REH = 습도(%). 원하는 값을 찾아 활동지에 옮겨 적어요.",
+                        "The temperature on screen came from this raw data. T1H = temperature (°C), REH = humidity (%). Find the value you need and copy it onto your worksheet."
+                      )}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+
             <SupabasePanel
               table="weather_cache"
               columns={[

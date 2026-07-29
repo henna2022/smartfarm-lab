@@ -111,7 +111,7 @@ const QUIZZES_KO: Quiz[] = [
   {
     type: "mc",
     q: "'토양수분이 40% 아래면 물을 준다'처럼 조건→행동을 묶은 것을 무엇이라 할까요?",
-    options: ["데이터베이스", "자동화 규칙", "센서", "API"],
+    options: ["데이터베이스", "자동화 규칙", "센서", "API(프로그램끼리 데이터를 주고받는 창구)"],
     answer: "자동화 규칙",
     explain: "조건(만약 ~하면)과 행동(~한다)을 묶은 것을 자동화 규칙이라고 해요. 스마트팜의 핵심이에요.",
   },
@@ -182,7 +182,7 @@ const QUIZZES_EN: Quiz[] = [
   {
     type: "mc",
     q: "What do we call pairing a condition with an action, like 'if soil moisture drops below 40%, water the plants'?",
-    options: ["Database", "Automation rule", "Sensor", "API"],
+    options: ["Database", "Automation rule", "Sensor", "API (a channel where programs exchange data)"],
     answer: "Automation rule",
     explain:
       "Pairing a condition (if ~) with an action (~ happens) is called an automation rule. It's the heart of a smart farm.",

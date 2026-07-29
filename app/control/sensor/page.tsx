@@ -7,9 +7,13 @@
 //     (보드가 안 켜져도 수업이 멈추지 않는 안전망)
 //   ▸ 화면 구성: StepWizard(공용) — 세부 단계를 한 화면에 하나씩 크게 보여준다.
 //     실물: ① 내 보드 확인 → ② LCD에 내 이름 → ③ GPIO 탐구 → ④ 센서 실험 → ⑤ 원격 제어
-//     체험: ① 전원 → ② 측정 실험 → ③ 이상치 탐정 (LCD·GPIO는 실물 보드 연결 시 안내)
-//   ▸ 새 활동 2종(LCD·GPIO)은 SQL 편집기 연출 — 학생이 실제 UPDATE 문의 빈칸을
-//     채워 실행한다. 실행 시 앱이 Supabase REST 로 같은 내용의 PATCH 를 보낸다.
+//           → ⑥ 내 데이터 SQL로 조회하기(마지막, 게이트 없음)
+//     체험: ① 전원 → ② 측정 실험 → ③ 이상치 탐정 → ④ 내 데이터 SQL로 조회하기
+//           (LCD·GPIO는 실물 보드 연결 시 안내)
+//   ▸ LCD·GPIO 활동은 SQL 편집기 연출로 학생이 UPDATE 문 전체를 직접 타이핑해 실행한다
+//     (실행 시 앱이 Supabase REST 로 같은 내용의 PATCH 를 보낸다). 마지막 SQL 조회
+//     단계는 같은 연출의 SELECT 문 — 값을 바꾸지 않고 읽기만 하며, 실물은 anon 읽기로
+//     실제 조회, 체험은 시뮬레이션 저장분(state.sensor_readings)을 같은 문법으로 조회한다.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -175,7 +179,7 @@ function stablePinOrder(room: string): number[] {
 //   ▸ 보안: 임의 SQL은 절대 실행하지 않는다 — 검사에 통과한 두 형태만 값을 뽑아
 //     같은 내용의 REST PATCH 로 바꿔 보낸다. 그 외에는 요청 자체가 나가지 않는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-type SqlCheck = { ok: true; value: string } | { ok: false; error: string };
+type SqlCheck = { ok: true; value: string | null } | { ok: false; error: string };
 
 function checkEduSql(
   input: string,
@@ -323,32 +327,51 @@ function checkEduSql(
     if (e) return err(e);
   }
 
-  // 6) 값
-  let value = "";
+  // 6) 값 — lcd_name은 'NAME' 외에 따옴표 없는 null(U3-2)도 정답으로 허용
+  let value: string | null = "";
   if (column === "lcd_name") {
-    if (s[i] !== "'")
-      return m(
-        `이름은 작은따옴표로 감싸요: 'HANA'. 지금 입력: 「${word()}」`,
-        `Wrap the name in single quotes: 'HANA'. You typed: "${word()}"`
-      );
-    i += 1;
-    const close = s.indexOf("'", i);
-    if (close < 0) return m("작은따옴표(')를 닫아야 해요.", "Close the single quote (').");
-    value = s.slice(i, close);
-    if (!value.trim())
-      return m("이름을 한 글자 이상 적어요.", "Type at least one character for the name.");
-    const bad = /[^A-Za-z0-9 ]/.exec(value);
-    if (bad)
-      return m(
-        `이름은 영문·숫자만 쓸 수 있어요 (LCD가 영어만 표시해요). 지금 입력: 「${bad[0]}」`,
-        `Names can only use letters and numbers (the LCD only shows English). You typed: "${bad[0]}"`
-      );
-    if (value.length > 16)
-      return m(
-        `이름은 16자까지만 쓸 수 있어요. 지금 ${value.length}자예요.`,
-        `Names can be up to 16 characters. Yours is ${value.length} characters.`
-      );
-    i = close + 1;
+    if (s[i] !== "'") {
+      const w = word();
+      if (w === "null") {
+        value = null;
+        i += w.length;
+      } else if (w.toLowerCase() === "null") {
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      } else {
+        return m(
+          `이름은 작은따옴표로 감싸요: 'HANA'. 지금 입력: 「${w}」`,
+          `Wrap the name in single quotes: 'HANA'. You typed: "${w}"`
+        );
+      }
+    } else {
+      i += 1;
+      const close = s.indexOf("'", i);
+      if (close < 0) return m("작은따옴표(')를 닫아야 해요.", "Close the single quote (').");
+      const raw = s.slice(i, close);
+      if (raw === "null")
+        return m(
+          "null은 값이 없다는 뜻이라 따옴표를 쓰지 않아요.",
+          "null means \"no value\", so don't wrap it in quotes."
+        );
+      if (!raw.trim())
+        return m("이름을 한 글자 이상 적어요.", "Type at least one character for the name.");
+      const bad = /[^A-Za-z0-9 ]/.exec(raw);
+      if (bad)
+        return m(
+          `이름은 영문·숫자만 쓸 수 있어요 (LCD가 영어만 표시해요). 지금 입력: 「${bad[0]}」`,
+          `Names can only use letters and numbers (the LCD only shows English). You typed: "${bad[0]}"`
+        );
+      if (raw.length > 16)
+        return m(
+          `이름은 16자까지만 쓸 수 있어요. 지금 ${raw.length}자예요.`,
+          `Names can be up to 16 characters. Yours is ${raw.length} characters.`
+        );
+      value = raw;
+      i = close + 1;
+    }
   } else {
     if (s[i] === "'")
       return m(
@@ -467,6 +490,421 @@ function checkEduSql(
     );
 
   return { ok: true, value };
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// SELECT 검사기 (U3-1, 심화 U3-3) — checkEduSql과 같은 엄격성으로 새 분기.
+//   ▸ 정답 형태(방 07 예시, 컬럼 조합·limit 숫자만 달라도 됨):
+//       select temp, soil from public.sensor_readings where device_id = 'esp32-07' order by created_at desc limit 5;
+//   ▸ (심화) count(*) 변형:
+//       select count(*) from public.sensor_readings where device_id = 'esp32-07';
+//   ▸ 허용 변형: 컬럼은 temp·hum·soil·created_at 중 1개 이상 조합(콤마 뒤 한 칸, 순서 무관),
+//     limit은 1~20, device_id는 내 보드(esp32-NN)만.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const SELECT_COLUMNS = ["temp", "hum", "soil", "created_at"] as const;
+type SelectColumn = (typeof SELECT_COLUMNS)[number];
+
+type SelectCheck =
+  | { ok: true; kind: "select"; columns: SelectColumn[]; limit: number }
+  | { ok: true; kind: "count" }
+  | { ok: false; error: string };
+
+function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): SelectCheck {
+  const err = (error: string): SelectCheck => ({ ok: false, error });
+  const m = (ko: string, en: string): SelectCheck => err(pick(lang, ko, en));
+  const s = input.replace(/ /g, " ").trim();
+  if (!s)
+    return m(
+      "선생님 화면의 SQL을 그대로 입력한 뒤 실행을 눌러요.",
+      "Type the SQL from the teacher's screen exactly, then press Run."
+    );
+  if (s.includes("\n"))
+    return m(
+      "문장은 줄바꿈 없이 한 줄로 이어 써요.",
+      "Write the statement on one line, with no line breaks."
+    );
+
+  let i = 0;
+  const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
+  const spaceAfter = (label: string, labelEn: string = label): string | null => {
+    if (i >= s.length)
+      return pick(
+        lang,
+        "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
+        "The statement isn't finished yet — write all the way to the semicolon (;)."
+      );
+    if (s[i] !== " ")
+      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
+    i += 1;
+    if (s[i] === " ")
+      return pick(
+        lang,
+        `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
+        `Use just one space — there are two or more spaces after "${labelEn}".`
+      );
+    return null;
+  };
+
+  // 1) select
+  {
+    const w = word();
+    if (w !== "select") {
+      if (w.toLowerCase() === "select")
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `「${w}」는 알 수 없는 명령이에요. select로 시작해야 해요.`,
+        `"${w}" isn't a command we know. It should start with select.`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("select");
+    if (e) return err(e);
+  }
+
+  // 2) count(*) 또는 컬럼 목록
+  let kind: "select" | "count" = "select";
+  const columns: string[] = [];
+  {
+    const w0 = word();
+    if (w0.toLowerCase() === "count(*)") {
+      if (w0 !== "count(*)")
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w0}」`,
+          `Write SQL keywords in lowercase. You typed: "${w0}"`
+        );
+      kind = "count";
+      i += w0.length;
+    } else if (w0.toLowerCase().startsWith("count")) {
+      return m(
+        `개수를 셀 때는 count(*) 형태로 써요. 지금 입력: 「${w0}」`,
+        `To count rows, write it as count(*). You typed: "${w0}"`
+      );
+    } else {
+      for (;;) {
+        const raw = word();
+        if (!raw)
+          return m(
+            "조회할 컬럼을 적어요 (temp·hum·soil·created_at 중에서).",
+            "Write the columns to select (from temp, hum, soil, created_at)."
+          );
+        const hasComma = raw.endsWith(",");
+        const name = hasComma ? raw.slice(0, -1) : raw;
+        if (!name)
+          return m(
+            `콤마(,) 앞에 컬럼 이름이 있어야 해요. 지금 입력: 「${raw}」`,
+            `There should be a column name before the comma. You typed: "${raw}"`
+          );
+        if (!(SELECT_COLUMNS as readonly string[]).includes(name))
+          return m(
+            `조회할 수 있는 컬럼은 temp·hum·soil·created_at뿐이에요. 지금 입력: 「${name}」`,
+            `The only columns you can select are temp, hum, soil, and created_at. You typed: "${name}"`
+          );
+        if (columns.includes(name))
+          return m(
+            `같은 컬럼을 두 번 쓰지 않아도 돼요: 「${name}」`,
+            `You don't need to write the same column twice: "${name}"`
+          );
+        columns.push(name);
+        i += raw.length;
+        if (hasComma) {
+          const e = spaceAfter(",", ",");
+          if (e) return err(e);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+  {
+    const label = kind === "count" ? "count(*)" : columns[columns.length - 1];
+    const e = spaceAfter(label);
+    if (e) return err(e);
+  }
+
+  // 3) from
+  {
+    const w = word();
+    if (w !== "from") {
+      if (w.toLowerCase() === "from")
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `${kind === "count" ? "count(*)" : "컬럼"} 다음에는 from이 와야 해요. 지금 입력: 「${w}」`,
+        `from should come after ${kind === "count" ? "count(*)" : "the columns"}. You typed: "${w}"`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("from");
+    if (e) return err(e);
+  }
+
+  // 4) public.sensor_readings
+  {
+    const w = word();
+    if (w !== "public.sensor_readings") {
+      if (w.toLowerCase() === "public.sensor_readings")
+        return m(
+          `테이블 이름은 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write the table name in lowercase. You typed: "${w}"`
+        );
+      if (w.toLowerCase() === "sensor_readings")
+        return m(
+          `테이블은 public.sensor_readings라고 정확히 써요. 지금 입력: 「${w}」`,
+          `Write the table exactly as public.sensor_readings. You typed: "${w}"`
+        );
+      return m(
+        `sensor_readings 테이블이 아니에요. 지금 입력: 「${w}」`,
+        `That's not the sensor_readings table. You typed: "${w}"`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("public.sensor_readings");
+    if (e) return err(e);
+  }
+
+  // 5) where
+  {
+    const w = word();
+    if (w !== "where") {
+      if (w.toLowerCase() === "where")
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `public.sensor_readings 다음에는 where가 와야 해요. 지금 입력: 「${w}」`,
+        `where should come after public.sensor_readings. You typed: "${w}"`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("where");
+    if (e) return err(e);
+  }
+
+  // 6) device_id
+  {
+    const w = word();
+    if (w !== "device_id") {
+      const bare = w.split("=")[0];
+      if (bare === "device_id" && w.length > "device_id".length)
+        return m(
+          `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
+          `Put one space on each side of the equals sign (=). You typed: "${w}"`
+        );
+      return m(
+        `where 다음에는 device_id가 와야 해요. 지금 입력: 「${bare || w}」`,
+        `device_id should come after where. You typed: "${bare || w}"`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("device_id");
+    if (e) return err(e);
+  }
+
+  // 7) =
+  if (s[i] !== "=")
+    return m(
+      `device_id 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
+      `An equals sign (=) should come after device_id. You typed: "${word()}"`
+    );
+  i += 1;
+  {
+    const e = spaceAfter("=");
+    if (e) return err(e);
+  }
+
+  // 8) '내 보드 id'
+  {
+    if (s[i] !== "'")
+      return m(
+        `보드 이름은 작은따옴표로 감싸요: '${deviceId}'. 지금 입력: 「${word()}」`,
+        `Wrap the board name in single quotes: '${deviceId}'. You typed: "${word()}"`
+      );
+    i += 1;
+    const close = s.indexOf("'", i);
+    if (close < 0) return m("작은따옴표(')를 닫아야 해요.", "Close the single quote (').");
+    const idv = s.slice(i, close);
+    if (idv !== deviceId)
+      return m(
+        `내 보드(${deviceId})만 조회할 수 있어요. 지금 입력: 「${idv}」 — 다른 방 보드는 조회하면 안 되니까요.`,
+        `You can only query your own board (${deviceId}). You typed: "${idv}" — you shouldn't query another room's board.`
+      );
+    i = close + 1;
+  }
+
+  if (kind === "count") {
+    // count(*) — 따옴표 바로 뒤 세미콜론으로 끝 (컬럼 목록의 order by/limit 없음)
+    if (i >= s.length)
+      return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
+    if (s[i] !== ";") {
+      if (s[i] === " ")
+        return m(
+          "세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
+          "Don't add a space before the semicolon (;) — put it right after the quote."
+        );
+      return m(
+        `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
+        `The statement must end with a semicolon (;). You typed: "${s.slice(i, i + 8)}"`
+      );
+    }
+    i += 1;
+    if (i < s.length)
+      return m(
+        `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
+        `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+      );
+    return { ok: true, kind: "count" };
+  }
+
+  // 9) order by created_at desc limit N (컬럼 목록일 때만)
+  {
+    const e = spaceAfter(deviceId, deviceId);
+    if (e) return err(e);
+  }
+  {
+    const w = word();
+    if (w !== "order") {
+      if (w.toLowerCase() === "order")
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `'${deviceId}' 다음에는 order by가 와야 해요. 지금 입력: 「${w}」`,
+        `order by should come after '${deviceId}'. You typed: "${w}"`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("order");
+    if (e) return err(e);
+  }
+  {
+    const w = word();
+    if (w !== "by") {
+      if (w.toLowerCase() === "by")
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(`order 다음에는 by가 와야 해요. 지금 입력: 「${w}」`, `by should come after order. You typed: "${w}"`);
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("order by");
+    if (e) return err(e);
+  }
+  {
+    const w = word();
+    if (w !== "created_at") {
+      if (w.toLowerCase() === "created_at")
+        return m(
+          `컬럼 이름은 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write the column name in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `order by 다음에는 created_at이 와야 해요. 지금 입력: 「${w}」`,
+        `created_at should come after order by. You typed: "${w}"`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("created_at");
+    if (e) return err(e);
+  }
+  {
+    const w = word();
+    if (w !== "desc") {
+      if (w.toLowerCase() === "desc")
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `created_at 다음에는 desc가 와야 해요 (최신 순). 지금 입력: 「${w}」`,
+        `desc should come after created_at (newest first). You typed: "${w}"`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("desc");
+    if (e) return err(e);
+  }
+  {
+    const w = word();
+    if (w !== "limit") {
+      if (w.toLowerCase() === "limit")
+        return m(
+          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      return m(`desc 다음에는 limit이 와야 해요. 지금 입력: 「${w}」`, `limit should come after desc. You typed: "${w}"`);
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("limit");
+    if (e) return err(e);
+  }
+
+  let limit = 0;
+  {
+    // word()는 공백에서만 끊기므로, 바로 붙는 세미콜론(limit 5;)은 떼어내고 검사한다
+    const raw = word();
+    const w = raw.endsWith(";") ? raw.slice(0, -1) : raw;
+    if (!/^\d+$/.test(w))
+      return m(`limit은 숫자로 써요. 지금 입력: 「${w}」`, `Write limit as digits. You typed: "${w}"`);
+    const n = Number(w);
+    if (n < 1 || n > 20)
+      return m(
+        `limit은 1~20 사이 숫자로 써요. 지금 입력: 「${w}」`,
+        `Write limit as a number from 1 to 20. You typed: "${w}"`
+      );
+    limit = n;
+    i += w.length;
+  }
+
+  // 10) 세미콜론으로 끝
+  if (i >= s.length)
+    return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
+  if (s[i] !== ";") {
+    if (s[i] === " ")
+      return m(
+        "세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.",
+        "Don't add a space before the semicolon (;) — put it right after the number."
+      );
+    return m(
+      `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
+      `The statement must end with a semicolon (;). You typed: "${s.slice(i, i + 8)}"`
+    );
+  }
+  i += 1;
+  if (i < s.length)
+    return m(
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
+      `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+    );
+
+  return { ok: true, kind: "select", columns: columns as SelectColumn[], limit };
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -593,6 +1031,289 @@ function ExploreLockedNotice() {
             "The database doesn't have this activity's items yet. Once it's set up, you can do it right here. (For teachers: run migration-003.)"
           )}
         </p>
+      </div>
+    </div>
+  );
+}
+
+// ━━━ SELECT 결과 표 (U3-1) — 학생이 고른 컬럼만, 최대 20행 ━━━
+function SelectResultTable({
+  columns,
+  rows,
+}: {
+  columns: SelectColumn[];
+  rows: Record<string, string | number | null>[];
+}) {
+  const lang = useLang();
+  return (
+    <div className="rounded-2xl overflow-hidden bg-bg-card shadow-sm">
+      <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
+        <Database className="w-4 h-4 text-white shrink-0" />
+        <span className="text-[13px] font-bold text-white">{pick(lang, "SELECT 결과", "SELECT result")}</span>
+        <span className="ml-auto text-[11px] font-bold text-g3">
+          {rows.length} {pick(lang, "행", "row(s)")}
+        </span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-4 py-10 text-sm text-txt3 text-center">
+          {pick(lang, "조건에 맞는 행이 아직 없어요.", "No rows match yet.")}
+        </p>
+      ) : (
+        <div className="overflow-x-auto thin-scroll">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-txt3 bg-[#F7F7F4]">
+                {columns.map((c) => (
+                  <th key={c} className="text-left font-semibold px-3 py-2 whitespace-nowrap">
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, idx) => (
+                <tr key={idx} className="border-t border-brd">
+                  {columns.map((c) => (
+                    <td key={c} className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">
+                      {c === "created_at" ? fmtTime(String(r[c])) : String(r[c] ?? "—")}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ━━━ SELECT 콘솔 심화(F7, count(*)) 전용 — 실물 모드의 진짜 개수 조회 ━━━
+//   폴링 캐시(readings)는 최근 60개로 잘려 있어(fetchRecentReadings limit), 그걸로 세면
+//   실제 총 행 수보다 작게 나올 수 있다 — count(*)의 취지(2초마다 쌓이는 증거)를 지키려면
+//   진짜 총 개수를 다시 물어봐야 한다. 기존 eduSupabase.ts의 rest() 와 같은 anon-key REST
+//   방식(같은 두 NEXT_PUBLIC_* 환경변수)을 그대로 따른다 — 쓰기가 아니라 읽기라 서버를
+//   거칠 필요가 없다.
+const SELECT_EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
+const SELECT_EDU_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
+
+async function fetchDeviceReadingCount(deviceId: string): Promise<number> {
+  if (!SELECT_EDU_URL || !SELECT_EDU_KEY) {
+    throw new Error("교육용 Supabase 환경변수가 설정되지 않았어요.");
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(
+      `${SELECT_EDU_URL}/rest/v1/sensor_readings?device_id=eq.${encodeURIComponent(deviceId)}` +
+        `&select=id&limit=1`,
+      {
+        signal: controller.signal,
+        headers: {
+          apikey: SELECT_EDU_KEY,
+          Authorization: `Bearer ${SELECT_EDU_KEY}`,
+          Prefer: "count=exact",
+        },
+      }
+    );
+    if (!res.ok) throw new Error(`교육용 Supabase 응답 오류: HTTP ${res.status}`);
+    const range = res.headers.get("content-range"); // 형식: "0-0/137"
+    const total = range ? Number(range.split("/")[1]) : NaN;
+    return Number.isFinite(total) ? total : 0;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ━━━ ⑥ 내 데이터 SQL로 조회하기 (U3-1, 심화 U3-3) ━━━
+//   실물·체험 공용 — rows는 이미 확보된 캐시(실물: 폴링 결과 / 체험: 시뮬레이션 저장분)에서
+//   그대로 뽑는다(둘 다 이미 "내 보드"로 필터된 값이라 limit 1~20 범위는 항상 정확하다).
+//   count(*)만 실물에서 별도로 진짜 총 개수를 다시 묻는다(위 주석 참고).
+interface SelectableRow {
+  device_id: string;
+  temp: number | null | undefined;
+  hum: number | null | undefined;
+  soil?: number | null | undefined;
+  created_at: string;
+}
+
+function SqlSelectStep({
+  room,
+  deviceId,
+  rows,
+  getCount,
+}: {
+  room: string;
+  deviceId: string;
+  rows: SelectableRow[];
+  getCount: () => Promise<number>;
+}) {
+  const lang = useLang();
+  const [sql, setSql] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<
+    | { kind: "select"; columns: SelectColumn[]; rows: Record<string, string | number | null>[] }
+    | { kind: "count"; value: number }
+    | null
+  >(null);
+
+  const countExample = `select count(*) from public.sensor_readings where device_id = '${deviceId}';`;
+
+  const run = async () => {
+    if (pending) return;
+    const res = checkEduSelectSql(sql, deviceId, lang);
+    recordSqlAttempt(room, res.ok);
+    if (!res.ok) {
+      setError(res.error);
+      setOkMsg(null);
+      return;
+    }
+    setError(null);
+    setNote(null);
+    if (res.kind === "select") {
+      const sorted = [...rows].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+      const limited = sorted.slice(0, res.limit);
+      const outRows: Record<string, string | number | null>[] = limited.map((r) => {
+        const rec: Record<string, string | number | null> = {};
+        for (const c of res.columns) rec[c] = (r as unknown as Record<string, string | number | null>)[c] ?? null;
+        return rec;
+      });
+      setResult({ kind: "select", columns: res.columns, rows: outRows });
+      setOkMsg(
+        pick(
+          lang,
+          `SELECT ${outRows.length} — ${outRows.length}개 행을 찾았어요`,
+          `SELECT ${outRows.length} — found ${outRows.length} row(s)`
+        )
+      );
+    } else {
+      setPending(true);
+      try {
+        const total = await getCount();
+        setResult({ kind: "count", value: total });
+        setOkMsg(pick(lang, `SELECT 1 — count는 ${total}이에요`, `SELECT 1 — count is ${total}`));
+      } catch {
+        setNote(
+          pick(
+            lang,
+            "개수를 세는 데 실패했어요. 인터넷을 확인하고 다시 눌러보세요.",
+            "Failed to count the rows. Check your internet and try again."
+          )
+        );
+      } finally {
+        setPending(false);
+      }
+    }
+  };
+
+  return (
+    <div className="space-y-5 max-w-3xl">
+      <ConceptCard
+        emoji={<Database className="w-5 h-5 text-g1" />}
+        title={pick(lang, "이번엔 바꾸지 않고 읽기만 해요", "This time, only read — nothing changes")}
+      >
+        {lang === "en" ? (
+          <>
+            So far <b>UPDATE</b> changed a value. <b>SELECT</b> only <b>reads</b> rows already in
+            the database — nothing changes. Look at the SQL on the teacher&apos;s screen and type
+            it completely yourself, from start to finish: pick columns from{" "}
+            <span className="font-mono text-xs">temp · hum · soil · created_at</span>, join them
+            with a comma and one space, and write <span className="font-mono text-xs">limit</span>{" "}
+            as a number from 1 to 20.
+          </>
+        ) : (
+          <>
+            지금까지는 <b>UPDATE</b>로 값을 바꿨다면, 이번엔 <b>SELECT</b>로 데이터베이스에 이미
+            있는 값을 <b>읽기만</b> 해요 — 아무것도 바뀌지 않아요. 선생님 화면의 SQL을 보고{" "}
+            <b>처음부터 끝까지 직접</b> 입력해요 — 컬럼은{" "}
+            <span className="font-mono text-xs">temp · hum · soil · created_at</span> 중에서 골라
+            콤마 뒤 한 칸으로 잇고, <span className="font-mono text-xs">limit</span>은 1~20 사이
+            숫자로 써요.
+          </>
+        )}
+      </ConceptCard>
+
+      <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+        <StepTitle n={1}>{pick(lang, "SQL 문장을 직접 타이핑하기", "Type the SQL statement yourself")}</StepTitle>
+        <p className="text-sm text-txt2 mb-3">
+          {pick(
+            lang,
+            "방금 내 입김과 급수가 만든 행을 SQL로 직접 찾아보세요.",
+            "Find, with SQL yourself, the very rows your breath and watering just made."
+          )}
+        </p>
+
+        <SqlConsole
+          inputId="select-sql-input"
+          label={pick(lang, "SELECT 조회 SQL 입력", "SELECT query SQL input")}
+          value={sql}
+          onChange={(v) => {
+            setSql(v);
+            setError(null);
+          }}
+          onRun={run}
+          disabled={pending}
+          error={error}
+          success={okMsg}
+          statusText={pick(
+            lang,
+            pending ? "실행 중…" : "문장을 다 쓰고 실행을 눌러요",
+            pending ? "Running…" : "Finish the statement, then press Run"
+          )}
+        />
+
+        <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
+          {pick(
+            lang,
+            "실행을 누르면 이 SQL이 데이터베이스에서 실제로 조회돼요. 결과는 최대 20행까지 표로 보여요.",
+            "Press Run and this SQL actually queries the database. Results show as a table, up to 20 rows."
+          )}
+        </p>
+        {note && (
+          <p
+            className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+            style={{ animation: "fadeIn 0.3s ease-out" }}
+          >
+            {note}
+          </p>
+        )}
+      </div>
+
+      {result?.kind === "select" && <SelectResultTable columns={result.columns} rows={result.rows} />}
+      {result?.kind === "count" && (
+        <div className="bg-g5 rounded-2xl p-5 text-center" style={{ animation: "fadeIn 0.3s ease-out" }}>
+          <p className="text-xs text-txt3">count(*)</p>
+          <p className="text-3xl font-extrabold text-g1">{result.value}</p>
+        </div>
+      )}
+
+      <div className="rounded-2xl bg-[#FFF8E7] p-4 flex items-start gap-3">
+        <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm font-extrabold text-[#B45309]">
+            {pick(lang, "빨리 끝났다면 (심화)", "If you finish early (advanced)")}
+          </p>
+          <p className="text-xs text-txt2 leading-relaxed mt-1">
+            {lang === "en" ? (
+              <>
+                Try <span className="font-mono">{countExample}</span> — it counts rows instead of
+                listing them. Run it again in 30 seconds and count how many more rows appeared —
+                proof of an INSERT every 2 seconds.
+              </>
+            ) : (
+              <>
+                <span className="font-mono">{countExample}</span> 도 써 보세요 — 행을 나열하는
+                대신 개수만 세요. 30초 뒤 다시 실행해 행이 몇 개 늘었는지 세어 보세요. 2초마다
+                INSERT의 증거예요.
+              </>
+            )}
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -964,11 +1685,17 @@ function RealSensorLab({
         setLcdOk(pick(lang, "UPDATE 1 — 1개 행이 바뀌었어요", "UPDATE 1 — 1 row changed"));
         setLcdDone(true);
         setLcdMsg(
-          pick(
-            lang,
-            "보드가 명령을 받아 갈 때까지 10초쯤 걸려요. 내 보드 화면을 지켜보세요.",
-            "It takes about 10 seconds for the board to pick up the command. Watch your board's screen."
-          )
+          res.value === null
+            ? pick(
+                lang,
+                "값을 null로 되돌렸어요 — 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
+                "Reset the value to null — the board returns to its default screen in about 10 seconds."
+              )
+            : pick(
+                lang,
+                "보드가 명령을 받아 갈 때까지 10초쯤 걸려요. 내 보드 화면을 지켜보세요.",
+                "It takes about 10 seconds for the board to pick up the command. Watch your board's screen."
+              )
         );
       } else {
         setLcdMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
@@ -1385,7 +2112,7 @@ function RealSensorLab({
                     disabled={lcdPending}
                     className="text-xs font-bold text-[#94a3b8] border border-[#334155] rounded-lg px-3 py-1.5 hover:text-[#e2e8f0] disabled:opacity-40 shrink-0"
                   >
-                    {pick(lang, "지우기 (null)", "Clear (null)")}
+                    {pick(lang, "SQL이 어려우면 버튼으로 지우기", "If SQL feels hard, clear with this button")}
                   </button>
                 }
               />
@@ -1524,10 +2251,10 @@ function RealSensorLab({
                   statusText={pick(
                     lang,
                     probeCooling
-                      ? "보드가 신호를 처리하는 중… 보드를 지켜보세요 (다 되면 잠금이 풀려요)"
+                      ? "보드가 신호를 처리하는 중… 보드를 지켜보세요 (다 되면 잠금이 풀려요). 신호는 이 표시가 사라지기 전에 나타나요. 보드에서 눈을 떼지 마세요."
                       : "문장을 다 쓰고 실행을 눌러요",
                     probeCooling
-                      ? "The board is handling the signal… watch the board (unlocks when it's done)"
+                      ? "The board is handling the signal… watch the board (unlocks when it's done). The signal appears before this message disappears — don't take your eyes off the board."
                       : "Finish the statement, then press Run"
                   )}
                 />
@@ -1580,6 +2307,13 @@ function RealSensorLab({
                     lang,
                     "핀마다 신호를 보내고 나서, 보드에서 무슨 일이 생겼는지 골라 두세요. 다섯 핀을 모두 기록하면 채점할 수 있어요.",
                     "After sending a signal to each pin, choose what happened on the board. Once you've recorded all five pins, you can grade them."
+                  )}
+                </p>
+                <p className="text-xs font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-3 py-2 mb-3">
+                  {pick(
+                    lang,
+                    "변화가 없어 보이는 것도 관찰 결과예요. 그대로 기록하세요.",
+                    "Even 'nothing happened' is an observation. Record it exactly as it is."
                   )}
                 </p>
                 <div className="space-y-2">
@@ -1948,6 +2682,26 @@ function RealSensorLab({
             )}
           </aside>
         </div>
+      ),
+    },
+
+    // ── ⑥ 내 데이터 SQL로 조회하기 (NEW — U3-1/U3-3, 마지막 단계 뒤 게이트 없음) ──
+    {
+      key: "sql",
+      label: pick(lang, "SQL 조회", "SQL query"),
+      title: pick(lang, "내 데이터 SQL로 조회하기", "Query your own data with SQL"),
+      sub: pick(
+        lang,
+        "방금 내 입김과 급수가 만든 행을 SQL로 직접 찾아보세요.",
+        "Find, with SQL yourself, the very rows your breath and watering just made."
+      ),
+      content: (
+        <SqlSelectStep
+          room={room}
+          deviceId={deviceId}
+          rows={readings}
+          getCount={() => fetchDeviceReadingCount(deviceId)}
+        />
       ),
     },
   ];
@@ -2710,6 +3464,28 @@ function VirtualSensorLab({
             {statCards}
           </aside>
         </div>
+      ),
+    },
+
+    // ── ④ 내 데이터 SQL로 조회하기 (NEW — U3-1/U3-3, 마지막 단계 뒤 게이트 없음) ──
+    {
+      key: "sql",
+      label: pick(lang, "SQL 조회", "SQL query"),
+      title: pick(lang, "내 데이터 SQL로 조회하기", "Query your own data with SQL"),
+      sub: pick(
+        lang,
+        "방금 내 입김과 급수가 만든 행을 SQL로 직접 찾아보세요.",
+        "Find, with SQL yourself, the very rows your breath and watering just made."
+      ),
+      content: !power ? (
+        powerGuard
+      ) : (
+        <SqlSelectStep
+          room={room}
+          deviceId={deviceId}
+          rows={rows}
+          getCount={() => Promise.resolve(rows.filter((r) => r.device_id === deviceId).length)}
+        />
       ),
     },
   ];

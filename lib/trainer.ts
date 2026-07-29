@@ -85,7 +85,13 @@ export async function embedImage(
 }
 
 // ━━━ 분류 헤드 생성 ━━━
-export function createHead(numClasses: number = NUM_CLASSES): tf.Sequential {
+//   learningRate — STEP 2 ④ 학습 설정 코드 셀(F3)에서 파싱·클램프한 값을 그대로 받는다.
+//   기본값 0.001은 기존 고정값과 동일 — 코드 셀을 쓰지 않는 호출(⑥ 비교 실험 등)은
+//   그대로 이 기본값으로 학습해 실험 조건이 흔들리지 않는다.
+export function createHead(
+  numClasses: number = NUM_CLASSES,
+  learningRate: number = 0.001
+): tf.Sequential {
   const head = tf.sequential({
     layers: [
       tf.layers.dense({ inputShape: [EMBED_DIM], units: 64, activation: "relu" }),
@@ -94,7 +100,7 @@ export function createHead(numClasses: number = NUM_CLASSES): tf.Sequential {
     ],
   });
   head.compile({
-    optimizer: tf.train.adam(0.001),
+    optimizer: tf.train.adam(learningRate),
     loss: "categoricalCrossentropy",
     metrics: ["accuracy"],
   });

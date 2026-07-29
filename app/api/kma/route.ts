@@ -286,6 +286,9 @@ export async function POST(req: NextRequest) {
     items.forEach((it) => {
       obs[it.category] = it.obsrValue;
     });
+    // F1: 응답 원문 보기 — 학생이 카드 ③에서 접어보는 원문. category·obsrValue만
+    // 그대로 넘긴다(T1H·REH 포함, 그 외 카테고리도 그대로 — 기상청이 준 형태 그대로).
+    const rawItems = items.map((it) => ({ category: it.category, obsrValue: it.obsrValue }));
 
     const temp = obs.T1H != null ? parseFloat(obs.T1H) : NaN;
     const hum = obs.REH != null ? parseFloat(obs.REH) : null;
@@ -323,6 +326,7 @@ export async function POST(req: NextRequest) {
       pty,
       ptyText: PTY_TEXT[String(pty)] ?? "없음",
       sky,
+      items: rawItems,
     };
     cacheSet(cacheKey, payload); // 성공 응답만 캐시 — 오류는 다음 시도에서 다시 부른다
     return NextResponse.json(payload);

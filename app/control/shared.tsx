@@ -698,18 +698,25 @@ export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey:
 }
 
 // ━━━ 읽기용 코드 뷰 (타이핑 없음 — 슬롯 값이 자동으로 채워짐) ━━━
-type CodePart = string | { slot: string; value: string | null };
+//   ▸ tone: "param" — 값(예: nx·ny 위치 파라미터)을 일반 슬롯(황색, 예: 인증키)과
+//     다른 색으로 구분해 강조할 때만 지정한다. 생략하면 기존 황색 그대로(하위 호환).
+type CodePart = string | { slot: string; value: string | null; tone?: "value" | "param" };
 
 export function CodeView({ parts }: { parts: CodePart[] }) {
   return (
     <pre className="rounded-2xl bg-[#0f172a] text-[#e2e8f0] font-mono text-[12.5px] leading-relaxed p-4 overflow-x-auto whitespace-pre-wrap thin-scroll">
       {parts.map((p, i) => {
         if (typeof p === "string") return <span key={i}>{p}</span>;
+        const isParam = p.tone === "param";
         if (p.value) {
           return (
             <span
               key={i}
-              className="inline-block bg-[#fde68a] text-[#1e293b] font-bold rounded px-1.5 py-0.5 mx-0.5"
+              className={
+                isParam
+                  ? "inline-block bg-[#93c5fd] text-[#1e3a8a] font-bold rounded px-1.5 py-0.5 mx-0.5"
+                  : "inline-block bg-[#fde68a] text-[#1e293b] font-bold rounded px-1.5 py-0.5 mx-0.5"
+              }
               style={{ animation: "simPop 0.4s ease-out" }}
             >
               {p.value}
@@ -719,7 +726,11 @@ export function CodeView({ parts }: { parts: CodePart[] }) {
         return (
           <span
             key={i}
-            className="inline-block border border-dashed border-[#94A3B8] text-[#94A3B8] rounded px-2 py-0.5 mx-0.5"
+            className={
+              isParam
+                ? "inline-block border border-dashed border-[#93c5fd] text-[#93c5fd] rounded px-2 py-0.5 mx-0.5"
+                : "inline-block border border-dashed border-[#94A3B8] text-[#94A3B8] rounded px-2 py-0.5 mx-0.5"
+            }
           >
             {p.slot}
           </span>

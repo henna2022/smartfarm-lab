@@ -191,13 +191,13 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     }
   });
 
-  test("STEP 3 /control/sensor — 체험 모드 위저드 3개 화면 전부", async ({ page }) => {
+  test("STEP 3 /control/sensor — 체험 모드 위저드 4개 화면 전부", async ({ page }) => {
     // 위저드 완료 목록 시드 → 칩으로 화면별 순회 (openVirtualSensorLab는 1단계에서 시작)
     await lockRoom(page);
     await page.addInitScript(() => {
       localStorage.setItem(
         "dg_wizard:sensor:1:virtual",
-        JSON.stringify({ i: 0, done: ["power", "measure", "detective"] })
+        JSON.stringify({ i: 0, done: ["power", "measure", "detective", "sql"] })
       );
     });
     // 교육용 Supabase 호출을 차단해 체험 모드로 결정적으로 진입한다.
@@ -216,16 +216,21 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await page.getByRole("button", { name: "3단계 이상치 탐정" }).click();
     await expect(page.getByRole("button", { name: "탐정 시작" })).toBeVisible();
     await expectNoHorizontalOverflow(page, "sensor-detective");
+
+    // ④ SELECT 조회 (U3-1/U3-3, STEP 3 위저드가 4단계로 늘어난 신설 화면)
+    await page.getByRole("button", { name: "4단계 SQL 조회" }).click();
+    await expect(page.getByText("이번엔 바꾸지 않고 읽기만 해요")).toBeVisible();
+    await expectNoHorizontalOverflow(page, "sensor-sql");
   });
 
-  test("STEP 3 /control/sensor — 실물 모드(목) 위저드 5개 화면 전부", async ({ page }) => {
+  test("STEP 3 /control/sensor — 실물 모드(목) 위저드 6개 화면 전부", async ({ page }) => {
     // 교육용 Supabase REST 라우트 목으로 실물 모드 재현 (env 미설정 빌드는 skip)
     await lockRoom(page);
     const deviceId = "esp32-01";
     await page.addInitScript(() => {
       localStorage.setItem(
         "dg_wizard:sensor:1:real",
-        JSON.stringify({ i: 0, done: ["board", "lcd", "gpio", "measure", "control"] })
+        JSON.stringify({ i: 0, done: ["board", "lcd", "gpio", "measure", "control", "sql"] })
       );
     });
     await page.route("**/rest/v1/sensor_readings**", (route) =>
@@ -270,6 +275,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
       ["3단계 GPIO 탐구", "sensor-real-gpio"],
       ["4단계 센서 실험", "sensor-real-measure"],
       ["5단계 원격 제어", "sensor-real-control"],
+      ["6단계 SQL 조회", "sensor-real-sql"],
     ];
     for (const [chip, name] of screens) {
       await page.getByRole("button", { name: chip }).click();

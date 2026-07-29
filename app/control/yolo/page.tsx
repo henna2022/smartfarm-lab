@@ -75,6 +75,8 @@ import {
   Trash2,
   Database,
   Upload,
+  Play,
+  Lightbulb,
 } from "lucide-react";
 
 // 타입만 가져온다 — tfjs/trainer 코드는 dynamic import 로 이 페이지에서만 로드됨
@@ -112,6 +114,16 @@ const MIN_PER_CLASS = 4; // 클래스당 최소 샘플 수 (이보다 적으면 
 const EXP_PER_CLASS = 4; // 실험 A(데이터 양) — 클래스당 이만큼만 남기고 학습
 const EXP_EPOCH_MS = 150; // 비교 실험 페이싱 — 본 학습(500ms)보다 빠르게, 값은 실측치 그대로
 
+// F3 — 학습 설정 코드 셀(config)의 허용 범위. 슬라이더 폴백도 같은 값을 쓴다(스펙 v3 §3 F3)
+const EPOCHS_MIN = 5;
+const EPOCHS_MAX = 30;
+const LR_MIN = 0.0001;
+const LR_MAX = 0.5;
+const LR_DEFAULT = 0.001;
+// F5 — 판단보류 기준 실험의 슬라이더·코드 셀 공용 범위(%). 저장/기본 기준(HOLD_THRESHOLD)과는 별개
+const THRESH_MIN_PCT = 50;
+const THRESH_MAX_PCT = 95;
+
 type Phase = "idle" | "train" | "done";
 // 한 epoch 의 실제 학습 기록 — 값 전부 model.fit() 콜백에서 온 실측치 (연출 없음)
 // loss/valLoss 는 소수 3자리, acc/valAcc 는 % 소수 1자리로 반올림해 저장
@@ -140,6 +152,355 @@ function shuffle<T>(arr: readonly T[]): T[] {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// F3·F4·F5 코드 셀 파싱 — sensor/page.tsx 의 checkEduSql 과 같은 엄격성
+// (소문자·한 칸 띄어쓰기·세미콜론까지 정확해야 통과, 처음 어긋난 지점을 짚는다)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/** 다음 글자가 "정확히 한 칸" 공백인지 검사하는 공용 헬퍼 — 세 파서가 함께 쓴다 */
+function makeSpaceAfter(s: string, iRef: { i: number }, lang: Lang) {
+  return (label: string, labelEn: string = label): string | null => {
+    if (iRef.i >= s.length)
+      return pick(
+        lang,
+        "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
+        "The statement isn't finished yet — write all the way to the semicolon (;)."
+      );
+    if (s[iRef.i] !== " ")
+      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
+    iRef.i += 1;
+    if (s[iRef.i] === " ")
+      return pick(
+        lang,
+        `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
+        `Use just one space — there are two or more spaces after "${labelEn}".`
+      );
+    return null;
+  };
+}
+
+// F3 — 학습 설정 코드 셀: const config = { epochs: 15, learningRate: 0.001 };
+type ConfigParse =
+  | { ok: true; epochs: number; learningRate: number; notice: string | null }
+  | { ok: false; error: string };
+
+function parseConfigCell(input: string, lang: Lang): ConfigParse {
+  const err = (error: string): ConfigParse => ({ ok: false, error });
+  const m = (ko: string, en: string) => err(pick(lang, ko, en));
+  const s = input.replace(/ /g, " ").trim();
+  if (!s)
+    return m("코드 셀에 config를 입력한 뒤 실행을 눌러요.", "Type the config into the code cell, then press Run.");
+  if (s.includes("\n"))
+    return m("문장은 줄바꿈 없이 한 줄로 이어 써요.", "Write it on one line, with no line breaks.");
+
+  const iRef = { i: 0 };
+  const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
+  const spaceAfter = makeSpaceAfter(s, iRef, lang);
+
+  // 1) const
+  {
+    const w = word();
+    if (w !== "const") return m(`const로 시작해요. 지금 입력: 「${w}」`, `Start with const. You typed: "${w}"`);
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("const"); if (e) return err(e); }
+
+  // 2) config
+  {
+    const w = word();
+    if (w !== "config") {
+      const bare = w.split("=")[0];
+      if (bare === "config" && w.length > bare.length)
+        return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`, `Put one space on each side of the equals sign (=). You typed: "${w}"`);
+      return m(`변수 이름은 config예요. 지금 입력: 「${w}」`, `The variable name is config. You typed: "${w}"`);
+    }
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("config"); if (e) return err(e); }
+
+  // 3) =
+  if (s[iRef.i] !== "=")
+    return m(`config 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`, `An equals sign (=) should come after config. You typed: "${word()}"`);
+  iRef.i += 1;
+  { const e = spaceAfter("="); if (e) return err(e); }
+
+  // 4) {
+  if (s[iRef.i] !== "{")
+    return m(`여는 중괄호({)가 와야 해요. 지금 입력: 「${word()}」`, `An opening brace ({) should come next. You typed: "${word()}"`);
+  iRef.i += 1;
+  { const e = spaceAfter("{"); if (e) return err(e); }
+
+  // 5) epochs:
+  {
+    const w = word();
+    if (w !== "epochs:") {
+      const bare = w.split(":")[0];
+      if (bare === "epochs")
+        return m("epochs 다음에는 콜론(:)을 붙여 써요(빈칸 없이): epochs:", "Put a colon (:) right after epochs, no space before it: epochs:");
+      return m(`epochs로 시작해야 해요. 지금 입력: 「${w}」`, `It should start with epochs. You typed: "${w}"`);
+    }
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("epochs:"); if (e) return err(e); }
+
+  // 6) epochs 값 — word()는 공백에서만 끊기므로, 바로 붙은 콤마(15,)는 떼어내고 검사한다
+  const epochsWord = word();
+  const epochsHasComma = epochsWord.endsWith(",");
+  const epochsTok = epochsHasComma ? epochsWord.slice(0, -1) : epochsWord;
+  if (!/^-?\d+$/.test(epochsTok))
+    return m(`epochs는 정수로 써요 (예: 15). 지금 입력: 「${epochsTok}」`, `Write epochs as a whole number (e.g. 15). You typed: "${epochsTok}"`);
+  iRef.i += epochsTok.length;
+  const epochsRaw = parseInt(epochsTok, 10);
+
+  // 7) ,
+  if (s[iRef.i] !== ",")
+    return m(`epochs 값 다음에는 콤마(,)가 와야 해요. 지금 입력: 「${word()}」`, `A comma (,) should come after the epochs value. You typed: "${word()}"`);
+  iRef.i += 1;
+  { const e = spaceAfter(","); if (e) return err(e); }
+
+  // 8) learningRate:
+  {
+    const w = word();
+    if (w !== "learningRate:") {
+      const bare = w.split(":")[0];
+      if (bare === "learningRate")
+        return m("learningRate 다음에는 콜론(:)을 붙여 써요(빈칸 없이): learningRate:", "Put a colon (:) right after learningRate, no space before it: learningRate:");
+      return m(`learningRate가 와야 해요. 지금 입력: 「${w}」`, `learningRate should come next. You typed: "${w}"`);
+    }
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("learningRate:"); if (e) return err(e); }
+
+  // 9) learningRate 값
+  const lrTok = word();
+  if (!/^-?\d*\.?\d+$/.test(lrTok))
+    return m(`learningRate는 숫자로 써요 (예: 0.001). 지금 입력: 「${lrTok}」`, `Write learningRate as a number (e.g. 0.001). You typed: "${lrTok}"`);
+  iRef.i += lrTok.length;
+  const lrRaw = parseFloat(lrTok);
+  { const e = spaceAfter("값", "value"); if (e) return err(e); }
+
+  // 10) }
+  if (s[iRef.i] !== "}")
+    return m(`닫는 중괄호(})가 와야 해요. 지금 입력: 「${word()}」`, `A closing brace (}) should come next. You typed: "${word()}"`);
+  iRef.i += 1;
+
+  // 11) 세미콜론으로 끝
+  if (iRef.i >= s.length)
+    return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
+  if (s[iRef.i] !== ";") {
+    if (s[iRef.i] === " ")
+      return m("세미콜론(;)은 띄지 않고 중괄호 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;) — put it right after the brace.");
+    return m(`마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`);
+  }
+  iRef.i += 1;
+  if (iRef.i < s.length)
+    return m("세미콜론(;) 뒤에는 더 이상 아무것도 없어야 해요.", "Nothing should come after the semicolon (;).");
+
+  // 파싱 통과 — 범위 밖이면 클램프하고 안내만 (에러 아님)
+  const epochs = Math.min(EPOCHS_MAX, Math.max(EPOCHS_MIN, epochsRaw));
+  const learningRate = Math.min(LR_MAX, Math.max(LR_MIN, lrRaw));
+  const notices: string[] = [];
+  if (epochs !== epochsRaw)
+    notices.push(
+      pick(
+        lang,
+        `epochs를 ${epochsRaw} → ${epochs}로 조정했어요 (허용 범위 ${EPOCHS_MIN}~${EPOCHS_MAX}).`,
+        `Adjusted epochs from ${epochsRaw} to ${epochs} (allowed range ${EPOCHS_MIN}-${EPOCHS_MAX}).`
+      )
+    );
+  if (learningRate !== lrRaw)
+    notices.push(
+      pick(
+        lang,
+        `learningRate를 ${lrRaw} → ${learningRate}로 조정했어요 (허용 범위 ${LR_MIN}~${LR_MAX}).`,
+        `Adjusted learningRate from ${lrRaw} to ${learningRate} (allowed range ${LR_MIN}-${LR_MAX}).`
+      )
+    );
+  return { ok: true, epochs, learningRate, notice: notices.length ? notices.join(" · ") : null };
+}
+
+// F4(심화) — 정밀도 계산 코드 셀: const precision = tp / (tp + fp);
+// tp·fp 는 학생 자신의 실측 혼동행렬 값(주석으로 자동 주입) — 여기선 식의 형태만 검사한다.
+type PrecisionParse = { ok: true } | { ok: false; error: string };
+
+function parsePrecisionCell(input: string, lang: Lang): PrecisionParse {
+  const err = (error: string): PrecisionParse => ({ ok: false, error });
+  const m = (ko: string, en: string) => err(pick(lang, ko, en));
+  const s = input.replace(/ /g, " ").trim();
+  if (!s)
+    return m("precision 식을 입력한 뒤 실행을 눌러요.", "Type the precision expression, then press Run.");
+  if (s.includes("\n"))
+    return m("문장은 줄바꿈 없이 한 줄로 이어 써요.", "Write it on one line, with no line breaks.");
+
+  const iRef = { i: 0 };
+  const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
+  const spaceAfter = makeSpaceAfter(s, iRef, lang);
+
+  // 1) const
+  {
+    const w = word();
+    if (w !== "const") return m(`const로 시작해요. 지금 입력: 「${w}」`, `Start with const. You typed: "${w}"`);
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("const"); if (e) return err(e); }
+
+  // 2) precision
+  {
+    const w = word();
+    if (w !== "precision") {
+      const bare = w.split("=")[0];
+      if (bare === "precision" && w.length > bare.length)
+        return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`, `Put one space on each side of the equals sign (=). You typed: "${w}"`);
+      return m(`변수 이름은 precision이에요. 지금 입력: 「${w}」`, `The variable name is precision. You typed: "${w}"`);
+    }
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("precision"); if (e) return err(e); }
+
+  // 3) =
+  if (s[iRef.i] !== "=")
+    return m(`precision 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`, `An equals sign (=) should come after precision. You typed: "${word()}"`);
+  iRef.i += 1;
+  { const e = spaceAfter("="); if (e) return err(e); }
+
+  // 4) tp
+  {
+    const w = word();
+    if (w !== "tp") return m(`tp가 와야 해요. 지금 입력: 「${w}」`, `tp should come next. You typed: "${w}"`);
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("tp"); if (e) return err(e); }
+
+  // 5) /
+  if (s[iRef.i] !== "/")
+    return m(`나눗셈 기호(/)가 와야 해요. 지금 입력: 「${word()}」`, `A division sign (/) should come next. You typed: "${word()}"`);
+  iRef.i += 1;
+  { const e = spaceAfter("/"); if (e) return err(e); }
+
+  // 6) (
+  if (s[iRef.i] !== "(")
+    return m(`여는 괄호(()가 와야 해요. 지금 입력: 「${word()}」`, `An opening parenthesis (() should come next. You typed: "${word()}"`);
+  iRef.i += 1;
+
+  // 7) tp
+  {
+    const w = word();
+    if (w !== "tp") return m(`tp가 와야 해요. 지금 입력: 「${w}」`, `tp should come next. You typed: "${w}"`);
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("tp"); if (e) return err(e); }
+
+  // 8) +
+  if (s[iRef.i] !== "+")
+    return m(`더하기 기호(+)가 와야 해요. 지금 입력: 「${word()}」`, `A plus sign (+) should come next. You typed: "${word()}"`);
+  iRef.i += 1;
+  { const e = spaceAfter("+"); if (e) return err(e); }
+
+  // 9) fp
+  {
+    const w = word();
+    if (w !== "fp") return m(`fp가 와야 해요. 지금 입력: 「${w}」`, `fp should come next. You typed: "${w}"`);
+    iRef.i += w.length;
+  }
+
+  // 10) )
+  if (s[iRef.i] !== ")")
+    return m(`닫는 괄호())가 와야 해요. 지금 입력: 「${word()}」`, `A closing parenthesis ()) should come next. You typed: "${word()}"`);
+  iRef.i += 1;
+
+  // 11) 세미콜론으로 끝
+  if (iRef.i >= s.length)
+    return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
+  if (s[iRef.i] !== ";") {
+    if (s[iRef.i] === " ")
+      return m("세미콜론(;)은 띄지 않고 괄호 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;) — put it right after the parenthesis.");
+    return m(`마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`);
+  }
+  iRef.i += 1;
+  if (iRef.i < s.length)
+    return m("세미콜론(;) 뒤에는 더 이상 아무것도 없어야 해요.", "Nothing should come after the semicolon (;).");
+
+  return { ok: true };
+}
+
+// F5(심화) — 임계값 상수 코드 셀: const threshold = 0.75; (슬라이더와 같은 %로 환산해 재채점)
+type ThresholdParse =
+  | { ok: true; pct: number; notice: string | null }
+  | { ok: false; error: string };
+
+function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
+  const err = (error: string): ThresholdParse => ({ ok: false, error });
+  const m = (ko: string, en: string) => err(pick(lang, ko, en));
+  const s = input.replace(/ /g, " ").trim();
+  if (!s)
+    return m("threshold 값을 입력한 뒤 실행을 눌러요.", "Type a threshold value, then press Run.");
+  if (s.includes("\n"))
+    return m("문장은 줄바꿈 없이 한 줄로 이어 써요.", "Write it on one line, with no line breaks.");
+
+  const iRef = { i: 0 };
+  const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
+  const spaceAfter = makeSpaceAfter(s, iRef, lang);
+
+  // 1) const
+  {
+    const w = word();
+    if (w !== "const") return m(`const로 시작해요. 지금 입력: 「${w}」`, `Start with const. You typed: "${w}"`);
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("const"); if (e) return err(e); }
+
+  // 2) threshold
+  {
+    const w = word();
+    if (w !== "threshold") {
+      const bare = w.split("=")[0];
+      if (bare === "threshold" && w.length > bare.length)
+        return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`, `Put one space on each side of the equals sign (=). You typed: "${w}"`);
+      return m(`변수 이름은 threshold예요. 지금 입력: 「${w}」`, `The variable name is threshold. You typed: "${w}"`);
+    }
+    iRef.i += w.length;
+  }
+  { const e = spaceAfter("threshold"); if (e) return err(e); }
+
+  // 3) =
+  if (s[iRef.i] !== "=")
+    return m(`threshold 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`, `An equals sign (=) should come after threshold. You typed: "${word()}"`);
+  iRef.i += 1;
+  { const e = spaceAfter("="); if (e) return err(e); }
+
+  // 4) 값 — word()는 공백에서만 끊기므로, 바로 붙는 세미콜론(0.75;)은 떼어내고 검사한다
+  const rawTok = word();
+  const tok = rawTok.endsWith(";") ? rawTok.slice(0, -1) : rawTok;
+  if (!/^-?\d*\.?\d+$/.test(tok))
+    return m(`threshold는 숫자로 써요 (예: 0.75). 지금 입력: 「${tok}」`, `Write threshold as a number (e.g. 0.75). You typed: "${tok}"`);
+  iRef.i += tok.length;
+  const raw = parseFloat(tok);
+
+  // 5) 세미콜론으로 끝
+  if (iRef.i >= s.length)
+    return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
+  if (s[iRef.i] !== ";") {
+    if (s[iRef.i] === " ")
+      return m("세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;) — put it right after the number.");
+    return m(`마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`);
+  }
+  iRef.i += 1;
+  if (iRef.i < s.length)
+    return m("세미콜론(;) 뒤에는 더 이상 아무것도 없어야 해요.", "Nothing should come after the semicolon (;).");
+
+  const pctRaw = Math.round(raw * 100);
+  const pct = Math.min(THRESH_MAX_PCT, Math.max(THRESH_MIN_PCT, pctRaw));
+  const notice =
+    pct !== pctRaw
+      ? pick(
+          lang,
+          `threshold를 ${raw} → ${(pct / 100).toFixed(2)}로 조정했어요 (허용 범위 ${THRESH_MIN_PCT / 100}~${THRESH_MAX_PCT / 100}).`,
+          `Adjusted threshold from ${raw} to ${(pct / 100).toFixed(2)} (allowed range ${THRESH_MIN_PCT / 100}-${THRESH_MAX_PCT / 100}).`
+        )
+      : null;
+  return { ok: true, pct, notice };
 }
 
 // ━━━ 시험 문제(홀드아웃) 기본 자동 선택 개수 ━━━
@@ -502,6 +863,107 @@ const DIAG_COLUMNS = [
   { key: "confidence", label: "conf" },
   { key: "created_at", label: "created_at" },
 ];
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// F3·F4·F5 코드 셀 — sensor/page.tsx 의 SqlConsole·weather/page.tsx 의 VSCode풍
+// 편집기와 같은 시각 언어(다크 창 + 타이틀 바 점 3개 + 오류/안내 배너 + 실행 바).
+// 학생이 문장 전체를 직접 타이핑한다(빈칸 채우기 없음). props(에러/성공)로 갈아끼우는
+// 순수 표시 컴포넌트라 memo — 이 페이지의 잦은 리렌더(epoch 진행 등)에 안 흔들린다.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const CodeCell = memo(function CodeCell({
+  id,
+  filename,
+  prefixLines,
+  value,
+  onChange,
+  onRun,
+  inputDisabled,
+  runDisabled,
+  error,
+  notice,
+  runLabel,
+}: {
+  id: string;
+  filename: string;
+  prefixLines?: string[];
+  value: string;
+  onChange: (v: string) => void;
+  onRun: () => void;
+  inputDisabled?: boolean;
+  runDisabled?: boolean;
+  error?: string | null;
+  notice?: string | null;
+  runLabel: string;
+}) {
+  return (
+    <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
+      <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
+        <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
+          <span className="w-3 h-3 rounded-full bg-[#f87171]" />
+          <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
+          <span className="w-3 h-3 rounded-full bg-[#34d399]" />
+        </span>
+        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
+          {filename}
+        </span>
+      </div>
+      <div className="py-3 px-3.5">
+        {prefixLines?.map((line, idx) => (
+          <p
+            key={idx}
+            className="font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#7d97a6] select-none"
+          >
+            {line}
+          </p>
+        ))}
+        <label htmlFor={id} className="sr-only">
+          {filename}
+        </label>
+        <textarea
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={inputDisabled}
+          rows={1}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] focus:outline-none disabled:opacity-60 thin-scroll"
+        />
+      </div>
+      {error && (
+        <div
+          role="alert"
+          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] font-mono text-[11.5px] leading-relaxed text-[#fca5a5]"
+          style={{ animation: "fadeIn 0.2s ease-out" }}
+        >
+          ERROR: {error}
+        </div>
+      )}
+      {!error && notice && (
+        <div
+          role="status"
+          className="px-3.5 py-2.5 bg-[#2a2411] border-t border-[#7f6a1d] font-mono text-[11.5px] leading-relaxed text-[#fde68a]"
+          style={{ animation: "fadeIn 0.2s ease-out" }}
+        >
+          {notice}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
+        <button
+          type="button"
+          onClick={onRun}
+          disabled={runDisabled}
+          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
+        >
+          <Play className="w-3.5 h-3.5 shrink-0" /> {runLabel}
+        </button>
+      </div>
+    </div>
+  );
+});
+
 export default function YoloStationPage() {
   const lang = useLang();
   const [room] = useRoom();
@@ -558,6 +1020,15 @@ export default function YoloStationPage() {
 
   // ── ④ 학습 ──
   const [epochs, setEpochs] = useState(15);
+  // F3 — 코드 셀에서 편집하는 학습률. trainer.ts의 createHead(numClasses, learningRate)로
+  // 그대로 전달된다(고정값 tf.train.adam(0.001) 대신 파라미터화).
+  const [learningRate, setLearningRate] = useState(LR_DEFAULT);
+  const [configCode, setConfigCode] = useState(
+    "const config = { epochs: 15, learningRate: 0.001 };"
+  );
+  const [configError, setConfigError] = useState<string | null>(null);
+  // 파싱은 통과했지만 범위를 벗어나 클램프했을 때만 뜨는 한 줄 안내(오류 아님)
+  const [configNotice, setConfigNotice] = useState<string | null>(null);
   // 이번 모델이 실제로 학습한 epoch — 학습 완료 후 슬라이더를 미리 움직여도(다음 실험
   // 준비) 실험 기록·저장 메타는 이 스냅샷 값으로 남는다
   const trainedEpochs = useRef(epochs);
@@ -575,6 +1046,11 @@ export default function YoloStationPage() {
   const [evaluated, setEvaluated] = useState(false);
   const [evalResults, setEvalResults] = useState<EvalResult[]>([]);
   const [finalAcc, setFinalAcc] = useState<number | null>(null);
+
+  // ── F4(심화) 정밀도 계산 코드 셀 — tp/fp는 실측 혼동행렬 값을 주석으로 자동 주입 ──
+  const [precisionCode, setPrecisionCode] = useState("const precision = tp / (tp + fp);");
+  const [precisionError, setPrecisionError] = useState<string | null>(null);
+  const [precisionChecked, setPrecisionChecked] = useState(false);
 
   // ── ⑥ 데이터 품질 실험 (임시 헤드로만 학습 — 저장 모델은 안 건드림) ──
   const [expPhase, setExpPhase] = useState<null | "A" | "B">(null);
@@ -594,6 +1070,10 @@ export default function YoloStationPage() {
   // ── ⑦ 판단보류 기준 실험 (⑤ 홀드아웃 결과를 기준만 바꿔 다시 채점) ──
   const [threshold, setThreshold] = useState(HOLD_THRESHOLD);
   const [thresholdMoved, setThresholdMoved] = useState(false);
+  // F5(심화) — 슬라이더 옆 코드 셀. const threshold = 0.75; 형태를 %로 환산해 같은 재채점을 돌린다
+  const [thresholdCode, setThresholdCode] = useState("const threshold = 0.75;");
+  const [thresholdCodeError, setThresholdCodeError] = useState<string | null>(null);
+  const [thresholdCodeNotice, setThresholdCodeNotice] = useState<string | null>(null);
 
   // ── 리더보드 — 이번 평가로 방 최고 기록이 실제로 올라갔을 때만 true ──
   const [scorePosted, setScorePosted] = useState(false);
@@ -913,8 +1393,14 @@ export default function YoloStationPage() {
   };
 
   // ━━━ ② 학습 — 임베딩 위 dense 헤드를 model.fit() 으로 진짜 학습 ━━━
-  const train = async () => {
+  //   F3 — 코드 셀(config)에서 방금 파싱·클램프한 값을 그대로 넘겨 시작할 수 있도록
+  //   epochs/learningRate를 선택 인자로 받는다(생략하면 현재 상태값 — 슬라이더 폴백용).
+  //   ⚠ onClick={train}처럼 그대로 이벤트 핸들러로 넘기면 클릭 이벤트가 첫 인자로 들어와
+  //   버리므로, 슬라이더 쪽 버튼은 반드시 onClick={() => train()}로 감싼다.
+  const train = async (epochsArg?: number, lrArg?: number) => {
     if (!canTrain) return;
+    const useEpochs = epochsArg ?? epochs;
+    const useLr = lrArg ?? learningRate;
     const my = ++runId.current;
     const alive = () => my === runId.current;
     const t = await ensureTrainer();
@@ -951,17 +1437,17 @@ export default function YoloStationPage() {
       });
     });
 
-    trainedEpochs.current = epochs; // 지금 슬라이더 값으로 학습 — 기록·저장 메타도 이 값
-    setCurveTotal(epochs);
+    trainedEpochs.current = useEpochs; // 지금 이 값으로 학습 — 기록·저장 메타도 이 값
+    setCurveTotal(useEpochs);
 
     try {
-      const head = t.createHead();
+      const head = t.createHead(undefined, useLr);
       try {
         await t.trainHead(
           head,
           trainEmb,
           trainLabels,
-          epochs,
+          useEpochs,
           (epoch, s) => {
             if (!alive()) return;
             setCurve((c) => [
@@ -998,6 +1484,21 @@ export default function YoloStationPage() {
         setOpError(pick(lang, "학습이 중단됐어요 — 다시 시도해 보세요.", "Training was interrupted — try again."));
       }
     }
+  };
+
+  // F3 — 학습 설정 코드 셀 실행: 파싱·클램프를 통과하면 그 값으로 바로 학습을 시작한다
+  const runConfigCell = () => {
+    const res = parseConfigCell(configCode, lang);
+    if (!res.ok) {
+      setConfigError(res.error);
+      setConfigNotice(null);
+      return;
+    }
+    setConfigError(null);
+    setConfigNotice(res.notice);
+    setEpochs(res.epochs); // 슬라이더 폴백도 같은 값을 보여주도록 상태를 맞춰 둔다
+    setLearningRate(res.learningRate);
+    train(res.epochs, res.learningRate); // 상태 반영을 기다리지 않고 파싱된 값을 바로 넘겨 시작
   };
 
   // ━━━ ⑤ 홀드아웃 평가 — 혼동행렬 + 정확도, 모델 저장, 스테이션 연결 ━━━
@@ -1060,6 +1561,18 @@ export default function YoloStationPage() {
     } finally {
       setEvaluating(false);
     }
+  };
+
+  // F4(심화) — 정밀도 계산 코드 셀 실행: 식의 형태만 검사(값은 tp·fp 실측치로 이미 고정)
+  const runPrecisionCell = () => {
+    const res = parsePrecisionCell(precisionCode, lang);
+    if (!res.ok) {
+      setPrecisionError(res.error);
+      setPrecisionChecked(false);
+      return;
+    }
+    setPrecisionError(null);
+    setPrecisionChecked(true);
   };
 
   // ━━━ ⑥ 데이터 품질 실험 — 같은 홀드아웃(③ 시험 문제)으로 조건만 바꿔 다시 학습 ━━━
@@ -1284,6 +1797,20 @@ export default function YoloStationPage() {
     };
   })();
 
+  // F5(심화) — 임계값 코드 셀 실행: %로 환산해 슬라이더와 같은 상태(threshold)를 바꾼다
+  const runThresholdCell = () => {
+    const res = parseThresholdCell(thresholdCode, lang);
+    if (!res.ok) {
+      setThresholdCodeError(res.error);
+      setThresholdCodeNotice(null);
+      return;
+    }
+    setThresholdCodeError(null);
+    setThresholdCodeNotice(res.notice);
+    setThreshold(res.pct);
+    setThresholdMoved(true);
+  };
+
   // ━━━ 세부 단계 구성 — 한 화면에 하나씩 (StepWizard) ━━━
   const steps: WizardSubStep[] = [
     // ── ① 견본 데이터 불러오기 ──
@@ -1406,7 +1933,7 @@ export default function YoloStationPage() {
                   >
                     <Camera className="w-4 h-4 shrink-0" />
                     {loading
-                      ? pick(lang, `임베딩 추출 중… ${loadProgress[0]}/${loadProgress[1]}`, `Extracting embeddings… ${loadProgress[0]}/${loadProgress[1]}`)
+                      ? pick(lang, `사진 특징(임베딩) 뽑는 중… ${loadProgress[0]}/${loadProgress[1]}`, `Extracting embeddings… ${loadProgress[0]}/${loadProgress[1]}`)
                       : bundledState === "done"
                       ? pick(lang, "견본 불러오기 완료", "Samples loaded")
                       : bundledState === "partial"
@@ -1633,17 +2160,6 @@ export default function YoloStationPage() {
       content: (
         <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
           <div className="max-w-xl">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-sm sm:text-base font-bold">{pick(lang, "반복 횟수 (epoch)", "Repetitions (epochs)")}</span>
-              <span className="text-xl font-extrabold text-g1">{epochs}</span>
-            </div>
-            <input
-              type="range" min={5} max={30} value={epochs}
-              disabled={running}
-              aria-label={pick(lang, "반복 횟수 epoch (5~30회)", "Epochs (5-30)")}
-              onChange={(e) => setEpochs(+e.target.value)}
-              className="w-full accent-g1 mb-2"
-            />
             <p className="text-sm text-txt3 mb-4">
               {pick(
                 lang,
@@ -1661,21 +2177,25 @@ export default function YoloStationPage() {
               )}
             </p>
 
-            <button
-              onClick={train}
-              disabled={!canTrain}
-              className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
-            >
-              {phase === "train" ? (
-                pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
-              ) : phase === "done" ? (
-                pick(lang, "다시 학습", "Train again")
-              ) : (
-                <>
-                  <Rocket className="w-4 h-4 shrink-0" /> {pick(lang, "학습 시작", "Start training")}
-                </>
-              )}
-            </button>
+            {/* F3 — epochs·learningRate를 코드 셀로 직접 써서 학습을 시작한다 */}
+            <CodeCell
+              id="yolo-config-cell"
+              filename="train_config.js"
+              value={configCode}
+              onChange={setConfigCode}
+              onRun={runConfigCell}
+              inputDisabled={running}
+              runDisabled={!canTrain}
+              error={configError}
+              notice={configNotice}
+              runLabel={
+                phase === "train"
+                  ? pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
+                  : phase === "done"
+                  ? pick(lang, "다시 실행", "Run again")
+                  : pick(lang, "실행", "Run")
+              }
+            />
             {!canTrain && phase === "idle" && aiStatus === "ready" && !running && (
               <p className="text-xs text-txt3 mt-2">
                 {pick(
@@ -1685,6 +2205,60 @@ export default function YoloStationPage() {
                 )}
               </p>
             )}
+
+            {/* 심화 미션 — epoch 그래프가 안정적이면 learningRate를 크게 올려 발산시켜 본다 */}
+            <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
+              <Target className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                {pick(
+                  lang,
+                  <>
+                    미션(심화): <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가
+                    요동치는(발산) 판을 직접 만들 수 있어요. 그때도 실력은 검증 점수로 봐요.
+                  </>,
+                  <>
+                    Mission (advanced): raise <b>learningRate</b> to <b>0.1</b> and train again.
+                    You can make loss swing wildly (diverge) on purpose. Even then, judge real
+                    skill by the validation score.
+                  </>
+                )}
+              </span>
+            </p>
+
+            {/* 코드가 어려운 학생을 위한 접힘 폴백 — 슬라이더로도 같은 학습을 시작할 수 있다 */}
+            <details className="mt-5 rounded-xl border border-brd">
+              <summary className="cursor-pointer select-none text-sm font-bold text-txt2 px-4 py-3">
+                {pick(lang, "코드가 어려우면 슬라이더로", "If code is hard, use the slider instead")}
+              </summary>
+              <div className="px-4 pb-4 pt-1">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-sm sm:text-base font-bold">{pick(lang, "반복 횟수 (epoch)", "Repetitions (epochs)")}</span>
+                  <span className="text-xl font-extrabold text-g1">{epochs}</span>
+                </div>
+                <input
+                  type="range" min={EPOCHS_MIN} max={EPOCHS_MAX} value={epochs}
+                  disabled={running}
+                  aria-label={pick(lang, `반복 횟수 epoch (${EPOCHS_MIN}~${EPOCHS_MAX}회)`, `Epochs (${EPOCHS_MIN}-${EPOCHS_MAX})`)}
+                  onChange={(e) => setEpochs(+e.target.value)}
+                  className="w-full accent-g1 mb-4"
+                />
+                <button
+                  onClick={() => train()}
+                  disabled={!canTrain}
+                  className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                >
+                  {phase === "train" ? (
+                    pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
+                  ) : phase === "done" ? (
+                    pick(lang, "다시 학습", "Train again")
+                  ) : (
+                    <>
+                      <Rocket className="w-4 h-4 shrink-0" /> {pick(lang, "학습 시작", "Start training")}
+                    </>
+                  )}
+                </button>
+              </div>
+            </details>
           </div>
 
           {/* 진행 그래프·로그 — 전부 model.fit() 콜백의 진짜 loss/accuracy */}
@@ -1963,6 +2537,49 @@ export default function YoloStationPage() {
                 </>
               )}
             </div>
+
+            {/* F4(심화) — 빨리 끝났다면: 내 혼동행렬 실측값으로 정밀도를 코드로 직접 계산 */}
+            {evaluated && (
+              <div className="rounded-2xl bg-g5 p-5 sm:p-6">
+                <h3 className="text-base font-extrabold mb-1 flex items-center gap-1.5">
+                  <Lightbulb className="w-4 h-4 text-g1 shrink-0" />
+                  {pick(lang, "빨리 끝났다면 — 정밀도 계산 코드 셀 (심화)", "If you finished early — precision code cell (advanced)")}
+                </h3>
+                <p className="text-sm text-txt2 mb-3">
+                  {pick(
+                    lang,
+                    "위 혼동행렬의 내 실측값(tp·fp)으로 정밀도를 코드로 직접 계산해 보세요.",
+                    "Use your own confusion-matrix values (tp, fp) above to compute precision in code."
+                  )}
+                </p>
+                <CodeCell
+                  id="yolo-precision-cell"
+                  filename="precision.js"
+                  prefixLines={[`// 내 결과: tp = ${TP}, fp = ${FP}`]}
+                  value={precisionCode}
+                  onChange={setPrecisionCode}
+                  onRun={runPrecisionCell}
+                  error={precisionError}
+                  runLabel={pick(lang, "실행", "Run")}
+                />
+                {precisionChecked && !precisionError && (
+                  <p className="text-sm font-bold text-g1 mt-3 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    {TP + FP > 0
+                      ? pick(
+                          lang,
+                          `precision = ${Math.round((TP / (TP + FP)) * 100)}% — 위 화면의 정밀도와 일치해요.`,
+                          `precision = ${Math.round((TP / (TP + FP)) * 100)}% — matches the precision shown above.`
+                        )
+                      : pick(
+                          lang,
+                          "이번 시험에서는 '병'이라고 판정한 사진이 없어서 0으로 나누게 돼요 — 값을 매길 수 없어요.",
+                          "No photo was judged 'disease' this time, so this divides by zero — there's no value to report."
+                        )}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* 실험 기록 (전원 심화) — epoch를 바꿔 같은 문제로 정확도를 비교 */}
             {state.yolo_runs.length > 0 && (
@@ -2336,22 +2953,43 @@ export default function YoloStationPage() {
             </div>
           ) : (
             <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm max-w-2xl">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-sm sm:text-base font-bold">{pick(lang, "기준 신뢰도", "Threshold confidence")}</span>
-                <span className="text-xl font-extrabold text-g1">{threshold}%</span>
+              <div className="grid sm:grid-cols-2 gap-5 items-start mb-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-sm sm:text-base font-bold">{pick(lang, "기준 신뢰도", "Threshold confidence")}</span>
+                    <span className="text-xl font-extrabold text-g1">{threshold}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={THRESH_MIN_PCT}
+                    max={THRESH_MAX_PCT}
+                    value={threshold}
+                    aria-label={pick(
+                      lang,
+                      `판단보류 기준 신뢰도 (${THRESH_MIN_PCT}~${THRESH_MAX_PCT}%)`,
+                      `Hold-judgment threshold confidence (${THRESH_MIN_PCT}-${THRESH_MAX_PCT}%)`
+                    )}
+                    onChange={(e) => {
+                      setThreshold(+e.target.value);
+                      setThresholdMoved(true);
+                    }}
+                    className="w-full accent-g1"
+                  />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-txt3 mb-1.5">{pick(lang, "또는 코드로", "Or in code")}</p>
+                  <CodeCell
+                    id="yolo-threshold-cell"
+                    filename="threshold.js"
+                    value={thresholdCode}
+                    onChange={setThresholdCode}
+                    onRun={runThresholdCell}
+                    error={thresholdCodeError}
+                    notice={thresholdCodeNotice}
+                    runLabel={pick(lang, "실행", "Run")}
+                  />
+                </div>
               </div>
-              <input
-                type="range"
-                min={50}
-                max={95}
-                value={threshold}
-                aria-label={pick(lang, "판단보류 기준 신뢰도 (50~95%)", "Hold-judgment threshold confidence (50-95%)")}
-                onChange={(e) => {
-                  setThreshold(+e.target.value);
-                  setThresholdMoved(true);
-                }}
-                className="w-full accent-g1 mb-4"
-              />
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-bg-main p-4">
                   <p className="text-xs font-bold text-txt3">{pick(lang, "판정한 비율", "Share judged")}</p>

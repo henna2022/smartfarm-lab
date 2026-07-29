@@ -20,6 +20,7 @@ import {
   RoomBadge,
   ProgressBadge,
   TeacherCheckButton,
+  CodeView,
   fmtTime,
   josa,
   useRequireRoom,
@@ -181,6 +182,50 @@ function actionLabel(action: string, lang: Lang): string {
   return lang === "en" ? (ACTION_EN[action] ?? action) : action;
 }
 
+// ━━━ 캡스톤 코드 뷰(U5-1): 규칙 → 파이썬 if문 번역 (표시 전용) ━━━
+//   automation_rules에 저장되는 condition·action 문자열(위 CONDITIONS.label· ACTIONS)은
+//   그대로 두고, 화면에서만 "파이썬으로 쓰면 이렇게" 두 줄을 보여준다. 변수·함수 이름은
+//   조건·행동 각각의 id(값)에 1:1로 묶어 항상 같은 이름을 쓴다 — 그래야 규칙이 여러 개라도
+//   같은 조건은 항상 같은 변수로 보인다. 값 비교(sky·ai_result)는 실제 저장 라벨을 굳이
+//   드러내지 않고, 코드 안의 상수처럼 영문 토큰(rain·disease·pest)으로 고정한다.
+const CONDITION_PY: Record<string, string> = {
+  "비가 온다는 예보면": 'sky == "rain"',
+  "바깥 기온이 30°C를 넘으면": "air_temp > 30", // 날씨(STEP 1)에서 온 기온
+  "병해가 의심되면": 'ai_result == "disease"',
+  "해충 흔적이 보이면": 'ai_result == "pest"',
+  "습도가 40% 아래로 내려가면(건조)": "hum < 40",
+  "습도가 80%를 넘으면(과습)": "hum > 80",
+  "센서 온도가 30°C를 넘으면": "temp > 30", // 내 보드(STEP 3)가 잰 온도
+  "토양수분이 40% 아래로 내려가면(마름)": "soil < 40",
+  "열매가 감지되면": "fruit_detected",
+  "잎이 시들어 보이면": "leaf_wilted",
+};
+
+// 함수 호출부는 언어와 무관(코드는 언어를 안 바꾼다) — 급수만 안전장치(4초)를 알려주는
+// 주석이 붙으므로 그 주석만 ko/en 병기한다.
+const ACTION_PY_CALL: Record<string, string> = {
+  "물을 준다": "give_water()",
+  "물 주기를 줄인다": "reduce_water()",
+  "조명(LED)을 켠다": "led_on()",
+  "환기팬을 켠다": "fan_on()",
+  "농장주에게 알림을 보낸다": "notify()",
+  "차광 커튼을 친다": "close_shade()",
+  "기록을 남긴다": "log_event()",
+};
+const ACTION_PY_COMMENT: Record<Lang, Record<string, string>> = {
+  ko: { "물을 준다": "# 펌프 4초" },
+  en: { "물을 준다": "# pump 4s" },
+};
+
+// 규칙 한 건(condition·action 문자열)을 파이썬 if문 2줄로 번역한다. 매핑에 없는 값은
+// (구 데이터 등) 조용히 자리표시자로 폴백 — 표시만 하는 기능이라 실패 경로가 없다.
+function ruleToPython(condition: string, action: string, lang: Lang): string {
+  const cond = CONDITION_PY[condition] ?? "condition";
+  const call = ACTION_PY_CALL[action] ?? "do_action()";
+  const comment = ACTION_PY_COMMENT[lang][action];
+  return `if ${cond}:\n    ${comment ? `${call}   ${comment}` : call}`;
+}
+
 // ━━━ 실물 연동 대상 행동 분류 (ACTIONS의 실제 문자열 기준) ━━━
 //   ▸ 조명 계열   "조명(LED)을 켠다" → devices.led_on  (켜기/끄기 토글)
 //   ▸ 환기팬 계열 "환기팬을 켠다"    → devices.fan_on  (켜기/끄기 토글)
@@ -340,6 +385,7 @@ const RULE_BUILDER_COPY = {
       </>
     ),
     noRules: "아직 규칙이 없어요. 위에서 조건과 행동을 골라 첫 규칙을 만들어 보세요.",
+    codeIntro: "방금 만든 규칙은 코드로 이렇게 써요. 파이썬 시간에 배운 if문이에요.",
     deleteRule: "규칙 삭제",
     dataStatus: "데이터 조합 현황",
     dataUsing: (n: number) => (
@@ -382,6 +428,7 @@ const RULE_BUILDER_COPY = {
       </>
     ),
     noRules: "No rules yet. Pick a condition and action above to build your first rule.",
+    codeIntro: "Here's the rule you just made, written as code — the if-statement you learned in Python class.",
     deleteRule: "Delete rule",
     dataStatus: "Data combination status",
     dataUsing: (n: number) => (
@@ -491,33 +538,41 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
         <p className="text-xs text-txt3 leading-relaxed mt-3">{c.hint}</p>
       </div>
 
-      {/* 만든 규칙 목록 */}
+      {/* 만든 규칙 목록 (+ 규칙마다 파이썬 if문 번역 코드 뷰, 표시 전용 — U5-1) */}
       <div className="space-y-2.5 mb-6">
         {rules.length === 0 ? (
           <p className="text-sm text-txt3 text-center py-6 border border-dashed border-brd rounded-2xl">
             {c.noRules}
           </p>
         ) : (
-          rules.map((r) => (
-            <div
-              key={r.id}
-              className="flex items-center gap-3 bg-bg-card border border-brd rounded-2xl px-4 py-3"
-              style={{ animation: "fadeIn 0.3s" }}
-            >
-              <SourceBadge source={r.source} />
-              <p className="text-sm text-txt2 flex-1 min-w-0 leading-normal">
-                {c.then} <b className="text-txt">{condLabel(r.condition, lang)}</b> →{" "}
-                <b className="text-g1">{actionLabel(r.action, lang)}</b>
-              </p>
-              <button
-                onClick={() => removeRule(room, r.id)}
-                aria-label={c.deleteRule}
-                className="shrink-0 text-txt3 hover:text-red-500 px-1.5"
+          <>
+            <p className="text-xs text-txt3 leading-relaxed">{c.codeIntro}</p>
+            {rules.map((r) => (
+              <div
+                key={r.id}
+                className="bg-bg-card border border-brd rounded-2xl px-4 py-3"
+                style={{ animation: "fadeIn 0.3s" }}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ))
+                <div className="flex items-center gap-3">
+                  <SourceBadge source={r.source} />
+                  <p className="text-sm text-txt2 flex-1 min-w-0 leading-normal">
+                    {c.then} <b className="text-txt">{condLabel(r.condition, lang)}</b> →{" "}
+                    <b className="text-g1">{actionLabel(r.action, lang)}</b>
+                  </p>
+                  <button
+                    onClick={() => removeRule(room, r.id)}
+                    aria-label={c.deleteRule}
+                    className="shrink-0 text-txt3 hover:text-red-500 px-1.5"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="mt-2.5">
+                  <CodeView parts={[ruleToPython(r.condition, r.action, lang)]} />
+                </div>
+              </div>
+            ))}
+          </>
         )}
       </div>
 

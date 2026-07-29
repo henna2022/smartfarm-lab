@@ -37,7 +37,7 @@ import {
   useRequireRoom,
   type WizardSubStep,
 } from "../shared";
-import { useLang, type Lang } from "@/lib/lang";
+import { useLang, pick, type Lang } from "@/lib/lang";
 import {
   Camera,
   CheckCircle2,
@@ -53,6 +53,9 @@ import {
   AlertTriangle,
   Brain,
   RefreshCw,
+  Play,
+  ClipboardPaste,
+  Sparkles,
 } from "lucide-react";
 
 // 타입만 가져온다 — tfjs/trainer 코드는 dynamic import 로 이 페이지에서만 로드됨
@@ -113,6 +116,299 @@ function noteMeta(note: string): NoteMeta {
   if (note.includes("꽃")) return { Icon: Flower2, badge: "bg-[#fdf2f8] border-[#f9c9dd] text-[#be1a5f]" };
   if (note.includes("열매")) return { Icon: Sprout, badge: "bg-[#fef2f2] border-[#f7c9c9] text-[#c23a3a]" };
   return { Icon: Sprout, badge: "bg-[#f6f5ef] border-brd text-txt2" }; // 포기 전체 등
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// F10 — 판정 코드 2줄 게이트: 학생이 직접 타이핑한 두 줄을 엄격하게 검사한다
+//   ▸ 정답(값 치환 없이 모두에게 글자 그대로 동일):
+//       const shot = webcam.capture();
+//       const result = model.predict(shot);
+//   ▸ STEP 3 checkEduSql과 같은 엄격성 — 소문자·띄어쓰기 한 칸·세미콜론까지 정확해야
+//     통과하고, 처음 어긋난 지점을 짚어 주는 오류 메시지로 스스로 고치게 한다.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+type CodeCheck = { ok: true } | { ok: false; error: string };
+
+function checkCodeLine(
+  raw: string,
+  lineNo: 1 | 2,
+  varName: string,
+  callExpr: string,
+  lang: Lang = "ko"
+): CodeCheck {
+  const err = (error: string): CodeCheck => ({ ok: false, error });
+  const m = (ko: string, en: string): CodeCheck => err(pick(lang, ko, en));
+  const s = raw;
+  let i = 0;
+  const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
+  const spaceAfter = (label: string, labelEn: string = label): string | null => {
+    if (i >= s.length)
+      return pick(
+        lang,
+        `${lineNo}번째 줄이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.`,
+        `Line ${lineNo} isn't finished yet — write all the way to the semicolon (;).`
+      );
+    if (s[i] !== " ")
+      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
+    i += 1;
+    if (s[i] === " ")
+      return pick(
+        lang,
+        `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
+        `Use just one space — there are two or more spaces after "${labelEn}".`
+      );
+    return null;
+  };
+
+  // 1) const
+  {
+    const w = word();
+    if (w !== "const") {
+      if (w.toLowerCase() === "const")
+        return m(
+          `키워드는 소문자로 써요. 지금 입력: 「${w}」`,
+          `Write the keyword in lowercase. You typed: "${w}"`
+        );
+      return m(
+        `${lineNo}번째 줄은 const로 시작해야 해요. 지금 입력: 「${w}」`,
+        `Line ${lineNo} should start with const. You typed: "${w}"`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("const");
+    if (e) return err(e);
+  }
+
+  // 2) 변수 이름
+  {
+    const w = word();
+    if (w !== varName) {
+      const bare = w.split("=")[0];
+      if (bare === varName && w.length > varName.length)
+        return m(
+          `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
+          `Put one space on each side of the equals sign (=). You typed: "${w}"`
+        );
+      return m(
+        `변수 이름은 ${varName}이어야 해요. 지금 입력: 「${w}」`,
+        `The variable name should be ${varName}. You typed: "${w}"`
+      );
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter(varName);
+    if (e) return err(e);
+  }
+
+  // 3) =
+  if (s[i] !== "=")
+    return m(
+      `${varName} 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
+      `An equals sign (=) should come after ${varName}. You typed: "${word()}"`
+    );
+  i += 1;
+  {
+    const e = spaceAfter("=");
+    if (e) return err(e);
+  }
+
+  // 4) 호출식 (세미콜론이 공백 없이 바로 붙어 있으면 함께 잡히므로 떼어낸다)
+  {
+    const w = word();
+    const bareCall = w.endsWith(";") ? w.slice(0, -1) : w;
+    if (bareCall !== callExpr) {
+      if (bareCall.toLowerCase() === callExpr.toLowerCase())
+        return m(
+          `알파벳 대소문자까지 정확히 맞춰 써요. 지금 입력: 「${w}」`,
+          `Match uppercase and lowercase letters exactly. You typed: "${w}"`
+        );
+      return m(
+        `${lineNo}번째 줄은 ${callExpr}; 이어야 해요. 지금 입력: 「${w}」`,
+        `Line ${lineNo} should be ${callExpr};. You typed: "${w}"`
+      );
+    }
+    i += bareCall.length;
+  }
+
+  // 5) 세미콜론 — 앞에 공백 없이 바로 붙여야 한다
+  if (i >= s.length)
+    return m(
+      `문장은 세미콜론(;)으로 끝나야 해요.`,
+      `The statement must end with a semicolon (;).`
+    );
+  if (s[i] !== ";") {
+    if (s[i] === " ")
+      return m(
+        "세미콜론(;)은 띄지 않고 바로 앞 글자 뒤에 붙여 써요.",
+        "Don't add a space before the semicolon (;) — put it right after."
+      );
+    return m(
+      `${lineNo}번째 줄은 세미콜론(;)으로 끝나야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
+      `Line ${lineNo} must end with a semicolon (;). You typed: "${s.slice(i, i + 8)}"`
+    );
+  }
+  i += 1;
+
+  if (i < s.length)
+    return m(
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
+      `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+    );
+
+  return { ok: true };
+}
+
+function checkCameraCode(input: string, lang: Lang = "ko"): CodeCheck {
+  const err = (error: string): CodeCheck => ({ ok: false, error });
+  const m = (ko: string, en: string): CodeCheck => err(pick(lang, ko, en));
+  // PPT·판서를 옮길 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)만 일반 공백으로 (검사 완화 아님)
+  const raw = input.replace(/ /g, " ");
+  if (!raw.trim())
+    return m(
+      "화면(또는 판서)의 코드 두 줄을 그대로 입력한 뒤 실행을 눌러요.",
+      "Type the two lines of code from the screen (or board) exactly, then press Run."
+    );
+  const body = raw.replace(/[\r\n]+$/, ""); // 끝의 빈 줄(마지막 Enter)만 허용
+  const lines = body.split("\n").map((l) => l.trim());
+  if (lines.length < 2)
+    return m(
+      "한 줄에 한 문장씩, 두 줄로 나눠 써요. Enter로 줄을 바꿔요.",
+      "Write one statement per line, on two lines. Press Enter to start a new line."
+    );
+  if (lines.length > 2)
+    return m(
+      "정확히 두 줄만 입력해요 — 지금은 줄이 그보다 많아요.",
+      "Type exactly two lines — you currently have more than that."
+    );
+
+  const r1 = checkCodeLine(lines[0], 1, "shot", "webcam.capture()", lang);
+  if (!r1.ok) return r1;
+  const r2 = checkCodeLine(lines[1], 2, "result", "model.predict(shot)", lang);
+  if (!r2.ok) return r2;
+  return { ok: true };
+}
+
+// 붙여넣어 실행(구제) 버튼이 채워 넣는 정답 — 검사기가 요구하는 것과 글자 그대로 같다
+const CAMERA_CODE_ANSWER =
+  "const shot = webcam.capture();\nconst result = model.predict(shot);";
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// F11(심화) — HOLD 상수 셀 검사기: const HOLD = 0.75; 형태의 한 줄만 허용
+//   ▸ 이 화면 한정 "표시용" 판단보류 기준만 바꾼다 — 저장·채점 기준(HOLD_THRESHOLD=75,
+//     lib/trainer.ts 와 동일)은 이 화면에서도 불변이다. camera_frames.note 는 항상
+//     그 진짜 기준으로 저장된다(capture() 참고).
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const HOLD_CELL_MIN = 0.05;
+const HOLD_CELL_MAX = 0.99;
+type HoldCheck =
+  | { ok: true; pct: number; clamped: boolean }
+  | { ok: false; error: string };
+
+function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
+  const err = (error: string): HoldCheck => ({ ok: false, error });
+  const m = (ko: string, en: string): HoldCheck => err(pick(lang, ko, en));
+  const s = input.replace(/ /g, " ").trim();
+  if (!s) return m("코드를 입력한 뒤 실행을 눌러요.", "Type the code, then press Run.");
+  if (s.includes("\n")) return m("한 줄로 이어 써요.", "Write it on a single line.");
+  let i = 0;
+  const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
+  const spaceAfter = (label: string, labelEn: string = label): string | null => {
+    if (i >= s.length)
+      return pick(
+        lang,
+        "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
+        "The statement isn't finished yet — write all the way to the semicolon (;)."
+      );
+    if (s[i] !== " ")
+      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
+    i += 1;
+    if (s[i] === " ") return pick(lang, "띄어쓰기는 한 칸만 써요.", "Use just one space.");
+    return null;
+  };
+
+  {
+    const w = word();
+    if (w !== "const") {
+      if (w.toLowerCase() === "const")
+        return m(`키워드는 소문자로 써요. 지금 입력: 「${w}」`, `Write the keyword in lowercase. You typed: "${w}"`);
+      return m(`const로 시작해야 해요. 지금 입력: 「${w}」`, `It should start with const. You typed: "${w}"`);
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("const");
+    if (e) return err(e);
+  }
+
+  {
+    const w = word();
+    if (w !== "HOLD") {
+      const bare = w.split("=")[0];
+      if (bare === "HOLD" && w.length > 4)
+        return m(
+          `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
+          `Put one space on each side of the equals sign (=). You typed: "${w}"`
+        );
+      return m(`상수 이름은 HOLD여야 해요. 지금 입력: 「${w}」`, `The constant name should be HOLD. You typed: "${w}"`);
+    }
+    i += w.length;
+  }
+  {
+    const e = spaceAfter("HOLD");
+    if (e) return err(e);
+  }
+
+  if (s[i] !== "=")
+    return m(
+      `HOLD 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
+      `An equals sign (=) should come after HOLD. You typed: "${word()}"`
+    );
+  i += 1;
+  {
+    const e = spaceAfter("=");
+    if (e) return err(e);
+  }
+
+  const w = word();
+  const numStr = w.endsWith(";") ? w.slice(0, -1) : w;
+  if (!/^\d*\.?\d+$/.test(numStr))
+    return m(`숫자를 써야 해요. 지금 입력: 「${w}」`, `It should be a number. You typed: "${w}"`);
+  i += numStr.length;
+
+  if (i >= s.length)
+    return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
+  if (s[i] !== ";") {
+    if (s[i] === " ")
+      return m(
+        "세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.",
+        "Don't add a space before the semicolon (;) — put it right after the number."
+      );
+    return m(
+      `숫자 다음은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
+      `A semicolon (;) should come right after the number. You typed: "${s.slice(i, i + 8)}"`
+    );
+  }
+  i += 1;
+  if (i < s.length)
+    return m(
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
+      `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+    );
+
+  let num = Number(numStr);
+  if (!Number.isFinite(num)) return m("숫자를 알아볼 수 없어요.", "Couldn't read that number.");
+  let clamped = false;
+  if (num < HOLD_CELL_MIN) {
+    num = HOLD_CELL_MIN;
+    clamped = true;
+  }
+  if (num > HOLD_CELL_MAX) {
+    num = HOLD_CELL_MAX;
+    clamped = true;
+  }
+  return { ok: true, pct: Math.round(num * 100), clamped };
 }
 
 type Mode = "real" | "fallback";
@@ -262,6 +558,20 @@ const COPY = {
         "// result = ",
       ],
       codeSlotLabel: "판정 결과",
+      // F10 — 첫 판정 전 게이트: 학생이 이 두 줄을 직접 타이핑해야 촬영 버튼이 열린다
+      codeGateBody:
+        "촬영 · AI 판정 버튼은 이 코드 두 줄을 직접 입력하고 실행해야 켜져요. 화면(또는 판서)의 코드를 그대로 옮겨 써 보세요.",
+      codeGatePlaceholder: "화면(또는 판서)의 코드 두 줄을 그대로 입력해요",
+      codeRescueLabel: "붙여넣어 실행",
+      codeGateDoneNote: "코드를 실행했어요! 이제부터는 버튼만 눌러도 같은 코드가 실행돼요.",
+      captureGuidance: "한 장은 가까이·밝게, 한 장은 멀리·어둡게 찍어 신뢰도를 비교해 보세요.",
+      btnNeedCode: "먼저 위 코드를 실행하세요",
+    },
+    deepDive: {
+      // F11(심화) — HOLD 상수 셀: 이 화면 한정 판단보류 기준 실험 (저장 기준 75%는 불변)
+      title: "빨리 끝났다면",
+      body: "판단보류 기준을 코드로 직접 바꿔보세요. HOLD 값을 고쳐 실행한 뒤 다시 촬영하면, 이 화면에서만 그 기준으로 판정을 다시 봐요. 실제로 저장되는 기준은 여전히 75%예요.",
+      badge: (pct: number) => `이 화면에서만 적용 중: ${pct}%`,
     },
     record: {
       wizardLabel: "기록·요약",
@@ -441,6 +751,19 @@ const COPY = {
         "// result = ",
       ],
       codeSlotLabel: "judgment result",
+      codeGateBody:
+        "The Shoot · AI judgment button turns on only after you type these two lines yourself and run them. Copy the code from the screen (or the board) exactly.",
+      codeGatePlaceholder: "Type the two lines of code from the screen (or board) exactly",
+      codeRescueLabel: "Paste & run",
+      codeGateDoneNote: "You ran the code! From now on, the button alone runs this same code.",
+      captureGuidance:
+        "Take one shot close and bright, and another far and dim, to compare the confidence.",
+      btnNeedCode: "Run the code above first",
+    },
+    deepDive: {
+      title: "If you finish early",
+      body: "Change the hold-judgment threshold yourself, in code. Edit HOLD, run it, and shoot again — only this screen judges by your new threshold. The value that actually gets saved still uses 75%.",
+      badge: (pct: number) => `Active on this screen only: ${pct}%`,
     },
     record: {
       wizardLabel: "Log · summary",
@@ -482,6 +805,125 @@ const COPY = {
     },
   },
 } as const;
+
+// ━━━ 코드 셀 공용 UI — F10 판정 게이트(2줄) · F11 HOLD 상수(1줄)에서 재사용 ━━━
+//   ▸ STEP 3 SqlConsole(sensor/page.tsx)과 같은 시각 언어(VSCode풍 창 + 오류/성공 콘솔).
+//   ▸ 학생이 문장 전체를 직접 타이핑한다 — 빈칸 채우기 없음.
+function CodeCell({
+  id,
+  label,
+  filename,
+  value,
+  onChange,
+  onRun,
+  rows,
+  disabled,
+  error,
+  notice,
+  runLabel,
+  extraButtons,
+  placeholder,
+  enterRuns,
+}: {
+  id: string;
+  label: string;
+  filename: string;
+  value: string;
+  onChange: (v: string) => void;
+  onRun: () => void;
+  rows: number;
+  disabled?: boolean;
+  error?: string | null;
+  notice?: string | null;
+  runLabel: string;
+  extraButtons?: React.ReactNode;
+  placeholder?: string;
+  enterRuns?: boolean; // 한 줄 셀에서 Enter로 바로 실행 (여러 줄 셀은 Enter가 줄바꿈이어야 하므로 끔)
+}) {
+  return (
+    <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
+      {/* 창 타이틀 바 */}
+      <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
+        <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
+          <span className="w-3 h-3 rounded-full bg-[#f87171]" />
+          <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
+          <span className="w-3 h-3 rounded-full bg-[#34d399]" />
+        </span>
+        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
+          {filename}
+        </span>
+      </div>
+      {/* 입력 영역 — 줄 번호 + 자유 타이핑 */}
+      <div className="flex py-3">
+        <span
+          aria-hidden="true"
+          className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8] select-none font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed whitespace-pre"
+        >
+          {Array.from({ length: rows }, (_, i) => i + 1).join("\n")}
+        </span>
+        <label htmlFor={id} className="sr-only">
+          {label}
+        </label>
+        <textarea
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={
+            enterRuns
+              ? (e) => {
+                  // 한글 조합 중 Enter(조합 확정)에는 실행하지 않는다
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    onRun();
+                  }
+                }
+              : undefined
+          }
+          disabled={disabled}
+          rows={rows}
+          placeholder={placeholder}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none disabled:opacity-60 pr-4 thin-scroll"
+        />
+      </div>
+      {/* 오류 콘솔 — 처음 어긋난 지점을 짚어 스스로 고치게 한다 */}
+      {error && (
+        <div
+          role="alert"
+          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] font-mono text-[11.5px] leading-relaxed text-[#fca5a5]"
+          style={{ animation: "fadeIn 0.2s ease-out" }}
+        >
+          ERROR: {error}
+        </div>
+      )}
+      {/* 안내 줄 — 오류는 아니지만 값이 조정된 경우(클램프) 등 */}
+      {notice && !error && (
+        <div
+          role="status"
+          className="px-3.5 py-2.5 bg-[#2a2115] border-t border-[#78450a] font-mono text-[11.5px] leading-relaxed text-[#fcd34d]"
+          style={{ animation: "fadeIn 0.2s ease-out" }}
+        >
+          {notice}
+        </div>
+      )}
+      {/* 실행 바 */}
+      <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
+        <button
+          onClick={onRun}
+          disabled={disabled}
+          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
+        >
+          <Play className="w-3.5 h-3.5 shrink-0" />
+          {runLabel}
+        </button>
+        {extraButtons}
+      </div>
+    </div>
+  );
+}
 
 /** ✍️ 오늘 농장 요약 — 키 입력마다 스토어(localStorage 직렬화)+페이지 전체 리렌더가 돌지
  *  않도록, 입력은 이 작은 컴포넌트의 로컬 상태로 받고 저장은 잠깐 멈췄을 때(0.5초)
@@ -577,6 +1019,18 @@ export default function CameraStationPage() {
   const [lastShot, setLastShot] = useState<Shot | null>(null);
   const [judging, setJudging] = useState(false);
   const [shotError, setShotError] = useState<string | null>(null);
+
+  // ── F10: 판정 코드 2줄 게이트 (실물 모드, 첫 판정 전에만) ──
+  const [codeInput, setCodeInput] = useState("");
+  const [codeErr, setCodeErr] = useState<string | null>(null);
+  const [codeErrCount, setCodeErrCount] = useState(0); // 2회부터 "붙여넣어 실행" 구제 버튼 노출
+  const [codeGatePassed, setCodeGatePassed] = useState(false);
+
+  // ── F11(심화): HOLD 상수 셀 — 이 화면 한정 판단보류 기준 (저장 기준 75%는 불변) ──
+  const [holdInput, setHoldInput] = useState("const HOLD = 0.75;");
+  const [holdErr, setHoldErr] = useState<string | null>(null);
+  const [holdNotice, setHoldNotice] = useState<string | null>(null);
+  const [holdPct, setHoldPct] = useState<number>(HOLD_THRESHOLD);
 
   // ── 체험 모드 폴백 (기존 시뮬레이션) ──
   const [fbPhase, setFbPhase] = useState<FbPhase>(active && mode === "fallback" ? "ready" : "idle");
@@ -743,6 +1197,46 @@ export default function CameraStationPage() {
     setJudging(false);
   };
 
+  // ━━━ F10: 판정 코드 2줄 검사 → 통과해야 위 촬영·AI 판정 버튼이 열린다 ━━━
+  const runCameraCode = () => {
+    const res = checkCameraCode(codeInput, lang);
+    if (!res.ok) {
+      setCodeErr(res.error);
+      setCodeErrCount((n) => n + 1);
+      return;
+    }
+    setCodeErr(null);
+    setCodeGatePassed(true);
+  };
+
+  // 오류 2회부터 노출되는 구제 버튼 — 정답을 채워 넣고 곧바로 게이트를 통과시킨다
+  const rescueCameraCode = () => {
+    setCodeInput(CAMERA_CODE_ANSWER);
+    setCodeErr(null);
+    setCodeGatePassed(true);
+  };
+
+  // ━━━ F11(심화): HOLD 상수 셀 — 이 화면 표시만 재계산, 저장·채점 기준(75%)은 불변 ━━━
+  const runHoldCell = () => {
+    const res = checkHoldCell(holdInput, lang);
+    if (!res.ok) {
+      setHoldErr(res.error);
+      setHoldNotice(null);
+      return;
+    }
+    setHoldErr(null);
+    setHoldPct(res.pct);
+    setHoldNotice(
+      res.clamped
+        ? pick(
+            lang,
+            `입력한 값이 허용 범위(${HOLD_CELL_MIN}~${HOLD_CELL_MAX})를 벗어나 ${(res.pct / 100).toFixed(2)}로 조정했어요.`,
+            `Your value was outside the allowed range (${HOLD_CELL_MIN}–${HOLD_CELL_MAX}), so it was adjusted to ${(res.pct / 100).toFixed(2)}.`
+          )
+        : null
+    );
+  };
+
   // ━━━ 체험 모드 폴백 (기존 시뮬레이션 흐름 유지) ━━━
   const fbConnect = () => {
     setFbPhase("connecting");
@@ -770,9 +1264,12 @@ export default function CameraStationPage() {
 
   const live = mode === "real" && camPhase === "live";
   const fbLive = mode === "fallback" && active;
+  // F11(심화): 이 화면만의 표시용 판단보류 재계산 — camera_frames에 저장된 note는
+  // capture()가 이미 진짜 기준(HOLD_THRESHOLD=75)으로 정해 놓았으니 그대로 둔다.
+  const dispHold = !!(lastShot?.pred && lastShot.pred.confidence < holdPct);
   const lastPredText = lastShot
     ? lastShot.pred
-      ? lastShot.pred.hold
+      ? dispHold
         ? `"${classDisplay(lang, HOLD_LABEL)}" (${lastShot.pred.confidence}%)`
         : `"${classDisplay(lang, lastShot.pred.className)}" (${lastShot.pred.confidence}%)`
       : null
@@ -1001,136 +1498,220 @@ export default function CameraStationPage() {
               )}
             </div>
 
-            {/* 촬영 → 판정 */}
+            {/* 촬영 → 판정 (F10: 실물 모드는 코드 게이트를 먼저 통과해야 버튼이 열린다) */}
             {mode === "real" ? (
-              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                <StepTitle n={2}>{c.judge.stepTitleCapture}</StepTitle>
-                <p className="text-sm text-txt2 mb-3">
-                  {modelStatus === "ready" ? c.judge.captureBodyWithModel : c.judge.captureBodyNoModel}
-                </p>
-                <button
-                  onClick={capture}
-                  disabled={!live || !videoReady || judging}
-                  className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
-                >
-                  <Camera className="w-4 h-4 shrink-0" />
-                  {!live
-                    ? c.judge.btnNeedWebcam
-                    : !videoReady
-                    ? c.judge.btnPreparing
-                    : judging
-                    ? c.judge.btnJudging
-                    : modelStatus === "ready"
-                    ? c.judge.btnCaptureJudge
-                    : c.judge.btnCaptureOnly}
-                </button>
-                {shotError && (
-                  <p className="mt-2 text-xs font-bold text-red flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {shotError}
-                  </p>
-                )}
-
-                {lastShot && (
-                  <div
-                    className="mt-4 rounded-xl bg-bg-main p-4 flex items-center gap-4"
-                    style={{ animation: "fadeIn 0.3s ease-out" }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- 웹캠 스냅샷 dataURL */}
-                    <img
-                      src={lastShot.thumb}
-                      alt={c.judge.shotAlt}
-                      className="w-20 h-20 rounded-lg border border-brd object-cover shrink-0"
-                    />
-                    <div className="min-w-0">
-                      {lastShot.pred ? (
-                        lastShot.pred.hold ? (
-                          <>
-                            <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
-                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{" "}
-                              {classDisplay(lang, HOLD_LABEL)}
-                            </span>
-                            <p className="text-sm text-txt2 mt-1.5">
-                              {lang === "en" ? (
-                                <>
-                                  Confidence {lastShot.pred.confidence}% — below{" "}
-                                  <b>{HOLD_THRESHOLD}%</b>, so judgment was put on hold. Try
-                                  shooting the leaf closer and brighter.
-                                </>
-                              ) : (
-                                <>
-                                  신뢰도 {lastShot.pred.confidence}% —{" "}
-                                  <b>{HOLD_THRESHOLD}% 미만</b>이라 판정을 보류했어요. 잎을
-                                  더 가까이, 밝게 찍어보세요.
-                                </>
-                              )}
-                            </p>
-                          </>
-                        ) : (
-                          <>
-                            <span
-                              className={`text-[12px] font-extrabold px-2.5 py-1 rounded-full text-white ${
-                                lastShot.pred.classIdx === 0
-                                  ? "bg-[#2D7A5F]"
-                                  : "bg-[#C0392B]"
-                              }`}
+              <>
+                {/* ② 판정 코드 2줄 — 첫 판정 전엔 입력 셀(게이트), 통과 후엔 결과가 채워지는 읽기용 코드 */}
+                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+                  <StepTitle n={2}>{c.judge.stepTitleCode}</StepTitle>
+                  {!codeGatePassed ? (
+                    <>
+                      <p className="text-sm text-txt2 mb-3">{c.judge.codeGateBody}</p>
+                      <CodeCell
+                        id="camera-judge-code-cell"
+                        label={pick(lang, "촬영·판정 코드 2줄 입력", "Capture/judge code (2 lines) input")}
+                        filename="camera.js"
+                        value={codeInput}
+                        onChange={setCodeInput}
+                        onRun={runCameraCode}
+                        rows={2}
+                        error={codeErr}
+                        runLabel={pick(lang, "실행", "Run")}
+                        placeholder={c.judge.codeGatePlaceholder}
+                        extraButtons={
+                          codeErrCount >= 2 ? (
+                            <button
+                              onClick={rescueCameraCode}
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-txt2 border border-brd bg-bg-card rounded-lg px-3 py-1.5 hover:border-g3"
                             >
-                              {classDisplay(lang, lastShot.pred.className)}
-                            </span>
-                            <p className="text-sm font-extrabold text-g1 mt-1.5">
-                              {lang === "en" ? "Confidence" : "신뢰도"} {lastShot.pred.confidence}%
-                            </p>
-                          </>
-                        )
-                      ) : (
-                        <p className="text-sm text-txt2">{c.judge.noPredBody}</p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* 폴백: 기존 라이브/스냅샷 흐름 */
-              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                <StepTitle n={2}>{c.judge.stepTitleFallback}</StepTitle>
-                <p className="text-sm text-txt2 mb-3">{c.judge.fallbackBody}</p>
-                {!active ? (
+                              <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+                              {c.judge.codeRescueLabel}
+                            </button>
+                          ) : undefined
+                        }
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-txt2 mb-3 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-g1 shrink-0" />
+                        {c.judge.codeGateDoneNote}
+                      </p>
+                      <CodeView
+                        parts={[
+                          ...c.judge.codeParts,
+                          { slot: c.judge.codeSlotLabel, value: lastPredText },
+                        ]}
+                      />
+                    </>
+                  )}
+                </div>
+
+                {/* ③ 촬영 버튼 — 코드 게이트를 통과해야 눌려요 */}
+                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+                  <StepTitle n={3}>{c.judge.stepTitleCapture}</StepTitle>
+                  <p className="text-sm text-txt2 mb-3">
+                    {codeGatePassed
+                      ? c.judge.captureGuidance
+                      : modelStatus === "ready"
+                      ? c.judge.captureBodyWithModel
+                      : c.judge.captureBodyNoModel}
+                  </p>
                   <button
-                    onClick={fbGoLive}
-                    disabled={fbPhase !== "ready"}
+                    onClick={capture}
+                    disabled={!live || !videoReady || judging || !codeGatePassed}
                     className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
                   >
-                    {fbPhase !== "ready" ? (
-                      c.judge.btnNeedCamera
-                    ) : (
-                      <>
-                        <span className="w-2 h-2 rounded-full bg-red-500 inline-block shrink-0" />
-                        {c.judge.btnGoLive}
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <button
-                    onClick={fbCapture}
-                    className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
-                  >
                     <Camera className="w-4 h-4 shrink-0" />
-                    {c.judge.btnMoreShot}
+                    {!live
+                      ? c.judge.btnNeedWebcam
+                      : !videoReady
+                      ? c.judge.btnPreparing
+                      : !codeGatePassed
+                      ? c.judge.btnNeedCode
+                      : judging
+                      ? c.judge.btnJudging
+                      : modelStatus === "ready"
+                      ? c.judge.btnCaptureJudge
+                      : c.judge.btnCaptureOnly}
                   </button>
-                )}
-              </div>
-            )}
+                  {shotError && (
+                    <p className="mt-2 text-xs font-bold text-red flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {shotError}
+                    </p>
+                  )}
 
-            {/* 실제 코드 연결 — 촬영 → 판정이 코드로는 이렇게 */}
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <StepTitle n={3}>{c.judge.stepTitleCode}</StepTitle>
-              <p className="text-sm text-txt2 mb-3">{c.judge.codeBody}</p>
-              <CodeView
-                parts={[
-                  ...c.judge.codeParts,
-                  { slot: c.judge.codeSlotLabel, value: lastPredText },
-                ]}
-              />
-            </div>
+                  {lastShot && (
+                    <div
+                      className="mt-4 rounded-xl bg-bg-main p-4 flex items-center gap-4"
+                      style={{ animation: "fadeIn 0.3s ease-out" }}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- 웹캠 스냅샷 dataURL */}
+                      <img
+                        src={lastShot.thumb}
+                        alt={c.judge.shotAlt}
+                        className="w-20 h-20 rounded-lg border border-brd object-cover shrink-0"
+                      />
+                      <div className="min-w-0">
+                        {lastShot.pred ? (
+                          dispHold ? (
+                            <>
+                              <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{" "}
+                                {classDisplay(lang, HOLD_LABEL)}
+                              </span>
+                              <p className="text-sm text-txt2 mt-1.5">
+                                {lang === "en" ? (
+                                  <>
+                                    Confidence {lastShot.pred.confidence}% — below{" "}
+                                    <b>{holdPct}%</b>, so judgment was put on hold. Try
+                                    shooting the leaf closer and brighter.
+                                  </>
+                                ) : (
+                                  <>
+                                    신뢰도 {lastShot.pred.confidence}% —{" "}
+                                    <b>{holdPct}% 미만</b>이라 판정을 보류했어요. 잎을
+                                    더 가까이, 밝게 찍어보세요.
+                                  </>
+                                )}
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <span
+                                className={`text-[12px] font-extrabold px-2.5 py-1 rounded-full text-white ${
+                                  lastShot.pred.classIdx === 0
+                                    ? "bg-[#2D7A5F]"
+                                    : "bg-[#C0392B]"
+                                }`}
+                              >
+                                {classDisplay(lang, lastShot.pred.className)}
+                              </span>
+                              <p className="text-sm font-extrabold text-g1 mt-1.5">
+                                {lang === "en" ? "Confidence" : "신뢰도"} {lastShot.pred.confidence}%
+                              </p>
+                            </>
+                          )
+                        ) : (
+                          <p className="text-sm text-txt2">{c.judge.noPredBody}</p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* F11(심화) — HOLD 상수를 직접 바꿔 이 화면만의 판단보류 기준을 실험 */}
+                {state.camera_frames.length > 0 && (
+                  <div className="bg-g5 rounded-2xl p-5">
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <Sparkles className="w-5 h-5 text-g1 shrink-0" />
+                      <h3 className="text-sm font-extrabold text-g1">{c.deepDive.title}</h3>
+                    </div>
+                    <p className="text-sm text-txt2 leading-relaxed mb-3">{c.deepDive.body}</p>
+                    <CodeCell
+                      id="camera-hold-code-cell"
+                      label={pick(lang, "HOLD 상수 코드 입력", "HOLD constant code input")}
+                      filename="camera.js"
+                      value={holdInput}
+                      onChange={setHoldInput}
+                      onRun={runHoldCell}
+                      rows={1}
+                      error={holdErr}
+                      notice={holdNotice}
+                      runLabel={pick(lang, "실행", "Run")}
+                      enterRuns
+                    />
+                    <p className="mt-3 text-xs font-bold text-g1 inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      {c.deepDive.badge(holdPct)}
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : (
+              /* 폴백: 기존 라이브/스냅샷 흐름 — 코드 게이트 없이 정보용 코드 뷰만 보여준다 */
+              <>
+                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+                  <StepTitle n={2}>{c.judge.stepTitleFallback}</StepTitle>
+                  <p className="text-sm text-txt2 mb-3">{c.judge.fallbackBody}</p>
+                  {!active ? (
+                    <button
+                      onClick={fbGoLive}
+                      disabled={fbPhase !== "ready"}
+                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
+                    >
+                      {fbPhase !== "ready" ? (
+                        c.judge.btnNeedCamera
+                      ) : (
+                        <>
+                          <span className="w-2 h-2 rounded-full bg-red-500 inline-block shrink-0" />
+                          {c.judge.btnGoLive}
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={fbCapture}
+                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
+                    >
+                      <Camera className="w-4 h-4 shrink-0" />
+                      {c.judge.btnMoreShot}
+                    </button>
+                  )}
+                </div>
+
+                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+                  <StepTitle n={3}>{c.judge.stepTitleCode}</StepTitle>
+                  <p className="text-sm text-txt2 mb-3">{c.judge.codeBody}</p>
+                  <CodeView
+                    parts={[
+                      ...c.judge.codeParts,
+                      { slot: c.judge.codeSlotLabel, value: lastPredText },
+                    ]}
+                  />
+                </div>
+              </>
+            )}
           </div>
           <aside className="space-y-4 min-w-0">{preview}</aside>
         </div>
