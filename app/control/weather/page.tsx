@@ -751,9 +751,9 @@ export default function WeatherStationPage() {
                         'const url =\n  "https://apis.data.go.kr/1360000/"\n  + "VilageFcstInfoService_2.0/getUltraSrtNcst"\n  + "?serviceKey=',
                         { slot: "API key", value: keyMasked },
                         '"\n  + "&base_date=today&base_time=now&dataType=JSON"\n  + "&nx=',
-                        { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null, tone: "param" },
+                        { slot: "?", value: lastGrid ? String(lastGrid.nx) : null, tone: "param" },
                         "&ny=",
-                        { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null, tone: "param" },
+                        { slot: "?", value: lastGrid ? String(lastGrid.ny) : null, tone: "param" },
                         '";\nconst res = await fetch(url); // Real request to KMA!',
                       ]
                     : [
@@ -761,9 +761,9 @@ export default function WeatherStationPage() {
                         'const url =\n  "https://apis.data.go.kr/1360000/"\n  + "VilageFcstInfoService_2.0/getUltraSrtNcst"\n  + "?serviceKey=',
                         { slot: "인증키", value: keyMasked },
                         '"\n  + "&base_date=오늘&base_time=지금&dataType=JSON"\n  + "&nx=',
-                        { slot: "nx", value: lastGrid ? String(lastGrid.nx) : null, tone: "param" },
+                        { slot: "?", value: lastGrid ? String(lastGrid.nx) : null, tone: "param" },
                         "&ny=",
-                        { slot: "ny", value: lastGrid ? String(lastGrid.ny) : null, tone: "param" },
+                        { slot: "?", value: lastGrid ? String(lastGrid.ny) : null, tone: "param" },
                         '";\nconst res = await fetch(url); // 기상청에 진짜 요청!',
                       ]
                 }

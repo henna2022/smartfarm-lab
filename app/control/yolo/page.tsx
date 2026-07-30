@@ -40,7 +40,7 @@ import {
   wizardKey,
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
-import { useLang, pick, type Lang } from "@/lib/lang";
+import { useLang, pick, numJosa, type Lang } from "@/lib/lang";
 import {
   LabShell,
   RoomBadge,
@@ -272,6 +272,15 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
         "___ 자리에 반복 횟수(5~30)를 직접 써 넣어요. 기본 권장은 15예요.",
         "Type the number of training rounds (5-30) in place of ___. The default recommendation is 15."
       );
+    // 콤마 뒤에 공백 없이 다음 항목이 바로 붙은 경우(예: 15,learningRate:) — 숫자는 제대로
+    // 썼는데 "정수로 써요"라고 하면 엉뚱한 데를 고치게 된다. sensor 의 SELECT 파서와
+    // 같은 결로 진짜 원인(빈칸 누락)을 짚어준다.
+    const midComma = epochsTok.split(",");
+    if (midComma.length > 1 && /^-?\d+$/.test(midComma[0]))
+      return m(
+        `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${epochsTok}」`,
+        `Add one space after the comma (,). You typed: "${epochsTok}"`
+      );
     const [tk, te] = gotClause(epochsTok);
     return m(`epochs는 정수로 써요 (예: 15). ${tk}`, `Write epochs as a whole number (e.g. 15). ${te}`);
   }
@@ -303,6 +312,13 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
   // 9) learningRate 값
   const lrTok = word();
   if (!/^-?\d*\.?\d+$/.test(lrTok)) {
+    // 값 뒤에 공백 없이 닫는 중괄호가 바로 붙은 경우(예: 0.001};) — 숫자는 제대로
+    // 썼는데 "숫자로 써요"라고 하면 엉뚱한 데를 고치게 된다. 진짜 원인(빈칸 누락)을 짚어준다.
+    if (/^-?\d*\.?\d+\}/.test(lrTok))
+      return m(
+        `닫는 중괄호(}) 앞에 빈칸 한 칸이 필요해요. 지금 입력: 「${lrTok}」`,
+        `Add one space before the closing brace (}). You typed: "${lrTok}"`
+      );
     const [tk, te] = gotClause(lrTok);
     return m(`learningRate는 숫자로 써요 (예: 0.001). ${tk}`, `Write learningRate as a number (e.g. 0.001). ${te}`);
   }
@@ -337,7 +353,7 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
     notices.push(
       pick(
         lang,
-        `epochs를 ${epochsRaw} → ${epochs}로 조정했어요 (허용 범위 ${EPOCHS_MIN}~${EPOCHS_MAX}).`,
+        `epochs를 ${epochsRaw} → ${numJosa(epochs, "으로")} 조정했어요 (허용 범위 ${EPOCHS_MIN}~${EPOCHS_MAX}).`,
         `Adjusted epochs from ${epochsRaw} to ${epochs} (allowed range ${EPOCHS_MIN}-${EPOCHS_MAX}).`
       )
     );
@@ -345,7 +361,7 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
     notices.push(
       pick(
         lang,
-        `learningRate를 ${lrRaw} → ${learningRate}로 조정했어요 (허용 범위 ${LR_MIN}~${LR_MAX}).`,
+        `learningRate를 ${lrRaw} → ${numJosa(learningRate, "으로")} 조정했어요 (허용 범위 ${LR_MIN}~${LR_MAX}).`,
         `Adjusted learningRate from ${lrRaw} to ${learningRate} (allowed range ${LR_MIN}-${LR_MAX}).`
       )
     );
@@ -368,11 +384,19 @@ function parsePrecisionCell(input: string, lang: Lang): PrecisionParse {
   const iRef = { i: 0 };
   const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
   const spaceAfter = makeSpaceAfter(s, iRef, lang);
+  // parseConfigCell 과 같은 패턴 — 빈 토큰이면 「」(빈 따옴표) 대신 뭐가 빠졌는지 알려준다
+  const gotClause = (w: string): [string, string] =>
+    w.length > 0
+      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
+      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
 
   // 1) const
   {
     const w = word();
-    if (w !== "const") return m(`const로 시작해요. 지금 입력: 「${w}」`, `Start with const. You typed: "${w}"`);
+    if (w !== "const") {
+      const [tk, te] = gotClause(w);
+      return m(`const로 시작해요. ${tk}`, `Start with const. ${te}`);
+    }
     iRef.i += w.length;
   }
   { const e = spaceAfter("const"); if (e) return err(e); }
@@ -384,61 +408,83 @@ function parsePrecisionCell(input: string, lang: Lang): PrecisionParse {
       const bare = w.split("=")[0];
       if (bare === "precision" && w.length > bare.length)
         return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`, `Put one space on each side of the equals sign (=). You typed: "${w}"`);
-      return m(`변수 이름은 precision이에요. 지금 입력: 「${w}」`, `The variable name is precision. You typed: "${w}"`);
+      const [tk, te] = gotClause(w);
+      return m(`변수 이름은 precision이에요. ${tk}`, `The variable name is precision. ${te}`);
     }
     iRef.i += w.length;
   }
   { const e = spaceAfter("precision"); if (e) return err(e); }
 
   // 3) =
-  if (s[iRef.i] !== "=")
-    return m(`precision 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`, `An equals sign (=) should come after precision. You typed: "${word()}"`);
+  if (s[iRef.i] !== "=") {
+    const [tk, te] = gotClause(word());
+    return m(`precision 다음에는 등호(=)가 와야 해요. ${tk}`, `An equals sign (=) should come after precision. ${te}`);
+  }
   iRef.i += 1;
   { const e = spaceAfter("="); if (e) return err(e); }
 
   // 4) tp
   {
     const w = word();
-    if (w !== "tp") return m(`tp가 와야 해요. 지금 입력: 「${w}」`, `tp should come next. You typed: "${w}"`);
+    if (w !== "tp") {
+      const [tk, te] = gotClause(w);
+      return m(`tp가 와야 해요. ${tk}`, `tp should come next. ${te}`);
+    }
     iRef.i += w.length;
   }
   { const e = spaceAfter("tp"); if (e) return err(e); }
 
   // 5) /
-  if (s[iRef.i] !== "/")
-    return m(`나눗셈 기호(/)가 와야 해요. 지금 입력: 「${word()}」`, `A division sign (/) should come next. You typed: "${word()}"`);
+  if (s[iRef.i] !== "/") {
+    const [tk, te] = gotClause(word());
+    return m(`나눗셈 기호(/)가 와야 해요. ${tk}`, `A division sign (/) should come next. ${te}`);
+  }
   iRef.i += 1;
   { const e = spaceAfter("/"); if (e) return err(e); }
 
   // 6) (
-  if (s[iRef.i] !== "(")
-    return m(`여는 괄호(()가 와야 해요. 지금 입력: 「${word()}」`, `An opening parenthesis (() should come next. You typed: "${word()}"`);
+  if (s[iRef.i] !== "(") {
+    const [tk, te] = gotClause(word());
+    return m(`여는 괄호(()가 와야 해요. ${tk}`, `An opening parenthesis (() should come next. ${te}`);
+  }
   iRef.i += 1;
 
   // 7) tp
   {
     const w = word();
-    if (w !== "tp") return m(`tp가 와야 해요. 지금 입력: 「${w}」`, `tp should come next. You typed: "${w}"`);
+    if (w !== "tp") {
+      const [tk, te] = gotClause(w);
+      return m(`tp가 와야 해요. ${tk}`, `tp should come next. ${te}`);
+    }
     iRef.i += w.length;
   }
   { const e = spaceAfter("tp"); if (e) return err(e); }
 
   // 8) +
-  if (s[iRef.i] !== "+")
-    return m(`더하기 기호(+)가 와야 해요. 지금 입력: 「${word()}」`, `A plus sign (+) should come next. You typed: "${word()}"`);
+  if (s[iRef.i] !== "+") {
+    const [tk, te] = gotClause(word());
+    return m(`더하기 기호(+)가 와야 해요. ${tk}`, `A plus sign (+) should come next. ${te}`);
+  }
   iRef.i += 1;
   { const e = spaceAfter("+"); if (e) return err(e); }
 
-  // 9) fp
+  // 9) fp — word()는 공백에서만 끊기므로, 정답처럼 바로 붙는 ');'는 떼어내고 검사한다.
+  //    (parseThresholdCell 의 세미콜론 분리와 같은 패턴 — 떼어낸 나머지는 10·11단계가
+  //     그대로 검사한다. 통째로 비교하면 정답 「fp);」조차 통과 불가능한 데드락이 된다.)
   {
-    const w = word();
-    if (w !== "fp") return m(`fp가 와야 해요. 지금 입력: 「${w}」`, `fp should come next. You typed: "${w}"`);
+    const w = word().replace(/[);]+$/, "");
+    if (w !== "fp") {
+      const [tk, te] = gotClause(w);
+      return m(`fp가 와야 해요. ${tk}`, `fp should come next. ${te}`);
+    }
     iRef.i += w.length;
   }
 
   // 10) )
-  if (s[iRef.i] !== ")")
-    return m(`닫는 괄호())가 와야 해요. 지금 입력: 「${word()}」`, `A closing parenthesis ()) should come next. You typed: "${word()}"`);
+  if (s[iRef.i] !== ")") {
+    const [tk, te] = gotClause(word());
+    return m(`닫는 괄호())가 와야 해요. ${tk}`, `A closing parenthesis ()) should come next. ${te}`);
+  }
   iRef.i += 1;
 
   // 11) 세미콜론으로 끝
@@ -473,11 +519,19 @@ function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   const iRef = { i: 0 };
   const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
   const spaceAfter = makeSpaceAfter(s, iRef, lang);
+  // parseConfigCell 과 같은 패턴 — 빈 토큰이면 「」(빈 따옴표) 대신 뭐가 빠졌는지 알려준다
+  const gotClause = (w: string): [string, string] =>
+    w.length > 0
+      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
+      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
 
   // 1) const
   {
     const w = word();
-    if (w !== "const") return m(`const로 시작해요. 지금 입력: 「${w}」`, `Start with const. You typed: "${w}"`);
+    if (w !== "const") {
+      const [tk, te] = gotClause(w);
+      return m(`const로 시작해요. ${tk}`, `Start with const. ${te}`);
+    }
     iRef.i += w.length;
   }
   { const e = spaceAfter("const"); if (e) return err(e); }
@@ -489,23 +543,28 @@ function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
       const bare = w.split("=")[0];
       if (bare === "threshold" && w.length > bare.length)
         return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`, `Put one space on each side of the equals sign (=). You typed: "${w}"`);
-      return m(`변수 이름은 threshold예요. 지금 입력: 「${w}」`, `The variable name is threshold. You typed: "${w}"`);
+      const [tk, te] = gotClause(w);
+      return m(`변수 이름은 threshold예요. ${tk}`, `The variable name is threshold. ${te}`);
     }
     iRef.i += w.length;
   }
   { const e = spaceAfter("threshold"); if (e) return err(e); }
 
   // 3) =
-  if (s[iRef.i] !== "=")
-    return m(`threshold 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`, `An equals sign (=) should come after threshold. You typed: "${word()}"`);
+  if (s[iRef.i] !== "=") {
+    const [tk, te] = gotClause(word());
+    return m(`threshold 다음에는 등호(=)가 와야 해요. ${tk}`, `An equals sign (=) should come after threshold. ${te}`);
+  }
   iRef.i += 1;
   { const e = spaceAfter("="); if (e) return err(e); }
 
   // 4) 값 — word()는 공백에서만 끊기므로, 바로 붙는 세미콜론(0.75;)은 떼어내고 검사한다
   const rawTok = word();
   const tok = rawTok.endsWith(";") ? rawTok.slice(0, -1) : rawTok;
-  if (!/^-?\d*\.?\d+$/.test(tok))
-    return m(`threshold는 숫자로 써요 (예: 0.75). 지금 입력: 「${tok}」`, `Write threshold as a number (e.g. 0.75). You typed: "${tok}"`);
+  if (!/^-?\d*\.?\d+$/.test(tok)) {
+    const [tk, te] = gotClause(tok);
+    return m(`threshold는 숫자로 써요 (예: 0.75). ${tk}`, `Write threshold as a number (e.g. 0.75). ${te}`);
+  }
   iRef.i += tok.length;
   const raw = parseFloat(tok);
 
@@ -527,7 +586,7 @@ function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
     pct !== pctRaw
       ? pick(
           lang,
-          `threshold를 ${raw} → ${(pct / 100).toFixed(2)}로 조정했어요 (허용 범위 ${THRESH_MIN_PCT / 100}~${THRESH_MAX_PCT / 100}).`,
+          `threshold를 ${raw} → ${numJosa((pct / 100).toFixed(2), "으로")} 조정했어요 (허용 범위 ${THRESH_MIN_PCT / 100}~${THRESH_MAX_PCT / 100}).`,
           `Adjusted threshold from ${raw} to ${(pct / 100).toFixed(2)} (allowed range ${THRESH_MIN_PCT / 100}-${THRESH_MAX_PCT / 100}).`
         )
       : null;
@@ -3074,12 +3133,12 @@ export default function YoloStationPage() {
                 {pick(
                   lang,
                   <>
-                    이 슬라이더는 이 실험 화면에만 적용돼요. ⑦ 진단과 STEP 4의 실제{" "}
+                    이 슬라이더는 이 실험 화면에만 적용돼요. ⑧ 진단과 STEP 4의 실제{" "}
                     {holdLabelText(lang)} 기준은 {HOLD_THRESHOLD}%로 그대로예요.
                   </>,
                   <>
                     This slider only affects this experiment screen. The real{" "}
-                    {holdLabelText(lang)} threshold used in Diagnose and STEP 4 stays{" "}
+                    {holdLabelText(lang)} threshold used in step ⑧ Diagnose and STEP 4 stays{" "}
                     {HOLD_THRESHOLD}%.
                   </>
                 )}

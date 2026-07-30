@@ -140,6 +140,12 @@ function checkCodeLine(
   const s = raw;
   let i = 0;
   const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
+  // 문장이 예상보다 일찍 끝나 캡처한 토큰이 빈 문자열이면 "지금 입력: 「」"(빈 따옴표)로
+  // 보이는 대신, 뭐가 빠졌는지 알려준다 (yolo parseConfigCell의 gotClause 패턴)
+  const gotClause = (w: string): [string, string] =>
+    w.length > 0
+      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
+      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
   const spaceAfter = (label: string, labelEn: string = label): string | null => {
     if (i >= s.length)
       return pick(
@@ -168,9 +174,10 @@ function checkCodeLine(
           `키워드는 소문자로 써요. 지금 입력: 「${w}」`,
           `Write the keyword in lowercase. You typed: "${w}"`
         );
+      const [tk, te] = gotClause(w);
       return m(
-        `${lineNo}번째 줄은 const로 시작해야 해요. 지금 입력: 「${w}」`,
-        `Line ${lineNo} should start with const. You typed: "${w}"`
+        `${lineNo}번째 줄은 const로 시작해야 해요. ${tk}`,
+        `Line ${lineNo} should start with const. ${te}`
       );
     }
     i += w.length;
@@ -190,9 +197,10 @@ function checkCodeLine(
           `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
           `Put one space on each side of the equals sign (=). You typed: "${w}"`
         );
+      const [tk, te] = gotClause(w);
       return m(
-        `변수 이름은 ${varName}이어야 해요. 지금 입력: 「${w}」`,
-        `The variable name should be ${varName}. You typed: "${w}"`
+        `변수 이름은 ${varName}이어야 해요. ${tk}`,
+        `The variable name should be ${varName}. ${te}`
       );
     }
     i += w.length;
@@ -203,11 +211,13 @@ function checkCodeLine(
   }
 
   // 3) =
-  if (s[i] !== "=")
+  if (s[i] !== "=") {
+    const [tk, te] = gotClause(word());
     return m(
-      `${varName} 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
-      `An equals sign (=) should come after ${varName}. You typed: "${word()}"`
+      `${varName} 다음에는 등호(=)가 와야 해요. ${tk}`,
+      `An equals sign (=) should come after ${varName}. ${te}`
     );
+  }
   i += 1;
   {
     const e = spaceAfter("=");
@@ -224,9 +234,10 @@ function checkCodeLine(
           `알파벳 대소문자까지 정확히 맞춰 써요. 지금 입력: 「${w}」`,
           `Match uppercase and lowercase letters exactly. You typed: "${w}"`
         );
+      const [tk, te] = gotClause(w);
       return m(
-        `${lineNo}번째 줄은 ${callExpr}; 이어야 해요. 지금 입력: 「${w}」`,
-        `Line ${lineNo} should be ${callExpr};. You typed: "${w}"`
+        `${lineNo}번째 줄은 ${callExpr}; 이어야 해요. ${tk}`,
+        `Line ${lineNo} should be ${callExpr};. ${te}`
       );
     }
     i += bareCall.length;
@@ -314,6 +325,12 @@ function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
   if (s.includes("\n")) return m("한 줄로 이어 써요.", "Write it on a single line.");
   let i = 0;
   const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
+  // 캡처한 토큰이 빈 문자열이면 "지금 입력: 「」" 대신 빠진 내용을 알려준다
+  //   (yolo parseConfigCell의 gotClause 패턴)
+  const gotClause = (w: string): [string, string] =>
+    w.length > 0
+      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
+      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
   const spaceAfter = (label: string, labelEn: string = label): string | null => {
     if (i >= s.length)
       return pick(
@@ -333,7 +350,8 @@ function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
     if (w !== "const") {
       if (w.toLowerCase() === "const")
         return m(`키워드는 소문자로 써요. 지금 입력: 「${w}」`, `Write the keyword in lowercase. You typed: "${w}"`);
-      return m(`const로 시작해야 해요. 지금 입력: 「${w}」`, `It should start with const. You typed: "${w}"`);
+      const [tk, te] = gotClause(w);
+      return m(`const로 시작해야 해요. ${tk}`, `It should start with const. ${te}`);
     }
     i += w.length;
   }
@@ -351,7 +369,8 @@ function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
           `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
           `Put one space on each side of the equals sign (=). You typed: "${w}"`
         );
-      return m(`상수 이름은 HOLD여야 해요. 지금 입력: 「${w}」`, `The constant name should be HOLD. You typed: "${w}"`);
+      const [tk, te] = gotClause(w);
+      return m(`상수 이름은 HOLD여야 해요. ${tk}`, `The constant name should be HOLD. ${te}`);
     }
     i += w.length;
   }
@@ -360,11 +379,13 @@ function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
     if (e) return err(e);
   }
 
-  if (s[i] !== "=")
+  if (s[i] !== "=") {
+    const [tk, te] = gotClause(word());
     return m(
-      `HOLD 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
-      `An equals sign (=) should come after HOLD. You typed: "${word()}"`
+      `HOLD 다음에는 등호(=)가 와야 해요. ${tk}`,
+      `An equals sign (=) should come after HOLD. ${te}`
     );
+  }
   i += 1;
   {
     const e = spaceAfter("=");
@@ -373,8 +394,10 @@ function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
 
   const w = word();
   const numStr = w.endsWith(";") ? w.slice(0, -1) : w;
-  if (!/^\d*\.?\d+$/.test(numStr))
-    return m(`숫자를 써야 해요. 지금 입력: 「${w}」`, `It should be a number. You typed: "${w}"`);
+  if (!/^\d*\.?\d+$/.test(numStr)) {
+    const [tk, te] = gotClause(w);
+    return m(`숫자를 써야 해요. ${tk}`, `It should be a number. ${te}`);
+  }
   i += numStr.length;
 
   if (i >= s.length)
@@ -438,6 +461,7 @@ const COPY = {
       notConnectedReal: "아직 웹캠이 연결되지 않았어요",
       notConnectedFallback: "아직 카메라가 연결되지 않았어요",
       practiceBadge: "체험 모드",
+      framesBadge: (n: number) => `프레임 ${n}장`,
     },
     connect: {
       wizardLabel: "웹캠 연결",
@@ -553,8 +577,8 @@ const COPY = {
       ),
       codeParts: [
         "// 촬영 → 내 모델로 판정 (실제 앱 코드)\n",
-        "const shot = webcam.capture()\n",
-        "const result = model.predict(shot)\n",
+        "const shot = webcam.capture();\n",
+        "const result = model.predict(shot);\n",
         "// result = ",
       ],
       codeSlotLabel: "판정 결과",
@@ -629,6 +653,7 @@ const COPY = {
       notConnectedReal: "The webcam isn't connected yet",
       notConnectedFallback: "The camera isn't connected yet",
       practiceBadge: "Practice mode",
+      framesBadge: (n: number) => (n === 1 ? "1 frame" : `${n} frames`),
     },
     connect: {
       wizardLabel: "Connect webcam",
@@ -746,8 +771,8 @@ const COPY = {
       ),
       codeParts: [
         "// Shoot → judge with your model (actual app code)\n",
-        "const shot = webcam.capture()\n",
-        "const result = model.predict(shot)\n",
+        "const shot = webcam.capture();\n",
+        "const result = model.predict(shot);\n",
         "// result = ",
       ],
       codeSlotLabel: "judgment result",
@@ -1295,7 +1320,7 @@ export default function CameraStationPage() {
               LIVE
             </div>
             <div className="absolute bottom-2 right-2 text-white/70 text-[10px] font-mono">
-              {state.camera_frames.length} frames
+              {c.preview.framesBadge(state.camera_frames.length)}
             </div>
           </>
         ) : (
@@ -1320,7 +1345,7 @@ export default function CameraStationPage() {
               {c.preview.practiceBadge}
             </div>
             <div className="absolute bottom-2 right-2 text-white/70 text-[10px] font-mono">
-              {state.camera_frames.length} frames
+              {c.preview.framesBadge(state.camera_frames.length)}
             </div>
           </>
         ) : (

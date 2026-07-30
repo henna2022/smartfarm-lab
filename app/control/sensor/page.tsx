@@ -63,7 +63,7 @@ import {
   useRequireRoom,
   type WizardSubStep,
 } from "../shared";
-import { useLang, pick, type Lang } from "@/lib/lang";
+import { useLang, pick, numJosa, type Lang } from "@/lib/lang";
 import {
   Thermometer,
   Droplet,
@@ -1211,7 +1211,7 @@ function SqlSelectStep({
       try {
         const total = await getCount();
         setResult({ kind: "count", value: total });
-        setOkMsg(pick(lang, `SELECT 1 — count는 ${total}이에요`, `SELECT 1 — count is ${total}`));
+        setOkMsg(pick(lang, `SELECT 1 — count는 ${numJosa(total, "이에요")}`, `SELECT 1 — count is ${total}`));
         onSuccess?.();
       } catch {
         setNote(
@@ -1259,8 +1259,8 @@ function SqlSelectStep({
         <p className="text-sm text-txt2 mb-3">
           {pick(
             lang,
-            "실행 직전에 온습도 센서에 입김을 한 번 불고, 3초 뒤 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
-            "Right before you run it, breathe once on the temp/humidity sensor and wait 3 seconds. You'll see the humidity in the top row (the most recent timestamp) jump."
+            "온습도 센서에 입김을 한 번 불고, 10초쯤 뒤에 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
+            "Breathe once on the temp/humidity sensor, wait about 10 seconds, then run it. You'll see the humidity in the top row (the most recent timestamp) jump."
           )}
         </p>
 
@@ -2713,8 +2713,8 @@ function RealSensorLab({
       title: pick(lang, "내 데이터 SQL로 조회하기", "Query your own data with SQL"),
       sub: pick(
         lang,
-        "실행 직전에 온습도 센서에 입김을 한 번 불고, 3초 뒤 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
-        "Right before you run it, breathe once on the temp/humidity sensor and wait 3 seconds. You'll see the humidity in the top row (the most recent timestamp) jump."
+        "온습도 센서에 입김을 한 번 불고, 10초쯤 뒤에 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
+        "Breathe once on the temp/humidity sensor, wait about 10 seconds, then run it. You'll see the humidity in the top row (the most recent timestamp) jump."
       ),
       content: (
         <SqlSelectStep
@@ -3509,8 +3509,8 @@ function VirtualSensorLab({
       title: pick(lang, "내 데이터 SQL로 조회하기", "Query your own data with SQL"),
       sub: pick(
         lang,
-        "실행 직전에 온습도 센서에 입김을 한 번 불고, 3초 뒤 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
-        "Right before you run it, breathe once on the temp/humidity sensor and wait 3 seconds. You'll see the humidity in the top row (the most recent timestamp) jump."
+        "온습도 센서에 입김을 한 번 불고, 10초쯤 뒤에 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
+        "Breathe once on the temp/humidity sensor, wait about 10 seconds, then run it. You'll see the humidity in the top row (the most recent timestamp) jump."
       ),
       content: !power ? (
         powerGuard

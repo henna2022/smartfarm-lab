@@ -133,3 +133,33 @@ export function useLang(): Lang {
 export function pick<T>(lang: Lang, ko: T, en: T): T {
   return lang === "en" ? en : ko;
 }
+
+// ━━━ 숫자 뒤 조사 — 마지막 자릿수의 한국어 발음으로 받침을 판정한다 ━━━
+//   0 영 · 1 일 · 2 이 · 3 삼 · 4 사 · 5 오 · 6 육 · 7 칠 · 8 팔 · 9 구.
+//   받침 있음(0·1·3·6·7·8) → 이에요, 없음(2·4·5·9) → 예요.
+//   으로/로는 ㄹ받침(1·7·8)이 예외 — 받침이 있어도 '로'가 붙는다.
+//   예: numJosa(11325, "예요") → "11325예요", numJosa(30, "으로") → "30으로",
+//       numJosa(0.001, "으로") → "0.001로".
+//   shared.tsx 의 josa()(한글 앞말용)와 같은 결의 한국어 전용 문법 유틸 —
+//   화면 표시 문구에만 쓰고, en 문장에는 쓰지 않는다.
+const NUM_BATCHIM = [true, true, false, true, false, false, true, true, true, false] as const; // 0~9
+const NUM_RIEUL = [false, true, false, false, false, false, false, true, true, false] as const; // 1·7·8
+
+export function numJosa(
+  n: number | string,
+  pair: "이에요" | "예요" | "으로" | "로"
+): string {
+  const str = String(n);
+  const lastDigit = /(\d)\D*$/.exec(str)?.[1];
+  if (lastDigit == null) return `${str}${pair}`; // 숫자가 아예 없으면 받은 조사 그대로
+  const d = Number(lastDigit);
+  const josa =
+    pair === "이에요" || pair === "예요"
+      ? NUM_BATCHIM[d]
+        ? "이에요"
+        : "예요"
+      : NUM_BATCHIM[d] && !NUM_RIEUL[d]
+      ? "으로"
+      : "로";
+  return `${str}${josa}`;
+}

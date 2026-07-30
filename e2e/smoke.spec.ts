@@ -319,6 +319,16 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       console.log("교육용 Supabase env 미설정 빌드 — 리더보드 upsert 검증 생략");
     }
 
+    // F4(심화) — 정밀도 코드 셀: 정답 문장이 그대로 통과해야 한다
+    //   (3차 베타 회귀 방지 — fp 토큰이 'fp);'로 통째로 잡혀 정답조차 통과 불가였다.
+    //    성공 문구는 실측 혼동행렬에 따라 두 갈래 — 병 판정 0장이면 0 나누기 안내)
+    const precisionCell = page.locator("#yolo-precision-cell");
+    await precisionCell.fill("const precision = tp / (tp + fp);");
+    await runCellBtn.click();
+    await expect(
+      page.getByText(/위 화면의 정밀도와 일치해요|0으로 나누게 돼요/)
+    ).toBeVisible();
+
     // 위저드 6단계(데이터 품질 실험) — 실험 A를 돌리기 전에는 다음이 잠긴다
     await nextBtn.click();
     await expect(page.getByRole("heading", { name: "데이터 품질 실험" })).toBeVisible();
