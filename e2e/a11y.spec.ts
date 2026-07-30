@@ -187,8 +187,11 @@ test.describe("axe-core 접근성 감사", () => {
     ).toBeVisible();
     await scan(page, "05c-yolo-holdout");
 
-    // 4단계 — 학습 (F3: epoch·learningRate 코드 셀 기본값 그대로 실행, 곡선·로그·검증 정확도까지 렌더된 상태)
+    // 4단계 — 학습 (F3: epoch·learningRate 코드 셀은 빈칸(___) 게이트 — 판서 그대로 15를 타이핑한 뒤 실행)
     await nextBtn.click();
+    await page
+      .locator("#yolo-config-cell")
+      .fill("const config = { epochs: 15, learningRate: 0.001 };");
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
       timeout: 120_000,

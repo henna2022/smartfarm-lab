@@ -238,21 +238,27 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
 
-    // 위저드 4단계(학습) — F3: epoch·learningRate 코드 셀이 기본값 그대로 뜬다
+    // 위저드 4단계(학습) — F3: epoch·learningRate 코드 셀이 빈칸(___) 게이트로 뜬다
     await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
     const configCell = page.locator("#yolo-config-cell");
     await expect(configCell).toHaveValue(
-      "const config = { epochs: 15, learningRate: 0.001 };"
+      "const config = { epochs: ___, learningRate: 0.001 };"
     );
     await expect(nextBtn).toBeDisabled(); // 학습 전에는 잠김
     const runCellBtn = page.getByRole("button", { name: "실행", exact: true });
 
-    // F3 — 세미콜론을 지우면 checkEduSql과 같은 엄격성으로 처음 어긋난 지점을 짚는다
+    // F3 — ___ 그대로 실행하면 빈칸을 직접 채우라는 안내가 뜬다
+    await runCellBtn.click();
+    await expect(
+      page.getByText("___ 자리에 반복 횟수(5~30)를 직접 써 넣어요", { exact: false })
+    ).toBeVisible();
+
+    // 판서 그대로 15를 타이핑 — 세미콜론을 지우면 checkEduSql과 같은 엄격성으로 처음 어긋난 지점을 짚는다
     await configCell.fill("const config = { epochs: 15, learningRate: 0.001 }");
     await runCellBtn.click();
     await expect(page.getByText("세미콜론(;)으로 끝나야 해요")).toBeVisible();
 
-    // 기본값으로 되돌려 실행 → model.fit() 완료까지 대기 (epoch당 최소 0.5초 페이싱 포함)
+    // 판서 그대로 완성해 실행 → model.fit() 완료까지 대기 (epoch당 최소 0.5초 페이싱 포함)
     await configCell.fill("const config = { epochs: 15, learningRate: 0.001 };");
     await runCellBtn.click();
     await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
@@ -543,7 +549,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const runSqlBtn = page.getByRole("button", { name: "실행", exact: true });
     // (오류) 남의 보드 조회 거부
     await sqlInput.fill(
-      "select temp, soil from public.sensor_readings where device_id = 'esp32-05' order by created_at desc limit 5;"
+      "select hum, soil, created_at from public.sensor_readings where device_id = 'esp32-05' order by created_at desc limit 5;"
     );
     await runSqlBtn.click();
     await expect(
@@ -551,7 +557,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
     // (정상) 판서 그대로 — 방금 만든 내 행이 결과로 돌아온다
     await sqlInput.fill(
-      "select temp, soil from public.sensor_readings where device_id = 'esp32-01' order by created_at desc limit 5;"
+      "select hum, soil, created_at from public.sensor_readings where device_id = 'esp32-01' order by created_at desc limit 5;"
     );
     await runSqlBtn.click();
     await expect(page.getByText(/SELECT \d+ — \d+개 행을 찾았어요/)).toBeVisible();

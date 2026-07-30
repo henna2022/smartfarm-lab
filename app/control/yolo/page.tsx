@@ -198,11 +198,20 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
   const iRef = { i: 0 };
   const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
   const spaceAfter = makeSpaceAfter(s, iRef, lang);
+  // 문장이 예상보다 일찍 끝나 캡처한 토큰이 빈 문자열이면 "지금 입력: 「」"(빈 따옴표)로
+  // 보이는 대신, 뭐가 빠졌는지 알려준다 (실기 검증에서 발견된 오류)
+  const gotClause = (w: string): [string, string] =>
+    w.length > 0
+      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
+      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
 
   // 1) const
   {
     const w = word();
-    if (w !== "const") return m(`const로 시작해요. 지금 입력: 「${w}」`, `Start with const. You typed: "${w}"`);
+    if (w !== "const") {
+      const [tk, te] = gotClause(w);
+      return m(`const로 시작해요. ${tk}`, `Start with const. ${te}`);
+    }
     iRef.i += w.length;
   }
   { const e = spaceAfter("const"); if (e) return err(e); }
@@ -214,21 +223,26 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
       const bare = w.split("=")[0];
       if (bare === "config" && w.length > bare.length)
         return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`, `Put one space on each side of the equals sign (=). You typed: "${w}"`);
-      return m(`변수 이름은 config예요. 지금 입력: 「${w}」`, `The variable name is config. You typed: "${w}"`);
+      const [tk, te] = gotClause(w);
+      return m(`변수 이름은 config예요. ${tk}`, `The variable name is config. ${te}`);
     }
     iRef.i += w.length;
   }
   { const e = spaceAfter("config"); if (e) return err(e); }
 
   // 3) =
-  if (s[iRef.i] !== "=")
-    return m(`config 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`, `An equals sign (=) should come after config. You typed: "${word()}"`);
+  if (s[iRef.i] !== "=") {
+    const [tk, te] = gotClause(word());
+    return m(`config 다음에는 등호(=)가 와야 해요. ${tk}`, `An equals sign (=) should come after config. ${te}`);
+  }
   iRef.i += 1;
   { const e = spaceAfter("="); if (e) return err(e); }
 
   // 4) {
-  if (s[iRef.i] !== "{")
-    return m(`여는 중괄호({)가 와야 해요. 지금 입력: 「${word()}」`, `An opening brace ({) should come next. You typed: "${word()}"`);
+  if (s[iRef.i] !== "{") {
+    const [tk, te] = gotClause(word());
+    return m(`여는 중괄호({)가 와야 해요. ${tk}`, `An opening brace ({) should come next. ${te}`);
+  }
   iRef.i += 1;
   { const e = spaceAfter("{"); if (e) return err(e); }
 
@@ -239,24 +253,36 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
       const bare = w.split(":")[0];
       if (bare === "epochs")
         return m("epochs 다음에는 콜론(:)을 붙여 써요(빈칸 없이): epochs:", "Put a colon (:) right after epochs, no space before it: epochs:");
-      return m(`epochs로 시작해야 해요. 지금 입력: 「${w}」`, `It should start with epochs. You typed: "${w}"`);
+      const [tk, te] = gotClause(w);
+      return m(`epochs로 시작해야 해요. ${tk}`, `It should start with epochs. ${te}`);
     }
     iRef.i += w.length;
   }
   { const e = spaceAfter("epochs:"); if (e) return err(e); }
 
-  // 6) epochs 값 — word()는 공백에서만 끊기므로, 바로 붙은 콤마(15,)는 떼어내고 검사한다
+  // 6) epochs 값 — word()는 공백에서만 끊기므로, 바로 붙은 콤마(15,)는 떼어내고 검사한다.
+  //    ___ 는 이 실습의 "빈칸" 표시 — 기본값을 그대로 실행하지 못하게, 학생이 직접
+  //    5~30 사이 숫자로 바꿔 써야 파싱이 통과한다 (게이트 강화, 슬라이더 폴백은 그대로 구제 경로).
   const epochsWord = word();
   const epochsHasComma = epochsWord.endsWith(",");
   const epochsTok = epochsHasComma ? epochsWord.slice(0, -1) : epochsWord;
-  if (!/^-?\d+$/.test(epochsTok))
-    return m(`epochs는 정수로 써요 (예: 15). 지금 입력: 「${epochsTok}」`, `Write epochs as a whole number (e.g. 15). You typed: "${epochsTok}"`);
+  if (!/^-?\d+$/.test(epochsTok)) {
+    if (epochsTok === "___")
+      return m(
+        "___ 자리에 반복 횟수(5~30)를 직접 써 넣어요. 기본 권장은 15예요.",
+        "Type the number of training rounds (5-30) in place of ___. The default recommendation is 15."
+      );
+    const [tk, te] = gotClause(epochsTok);
+    return m(`epochs는 정수로 써요 (예: 15). ${tk}`, `Write epochs as a whole number (e.g. 15). ${te}`);
+  }
   iRef.i += epochsTok.length;
   const epochsRaw = parseInt(epochsTok, 10);
 
   // 7) ,
-  if (s[iRef.i] !== ",")
-    return m(`epochs 값 다음에는 콤마(,)가 와야 해요. 지금 입력: 「${word()}」`, `A comma (,) should come after the epochs value. You typed: "${word()}"`);
+  if (s[iRef.i] !== ",") {
+    const [tk, te] = gotClause(word());
+    return m(`epochs 값 다음에는 콤마(,)가 와야 해요. ${tk}`, `A comma (,) should come after the epochs value. ${te}`);
+  }
   iRef.i += 1;
   { const e = spaceAfter(","); if (e) return err(e); }
 
@@ -267,7 +293,8 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
       const bare = w.split(":")[0];
       if (bare === "learningRate")
         return m("learningRate 다음에는 콜론(:)을 붙여 써요(빈칸 없이): learningRate:", "Put a colon (:) right after learningRate, no space before it: learningRate:");
-      return m(`learningRate가 와야 해요. 지금 입력: 「${w}」`, `learningRate should come next. You typed: "${w}"`);
+      const [tk, te] = gotClause(w);
+      return m(`learningRate가 와야 해요. ${tk}`, `learningRate should come next. ${te}`);
     }
     iRef.i += w.length;
   }
@@ -275,15 +302,19 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
 
   // 9) learningRate 값
   const lrTok = word();
-  if (!/^-?\d*\.?\d+$/.test(lrTok))
-    return m(`learningRate는 숫자로 써요 (예: 0.001). 지금 입력: 「${lrTok}」`, `Write learningRate as a number (e.g. 0.001). You typed: "${lrTok}"`);
+  if (!/^-?\d*\.?\d+$/.test(lrTok)) {
+    const [tk, te] = gotClause(lrTok);
+    return m(`learningRate는 숫자로 써요 (예: 0.001). ${tk}`, `Write learningRate as a number (e.g. 0.001). ${te}`);
+  }
   iRef.i += lrTok.length;
   const lrRaw = parseFloat(lrTok);
   { const e = spaceAfter("값", "value"); if (e) return err(e); }
 
   // 10) }
-  if (s[iRef.i] !== "}")
-    return m(`닫는 중괄호(})가 와야 해요. 지금 입력: 「${word()}」`, `A closing brace (}) should come next. You typed: "${word()}"`);
+  if (s[iRef.i] !== "}") {
+    const [tk, te] = gotClause(word());
+    return m(`닫는 중괄호(})가 와야 해요. ${tk}`, `A closing brace (}) should come next. ${te}`);
+  }
   iRef.i += 1;
 
   // 11) 세미콜론으로 끝
@@ -1024,7 +1055,7 @@ export default function YoloStationPage() {
   // 그대로 전달된다(고정값 tf.train.adam(0.001) 대신 파라미터화).
   const [learningRate, setLearningRate] = useState(LR_DEFAULT);
   const [configCode, setConfigCode] = useState(
-    "const config = { epochs: 15, learningRate: 0.001 };"
+    "const config = { epochs: ___, learningRate: 0.001 };"
   );
   const [configError, setConfigError] = useState<string | null>(null);
   // 파싱은 통과했지만 범위를 벗어나 클램프했을 때만 뜨는 한 줄 안내(오류 아님)
@@ -1048,7 +1079,9 @@ export default function YoloStationPage() {
   const [finalAcc, setFinalAcc] = useState<number | null>(null);
 
   // ── F4(심화) 정밀도 계산 코드 셀 — tp/fp는 실측 혼동행렬 값을 주석으로 자동 주입 ──
-  const [precisionCode, setPrecisionCode] = useState("const precision = tp / (tp + fp);");
+  // F4(심화) — 정답을 프리필하지 않는다: 주석의 실측값·목표 수식만 안내하고
+  // const precision = tp / (tp + fp); 는 학생이 직접 타이핑해야 통과한다.
+  const [precisionCode, setPrecisionCode] = useState("");
   const [precisionError, setPrecisionError] = useState<string | null>(null);
   const [precisionChecked, setPrecisionChecked] = useState(false);
 
@@ -2555,7 +2588,10 @@ export default function YoloStationPage() {
                 <CodeCell
                   id="yolo-precision-cell"
                   filename="precision.js"
-                  prefixLines={[`// 내 결과: tp = ${TP}, fp = ${FP}`]}
+                  prefixLines={[
+                    `// 내 결과: tp = ${TP}, fp = ${FP}`,
+                    "// 목표 수식: precision = tp / (tp + fp)",
+                  ]}
                   value={precisionCode}
                   onChange={setPrecisionCode}
                   onRun={runPrecisionCell}

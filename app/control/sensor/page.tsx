@@ -495,7 +495,7 @@ function checkEduSql(
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SELECT 검사기 (U3-1, 심화 U3-3) — checkEduSql과 같은 엄격성으로 새 분기.
 //   ▸ 정답 형태(방 07 예시, 컬럼 조합·limit 숫자만 달라도 됨):
-//       select temp, soil from public.sensor_readings where device_id = 'esp32-07' order by created_at desc limit 5;
+//       select hum, soil, created_at from public.sensor_readings where device_id = 'esp32-07' order by created_at desc limit 5;
 //   ▸ (심화) count(*) 변형:
 //       select count(*) from public.sensor_readings where device_id = 'esp32-07';
 //   ▸ 허용 변형: 컬럼은 temp·hum·soil·created_at 중 1개 이상 조합(콤마 뒤 한 칸, 순서 무관),
@@ -599,11 +599,21 @@ function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): 
             `콤마(,) 앞에 컬럼 이름이 있어야 해요. 지금 입력: 「${raw}」`,
             `There should be a column name before the comma. You typed: "${raw}"`
           );
-        if (!(SELECT_COLUMNS as readonly string[]).includes(name))
+        if (!(SELECT_COLUMNS as readonly string[]).includes(name)) {
+          // 콤마 뒤에 공백 없이 다음 컬럼이 바로 붙은 경우(예: temp,soil) — word()가 콤마를
+          // 토큰 끝이 아니라 중간에서 만나 name 전체가 통째로 무효 컬럼처럼 보인다.
+          // 콤마 앞부분이 유효 컬럼이면 "무효 컬럼" 대신 진짜 원인(빈칸 누락)을 짚어준다.
+          const mid = name.split(",");
+          if (mid.length > 1 && (SELECT_COLUMNS as readonly string[]).includes(mid[0]))
+            return m(
+              `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${name}」`,
+              `Add one space after the comma (,). You typed: "${name}"`
+            );
           return m(
             `조회할 수 있는 컬럼은 temp·hum·soil·created_at뿐이에요. 지금 입력: 「${name}」`,
             `The only columns you can select are temp, hum, soil, and created_at. You typed: "${name}"`
           );
+        }
         if (columns.includes(name))
           return m(
             `같은 컬럼을 두 번 쓰지 않아도 돼요: 「${name}」`,
@@ -1142,11 +1152,15 @@ function SqlSelectStep({
   deviceId,
   rows,
   getCount,
+  onSuccess,
 }: {
   room: string;
   deviceId: string;
   rows: SelectableRow[];
   getCount: () => Promise<number>;
+  /** SELECT가 최소 1회 성공(select 결과 또는 count 결과를 실제로 받음)했을 때 호출 —
+   *  ⑥ 단계 칩·헤더의 "완료" 표시에 쓰인다 (잠금은 아니다, 그냥 안내) */
+  onSuccess?: () => void;
 }) {
   const lang = useLang();
   const [sql, setSql] = useState("");
@@ -1191,12 +1205,14 @@ function SqlSelectStep({
           `SELECT ${outRows.length} — found ${outRows.length} row(s)`
         )
       );
+      onSuccess?.();
     } else {
       setPending(true);
       try {
         const total = await getCount();
         setResult({ kind: "count", value: total });
         setOkMsg(pick(lang, `SELECT 1 — count는 ${total}이에요`, `SELECT 1 — count is ${total}`));
+        onSuccess?.();
       } catch {
         setNote(
           pick(
@@ -1243,8 +1259,8 @@ function SqlSelectStep({
         <p className="text-sm text-txt2 mb-3">
           {pick(
             lang,
-            "방금 내 입김과 급수가 만든 행을 SQL로 직접 찾아보세요.",
-            "Find, with SQL yourself, the very rows your breath and watering just made."
+            "실행 직전에 온습도 센서에 입김을 한 번 불고, 3초 뒤 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
+            "Right before you run it, breathe once on the temp/humidity sensor and wait 3 seconds. You'll see the humidity in the top row (the most recent timestamp) jump."
           )}
         </p>
 
@@ -1475,6 +1491,9 @@ function RealSensorLab({
   const [probeCooling, setProbeCooling] = useState(false); // 보드가 처리할 때까지 재전송 잠금
   const [triedPins, setTriedPins] = useState<ReadonlySet<number>>(new Set());
   const [graded, setGraded] = useState(false);
+
+  // ── ⑥ SQL 조회 — 성공 여부(잠금 아님, 칩·헤더의 부드러운 완료/미완 표시용) ──
+  const [sqlDone, setSqlDone] = useState(false);
   const probeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const probeSentAt = useRef<number>(0);
   const lastPumpAt = useRef<number>(0); // 물 주기·23번 탐구로 펌프가 돈 마지막 시각
@@ -2688,12 +2707,14 @@ function RealSensorLab({
     // ── ⑥ 내 데이터 SQL로 조회하기 (NEW — U3-1/U3-3, 마지막 단계 뒤 게이트 없음) ──
     {
       key: "sql",
-      label: pick(lang, "SQL 조회", "SQL query"),
+      label: sqlDone
+        ? pick(lang, "SQL 조회 ✓", "SQL query ✓")
+        : pick(lang, "SQL 조회", "SQL query"),
       title: pick(lang, "내 데이터 SQL로 조회하기", "Query your own data with SQL"),
       sub: pick(
         lang,
-        "방금 내 입김과 급수가 만든 행을 SQL로 직접 찾아보세요.",
-        "Find, with SQL yourself, the very rows your breath and watering just made."
+        "실행 직전에 온습도 센서에 입김을 한 번 불고, 3초 뒤 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
+        "Right before you run it, breathe once on the temp/humidity sensor and wait 3 seconds. You'll see the humidity in the top row (the most recent timestamp) jump."
       ),
       content: (
         <SqlSelectStep
@@ -2701,6 +2722,7 @@ function RealSensorLab({
           deviceId={deviceId}
           rows={readings}
           getCount={() => fetchDeviceReadingCount(deviceId)}
+          onSuccess={() => setSqlDone(true)}
         />
       ),
     },
@@ -2721,7 +2743,15 @@ function RealSensorLab({
         step={3}
         emoji={<Thermometer className="w-8 h-8 text-g1" />}
         title={pick(lang, "IoT 센서 연결 — 실물 보드", "Connect an IoT sensor — real board")}
-        sub={pick(lang, "내 자리의 진짜 스마트팜 보드가 보내는 값이에요", "Readings sent by the real smart farm board at your seat")}
+        sub={
+          sqlDone
+            ? pick(lang, "내 자리의 진짜 스마트팜 보드가 보내는 값이에요", "Readings sent by the real smart farm board at your seat")
+            : pick(
+                lang,
+                "내 자리의 진짜 스마트팜 보드가 보내는 값이에요 · ⑥ SQL 조회를 아직 안 해봤어요",
+                "Readings sent by the real smart farm board at your seat · Step 6: you haven't tried the SQL query yet"
+              )
+        }
         active={active}
       />
 
@@ -2831,6 +2861,9 @@ function VirtualSensorLab({
   const [soil, setSoil] = useState(55); // 토양수분(%) — 물 주기(관수) 판단 기준
   const [auto, setAuto] = useState(false);
   const [ping, setPing] = useState(0);
+
+  // ── ④ SQL 조회 — 성공 여부(잠금 아님, 칩·헤더의 부드러운 완료/미완 표시용) ──
+  const [sqlDone, setSqlDone] = useState(false);
 
   // ━━━ 🔎 이상치 탐정 게임 (로컬 상태, 영구저장 X) ━━━
   const DET_TOTAL = 16; // 이번 라운드에 보낼 측정 횟수
@@ -3470,12 +3503,14 @@ function VirtualSensorLab({
     // ── ④ 내 데이터 SQL로 조회하기 (NEW — U3-1/U3-3, 마지막 단계 뒤 게이트 없음) ──
     {
       key: "sql",
-      label: pick(lang, "SQL 조회", "SQL query"),
+      label: sqlDone
+        ? pick(lang, "SQL 조회 ✓", "SQL query ✓")
+        : pick(lang, "SQL 조회", "SQL query"),
       title: pick(lang, "내 데이터 SQL로 조회하기", "Query your own data with SQL"),
       sub: pick(
         lang,
-        "방금 내 입김과 급수가 만든 행을 SQL로 직접 찾아보세요.",
-        "Find, with SQL yourself, the very rows your breath and watering just made."
+        "실행 직전에 온습도 센서에 입김을 한 번 불고, 3초 뒤 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
+        "Right before you run it, breathe once on the temp/humidity sensor and wait 3 seconds. You'll see the humidity in the top row (the most recent timestamp) jump."
       ),
       content: !power ? (
         powerGuard
@@ -3485,6 +3520,7 @@ function VirtualSensorLab({
           deviceId={deviceId}
           rows={rows}
           getCount={() => Promise.resolve(rows.filter((r) => r.device_id === deviceId).length)}
+          onSuccess={() => setSqlDone(true)}
         />
       ),
     },
@@ -3505,7 +3541,15 @@ function VirtualSensorLab({
         step={3}
         emoji={<Thermometer className="w-8 h-8 text-g1" />}
         title={pick(lang, "IoT 센서 연결", "Connect an IoT sensor")}
-        sub={pick(lang, "온도·습도·토양수분 센서 값을 실시간으로 전송해요", "Send temperature, humidity, and soil moisture readings in real time")}
+        sub={
+          sqlDone
+            ? pick(lang, "온도·습도·토양수분 센서 값을 실시간으로 전송해요", "Send temperature, humidity, and soil moisture readings in real time")
+            : pick(
+                lang,
+                "온도·습도·토양수분 센서 값을 실시간으로 전송해요 · ④ SQL 조회를 아직 안 해봤어요",
+                "Send temperature, humidity, and soil moisture readings in real time · Step 4: you haven't tried the SQL query yet"
+              )
+        }
         active={active}
       />
 
