@@ -847,7 +847,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(CAMERA_NOTES).toContain(state.camera_frames[0].note);
   });
 
-  test("6. 캡스톤 — 4 STEP 완료 시드 후 목업 4종·규칙 추가·soil<40 프리셋에서 작동", async ({
+  test("6. 캡스톤 — 4 STEP 완료 시드 후 목업 4종·규칙 코드 셀(정답·세미콜론 오답)·드롭다운 폴백·soil<40 프리셋에서 작동", async ({
     page,
   }) => {
     // 4 STEP 완료 상태를 localStorage에 시드 (페이지 스크립트 실행 전 주입)
@@ -866,6 +866,23 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("최근 진단 1건")).toBeVisible(); // AI 진단
     await expect(page.getByText("LIVE", { exact: true })).toBeVisible(); // 카메라
     await expect(page.getByText("먼저 연결하면")).toHaveCount(0); // 잠금 카드 없음
+
+    // ━━━ 규칙 직접 코딩(기본) — farm_rules.py 코드 셀 ━━━
+    const ruleCell = page.getByPlaceholder("if soil < 40: give_water()");
+    // 오답: 세미콜론 — 파이썬은 세미콜론을 붙이지 않는다 (자바스크립트와 대비)
+    await ruleCell.fill("if hum > 80: fan_on();");
+    await page.getByRole("button", { name: "추가", exact: true }).click();
+    await expect(page.getByText("파이썬은 세미콜론을 붙이지 않아요")).toBeVisible();
+    // 정답: 과습 → 환기팬 (아래 드롭다운 경로의 soil 규칙과 겹치지 않고,
+    // '맑고 건조' 프리셋(hum 30)에서는 발동하지 않아 시뮬레이터 단언이 그대로 유지된다)
+    await ruleCell.fill("if hum > 80: fan_on()");
+    await page.getByRole("button", { name: "추가", exact: true }).click();
+    await expect(
+      page.getByText("만약 습도가 80%를 넘으면(과습) → 환기팬을 켠다").first()
+    ).toBeVisible();
+
+    // ━━━ 접힘을 열면 기존 드롭다운 빌더가 그대로 있다 ━━━
+    await page.getByText("코드가 어려우면 버튼으로 만들기").click();
 
     // 조건 셀렉트에 토양수분 40% 조건 존재
     const condSelect = page.getByLabel("만약 (조건)");

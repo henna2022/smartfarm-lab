@@ -2,7 +2,7 @@
 
 // ━━━ 내 스마트팜 앱 미리보기 (PC 화면 + 폰 사이즈 결과물) ━━━
 //   실습은 PC 와이드로 하지만, 결과물(완성 앱)은 실제 모바일 앱 크기로 보여준다.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import {
@@ -25,6 +25,7 @@ import {
   josa,
   useRequireRoom,
 } from "../shared";
+import { parseRuleCell } from "./parseRuleCell";
 import { Lang, pick, useLang } from "@/lib/lang";
 import {
   eduConfigured,
@@ -52,6 +53,7 @@ import {
   Droplets,
   Bug,
   Leaf,
+  Play,
 } from "lucide-react";
 
 // 하늘 상태 → lucide 아이콘 (기존 SKY_EMOJI 맵 대체)
@@ -186,19 +188,20 @@ function actionLabel(action: string, lang: Lang): string {
 //   automation_rules에 저장되는 condition·action 문자열(위 CONDITIONS.label· ACTIONS)은
 //   그대로 두고, 화면에서만 "파이썬으로 쓰면 이렇게" 두 줄을 보여준다. 변수·함수 이름은
 //   조건·행동 각각의 id(값)에 1:1로 묶어 항상 같은 이름을 쓴다 — 그래야 규칙이 여러 개라도
-//   같은 조건은 항상 같은 변수로 보인다. 값 비교(sky·ai_result)는 실제 저장 라벨을 굳이
-//   드러내지 않고, 코드 안의 상수처럼 영문 토큰(rain·disease·pest)으로 고정한다.
+//   같은 조건은 항상 같은 변수로 보인다. 변수 이름은 판서(슬라이드 27)·규칙 코드 셀
+//   파서(parseRuleCell)와 완전히 같다 — 학생이 코드 셀에 친 문장이 코드 뷰에 그대로
+//   다시 보여야(라운드트립) 헷갈리지 않는다. 불리언 변수는 비교 없이 그 자체로 조건.
 const CONDITION_PY: Record<string, string> = {
-  "비가 온다는 예보면": 'sky == "rain"',
-  "바깥 기온이 30°C를 넘으면": "air_temp > 30", // 날씨(STEP 1)에서 온 기온
-  "병해가 의심되면": 'ai_result == "disease"',
-  "해충 흔적이 보이면": 'ai_result == "pest"',
+  "비가 온다는 예보면": "rain_forecast",
+  "바깥 기온이 30°C를 넘으면": "outside_temp > 30", // 날씨(STEP 1)에서 온 기온
+  "병해가 의심되면": "disease",
+  "해충 흔적이 보이면": "pest",
   "습도가 40% 아래로 내려가면(건조)": "hum < 40",
   "습도가 80%를 넘으면(과습)": "hum > 80",
   "센서 온도가 30°C를 넘으면": "temp > 30", // 내 보드(STEP 3)가 잰 온도
   "토양수분이 40% 아래로 내려가면(마름)": "soil < 40",
-  "열매가 감지되면": "fruit_detected",
-  "잎이 시들어 보이면": "leaf_wilted",
+  "열매가 감지되면": "fruit",
+  "잎이 시들어 보이면": "wilting",
 };
 
 // 함수 호출부는 언어와 무관(코드는 언어를 안 바꾼다) — 급수만 안전장치(4초)를 알려주는
@@ -371,6 +374,10 @@ const RULE_BUILDER_COPY = {
         움직여요.
       </>
     ),
+    cellGuide: "변수와 행동 함수 이름은 판서(슬라이드 27·28)의 표를 보고 그대로 써요.",
+    cellRun: "추가",
+    cellAdded: "규칙을 추가했어요 — 아래 목록에서 확인해요.",
+    builderToggle: "코드가 어려우면 버튼으로 만들기",
     condLabel: "만약 (조건)",
     condPlaceholder: "조건을 골라요",
     actionLabel: "그러면 (행동)",
@@ -384,7 +391,7 @@ const RULE_BUILDER_COPY = {
         <b className="text-txt2">센서 온도</b>는 STEP 3 내 보드에서 와요.
       </>
     ),
-    noRules: "아직 규칙이 없어요. 위에서 조건과 행동을 골라 첫 규칙을 만들어 보세요.",
+    noRules: "아직 규칙이 없어요. 위 코드 셀에 첫 규칙을 써 보세요.",
     codeIntro: "방금 만든 규칙은 코드로 이렇게 써요. 파이썬 시간에 배운 if문이에요.",
     deleteRule: "규칙 삭제",
     dataStatus: "데이터 조합 현황",
@@ -414,6 +421,10 @@ const RULE_BUILDER_COPY = {
         starts thinking for itself.
       </>
     ),
+    cellGuide: "Write variable and action function names exactly as on the board (slides 27 and 28).",
+    cellRun: "Add",
+    cellAdded: "Rule added — check the list below.",
+    builderToggle: "If the code feels hard, build with buttons",
     condLabel: "If (condition)",
     condPlaceholder: "Pick a condition",
     actionLabel: "Then (action)",
@@ -427,7 +438,7 @@ const RULE_BUILDER_COPY = {
         <b className="text-txt2">sensor temp</b> comes from your STEP 3 board.
       </>
     ),
-    noRules: "No rules yet. Pick a condition and action above to build your first rule.",
+    noRules: "No rules yet. Type your first rule in the code cell above.",
     codeIntro: "Here's the rule you just made, written as code — the if-statement you learned in Python class.",
     deleteRule: "Delete rule",
     dataStatus: "Data combination status",
@@ -450,11 +461,100 @@ const RULE_BUILDER_COPY = {
   },
 } as const;
 
+// ━━━ farm_rules.py 코드 셀 — yolo/page.tsx 의 CodeCell 과 같은 시각 언어 ━━━
+//   (다크 창 + 타이틀 바 점 3개 + 오류/안내 배너 + 실행 바). 규칙을 파이썬 한 줄 if로
+//   직접 타이핑하는 캡스톤 기본 입력. props(에러/성공)로 갈아끼우는 순수 표시 컴포넌트라
+//   memo — 방 상태 변경에 따른 잦은 리렌더에 안 흔들린다.
+const RuleCodeCell = memo(function RuleCodeCell({
+  id,
+  filename,
+  value,
+  onChange,
+  onRun,
+  error,
+  notice,
+  runLabel,
+  placeholder,
+}: {
+  id: string;
+  filename: string;
+  value: string;
+  onChange: (v: string) => void;
+  onRun: () => void;
+  error?: string | null;
+  notice?: string | null;
+  runLabel: string;
+  placeholder?: string;
+}) {
+  return (
+    <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
+      <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
+        <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
+          <span className="w-3 h-3 rounded-full bg-[#f87171]" />
+          <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
+          <span className="w-3 h-3 rounded-full bg-[#34d399]" />
+        </span>
+        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
+          {filename}
+        </span>
+      </div>
+      <div className="py-3 px-3.5">
+        <label htmlFor={id} className="sr-only">
+          {filename}
+        </label>
+        <textarea
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          rows={1}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder={placeholder}
+          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#7d97a6] focus:outline-none thin-scroll"
+        />
+      </div>
+      {error && (
+        <div
+          role="alert"
+          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] font-mono text-[11.5px] leading-relaxed text-[#fca5a5]"
+          style={{ animation: "fadeIn 0.2s ease-out" }}
+        >
+          ERROR: {error}
+        </div>
+      )}
+      {!error && notice && (
+        <div
+          role="status"
+          className="px-3.5 py-2.5 bg-[#2a2411] border-t border-[#7f6a1d] font-mono text-[11.5px] leading-relaxed text-[#fde68a]"
+          style={{ animation: "fadeIn 0.2s ease-out" }}
+        >
+          {notice}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
+        <button
+          type="button"
+          onClick={onRun}
+          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition shrink-0"
+        >
+          <Play className="w-3.5 h-3.5 shrink-0" /> {runLabel}
+        </button>
+      </div>
+    </div>
+  );
+});
+
 function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
   const lang = useLang();
   const c = RULE_BUILDER_COPY[lang];
   const [condIdx, setCondIdx] = useState<number | "">("");
   const [action, setAction] = useState<string>("");
+  // farm_rules.py 코드 셀(기본 입력) 상태 — 드롭다운 빌더와 같은 규칙 목록에 추가한다
+  const [ruleCode, setRuleCode] = useState("");
+  const [ruleError, setRuleError] = useState<string | null>(null);
+  const [ruleNotice, setRuleNotice] = useState<string | null>(null);
 
   const rules = state.automation_rules;
   const sources = automationSourcesUsed(state);
@@ -476,6 +576,27 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
     setAction("");
   };
 
+  // farm_rules.py 코드 셀 실행 — 파싱 성공 시 드롭다운 빌더와 똑같은 규칙 객체를 추가한다.
+  // 중복 검사는 기존 것 재사용(문구도 기존 duplicate 그대로).
+  const runRuleCell = () => {
+    const res = parseRuleCell(ruleCode, lang);
+    if (!res.ok) {
+      setRuleError(res.error);
+      setRuleNotice(null);
+      return;
+    }
+    const exists = rules.some((r) => r.condition === res.condition && r.action === res.action);
+    if (exists) {
+      setRuleError(c.duplicate);
+      setRuleNotice(null);
+      return;
+    }
+    addRule(room, { source: res.source, condition: res.condition, action: res.action });
+    setRuleError(null);
+    setRuleNotice(c.cellAdded);
+    setRuleCode("");
+  };
+
   return (
     <section className="mt-10 rounded-3xl bg-bg-card p-6 sm:p-8 shadow-sm">
       <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
@@ -483,9 +604,29 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
       </h2>
       <p className="text-sm text-txt2 leading-relaxed mb-6">{c.intro}</p>
 
-      {/* 규칙 입력 (조건 + 행동 → 추가) */}
-      <div className="rounded-2xl bg-g5 p-4 sm:p-5 mb-6">
-        <div className="grid sm:grid-cols-[1fr_auto_1fr_auto] gap-3 items-end">
+      {/* 규칙 입력 기본: farm_rules.py 코드 셀 — 파이썬 한 줄 if를 직접 타이핑한다 */}
+      <div className="mb-3">
+        <p className="text-xs text-txt3 leading-relaxed mb-2">{c.cellGuide}</p>
+        <RuleCodeCell
+          id="rule-code-cell"
+          filename="farm_rules.py"
+          value={ruleCode}
+          onChange={setRuleCode}
+          onRun={runRuleCell}
+          error={ruleError}
+          notice={ruleNotice}
+          runLabel={c.cellRun}
+          placeholder="if soil < 40: give_water()"
+        />
+      </div>
+
+      {/* 접힘: 기존 드롭다운 빌더 — 코드가 어려운 학생을 위한 구제 경로 (기능 무변경) */}
+      <details className="mb-6">
+        <summary className="cursor-pointer select-none text-xs font-bold text-txt2 hover:text-txt py-1">
+          {c.builderToggle}
+        </summary>
+        <div className="rounded-2xl bg-g5 p-4 sm:p-5 mt-2">
+          <div className="grid sm:grid-cols-[1fr_auto_1fr_auto] gap-3 items-end">
           <label className="block">
             <span className="text-xs font-bold text-g1 mb-1.5 block">{c.condLabel}</span>
             <select
@@ -534,9 +675,10 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
             {c.addBtn}
           </button>
         </div>
-        {duplicate && <p className="text-xs font-bold text-[#B45309] mt-3">{c.duplicate}</p>}
-        <p className="text-xs text-txt3 leading-relaxed mt-3">{c.hint}</p>
-      </div>
+          {duplicate && <p className="text-xs font-bold text-[#B45309] mt-3">{c.duplicate}</p>}
+          <p className="text-xs text-txt3 leading-relaxed mt-3">{c.hint}</p>
+        </div>
+      </details>
 
       {/* 만든 규칙 목록 (+ 규칙마다 파이썬 if문 번역 코드 뷰, 표시 전용 — U5-1) */}
       <div className="space-y-2.5 mb-6">
