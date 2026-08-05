@@ -599,7 +599,7 @@
 <section data-label=".env.local 만들기" style="background:#FAFAF7;display:flex;flex-direction:column;justify-content:center;padding:72px 110px 56px;box-sizing:border-box;font-family:'Paperlogy',sans-serif;color:#1A1A1A;"
   data-speaker-notes="3.5분(읽기 1.5 + 쓰기 2). 순서를 지키세요 — 먼저 읽고, 그다음 씁니다. 읽는 1.5분은 줄이지 마세요.
 ① 먼저 코드를 같이 읽습니다. 학생들이 앱에서 STEP 1 → 다음 › 을 눌러 &quot;.env.local 파일 만들기&quot; 화면에 들어오게 합니다. 위쪽에 회색 weather.js 창(읽기 전용)이 있습니다.
-【멘트】 &quot;앱 코드를 한번 봅시다. 첫 줄을 같이 읽어 볼게요. const KMA_SERVICE_KEY = process.env.KMA_SERVICE_KEY;
+【멘트】 &quot;앱 코드를 한번 봅시다. 첫 줄을 같이 읽어 볼게요. const serviceKey = process.env.KMA_SERVICE_KEY;
 여기 어디에 인증키가 적혀 있나요? …… 없죠. 없어요. 대신 이름 하나만 있습니다. 노란색으로 칠해진 저 글자, 뭐라고 읽나요?&quot;
 학생이 KMA_SERVICE_KEY를 직접 찾아 읽게 하세요. 선생님이 먼저 불러 주면 이 장의 절반이 날아갑니다.
 &quot;맞아요. 코드는 값을 모릅니다. 이름만 알아요. 그리고 그 이름으로 코드 바깥의 파일에서 값을 찾아 옵니다. 이름과 값을 떼어 놓는 것 — 이게 개발 현장에서 열쇠를 보관하는 방법이에요.&quot;
@@ -649,7 +649,7 @@
       <span style="font-size:20px;font-weight:700;color:#555555;margin-left:8px;">weather.js</span>
       <span style="font-size:16px;font-weight:700;color:#999999;padding:4px 12px;border-radius:8px;background:#FFFFFF;">읽기 전용</span>
     </div>
-    <div style="background:#F9F9F7;padding:24px 28px;font-family:'SFMono-Regular',Consolas,monospace;font-size:26px;color:#333333;">const KMA_SERVICE_KEY = process.env.<span style="background:#FFE28A;color:#3A2E00;padding:2px 8px;border-radius:6px;font-weight:700;">KMA_SERVICE_KEY</span>;</div>
+    <div style="background:#F9F9F7;padding:24px 28px;font-family:'SFMono-Regular',Consolas,monospace;font-size:26px;color:#333333;">const serviceKey = process.env.<span style="background:#FFE28A;color:#3A2E00;padding:2px 8px;border-radius:6px;font-weight:700;">KMA_SERVICE_KEY</span>;</div>
     <div style="background:#1E2B22;padding:16px 28px;display:flex;align-items:center;gap:14px;">
       <span style="font-size:20px;font-weight:700;color:#A8E6C7;">.env.local</span>
     </div>
@@ -2651,7 +2651,7 @@ where device_id = 'esp32-07' limit 5;</pre>
   </div>
 </section>
 
-<section data-label="38 이제 여러분 앱에서 직접 만듭니다" data-speaker-notes="⏱ 학생 실습 10분(123:00~133:00). 결합 규칙 7분 + 이중 경계 3분. 이 10분은 어떤 경우에도 자르지 않는다. ▶ 지시 ①: “방금 표에서 본 두 줄을 여러분 규칙으로 만들어 봅시다. 캡스톤 화면으로 돌아가서, 조건 두 개를 and 로 묶어요.” 학생은 앱의 「심화 — 결합 진단」 칸에 미션 두 개가 떠 있는 것을 그대로 보고 만든다. 정답 코드는 화면에도 슬라이드에도 없다 — 판서의 변수 표(soil·disease·wilting)에서 학생이 옮겨 와야 한다. 3분 넘게 막힌 학생에게만 “판서 표의 흙 줄과 잎 줄을 보세요”라고 짚어 준다. ▶ 지시 ②(발동 확인): “만든 규칙이 진짜 반응하는지 봅시다. 폭우를 누르고, 병해 발생도 눌러 보세요.” 하나만 눌러서는 발동하지 않는다 — 그게 and 의 뜻이다. 이 장면을 꼭 각자 손으로 확인시킬 것. ▶ 지시 ③(이중 경계): “40% 하나로만 두면 그 근처에서 켜졌다 꺼졌다 해요. 켜는 값과 끄는 값을 다르게 정해 보세요.” 켜는 경계가 더 낮아야 한다는 것만 알려 주고 숫자는 학생이 고른다. 완충 구간이 3%p 미만이면 앱이 좁다고 되돌려 준다. Q. “and 없이 규칙 두 개로 나누면 안 되나요?” → 그 자리에서 만들어 보게 한다. 어느 한쪽만 참이어도 발동한다(OR). 이 대비가 이 실습의 핵심. 다 만든 학생은 활동지 활동 6 ③④ 칸에 자기가 친 규칙 두 줄을 그대로 옮겨 적는다. 교사는 순회하며 「결합 규칙 2/2」를 확인한다." style="background:#FAFAF7;overflow:hidden;">
+<section data-label="38 이제 여러분 앱에서 직접 만듭니다" data-speaker-notes="⏱ 학생 실습 10분(123:00~133:00). 결합 규칙 7분 + 이중 경계 3분. 이 10분은 어떤 경우에도 자르지 않는다. ▶ 지시 ①: “방금 표에서 본 두 줄을 여러분 규칙으로 만들어 봅시다. 캡스톤 화면으로 돌아가서, 조건 두 개를 and 로 묶어요.” 학생은 앱의 「심화 — 결합 진단」 칸에 미션 두 개가 떠 있는 것을 그대로 보고 만든다. 정답 코드는 화면에도 슬라이드에도 없다 — 판서의 변수 표(soil·disease·wilting)에서 학생이 옮겨 와야 한다. 3분 넘게 막힌 학생에게만 “판서 표의 흙 줄과 잎 줄을 보세요”라고 짚어 준다. ▶ 지시 ②(발동 확인): “만든 규칙이 진짜 반응하는지 봅시다. 폭우를 누르고, 병해 발생도 눌러 보세요.” 하나만 눌러서는 발동하지 않는다 — 그게 and 의 뜻이다. 이 장면을 꼭 각자 손으로 확인시킬 것. ▶ 지시 ③(이중 경계): “40% 하나로만 두면 그 근처에서 켜졌다 꺼졌다 해요. 켜는 값과 끄는 값을 다르게 정해 보세요.” 켜는 경계가 더 낮아야 한다는 것만 알려 주고 숫자는 학생이 고른다. 완충 구간이 3%p 미만이면 앱이 좁다고 되돌려 준다. Q. “and 없이 규칙 두 개로 나누면 안 되나요?” → 그 자리에서 만들어 보게 한다. 어느 한쪽만 참이어도 발동한다(OR). 이 대비가 이 실습의 핵심. 다 만든 학생은 활동지 활동 6 ③번 칸에 자기가 친 규칙 두 줄을 그대로 옮겨 적고, ④번은 발동 확인 체크를 한다. 교사는 순회하며 「결합 규칙 2/2」를 확인한다." style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:96px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:28px;">
       <div aria-hidden="true" style="width:10px;height:64px;border-radius:5px;background:#0F4636;flex:0 0 auto;"></div>
