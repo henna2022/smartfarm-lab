@@ -18,6 +18,9 @@ import {
   activateStation,
   deactivateStation,
   wizardKey,
+  safeGet,
+  safeSet,
+  safeRemove,
   type CameraRow,
 } from "@/lib/sim";
 import {
@@ -36,6 +39,7 @@ import {
   Term,
   useRequireRoom,
   type WizardSubStep,
+  useAutoGrowTextarea,
 } from "../shared";
 import { useLang, pick, type Lang } from "@/lib/lang";
 import {
@@ -63,6 +67,14 @@ type Trainer = typeof import("@/lib/trainer");
 type LoadedModel = NonNullable<Awaited<ReturnType<Trainer["loadHead"]>>>;
 type Prediction = import("@/lib/trainer").Prediction;
 
+// 카메라가 "열리기는 했는데 프레임이 안 오는" 자리를 푸는 상한.
+//   getUserMedia 가 throw 하면 connect() 의 catch 가 체험 모드로 넘겨 주지만, 다른 앱이
+//   카메라를 잡고 있거나 가상 카메라가 물린 자리는 getUserMedia 가 **성공**한다. 그때는
+//   onLoadedData 가 끝내 안 와서 videoReady 가 false 로 남고 촬영 버튼이 영구히 잠긴다 —
+//   ② 세부 단계의 게이트가 "한 장 이상 촬영"이라 STEP 4 를 끝낼 수 없다.
+//   STEP 2 ②(yolo/page.tsx CAM_FIRST_FRAME_MS)에서 같은 고장을 8초로 푸는 것과 같은 값.
+const CAM_FIRST_FRAME_MS = 8000;
+
 // 판단보류 기준 — lib/trainer.ts 의 HOLD_THRESHOLD 와 같은 값
 const HOLD_THRESHOLD = 75;
 // 저장 데이터용 라벨 — camera_frames.note 에 그대로 박히는 값이라 언어와 무관하게 고정한다.
@@ -82,7 +94,19 @@ const NOTE_DISPLAY_EN: Record<string, string> = {
   "스냅샷": "Snapshot",
 };
 function noteDisplay(lang: Lang, note: string): string {
-  return lang === "en" ? NOTE_DISPLAY_EN[note] ?? note : note;
+  if (lang !== "en") return note;
+  const exact = NOTE_DISPLAY_EN[note];
+  if (exact) return exact;
+  // 진짜 AI 판정은 「<판정 라벨> <신뢰도>%」 형태로 저장된다(예: "병해 잎 81%").
+  //   정확 일치 맵만 보면 이 형태가 통째로 비껴가, 한 목록 안에서 체험 장면은 영어인데
+  //   AI 판정만 한국어로 남아 두 언어가 섞였다. 라벨 부분만 표시용으로 바꿔친다
+  //   (저장값은 그대로 — i18n 불변식).
+  const m = /^(.+?)\s(\d+)%$/.exec(note);
+  if (m) {
+    const label = CLASS_DISPLAY_EN[m[1]];
+    if (label) return `${label} ${m[2]}%`;
+  }
+  return note;
 }
 
 // 판정 라벨(lib/trainer 데이터: 건강한 잎/병해 잎/판단보류)의 en 표시 맵
@@ -234,6 +258,19 @@ function checkCodeLine(
           `알파벳 대소문자까지 정확히 맞춰 써요. 지금 입력: 「${w}」`,
           `Match uppercase and lowercase letters exactly. You typed: "${w}"`
         );
+      // 괄호 안에 빈칸을 넣으면 word()가 그 앞에서 끊겨 「model.predict(」 처럼 잘린 인용이
+      // 나가고, 무엇이 잘못됐는지 안 보인다. 괄호 안 빈칸을 따로 짚어 준다.
+      const restOfLine = s.slice(i).split("\n")[0];
+      // 괄호 앞이든 안이든 빈칸이 들어가면 word()가 그 앞에서 끊겨 「webcam.capture」 처럼
+      // 잘린 인용이 나가고 무엇이 잘못됐는지 안 보인다. 빈칸만 지우면 정답이 되는 경우를 짚는다.
+      // 실제로 호출식 안에 빈칸이 있을 때만 — `webcam.capture();;` 처럼 빈칸이 하나도
+      // 없는 입력에서도 공백 제거 비교는 참이 되어 엉뚱한 안내가 나갔다.
+      const callRegion = restOfLine.slice(0, (restOfLine.indexOf(")") + 1) || restOfLine.length);
+      if (restOfLine.replace(/\s+/g, "").startsWith(callExpr) && /\s/.test(callRegion))
+        return m(
+          `함수 이름과 괄호 사이에는 빈칸을 넣지 않아요 — 붙여 써요: ${callExpr}; 지금 입력: 「${restOfLine.trim()}」`,
+          `No spaces between the function name and its parentheses — write ${callExpr}; You typed: "${restOfLine.trim()}"`
+        );
       const [tk, te] = gotClause(w);
       return m(
         `${lineNo}번째 줄은 ${callExpr}; 이어야 해요. ${tk}`,
@@ -275,7 +312,7 @@ function checkCameraCode(input: string, lang: Lang = "ko"): CodeCheck {
   const err = (error: string): CodeCheck => ({ ok: false, error });
   const m = (ko: string, en: string): CodeCheck => err(pick(lang, ko, en));
   // PPT·판서를 옮길 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)만 일반 공백으로 (검사 완화 아님)
-  const raw = input.replace(/ /g, " ");
+  const raw = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ");
   if (!raw.trim())
     return m(
       "화면(또는 판서)의 코드 두 줄을 그대로 입력한 뒤 실행을 눌러요.",
@@ -320,7 +357,7 @@ type HoldCheck =
 function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
   const err = (error: string): HoldCheck => ({ ok: false, error });
   const m = (ko: string, en: string): HoldCheck => err(pick(lang, ko, en));
-  const s = input.replace(/ /g, " ").trim();
+  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
   if (!s) return m("코드를 입력한 뒤 실행을 눌러요.", "Type the code, then press Run.");
   if (s.includes("\n")) return m("한 줄로 이어 써요.", "Write it on a single line.");
   let i = 0;
@@ -393,11 +430,18 @@ function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
   }
 
   const w = word();
-  const numStr = w.endsWith(";") ? w.slice(0, -1) : w;
+  // 뒤딸린 세미콜론은 몇 개든 떼고 숫자를 본다 — 하나만 떼면 "0.6;;" 이 숫자가 아닌 걸로
+  // 잡혀 "숫자를 써야 해요"가 숫자를 짚는 자기모순 안내가 된다.
+  const numStr = w.replace(/;+$/, "");
   if (!/^\d*\.?\d+$/.test(numStr)) {
     const [tk, te] = gotClause(w);
     return m(`숫자를 써야 해요. ${tk}`, `It should be a number. ${te}`);
   }
+  if (/;;+$/.test(w))
+    return m(
+      "세미콜론(;)은 문장 끝에 하나만 붙여요.",
+      "Use just one semicolon (;) at the end of the statement."
+    );
   i += numStr.length;
 
   if (i >= s.length)
@@ -422,6 +466,14 @@ function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
 
   let num = Number(numStr);
   if (!Number.isFinite(num)) return m("숫자를 알아볼 수 없어요.", "Couldn't read that number.");
+  // %로 생각한 학생이 75 를 치면 조용히 0.99 로 올라가, 신뢰도 80% 판정이 「판단보류」로
+  //   뒤집힌다 — 학생은 75% 기준을 세운 줄 알고 활동지에 그렇게 적는다. 쌍둥이 셀인
+  //   STEP 2 ⑦ threshold 는 같은 실수를 오류로 돌려세운다. 여기도 같은 말을 한다.
+  if (num > 1)
+    return m(
+      `기준은 0~1 사이 비율로 써요 — ${numStr}%는 ${(num / 100).toFixed(2)}예요.`,
+      `Write HOLD as a 0-1 ratio — ${numStr}% is ${(num / 100).toFixed(2)}.`
+    );
   let clamped = false;
   if (num < HOLD_CELL_MIN) {
     num = HOLD_CELL_MIN;
@@ -447,6 +499,9 @@ const COPY = {
     station: {
       title: "실물 카메라 연결",
       sub: "책상 위 USB 웹캠(NC-150)으로 진짜 잎을 찍어 내 AI로 판정해요",
+      // 웹캠이 없는 자리 — 「책상 위 USB 웹캠(NC-150)」을 찾게 두지 않는다
+      titleFallback: "카메라(영상) 연결",
+      subFallback: "체험용 카메라로 같은 흐름을 익히고, 내 AI가 견본 잎을 판정하는 것을 봐요",
     },
     banner: {
       text: (
@@ -499,6 +554,7 @@ const COPY = {
       selectLabel: "카메라 선택 (여러 대일 때)",
       cameraOption: (i: number) => `카메라 ${i + 1}`,
       usbFallbackLabel: "USB 웹캠",
+      switchFailed: "그 카메라로 바꾸지 못했어요 — 다른 프로그램이 쓰고 있거나 케이블이 빠졌을 수 있어요. 지금 카메라 그대로 이어서 해도 돼요.",
       stepTitleFallback: "체험용 카메라 열기",
       stepBodyFallback: "실제 웹캠 대신, 버튼 한 번으로 연결되는 체험용 카메라로 같은 흐름을 익혀요.",
       connectBtnFallback: "카메라 연결하기",
@@ -584,17 +640,23 @@ const COPY = {
       codeSlotLabel: "판정 결과",
       // F10 — 첫 판정 전 게이트: 학생이 이 두 줄을 직접 타이핑해야 촬영 버튼이 열린다
       codeGateBody:
-        "촬영 · AI 판정 버튼은 이 코드 두 줄을 직접 입력하고 실행해야 켜져요. 화면(또는 판서)의 코드를 그대로 옮겨 써 보세요.",
-      codeGatePlaceholder: "화면(또는 판서)의 코드 두 줄을 그대로 입력해요",
+        "촬영 · AI 판정 버튼은 이 코드 두 줄을 직접 입력하고 실행해야 켜져요. 판서의 코드 두 줄을 그대로 옮겨 써요 — 세미콜론(;)까지 그대로예요.",
+      codeGatePlaceholder: "판서의 코드 두 줄을 그대로 입력해요",
       codeRescueLabel: "붙여넣어 실행",
       codeGateDoneNote: "코드를 실행했어요! 이제부터는 버튼만 눌러도 같은 코드가 실행돼요.",
       captureGuidance: "한 장은 가까이·밝게, 한 장은 멀리·어둡게 찍어 신뢰도를 비교해 보세요.",
       btnNeedCode: "먼저 위 코드를 실행하세요",
+      // 카메라가 켜졌는데 화면이 안 들어오는 자리 — 8초 뒤에 이 안내와 탈출로가 열린다
+      noFrameTitle: "카메라가 켜졌는데 화면이 안 들어와요",
+      noFrameBody:
+        "다른 프로그램이 웹캠을 쓰고 있을 때 이렇게 돼요. USB를 다시 꽂거나 웹캠을 쓰는 다른 프로그램을 닫고 「웹캠 다시 연결」을 눌러 보세요. 기다리지 말고 체험 카메라로 이어서 해도 되고, 선생님께 알려 주세요.",
+      noFrameRetry: "웹캠 다시 연결",
+      noFrameFallback: "체험 카메라로 이어서 하기",
     },
     deepDive: {
       // F11(심화) — HOLD 상수 셀: 이 화면 한정 판단보류 기준 실험 (저장 기준 75%는 불변)
-      title: "빨리 끝났다면",
-      body: "판단보류 기준을 코드로 직접 바꿔보세요. HOLD 값을 고쳐 실행한 뒤 다시 촬영하면, 이 화면에서만 그 기준으로 판정을 다시 봐요. 실제로 저장되는 기준은 여전히 75%예요.",
+      title: "한 걸음 더 (심화 · 전원)",
+      body: "판단보류 기준을 코드로 직접 바꿔보세요. HOLD 값을 고쳐 실행하면 방금 찍은 사진의 판정이 그 자리에서 다시 계산돼요 (다시 찍어도 같은 기준으로 봐요). 실제로 저장되는 기준은 여전히 75%예요. STEP 2 ⑦에서 threshold 로 바꿔 본 것과 같은 기준이고, 여기서는 HOLD 라는 이름으로 이 화면만 바꿉니다.",
       badge: (pct: number) => `이 화면에서만 적용 중: ${pct}%`,
     },
     record: {
@@ -639,6 +701,8 @@ const COPY = {
     station: {
       title: "Connect a real camera",
       sub: "Use the desk USB webcam (NC-150) to photograph a real leaf and judge it with your AI",
+      titleFallback: "Connect a camera (video)",
+      subFallback: "Learn the same flow with the practice camera, and watch your AI judge a sample leaf",
     },
     banner: {
       text: (
@@ -692,6 +756,7 @@ const COPY = {
       selectLabel: "Choose a camera (if there are several)",
       cameraOption: (i: number) => `Camera ${i + 1}`,
       usbFallbackLabel: "USB webcam",
+      switchFailed: "Couldn't switch to that camera — another program may be using it, or the cable came out. You can carry on with the current one.",
       stepTitleFallback: "Open the practice camera",
       stepBodyFallback: "Instead of a real webcam, learn the same flow with a one-click practice camera.",
       connectBtnFallback: "Connect the camera",
@@ -722,13 +787,13 @@ const COPY = {
       blockedCta: "Go finish evaluation in STEP 2",
       noneTitle: (
         <>
-          <AlertTriangle className="w-4 h-4 shrink-0" /> No saved model yet — finish STEP
+          <AlertTriangle className="w-4 h-4 shrink-0" />{" "}No saved model yet — finish STEP
           2&apos;s holdout evaluation to save one.
         </>
       ),
       noneBody: (
         <>
-          You can still <b>shoot (save a snapshot)</b> without a model — you&apos;ll just
+          You can still <b>shoot (save a snapshot)</b>{" "}without a model — you&apos;ll just
           miss AI judgment.
         </>
       ),
@@ -777,17 +842,22 @@ const COPY = {
       ],
       codeSlotLabel: "judgment result",
       codeGateBody:
-        "The Shoot · AI judgment button turns on only after you type these two lines yourself and run them. Copy the code from the screen (or the board) exactly.",
-      codeGatePlaceholder: "Type the two lines of code from the screen (or board) exactly",
+        "The Shoot · AI judgment button turns on only after you type these two lines yourself and run them. Copy the two lines from the board exactly — semicolons (;) included.",
+      codeGatePlaceholder: "Type the two lines of code from the board exactly",
       codeRescueLabel: "Paste & run",
       codeGateDoneNote: "You ran the code! From now on, the button alone runs this same code.",
       captureGuidance:
         "Take one shot close and bright, and another far and dim, to compare the confidence.",
       btnNeedCode: "Run the code above first",
+      noFrameTitle: "The camera turned on, but no picture is coming through",
+      noFrameBody:
+        "This happens when another program is using the webcam. Replug the USB or close the other program, then press “Reconnect webcam”. You don't have to wait — you can carry on with the practice camera. Let your teacher know.",
+      noFrameRetry: "Reconnect webcam",
+      noFrameFallback: "Carry on with the practice camera",
     },
     deepDive: {
       title: "If you finish early",
-      body: "Change the hold-judgment threshold yourself, in code. Edit HOLD, run it, and shoot again — only this screen judges by your new threshold. The value that actually gets saved still uses 75%.",
+      body: "Change the hold-judgment threshold yourself, in code. Edit HOLD and run it — the shot you just took is re-judged on the spot (and so is the next one). The value that actually gets saved still uses 75%. It is the same threshold you moved as `threshold` in STEP 2 ⑦ — here it is called HOLD and changes this screen only.",
       badge: (pct: number) => `Active on this screen only: ${pct}%`,
     },
     record: {
@@ -807,7 +877,7 @@ const COPY = {
       conceptTitle: "Camera + your AI = automatic monitoring",
       conceptBody: (
         <>
-          What you just did is exactly how <b>automatic disease monitoring</b> works. The
+          What you just did is exactly how <b>automatic disease monitoring</b>{" "}works. The
           camera shoots on a schedule, and the AI you trained in STEP 2 judges it — so a
           person doesn&apos;t have to watch all the time. In the capstone, you&apos;ll turn
           this judgment into an <b>automation rule</b>.
@@ -865,6 +935,7 @@ function CodeCell({
   placeholder?: string;
   enterRuns?: boolean; // 한 줄 셀에서 Enter로 바로 실행 (여러 줄 셀은 Enter가 줄바꿈이어야 하므로 끔)
 }) {
+  const taRef = useAutoGrowTextarea(value);
   return (
     <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
       {/* 창 타이틀 바 */}
@@ -904,6 +975,7 @@ function CodeCell({
                 }
               : undefined
           }
+          ref={taRef}
           disabled={disabled}
           rows={rows}
           placeholder={placeholder}
@@ -911,7 +983,7 @@ function CodeCell({
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none disabled:opacity-60 pr-4 thin-scroll"
+          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll"
         />
       </div>
       {/* 오류 콘솔 — 처음 어긋난 지점을 짚어 스스로 고치게 한다 */}
@@ -1022,11 +1094,21 @@ export default function CameraStationPage() {
 
   // ── 실물 웹캠 ──
   const [mode, setMode] = useState<Mode>("real");
+  // 체험 모드로 넘어간 사실을 방별로 남긴다 — 남기지 않으면 다른 STEP 에 다녀오거나
+  //   새로고침 한 번에 다시 "real" 로 마운트되고, 위저드는 ② 로 복원돼 학생 앞에는
+  //   「먼저 웹캠을 연결해 주세요」만 남는다(그 화면에는 체험 카메라 버튼이 없다).
+  //   dg_*:room 규약이라 「이 방 초기화」 스윕이 함께 지운다.
+  const camModeKey = `dg_cammode:${room}`;
   const [camPhase, setCamPhase] = useState<CamPhase>("idle");
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   // 첫 프레임이 실제로 도착했는지 — 도착 전에 촬영하면 빈 화면이 찍히므로 버튼을 잠근다
   const [videoReady, setVideoReady] = useState(false);
+  // 켜졌는데 CAM_FIRST_FRAME_MS 안에 첫 프레임이 안 온 자리 — 안내와 탈출로를 연다
+  const [camNoFrame, setCamNoFrame] = useState(false);
+  // 카메라 전환 실패는 ① 연결 단계에서 난다 — 촬영 오류(shotError)와 섞으면
+  //   실패한 화면에서는 아무 말이 없고, ② 로 간 뒤에야 촬영이 실패한 것처럼 보인다.
+  const [switchErr, setSwitchErr] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -1050,6 +1132,23 @@ export default function CameraStationPage() {
   const [codeErr, setCodeErr] = useState<string | null>(null);
   const [codeErrCount, setCodeErrCount] = useState(0); // 2회부터 "붙여넣어 실행" 구제 버튼 노출
   const [codeGatePassed, setCodeGatePassed] = useState(false);
+  // 통과 여부는 방별로 남긴다 — 새로고침 한 번에 두 줄을 다시 치게 하지 않는다
+  //   (STEP 1 URL 해부 dg_urlparts·캡스톤 dg_farmvars 와 같은 방식이고,
+  //    「이 방 초기화」의 dg_*:room 스윕이 함께 지운다)
+  const codeGateKey = `dg_camcode:${room}`;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
+    setCodeGatePassed(safeGet(codeGateKey) === "1");
+  }, [codeGateKey]);
+  const passCodeGate = useCallback(() => {
+    setCodeGatePassed(true);
+    safeSet(codeGateKey, "1");
+  }, [codeGateKey]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
+    setMode(safeGet(camModeKey) === "fallback" ? "fallback" : "real");
+  }, [camModeKey]);
 
   // ── F11(심화): HOLD 상수 셀 — 이 화면 한정 판단보류 기준 (저장 기준 75%는 불변) ──
   const [holdInput, setHoldInput] = useState("const HOLD = 0.75;");
@@ -1116,6 +1215,17 @@ export default function CameraStationPage() {
     }
   }, [camPhase, deviceId]);
 
+  // 켜졌는데 첫 프레임이 안 오는 자리 — 스트림은 살려 둔 채(늦게 도착하면 onLoadedData 가
+  // 그대로 풀어 준다) 안내와 탈출로만 연다. 잠금을 자동으로 풀지 않는 이유: 프레임이 없는
+  // 상태로 찍으면 빈 화면이 저장돼 ② 게이트만 형식적으로 통과하고 판정은 무의미해진다.
+  //   (해제는 프레임이 실제로 도착한 자리 onLoadedData 와 재연결·전환 핸들러가 맡는다 —
+  //    STEP 2 의 camBlocked 와 같은 모양이라 효과 본문에서 setState 하지 않는다)
+  useEffect(() => {
+    if (camPhase !== "live" || videoReady) return;
+    const t = setTimeout(() => setCamNoFrame(true), CAM_FIRST_FRAME_MS);
+    return () => clearTimeout(t);
+  }, [camPhase, videoReady, deviceId]);
+
   // 위저드에서 다른 세부 단계로 갔다 돌아오면 <video> 가 새로 마운트되므로,
   // ref 콜백에서도 같은 스트림 연결을 수행한다 (STEP 2 의 attachVideo 패턴)
   const attachVideo = (el: HTMLVideoElement | null) => {
@@ -1137,14 +1247,51 @@ export default function CameraStationPage() {
     streamRef.current = null;
     setCamPhase("idle");
     setVideoReady(false);
+    setCamNoFrame(false);
     deactivateStation(room, "camera");
+  };
+
+  // USB 가 빠진 자리 — 프리뷰만 정리하고 **이미 찍은 결과(스테이션 완료)는 지우지 않는다.**
+  //   학생이 한 일을 기자재 사정으로 되돌리지 않기 위해서다.
+  const detachCamera = () => {
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+    setCamPhase("idle");
+    setVideoReady(false);
+    setCamNoFrame(false);
+  };
+
+  // 프레임이 안 오는 웹캠을 놓고 체험 카메라로 넘어간다 — getUserMedia 가 throw 했을 때
+  // connect() 의 catch 가 가는 길과 같은 자리다(스테이션 연결은 유지: 학생이 ① 을 이미 통과했다).
+  const giveUpRealCam = () => {
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+    setCamPhase("idle");
+    setVideoReady(false);
+    setCamNoFrame(false);
+    setMode("fallback");
+    safeSet(camModeKey, "fallback");
+    // 「체험 카메라로 이어서 하기」는 곧 체험 카메라를 연결하겠다는 뜻이다 —
+    //   ① 로 되돌아가 「카메라 연결하기」를 또 누르게 하지 않는다.
+    setFbPhase("ready");
+    setCamUrl("https://cam.smartfarm.app/live");
+  };
+
+  // 같은 웹캠을 처음부터 다시 연다 (USB 재연결·다른 프로그램 종료 뒤)
+  const reconnectRealCam = () => {
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+    setVideoReady(false);
+    setCamNoFrame(false);
+    setCamPhase("idle");
+    void connect();
   };
 
   // USB가 뽑히는 등 트랙이 끊기면 "연결된 척"으로 남지 않게 정리
   // (수동 stop()은 ended 이벤트를 발생시키지 않으므로 disconnect와 충돌하지 않는다)
   const watchTrackEnd = (stream: MediaStream) => {
     stream.getVideoTracks().forEach((tr) => {
-      tr.onended = () => disconnect();
+      tr.onended = () => detachCamera();
     });
   };
 
@@ -1164,15 +1311,13 @@ export default function CameraStationPage() {
       setDevices(devs);
       setDeviceId(settings?.deviceId ?? devs[0]?.deviceId ?? null);
       setCamPhase("live");
-      const label =
-        devs.find((d) => d.deviceId === settings?.deviceId)?.label || c.connect.usbFallbackLabel;
-      activateStation(room, "camera", { url: `usb://${label}` });
     } catch {
       // 권한 거부·카메라 없음 → 수업이 멈추지 않게 체험 모드 시뮬레이션으로
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
       setCamPhase("idle");
       setMode("fallback");
+      safeSet(camModeKey, "fallback");
     }
   };
 
@@ -1186,13 +1331,18 @@ export default function CameraStationPage() {
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = stream;
       setDeviceId(id);
+      setSwitchErr(null);
       setVideoReady(false); // 새 카메라 첫 프레임 도착까지 촬영 잠금
+      setCamNoFrame(false); // 안내는 새 카메라 기준으로 다시 잰다
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         videoRef.current.play().catch(() => undefined);
       }
     } catch {
-      /* 전환 실패 — 기존 카메라 유지 */
+      // 전환 실패 — 기존 카메라는 그대로 두되, 조용히 되돌아가지 않게 이유를 말한다.
+      //   (다른 앱이 그 웹캠을 잡고 있거나 케이블이 빠진 자리. 안 말하면 학생은
+      //    "골랐는데 안 바뀌네" 하고 내장캠으로 계속 찍는다)
+      setSwitchErr(c.connect.switchFailed);
     }
   };
 
@@ -1216,6 +1366,12 @@ export default function CameraStationPage() {
       }
       insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       setLastShot({ thumb, pred });
+      // 스테이션 완료는 "웹캠이 연결됐다"가 아니라 **학생이 한 장 찍었다**로 잡는다.
+      //   연결만으로 켜면 사진 0장에 진행도가 오르고, USB 가 빠지면(트랙 ended → disconnect)
+      //   이미 찍어 둔 결과가 있는데도 조용히 미완료로 되돌아간다. 체험 경로(fbGoLive)와도 규칙이 갈렸다.
+      const camLabel =
+        devices.find((d) => d.deviceId === deviceId)?.label || c.connect.usbFallbackLabel;
+      activateStation(room, "camera", { url: `usb://${camLabel}` });
     } catch {
       setShotError(c.judge.shotError);
     }
@@ -1231,14 +1387,14 @@ export default function CameraStationPage() {
       return;
     }
     setCodeErr(null);
-    setCodeGatePassed(true);
+    passCodeGate();
   };
 
   // 오류 2회부터 노출되는 구제 버튼 — 정답을 채워 넣고 곧바로 게이트를 통과시킨다
   const rescueCameraCode = () => {
     setCodeInput(CAMERA_CODE_ANSWER);
     setCodeErr(null);
-    setCodeGatePassed(true);
+    passCodeGate();
   };
 
   // ━━━ F11(심화): HOLD 상수 셀 — 이 화면 표시만 재계산, 저장·채점 기준(75%)은 불변 ━━━
@@ -1255,8 +1411,8 @@ export default function CameraStationPage() {
       res.clamped
         ? pick(
             lang,
-            `입력한 값이 허용 범위(${HOLD_CELL_MIN}~${HOLD_CELL_MAX})를 벗어나 ${(res.pct / 100).toFixed(2)}로 조정했어요.`,
-            `Your value was outside the allowed range (${HOLD_CELL_MIN}–${HOLD_CELL_MAX}), so it was adjusted to ${(res.pct / 100).toFixed(2)}.`
+            `HOLD는 퍼센트가 아니라 0~1 사이 비율로 써요 (75%는 0.75). 입력한 값이 허용 범위(${HOLD_CELL_MIN}~${HOLD_CELL_MAX})를 벗어나 ${(res.pct / 100).toFixed(2)}(${res.pct}%)로 조정했어요.`,
+            `HOLD is a 0-1 ratio, not a percentage (75% is 0.75). Your value was outside the allowed range (${HOLD_CELL_MIN}–${HOLD_CELL_MAX}), so it was adjusted to ${(res.pct / 100).toFixed(2)} (${res.pct}%).`
           )
         : null
     );
@@ -1271,13 +1427,50 @@ export default function CameraStationPage() {
     }, 1000);
   };
 
-  const fbCapture = () => {
-    const scene = SCENES[Math.floor(Math.random() * SCENES.length)];
-    insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note: scene });
+  // 체험 카메라 촬영 — 웹캠이 없어도 **내 모델이 실제로 판정하게** 한다.
+  //   예전에는 장면 이름 하나를 무작위로 골라 저장할 뿐이라, 화면은 "내 모델로 판정하기"라고
+  //   하는데 모델이 한 번도 안 돌았다. 그러면 STEP 4 의 학습 목표(카메라 + 내 AI = 자동 감시)와
+  //   활동지 활동 4 의 신뢰도 칸이 통째로 비는 자리가 된다.
+  //   → 견본 잎 한 장을 무작위로 뽑아 STEP 2 에서 학습한 head 로 판정한다. 신뢰도·판단보류가
+  //     실물 경로와 같은 규칙으로 나오고, HOLD 셀 실험도 그대로 할 수 있다.
+  const fbCapture = async () => {
+    if (judging) return;
+    setJudging(true);
+    setShotError(null);
+    try {
+      let note = SCENES[Math.floor(Math.random() * SCENES.length)]; // 모델이 없을 때의 기존 동작
+      let thumb: string | null = null;
+      let pred: Prediction | null = null;
+      if (modelRef.current) {
+        const t = await ensureTrainer();
+        const res = await fetch("/train-samples/manifest.json");
+        const manifest = (await res.json()) as Record<string, string[]>;
+        const keys = Object.keys(manifest).filter((k) => manifest[k]?.length);
+        const key = keys[Math.floor(Math.random() * keys.length)];
+        const files = manifest[key];
+        const url = `/train-samples/${key}/${files[Math.floor(Math.random() * files.length)]}`;
+        const img = await t.loadImageEl(url);
+        const canvas = t.snapshotToCanvas(img, 320);
+        thumb = canvas.toDataURL("image/jpeg", 0.85);
+        pred = await t.predictImage(modelRef.current.head, canvas);
+        note = pred.hold
+          ? `${HOLD_LABEL} ${pred.confidence}%`
+          : `${pred.className} ${pred.confidence}%`;
+      }
+      insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
+      if (thumb) setLastShot({ thumb, pred });
+    } catch {
+      // 견본을 못 불러온 자리는 기존 동작으로 되돌아간다 — 게이트가 막히지 않게
+      insertCameraFrame(room, {
+        file: nextFrameName(state.camera_frames),
+        note: SCENES[Math.floor(Math.random() * SCENES.length)],
+      });
+    }
+    setJudging(false);
   };
 
-  const fbGoLive = () => {
-    fbCapture();
+  const fbGoLive = async () => {
+    await fbCapture();
     activateStation(room, "camera", { url: camUrl });
   };
 
@@ -1285,6 +1478,7 @@ export default function CameraStationPage() {
     setMode("real");
     setCamPhase("idle");
     setFbPhase("idle");
+    safeRemove(camModeKey);
   };
 
   const live = mode === "real" && camPhase === "live";
@@ -1309,7 +1503,11 @@ export default function CameraStationPage() {
           autoPlay
           playsInline
           muted
-          onLoadedData={() => setVideoReady(true)} // 첫 프레임 도착 → 촬영 버튼 활성화
+          onLoadedData={() => {
+            // 첫 프레임 도착 → 촬영 버튼 활성화. 늦게라도 오면 "화면이 안 들어와요" 안내를 걷는다
+            setVideoReady(true);
+            setCamNoFrame(false);
+          }}
           aria-label={c.preview.videoAria}
           className={`w-full h-full object-cover ${live ? "" : "hidden"}`}
         />
@@ -1425,6 +1623,14 @@ export default function CameraStationPage() {
                             </option>
                           ))}
                         </select>
+                        {switchErr && (
+                          <p
+                            role="alert"
+                            className="mt-2 text-xs font-bold text-red flex items-center gap-1.5"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {switchErr}
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1575,6 +1781,35 @@ export default function CameraStationPage() {
                 {/* ③ 촬영 버튼 — 코드 게이트를 통과해야 눌려요 */}
                 <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                   <StepTitle n={3}>{c.judge.stepTitleCapture}</StepTitle>
+                  {/* 켜졌는데 화면이 안 들어오는 자리 — 여기서 막히면 ② 게이트를 못 넘는다 */}
+                  {live && !videoReady && camNoFrame && (
+                    <div
+                      role="alert"
+                      className="mb-3 rounded-xl bg-[#fffbeb] border border-[#fde68a] p-3.5"
+                    >
+                      <p className="text-sm font-extrabold text-[#B45309] flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                        {c.judge.noFrameTitle}
+                      </p>
+                      <p className="mt-1 text-[13px] text-[#92400e] leading-relaxed">
+                        {c.judge.noFrameBody}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          onClick={reconnectRealCam}
+                          className="bg-g1 text-white font-extrabold text-[13px] px-4 py-2 rounded-lg active:scale-[0.98] transition"
+                        >
+                          {c.judge.noFrameRetry}
+                        </button>
+                        <button
+                          onClick={giveUpRealCam}
+                          className="bg-bg-main border border-brd text-txt2 font-extrabold text-[13px] px-4 py-2 rounded-lg active:scale-[0.98] transition"
+                        >
+                          {c.judge.noFrameFallback}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <p className="text-sm text-txt2 mb-3">
                     {codeGatePassed
                       ? c.judge.captureGuidance
@@ -1665,7 +1900,56 @@ export default function CameraStationPage() {
                   )}
                 </div>
 
-                {/* F11(심화) — HOLD 상수를 직접 바꿔 이 화면만의 판단보류 기준을 실험 */}
+              </>
+            ) : (
+              /* 폴백: 기존 라이브/스냅샷 흐름 — 코드 게이트 없이 정보용 코드 뷰만 보여준다 */
+              <>
+                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+                  <StepTitle n={2}>{c.judge.stepTitleFallback}</StepTitle>
+                  <p className="text-sm text-txt2 mb-3">{c.judge.fallbackBody}</p>
+                  {!active ? (
+                    <button
+                      onClick={fbGoLive}
+                      disabled={fbPhase !== "ready" || judging}
+                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
+                    >
+                      {fbPhase !== "ready" ? (
+                        c.judge.btnNeedCamera
+                      ) : (
+                        <>
+                          <span className="w-2 h-2 rounded-full bg-red-500 inline-block shrink-0" />
+                          {c.judge.btnGoLive}
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={fbCapture}
+                      disabled={judging}
+                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
+                    >
+                      <Camera className="w-4 h-4 shrink-0" />
+                      {judging ? c.judge.btnJudging : c.judge.btnMoreShot}
+                    </button>
+                  )}
+                </div>
+
+                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+                  <StepTitle n={3}>{c.judge.stepTitleCode}</StepTitle>
+                  <p className="text-sm text-txt2 mb-3">{c.judge.codeBody}</p>
+                  <CodeView
+                    parts={[
+                      ...c.judge.codeParts,
+                      { slot: c.judge.codeSlotLabel, value: lastPredText },
+                    ]}
+                  />
+                </div>
+              </>
+            )}
+
+            {/* F11(심화 · 전원) — 실물·체험 어느 쪽으로 왔든 이 칸은 전원이 한다.
+                예전에는 실물 분기 안에만 있어, 웹캠이 없는 자리의 학생은 교안 부록 E-4 의
+                ★ 항목(HOLD 기준 바꿔 재판정)을 만날 수조차 없었다. */}
                 {state.camera_frames.length > 0 && (
                   <div className="bg-g5 rounded-2xl p-5">
                     <div className="flex items-center gap-2 mb-1.5">
@@ -1692,51 +1976,6 @@ export default function CameraStationPage() {
                     </p>
                   </div>
                 )}
-              </>
-            ) : (
-              /* 폴백: 기존 라이브/스냅샷 흐름 — 코드 게이트 없이 정보용 코드 뷰만 보여준다 */
-              <>
-                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                  <StepTitle n={2}>{c.judge.stepTitleFallback}</StepTitle>
-                  <p className="text-sm text-txt2 mb-3">{c.judge.fallbackBody}</p>
-                  {!active ? (
-                    <button
-                      onClick={fbGoLive}
-                      disabled={fbPhase !== "ready"}
-                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
-                    >
-                      {fbPhase !== "ready" ? (
-                        c.judge.btnNeedCamera
-                      ) : (
-                        <>
-                          <span className="w-2 h-2 rounded-full bg-red-500 inline-block shrink-0" />
-                          {c.judge.btnGoLive}
-                        </>
-                      )}
-                    </button>
-                  ) : (
-                    <button
-                      onClick={fbCapture}
-                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
-                    >
-                      <Camera className="w-4 h-4 shrink-0" />
-                      {c.judge.btnMoreShot}
-                    </button>
-                  )}
-                </div>
-
-                <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-                  <StepTitle n={3}>{c.judge.stepTitleCode}</StepTitle>
-                  <p className="text-sm text-txt2 mb-3">{c.judge.codeBody}</p>
-                  <CodeView
-                    parts={[
-                      ...c.judge.codeParts,
-                      { slot: c.judge.codeSlotLabel, value: lastPredText },
-                    ]}
-                  />
-                </div>
-              </>
-            )}
           </div>
           <aside className="space-y-4 min-w-0">{preview}</aside>
         </div>
@@ -1858,8 +2097,8 @@ export default function CameraStationPage() {
       <StationTitle
         step={4}
         emoji={<Camera className="w-8 h-8 text-g1" />}
-        title={c.station.title}
-        sub={c.station.sub}
+        title={mode === "real" ? c.station.title : c.station.titleFallback}
+        sub={mode === "real" ? c.station.sub : c.station.subFallback}
         active={active}
       />
 

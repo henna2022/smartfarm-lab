@@ -4,7 +4,7 @@
 //   ▸ 4개 스테이션에서 배운 핵심 개념을 9문항으로 되짚어요.
 //   ▸ 답을 고르고 "채점하기"를 누르면 자동 채점 + 해설이 공개돼요.
 //   ▸ 점수는 방(room)별 실습 상태에 저장되어 교사확인 화면 배지에도 보여요.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   useRoom,
@@ -91,7 +91,7 @@ const QUIZZES_KO: Quiz[] = [
     options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
     answer: "UPDATE",
     explain:
-      "STEP 3에서 LCD에 이름을 띄우고 GPIO 핀을 시험할 때 직접 타이핑한 문장이 update ... set ... where ... 예요. 새 줄을 추가하는 것은 INSERT예요.",
+      "UPDATE는 이미 있는 줄의 값을 바꾸고, INSERT는 새 줄을 넣어요. 보드에 LCD 이름을 띄우고 GPIO 핀을 시험한 반은 update ... set ... where ... 를 직접 쳐 봤어요. 체험 모드로 한 자리는 그 문장을 판서에서 읽었고요 — 측정값이 쌓이는 건 INSERT, 상태 한 줄을 바꾸는 건 UPDATE예요.",
   },
   {
     type: "ox",
@@ -99,7 +99,7 @@ const QUIZZES_KO: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "18번이 LED, 19번이 팬, 23번이 펌프였던 것은 그렇게 배선했기 때문이에요. 26번과 27번처럼 아무것도 연결하지 않은 핀은 신호를 보내도 아무 일이 없어요. 배선도 없이 핀 번호만 보면 알 수 없으니까, 신호를 보내고 관찰하는 탐구를 한 거예요.",
+      "18번이 LED, 19번이 팬, 23번이 펌프인 건 그렇게 배선했기 때문이에요. 26번과 27번처럼 아무것도 연결하지 않은 핀은 신호를 보내도 아무 일이 없어요. 배선도 없이 핀 번호만 보면 알 수 없어요 — 그래서 실물 보드가 있는 자리는 신호를 보내고 관찰해서 알아냈어요.",
   },
   {
     type: "ox",
@@ -161,7 +161,7 @@ const QUIZZES_EN: Quiz[] = [
     options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
     answer: "UPDATE",
     explain:
-      "In STEP 3, when you typed a command to show your name on the LCD and test the GPIO pins, that statement was update ... set ... where .... Adding a brand-new row is INSERT.",
+      "UPDATE changes a row that already exists; INSERT adds a brand-new row. In STEP 3, when you typed a command to show your name on the LCD and test the GPIO pins, that statement was update ... set ... where ... (if your seat ran in virtual mode, you read the same statement from the board work). Readings piling up is INSERT; changing one state value is UPDATE.",
   },
   {
     type: "ox",
@@ -324,13 +324,28 @@ export default function QuizPage() {
     });
   };
 
+  // 채점·다시 풀기는 눌린 버튼 자체를 언마운트한다 — 그러면 포커스가 <body> 로 날아가,
+  //   키보드 사용자는 결과를 보려고 헤더부터 9문항을 다시 Tab 해서 내려와야 한다.
+  //   결과 패널로 포커스를 옮기고, 그 패널을 낭독에도 싣는다(role="status").
+  const scorePanelRef = useRef<HTMLDivElement>(null);
+  const firstQuestionRef = useRef<HTMLFieldSetElement>(null);
+  const moveFocus = useRef<null | "score" | "first">(null);
+
+  useEffect(() => {
+    if (moveFocus.current === "score") scorePanelRef.current?.focus();
+    else if (moveFocus.current === "first") firstQuestionRef.current?.focus();
+    moveFocus.current = null;
+  }, [graded]);
+
   const grade = () => {
     if (!answeredAll) return;
+    moveFocus.current = "score";
     setGraded(true);
     setQuizResult(room, score, TOTAL);
   };
 
   const retry = () => {
+    moveFocus.current = "first";
     setPicks(quizzes.map(() => null));
     setGraded(false);
   };
@@ -396,6 +411,8 @@ export default function QuizPage() {
                   </StepTitle>
 
                   <fieldset
+                    ref={qi === 0 ? firstQuestionRef : undefined}
+                    tabIndex={qi === 0 ? -1 : undefined}
                     className={quiz.type === "ox" ? "flex gap-2.5" : "grid sm:grid-cols-2 gap-2.5"}
                   >
                     <legend className="sr-only">{quiz.q}</legend>
@@ -491,7 +508,10 @@ export default function QuizPage() {
           <>
             {graded ? (
               <div
-                className="bg-bg-card border-2 border-g3 rounded-2xl p-6 text-center"
+                ref={scorePanelRef}
+                tabIndex={-1}
+                role="status"
+                className="bg-bg-card border-2 border-g3 rounded-2xl p-6 text-center focus-visible:ring-2 focus-visible:ring-g1 focus-visible:ring-offset-2 rounded-2xl"
                 style={{ animation: "simPop 0.5s ease-out" }}
               >
                 <p className="text-xs font-bold text-txt3">{c.thisScore}</p>

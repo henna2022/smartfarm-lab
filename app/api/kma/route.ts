@@ -90,6 +90,23 @@ const RATE_MAX = 120;
 const gridCache = new Map<string, { at: number; body: unknown }>();
 const rateLimit = createRateLimiter({ windowMs: RATE_WINDOW_MS, max: RATE_MAX });
 
+// ━━━ 상류 호출 총량 상한 (IP 와 무관) ━━━
+//   IP별 상한만으로는 **운영자 계정의 일일 쿼터**를 지키지 못한다. 캐시는 격자별이라
+//   격자를 바꿔 가며 부르면(유효 격자가 37,697칸이다) 적중률이 0이 되고, 응답 한 건이
+//   상류 두 건(실황 + 초단기예보)이라 한 브라우저가 분당 수백 건을 낼 수 있다. 쿼터가
+//   타면 그 뒤의 모든 수업이 STEP 1 실호출을 잃고, 교사가 앱에서 되돌릴 방법이 없다.
+//   한 교실이 실제로 쓰는 양은 분당 10건 안팎(지역 8곳 + 내 위치, 60초 캐시)이므로
+//   60이면 정상 사용에 넉넉하고 남용은 끊는다. 서버리스라 인스턴스별 최선 노력이다.
+const UPSTREAM_BUDGET_MAX = 60;
+const upstreamBudget = createRateLimiter({ windowMs: 60_000, max: UPSTREAM_BUDGET_MAX, maxKeys: 4 });
+const BUDGET_KEY = "kma-upstream";
+
+// ━━━ 같은 격자 동시 요청 합치기 (single flight) ━━━
+//   교실에서는 전원이 같은 지역 버튼을 동시에 누른다. 캐시는 첫 응답이 돌아온 뒤에야
+//   채워지므로, 그 사이에 도착한 요청은 전부 캐시를 비껴가 각자 상류를 불렀다.
+//   같은 격자가 이미 날아가 있으면 그 결과를 함께 받는다 — 상류 호출이 1회로 접힌다.
+const inflight = new Map<string, Promise<{ status: number; body: unknown }>>();
+
 function cacheGet(key: string): unknown | null {
   const hit = gridCache.get(key);
   if (!hit) return null;
@@ -183,16 +200,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (rateLimit.over(clientIp(req))) {
-    return NextResponse.json(
-      {
-        error: "RATE_LIMITED",
-        friendly: "요청이 너무 잦아요. 잠시 후 다시 눌러 주세요.",
-      },
-      { status: 429 }
-    );
-  }
-
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -243,6 +250,31 @@ export async function POST(req: NextRequest) {
   const cached = cacheGet(cacheKey);
   if (cached) return NextResponse.json(cached);
 
+  // 같은 격자가 이미 상류로 날아가 있으면 그 결과를 함께 받는다 — 캐시는 첫 응답이
+  //   돌아온 뒤에야 채워지므로, 전원이 같은 지역 버튼을 동시에 누르는 교실에서는
+  //   그 사이 도착분이 전부 캐시를 비껴가 각자 상류를 불렀다(상류 호출 1회로 접힌다).
+  const joined = inflight.get(cacheKey);
+  if (joined) {
+    const r = await joined;
+    return NextResponse.json(r.body, { status: r.status });
+  }
+
+  // 두 상한 모두 **상류에 실제로 나갈 요청만** 센다 — /api/device·/api/score 와 같은 원칙이다.
+  //   앞에 두면 ① 규격을 벗어난 요청(격자 밖·본문 없음) ② 캐시 적중 ③ 위에서 합류한 요청까지
+  //   한도를 깎는다. 교실은 NAT 로 공인 IP 하나를 공유하므로, 그러면 학생 한 명이 400·캐시
+  //   적중만 반복해도 60초 동안 반 전체의 STEP 1 을 막을 수 있다 — 제한이 공격 도구가 된다.
+  //   여기로 내리면 남는 것은 「상류를 실제로 부르는 횟수」뿐이고, 그게 지키려던 값이다.
+  if (rateLimit.over(clientIp(req)) || upstreamBudget.over(BUDGET_KEY)) {
+    return NextResponse.json(
+      {
+        error: "RATE_LIMITED",
+        friendly: "요청이 너무 잦아요. 잠시 후 다시 눌러 주세요.",
+      },
+      { status: 429 }
+    );
+  }
+
+  const work = (async (): Promise<{ status: number; body: unknown }> => {
   try {
     const url =
       `${KMA_BASE}/getUltraSrtNcst?serviceKey=${encodedKey}` +
@@ -255,30 +287,24 @@ export async function POST(req: NextRequest) {
     const portalErr = detectPortalError(text);
     if (portalErr) {
       console.error("KMA proxy: upstream portal error code", portalErr.code);
-      return NextResponse.json(
-        { error: "UPSTREAM_REJECTED", code: portalErr.code, friendly: UPSTREAM_FRIENDLY },
-        { status: 502 }
-      );
+      return {
+        status: 502,
+        body: { error: "UPSTREAM_REJECTED", code: portalErr.code, friendly: UPSTREAM_FRIENDLY },
+      };
     }
 
     let raw: KmaEnvelope;
     try {
       raw = JSON.parse(text) as KmaEnvelope;
     } catch {
-      return NextResponse.json(
-        { error: "BAD_RESPONSE", friendly: UPSTREAM_FRIENDLY },
-        { status: 502 }
-      );
+      return { status: 502, body: { error: "BAD_RESPONSE", friendly: UPSTREAM_FRIENDLY } };
     }
 
     const header = raw.response?.header;
     if (header?.resultCode !== "00") {
       const code = header?.resultCode ?? "99";
       console.error("KMA proxy: upstream resultCode", code);
-      return NextResponse.json(
-        { error: "UPSTREAM_ERROR", code, friendly: UPSTREAM_FRIENDLY },
-        { status: 502 }
-      );
+      return { status: 502, body: { error: "UPSTREAM_ERROR", code, friendly: UPSTREAM_FRIENDLY } };
     }
 
     const items = (raw.response?.body?.items?.item ?? []) as NcstItem[];
@@ -297,21 +323,32 @@ export async function POST(req: NextRequest) {
     const pty = obs.PTY != null ? parseInt(obs.PTY, 10) || 0 : 0;
 
     if (Number.isNaN(temp)) {
-      return NextResponse.json(
-        {
+      return {
+        status: 502,
+        body: {
           error: "NO_DATA",
           friendly:
             "이 위치의 실황 자료가 아직 없어요. 잠시 후 다시 시도하거나 🧪 체험 모드로 진행해 주세요.",
         },
-        { status: 502 }
-      );
+      };
     }
 
-    // 하늘 상태: 강수 중이면 PTY로 결정, 아니면 초단기예보 SKY(실패 시 맑음)
+    // 하늘 상태: 강수 중이면 PTY로 결정, 아니면 초단기예보 SKY.
+    //   예보 조회가 실패하면 "맑음"으로 채우는데, 그건 **관측이 아니라 빈칸 메우기**다.
+    //   값은 그대로 두되(저장 규격을 바꾸지 않는다) 그 사실을 화면이 말할 수 있게 표식을 함께 보낸다 —
+    //   학생이 활동지에 「맑음」을 적으면서 창밖과 다르다고 헷갈리는 것을 막는다.
     let sky: string;
+    let skyEstimated = false;
     if ([1, 2, 5, 6].includes(pty)) sky = "비";
     else if ([3, 7].includes(pty)) sky = "눈";
-    else sky = (await fetchSky(encodedKey, nx, ny)) ?? "맑음";
+    else {
+      const fromFcst = await fetchSky(encodedKey, nx, ny);
+      if (fromFcst) sky = fromFcst;
+      else {
+        sky = "맑음";
+        skyEstimated = true;
+      }
+    }
 
     const payload = {
       source: "KMA",
@@ -326,17 +363,24 @@ export async function POST(req: NextRequest) {
       pty,
       ptyText: PTY_TEXT[String(pty)] ?? "없음",
       sky,
+      skyEstimated, // true = 예보를 못 받아 「비 안 옴」만 아는 상태
       items: rawItems,
     };
     cacheSet(cacheKey, payload); // 성공 응답만 캐시 — 오류는 다음 시도에서 다시 부른다
-    return NextResponse.json(payload);
+    return { status: 200, body: payload };
   } catch (e) {
     // 주의: 서버 키가 들어간 URL·응답은 절대 로깅하지 않는다
     const status = e instanceof UpstreamError ? e.status : 502;
     console.error("KMA proxy error: upstream status", status);
-    return NextResponse.json(
-      { error: "FETCH_FAILED", friendly: UPSTREAM_FRIENDLY },
-      { status: 502 }
-    );
+    return { status: 502, body: { error: "FETCH_FAILED", friendly: UPSTREAM_FRIENDLY } };
+  }
+  })();
+
+  inflight.set(cacheKey, work);
+  try {
+    const r = await work;
+    return NextResponse.json(r.body, { status: r.status });
+  } finally {
+    inflight.delete(cacheKey); // 다음 요청은 캐시(성공) 또는 새 호출(실패)로 간다
   }
 }

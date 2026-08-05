@@ -62,6 +62,10 @@ export interface AutoRule {
   source: Station;
   condition: string;
   action: string;
+  // 결합 판정(심화) — "if A and B: 행동()" 으로 만든 규칙의 둘째 조건.
+  //   두 조건이 **모두** 참일 때만 발동한다. 없으면 조건 하나짜리 규칙(기존 저장분 호환).
+  condition2?: string;
+  source2?: Station;
 } // 캡스톤 자동화 규칙
 
 export interface StationState {
@@ -194,11 +198,19 @@ function migrateRules(rules: AutoRule[]): AutoRule[] {
   const out: AutoRule[] = [];
   for (const r of rules) {
     const condition = LEGACY_CONDITION_LABELS[r.condition] ?? r.condition;
-    // 치환 결과가 기존 규칙과 겹치면(같은 소스·조건·행동) 중복 제거
-    const key = `${r.source}|${condition}|${r.action}`;
+    // 결합 규칙의 둘째 조건도 같은 표로 치환한다 — 안 하면 구 라벨이 남아 판정이 안 걸린다
+    const condition2 =
+      r.condition2 === undefined ? undefined : (LEGACY_CONDITION_LABELS[r.condition2] ?? r.condition2);
+    // 치환 결과가 기존 규칙과 겹치면 중복 제거. 키에 **둘째 조건까지** 넣어야 한다 —
+    // 빼면 "if soil < 40: give_water()" 와 "if soil < 40 and wilting: give_water()" 가
+    // 같은 규칙으로 접혀, 새로고침 한 번에 심화 결합 규칙이 사라진다.
+    // (순서만 바꾼 결합 규칙은 같은 규칙 — 화면 ruleKey 와 같은 규칙으로 정렬해 비교한다)
+    const key = `${r.source}|${[condition, condition2 ?? ""].sort().join("|")}|${r.action}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(condition === r.condition ? r : { ...r, condition });
+    out.push(
+      condition === r.condition && condition2 === r.condition2 ? r : { ...r, condition, ...(condition2 === undefined ? {} : { condition2 }) }
+    );
   }
   return out;
 }
@@ -392,23 +404,63 @@ export function setQuizResult(room: string, score: number, total: number) {
 
 // ━━━ 세부 단계 위저드 위치 저장 키 (STEP 페이지의 StepWizard 가 사용) ━━━
 //   variant 는 같은 STEP 안에서 단계 구성이 다른 화면을 가를 때 쓴다.
-//   STEP 3 이 그렇다 — 실물 5단계(board·lcd·gpio·measure·control)와 체험 3단계
-//   (power·measure·detective)가 키를 공유하면, 실물 ⑤에서 체험으로 넘어갈 때
-//   위치가 마지막 단계로 잘려 전원도 안 켠 채 "이상치 탐정"에 떨어진다.
+//   STEP 3 이 그렇다 — 실물 6단계(board·lcd·gpio·measure·control·sql)와 체험 4단계
+//   (power·measure·detective·sql)가 키를 공유하면, 실물 ⑥에서 체험으로 넘어갈 때
+//   위치가 마지막 단계로 잘려 전원도 안 켠 채 엉뚱한 단계에 떨어진다.
 export const WIZARD_VARIANTS = ["real", "virtual"] as const;
 export type WizardVariant = (typeof WIZARD_VARIANTS)[number];
 
+//   방이 아직 안 정해진 순간(하이드레이션 첫 렌더는 useRoom 의 서버 스냅샷 NO_ROOM 으로
+//   그려진다)에는 **빈 문자열**을 돌려준다. 그대로 `dg_wizard:yolo:` 같은 방 없는 키를
+//   만들면 StepWizard 가 거기에 위치를 써 버리는데, 그 키는 방 이름표가 없어
+//   roomScopedKeys 의 초기화 스윕(`:<방>` 끝 / `:<방>:` 중간)에 걸리지 않아 영원히 남는다.
+//   StepWizard 는 빈 키를 "복원도 저장도 하지 않음"으로 다룬다.
 export const wizardKey = (station: Station, room: string, variant?: WizardVariant) =>
-  `dg_wizard:${station}:${room}` + (variant ? `:${variant}` : "");
+  room === NO_ROOM
+    ? ""
+    : `dg_wizard:${station}:${room}` + (variant ? `:${variant}` : "");
+
+/**
+ * 이 방에 속한 저장 키(`dg_*:<room>`)를 전부 찾아낸다.
+ *
+ * 초기화가 키를 하나씩 손으로 나열하던 시절에는, 새 활동이 저장 키를 추가할 때마다
+ * 여기에 등록하는 걸 잊으면 "초기화했는데 안 지워지는 진행"이 조용히 생겼다
+ * (실제로 dg_urlparts·dg_farmvars·dg_hysteresis 셋이 그렇게 빠져 있었고, 다음 학생
+ * 화면에 앞 학생의 정답과 풀린 잠금이 그대로 남았다). 이제는 접두사로 쓸어 담는다.
+ *
+ * 방과 무관한 전역 키(dg_sim_room·dg_lang)는 `:room` 꼬리가 없어 걸리지 않는다 —
+ * 방 잠금과 언어 설정은 초기화해도 유지되는 것이 맞다.
+ */
+function roomScopedKeys(room: string): string[] {
+  // 방 번호가 **키 끝**에 오는 것(dg_kma_key:1)과 **중간**에 오는 것(dg_wizard:sensor:1:real)
+  // 둘 다 잡아야 한다 — 끝만 보면 위저드의 variant 저장분이 살아남아, 초기화 직후
+  // STEP 3 이 3단계에서 가짜 ✓ 와 함께 열린다.
+  //   ":1:" 로 검사하므로 11번 방(":11:")은 걸리지 않는다.
+  const suffix = `:${room}`;
+  const middle = `:${room}:`;
+  const keys = new Set<string>();
+  const match = (k: string | null) =>
+    !!k && k.startsWith("dg_") && (k.endsWith(suffix) || k.includes(middle));
+  for (const k of memStore.keys()) if (match(k)) keys.add(k);
+  if (typeof window !== "undefined") {
+    try {
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (match(k)) keys.add(k!);
+      }
+    } catch {
+      /* 저장 제한 PC — localStorage 열거가 막히면 메모리 폴백분만 지운다 */
+    }
+  }
+  return [...keys];
+}
 
 export function resetRoom(room: string) {
-  // "처음부터 다시"이므로 STEP1 인증키(dg_kma_key)도 함께 지워 잠금 상태로 되돌린다
-  safeRemove("dg_kma_key:" + room);
-  // 세부 단계 위저드 위치도 첫 단계로 되돌린다 (STEP별 저장분 + variant 저장분 전부)
-  (Object.keys(emptyState().stations) as Station[]).forEach((st) => {
-    safeRemove(wizardKey(st, room));
-    WIZARD_VARIANTS.forEach((v) => safeRemove(wizardKey(st, room, v)));
-  });
+  // "처음부터 다시" — 이 방 이름표가 붙은 저장분을 전부 지운다.
+  //   STEP1 인증키(dg_kma_key), 세부 단계 위저드 위치(dg_wizard:*, variant 포함),
+  //   STEP1 URL 해부(dg_urlparts), 캡스톤 변수 이름(dg_farmvars)·이중 경계(dg_hysteresis),
+  //   진행 상태(dg_sim_state) 까지 한 번에.
+  roomScopedKeys(room).forEach(safeRemove);
   save(room, emptyState());
 }
 
@@ -419,7 +471,12 @@ export function completedCount(s: RoomState): number {
 // ━━━ 교사확인·검증용 파생값 ━━━
 /** 자동화 규칙에서 실제로 사용된 데이터 소스(Station)의 유니크 목록 */
 export function automationSourcesUsed(s: RoomState): Station[] {
-  return [...new Set(s.automation_rules.map((r) => r.source))];
+  // 결합 규칙은 데이터 두 종을 쓴 것이므로 둘 다 센다
+  return [
+    ...new Set(
+      s.automation_rules.flatMap((r) => (r.source2 ? [r.source, r.source2] : [r.source]))
+    ),
+  ];
 }
 
 /** 학생 활동의 "깊이" 요약 (교사확인 배지 + 검증에 사용) */
@@ -461,12 +518,20 @@ function getRoomSnapshot(): string {
   if (currentRoom == null) {
     if (typeof window === "undefined") return NO_ROOM;
     // 선생님용: ?room=N 이 있으면 잠긴 방보다 우선한다 (PC 사전 세팅·잘못 고른 방 교정)
-    const fromQuery = new URLSearchParams(window.location.search).get("room");
+    //   ▸ 보드 이름이 esp32-02 라 교사는 자연스럽게 `?room=02` 를 친다. 예전에는 그 값이
+    //     ROOMS("1"~"15")에 없어 **조용히 무시**되고 주소에는 그대로 남았다 — 주소창은
+    //     02번을 가리키는데 PC 는 앞 시간 방인 상태로 수업이 시작된다. 숫자로 읽어 정규화한다.
+    //   ▸ 그래도 범위 밖(0·16·문자)이면 주소에서 지운다. 남겨 두면 새로고침할 때마다
+    //     같은 거짓말이 반복되고, 교사가 「방 배정 다시 하기」로 고친 것도 되돌아간다.
+    const rawQuery = new URLSearchParams(window.location.search).get("room");
+    const fromQuery =
+      rawQuery && /^\d+$/.test(rawQuery.trim()) ? String(Number(rawQuery.trim())) : rawQuery;
     if (fromQuery && ROOMS.includes(fromQuery)) {
       currentRoom = fromQuery;
       safeSet(ROOM_KEY, fromQuery);
       stripRoomParam(); // 소비 완료 — 주소에 남은 ?room이 이후 재배정을 되돌리지 않게
     } else {
+      if (rawQuery != null) stripRoomParam(); // 못 알아들은 값은 주소에 남기지 않는다
       const saved = safeGet(ROOM_KEY);
       currentRoom = saved && ROOMS.includes(saved) ? saved : NO_ROOM;
     }

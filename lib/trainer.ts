@@ -65,6 +65,13 @@ export function loadExtractor(): Promise<tf.GraphModel> {
   return extractorPromise;
 }
 
+/** 캐시된 로딩 약속을 버린다 — 다음 loadExtractor() 가 처음부터 다시 받는다.
+ *  교실 AP 에서 15대가 동시에 2.7MB 를 받다 한 대가 멈춰 서는 자리를 위한 재시도용.
+ *  (멈춘 fetch 자체는 브라우저가 정리한다 — 여기서는 새 시도를 막지 않는 것이 목적이다) */
+export function resetExtractor() {
+  extractorPromise = null;
+}
+
 // ━━━ 이미지 → 임베딩 ━━━
 export async function embedImage(
   src: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap
@@ -177,7 +184,9 @@ export async function trainHead(
             valAcc: logs?.val_acc ?? logs?.val_accuracy,
           };
           onEpoch(epoch + 1, last);
-          await tf.nextFrame(); // UI(그래프·로그)가 epoch 마다 실시간으로 갱신되도록
+          // UI(그래프·로그)가 epoch 마다 실시간으로 갱신되도록.
+          // 배경 탭에서는 rAF 가 멈추므로 nextFrame() 이 매크로태스크로 갈아탄다(아래 정의).
+          await nextFrame();
           // 실제 계산이 MIN_EPOCH_MS 보다 빨리 끝났으면 남는 시간만큼 기다린다
           // (느린 PC 에서 계산이 이미 그보다 오래 걸렸으면 추가 대기 없음)
           const remain = minEpochMs - (performance.now() - epochStart);
@@ -210,8 +219,17 @@ export function disposeHead(head: tf.LayersModel): void {
 
 /** 무거운 연산(임베딩 추출 등) 사이에 브라우저가 한 프레임 그릴 틈을 준다.
  *  CPU 백엔드 폴백 PC에서는 임베딩 1장이 수백 ms 메인스레드를 점유하므로,
- *  장 사이마다 이걸 기다려야 진행 표시·썸네일이 실제로 화면에 그려진다. */
+ *  장 사이마다 이걸 기다려야 진행 표시·썸네일이 실제로 화면에 그려진다.
+ *
+ *  ⚠️ tf.nextFrame() 은 requestAnimationFrame 이라 **탭이 배경으로 가면 멈춘다.**
+ *  학생이 견본 32장을 불러 두고 다른 탭(판서·활동지 PDF)으로 옮기면 로딩이 사실상
+ *  정지한다 — 실측 1장 36.4초·286초(앞에 있을 때는 0.65~1.0초). 그 자리에서는
+ *  rAF 를 기다리지 말고 매크로태스크로 양보한다. 그리면 안 되는 상태이므로
+ *  UI 갱신 목적은 어차피 사라지고, 계산은 계속 진행된다. */
 export function nextFrame(): Promise<void> {
+  if (typeof document !== "undefined" && document.hidden) {
+    return new Promise((r) => setTimeout(r, 0));
+  }
   return tf.nextFrame();
 }
 

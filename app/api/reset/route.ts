@@ -33,7 +33,27 @@ const RESET_PIN = pinFromEnv(process.env.EDU_RESET_PIN, "4300");
 //     헤더 칸을 세면 이 제한이 있으나 마나가 된다.
 const pinLimit = createRateLimiter({ windowMs: 60_000, max: 8, maxKeys: 500 });
 
-type TargetResult = { target: string; ok: boolean; detail: string };
+// 표시 문자열이 아니라 **코드**를 돌려준다 — 화면(app/teacher)이 ko/en 문구를 고른다.
+//   예전에는 한국어 문장을 그대로 넣어, en 으로 수업하는 교사가 되돌릴 수 없는 조작의
+//   결과(무엇이 지워졌고 무엇이 남았는지)를 읽을 수 없었다.
+export type ResetTarget = "leaderboard" | "readings" | "devices";
+export type ResetCode =
+  | "CLEARED"          // 지웠다
+  | "SCORES_CLEARED"   // 점수만 비웠다(행은 남는다)
+  | "NOTHING_TO_CLEAR" // 지울 것이 애초에 없었다
+  | "UNREACHABLE"      // 서버에 닿지 못했다
+  | "VERIFY_FAILED"    // 비운 뒤 확인 실패
+  | "LEFT"             // 아직 남아 있다 (left 개)
+  | "HTTP_ERROR";      // HTTP 실패 (status)
+type TargetResult = {
+  target: ResetTarget;
+  ok: boolean;
+  code: ResetCode;
+  status?: number;
+  left?: number;
+  /** 서비스 키가 있어야 지울 수 있는 실패인가 */
+  needsServiceKey?: boolean;
+};
 
 async function call(
   path: string,
@@ -82,6 +102,26 @@ async function countRoomScores(): Promise<number> {
   }
 }
 
+/** 초기화 뒤에도 **되돌아가지 않은** 보드 수 — 0 이면 깨끗, -1 이면 확인 실패.
+ *  led_on·fan_on·pump_on 이 켜져 있거나 lcd_name·probe_pin 이 남아 있으면 더러운 것으로 본다. */
+async function countDirtyDevices(): Promise<number> {
+  const key = SERVICE_KEY || ANON_KEY!;
+  try {
+    const res = await fetch(
+      `${EDU_URL}/rest/v1/devices?select=id&or=(led_on.is.true,fan_on.is.true,pump_on.is.true,lcd_name.not.is.null,probe_pin.not.is.null)`,
+      { cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${key}` } }
+    );
+    // 구 스키마(migration-002·003 이전)에는 pump_on·lcd_name·probe_pin 이 없어 400 이 온다.
+    //   그건 "확인 실패"가 아니라 "확인할 컬럼이 없다" 이므로 깨끗한 것으로 친다.
+    if (res.status >= 400 && res.status < 500) return 0;
+    if (!res.ok) return -1;
+    const rows = (await res.json()) as unknown[];
+    return Array.isArray(rows) ? rows.length : -1;
+  } catch {
+    return -1;
+  }
+}
+
 export async function POST(req: NextRequest) {
   if (!EDU_URL || !ANON_KEY) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
@@ -120,18 +160,22 @@ export async function POST(req: NextRequest) {
   }
 
   const results: TargetResult[] = [];
-  const note = (target: string, r: { ok: boolean; status: number }, hint: string) =>
-    results.push({
-      target,
-      ok: r.ok,
-      detail: r.ok
-        ? "지웠어요"
+  const note = (target: ResetTarget, r: { ok: boolean; status: number }) =>
+    results.push(
+      r.ok
+        ? { target, ok: true, code: "CLEARED" }
         : r.status === 0
-          ? "서버에 닿지 못했어요"
-          : `실패 (HTTP ${r.status}) — ${hint}`,
-    });
-
-  const needsService = "서비스 키(EDU_SUPABASE_SERVICE_KEY)가 있어야 지울 수 있어요";
+          ? { target, ok: false, code: "UNREACHABLE" }
+          : {
+              target,
+              ok: false,
+              code: "HTTP_ERROR",
+              status: r.status,
+              // 서비스 키를 권하는 것은 **권한 문제(401·403)** 일 때만이다. 5xx 는
+              //   상류 장애라 키를 넣어도 그대로다 — 교사를 헛돌게 한다.
+              needsServiceKey: r.status === 401 || r.status === 403,
+            }
+    );
 
   // ── 리더보드 ──
   // 1순위: 행 삭제 (서비스 키 필요 — anon 에는 delete 권한이 없다)
@@ -141,49 +185,70 @@ export async function POST(req: NextRequest) {
   //        (성공했다고 보고했는데 남아 있는 게 제일 나쁜 결과다)
   const lbDelete = await call("room_scores?room=gt.0", { method: "DELETE" });
   if (lbDelete.ok) {
-    note("리더보드", lbDelete, needsService);
+    note("leaderboard", lbDelete);
+  } else if (lbDelete.status === 0) {
+    // 상류에 닿지도 못했다 — 대체 경로(PATCH)를 시도할 것도 없고, 무엇보다
+    //   「비운 뒤 확인 실패」로 보고하면 교사가 **지워졌을 수도 있다**고 읽는다.
+    //   실제로는 아무것도 건드리지 못했다. 다른 두 대상과 같은 말을 해야 한다.
+    note("leaderboard", lbDelete);
   } else {
-    await call("room_scores?room=gt.0", {
-      method: "PATCH",
-      body: JSON.stringify({ val_acc: null, samples: null }),
-    });
-    const left = await countRoomScores();
-    results.push({
-      target: "리더보드",
-      ok: left === 0,
-      detail:
-        left === 0
-          ? "점수를 비웠어요 (행은 남지만 표에서 사라져요)"
-          : left < 0
-            ? "비운 뒤 확인에 실패했어요 — 화면을 새로 고쳐 직접 확인해 주세요"
-            : `${left}개 방의 점수가 남아 있어요 — ${needsService}`,
-    });
+    // 지울 것이 있었는지 먼저 센다 — 없으면 PATCH 가 아무 일도 안 하고도 「점수를 비웠어요」가
+    //   되어, 교사가 「지웠다」고 믿고 넘어간다(다음 반이 앞 기수 기록 위에서 시작한다).
+    const before = await countRoomScores();
+    if (before === 0) {
+      results.push({ target: "leaderboard", ok: true, code: "NOTHING_TO_CLEAR" });
+    } else {
+      const lbPatch = await call("room_scores?room=gt.0", {
+        method: "PATCH",
+        body: JSON.stringify({ val_acc: null, samples: null }),
+      });
+      if (lbPatch.status === 0) {
+        note("leaderboard", lbPatch); // 대체 경로도 못 닿았다
+      } else {
+        const left = await countRoomScores();
+        results.push(
+          left === 0
+            ? { target: "leaderboard", ok: true, code: "SCORES_CLEARED" }
+            : left < 0
+              ? { target: "leaderboard", ok: false, code: "VERIFY_FAILED" }
+              : { target: "leaderboard", ok: false, code: "LEFT", left, needsServiceKey: true }
+        );
+      }
+    }
   }
 
   // 측정값 — identity id 는 1부터라 id=gt.0 이 전체 행
-  note(
-    "측정값",
-    await call("sensor_readings?id=gt.0", { method: "DELETE" }),
-    needsService
-  );
+  note("readings", await call("sensor_readings?id=gt.0", { method: "DELETE" }));
 
   // 보드 제어 상태 — 지우는 게 아니라 기본값으로 되돌린다 (행 자체는 시드라 유지)
   //   migration-005 적용 후에는 anon 으로 되돌릴 수 없다(끄는 방향만 허용하되
   //   lcd_name 은 잠긴다) → 이것도 서비스 키가 필요해진다.
-  note(
-    "보드 상태",
-    await call("devices?id=like.esp32-*", {
-      method: "PATCH",
-      body: JSON.stringify({
-        led_on: false,
-        fan_on: false,
-        pump_on: false,
-        lcd_name: null,
-        probe_pin: null,
-      }),
+  const devPatch = await call("devices?id=like.esp32-*", {
+    method: "PATCH",
+    body: JSON.stringify({
+      led_on: false,
+      fan_on: false,
+      pump_on: false,
+      lcd_name: null,
+      probe_pin: null,
     }),
-    needsService
-  );
+  });
+  if (!devPatch.ok) {
+    note("devices", devPatch);
+  } else {
+    // 200 을 받아도 실제로 되돌아갔는지는 별개다 — migration-005 가 적용된 DB 에서
+    //   서비스 키 없이 보내면 RLS 가 **조용히 0행**만 갱신하고 성공으로 답한다.
+    //   그러면 앞 반 학생의 LCD 이름과 켜진 LED 가 그대로 남는데 화면은 「지웠어요」다.
+    //   리더보드와 같은 규칙으로, 쓰고 나서 남았는지 센다.
+    const dirty = await countDirtyDevices();
+    results.push(
+      dirty === 0
+        ? { target: "devices", ok: true, code: "CLEARED" }
+        : dirty < 0
+          ? { target: "devices", ok: false, code: "VERIFY_FAILED" }
+          : { target: "devices", ok: false, code: "LEFT", left: dirty, needsServiceKey: true }
+    );
+  }
 
   return NextResponse.json({
     ok: results.every((r) => r.ok),

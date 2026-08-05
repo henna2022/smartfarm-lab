@@ -15,7 +15,15 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
-import { Sprout, X, Check, Database, ClipboardCheck, FlaskConical, Languages } from "lucide-react";
+import {
+  Sprout,
+  X,
+  Check,
+  Database,
+  ClipboardCheck,
+  FlaskConical,
+  Languages,
+} from "lucide-react";
 import {
   depthSummary,
   getLockedRoom,
@@ -27,7 +35,7 @@ import {
   Station,
   StationState,
 } from "@/lib/sim";
-import { turnOffTestMode, unlockTestMode, useTestMode } from "@/lib/testMode";
+import { turnOffTestMode, unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
 import { Lang, pick, setLang, useLang } from "@/lib/lang";
 
 const cell = (row: SimRow, key: string): unknown =>
@@ -52,7 +60,14 @@ export function LangToggle({
       className={`inline-flex items-center gap-1 text-xs font-bold text-txt2 bg-white border border-brd rounded-full px-3 py-1.5 hover:border-g3 whitespace-nowrap shrink-0 ${className}`}
     >
       <Languages className="w-3.5 h-3.5 shrink-0" />
-      <span className={compact ? "hidden lg:inline" : undefined}>
+      {/* 누르면 바뀔 언어를 그 언어로 적는다 — 문서 언어와 달라 lang 을 명시해야
+          낭독기가 「한국어」를 영어 음성으로 읽지 않는다 (WCAG 3.1.2) */}
+      {/* compact 는 sm~lg 구간에서만 아이콘만 남긴다 — 375px 에서까지 글자를 숨기면
+          40×28 아이콘 하나가 되어 무슨 버튼인지 알 수 없다(aria-label 만 남는다) */}
+      <span
+        lang={lang === "en" ? "ko" : "en"}
+        className={compact ? "max-sm:inline hidden lg:inline" : undefined}
+      >
         {lang === "en" ? "한국어" : "English"}
       </span>
     </button>
@@ -114,6 +129,10 @@ export function LabShell({
             />
           </div>
         </header>
+        {/* 테스트 모드 알림 — 예전에는 켜졌다는 표시가 STEP 1~4 위저드 줄에만 있어서,
+            허브·캡스톤·퀴즈만 보는 자리에서는 켜진 줄도 몰랐다. 자료가 「학생 PC 에서는
+            켜지 마세요」라고 경고하는데 정작 알아챌 자리가 없었던 셈이다. */}
+        <TestModeBanner />
         {/* 이름 있는 section = 랜드마크 — 헤더와 main 사이의 이 줄이 어느 랜드마크에도
             속하지 않으면 보조기술 사용자가 건너뛸 수 없다 (axe "region") */}
         {progress && (
@@ -128,6 +147,22 @@ export function LabShell({
       <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
     </div>
   );
+}
+
+// ━━━ 코드 셀·SQL 콘솔 textarea — 내용에 맞춰 세로로 늘어난다 ━━━
+//   rows 를 고정하면 넓은 화면에서는 한 줄에 138자가 들어가 문제가 없지만, 375px 에서는
+//   한 줄이 41자뿐이라 학생이 방금 친 앞부분이 위로 밀려 **안 보인다**(resize-none 이라
+//   손으로 늘릴 수도 없다). SELECT 118자·학습 설정 51자·결합 규칙 38자가 전부 그 자리다.
+//   rows 는 최소 높이로 남기고, 내용이 길어지면 그만큼만 커진다.
+export function useAutoGrowTextarea(value: string) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return ref;
 }
 
 // ━━━ 2단 레이아웃 (오른쪽은 스크롤해도 따라옴) ━━━
@@ -209,6 +244,33 @@ export interface WizardSubStep {
   content: React.ReactNode;
 }
 
+/** 잠금 해제 실패 사유 → 화면 문구 (/teacher 의 wrongPin·tooManyTries 와 같은 말) */
+function unlockMsg(fail: UnlockFail | null, lang: Lang): string | null {
+  if (!fail) return null;
+  switch (fail.code) {
+    case "WRONG_PIN":
+      return pick(lang, "비밀번호가 맞지 않아요.", "That password isn't right.");
+    case "RATE_LIMITED":
+      return pick(
+        lang,
+        "시도가 너무 잦아요. 1분 뒤에 다시 해주세요.",
+        "Too many attempts. Please try again in a minute."
+      );
+    case "HTTP":
+      return pick(
+        lang,
+        `확인에 실패했어요. (HTTP ${fail.status})`,
+        `Verification failed. (HTTP ${fail.status})`
+      );
+    default:
+      return pick(
+        lang,
+        "확인 중 문제가 생겼어요. 인터넷을 확인해 주세요.",
+        "Something went wrong while verifying. Please check your internet."
+      );
+  }
+}
+
 // ━━━ 테스트 모드 스위치 (단계 표시줄 오른쪽 끝) ━━━
 //   ▸ 켜면 앞 단계를 끝내지 않아도 다음 버튼·단계 칩이 열린다. 리허설·화면 점검용.
 //   ▸ 켤 때만 비밀번호를 묻고, 검사는 서버(/api/test-mode)가 한다.
@@ -230,7 +292,7 @@ function TestModeToggle() {
     );
     if (pin == null || pin === "") return;
     setBusy(true);
-    setMsg(await unlockTestMode(pin.trim()));
+    setMsg(unlockMsg(await unlockTestMode(pin.trim()), lang));
     setBusy(false);
   };
 
@@ -260,6 +322,47 @@ function TestModeToggle() {
   );
 }
 
+// ━━━ 테스트 모드 알림 띠 (켜졌을 때만) ━━━
+//   위 토글은 STEP 1~4 의 단계 표시줄 안에만 있다. 허브·캡스톤·퀴즈에는 위저드가 없어
+//   켜진 표시가 아예 없었고, 「선생님 확인」 전체화면은 그 표시를 흰 배경으로 덮기까지 했다.
+//   자료가 「학생 PC 에서는 켜지 마세요」라고 경고하는 만큼, 켜져 있으면 어느 화면에서든
+//   보이고 그 자리에서 끌 수 있어야 한다.
+export function TestModeBanner() {
+  const lang = useLang();
+  const on = useTestMode();
+  const [busy, setBusy] = useState(false);
+  if (!on) return null;
+  return (
+    <div
+      role="status"
+      className="border-b border-[#fde68a] bg-[#FFF8E7] px-4 sm:px-6 lg:px-8 py-2"
+    >
+      <p className="max-w-[1200px] mx-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm font-extrabold text-[#B45309]">
+        <span className="inline-flex items-center gap-2">
+          <FlaskConical className="w-4 h-4 shrink-0" />
+          {pick(
+            lang,
+            "이 PC 는 테스트 모드예요 — 단계 잠금이 풀려 있어요",
+            "This PC is in test mode — step locks are off"
+          )}
+        </span>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await turnOffTestMode();
+            setBusy(false);
+          }}
+          className="text-xs font-extrabold text-txt2 bg-white border border-brd rounded-full px-3.5 py-1 hover:border-g3 disabled:opacity-40"
+        >
+          {pick(lang, "테스트 모드 끄기", "Turn test mode off")}
+        </button>
+      </p>
+    </div>
+  );
+}
+
 export function StepWizard({
   storageKey,
   steps,
@@ -278,6 +381,10 @@ export function StepWizard({
   //     돌기 때문에, 이 가드가 없으면 초기 빈 값이 저장분을 덮어쓴다. 특히 개발 모드
   //     StrictMode 는 마운트 effect 를 두 번 돌려 두 번째 복원이 방금 덮어쓴 빈 값을
   //     읽게 되어(메모리 폴백 우선) 완료 목록이 통째로 사라진다.
+  // 이번 화면에서 지금까지 도달한 가장 먼 단계 — 뒤로 갔다가 다시 앞으로 갈 때 쓴다.
+  //   go() 에서만 갱신한다(렌더·effect 에서 상태를 쓰지 않는다).
+  const [furthest, setFurthest] = useState(0);
+
   const initialNav = useRef(nav);
   const restored = useRef(false);
   const navigated = useRef(false); // 첫 마운트에 포커스를 훔치지 않기 위한 플래그
@@ -285,7 +392,10 @@ export function StepWizard({
   const headingId = useId();
 
   // 저장된 위치·완료 목록 복원 — SSR 에는 저장소가 없어 마운트 후 1회만 가능
+  //   storageKey 가 빈 문자열이면 아직 방이 안 정해진 렌더다(wizardKey 참고) — 복원도
+  //   저장도 하지 않는다. 방이 정해지면 키가 바뀌어 이 효과가 다시 돌면서 제대로 복원한다.
   useEffect(() => {
+    if (!storageKey) return;
     let i = 0;
     let done = new Set<string>();
     try {
@@ -305,11 +415,13 @@ export function StepWizard({
     restored.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR엔 저장소가 없어 마운트 후에만 복원 가능한 표준 게이트 (하이드레이션 불일치 방지)
     setNav({ i, done });
+    setFurthest(i); // 복원된 위치가 곧 지금까지 도달한 가장 먼 단계다
     // eslint-disable-next-line react-hooks/exhaustive-deps -- steps 는 렌더마다 새 배열이지만 키 구성은 고정 — storageKey(방+스텝) 기준으로만 복원한다
   }, [storageKey]);
 
   // 위치·완료 목록 저장 (복원 전에는 초기값으로 덮어쓰지 않는다)
   useEffect(() => {
+    if (!storageKey) return; // 방 미정 렌더 — 방 없는 키를 만들지 않는다 (위 주석 참고)
     if (!restored.current) return;
     if (nav === initialNav.current) return; // 복원 전 초기값 — 저장 금지 (위 주석 참고)
     safeSet(storageKey, JSON.stringify({ i: nav.i, done: [...nav.done] }));
@@ -328,8 +440,10 @@ export function StepWizard({
 
   const go = (to: number, markDone = false) => {
     navigated.current = true;
+    const next = Math.min(Math.max(0, to), steps.length - 1);
+    setFurthest((f) => (next > f ? next : f));
     setNav((n) => ({
-      i: Math.min(Math.max(0, to), steps.length - 1),
+      i: next,
       done: markDone ? new Set(n.done).add(steps[n.i].key) : n.done,
     }));
   };
@@ -343,7 +457,10 @@ export function StepWizard({
             const isCur = i === nav.i;
             const isDone = nav.done.has(s.key);
             // 아직 안 끝낸 앞 단계로는 건너뛸 수 없다 (테스트 모드는 예외)
-            const clickable = testMode || isDone || i <= nav.i;
+            // 이미 지나온 단계로는 언제든 되돌아갈 수 있어야 한다. i <= nav.i 만 보면,
+            // 3단계에서 1단계로 돌아간 순간 3단계 칩이 죽어(마지막 단계는 done 에 안 들어간다)
+            // 방금까지 보던 화면으로 칩으로 못 돌아간다 — 「다음」을 두 번 눌러야 했다.
+            const clickable = testMode || isDone || i <= nav.i || i <= furthest;
             return (
               <li key={s.key}>
                 <button
@@ -371,8 +488,14 @@ export function StepWizard({
                         : "bg-white text-txt3"
                     }`}
                   >
+                    {/* 끝낸 칩: 넓은 화면은 체크만으로 충분하지만(라벨이 옆에 보인다),
+                        좁은 화면은 라벨이 숨으므로 번호를 남겨야 어느 단계인지 알 수 있다.
+                        안 그러면 끝낸 칩 여덟 개가 서로 완전히 같은 동그라미가 된다. */}
                     {isDone && !isCur ? (
-                      <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                      <>
+                        <Check className="w-3.5 h-3.5 max-sm:hidden" strokeWidth={3} />
+                        <span className="hidden max-sm:inline">{i + 1}</span>
+                      </>
                     ) : (
                       i + 1
                     )}
@@ -424,7 +547,11 @@ export function StepWizard({
         {!isLast && (
           <div className="ml-auto flex items-center gap-3 min-w-0">
             {!ready && cur.readyHint && (
-              <p className="text-xs sm:text-sm font-bold text-txt3 text-right">
+              <p
+                id={`${headingId}-nexthint`}
+                role="status"
+                className="text-xs sm:text-sm font-bold text-txt3 text-right"
+              >
                 {cur.readyHint}
               </p>
             )}
@@ -432,6 +559,9 @@ export function StepWizard({
               type="button"
               onClick={() => go(nav.i + 1, true)}
               disabled={!ready}
+              // 잠긴 이유를 버튼에 붙인다 — disabled 는 탭 순서에서 빠지므로
+              //   옆에 <p> 로 두는 것만으로는 키보드·낭독 사용자에게 닿지 않는다.
+              aria-describedby={!ready && cur.readyHint ? `${headingId}-nexthint` : undefined}
               className="inline-flex items-center gap-1.5 text-base font-extrabold text-white bg-g1 rounded-2xl px-8 py-3.5 disabled:opacity-40 active:scale-[0.98] transition shrink-0"
             >
               {pick(lang, "다음 ›", "Next ›")}
@@ -527,16 +657,65 @@ export function TeacherCheckButton({
   const [mounted, setMounted] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR엔 document가 없어 마운트 후에만 포탈을 켜는 표준 게이트, 마운트 1회 setState가 설계 의도
   useEffect(() => setMounted(true), []);
+
+  // 이 오버레이는 화면을 통째로 덮지만 **키보드는 뒤에 그대로 닿았다** — 흰 화면 뒤의
+  //   「모든 방 초기화」·「방 배정 다시 하기」가 Tab 으로 잡히고, ESC 로 닫을 수도 없었다.
+  //   교사가 교탁에서 띄워 두는 화면이라 그 두 버튼이 뒤에 살아 있는 것이 특히 나쁘다.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const trigger = triggerRef.current; // 정리 함수에서 쓸 값은 여기서 잡아 둔다
+    closeRef.current?.focus(); // 열자마자 「닫기」로 — 낭독기도 여기서 시작한다
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const box = dialogRef.current;
+      if (!box) return;
+      const items = box.querySelectorAll<HTMLElement>("button, [href], input, select, textarea");
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const cur = document.activeElement;
+      // 오버레이 밖으로 나가려는 순간 되돌린다 (뒤 화면의 파괴적 버튼에 닿지 않게)
+      if (!box.contains(cur as Node)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && cur === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && cur === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      // 닫을 때는 열었던 버튼으로 되돌려준다 — 안 돌려주면 포커스가 <body> 로 떨어져
+      //   키보드·낭독기 사용자는 헤더 맨 앞부터 다시 Tab 해서 내려와야 한다.
+      trigger?.focus();
+    };
+  }, [open]);
+
   if (!room) return null;
 
   const overlay = (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 bg-white overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label={pick(lang, "선생님 확인 화면", "Teacher check screen")}
     >
       <button
+        ref={closeRef}
         onClick={() => setOpen(false)}
         className="fixed top-6 right-6 z-10 text-base font-extrabold text-txt2 bg-white border border-brd rounded-full px-5 py-2.5 hover:border-g3"
       >
@@ -547,6 +726,9 @@ export function TeacherCheckButton({
       </button>
       <div className="min-h-full flex flex-col items-center justify-center gap-8 p-8 py-20">
         <p className="text-2xl font-extrabold text-txt3">{pick(lang, "선생님 확인 화면", "Teacher check screen")}</p>
+        {/* 이 오버레이는 흰 배경으로 화면을 통째로 덮어, 위저드 줄의 테스트 모드 표시까지
+            가린다 — 교사가 순회 대신 훑는 화면이 정작 그것만 못 보여 주고 있었다 */}
+        <TestModeBanner />
         <p className="text-[clamp(64px,16vw,160px)] leading-none font-extrabold text-g1">
           {pick(lang, `${room.padStart(2, "0")}번`, `Room ${room.padStart(2, "0")}`)}
         </p>
@@ -588,6 +770,7 @@ export function TeacherCheckButton({
   return (
     <>
       <button
+        ref={triggerRef}
         onClick={() => setOpen(true)}
         className="text-sm font-bold text-g1 bg-white border-2 border-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap"
       >
@@ -793,7 +976,9 @@ export function SupabasePanel({
         <span className="text-[13px] font-bold text-white whitespace-nowrap">
           {pick(lang, "실습용 Supabase", "Practice Supabase")}
         </span>
-        <span className="text-xs font-mono text-[#9aa5b1] truncate">public.{table}</span>
+        <span className="text-xs font-mono text-[#9aa5b1] truncate max-sm:overflow-visible max-sm:whitespace-normal max-sm:break-all">
+          public.{table}
+        </span>
         <span className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
           <span className="w-1.5 h-1.5 rounded-full bg-g3 inline-block" /> live
         </span>
@@ -802,7 +987,12 @@ export function SupabasePanel({
       {insertSql && (
         <pre
           key={String(latest?.id)}
-          className="px-4 py-3 bg-[#0f172a] text-[#7ee2b8] font-mono text-[11.5px] leading-snug overflow-x-auto whitespace-pre thin-scroll"
+          // 가로 스크롤 영역은 키보드로도 스크롤할 수 있어야 한다 —
+          //   ko 에서는 문장이 짧아 안 넘치다가 en 에서 넘쳐 드러난 자리다.
+          tabIndex={0}
+          role="region"
+          aria-label={pick(lang, `${table} 에 방금 들어간 INSERT 문`, `INSERT statement just added to ${table}`)}
+          className="px-4 py-3 bg-[#0f172a] text-[#7ee2b8] font-mono text-[11.5px] leading-snug overflow-x-auto whitespace-pre thin-scroll focus-visible:outline-2 focus-visible:outline-[#7ee2b8]"
           style={{ animation: "fadeIn 0.3s ease-out" }}
         >
           {insertSql}
@@ -831,7 +1021,14 @@ export function SupabasePanel({
                   style={idx === 0 ? { animation: "simPop 0.5s ease-out" } : undefined}
                 >
                   {columns.map((c) => (
-                    <td key={c.key} className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">
+                    <td
+                      key={c.key}
+                      // 이 표의 값은 **저장 데이터**라 en 모드에서도 한국어 고정이다
+                      //   (i18n 불변식). 문서 언어와 다르므로 lang 을 명시해 낭독기가
+                      //   한국어를 영어 음성으로 읽지 않게 한다 (WCAG 3.1.2).
+                      lang="ko"
+                      className="px-3 py-2 font-mono text-txt2 whitespace-nowrap"
+                    >
                       {c.key === "id" && idx === 0 ? (
                         <span className="text-g1 font-bold">{fmt(c.key, cell(r, c.key))}</span>
                       ) : (

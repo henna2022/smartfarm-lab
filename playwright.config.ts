@@ -1,4 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadEnvConfig } from "@next/env";
+
+// Next.js 앱 코드와 동일한 방식으로 .env.local 을 로딩 — EDU_TEST_PIN 등 앱 전용 env가
+// 테스트에도 그대로 보이게 한다 (Playwright는 기본적으로 .env.local을 읽지 않는다).
+loadEnvConfig(process.cwd());
 
 // ━━━ 수업 전 배포 회귀 스모크 테스트 설정 ━━━
 //   ▸ `npm run test:e2e` 한 번으로 /control 전 STEP 핵심 흐름을 검증한다.

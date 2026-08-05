@@ -27,8 +27,11 @@ import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
 
 const TEST_PIN = pinFromEnv(process.env.EDU_TEST_PIN, "0526");
 
-// 서명 비밀. 따로 넣지 않으면 비밀번호에서 만든다 — 토큰을 위조하려면 어차피
-// 비밀번호가 필요하고, 비밀번호를 이미 아는 사람은 그냥 켜면 되므로 손해가 없다.
+// 서명 비밀. 따로 넣지 않으면 비밀번호에서 만든다.
+//   ⚠️ 이 폴백은 **비밀번호를 아는 사람에게는 시도 제한이 없는 길**을 준다 — 비밀번호로
+//   서명을 직접 계산해 쿠키를 만들면 POST 를 한 번도 보내지 않고 켤 수 있다(분당 8회
+//   제한도, 로그도 남지 않는다). EDU_TEST_PIN 을 등록하지 않으면 그 비밀번호는 저장소에
+//   적힌 기본값이라 사실상 공개 값이다. 배포에는 **EDU_TEST_SECRET 을 무작위로 등록**할 것.
 const SECRET = process.env.EDU_TEST_SECRET?.trim() || `dg-test-mode:${TEST_PIN}`;
 
 const COOKIE = "dg_tm";

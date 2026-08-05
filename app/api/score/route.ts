@@ -64,10 +64,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
   }
 
-  if (ipLimit.over(clientIp(req))) {
-    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
-  }
-
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -93,6 +89,13 @@ export async function POST(req: NextRequest) {
   const samples = asNumber(body.samples);
   if (samples === null || !Number.isInteger(samples) || samples < 0 || samples > MAX_SAMPLES) {
     return NextResponse.json({ error: "BAD_SAMPLES" }, { status: 400 });
+  }
+
+  // IP 상한은 **상류에 실제로 나갈 요청만** 센다 — 규격을 벗어난 요청 앞에 두면,
+  //   교실이 공유하는 공인 IP 하나로 학생 한 명이 400 만 받는 요청을 120번 보내
+  //   60초 동안 반 전체의 기록 등록을 막을 수 있다(/api/device 와 같은 이유).
+  if (ipLimit.over(clientIp(req))) {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
   const valAcc = Math.max(0, Math.min(1, valAccPct / 100));

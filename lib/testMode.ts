@@ -11,8 +11,9 @@
 //     비밀번호를 몰라도 개발자도구 한 줄로 잠금이 열려서 서버 검사가 아무것도
 //     지키지 못했다. 지금은 서버가 서명한 httpOnly 쿠키가 유일한 근거다 —
 //     브라우저 스크립트는 그 쿠키를 읽지도 쓰지도 못한다.
-//   ▸ 상태는 이 브라우저 전체에 적용된다(방별이 아니다). 방을 바꿔도 유지되고,
-//     "이 방 초기화"로는 꺼지지 않는다 — 끄는 것은 같은 버튼을 다시 누르는 것.
+//   ▸ 상태는 이 브라우저 전체에 적용된다(방별이 아니다). 방을 바꿔도 유지되고
+//     "이 방 초기화"로는 꺼지지 않는다. 끄는 길은 셋이다 — 같은 버튼 다시 누르기,
+//     화면 위쪽 알림 띠(TestModeBanner)의 끄기 버튼, 그리고 "모든 방 초기화"(lib/resetLocal).
 //   ▸ 12시간이 지나면 서버 쪽에서 만료된다 (다음 수업 날에는 다시 묻는다).
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -90,24 +91,32 @@ export async function turnOffTestMode(): Promise<void> {
   }
 }
 
+/** 잠금 해제 실패 사유 — 화면 문구는 화면이 고른다(이 파일은 서버 검사만 맡는다). */
+export type UnlockFail =
+  | { code: "WRONG_PIN" }
+  | { code: "RATE_LIMITED" }
+  | { code: "HTTP"; status: number }
+  | { code: "NETWORK" };
+
 /**
  * 비밀번호를 서버에 확인하고 통과하면 테스트 모드를 켠다.
- * 반환값은 사용자에게 보여줄 문장 (성공이면 null).
+ * 성공이면 null, 실패면 사유 코드 (문구를 여기서 만들지 않는다 —
+ * 예전에는 한국어 문장을 그대로 돌려줘 en 사용자가 실패 이유를 읽을 수 없었다).
  */
-export async function unlockTestMode(pin: string): Promise<string | null> {
+export async function unlockTestMode(pin: string): Promise<UnlockFail | null> {
   try {
     const res = await fetch("/api/test-mode", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pin }),
     });
-    if (res.status === 403) return "비밀번호가 맞지 않아요.";
-    if (res.status === 429) return "시도가 너무 잦아요. 1분 뒤에 다시 해주세요.";
-    if (!res.ok) return `확인에 실패했어요. (HTTP ${res.status})`;
+    if (res.status === 403) return { code: "WRONG_PIN" };
+    if (res.status === 429) return { code: "RATE_LIMITED" };
+    if (!res.ok) return { code: "HTTP", status: res.status };
     state = true; // 서버가 쿠키를 심어 줬다 — 다시 물어볼 필요 없이 바로 반영
     emit();
     return null;
   } catch {
-    return "확인 중 문제가 생겼어요. 인터넷을 확인해 주세요.";
+    return { code: "NETWORK" };
   }
 }

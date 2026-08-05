@@ -2,7 +2,7 @@
 
 // ━━━ 실습실 허브 (PC 레이아웃) ━━━
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   ROOMS,
   Station,
@@ -85,8 +85,10 @@ const COPY = {
     ),
     entrySub: "내 보드에 붙은 스티커 번호와 같아요. 한 번 고르면 이 PC에 고정돼요.",
     entryFoot: (
-      <>잘못 골랐다면 선생님께 말해요. (선생님: 허브의 &lsquo;방 배정 다시 하기&rsquo; 또는 주소 뒤에
-      ?room=번호)</>
+      <>
+        잘못 골랐다면 선생님께 말해요. (선생님: 허브의 &lsquo;방 배정 다시 하기&rsquo; 또는
+        주소 뒤에 <span className="inline-block">?room=번호)</span>
+      </>
     ),
     roomAria: (r: string) => `${r}번 방`,
     storageLimited: "⚠️ 이 PC는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요",
@@ -112,10 +114,14 @@ const COPY = {
     emptySensor: "STEP 3에서 측정값을 보내면 채워져요.",
     emptyCamera: "STEP 4에서 라이브를 켜면 채워져요.",
     resetRoomBtn: "↺ 이 방 초기화 (처음부터 다시)",
-    resetRoomConfirm: (room: string) => `${room}번 방의 실습 데이터를 모두 지울까요?`,
+    // 화면에 안 보이는 것(인증키·변수 이름·학습한 모델)까지 지우므로 무엇이 사라지는지 적는다 —
+    // 되돌릴 수 없는 조작이고, 확인은 한 번뿐이다.
+    resetRoomConfirm: (room: string) =>
+      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다 — 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 모델, STEP 3 SQL·GPIO 기록, STEP 4 판정 코드 통과, 캡스톤 변수 이름 아홉 개와 만든 규칙 전부, 위저드 진행 위치.\n\n되돌릴 수 없어요. 방 번호와 언어 설정은 그대로예요.`,
     resetAllBtn: "모든 방 초기화 (선생님용)",
+    resetAllDone: "이 PC 의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요.",
     resetAllConfirm1: "모든 방(1~15번)의 데이터를 초기화할까요?",
-    resetAllConfirm2: "15개 방의 모든 학생 기록이 삭제됩니다. 정말 진행할까요?",
+    resetAllConfirm2: "이 PC에 저장된 15개 방의 기록이 전부 지워집니다 (다른 PC와 서버 기록은 그대로예요). 되돌릴 수 없어요. 정말 진행할까요?",
     reassignBtn: "방 배정 다시 하기 (선생님용)",
     reassignConfirm1: "이 PC의 방 배정을 다시 할까요? 방 선택 화면으로 돌아갑니다.",
     reassignConfirm2: "방 잠금만 풀립니다. 방 데이터는 남아 있어요. 정말 진행할까요?",
@@ -155,10 +161,12 @@ const COPY = {
     emptySensor: "This fills up once you send readings in STEP 3.",
     emptyCamera: "This fills up once you turn on live view in STEP 4.",
     resetRoomBtn: "↺ Reset this room (start over)",
-    resetRoomConfirm: (room: string) => `Clear all practice data for room ${room}?`,
+    resetRoomConfirm: (room: string) =>
+      `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the model trained in STEP 2, STEP 3 SQL/GPIO records, the STEP 4 code gate, the nine capstone variable names and every rule you made, and your wizard position.\n\nIt can't be undone. Your room number and language stay.`,
     resetAllBtn: "Reset all rooms (for teachers)",
+    resetAllDone: "Cleared this PC's 15 rooms, the trained model, and test mode.",
     resetAllConfirm1: "Reset data for all rooms (1–15)?",
-    resetAllConfirm2: "This deletes every student's records across all 15 rooms. Continue?",
+    resetAllConfirm2: "This wipes the records of all 15 rooms stored on this PC (other PCs and the server are untouched). It can't be undone. Continue?",
     reassignBtn: "Reassign room (for teachers)",
     reassignConfirm1: "Reassign this PC's room? You'll return to the room selection screen.",
     reassignConfirm2: "Only the room lock is released — room data stays. Continue?",
@@ -213,6 +221,8 @@ export default function ControlHubPage() {
 
   // 학교 PC(키오스크·시크릿 모드 등)에서 localStorage 저장이 막힌 경우 안내
   const [storageLimited, setStorageLimited] = useState(false);
+  // 「모든 방 초기화」는 지운 뒤 화면이 조용해서 눌렸는지 알 수 없었다 — 결과를 한 줄로 남긴다
+  const [resetAllDone, setResetAllDone] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- isStorageLimited()는 localStorage 쓰기 프로브라 렌더 중 호출 불가, SSR 불일치 방지 위해 마운트 후 1회만 반영(설계 의도)
     setStorageLimited(isStorageLimited());
@@ -223,10 +233,30 @@ export default function ControlHubPage() {
   const [mounted, setMounted] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- 하이드레이션 완료 후에만 잠긴 방 값을 신뢰할 수 있어 마운트 1회 게이트가 설계 의도
   useEffect(() => setMounted(true), []);
+
+  // 방을 막 고른 직후에만 허브 제목으로 포커스를 옮긴다 (새로고침·직접 진입에는 건드리지 않는다)
+  const hubHeadingRef = useRef<HTMLHeadingElement>(null);
+  const justPicked = useRef(false);
+  useEffect(() => {
+    if (room && justPicked.current) {
+      justPicked.current = false;
+      hubHeadingRef.current?.focus();
+    }
+  }, [room]);
   if (!mounted) return <div className="lab-page min-h-screen" />;
 
   // 아직 방이 배정되지 않은 첫 방문 → 전용 진입 화면 (고르면 바로 허브로)
-  if (!room) return <RoomEntryScreen onSelect={setRoom} />;
+  //   고른 뒤에는 화면이 통째로 바뀌므로, 허브 제목으로 포커스를 옮기고 낭독에 싣는다
+  //   (아래 hubHeadingRef·justPicked). 안 하면 포커스가 <body> 로 날아가고 침묵만 남는다.
+  if (!room)
+    return (
+      <RoomEntryScreen
+        onSelect={(r) => {
+          justPicked.current = true;
+          setRoom(r);
+        }}
+      />
+    );
 
   return (
     <LabShell
@@ -261,7 +291,13 @@ export default function ControlHubPage() {
       <section className="bg-bg-card rounded-3xl p-6 lg:p-7 mb-7 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-[560px]">
-            <h1 className="text-2xl font-extrabold mb-1.5">{c.hubTitle}</h1>
+            <h1
+              ref={hubHeadingRef}
+              tabIndex={-1}
+              className="text-2xl font-extrabold mb-1.5 focus:outline-none"
+            >
+              {c.hubTitle}
+            </h1>
             <p className="text-sm text-txt2 leading-relaxed">{c.hubDesc}</p>
             <p className="mt-2.5 text-xs font-bold text-txt3">{c.credit}</p>
           </div>
@@ -401,7 +437,8 @@ export default function ControlHubPage() {
             onClick={() => {
               const cc = COPY[getLang()];
               if (confirm(cc.resetAllConfirm1) && confirm(cc.resetAllConfirm2)) {
-                void resetAllRoomsFully();
+                setResetAllDone(false);
+                void resetAllRoomsFully().then(() => setResetAllDone(true));
               }
             }}
             className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
@@ -428,6 +465,11 @@ export default function ControlHubPage() {
             {c.leaderboardLink}
           </Link>
         </div>
+        {resetAllDone && (
+          <p role="status" className="mt-3 text-xs font-bold text-g1">
+            ✓ {c.resetAllDone}
+          </p>
+        )}
       </section>
     </LabShell>
   );

@@ -113,7 +113,11 @@ async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
       if (!isNaN(serverMs)) serverClockOffsetMs = serverMs - Date.now();
     }
     if (!res.ok) {
-      throw new Error(`교육용 Supabase 응답 오류: HTTP ${res.status}`);
+      const err = new Error(`교육용 Supabase 응답 오류: HTTP ${res.status}`) as Error & {
+        status?: number;
+      };
+      err.status = res.status; // 아래 컬럼 폴백이 "스키마 문제(4xx)"와 "일시 오류"를 가른다
+      throw err;
     }
     return (await res.json()) as T;
   } finally {
@@ -137,6 +141,14 @@ export async function fetchRecentReadings(
   return rows.reverse();
 }
 
+/** 없는 컬럼을 select 했을 때 PostgREST 가 주는 응답인가 (4xx).
+ *  네트워크 끊김·타임아웃·5xx 는 스키마와 무관하므로 "migration 미적용"으로 확정하면 안 된다 —
+ *  한 번의 일시 오류로 latch 가 박히면 멀쩡한 DB 에서도 STEP 3 ②③ 이 수업 내내 잠긴다. */
+function isSchemaError(e: unknown): boolean {
+  const st = (e as { status?: number } | null)?.status;
+  return typeof st === "number" && st >= 400 && st < 500;
+}
+
 // 3단계 폴백 셀렉트 (펌웨어 firmware/src/main.cpp와 같은 구성)
 //   tier 0: migration-003 이후 전체 / tier 1: migration-002까지 / tier 2: 최초 스키마
 const DEVICE_COLS_FULL = "id,led_on,fan_on,pump_on,lcd_name,probe_pin,updated_at";
@@ -157,14 +169,18 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
     } catch (err) {
       try {
         const rows = await query(DEVICE_COLS_PUMP);
-        exploreColumnsMissing = true; // migration-003 미적용 — 이후 폴링은 pump 컬럼까지만
+        // migration-003 미적용으로 **확정**하는 것은 4xx(스키마 오류)일 때만.
+        //   일시 오류였다면 다음 폴링이 다시 전체 컬럼을 시도한다.
+        if (isSchemaError(err)) exploreColumnsMissing = true;
         return normalizeDevice(rows[0]);
       } catch {
         const rows = await query(DEVICE_COLS_LEGACY).catch(() => {
           throw err; // 원래 오류를 보존해 상위의 실패 처리(체험 모드 폴백 등)로 넘긴다
         });
-        exploreColumnsMissing = true;
-        pumpColumnMissing = true; // migration-002도 미적용 — 이후 폴링은 곧장 레거시 컬럼으로
+        if (isSchemaError(err)) {
+          exploreColumnsMissing = true;
+          pumpColumnMissing = true; // migration-002도 미적용 — 이후 폴링은 곧장 레거시 컬럼으로
+        }
         return normalizeDevice(rows[0]);
       }
     }
@@ -177,7 +193,7 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
       const rows = await query(DEVICE_COLS_LEGACY).catch(() => {
         throw err;
       });
-      pumpColumnMissing = true;
+      if (isSchemaError(err)) pumpColumnMissing = true;
       return normalizeDevice(rows[0]);
     }
   }
@@ -273,17 +289,27 @@ export interface RoomScoreRow {
   updated_at: string;
 }
 
-let roomScoresTableMissing = false;
+// "표가 없다"는 판정은 **기간제**다. 예전에는 4xx 한 번이면 모듈 전역으로 영구히 박혀,
+//   일시적인 400 하나로 선생님 화면의 폴링이 세션 내내 멈추고(요청 자체가 안 나갔다)
+//   화면은 「migration-003 을 실행하세요」라는 틀린 조치를 고정했다. 하드 새로고침 말고는
+//   되돌릴 길이 없었다. 이제 이 시간이 지나면 한 번 더 시험한다 — 진짜로 없는 DB 는
+//   그때 다시 4xx 로 답해 그대로 잠기므로, 오류 UI 없이 조용히 넘어가는 성질은 유지된다.
+const ROOM_SCORES_RETRY_MS = 60_000;
+let roomScoresMissingAt = 0;
+
+function roomScoresMissing(): boolean {
+  return roomScoresMissingAt > 0 && Date.now() - roomScoresMissingAt < ROOM_SCORES_RETRY_MS;
+}
 
 /** DB에 room_scores 테이블이 있다고 알려져 있는가 — false면 migration-003 실행 필요 */
 export function roomScoresAvailable(): boolean {
-  return !roomScoresTableMissing;
+  return !roomScoresMissing();
 }
 
 // 테이블/스키마가 없어서 난 4xx만 "미설치"로 기억한다 (네트워크 순단은 다음에 재시도)
 function markRoomScoresMissing(err: unknown) {
   const msg = err instanceof Error ? err.message : "";
-  if (/HTTP (400|404|406)/.test(msg)) roomScoresTableMissing = true;
+  if (/HTTP (400|404|406)/.test(msg)) roomScoresMissingAt = Date.now();
 }
 
 /**
@@ -291,11 +317,14 @@ function markRoomScoresMissing(err: unknown) {
  * 미설정·미설치·오류면 null (호출부는 오류 UI 없이 마지막 값을 유지하면 된다).
  */
 export async function fetchRoomScores(): Promise<RoomScoreRow[] | null> {
-  if (!eduConfigured() || roomScoresTableMissing) return null;
+  if (!eduConfigured() || roomScoresMissing()) return null;
   try {
+    // 2차 정렬 키(room.asc)가 없으면 동점 방들의 순서를 Postgres 가 정하는 대로 받는다 —
+    //   한 방이 기록을 다시 올려 행이 갱신되면 물리적 순서가 바뀌어, 화면의 1등 강조가
+    //   갱신 때마다 다른 방으로 옮겨 다닌다(홀드아웃 8장이라 동점이 기본값이다).
     return await rest<RoomScoreRow[]>(
       "room_scores?select=room,val_acc,samples,updated_at" +
-        "&order=val_acc.desc.nullslast&limit=15"
+        "&order=val_acc.desc.nullslast,room.asc&limit=15"
     );
   } catch (err) {
     markRoomScoresMissing(err);
@@ -319,7 +348,7 @@ export async function upsertRoomScoreIfBetter(
   valAccPct: number,
   samples: number
 ): Promise<boolean> {
-  if (!eduConfigured() || roomScoresTableMissing) return false;
+  if (!eduConfigured() || roomScoresMissing()) return false;
   if (!Number.isInteger(room) || room < 1 || room > 15) return false;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
@@ -333,7 +362,7 @@ export async function upsertRoomScoreIfBetter(
     if (!res.ok) return false; // 오류 UI 없음 — 수업 흐름 우선 (기존 동작 그대로)
     const data = (await res.json()) as { posted?: boolean; tableMissing?: boolean };
     // migration-003 미적용 DB — 한 번 알면 이후 호출은 조용히 건너뛴다
-    if (data.tableMissing) roomScoresTableMissing = true;
+    if (data.tableMissing) roomScoresMissingAt = Date.now();
     return data.posted === true;
   } catch {
     return false;

@@ -55,12 +55,14 @@ import {
   Term,
   useRequireRoom,
   type WizardSubStep,
+  useAutoGrowTextarea,
 } from "../shared";
 import {
   Camera,
   Leaf,
   CheckCircle2,
   AlertTriangle,
+  RefreshCw,
   Rocket,
   Target,
   Eye,
@@ -111,6 +113,13 @@ const DIAG_LABEL_EN: Record<string, string> = {
 const diagLabelText = (label: string, lang: Lang) =>
   lang === "en" ? DIAG_LABEL_EN[label] ?? label : label;
 const MIN_PER_CLASS = 4; // 클래스당 최소 샘플 수 (이보다 적으면 학습 버튼 잠금)
+// ② 웹캠 단계에서 클래스마다 직접 찍어야 하는 최소 장수 — 전원이 데이터 만드는 과정을
+// 손으로 겪게 하려고 둔 게이트다(견본만으로는 통과되지 않는다).
+const MIN_CAM_PER_CLASS = 2;
+/** 웹캠을 켠 뒤 첫 프레임을 기다려 주는 시간 — 넘으면 기자재 사정으로 보고 ② 잠금을 푼다 */
+const CAM_FIRST_FRAME_MS = 8000;
+// AI 엔진 로딩이 이만큼 넘으면 "오래 걸린다"고 알리고 다시 받을 길을 준다 (로딩은 계속 돈다)
+const AI_SLOW_MS = 20_000;
 const EXP_PER_CLASS = 4; // 실험 A(데이터 양) — 클래스당 이만큼만 남기고 학습
 const EXP_EPOCH_MS = 150; // 비교 실험 페이싱 — 본 학습(500ms)보다 빠르게, 값은 실측치 그대로
 
@@ -189,7 +198,7 @@ type ConfigParse =
 function parseConfigCell(input: string, lang: Lang): ConfigParse {
   const err = (error: string): ConfigParse => ({ ok: false, error });
   const m = (ko: string, en: string) => err(pick(lang, ko, en));
-  const s = input.replace(/ /g, " ").trim();
+  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
   if (!s)
     return m("코드 셀에 config를 입력한 뒤 실행을 눌러요.", "Type the config into the code cell, then press Run.");
   if (s.includes("\n"))
@@ -289,6 +298,13 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
 
   // 7) ,
   if (s[iRef.i] !== ",") {
+    // 숫자와 콤마를 띄어 쓴 경우 — word()는 빈칸에서 끊겨 빈 토큰을 잡고, 그러면
+    // "여기에 와야 할 내용이 빠져 있어요"가 된다. 화면에는 콤마가 멀쩡히 보이는데.
+    if (/^\s+,/.test(s.slice(iRef.i)))
+      return m(
+        "콤마(,)는 숫자 바로 뒤에 붙여 써요 — 앞은 띄지 않아요.",
+        "Put the comma (,) right after the number — no space before it."
+      );
     const [tk, te] = gotClause(word());
     return m(`epochs 값 다음에는 콤마(,)가 와야 해요. ${tk}`, `A comma (,) should come after the epochs value. ${te}`);
   }
@@ -324,7 +340,7 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
   }
   iRef.i += lrTok.length;
   const lrRaw = parseFloat(lrTok);
-  { const e = spaceAfter("값", "value"); if (e) return err(e); }
+  { const e = spaceAfter("값", "value"); if (e) return err(e.replace("「값」", "값").replace('"value"', "the value")); }
 
   // 10) }
   if (s[iRef.i] !== "}") {
@@ -368,137 +384,184 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
   return { ok: true, epochs, learningRate, notice: notices.length ? notices.join(" · ") : null };
 }
 
-// F4(심화) — 정밀도 계산 코드 셀: const precision = tp / (tp + fp);
-// tp·fp 는 학생 자신의 실측 혼동행렬 값(주석으로 자동 주입) — 여기선 식의 형태만 검사한다.
+// F4(심화 · 전원 공통) — 지표 계산 코드 셀: const <이름> = <식>;
+//   정밀도 const precision = tp / (tp + fp);
+//   재현율 const recall = tp / (tp + fn);
+//   F1     const f1 = 2 * precision * recall / (precision + recall);
+//   tp·fp·fn 은 학생 자신의 실측 혼동행렬 값(주석으로 자동 주입) — 여기선 식의 형태만 검사한다.
+//   검사 방식은 다른 셀들과 같다: 처음 어긋난 지점 하나만 짚고, 정답은 알려주지 않는다.
 type PrecisionParse = { ok: true } | { ok: false; error: string };
 
-function parsePrecisionCell(input: string, lang: Lang): PrecisionParse {
+// 식을 토큰 배열로 적어 둔다. gap=true 면 그 앞에 빈칸이 한 칸 있어야 한다.
+//   여는 괄호 뒤·닫는 괄호 앞·세미콜론 앞은 붙여 쓴다(gap=false).
+type MetricTok = { t: string; gap: boolean };
+
+function metricTokens(varName: string, expr: string): MetricTok[] {
+  // expr 예: "tp / (tp + fn)" — 빈칸으로 끊고, 괄호는 이웃 토큰에 붙여 쓴다는 규칙을 적용
+  const raw = expr.split(" ");
+  const out: MetricTok[] = [
+    { t: "const", gap: false },
+    { t: varName, gap: true },
+    { t: "=", gap: true },
+  ];
+  raw.forEach((w, i) => {
+    if (w.startsWith("(")) {
+      out.push({ t: "(", gap: true });
+      out.push({ t: w.slice(1), gap: false });
+    } else if (w.endsWith(")")) {
+      out.push({ t: w.slice(0, -1), gap: i > 0 });
+      out.push({ t: ")", gap: false });
+    } else {
+      out.push({ t: w, gap: true });
+    }
+  });
+  out.push({ t: ";", gap: false });
+  return out;
+}
+
+// 토큰별 안내 문구 — 기호는 이름으로 불러 준다(학생이 무엇을 칠지 알아야 한다)
+const METRIC_TOK_KO: Record<string, string> = {
+  "/": "나눗셈 기호(/)",
+  "*": "곱셈 기호(*)",
+  "+": "더하기 기호(+)",
+  "(": "여는 괄호(()",
+  ")": "닫는 괄호())",
+  "=": "등호(=)",
+};
+// 낱말 토큰 뒤의 이/가 — 영어 낱말은 '읽는 소리'로 받침을 따진다(shared.tsx 의 josa()는
+// 한글 앞말 전용이라 fn·precision 같은 낱말에서 늘 "가"를 골라 "fn가"가 된다).
+//   에프엔·프리시전·리콜·에프원 → 받침 있음(이) · 티피·에프피·이 → 받침 없음(가)
+const METRIC_TOK_GA: Record<string, string> = {
+  tp: "tp가",
+  fp: "fp가",
+  fn: "fn이",
+  precision: "precision이",
+  recall: "recall이",
+  f1: "f1이",
+  "2": "2가",
+};
+const josaGa = (t: string) => METRIC_TOK_GA[t] ?? `${t}가`;
+
+// 지표 셀이 보여주는 "목표 수식"은 수학식이라 const·세미콜론이 없다. 검사기는 자바스크립트
+// 문장을 요구하므로, 화면 그대로 옮겨 친 학생은 반드시 두 번 실패한다(3차 베타 B-1과 같은
+// 표시-검사 불일치). 정답을 알려주지 않으면서 그 간극만 메우는 한 줄 — 판서 ②(슬라이드 14)에서
+// 이미 배운 규칙을 다시 짚어 준다.
+const METRIC_JS_HINT: Record<Lang, string> = {
+  ko: "// 자바스크립트 문장으로 옮겨 써요 — const 로 시작하고 세미콜론(;)으로 끝내요 (판서 ②와 같은 규칙)",
+  en: "// write it as a JavaScript statement — start with const, end with a semicolon (;)",
+};
+
+const METRIC_TOK_EN: Record<string, string> = {
+  "/": "A division sign (/)",
+  "*": "A multiplication sign (*)",
+  "+": "A plus sign (+)",
+  "(": "An opening parenthesis (()",
+  ")": "A closing parenthesis ())",
+  "=": "An equals sign (=)",
+};
+
+function parseMetricCell(
+  input: string,
+  lang: Lang,
+  varName: string,
+  expr: string
+): PrecisionParse {
   const err = (error: string): PrecisionParse => ({ ok: false, error });
   const m = (ko: string, en: string) => err(pick(lang, ko, en));
-  const s = input.replace(/ /g, " ").trim();
+  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
   if (!s)
-    return m("precision 식을 입력한 뒤 실행을 눌러요.", "Type the precision expression, then press Run.");
+    return m(
+      `${varName} 식을 입력한 뒤 실행을 눌러요.`,
+      `Type the ${varName} expression, then press Run.`
+    );
   if (s.includes("\n"))
     return m("문장은 줄바꿈 없이 한 줄로 이어 써요.", "Write it on one line, with no line breaks.");
 
+  const toks = metricTokens(varName, expr);
   const iRef = { i: 0 };
   const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
-  const spaceAfter = makeSpaceAfter(s, iRef, lang);
   // parseConfigCell 과 같은 패턴 — 빈 토큰이면 「」(빈 따옴표) 대신 뭐가 빠졌는지 알려준다
   const gotClause = (w: string): [string, string] =>
     w.length > 0
       ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
       : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
 
-  // 1) const
-  {
-    const w = word();
-    if (w !== "const") {
-      const [tk, te] = gotClause(w);
-      return m(`const로 시작해요. ${tk}`, `Start with const. ${te}`);
+  for (let k = 0; k < toks.length; k++) {
+    const { t, gap } = toks[k];
+    const prev = k > 0 ? toks[k - 1].t : "";
+
+    // 1) 앞 빈칸 — 한 칸만
+    if (gap) {
+      if (iRef.i >= s.length)
+        return m(
+          "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
+          "The statement isn't finished yet — write it through to the semicolon (;)."
+        );
+      if (s[iRef.i] !== " ") {
+        // 변수 이름에 등호가 붙어 버린 흔한 실수를 따로 짚는다
+        const w = word();
+        if (prev === varName && w.startsWith("="))
+          return m(
+            `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${varName}${w}」`,
+            `Put one space on each side of the equals sign (=). You typed: "${varName}${w}"`
+          );
+        return m(
+          `「${prev}」 뒤에 빈칸 한 칸이 필요해요.`,
+          `Add one space after "${prev}".`
+        );
+      }
+      iRef.i += 1;
+      if (s[iRef.i] === " ")
+        return m(
+          `띄어쓰기는 한 칸만 써요 — 「${prev}」 뒤에 빈칸이 두 개 이상이에요.`,
+          `Use just one space — there are two or more spaces after "${prev}".`
+        );
+    } else if (s[iRef.i] === " " && t === ";") {
+      return m(
+        "세미콜론(;)은 띄지 않고 괄호 바로 뒤에 붙여 써요.",
+        "Don't add a space before the semicolon (;) — put it right after the parenthesis."
+      );
+    } else if (s[iRef.i] === " ") {
+      return m(
+        `「${prev}」 뒤에는 붙여 써요 — 빈칸을 넣지 않아요.`,
+        `Write it right after "${prev}" — no space there.`
+      );
     }
-    iRef.i += w.length;
-  }
-  { const e = spaceAfter("const"); if (e) return err(e); }
 
-  // 2) precision
-  {
-    const w = word();
-    if (w !== "precision") {
-      const bare = w.split("=")[0];
-      if (bare === "precision" && w.length > bare.length)
-        return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`, `Put one space on each side of the equals sign (=). You typed: "${w}"`);
-      const [tk, te] = gotClause(w);
-      return m(`변수 이름은 precision이에요. ${tk}`, `The variable name is precision. ${te}`);
+    // 2) 토큰 자체
+    const isWord = /^[A-Za-z0-9_]/.test(t);
+    // 낱말 토큰은 접두사 일치만으로 넘기면 안 된다 — tp 가 tpp 를 통과시키고 나면
+    // 다음 검사가 「tp」 뒤에 빈칸을 띄우라고 엉뚱한 곳을 짚는다. 뒤에 낱말 글자가
+    // 붙어 있으면 여기서 "다른 이름을 썼다"고 바로 잡아 준다.
+    const glued = isWord && /[A-Za-z0-9_]/.test(s[iRef.i + t.length] ?? "");
+    if (s.startsWith(t, iRef.i) && !glued) {
+      iRef.i += t.length;
+      continue;
     }
-    iRef.i += w.length;
-  }
-  { const e = spaceAfter("precision"); if (e) return err(e); }
-
-  // 3) =
-  if (s[iRef.i] !== "=") {
-    const [tk, te] = gotClause(word());
-    return m(`precision 다음에는 등호(=)가 와야 해요. ${tk}`, `An equals sign (=) should come after precision. ${te}`);
-  }
-  iRef.i += 1;
-  { const e = spaceAfter("="); if (e) return err(e); }
-
-  // 4) tp
-  {
-    const w = word();
-    if (w !== "tp") {
-      const [tk, te] = gotClause(w);
-      return m(`tp가 와야 해요. ${tk}`, `tp should come next. ${te}`);
-    }
-    iRef.i += w.length;
-  }
-  { const e = spaceAfter("tp"); if (e) return err(e); }
-
-  // 5) /
-  if (s[iRef.i] !== "/") {
-    const [tk, te] = gotClause(word());
-    return m(`나눗셈 기호(/)가 와야 해요. ${tk}`, `A division sign (/) should come next. ${te}`);
-  }
-  iRef.i += 1;
-  { const e = spaceAfter("/"); if (e) return err(e); }
-
-  // 6) (
-  if (s[iRef.i] !== "(") {
-    const [tk, te] = gotClause(word());
-    return m(`여는 괄호(()가 와야 해요. ${tk}`, `An opening parenthesis (() should come next. ${te}`);
-  }
-  iRef.i += 1;
-
-  // 7) tp
-  {
-    const w = word();
-    if (w !== "tp") {
-      const [tk, te] = gotClause(w);
-      return m(`tp가 와야 해요. ${tk}`, `tp should come next. ${te}`);
-    }
-    iRef.i += w.length;
-  }
-  { const e = spaceAfter("tp"); if (e) return err(e); }
-
-  // 8) +
-  if (s[iRef.i] !== "+") {
-    const [tk, te] = gotClause(word());
-    return m(`더하기 기호(+)가 와야 해요. ${tk}`, `A plus sign (+) should come next. ${te}`);
-  }
-  iRef.i += 1;
-  { const e = spaceAfter("+"); if (e) return err(e); }
-
-  // 9) fp — word()는 공백에서만 끊기므로, 정답처럼 바로 붙는 ');'는 떼어내고 검사한다.
-  //    (parseThresholdCell 의 세미콜론 분리와 같은 패턴 — 떼어낸 나머지는 10·11단계가
-  //     그대로 검사한다. 통째로 비교하면 정답 「fp);」조차 통과 불가능한 데드락이 된다.)
-  {
-    const w = word().replace(/[);]+$/, "");
-    if (w !== "fp") {
-      const [tk, te] = gotClause(w);
-      return m(`fp가 와야 해요. ${tk}`, `fp should come next. ${te}`);
-    }
-    iRef.i += w.length;
+    if (iRef.i >= s.length && t === ";")
+      return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
+    // 어긋난 자리에서 학생이 실제로 친 토큰을 잘라 보여 준다(기호는 한 글자만)
+    let seen = isWord
+      ? word().replace(/^[(]+/, "").replace(/[();]+$/, "")
+      : s.slice(iRef.i, iRef.i + 1);
+    // 다듬은 결과가 기대 토큰과 같아지면(예: 「(2」 → 「2」) "2가 와야 하는데 2를 썼다"는
+    // 자기부정 문구가 된다 — 그럴 때는 학생이 실제로 친 원문을 그대로 보여 준다.
+    if (seen === t) seen = word();
+    const [tk, te] = gotClause(seen);
+    if (k === 0) return m(`const로 시작해요. ${tk}`, `Start with const. ${te}`);
+    if (k === 1) return m(`변수 이름은 ${varName}이에요. ${tk}`, `The variable name is ${varName}. ${te}`);
+    if (t === ";")
+      return m(`마지막은 세미콜론(;)이어야 해요. ${tk}`, `The statement must end with a semicolon (;). ${te}`);
+    if (METRIC_TOK_KO[t])
+      return m(`${METRIC_TOK_KO[t]}가 와야 해요. ${tk}`, `${METRIC_TOK_EN[t]} should come next. ${te}`);
+    return m(`${josaGa(t)} 와야 해요. ${tk}`, `${t} should come next. ${te}`);
   }
 
-  // 10) )
-  if (s[iRef.i] !== ")") {
-    const [tk, te] = gotClause(word());
-    return m(`닫는 괄호())가 와야 해요. ${tk}`, `A closing parenthesis ()) should come next. ${te}`);
-  }
-  iRef.i += 1;
-
-  // 11) 세미콜론으로 끝
-  if (iRef.i >= s.length)
-    return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
-  if (s[iRef.i] !== ";") {
-    if (s[iRef.i] === " ")
-      return m("세미콜론(;)은 띄지 않고 괄호 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;) — put it right after the parenthesis.");
-    return m(`마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`);
-  }
-  iRef.i += 1;
   if (iRef.i < s.length)
-    return m("세미콜론(;) 뒤에는 더 이상 아무것도 없어야 해요.", "Nothing should come after the semicolon (;).");
-
+    return m(
+      "세미콜론(;) 뒤에는 더 이상 아무것도 없어야 해요.",
+      "Nothing should come after the semicolon (;)."
+    );
   return { ok: true };
 }
 
@@ -510,7 +573,7 @@ type ThresholdParse =
 function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   const err = (error: string): ThresholdParse => ({ ok: false, error });
   const m = (ko: string, en: string) => err(pick(lang, ko, en));
-  const s = input.replace(/ /g, " ").trim();
+  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
   if (!s)
     return m("threshold 값을 입력한 뒤 실행을 눌러요.", "Type a threshold value, then press Run.");
   if (s.includes("\n"))
@@ -567,6 +630,13 @@ function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   }
   iRef.i += tok.length;
   const raw = parseFloat(tok);
+  // 옆 슬라이더는 %(50~95)인데 이 셀은 0~1 비율이다. %로 생각한 학생이 75 를 치면
+  // 조용히 0.95 로 클램프돼, 활동지 「75 %」 줄에 95% 기준의 숫자를 적게 된다.
+  if (raw > 1)
+    return m(
+      `기준은 0~1 사이 비율로 써요 — ${tok}%는 ${(raw / 100).toFixed(2)}예요.`,
+      `Write the threshold as a 0-1 ratio — ${tok}% is ${(raw / 100).toFixed(2)}.`
+    );
 
   // 5) 세미콜론으로 끝
   if (iRef.i >= s.length)
@@ -985,6 +1055,7 @@ const CodeCell = memo(function CodeCell({
   notice?: string | null;
   runLabel: string;
 }) {
+  const taRef = useAutoGrowTextarea(value);
   return (
     <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
       <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
@@ -1010,6 +1081,7 @@ const CodeCell = memo(function CodeCell({
           {filename}
         </label>
         <textarea
+          ref={taRef}
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -1019,7 +1091,7 @@ const CodeCell = memo(function CodeCell({
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] focus:outline-none disabled:opacity-60 thin-scroll"
+          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] focus:outline-none code-focus disabled:opacity-60 thin-scroll"
         />
       </div>
       {error && (
@@ -1071,6 +1143,15 @@ export default function YoloStationPage() {
   // ── AI 엔진(특징 추출기) ──
   const trainerRef = useRef<Trainer | null>(null);
   const [aiStatus, setAiStatus] = useState<"loading" | "ready" | "error">("loading");
+  // AI 엔진(MobileNet 2.7MB)이 오래 걸리는 자리 — 교실 AP 에서 15대가 동시에 받으면 흔하다.
+  //   상한이 없던 동안에는 「AI 엔진 준비 중…」 한 줄만 남고 ① 견본 불러오기 버튼이
+  //   영영 안 열려 STEP 2(33분, 수업의 핵심)가 통째로 멈췄다. 오래 걸린다는 사실을 말하고
+  //   다시 받을 길을 준다(진행 중인 로딩은 그대로 두므로, 곧 끝나면 그대로 열린다).
+  const [aiSlow, setAiSlow] = useState(false);
+  // ⑤ 평가에서 IndexedDB 저장이 실제로 됐는가 — 실패해도 화면이 "저장됐어요"라고
+  //   단언하던 자리를 사실대로 가른다(T7·S5). null = 아직 평가 전.
+  const [modelSaved, setModelSaved] = useState<boolean | null>(null);
+  const [aiTry, setAiTry] = useState(0); // 「다시 시도」 누를 때마다 로딩 효과를 다시 돌린다
 
   // ── ① 샘플 수집 ──
   const [samples, setSamples] = useState<Record<ClassKey, Sample[]>>({
@@ -1100,6 +1181,10 @@ export default function YoloStationPage() {
   // 첫 프레임이 실제로 도착했는지 — 도착 전에 캡처하면 빈 화면이 찍히므로 버튼을 잠근다
   const [camReady, setCamReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  // 카메라를 아예 열 수 없는 자리(권한 거부·장치 없음)인지 — 한 번 실패하면 계속 남는다.
+  // ② 웹캠 단계는 전원이 하는 필수 단계지만, 기자재 고장으로 반 전체가 멈추면 안 되므로
+  // 이 경우에만 잠금이 풀린다. 학생이 스스로 고르는 '건너뛰기'는 없다.
+  const [camBlocked, setCamBlocked] = useState(false);
 
   // ── ③ 시험 문제 고르기 — 학습 전에 학생이 직접 고른 홀드아웃(Sample.id 기준) ──
   //   ▸ 메모리만(새로고침에 안 남음) — 어차피 샘플 임베딩 자체가 새로고침에 안 남는다.
@@ -1137,15 +1222,24 @@ export default function YoloStationPage() {
   const [evalResults, setEvalResults] = useState<EvalResult[]>([]);
   const [finalAcc, setFinalAcc] = useState<number | null>(null);
 
-  // ── F4(심화) 정밀도 계산 코드 셀 — tp/fp는 실측 혼동행렬 값을 주석으로 자동 주입 ──
-  // F4(심화) — 정답을 프리필하지 않는다: 주석의 실측값·목표 수식만 안내하고
-  // const precision = tp / (tp + fp); 는 학생이 직접 타이핑해야 통과한다.
+  // ── F4(심화 · 전원 공통) 지표 계산 코드 셀 3종 — 정밀도·재현율·F1 ──
+  //   tp/fp/fn은 실측 혼동행렬 값을 주석으로 자동 주입한다.
+  //   정답을 프리필하지 않는다: 주석의 실측값·목표 수식만 안내하고 식은 학생이 직접 친다.
+  //   세 셀을 나란히 두는 이유 — 정밀도만으로는 '놓친 병'이 보이지 않는다는 것이
+  //   재현율을 손으로 계산해 봐야 비로소 눈에 들어오기 때문이다(F1은 그 둘의 짝꿍).
   const [precisionCode, setPrecisionCode] = useState("");
   const [precisionError, setPrecisionError] = useState<string | null>(null);
   const [precisionChecked, setPrecisionChecked] = useState(false);
+  const [recallCode, setRecallCode] = useState("");
+  const [recallError, setRecallError] = useState<string | null>(null);
+  const [recallChecked, setRecallChecked] = useState(false);
+  const [f1Code, setF1Code] = useState("");
+  const [f1Error, setF1Error] = useState<string | null>(null);
+  const [f1Checked, setF1Checked] = useState(false);
 
   // ── ⑥ 데이터 품질 실험 (임시 헤드로만 학습 — 저장 모델은 안 건드림) ──
   const [expPhase, setExpPhase] = useState<null | "A" | "B">(null);
+  const expRunId = useRef(0);
   const [expProgress, setExpProgress] = useState<[number, number]>([0, 0]);
   const [expA, setExpA] = useState<{
     acc: number;
@@ -1193,7 +1287,10 @@ export default function YoloStationPage() {
         // 이전에 학습해 저장해 둔 모델이 있는지 먼저 확인한다 (새로 고침 복귀용)
         if (alive) setSavedMeta(t.getMeta(room));
         await t.loadExtractor();
-        if (alive) setAiStatus("ready");
+        if (alive) {
+          setAiStatus("ready");
+          setAiSlow(false);
+        }
       } catch {
         if (alive) setAiStatus("error");
       }
@@ -1205,7 +1302,23 @@ export default function YoloStationPage() {
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
     };
-  }, [ensureTrainer, room]);
+  }, [ensureTrainer, room, aiTry]);
+
+  // 로딩이 AI_SLOW_MS 를 넘기면 "오래 걸린다"고 말해 준다 (로딩은 계속 돈다)
+  useEffect(() => {
+    if (aiStatus !== "loading") return;
+    const t = setTimeout(() => setAiSlow(true), AI_SLOW_MS);
+    return () => clearTimeout(t);
+  }, [aiStatus, aiTry]);
+
+  // 「다시 시도」 — 캐시된 로딩 약속을 버리고 처음부터 다시 받는다
+  const retryAi = useCallback(async () => {
+    setAiSlow(false);
+    setAiStatus("loading");
+    const t = await ensureTrainer();
+    t.resetExtractor();
+    setAiTry((n) => n + 1);
+  }, [ensureTrainer]);
 
   // 웹캠 켜짐 → <video> 에 스트림 연결
   // (위저드에서 웹캠 단계를 떠났다 돌아오면 <video> 가 새로 마운트되므로,
@@ -1399,6 +1512,17 @@ export default function YoloStationPage() {
     setCamReady(false);
   };
 
+  // 카메라가 **열리기는 했는데 프레임이 안 오는** 자리 — getUserMedia 가 성공했으니
+  // camBlocked 가 서지 않고, 첫 프레임(onLoadedData)이 없어 캡처 버튼도 안 열린다.
+  // ②는 필수 단계라 그대로 두면 학생이 영구히 멈춘다(교사도 테스트 모드 말고는 못 푼다).
+  // 다른 프로그램이 카메라를 잡고 있거나 가상 카메라 장치가 물린 자리에서 실제로 난다.
+  // 정해진 시간 안에 첫 프레임이 안 오면 기자재 사정으로 보고 잠금을 푼다.
+  useEffect(() => {
+    if (webcam !== "on" || camReady) return;
+    const t = setTimeout(() => setCamBlocked(true), CAM_FIRST_FRAME_MS);
+    return () => clearTimeout(t);
+  }, [webcam, camReady]);
+
   const startWebcam = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -1410,8 +1534,10 @@ export default function YoloStationPage() {
       });
       streamRef.current = stream;
       setWebcam("on");
+      setCamBlocked(false);
     } catch {
       setWebcam("error");
+      setCamBlocked(true);
     }
   };
 
@@ -1611,7 +1737,15 @@ export default function YoloStationPage() {
       const results: EvalResult[] = [];
       for (const { key, sample } of holdout) {
         const pred = await t.predictEmbedding(head, sample.emb);
-        if (!alive()) return;
+        if (!alive()) {
+          // 채점 도중 다른 실행(재학습·실험)이 끼어들면 여기서 빠져나온다. 부분 결과를
+          // 그대로 두면 O/X 그리드는 반쯤 찬 채 '다음'이 잠겨 있고 이유는 어디에도 없다.
+          setEvalResults([]);
+          setOpError(
+            pick(lang, "채점이 중단됐어요 — 다시 눌러 주세요.", "Grading was interrupted — press the button again.")
+          );
+          return;
+        }
         const truth = key === "healthy" ? ("건강" as const) : ("병" as const);
         const predLabel = pred.classIdx === 0 ? ("건강" as const) : ("병" as const);
         addYoloTest(room, { truth, pred: predLabel });
@@ -1625,6 +1759,7 @@ export default function YoloStationPage() {
       const accuracy = Math.round((correct / holdout.length) * 1000) / 10;
       setFinalAcc(accuracy);
       addYoloRun(room, { epoch: trainedEpochs.current, accuracy }); // 실험 로그 (epoch별 비교)
+      let savedOk = false;
       try {
         // 방 번호별 IndexedDB 저장 — STEP 4(웹캠)에서 이 모델을 다시 불러 쓴다
         // (IndexedDB 가 막힌 PC 도 같은 탭이면 trainer 의 메모리 폴백으로 이어진다)
@@ -1635,10 +1770,17 @@ export default function YoloStationPage() {
           epochs: trainedEpochs.current,
           savedAt: new Date().toISOString(),
         });
+        savedOk = true;
       } catch {
-        /* IndexedDB 저장 실패 — STEP 4 는 메모리 폴백/안내 문구로 이어진다 */
+        // IndexedDB 저장 실패 — 같은 탭이면 trainer 의 메모리 폴백으로 STEP 4 까지 이어진다.
+        //   문제는 침묵이었다: 실패해도 바로 아래 화면이 「이 PC 브라우저(IndexedDB)에
+        //   저장됐어요」라고 단언해, 탭을 닫아도 되는 줄 알고 닫은 학생이 STEP 4 에서
+        //   모델을 잃는다. 사실대로 말하고 탭을 닫지 말라고 알린다.
+        savedOk = false;
       }
+      setModelSaved(savedOk);
       activateStation(room, "yolo", { accuracy, images: totalSamples });
+      setOpError(null); // 앞선 중단 안내가 남아 있었다면 성공과 함께 걷어낸다
       setEvaluated(true);
       // 방의 최고 기록일 때만 리더보드(room_scores)에 upsert — 테이블이 없는 DB나
       // 네트워크 실패는 helper 가 조용히 false 를 돌려준다 (오류 UI 없음, 수업 흐름 우선)
@@ -1655,16 +1797,21 @@ export default function YoloStationPage() {
     }
   };
 
-  // F4(심화) — 정밀도 계산 코드 셀 실행: 식의 형태만 검사(값은 tp·fp 실측치로 이미 고정)
+  // F4(심화) — 지표 계산 코드 셀 실행: 식의 형태만 검사(값은 실측치로 이미 고정)
   const runPrecisionCell = () => {
-    const res = parsePrecisionCell(precisionCode, lang);
-    if (!res.ok) {
-      setPrecisionError(res.error);
-      setPrecisionChecked(false);
-      return;
-    }
-    setPrecisionError(null);
-    setPrecisionChecked(true);
+    const res = parseMetricCell(precisionCode, lang, "precision", "tp / (tp + fp)");
+    setPrecisionError(res.ok ? null : res.error);
+    setPrecisionChecked(res.ok);
+  };
+  const runRecallCell = () => {
+    const res = parseMetricCell(recallCode, lang, "recall", "tp / (tp + fn)");
+    setRecallError(res.ok ? null : res.error);
+    setRecallChecked(res.ok);
+  };
+  const runF1Cell = () => {
+    const res = parseMetricCell(f1Code, lang, "f1", "2 * precision * recall / (precision + recall)");
+    setF1Error(res.ok ? null : res.error);
+    setF1Checked(res.ok);
   };
 
   // ━━━ ⑥ 데이터 품질 실험 — 같은 홀드아웃(③ 시험 문제)으로 조건만 바꿔 다시 학습 ━━━
@@ -1678,6 +1825,11 @@ export default function YoloStationPage() {
     if (!evaluated || running || heldSel.size === 0 || finalAcc == null) return;
     const my = ++runId.current;
     const alive = () => my === runId.current;
+    // 실험 전용 카운터 — 뒤이어 **다른 실험**이 시작됐을 때만 이 실행이 화면 상태를
+    // 건드리지 않게 한다. runId 하나로 판단하면, ⑤에서 「다시 채점하기」를 눌러
+    // runId 가 올라간 순간 아래 finally 의 setExpPhase(null) 이 건너뛰어져
+    // 버튼이 "비교 학습 중…" 에 영구히 붙는다(새로고침 말고 탈출로가 없었다).
+    const myExp = ++expRunId.current;
     const t = await ensureTrainer();
 
     setExpPhase(mode);
@@ -1716,7 +1868,9 @@ export default function YoloStationPage() {
       picked = pool.map((p) => (bad.has(p) ? { ...p, label: 1 - p.label } : p));
     }
 
-    const head = t.createHead();
+    // 학습률은 **본 학습과 같은 값**을 쓴다 — 고정 0.001 로 돌리면 "학습 데이터만 바꿨다"는
+    // 이 실험의 전제가 깨진다(발산 미션으로 learningRate 를 올려 둔 학생에게는 결론이 뒤집힌다).
+    const head = t.createHead(undefined, learningRate);
     try {
       await t.trainHead(
         head,
@@ -1767,7 +1921,19 @@ export default function YoloStationPage() {
     } finally {
       // 임시 헤드는 옵티마이저 변수까지 즉시 해제 — ⑤에서 저장한 headRef 는 그대로
       t.disposeHead(head);
-      if (alive()) setExpPhase(null);
+      // 뒤에 다른 실험이 시작된 경우에만 화면 상태를 그 실험에 넘긴다. 그 밖의 중단
+      // (⑤ 재채점·재학습이 끼어든 경우)에서는 반드시 여기서 풀어 준다.
+      if (myExp === expRunId.current) {
+        setExpPhase(null);
+        if (!alive())
+          setOpError(
+            pick(
+              lang,
+              "비교 학습이 중단됐어요 — 다시 눌러 주세요.",
+              "The comparison training was interrupted — press it again."
+            )
+          );
+      }
     }
   };
 
@@ -1859,6 +2025,14 @@ export default function YoloStationPage() {
   const holdCount = evalResults.filter((r) => r.pred.hold).length;
 
   const samplesReady = CLASS_DEFS.every((c) => samples[c.key].length >= MIN_PER_CLASS);
+
+  // ② 게이트 — 클래스마다 내가 웹캠으로 찍은 사진 ≥MIN_CAM_PER_CLASS장.
+  //   전원이 라벨링부터 진단까지 전 과정을 직접 하도록 필수 단계로 둔다. 카메라를
+  //   아예 열 수 없는 자리(camBlocked)에서만 잠금이 풀린다 — 학생 선택이 아니라 기자재 사정.
+  const camShots = (key: ClassKey) =>
+    samples[key].filter((s) => s.source === "웹캠").length;
+  const webcamReady =
+    camBlocked || CLASS_DEFS.every((c) => camShots(c.key) >= MIN_CAM_PER_CLASS);
 
   // ③ 게이트 — 클래스마다 시험 문제 ≥1장, 남는 학습용 ≥MIN_PER_CLASS-1(=3)장
   const holdoutReady = CLASS_DEFS.every((cls) => {
@@ -2071,21 +2245,73 @@ export default function YoloStationPage() {
     // ── ② 웹캠으로 내 데이터 추가 (선택) ──
     {
       key: "webcam",
-      label: pick(lang, "웹캠 추가", "Webcam"),
-      optional: true,
-      title: pick(lang, "웹캠으로 내 데이터 추가", "Add your data with the webcam"),
-      sub: pick(lang, "내가 직접 찍은 사진을 학습 데이터에 더해요. 이 단계는 건너뛰어도 돼요.", "Add photos you take yourself to the training data. You can skip this step."),
+      label: pick(lang, "내 사진 찍기", "Shoot your own"),
+      title: pick(lang, "웹캠으로 내 데이터 만들기", "Make your own data with the webcam"),
+      // 카메라를 아예 열 수 없는 자리(camBlocked)에서는 "직접 찍어라"를 요구하지 않는다 —
+      //   그 학생은 잠금이 이미 풀려 있는데 부제만 계속 못 하는 일을 시켰다.
+      sub: camBlocked
+        ? pick(
+            lang,
+            "이 자리는 카메라를 쓸 수 없어 견본으로 이어가요. 견본도 진짜 딸기 잎 사진이라 학습은 그대로 돼요.",
+            "This seat can't use a camera, so we carry on with the samples. They're real strawberry-leaf photos, so training works the same."
+          )
+        : pick(
+            lang,
+            `견본만으로는 내 데이터가 아니에요. 클래스마다 ${MIN_CAM_PER_CLASS}장씩 직접 찍어 학습 데이터에 더해요.`,
+            `Samples alone aren't your data. Shoot ${MIN_CAM_PER_CLASS} photos per class yourself and add them to the training data.`
+          ),
+      ready: webcamReady,
+      readyHint: pick(
+        lang,
+        `클래스마다 ${MIN_CAM_PER_CLASS}장씩 직접 찍으면 다음으로 갈 수 있어요.`,
+        `Shoot ${MIN_CAM_PER_CLASS} photos per class to move on.`
+      ),
       content: (
         <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm max-w-2xl">
           <StopWebcamOnLeave stop={stopWebcam} />
-          <p className="text-sm text-txt2 mb-3 flex items-center gap-1.5">
-            <Video className="w-4 h-4 shrink-0" /> {pick(lang, "지금까지 모은 샘플:", "Samples collected so far:")}{" "}
-            {CLASS_DEFS.map((cls, i) => (
-              <span key={cls.key} className="font-bold">
-                {i > 0 && " · "}
-                {pick(lang, `${clsName(cls, lang)} ${samples[cls.key].length}장`, `${clsName(cls, lang)} ${samples[cls.key].length}`)}
-              </span>
-            ))}
+          {/* 내가 찍은 장수 진행 표시 — 게이트가 무엇을 세는지 눈으로 보이게 한다 */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3">
+            <span className="inline-flex items-center gap-1.5 text-sm text-txt2">
+              <Video className="w-4 h-4 shrink-0" />
+              {pick(lang, "내가 찍은 사진:", "Photos I shot:")}
+            </span>
+            {CLASS_DEFS.map((cls) => {
+              const n = camShots(cls.key);
+              const ok = n >= MIN_CAM_PER_CLASS;
+              return (
+                <span
+                  key={cls.key}
+                  className={`text-sm font-extrabold rounded-full px-2.5 py-0.5 ${
+                    ok ? "bg-g5 text-g1" : "bg-bg-main text-txt3 border border-brd"
+                  }`}
+                >
+                  {clsName(cls, lang)} {n}/{MIN_CAM_PER_CLASS}
+                </span>
+              );
+            })}
+          </div>
+          <p className="text-sm text-txt2 mb-3">
+            {pick(
+              lang,
+              <>
+                지금까지 모은 전체 샘플:{" "}
+                {CLASS_DEFS.map((cls, i) => (
+                  <span key={cls.key} className="font-bold">
+                    {i > 0 && " · "}
+                    {clsName(cls, lang)} {samples[cls.key].length}장
+                  </span>
+                ))}
+              </>,
+              <>
+                All samples so far:{" "}
+                {CLASS_DEFS.map((cls, i) => (
+                  <span key={cls.key} className="font-bold">
+                    {i > 0 && " · "}
+                    {clsName(cls, lang)} {samples[cls.key].length}
+                  </span>
+                ))}
+              </>
+            )}
           </p>
           {webcam === "off" && (
             <button
@@ -2097,8 +2323,41 @@ export default function YoloStationPage() {
             </button>
           )}
           {webcam === "error" && (
-            <p className="text-sm text-red font-bold">
-              {pick(lang, "웹캠을 열 수 없어요 — 권한을 확인하거나 견본만으로 진행해요.", "Couldn't open the webcam — check permissions, or continue with samples only.")}
+            <div className="space-y-2">
+              <p className="text-sm text-red font-bold">
+                {pick(
+                  lang,
+                  "웹캠을 열 수 없어요 — 주소창 왼쪽 자물쇠에서 카메라 권한을 허용하고 다시 눌러요.",
+                  "Couldn't open the webcam — allow camera access from the padlock in the address bar, then try again."
+                )}
+              </p>
+              <button
+                onClick={startWebcam}
+                disabled={running}
+                className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50"
+              >
+                {pick(lang, "웹캠 다시 켜기", "Try the webcam again")}
+              </button>
+              {/* 이 시점에는 camBlocked 가 서서 ② 잠금이 이미 풀려 있다. 그 사실을 알려주지
+                  않으면 학생은 멈춘 줄 알고 기다린다 — "옆자리에서 찍고 와요"는 샘플이 이 PC에만
+                  쌓이므로 실행할 수 없는 안내였다. */}
+              <p className="text-xs text-txt3">
+                {pick(
+                  lang,
+                  "카메라가 없는 자리여도 괜찮아요 — 다음으로 넘어갈 수 있게 열어 뒀어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
+                  "It's fine if this seat has no camera — we've unlocked the next step for you. Continue with the sample photos, and let your teacher know."
+                )}
+              </p>
+            </div>
+          )}
+          {/* 카메라가 열렸는데 프레임이 안 오는 자리 — 여기서도 잠금이 풀린다(아래 effect) */}
+          {webcam === "on" && !camReady && camBlocked && (
+            <p className="text-xs text-txt3 mb-3">
+              {pick(
+                lang,
+                "카메라가 켜졌는데 화면이 안 들어와요. 다른 프로그램이 카메라를 쓰고 있을 수 있어요 — 다음으로 넘어갈 수 있게 열어 뒀으니 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
+                "The camera turned on but no picture is coming through — another app may be using it. We've unlocked the next step, so continue with the sample photos and let your teacher know."
+              )}
             </p>
           )}
           {webcam === "on" && (
@@ -2170,7 +2429,7 @@ export default function YoloStationPage() {
               <>
                 Test questions (the holdout set) must be decided{" "}
                 <b>before training starts</b>. Choosing them afterward risks the model having
-                already memorized those photos. Each photo you click gets a <b>test</b> badge
+                already memorized those photos. Each photo you click gets a <b>test</b>{" "}badge
                 and is excluded from training — we train on what&apos;s left, and check the
                 model&apos;s skill only on these.
               </>
@@ -2298,24 +2557,33 @@ export default function YoloStationPage() {
               </p>
             )}
 
-            {/* 심화 미션 — epoch 그래프가 안정적이면 learningRate를 크게 올려 발산시켜 본다 */}
+            {/* 심화 미션 — 정상 곡선을 한 번 본 뒤에만 띄운다. 첫 학습부터 0.1 로 돌리면
+                비교할 정상 판이 없어 "망가진 판"을 정상으로 오해한다. */}
+            {curve.length > 0 && (
             <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
               <Target className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 {pick(
                   lang,
                   <>
-                    미션(심화): <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가
-                    요동치는(발산) 판을 직접 만들 수 있어요. 그때도 실력은 검증 점수로 봐요.
+                    미션(심화): 학습을 한 번 돌려 정상 곡선을 본 다음, <b>learningRate</b>를{" "}
+                    <b>0.1</b>로 올려 다시 학습해 보세요. loss가 큰 값에서 <b>더 안 내려가고</b>{" "}
+                    검증 점수가 <b>50%에 붙어</b> 버려요{" "}— 보폭이 너무 커서 최저점을 계속
+                    건너뛴 거예요. 망가진 게 아니라 &lsquo;보폭이 크면 이렇게 된다&rsquo;를 눈으로 본
+                    거예요. 실력은 늘 검증 점수로 봐요.
                   </>,
                   <>
-                    Mission (advanced): raise <b>learningRate</b> to <b>0.1</b> and train again.
-                    You can make loss swing wildly (diverge) on purpose. Even then, judge real
-                    skill by the validation score.
+                    Mission (advanced): train once and look at a healthy curve, then raise{" "}
+                    <b>learningRate</b> to <b>0.1</b> and train again. The loss <b>stops coming
+                    down</b> and the validation score <b>sticks at 50%</b>{" "}— the steps are so
+                    big that it keeps stepping over the bottom. Nothing is broken: you just watched
+                    what &ldquo;too big a step&rdquo; looks like. Judge skill by the validation
+                    score, always.
                   </>
                 )}
               </span>
             </p>
+            )}
 
             {/* 코드가 어려운 학생을 위한 접힘 폴백 — 슬라이더로도 같은 학습을 시작할 수 있다 */}
             <details className="mt-5 rounded-xl border border-brd">
@@ -2616,12 +2884,12 @@ export default function YoloStationPage() {
                     {pick(
                       lang,
                       <>
-                        그래서 신뢰도 <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)} —
+                        그래서 신뢰도 <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)}{" "}—
                         좋은 AI는 모를 때 &lsquo;모른다&rsquo;고 말해요.
                       </>,
                       <>
                         That&apos;s why below <b>{HOLD_THRESHOLD}% confidence</b> the model says{" "}
-                        {holdLabelText(lang)} — good AI says &lsquo;I don&apos;t know&rsquo; when
+                        {holdLabelText(lang)}{" "}— good AI says &lsquo;I don&apos;t know&rsquo; when
                         it doesn&apos;t.
                       </>
                     )}
@@ -2630,26 +2898,45 @@ export default function YoloStationPage() {
               )}
             </div>
 
-            {/* F4(심화) — 빨리 끝났다면: 내 혼동행렬 실측값으로 정밀도를 코드로 직접 계산 */}
+            {/* F4(심화 · 전원 공통) — 내 혼동행렬 실측값으로 정밀도·재현율·F1을 코드로 직접 계산.
+                세 셀을 차례로 통과해야 "정밀도만으로는 놓친 병이 안 보인다"가 손에 잡힌다. */}
             {evaluated && (
               <div className="rounded-2xl bg-g5 p-5 sm:p-6">
                 <h3 className="text-base font-extrabold mb-1 flex items-center gap-1.5">
                   <Lightbulb className="w-4 h-4 text-g1 shrink-0" />
-                  {pick(lang, "빨리 끝났다면 — 정밀도 계산 코드 셀 (심화)", "If you finished early — precision code cell (advanced)")}
+                  {pick(
+                    lang,
+                    "한 걸음 더 — 성적 지표 코드 셀 3개 (심화 · 전원)",
+                    "One step further — three score-metric code cells (advanced · everyone)"
+                  )}
                 </h3>
                 <p className="text-sm text-txt2 mb-3">
                   {pick(
                     lang,
-                    "위 혼동행렬의 내 실측값(tp·fp)으로 정밀도를 코드로 직접 계산해 보세요.",
-                    "Use your own confusion-matrix values (tp, fp) above to compute precision in code."
+                    <>
+                      위 혼동행렬의 내 실측값(tp·fp·fn)으로 <b>정밀도 → 재현율 → F1</b>을 차례로
+                      직접 계산해요. 정밀도는 &lsquo;병이라고 한 것 중 맞은 비율&rsquo;, 재현율은
+                      &lsquo;진짜 병 중 찾아낸 비율&rsquo;이에요.
+                    </>,
+                    <>
+                      Use your own confusion-matrix values (tp, fp, fn) to compute{" "}
+                      <b>precision → recall → F1</b>{" "}in order. Precision is &lsquo;of what I called
+                      disease, how much was right&rsquo;; recall is &lsquo;of the real disease, how
+                      much I found&rsquo;.
+                    </>
                   )}
                 </p>
                 <CodeCell
                   id="yolo-precision-cell"
                   filename="precision.js"
                   prefixLines={[
-                    `// 내 결과: tp = ${TP}, fp = ${FP}`,
-                    "// 목표 수식: precision = tp / (tp + fp)",
+                    pick(lang, `// 내 결과: tp = ${TP}, fp = ${FP}`, `// my result: tp = ${TP}, fp = ${FP}`),
+                    pick(
+                      lang,
+                      "// 목표 수식(수학): precision = tp / (tp + fp)",
+                      "// target formula (math): precision = tp / (tp + fp)"
+                    ),
+                    METRIC_JS_HINT[lang],
                   ]}
                   value={precisionCode}
                   onChange={setPrecisionCode}
@@ -2672,6 +2959,96 @@ export default function YoloStationPage() {
                           "No photo was judged 'disease' this time, so this divides by zero — there's no value to report."
                         )}
                   </p>
+                )}
+
+                {/* 재현율 — 정밀도를 통과해야 연다. 순서가 곧 설명 순서다. */}
+                {precisionChecked && !precisionError && (
+                  <div className="mt-5">
+                    <CodeCell
+                      id="yolo-recall-cell"
+                      filename="recall.js"
+                      prefixLines={[
+                        pick(
+                          lang,
+                          `// 내 결과: tp = ${TP}, fn = ${FN}   (fn = 진짜 병인데 건강하다고 놓친 장수)`,
+                          `// my result: tp = ${TP}, fn = ${FN}   (fn = truly diseased but called healthy)`
+                        ),
+                        pick(
+                          lang,
+                          "// 목표 수식(수학): recall = tp / (tp + fn)",
+                          "// target formula (math): recall = tp / (tp + fn)"
+                        ),
+                        METRIC_JS_HINT[lang],
+                      ]}
+                      value={recallCode}
+                      onChange={setRecallCode}
+                      onRun={runRecallCell}
+                      error={recallError}
+                      runLabel={pick(lang, "실행", "Run")}
+                    />
+                    {recallChecked && !recallError && (
+                      <p className="text-sm font-bold text-g1 mt-3 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        {TP + FN > 0
+                          ? pick(
+                              lang,
+                              `recall = ${Math.round((TP / (TP + FN)) * 100)}% — 진짜 병 ${TP + FN}장 중 ${TP}장을 찾아냈어요.`,
+                              `recall = ${Math.round((TP / (TP + FN)) * 100)}% — you found ${TP} of the ${TP + FN} truly diseased photos.`
+                            )
+                          : pick(
+                              lang,
+                              "이번 시험에는 진짜 '병' 사진이 없어서 0으로 나누게 돼요 — 값을 매길 수 없어요.",
+                              "There were no truly diseased photos this time, so this divides by zero — there's no value to report."
+                            )}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* F1 — 두 지표를 다 구한 다음에야 뜻이 생긴다 */}
+                {recallChecked && !recallError && (
+                  <div className="mt-5">
+                    <CodeCell
+                      id="yolo-f1-cell"
+                      filename="f1.js"
+                      prefixLines={[
+                        pick(
+                          lang,
+                          "// precision·recall 은 위에서 구한 값이에요",
+                          "// precision and recall are the values you computed above"
+                        ),
+                        pick(
+                          lang,
+                          "// 목표 수식(수학): f1 = 2 * precision * recall / (precision + recall)",
+                          "// target formula (math): f1 = 2 * precision * recall / (precision + recall)"
+                        ),
+                        METRIC_JS_HINT[lang],
+                      ]}
+                      value={f1Code}
+                      onChange={setF1Code}
+                      onRun={runF1Cell}
+                      error={f1Error}
+                      runLabel={pick(lang, "실행", "Run")}
+                    />
+                    {f1Checked && !f1Error && (
+                      <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>
+                          {TP + FP > 0 && TP + FN > 0
+                            ? pick(
+                                lang,
+                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}% — 한쪽만 높아서는 F1이 올라가지 않아요. 그래서 평균이 아니라 이 식을 써요.`,
+                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}% — F1 doesn't rise unless both are good. That's why it isn't a plain average.`
+                              )
+                            : pick(
+                                lang,
+                                "정밀도나 재현율 중 하나를 매길 수 없어서 F1도 나오지 않아요 — 식의 뜻만 확인해요.",
+                                "One of precision/recall has no value, so F1 has none either — just check what the formula means."
+                              )}
+                        </span>
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             )}
@@ -2744,7 +3121,12 @@ export default function YoloStationPage() {
                   </p>
                 )}
                 <button
-                  onClick={() => clearYoloRuns(room)}
+                  onClick={() => {
+                    // 「선생님 확인」 화면의 「AI 실험 N회」가 이 기록에서 나온다 —
+                    //   확인 없이 한 번에 지우면 그 근거가 사라진다(되돌릴 수 없다)
+                    if (confirm(pick(lang, "학습 기록을 지울까요? 되돌릴 수 없어요.", "Clear the training log? This can't be undone.")))
+                      clearYoloRuns(room);
+                  }}
                   className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
                 >
                   {pick(lang, "기록 지우기", "Clear log")}
@@ -2790,8 +3172,8 @@ export default function YoloStationPage() {
               <p className="text-sm sm:text-base text-txt3">
                 {pick(
                   lang,
-                  "학습과 홀드아웃 평가를 마치면 비교 실험을 할 수 있어요. (새로 고침을 했다면 학습 단계부터 다시 진행해요)",
-                  "Finish training and holdout evaluation to run comparison experiments. (If you refreshed, start again from the Training step.)"
+                  "학습과 홀드아웃 평가를 마치면 비교 실험을 할 수 있어요. (새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요 — 사진은 이 화면 안에만 있어요)",
+                  "Finish training and holdout evaluation to run comparison experiments. (If you refreshed, start again from step ① Sample data — the photos live only on this screen.)"
                 )}
               </p>
             </div>
@@ -2862,8 +3244,8 @@ export default function YoloStationPage() {
                         {expA.acc}%
                       </p>
                     </div>
-                    {/* 결론은 학생이 본 숫자에 맞춰 말한다 — 홀드아웃이 8장뿐이라
-                        눈금이 12.5%p 단위이고, 실제로 절반 가까이는 오르거나 같게 나온다.
+                    {/* 결론은 학생이 본 숫자에 맞춰 말한다 — 홀드아웃 장수는 학생이 직접 고르므로
+                        눈금(한 장이 움직이는 %p)을 그 장수에서 계산해 쓴다. 실제로 절반 가까이는 오르거나 같게 나온다.
                         그때도 "데이터가 적으면 부족해요"만 띄우면 화면이 자기 결과와
                         모순되고, 학생은 실험을 믿지 않게 된다. */}
                     <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
@@ -2872,8 +3254,8 @@ export default function YoloStationPage() {
                         ? pick(lang, "데이터가 적으면 모델이 배울 재료가 부족해요.", "With less data, the model has less material to learn from.")
                         : pick(
                             lang,
-                            "이번 판은 적은 데이터가 더 나았네요 — 시험 문제가 8장뿐이라 한 장만 달라져도 12.5%p가 움직여요. 여러 번 돌려 보면 대체로 데이터가 많은 쪽이 유리해요.",
-                            "This time less data actually did better — with only 8 test questions, one photo swings the score by 12.5 points. Run it several times and more data usually wins out."
+                            `이번 판은 적은 데이터가 더 나았네요 — 시험 문제가 ${holdout.length}장뿐이라 한 장만 달라져도 ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10}%p가 움직여요. 여러 번 돌려 보면 대체로 데이터가 많은 쪽이 유리해요.`,
+                            `This time less data actually did better — with only ${holdout.length} test questions, one photo swings the score by ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10} points. Run it several times and more data usually wins out.`
                           )}
                     </p>
                   </>
@@ -2994,7 +3376,10 @@ export default function YoloStationPage() {
                 </table>
               </div>
               <button
-                onClick={() => clearYoloQuality(room)}
+                onClick={() => {
+                  if (confirm(pick(lang, "실험 기록을 지울까요? 되돌릴 수 없어요.", "Clear the experiment log? This can't be undone.")))
+                    clearYoloQuality(room);
+                }}
                 className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
               >
                 {pick(lang, "기록 지우기", "Clear log")}
@@ -3029,7 +3414,7 @@ export default function YoloStationPage() {
                 바꿔 다시 채점한 값이에요.
               </>,
               <>
-                Below the threshold confidence, the model says {holdLabelText(lang)} — it
+                Below the threshold confidence, the model says {holdLabelText(lang)}{" "}— it
                 doesn&apos;t judge at all. The numbers below are the confidence your model actually
                 gave each photo in step 5, re-graded with only the threshold changed.
               </>
@@ -3041,8 +3426,8 @@ export default function YoloStationPage() {
               <p className="text-sm sm:text-base text-txt3">
                 {pick(
                   lang,
-                  "홀드아웃 평가를 마치면 이 실험을 할 수 있어요. (새로 고침을 했다면 학습 단계부터 다시 진행해요)",
-                  "Finish the holdout evaluation to run this experiment. (If you refreshed, start again from the Training step.)"
+                  "홀드아웃 평가를 마치면 이 실험을 할 수 있어요. (새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요 — 사진은 이 화면 안에만 있어요)",
+                  "Finish the holdout evaluation to run this experiment. (If you refreshed, start again from step ① Sample data — the photos live only on this screen.)"
                 )}
               </p>
             </div>
@@ -3076,6 +3461,13 @@ export default function YoloStationPage() {
                   <CodeCell
                     id="yolo-threshold-cell"
                     filename="threshold.js"
+                    prefixLines={[
+                      pick(
+                        lang,
+                        `// 기준은 0~1 사이 비율로 써요 (0.75 = 75%) · 허용 범위 ${THRESH_MIN_PCT / 100} ~ ${THRESH_MAX_PCT / 100}`,
+                        `// write the threshold as a 0-1 ratio (0.75 = 75%) · allowed ${THRESH_MIN_PCT / 100} - ${THRESH_MAX_PCT / 100}`
+                      ),
+                    ]}
                     value={thresholdCode}
                     onChange={setThresholdCode}
                     onRun={runThresholdCell}
@@ -3138,7 +3530,7 @@ export default function YoloStationPage() {
                   </>,
                   <>
                     This slider only affects this experiment screen. The real{" "}
-                    {holdLabelText(lang)} threshold used in step ⑧ Diagnose and STEP 4 stays{" "}
+                    {holdLabelText(lang)} threshold used in step 8 (Diagnose) and STEP 4 stays{" "}
                     {HOLD_THRESHOLD}%.
                   </>
                 )}
@@ -3321,22 +3713,42 @@ export default function YoloStationPage() {
             />
             {active && (
               <>
-                <div className="bg-g5 rounded-2xl p-4 flex items-start gap-2.5">
+                <div
+                  role={modelSaved === false ? "alert" : undefined}
+                  className="bg-g5 rounded-2xl p-4 flex items-start gap-2.5"
+                >
                   <Database className="w-4 h-4 text-g1 shrink-0 mt-0.5" />
                   <p className="text-xs text-txt2 leading-relaxed">
-                    {pick(
-                      lang,
-                      <>
-                        학습된 모델은 <b>이 PC 브라우저(IndexedDB)</b>에 방 번호별로
-                        저장됐어요. <b>STEP 4</b>에서 웹캠으로 찍은 실물 잎을 이 모델로
-                        판정해요.
-                      </>,
-                      <>
-                        The trained model is saved per room in{" "}
-                        <b>this PC&apos;s browser (IndexedDB)</b>. <b>STEP 4</b> judges real
-                        leaves shot with the webcam using this model.
-                      </>
-                    )}
+                    {modelSaved === false
+                      ? pick(
+                          lang,
+                          <>
+                            이 PC 는 브라우저 저장(IndexedDB)이 막혀 있어 모델을{" "}
+                            <b>이 탭 안에만</b> 들고 있어요. <b>이 탭을 닫지 마세요</b> — 닫으면
+                            모델이 사라져 STEP 4 에서 다시 학습해야 해요. 이대로{" "}
+                            <b>STEP 4</b>로 가면 그대로 판정할 수 있어요.
+                          </>,
+                          <>
+                            This PC blocks browser storage (IndexedDB), so the model is kept{" "}
+                            <b>in this tab only</b>. <b>Don&apos;t close this tab</b> — closing it
+                            loses the model and you would have to train again. Go to{" "}
+                            <b>STEP 4</b> in this tab and it will judge fine.
+                          </>
+                        )
+                      : pick(
+                          lang,
+                          <>
+                            학습된 모델은 <b>이 PC 브라우저(IndexedDB)</b>에 방 번호별로
+                            저장됐어요. <b>STEP 4</b>에서 이 모델로 잎을 판정해요 — 웹캠이 있으면
+                            직접 찍은 잎으로, 없으면 체험 카메라의 견본 잎으로 해요.
+                          </>,
+                          <>
+                            The trained model is saved per room in{" "}
+                            <b>this PC&apos;s browser (IndexedDB)</b>. <b>STEP 4</b> judges leaves
+                            with this model — ones you shoot yourself if a webcam is available, or
+                            sample leaves from the practice camera if not.
+                          </>
+                        )}
                   </p>
                 </div>
                 <DoneBanner href="/control/camera" cta={<span className="inline-flex items-center gap-1.5"><Camera className="w-4 h-4" />{pick(lang, "STEP 4로", "To STEP 4")}</span>}>
@@ -3384,9 +3796,32 @@ export default function YoloStationPage() {
 
       <div className="space-y-3 mt-4 mb-6">
         {/* AI 엔진 상태 배지 — 어느 단계에서든 보이게 위저드 밖에 둔다 */}
-        {aiStatus === "loading" && (
+        {aiStatus === "loading" && !aiSlow && (
           <div className="rounded-xl bg-bg-card shadow-sm px-4 py-3 text-sm font-bold text-txt3">
             {pick(lang, "AI 엔진 준비 중… (MobileNet 특징 추출기 로딩)", "Preparing the AI engine… (loading the MobileNet feature extractor)")}
+          </div>
+        )}
+        {/* 오래 걸리는 자리 — 이 배지가 없던 동안에는 「준비 중…」 한 줄만 남고 ① 이 영영 안 열렸다 */}
+        {aiStatus === "loading" && aiSlow && (
+          <div
+            role="alert"
+            className="rounded-xl bg-[#fffbeb] border border-[#fde68a] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2"
+          >
+            <p className="text-sm font-bold text-[#B45309] flex items-center gap-2 flex-1 min-w-[240px]">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {pick(
+                lang,
+                "AI 엔진 받아오기가 오래 걸리고 있어요 — 교실에서 여러 대가 한꺼번에 받으면 그럴 수 있어요. 그대로 두면 곧 열리고, 너무 오래면 아래를 눌러 다시 받아요. 계속 안 되면 선생님께 알려 주세요.",
+                "The AI engine is taking a while — that happens when many PCs download it at once. It should open shortly; if it takes too long, press below to fetch it again. Tell your teacher if it keeps failing."
+              )}
+            </p>
+            <button
+              onClick={retryAi}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-txt2 border border-brd bg-bg-card rounded-lg px-3 py-1.5 hover:border-g3"
+            >
+              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+              {pick(lang, "AI 엔진 다시 받기", "Fetch the AI engine again")}
+            </button>
           </div>
         )}
         {aiStatus === "ready" && (

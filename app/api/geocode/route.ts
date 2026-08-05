@@ -42,9 +42,14 @@ export async function GET(req: NextRequest) {
     const url =
       `https://nominatim.openstreetmap.org/reverse` +
       `?lat=${latRounded}&lon=${lonRounded}&format=json&accept-language=ko`;
+    // 지역명은 **있으면 좋은 값**이라 오래 기다릴 이유가 없다. 기본값(8초 × 재시도 1 = 16초)을
+    //   그대로 쓰면, 이 호출이 느린 동안 STEP 1 화면이 통째로 잠긴 채(busy) 남는다 —
+    //   기상청 호출은 이미 끝났는데도. 3초에 끊고 「내 위치」로 이어 간다.
     const res = await fetchUpstream(url, {
       headers: { "User-Agent": "doctor-green-edu/1.0" },
       next: { revalidate: 3600 },
+      timeoutMs: 3000,
+      retries: 0,
     });
     const data = await res.json();
     const a = data.address || {};

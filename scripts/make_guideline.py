@@ -1,0 +1,1545 @@
+#!/usr/bin/env python3
+"""교사용 교안 「스마트팜 실습실 — 수업 가이드라인」을 생성한다.
+
+  python3 scripts/make_guideline.py           # docx 만 docs/ 에 씀
+  python3 scripts/make_guideline.py --pdf     # LibreOffice 로 PDF 까지 (목차 쪽수 채움)
+
+이 문서의 성격
+  · 읽고 진행하는 멘트는 `docs/닥터그린_수업대본.md` 가 맡는다. 교안은 준비·구조·
+    문제 해결의 기준표다 — 같은 멘트를 두 문서에 두면 반드시 어긋난다.
+  · 그래서 본문은 표와 한 줄 항목으로만 쓴다. 두 줄이 넘는 문단이 생기면 그건
+    표로 쪼갤 신호다.
+  · 구간 배분·컷 리스트는 대본과 같은 수를 쓴다(총 151분). 마감 시각은 적지 않는다 —
+    분 단위 배분만 두고, 시계를 칼같이 맞추게 하지 않는다.
+
+부록 D(방배정표)는 앞뒤로 쪽나눔을 두어 한 쪽을 단독으로 쓴다 — `닥터그린_방배정표_인쇄용.pdf`
+를 이 쪽에서 뽑기 때문에, 본문을 고쳐 쪽이 밀리면 그 PDF 도 다시 추출해야 한다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from docx import Document
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Pt, RGBColor
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = ROOT / "docs"
+OUT = DOCS / "닥터그린_수업_가이드라인.docx"
+
+FONT = "Apple SD Gothic Neo"
+MONO = "Menlo"
+GREEN = RGBColor(0x2C, 0x5F, 0x2D)
+GREY = RGBColor(0x66, 0x66, 0x66)
+RED = RGBColor(0xB0, 0x30, 0x20)
+INK = RGBColor(0x1A, 0x1A, 0x1A)
+
+HEAD_BG = "EAF1EA"      # 표 머리글
+GROUP_BG = "F3F6F3"     # 표 안 구분줄
+BOX_BG = "F7F5EE"       # 알림 상자
+CODE_BG = "F2F2F0"      # 코드 줄
+
+WIDE = 17.8             # A4 - 좌우 여백 1.6cm
+
+# w:pPr · w:tblPr 안의 자식 순서는 스키마가 정한다 — 삽입 위치를 이 목록으로 잡는다
+PPR_AFTER_PBDR = (
+    "w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap", "w:overflowPunct",
+    "w:topLinePunct", "w:autoSpaceDE", "w:autoSpaceDN", "w:bidi", "w:adjustRightInd",
+    "w:snapToGrid", "w:spacing", "w:ind", "w:contextualSpacing", "w:mirrorIndents",
+    "w:suppressOverlap", "w:jc", "w:textDirection", "w:textAlignment", "w:textboxTightWrap",
+    "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange",
+)
+TBLPR_AFTER_TBLW = (
+    "w:jc", "w:tblCellSpacing", "w:tblInd", "w:tblBorders", "w:shd", "w:tblLayout",
+    "w:tblCellMar", "w:tblLook", "w:tblCaption", "w:tblDescription", "w:tblPrChange",
+)
+
+
+# ───────────────────────────────────────────────── 서식 기본
+def new_doc() -> Document:
+    doc = Document()
+    st = doc.styles["Normal"]
+    st.font.name = FONT
+    st.font.size = Pt(9.5)
+    st.font.color.rgb = INK
+    rpr = st.element.get_or_add_rPr().get_or_add_rFonts()
+    for attr in ("w:ascii", "w:eastAsia", "w:hAnsi", "w:cs"):
+        rpr.set(qn(attr), FONT)
+    # 언어 태그가 없으면 LibreOffice 가 한글을 중국어·일본어처럼 **글자 단위**로 줄바꿈한다 —
+    # 어절 중간에서 낱말이 쪼개진다(교안 84곳·활동지 21곳 실측). ko-KR 로 못 박아
+    # 한국어 규칙(공백 단위 줄바꿈)을 태우면 keep-all 카피 규칙과 같은 결과가 된다.
+    lang_el = st.element.get_or_add_rPr().find(qn("w:lang"))
+    if lang_el is None:
+        from docx.oxml import OxmlElement
+        lang_el = OxmlElement("w:lang")
+        st.element.get_or_add_rPr().append(lang_el)
+    lang_el.set(qn("w:eastAsia"), "ko-KR")
+    lang_el.set(qn("w:val"), "ko-KR")
+    st.paragraph_format.space_after = Pt(2)
+    st.paragraph_format.line_spacing = 1.16
+
+    sec = doc.sections[0]
+    sec.page_width, sec.page_height = Cm(21.0), Cm(29.7)
+    sec.top_margin = Cm(1.5)
+    sec.bottom_margin = Cm(1.5)
+    sec.left_margin = sec.right_margin = Cm(1.6)
+    sec.footer_distance = Cm(0.9)
+
+    # python-docx 기본 템플릿의 <w:zoom w:val="bestFit"/> 는 스키마 검사에서 걸린다
+    zoom = doc.settings.element.find(qn("w:zoom"))
+    if zoom is not None:
+        zoom.attrib.clear()
+        zoom.set(qn("w:percent"), "100")
+    return doc
+
+
+def _fixed_layout(t, widths):
+    """LibreOffice·Word 가 지정한 칸 너비를 그대로 쓰게 한다 — 없으면 균등 분할된다."""
+    tblPr = t._tbl.tblPr
+    tblPr.get_or_add_tblLayout().set(qn("w:type"), "fixed")
+    w = tblPr.find(qn("w:tblW"))          # add_table 이 이미 하나 넣어 둔다 — 새로 넣으면 중복이다
+    if w is None:
+        w = OxmlElement("w:tblW")
+        tblPr.insert_element_before(w, *TBLPR_AFTER_TBLW)
+    w.set(qn("w:w"), str(int(sum(widths) * 567)))
+    w.set(qn("w:type"), "dxa")
+    grid = OxmlElement("w:tblGrid")
+    for cm in widths:
+        gc = OxmlElement("w:gridCol")
+        gc.set(qn("w:w"), str(int(cm * 567)))
+        grid.append(gc)
+    old = t._tbl.find(qn("w:tblGrid"))
+    if old is not None:
+        t._tbl.replace(old, grid)
+    else:
+        t._tbl.insert(1, grid)
+
+
+def _shade(cell, hex_fill):
+    el = OxmlElement("w:shd")
+    el.set(qn("w:val"), "clear")
+    el.set(qn("w:fill"), hex_fill)
+    cell._tc.get_or_add_tcPr().append(el)
+
+
+def _page_field(run):
+    for kind, text in (("begin", None), (None, " PAGE "), ("end", None)):
+        if kind:
+            fld = OxmlElement("w:fldChar")
+            fld.set(qn("w:fldCharType"), kind)
+            run._r.append(fld)
+        else:
+            instr = OxmlElement("w:instrText")
+            instr.set(qn("xml:space"), "preserve")
+            instr.text = text
+            run._r.append(instr)
+
+
+def build_footer(doc: Document):
+    sec = doc.sections[0]
+    p = sec.footer.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.space_after = Pt(0)
+    usable = sec.page_width - sec.left_margin - sec.right_margin
+    p.paragraph_format.tab_stops.add_tab_stop(int(usable), WD_TAB_ALIGNMENT.RIGHT)
+    head = p.add_run("스마트팜 실습실 · 수업 가이드라인")
+    head.font.size, head.font.color.rgb = Pt(7.5), GREY
+    tail = p.add_run("\t")
+    tail.font.size, tail.font.color.rgb = Pt(8.5), GREY
+    _page_field(tail)
+
+
+# ───────────────────────────────────────────────── 문단 도우미
+def para(doc, text="", *, size=9.5, bold=False, color=None, before=0, after=2,
+         align=None, indent=None):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before = Pt(before)
+    p.paragraph_format.space_after = Pt(after)
+    p.paragraph_format.keep_together = True
+    if align is not None:
+        p.alignment = align
+    if indent is not None:
+        p.paragraph_format.left_indent = Cm(indent)
+    if text:
+        r = p.add_run(text)
+        r.font.size, r.font.bold = Pt(size), bold
+        r.font.color.rgb = color if color is not None else INK
+    return p
+
+
+def h1(doc, num, text):
+    p = para(doc, f"{num}. {text}", size=15, bold=True, color=GREEN, before=14, after=3)
+    p.paragraph_format.keep_with_next = True
+    pbdr = OxmlElement("w:pBdr")
+    bottom = OxmlElement("w:bottom")
+    bottom.set(qn("w:val"), "single")
+    bottom.set(qn("w:sz"), "6")
+    bottom.set(qn("w:space"), "3")
+    bottom.set(qn("w:color"), "C7D8C7")
+    pbdr.append(bottom)
+    # w:pBdr 는 pPr 안에서 자리가 정해져 있다 — 그냥 append 하면 스키마 위반이다
+    p._p.get_or_add_pPr().insert_element_before(pbdr, *PPR_AFTER_PBDR)
+    return p
+
+
+def h2(doc, text, hint=None):
+    p = para(doc, text, size=11, bold=True, color=GREEN, before=9, after=2)
+    p.paragraph_format.keep_with_next = True
+    if hint:
+        para(doc, hint, size=8.5, color=GREY, after=3)
+    return p
+
+
+def bullet(doc, text, *, indent=0.32, size=9.5):
+    p = para(doc, f"· {text}", size=size, after=1.5, indent=indent)
+    p.paragraph_format.first_line_indent = Cm(-0.32)
+    return p
+
+
+def code(doc, text, *, indent=0.32):
+    """학생이 그대로 타이핑하는 문장 — 판서와 글자가 같아야 한다."""
+    t = doc.add_table(rows=1, cols=1)
+    t.alignment = WD_TABLE_ALIGNMENT.LEFT
+    c = t.rows[0].cells[0]
+    c.width = Cm(WIDE - indent)
+    _shade(c, CODE_BG)
+    p = c.paragraphs[0]
+    p.paragraph_format.space_before = Pt(2)
+    p.paragraph_format.space_after = Pt(2)
+    p.paragraph_format.left_indent = Cm(0.2)
+    r = p.add_run(text)
+    r.font.size = Pt(9)
+    r.font.name = MONO
+    r._element.rPr.rFonts.set(qn("w:eastAsia"), MONO)
+    _fixed_layout(t, [WIDE - indent])
+    para(doc, "", after=1)
+    return t
+
+
+def callout(doc, label, text, *, color=None):
+    """교사만 알아둘 것 · 안전 · 주의 — 본문 흐름에서 눈에 띄게 뺀다."""
+    t = doc.add_table(rows=1, cols=1)
+    t.alignment = WD_TABLE_ALIGNMENT.LEFT
+    c = t.rows[0].cells[0]
+    c.width = Cm(WIDE)
+    _shade(c, BOX_BG)
+    p = c.paragraphs[0]
+    p.paragraph_format.space_before = Pt(2)
+    p.paragraph_format.space_after = Pt(2)
+    r = p.add_run(f"{label}  ")
+    r.font.size, r.font.bold = Pt(9), True
+    r.font.color.rgb = color if color is not None else RED
+    r2 = p.add_run(text)
+    r2.font.size = Pt(9)
+    _fixed_layout(t, [WIDE])
+    para(doc, "", after=2)
+    return t
+
+
+def table(doc, headers, rows, widths, *, bold_first=False, size=9, min_h=None):
+    """headers=None 이면 머리글 없는 표. rows 의 문자열 항목은 구분줄이 된다."""
+    body = [r for r in rows]
+    total = (1 if headers else 0) + len(body)
+    cols = len(widths)
+    t = doc.add_table(rows=total, cols=cols)
+    t.style = "Table Grid"
+    t.alignment = WD_TABLE_ALIGNMENT.LEFT
+    t.autofit = False
+
+    i = 0
+    if headers:
+        for j, htxt in enumerate(headers):
+            c = t.rows[0].cells[j]
+            _shade(c, HEAD_BG)
+            r = c.paragraphs[0].add_run(htxt)
+            r.font.size, r.font.bold = Pt(size), True
+            r.font.color.rgb = GREEN
+        i = 1
+
+    for row in body:
+        cells = t.rows[i].cells
+        if isinstance(row, str):                       # 구분줄
+            merged = cells[0]
+            for k in range(1, cols):
+                merged = merged.merge(cells[k])
+            _shade(merged, GROUP_BG)
+            r = merged.paragraphs[0].add_run(row)
+            r.font.size, r.font.bold = Pt(size), True
+            r.font.color.rgb = GREEN
+        else:
+            for j, v in enumerate(row):
+                c = cells[j]
+                r = c.paragraphs[0].add_run(v)
+                r.font.size = Pt(size)
+                if bold_first and j == 0:
+                    r.font.bold = True
+        i += 1
+
+    for ri, row in enumerate(t.rows):
+        pr = row._tr.get_or_add_trPr()
+        pr.append(OxmlElement("w:cantSplit"))
+        if min_h and not (headers and ri == 0):
+            trh = OxmlElement("w:trHeight")
+            trh.set(qn("w:val"), str(int(min_h * 567)))
+            trh.set(qn("w:hRule"), "atLeast")
+            pr.append(trh)
+        for j, c in enumerate(row.cells):
+            c.width = Cm(widths[j])
+            for p in c.paragraphs:
+                p.paragraph_format.space_before = Pt(1)
+                p.paragraph_format.space_after = Pt(1)
+                p.paragraph_format.line_spacing = 1.10
+    if headers:
+        t.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
+    _fixed_layout(t, widths)
+    para(doc, "", after=3)
+    return t
+
+
+def page_break(doc):
+    doc.add_page_break()
+
+
+# ───────────────────────────────────────────────── 목차 골격
+SECTIONS = [
+    (1, "수업 한눈에"),
+    (2, "학습 목표 · 교육과정 연계"),
+    (3, "사전 준비 체크리스트"),
+    (4, "수업 타임라인 (151분)"),
+    (5, "도입 · 접속·방 선택"),
+    (6, "STEP 1 — 공공데이터 날씨 연결"),
+    (7, "STEP 2 — AI 비전 학습"),
+    (8, "STEP 3 — IoT 센서 연결 · 실물 보드"),
+    (9, "STEP 4 — 실물 카메라 연결"),
+    (10, "앱 완성 · 파이썬 미니 강의 · 캡스톤 · 실물 연동"),
+    (11, "심화 모듈 — 두 데이터를 합치면"),
+    (12, "마무리"),
+    (13, "트러블슈팅 — 증상으로 찾기"),
+    (14, "부록 A — 용어 사전"),
+    (15, "부록 B — 함께 쓰는 인쇄물"),
+    (16, "부록 C — 학교생활기록부 참고 문구"),
+    (17, "부록 D — 좌석·방(=보드) 배정표"),
+    (18, "부록 E — 심화 사다리 (전원 공통)"),
+]
+
+
+def cover(doc):
+    para(doc, "", after=0)
+    for _ in range(4):
+        para(doc, "", after=0)
+    para(doc, "스마트팜 실습실", size=13, bold=True, color=GREY,
+         align=WD_ALIGN_PARAGRAPH.CENTER, after=4)
+    para(doc, "수업 가이드라인", size=28, bold=True, color=GREEN,
+         align=WD_ALIGN_PARAGRAPH.CENTER, after=6)
+    para(doc, "교사용 운영 매뉴얼 · 151분 · 고등학생 · 서울로봇인공지능과학관",
+         size=10.5, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, after=2)
+    para(doc, "2026-07-31", size=9, color=GREY,
+         align=WD_ALIGN_PARAGRAPH.CENTER, after=16)
+
+    table(doc, None, [
+        ["수업 한 줄",
+         "공공데이터·AI 비전·IoT 센서·카메라 네 가지를 하나씩 연결해 「내 앱」을 완성하고, "
+         "마지막에는 학생이 파이썬 한 줄 if 로 쓴 규칙이 책상 위 펌프를 돌린다."],
+        ["이 문서는", "준비 · 구조 · 문제 해결의 기준표다. 표에서 필요한 줄만 찾아 쓴다."],
+        ["읽는 멘트는", "「수업대본」(docs/닥터그린_수업대본.md) — 슬라이드마다 시계와 멘트가 그대로 적혀 있다."],
+        ["학생이 채우는 칸은", "「활동지」 — 도입 때 전원 배부. 심화 기록란도 활동지 안에 있다."],
+    ], [3.4, 14.4], bold_first=True)
+
+    para(doc, "", before=10)
+    para(doc, "목차", size=13, bold=True, color=GREEN, before=8, after=4)
+    return doc
+
+
+def toc(doc, pages):
+    rows = []
+    for num, name in SECTIONS:
+        rows.append([str(num), name, pages.get(num, "")])
+    table(doc, None, rows, [1.1, 15.0, 1.7], size=9.5)
+
+
+# ───────────────────────────────────────────────── 본문
+def sec1(doc):
+    h1(doc, 1, "수업 한눈에")
+    table(doc, None, [
+        ["수업명", "스마트팜 실습실 — 나만의 스마트팜 앱으로 진짜 보드까지 움직이기"],
+        ["대상·인원", "고등학생 15명 · 1인 1PC + 1인 1보드"],
+        ["시간", "151분 (본선 147분 + 예비 4분)"],
+        ["장소", "컴퓨터실 — 학생 PC 15대 + 교사 PC 1대 + 프로젝터"],
+        ["책상마다", "간이 스마트팜 보드(esp32-01~15) · NC-150 USB 웹캠 · 펌프 호스와 물통 · 견본 잎 인쇄물"],
+        ["여분 보드", "예비 esp32-16 (고장 교체용) · 교사 테스트 esp32-00 (학생 배정 금지)"],
+        ["실습 URL", "https://doctor-green-edu.vercel.app  (접속하면 자동으로 실습실로 이동)"],
+        ["네트워크", "과학관 WiFi ROBOT-SCIENCE (2.4GHz) · 인터넷 필수"],
+        ["브라우저", "크롬 최신 버전 · 시크릿 모드 금지 (STEP 2 모델이 브라우저에 저장된다)"],
+        ["제작", "서울로봇인공지능과학관"],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "오늘 학생이 직접 타이핑하는 것 — 전원 공통",
+       "버튼으로 대신할 수 있는 자리에도 코드 셀이 기본이다. 버튼은 반칙이 아니라 구제 경로다.")
+    table(doc, ["언어", "무엇을", "어디서"], [
+        [".env", "KMA_SERVICE_KEY=<인증키>  한 줄", "STEP 1 ②"],
+        ["자바스크립트", "const config = { epochs: 15, learningRate: 0.001 };", "STEP 2 ④"],
+        ["SQL", "update … set lcd_name = 'RAIM' … / … = null …", "STEP 3 ②"],
+        ["SQL", "update … set probe_pin = 18 …  (핀 번호만 바꿔 다섯 번)", "STEP 3 ③"],
+        ["SQL", "select hum, soil, created_at from … limit 5;", "STEP 3 ⑥"],
+        ["자바스크립트", "const shot = webcam.capture();  /  const result = model.predict(shot);", "STEP 4 ②"],
+        ["파이썬", "farm_data.py 의 변수 이름 아홉 개", "캡스톤"],
+        ["파이썬", "if soil < 40: give_water()  — 두 줄 이상", "캡스톤"],
+    ], [2.3, 11.3, 4.2])
+
+    h2(doc, "수업 구조")
+    table(doc, None, [
+        ["방 번호", "= 책상 위 보드의 스티커 번호. 이 대조가 접속 단계에서 가장 중요한 확인이다."],
+        ["진행도", "STEP 을 하나 통과할 때마다 「내 앱」의 잠긴 기능이 하나씩 켜진다 (x/4)."],
+        ["화면", "각 STEP 은 세부 단계 위저드 — 한 화면에 한 단계, 하단 ‹ 이전 / 다음 › 으로 이동."],
+        ["단계 수", "STEP 1 = 3 · STEP 2 = 8 · STEP 3 = 실물 6 / 체험 4 · STEP 4 = 3"],
+        ["이어보기", "단계 위치는 방별로 저장된다 — 새로고침해도 보던 단계에서 이어진다."],
+        ["폴백", "실물이 없거나 응답하지 않으면 각 STEP 이 체험 모드로 자동 전환된다 — 수업은 멈추지 않는다."],
+    ], [3.0, 14.8], bold_first=True)
+
+
+def sec2(doc):
+    h1(doc, 2, "학습 목표 · 교육과정 연계")
+    table(doc, ["영역", "수업이 끝나면 학생은"], [
+        ["공공데이터 API", "data.go.kr 인증키로 인증하고, 기상청 초단기실황으로 내 위치의 실제 날씨를 받는다"],
+        ["AI 비전", "라벨링 → 홀드아웃 고르기 → 전이학습 → 평가를 브라우저 안 실제 학습으로 돌리고 곡선을 해석한다"],
+        ["정직한 평가", "훈련 정확도가 아니라 검증(홀드아웃) 정확도를 모델의 실력으로 읽는다"],
+        ["데이터 품질", "데이터를 줄이거나 라벨을 오염시키면 검증 정확도가 어떻게 변하는지 비교 실험으로 확인한다"],
+        ["판단 기준", "판단보류 기준을 움직이면 판정 비율과 정확도가 반대로 움직이는 트레이드오프를 관찰한다"],
+        ["IoT 센서", "실물 ESP32 가 2초마다 보내는 값이 입김·급수 같은 실제 자극으로 진짜 변하는 것을 본다"],
+        ["SQL", "update·select 문을 처음부터 끝까지 직접 타이핑하고, 오류 메시지를 읽고 스스로 고친다"],
+        ["데이터베이스", "모든 데이터가 테이블에 INSERT 되어 쌓이고, 앱 기능은 결국 그 표를 읽는 것임을 안다"],
+        ["피지컬 컴퓨팅", "GPIO 핀에 신호를 보내고 관찰해 숨은 배선을 추리한다"],
+        ["원격 제어", "앱 버튼 → 데이터베이스 값 변경 → 보드가 읽어감 → 실물 동작의 경로를 설명한다"],
+        ["카메라 + AI", "웹캠으로 찍은 실물 잎을 내가 학습시킨 모델이 그 자리에서 판정하는 것을 본다"],
+        ["조건문", "if 조건: 행동() 한 줄을 파이썬으로 직접 써서 실물 기계를 움직인다"],
+        ["보안 기초", "인증키는 비밀번호와 같고, 원격 제어에는 권한 관리가 필요하다는 것을 안다"],
+    ], [3.2, 14.6], bold_first=True)
+
+    h2(doc, "2022 개정 교육과정 연계 (참고)",
+       "과목·영역 수준의 참고 매핑이다. 성취기준 코드가 필요하면 NCIC 최신 고시로 확인한다.")
+    table(doc, ["과목 · 영역", "연계 요소"], [
+        ["정보 — 인공지능·데이터", "STEP 2 라벨링·전이학습·epoch·loss/accuracy, 홀드아웃 평가·오탐·과적합, 데이터 품질·판단보류 실험"],
+        ["인공지능 기초", "STEP 2, 심화 모듈 (판단보류·가드레일·AI 윤리)"],
+        ["정보 — 디지털 문화(정보보호)", "인증키 보안, 원격 제어와 권한, SQL 에서 내 보드만 바꾸도록 제한하는 이유"],
+        ["정보 — 컴퓨팅 시스템(피지컬)", "STEP 3 센서 입력·액추에이터 출력의 시스템 구성, GPIO 탐구"],
+        ["정보 — 데이터(저장·관리)", "STEP 3 SQL 직접 작성·실행, 실제 클라우드 데이터베이스 관찰, INSERT 로 쌓이는 측정값"],
+        ["정보 — 알고리즘과 프로그래밍", "캡스톤 자동화 규칙(조건 → 행동)의 설계·시뮬레이션·실물 발동 검증"],
+        ["수학 — 확률과 통계", "혼동행렬·정밀도 활동 (실측 데이터 기반)"],
+        ["데이터 과학 (진로 선택)", "STEP 3 시계열 그래프·변화 구간 해석, 혼동행렬·정밀도"],
+        ["기술·가정 — 농업 생명과학", "전체 시스템, 실물 IoT 센서·급수 자동화 규칙"],
+        ["진로와 직업", "마무리 진로 연계 (슬라이드 44·45)"],
+    ], [5.0, 12.8], bold_first=True)
+
+
+def sec3(doc):
+    h1(doc, 3, "사전 준비 체크리스트")
+    h2(doc, "수업 전날", "굵은 항목이 빠지면 수업 중에 활동 하나가 통째로 잠긴다.")
+    table(doc, ["□", "할 일", "확인 포인트"], [
+        ["□", "보드 16대 배치·전원", "배정표대로 놓고 켠 뒤 LCD 확인 — 부팅 몇 초 esp32-NN → 1행 RAIM Smart Farm · 2행 T:24C H:55%"],
+        ["□", "교육용 Supabase 깨우기", "무료 플랜은 1주 미사용 시 자동 일시정지. 대시보드 접속 + 보드 1대로 측정값이 쌓이는지 리허설"],
+        ["□", "migration-003 실행 (필수)", "supabase/migration-003-explore.sql. 없으면 LCD 이름·GPIO 탐구·리더보드가 잠긴다"],
+        ["□", "migration-004 실행 (권장 · 무해)", "supabase/migration-004-integrity.sql. 값 안전장치(핀 화이트리스트·LCD 규격·측정값 범위·보드 외래키)와 리더보드 최고 기록 트리거. 권한을 안 건드려 순서 없이 안전하다. 서비스 키 없이 004만 걸면 /teacher 초기화가 리더보드를 못 비우니 서비스 키와 함께 쓴다"],
+        ["□", "migration-007 실행 (필수 · 1분)", "supabase/migration-007-readings-throttle.sql. 보드당 측정값 최소 간격 1초. 서비스 키도 재배포도 순서도 필요 없고 여러 번 실행해도 안전하다. 안 걸면 측정값을 밀어 넣어 무료 용량을 태울 수 있고, 용량이 타면 그 순간 반 전체의 STEP 3 이 멈춘다"],
+        ["□", "migration-005·006 (선택)", "남의 방 보드 조작·리더보드 조작을 막는다. ① 서비스 키 등록 → ② 재배포 → ③ SQL 순서를 지킬 것 — 어기면 제어 버튼과 「새 기록」이 오류창 없이 먹통이 된다. 시간이 빠듯하면 수업 뒤로 미뤄도 수업은 돌아간다"],
+        ["□", "펌프 급수 라인", "호스를 물통에 담그고 출수 쪽은 화분으로 고정. 호스가 보드 기판 위를 지나지 않게"],
+        ["□", "토양수분 프로브 확인", "프로브 두 날이 화분 흙에 충분히 꽂혀 있는지 본다. 빠져 있으면 값이 0% 로 고정돼 캡스톤의 「토양수분이 40% 아래」 규칙이 늘 발동하고, STEP 3 ④ 물주기 전후 비교가 움직이지 않는다. 리허설에서 물을 조금 주고 값이 오르는지까지 본다"],
+        ["□", "NC-150 웹캠 연결", "PC 마다 꽂고 크롬 카메라 권한 허용 확인 (STEP 2 캡처·STEP 4 촬영)"],
+        ["□", "브라우저 저장 점검", "시크릿 모드 금지. 쿠키·사이트 데이터가 막혀 있지 않은지 — STEP 2 모델이 IndexedDB 에 남아야 한다"],
+        ["□", "위치 권한", "허용 권장. 거부돼도 5개 지역 버튼으로 실제 호출되므로 진행에는 지장 없음"],
+        ["□", "실습 URL 접속 테스트", "학생 PC 15대 전부 + 프로젝터·교사 PC 시연용"],
+        ["□", "좌석·방 배정표 작성", "부록 D. 1번 자리 → 방 1 → 보드 01 … 방 번호 = 보드 스티커 번호"],
+        ["□", "종합 점검 원커맨드", "실습실 저장소에서 npm run preflight (배포 상태·e2e 스모크·접근성)"],
+        ["□", "견본 잎 인쇄물", "건강·병해 각 1장 이상을 책상마다"],
+        ["□", "인쇄물 준비", "활동지(학생 수) · 답지(교사용) · 방배정표"],
+    ], [0.8, 4.6, 12.4])
+
+    h2(doc, "수업 직전")
+    table(doc, ["□", "할 일", "확인 포인트"], [
+        ["□", "실제 데이터베이스 비우기",
+         "truncate sensor_readings;  ·  truncate room_scores;  ·  devices 의 led_on·fan_on·pump_on 을 false, "
+         "lcd_name·probe_pin 을 null 로. 지난 명령이 남으면 수업 시작과 동시에 기계가 움직인다"],
+        ["□", "교사 보드로 리허설", "esp32-00 으로 LED·환기팬·급수 1회. 펌프 호스가 물통에 잠겨 있는지 이때 함께"],
+        ["□", "테스트 모드 익혀 두기",
+         "단계 표시줄 오른쪽 끝 「테스트 모드」, 비밀번호는 배포에 등록한 EDU_TEST_PIN 값(미등록 배포에서만 코드 기본값 0526). 켜면 잠금이 모두 열려 화면만 훑을 수 있다 — "
+         "PC 전체에 적용되고 방을 바꿔도 유지된다. 켜져 있으면 어느 화면에서든 위쪽에 노란 띠 「이 PC 는 테스트 모드예요」가 뜨고 "
+         "그 띠의 「테스트 모드 끄기」로 끈다. 허브의 「모든 방 초기화 (선생님용)」도 함께 끈다"],
+        ["□", "판서 슬라이드 점검", "14(학습 설정) · 22·23·24(SQL) · 27(판정 코드) · 29~32(파이썬). 뒷자리에서 따옴표·세미콜론·콜론·괄호가 읽히는지 프로젝터로 확인"],
+        ["□", "학생 초기화 안내 준비", "도입에서 각자 「이 방 초기화」를 누르게 한다 — 저장된 인증키도 함께 지워진다"],
+    ], [0.8, 4.6, 12.4])
+
+    h2(doc, "알아두면 좋은 운영 특성")
+    table(doc, None, [
+        ["진행 확인은 순회", "교사 화면에 학생 진행이 원격으로 보이지 않는다 (진행도는 각 PC 브라우저에만 저장)."],
+        ["전체 스캔 한 번", "허브의 「선생님 확인」 → 초대형 방 번호와 진행 코드 전체화면. 예) R07-W1Y1S0C0 = 7번 방, "
+                            "W/Y/S/C 는 날씨/AI/센서/카메라, 1이면 완료."],
+        ["방 번호 중복 금지", "같은 방 번호를 두 PC 가 고르면 같은 보드의 값이 두 화면에 뜨고 LED·펌프 명령이 섞인다."],
+        ["인터넷", "STEP 1·STEP 3 실물·실물 연동은 인터넷 필수. STEP 2 는 첫 로드 뒤 브라우저 안에서 돈다."],
+        ["PC 시계", "어긋나 있어도 무방 — 「마지막 수신 N초 전」은 서버 시각 기준으로 자동 보정된다."],
+        ["영어 수업 (선택)", "헤더의 언어 토글 또는 주소 뒤 ?lang=en. PC 별로 기억되고 마무리 퀴즈까지 영어로 나온다. "
+                             "학생이 만든 규칙·진단 기록은 언어를 바꿔도 그대로 유지된다."],
+        ["위치 개인정보", "학생 위경도는 격자 좌표 변환과 지역 이름 표시에만 그 순간 쓰이고 저장되지 않는다. "
+                          "weather_cache 에 남는 것은 지역명·기온·하늘 상태뿐이다 — 학부모 문의 시 이렇게 안내한다."],
+    ], [3.4, 14.4], bold_first=True)
+
+
+def sec4(doc):
+    h1(doc, 4, "수업 타임라인 (151분)")
+    para(doc, "구간별 권장 배분이다. 시계를 칼같이 맞출 필요는 없다 — 크게 밀렸다 싶을 때만 아래 컷 리스트를 쓴다.",
+         size=9, color=GREY, after=4)
+    table(doc, ["구간", "슬라이드", "분"], [
+        ["도입", "1–4", "6"],
+        ["접속·방 선택", "5", "4"],
+        ["STEP 1 — 공공데이터 날씨", "6–10", "14"],
+        ["STEP 2 — AI 비전 학습 (수업의 핵심)", "11–19", "36"],
+        ["STEP 3 — IoT 센서·SQL", "20–24", "27"],
+        ["STEP 4 — 실물 카메라", "25–27", "7"],
+        ["「내 앱」 확인", "28", "1"],
+        ["파이썬 미니 강의 + 변수 이름 붙이기", "29–32", "10"],
+        ["캡스톤 규칙 코딩", "33", "4"],
+        ["실물 연동 시연", "34", "7"],
+        ["심화 모듈 — 두 데이터를 합치면 (설명 7 + 학생 실습 10 + 마무리 3)", "35–40", "20"],
+        ["복습 퀴즈 (구두 8문항)", "41–42", "3"],
+        ["마무리 퀴즈 + 셀프체크 비교", "43", "6"],
+        ["대학 연계 · 진로 · 인사", "44–46", "2"],
+        ["예비", "", "4"],
+    ], [12.4, 3.4, 2.0], bold_first=True)
+
+    table(doc, None, [
+        ["심화 모듈은 학생 실습", "35~40장은 오늘 다 본다. 슬라이드 35~37 은 실제 닥터그린 앱의 카메라 진단 화면이라 "
+                             "교사가 프로젝터로 보여 주지만, 그 판정 논리는 학생이 자기 앱에서 직접 만든다. "
+                             "38장이 그 자리다 — 캡스톤 화면의 「심화 — 결합 진단」 미션 두 개와 「채터링과 이중 경계」 칸. "
+                             "설명만 듣고 넘어가는 구간이 아니다."],
+        ["복습 퀴즈는 구두", "41~42장을 다 같이 답을 말하며 3분에 훑는다. 여기서 훑었으므로 인앱 마무리 퀴즈는 "
+                             "해설 없이 풀고 점수만 확인한다."],
+        ["휴식", "이 배분에는 별도 휴식이 없다. 넣는다면 자리는 STEP 2 를 마친 직후 하나뿐이다 — "
+                 "예비 4분과 아래 컷 리스트로 그만큼 회수한다."],
+    ], [3.4, 14.4], bold_first=True)
+
+    h2(doc, "심화는 별도 시간이 아니다 — 슬롯은 이 다섯 곳, 합 28분이다",
+       "심화 전용 슬라이드는 없다. 각 STEP 의 마지막 슬라이드 안에 들어가 있고, 그 STEP 시간 안에서 전원이 함께 한다. "
+       "슬롯당 분이지 항목당 분이 아니다 — 한 슬롯에 여러 항목이 있으니 부록 E 표의 위에서부터 하고, "
+       "모자라면 아래쪽부터 자른다(집으로 미루지 않는다).")
+    table(doc, ["슬롯", "분", "무엇을 (★ = 앱 전용 셀에서 학생이 직접, 위에서부터)", "활동지"], [
+        ["슬라이드 10", "5", "★ 응답 원문 나머지 여섯 칸(전체 여덟 칸 중) · ★ 요청 URL 해부 셀 네 부위 · "
+                            "★ 응답 상태 번호 읽기 · 키를 왜 서버에 숨겼나(교사 발문)", "활동 1"],
+        ["슬라이드 19 (+17·14)", "6", "★ 지표 코드 셀 3개(정밀도→재현율→F1) · ★ 기준을 바꿔 곡선 다섯 점 · "
+                            "★ learningRate 0.1 발산 · 오탐과 놓침·평균이 아닌 이유·12.5%p(교사 발문)", "활동 2"],
+        ["슬라이드 24 (+21·23)", "4", "★ count(*) 두 번으로 저장 속도 · 표가 두 개인 이유·폴링과 푸시·PWM(교사 발문)", "활동 3"],
+        ["슬라이드 34 (+33)", "3", "★ 촬영 조건 비교와 HOLD 기준 바꿔 재판정 · fail-safe(교사 발문)", "활동 5"],
+        ["슬라이드 38", "10", "★ 결합 진단 미션 두 개(and) 7분 · ★ 채터링과 이중 경계 칸 3분", "활동 6"],
+    ], [3.4, 0.9, 10.9, 2.6], bold_first=True)
+    callout(doc, "이 다섯 슬롯은 실측으로 잰 값이다 — 줄이지 않는다",
+            "부록 E 의 ★ 항목을 하나씩 실제로 재서(정답 문자열 길이·강제 대기·기록량) 그 합을 슬롯으로 잡았다. "
+            "가장 비싼 곳이 슬라이드 19 다 — 지표 코드 셀 3개만 120자를 「직렬로」 친다(앞 셀을 통과해야 다음이 "
+            "열리고 붙여넣기 구제가 없다). 느린 학생 104초, 셀마다 오류 한 번이면 152초이고 곡선 다섯 점·발산 "
+            "실험이 뒤에 더 있어 6분이 바닥이다. 예전 배분(3분)은 여기서 반드시 밀렸다. "
+            "심화를 자르는 대신 수업을 6분 늘려(145 → 151분) 슬롯을 실측에 맞췄다.")
+
+    h2(doc, "시간이 밀릴 때 — 이 순서로 자른다",
+       "설명 블록은 자르지 않는다. 각 카드는 그 구간 안에서만 쓸 수 있다 — 구간이 지나가면 못 쓴다.")
+    table(doc, ["순서", "무엇을", "회수", "어느 구간에서"], [
+        ["1", "STEP 2 실험 B(라벨 오염)를 교사 프로젝터 단체 시연 1회로", "2분", "STEP 2 안에서"],
+        ["2", "GPIO 23번(펌프)을 교사 보드 esp32-00 으로 단체 시연", "2분", "STEP 3 안에서"],
+        ["3", "STEP 4 촬영 3회 → 2회 (가까이·밝게 / 멀리·어둡게 두 장은 남긴다)", "1분", "STEP 4 안에서"],
+        ["4", "캡스톤 목표를 규칙 3개 → 2개", "1.5분", "캡스톤 안에서"],
+        ["5", "심화 모듈의 설명 부분만 압축 — 36·37장을 붙여 읽고 39·40장은 한 문장씩. "
+              "학생 실습 10분(결합 미션 2개·이중 경계)은 자르지 않는다", "4분", "심화 모듈 안에서"],
+        ["6", "(최후) 실물 연동 시연을 각자 보드 → 교사 보드 단체 시연으로", "3분", "실물 연동 안에서"],
+    ], [1.4, 10.6, 1.8, 4.0])
+    table(doc, None, [
+        ["회수량", "1~5번만으로 10.5분, 6번까지 13.5분. 예비 4분과 합치면 최대 17.5분."],
+        ["점검은 두 번", "STEP 2 를 마쳤을 때와 STEP 3 을 마쳤을 때. 여기서 밀려 있으면 그 자리에서 발동한다 — "
+                         "「나중에 따라잡자」가 가장 위험하다."],
+        ["자르지 않는 것", "각 STEP 끝의 「한 걸음 더」. 남는 시간에 하는 곁가지가 아니라 활동지에 채울 칸이 있는 수업의 한 부분이다."],
+    ], [3.4, 14.4], bold_first=True)
+
+
+def sec5(doc):
+    h1(doc, 5, "도입 · 접속·방 선택")
+    h2(doc, "도입 (6분) — 슬라이드 1~4")
+    table(doc, ["분", "무엇을", "요점"], [
+        ["2", "동기 유발", "보드 부품(온습도·토양수분 센서, LED, 환기팬, 워터펌프, LCD)을 짧게 소개. 아직 만지지 않게 하고 "
+                           "펌프 호스와 물통 위치만 눈으로 확인시킨다"],
+        ["2", "수업 구조 안내", "STEP 을 통과할 때마다 내 앱의 기능이 하나씩 켜지고, 마지막 캡스톤에서 내가 쓴 규칙이 "
+                                 "이 보드의 LED·환기팬·펌프를 실제로 움직인다"],
+        ["2", "화면 구성 · 셀프체크", "진행도 바(0/4)·STEP 카드 4개·하단 실습용 테이블을 훑는다. 활동지를 전원에게 배부하고 "
+                                       "맨 위 O/X 3문항을 풀게 한다 — 정답은 알려주지 않는다"],
+    ], [1.2, 3.6, 13.0])
+    callout(doc, "셀프체크의 쓸모",
+            "같은 문항을 마무리 퀴즈가 다룬다. 채점 뒤 1분간 「시작 전 나의 답」과 비교하게 하면 배움이 눈에 보인다.",
+            color=GREEN)
+
+    h2(doc, "접속·방 선택 (4분) — 슬라이드 5")
+    table(doc, None, [
+        ["접속", "크롬에서 doctor-green-edu.vercel.app"],
+        ["방 선택", "진입 화면에서 자기 방 번호를 한 번 누른다. 한 번 고르면 그 PC 에 고정되고 학생 화면에는 변경 버튼이 없다."],
+        ["가장 중요한 확인", "방 번호 = 책상 위 보드의 스티커 번호. 잘못 고르면 옆 친구의 보드를 원격 조종하게 된다."],
+        ["잘못 골랐을 때", "교사가 허브 하단 「방 배정 다시 하기 (선생님용)」(확인 2회, 방 데이터는 유지) 또는 주소 뒤 ?room=번호."],
+        ["초기화", "「이 방 초기화 (처음부터 다시)」를 한 번 눌러 깨끗한 상태로 시작 — 저장된 인증키도 함께 지워진다."],
+        ["건드리지 말 것", "허브 아래쪽 「(선생님용)」 버튼 두 개. 잘못 누르면 그 PC 의 진행이 통째로 지워질 수 있다."],
+        ["인증키", "STEP 1 에서 학생이 직접 써 넣는다. 발급은 즉시지만 기상청 서버 반영에 최대 1시간 — "
+                   "사전 과제로 미리 받아 오게 하면 가장 매끄럽다."],
+    ], [3.4, 14.4], bold_first=True)
+
+
+def sec6(doc):
+    h1(doc, 6, "STEP 1 — 공공데이터 날씨 연결")
+    table(doc, None, [
+        ["시간", "14분 · 슬라이드 6~10"],
+        ["목표", ".env.local 한 줄을 직접 만들어 잠긴 날씨 기능을 열고, 기상청 초단기실황으로 내 위치의 진짜 날씨를 "
+                 "받아 weather_cache 에 쌓이는 것을 관찰한다"],
+        ["세부 단계", "① 인증키 발급 받기 → ② .env.local 파일 만들기 → ③ 진짜 날씨 받아오기"],
+        ["다음 버튼 잠금", "② 에서 한 줄을 저장해야 ③ 이 열린다"],
+        ["완료 조건", "실제 날씨 카드가 뜨면 스테이션 연결 — 진행도 1/4"],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "진행")
+    table(doc, ["슬라이드", "분", "무엇을"], [
+        ["6", "0.5", "STEP 01 표지"],
+        ["7", "1.5", "열쇠 개념 — 공공데이터 · data.go.kr · 인증키"],
+        ["8", "3.5", "세부 ①② — 읽기 전용 weather.js 에서 코드가 찾는 이름을 학생이 직접 찾고, .env.local 창에 한 줄을 타이핑해 저장"],
+        ["9", "2", "세부 ③ — 「내 위치 날씨 가져오기」 → 위치 권한 허용 → 실제 기온·하늘 카드, weather_cache 에 INSERT"],
+        ["10", "6.5", "관찰 1.5 + 한 걸음 더 5 — 「응답 원문 보기」를 열어 T1H·REH 를 활동지 활동 1 에 옮겨 적고, "
+                       "URL 해부 셀 네 부위와 응답 상태 번호까지 그 자리에서 한다"],
+    ], [1.8, 1.2, 14.8])
+
+    h2(doc, "학생이 치는 것")
+    para(doc, "먼저 함께 읽는 줄 (읽기 전용 weather.js)", size=8.5, color=GREY, after=1)
+    code(doc, "const serviceKey = process.env.KMA_SERVICE_KEY;")
+    para(doc, "학생이 .env.local 창에 만드는 한 줄 — 이름은 직접 치고, 값은 붙여넣는다 "
+              "(실제 인증키가 88자쯤이라 값까지 치면 배정된 쓰기 2분이 그것만으로 찬다. 칠판 견본 키를 쓰는 반만 값도 직접 친다)",
+         size=8.5, color=GREY, after=1)
+    code(doc, "KMA_SERVICE_KEY=<인증키>")
+    table(doc, None, [
+        ["저장 확인", "약 1초 뒤 「.env.local 저장됨 · N번 방」. 방별 저장이라 새로고침해도 다시 입력할 필요가 없다."],
+        ["검사 기준", "대문자·밑줄·등호 양옆 공백·따옴표·세미콜론까지 엄격하다."],
+        ["위치 권한이 안 될 때", "「지역을 골라 호출하기」 → 서울·양평·광주·부산·제주. 이 경로도 실제 기상청 호출이다."],
+    ], [3.4, 14.4], bold_first=True)
+
+    callout(doc, "오류는 학생이 읽고 고친다 — STEP 1~4·캡스톤 공통 규칙",
+            "교사가 정답 문장을 대신 불러 주지 않는다. ① 오류 문구를 소리 내어 읽게 한다 → ② 스스로 고칠 때까지 기다린다 "
+            "→ ③ 두 번 연속 막히면 3분을 기다리지 말고 짝꿍과 함께 화면을 본다. 교사는 위치만 가리킨다. "
+            "오류는 실패가 아니라 개발자가 하루에도 수십 번 만나는 일상이다.")
+
+    h2(doc, "짚어줄 것")
+    bullet(doc, "잠김 → 켜짐 전환이 이 스테이션의 하이라이트다 — 저장 전후를 일부러 비교해 보여준다.")
+    bullet(doc, "화면에 뜬 기온을 지금 창밖·휴대폰 날씨 앱과 비교하게 한다. 「진짜 데이터」임을 확인하는 순간이다.")
+    bullet(doc, "호출 URL 의 nx/ny 는 기상청 격자 좌표 — 위경도를 예보 지도의 칸 번호로 바꾼 것이다.")
+    bullet(doc, "코드에는 여전히 키가 없다. 이름만 있고 값은 .env.local 에서 찾아온다 — 이름과 값을 떼어 두는 것이 개발 현장의 열쇠 보관법.")
+    bullet(doc, "한 걸음 더 한 줄: 「기상청은 여덟 가지를 보냈고 우리는 둘만 골라 썼어요. 활동지 활동 1 의 한 걸음 더 칸에서 이어가요.」")
+
+    callout(doc, "교사만 알아둘 것 — 연출 원리",
+            "실제 기상청 호출은 서버에 저장된 키가 수행하고, 학생이 넣는 키는 잠긴 기능을 여는 스위치다. 그래서 형식만 맞으면 "
+            "발급 지연·오타가 있어도 수업이 막히지 않는다. 학생이 물으면 그 자리에서 사실대로 답한다 — "
+            "「진짜 키를 나눠주면 그 순간이 곧 키 유출이라서 이렇게 만들었어요.」 "
+            "STEP 2 학습·STEP 3 센서와 제어·STEP 4 카메라는 실제로 동작하는 것이므로 「다른 것도 이런 식인가요?」에는 아니라고 답한다.")
+
+    h2(doc, "자주 나오는 질문")
+    table(doc, ["질문", "답"], [
+        ["진짜 오늘 날씨예요?", "네. 기상청 초단기실황, 방금 관측된 실제 값이다 (매시간 갱신)."],
+        ["왜 친구랑 온도가 달라요?", "위치(격자 칸)가 다르면 관측값이 다르다."],
+        ["인증키는 왜 필요해요?", "누가 얼마나 쓰는지 관리하고 서버 과부하를 막기 위해. data.go.kr 에서 누구나 무료 발급."],
+        ["친구에게 알려줘도 돼요?", "안 된다. 비밀번호와 같아서 남이 내 이름으로 서버를 호출할 수 있다. 그래서 키는 코드가 아니라 "
+                                    ".env 같은 파일에 따로 두고 그 파일은 함께 올리지 않는다."],
+        ["PTY·VEC 같은 건 뭐예요?", "PTY=강수형태 · RN1=1시간 강수량 · UUU·VVV=동서/남북 바람 성분 · VEC=풍향 · WSD=풍속. "
+                                     "기상청은 여덟 가지를 한꺼번에 보내고 앱은 T1H·REH 둘만 골라 쓴다."],
+    ], [4.6, 13.2], bold_first=True)
+
+    h2(doc, "안 될 때")
+    table(doc, ["증상", "대처"], [
+        ["세부 ③ 에 오류와 「체험 모드로 진행」 버튼",
+         "학생 키 문제가 아니다. 서버 키 미설정·기상청 장애·네트워크 신호 → 서버 키와 네트워크를 점검하고, 급하면 체험 모드로 계속한다."],
+        ["저장했는데 잠금이 안 풀림", "붙여넣은 키가 너무 짧다. data.go.kr 의 일반 인증키(Decoding)를 공백 없이 다시 붙여넣는다."],
+        ["계속 체험 모드로만 나옴", "모든 학생이 서버 키 하나를 공유하므로 일 호출 한도 초과 가능 — 한도가 넉넉한 키를 쓴다."],
+    ], [5.2, 12.6], bold_first=True)
+
+
+def sec7(doc):
+    h1(doc, 7, "STEP 2 — AI 비전 학습 (수업의 핵심)")
+    table(doc, None, [
+        ["시간", "36분 · 슬라이드 11~19"],
+        ["목표", "라벨링 → 시험 문제(홀드아웃) 고르기 → 전이학습 → 홀드아웃 평가 → 데이터 품질·판단보류 실험 → 진단까지 "
+                 "실제 AI 개발 흐름을 브라우저 안에서 돌리고, 학습 곡선과 혼동행렬을 해석한다"],
+        ["세부 단계", "① 견본 → ② 내 사진 찍기(웹캠, 필수) → ③ 시험 문제 고르기 → ④ 학습 → ⑤ 홀드아웃 평가 "
+                      "→ ⑥ 데이터 실험 → ⑦ 판단보류 실험 → ⑧ 진단 — 여덟 단계 전부 전원이 한다"],
+        ["다음 버튼 잠금", "① 클래스당 4장 이상 · ② 클래스마다 내가 찍은 사진 2장 이상 · ③ 클래스마다 시험 1장·학습 3장 이상 남기기 "
+                            "· ⑥ 실험 A 1회"],
+        ["완료 조건", "⑤ 홀드아웃 테스트를 마치면 스테이션 연결 — 진행도 2/4 (학습만으로는 미완)"],
+        ["대표 숫자", "훈련 정확도가 아니라 검증(홀드아웃) 정확도. 학습된 모델은 STEP 4 에서 실물 잎 판정에 다시 쓰인다"],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "진행")
+    table(doc, ["슬라이드", "분", "무엇을"], [
+        ["11", "0.5", "STEP 02 표지"],
+        ["12", "2", "AI 학습 3단계 — MobileNet(특징 추출) + 내 판별기, 전이학습이라 32장으로도 학습이 된다"],
+        ["13", "9", "세부 ①②③ — 견본 32장 3.5 / 웹캠으로 내 사진 3.5 / 시험 문제 고르기 2"],
+        ["14", "3", "판서 — 학습 설정 코드를 먼저 읽고 그다음 친다. 이 3분은 줄이지 않는다"],
+        ["15", "3.5", "세부 ④ 실행 — 「학습 중… epoch n/15」, loss·accuracy 곡선이 7~8초 동안 실시간으로 그려진다"],
+        ["16", "2", "곡선 해석 — 전체가 학습을 마친 뒤 교사 화면으로 한 번 같이 본다"],
+        ["17", "6", "세부 ⑤ 홀드아웃 평가 (진행도 2/4) → 혼동행렬·정밀도 → 세부 ⑧ 진단 한 장"],
+        ["18", "3", "세부 ⑥ 데이터 실험 A·B (전원 공통)"],
+        ["19", "7", "세부 ⑦ 판단보류 기준 실험 1 + 한 걸음 더 6 — 이 장이 STEP 2 의 심화 슬롯이다 "
+                    "(지표 코드 셀 3 → 곡선 다섯 점 1.5 → 발산 실험 1.5, 실측)"],
+    ], [1.8, 1.2, 14.8])
+    callout(doc, "슬라이드 19 의 한 걸음 더 6분은 실측이다 — 줄이지 않는다",
+            "지표 코드 셀 3개만 120자를 직렬로 친다 — 앞 셀을 통과해야 다음이 열리고, 다른 셀에 있는 "
+            "붙여넣기·슬라이더 구제가 여기만 없다. 느린 학생 104초, 셀마다 오류 한 번이면 152초다. "
+            "여기에 곡선 다섯 점(1.5)과 발산 실험(1.5)이 더 있다. 순서는 지표 셀 → 곡선 다섯 점 → 발산 실험이고, "
+            "먼저 끝낸 학생은 기다리지 말고 활동지 활동 2 의 나머지 칸을 채운다.")
+
+    h2(doc, "학생이 치는 것 — 학습 설정 코드 (세부 ④)")
+    code(doc, "const config = { epochs: 15, learningRate: 0.001 };")
+    table(doc, None, [
+        ["고칠 곳", "epochs 자리 하나. 5~30 범위이고 오늘은 15 를 권한다."],
+        ["범위 밖", "epochs 5~30 · learningRate 0.0001~0.5 로 자동 클램프 (안내 후 클램프)."],
+        ["폴백", "「코드가 어려우면 슬라이더로」 토글 — 먼저 코드로 시도하게 한다."],
+        ["낱말 뜻", "const = 값이 안 바뀌는 상자 · { } = 여러 값을 묶는 표시 · ; = 문장의 마침표. 자바스크립트다."],
+        ["learningRate", "한 번에 얼마나 크게 배울지(보폭). 오늘은 그대로 두고, 한 걸음 더에서 0.1 로 올려 망가뜨려 본다."],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "각 단계에서 화면에 뜨는 것")
+    table(doc, ["단계", "화면", "짚을 것"], [
+        ["① 견본", "클래스마다 「견본 불러오기 (딸기 잎 16장)」 → 특징 뽑는 중 n/16 → 총 32장",
+         "사진을 클래스 상자에 넣는 일이 곧 라벨링이다. 견본은 실제 병해 진단 데이터셋의 딸기 잎"],
+        ["② 웹캠", "「● 건강한 잎으로 캡처」 / 「▲ 병해 잎으로 캡처」, 클래스마다 2장 이상",
+         "같은 잎을 같은 각도로 여러 장 찍으면 정확도가 부풀어요 — 잎과 각도를 바꿔 찍게 한다"],
+        ["③ 시험 문제", "썸네일을 클릭해 홀드아웃을 학습 전에 고른다. 클래스마다 약 25% 가 기본 선택",
+         "학습 전에 골라야 「공부한 문제로 시험 보는 반칙」을 막는다. 나중에 바꾸면 학습·평가가 지워지고 다시 학습한다"],
+        ["④ 학습", "실선=학습 · 점선=검증. 검은 로그에 Epoch n/15 — loss … acc … val_loss … val_acc …",
+         "모든 값은 model.fit() 이 방금 계산한 실제 숫자다. 실수는 줄고 정답률은 오른다"],
+        ["⑤ 평가", "「맞음 n장 ÷ 시험 m장 = p%」 분수와 누적 곡선 → 검증 정확도 큰 숫자, 혼동행렬, 정밀도·오탐·판단보류",
+         "훈련 100% 를 「완성」으로 읽지 않게 한다 — 암기의 신호일 수 있고, 검증 점수가 실력이다"],
+        ["⑥ 데이터 실험", "실험 A(클래스당 4장) · 실험 B(라벨 2장·4장 오염). 시험 문제별 O/X 그리드와 분수까지 보인다",
+         "라벨을 뒤집어도 진짜 데이터와 저장된 모델은 그대로다. 결과는 「실험 기록」 표에 남는다"],
+        ["⑦ 판단보류", "기준 신뢰도 슬라이더 50~95% → 「판정한 비율」과 「판정한 것 중 정확도」가 즉시 바뀐다",
+         "다시 학습하는 게 아니라 같은 답안을 채점 기준만 바꿔 다시 매기는 것. 실제 기준 75% 는 그대로다"],
+        ["⑧ 진단", "시험 문제 한 장을 무작위 판정 → diagnoses 테이블에 INSERT. 「내 사진으로 진단하기」도 가능",
+         "업로드한 사진은 이 컴퓨터 안에서만 판정되고 어디로도 전송되지 않는다"],
+    ], [1.9, 8.0, 7.9], bold_first=True)
+
+    h2(doc, "짚어줄 것")
+    bullet(doc, "정직한 정확도 읽기가 이 STEP 의 축이다 — 훈련 정확도는 100%까지 오르기도 한다. 실력은 검증 점수로 본다.")
+    bullet(doc, "혼동행렬이 실측 성적표다. 오탐(FP)이 많으면 농부가 멀쩡한 작물에 약을 친다.")
+    bullet(doc, "꼭 소리 내어 말할 문장: 「신뢰도 75% 미만이면 판단보류. 좋은 AI 는 모를 때 모른다고 말해요.」 (마무리 퀴즈 8번)")
+    bullet(doc, "정확도가 학생마다·실행마다 다른 것은 정상이다 — 시험 문제가 자리마다 다르게 뽑히기 때문.")
+    bullet(doc, "학습이 끝나면 「학습한 모델을 저장했어요」 안내를 확인시킨다. STEP 4 에서 이 모델을 다시 쓴다 — 탭을 닫지 않게 한다.")
+    bullet(doc, "한 걸음 더 한 줄: 「정밀도의 짝꿍이 재현율이에요. 시험이 8장이라 점수가 12.5%p 씩 움직였죠 — 활동지 활동 2 에서 손으로 계산해 봐요.」")
+
+    callout(doc, "실험 A·B 의 결과는 실측 예시로만 말한다",
+            "예) 전체 데이터 75% 였던 판에서 클래스당 4장이 62.5% 로 떨어진 사례가 있다 — 한 판의 예시일 뿐이다. "
+            "홀드아웃이 8장뿐이라 점수는 12.5%p 단위로만 움직이고, 무작위 추첨에 따라 차이가 없거나 오히려 오르는 판도 나온다. "
+            "결과가 예시와 달라도 실험이 실패한 것이 아님을 미리 말해 둔다.")
+
+    h2(doc, "방별 리더보드 (교사용)")
+    table(doc, None, [
+        ["주소", "doctor-green-edu.vercel.app/teacher — 학생 화면과 분리돼 있고 방 배정 없이 열린다."],
+        ["보이는 것", "각 방이 ⑤ 에서 낸 최고 검증 정확도가 순위·표본 수·갱신 시각과 함께 10초마다 갱신 (방당 최고 기록만)."],
+        ["같은 화면 아래", "실습 데이터 초기화 패널 (비밀번호 필요)."],
+        ["활용", "중간 점검 때 프로젝터로 잠깐 펼쳐 아직 기록이 없는 방을 순회 지도 대상으로 삼는다."],
+        ["과열될 때", "「리더보드 숫자는 등수가 아니라 실험 기록이에요. 시험 문제가 방마다 달라서 점수만으로 실력을 비교할 수 없어요 — "
+                      "점수가 왜 그렇게 나왔는지 설명할 수 있는 방이 오늘 가장 많이 배운 방입니다.」 점수 올리기에만 몰두하면 ⑥·⑦ 실험으로 유도한다."],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "자주 나오는 질문")
+    table(doc, ["질문", "답"], [
+        ["epoch 를 30 으로 하면?", "더 오래 공부하는 것. 대체로 오르지만 어느 순간부터 거의 안 오르고, 너무 반복하면 과잉 학습(암기)이 생긴다."],
+        ["32장으로 충분해요?", "전이학습 덕분이다. 특징 추출기가 이미 「사진의 특징을 뽑는 법」을 갖췄고 우리는 그 위의 작은 판별기만 학습시킨다."],
+        ["실험 A 에서 점수가 올랐어요", "정상. 남길 4장을 무작위로 뽑기 때문이다. 매번 같지 않은 것 자체가 진짜 실험의 성질이다."],
+        ["판단보류 기준을 100%로?", "슬라이더는 95%까지다. 아주 높이면 거의 전부 보류돼 판정 자체를 못 한다 — 확실함과 쓸모 사이의 균형 문제."],
+        ["사진이 서버로 가요?", "아니다. 학습은 전부 이 컴퓨터 안에서 돌고 사진은 어디로도 전송되지 않는다."],
+        ["라벨링을 사람이 다 해요?", "그렇다. 그래서 데이터 라벨러라는 직업이 있다 — 실험 B 가 보여주듯 라벨이 틀리면 모델도 함께 나빠진다."],
+    ], [4.6, 13.2], bold_first=True)
+
+    h2(doc, "안 될 때")
+    table(doc, ["증상", "대처"], [
+        ["웹캠이 안 잡힘", "USB 재연결 · 크롬 주소창의 카메라 권한 · 웹캠을 쓰는 다른 프로그램 종료. 그래도 안 되면 견본만으로 진행 "
+                           "(카메라를 아예 열 수 없는 자리에서만 ② 잠금이 자동으로 풀린다)."],
+        ["견본이 일부만 로드됨", "버튼이 「일부만 불러왔어요 — 다시 눌러 이어받기」로 바뀐다. 다시 누르면 받은 장수는 유지한 채 이어받는다."],
+        ["진행도가 2/4 로 안 감", "학습만으로는 미완이다. ⑤ 홀드아웃 테스트까지 마쳐야 한다."],
+    ], [4.6, 13.2], bold_first=True)
+
+
+def sec8(doc):
+    h1(doc, 8, "STEP 3 — IoT 센서 연결 · 실물 보드")
+    table(doc, None, [
+        ["시간", "27분 · 슬라이드 20~24"],
+        ["목표", "내 자리 보드가 2초마다 보내는 실데이터를 보고, SQL 을 처음부터 끝까지 직접 타이핑해 LCD 글자를 바꾸고, "
+                 "GPIO 핀에 신호를 보내 숨은 배선을 추리하고, 실물 LED·환기팬·펌프를 원격 제어한 뒤, 내가 쌓은 데이터를 SELECT 로 조회한다"],
+        ["세부 단계 (실물)", "① 내 보드 확인 → ② LCD 에 내 이름 (null 변형 포함) → ③ GPIO 탐구 → ④ 센서 실험 → ⑤ 원격 제어 → ⑥ SQL 조회"],
+        ["세부 단계 (체험)", "① 전원 → ② 측정 실험 → ③ 이상치 탐정 → ④ SQL 조회. LCD·GPIO 는 실물 전용이라 잠금 안내가 뜬다"],
+        ["다음 버튼 잠금", "① 첫 측정값 도착 · ② LCD SQL 1회 성공 · ③ 다섯 핀을 모두 기록하고 채점 (④⑤⑥ 에는 잠금 없음)"],
+        ["완료 조건", "첫 실물 측정값이 도착하면 스테이션 연결 — 진행도 3/4"],
+    ], [3.2, 14.6], bold_first=True)
+
+    h2(doc, "진행")
+    table(doc, ["슬라이드", "분", "무엇을"], [
+        ["20", "0.5", "STEP 03 표지"],
+        ["21", "1.5", "개념 + 세부 ① — device_id 가 보드 스티커 번호와 같은지 확인. 신선도 배지 「마지막 수신 N초 전」과 흐름도의 초록 점"],
+        ["22", "5", "판서 ① + 세부 ② — LCD 에 내 이름 띄우기, 이어서 null 로 지우기"],
+        ["23", "7", "판서 ② + 세부 ③ — GPIO 탐구. 다섯 핀 18·19·23·26·27 을 하나씩 시험하고 기록·채점"],
+        ["", "4", "세부 ④⑤ — 센서 실험(입김)과 원격 제어 3종"],
+        ["24", "9", "판서 ③ 1.5 + 세부 ⑥ 조립·타이핑 3.5 + 한 걸음 더 4 — SELECT 조회와 count(*) 실측"],
+    ], [1.8, 1.2, 14.8])
+    callout(doc, "GPIO 7분은 줄이지 않는다 — 다만 이유를 정확히 안다",
+            "강제 대기는 핀당 10~18초(재전송 잠금 10~16초 + 앱 조회 0~2초)로 다섯 핀 합쳐 50~90초, 7분의 1/5 남짓이다. "
+            "나머지는 63자 첫 문장 타이핑과 핀 번호 4회 수정(콘솔 입력이 실행 뒤에도 남는다), 다섯 칸 기록, 활동지 옮겨 적기다. "
+            "「어차피 기다리는 시간」으로 읽고 타이핑이 느린 학생을 재촉하면, 앞 핀이 펄스를 내기 전에 다음 핀이 덮어써 오답이 기록된다.")
+
+    h2(doc, "학생이 치는 것 — 판서를 보고 문장 전체를 타이핑한다 (빈칸 채우기가 아니다)")
+    para(doc, "② LCD 에 내 이름 — 이름은 영문·숫자 16자 이내, id 는 esp32 + 내 방 번호 두 자리", size=8.5, color=GREY, after=1)
+    code(doc, "update public.devices set lcd_name = 'RAIM' where id = 'esp32-07';")
+    para(doc, "② 이어서 이름 지우기 — 따옴표 없는 null 만 정답이다", size=8.5, color=GREY, after=1)
+    code(doc, "update public.devices set lcd_name = null where id = 'esp32-07';")
+    para(doc, "③ GPIO 탐구 — 같은 문장에서 핀 번호만 18 · 19 · 23 · 26 · 27 로 바꿔 다섯 번", size=8.5, color=GREY, after=1)
+    code(doc, "update public.devices set probe_pin = 18 where id = 'esp32-07';")
+    para(doc, "⑥ 내 데이터 조회 — select = 무엇을 · from = 어느 표에서 · order by … desc = 최신순 · limit = 몇 행까지",
+         size=8.5, color=GREY, after=1)
+    code(doc, "select hum, soil, created_at from public.sensor_readings\n"
+              "  where device_id = 'esp32-NN' order by created_at desc limit 5;")
+
+    table(doc, None, [
+        ["성공하면", "초록 결과 줄 「UPDATE 1 — 1개 행이 바뀌었어요」. LCD 는 10초쯤 뒤 바뀐다. 화면에 「지금 데이터베이스에 저장된 값」도 보인다."],
+        ["검사 기준", "소문자 키워드 · 띄어쓰기 한 칸 · 세미콜론까지 엄격하다. 코딩 수업이라 일부러 관대하지 않다."],
+        ["자주 나오는 오류", "「SQL 키워드는 소문자로 써요」 · 「public.devices 뒤에 빈칸 한 칸이 필요해요」 · "
+                             "「띄어쓰기는 한 칸만 써요」 · 「문장은 세미콜론(;)으로 끝나야 해요」 · 「null 은 따옴표를 쓰지 않아요」"],
+        ["SELECT 허용 변형", "컬럼은 temp·hum·soil·created_at 중 1개 이상 조합(콤마 뒤 한 칸) · limit 1~20 · device_id 는 내 보드만."],
+        ["표마다 다른 칸 이름", "UPDATE 는 where id = 'esp32-NN' (devices 표) 지만 SELECT 는 where device_id = 'esp32-NN' "
+                                "(sensor_readings 표) 다. 표마다 보드를 가리키는 칸 이름이 다르다는 것을 짚는다."],
+        ["구제 경로", "「SQL 이 어려우면 버튼으로 지우기」 버튼. 오류 규칙은 §6 공통 규칙과 같다."],
+    ], [3.4, 14.4], bold_first=True)
+
+    h2(doc, "GPIO 탐구 운영")
+    table(doc, None, [
+        ["시험할 핀", "18 · 19 · 23 · 26 · 27 다섯 개. 판서와 앱 모두 다섯 핀을 전원 공통으로 안내한다."],
+        ["실행 뒤", "보드가 신호를 처리할 때까지 재전송이 잠긴다 — 보통 10~16초, 최대 30초. 4초에 안 풀리는 것이 정상이다."],
+        ["기다리는 동안", "「보드가 신호를 처리하는 중… 보드에서 눈을 떼지 마세요」 — 신호는 이 표시가 사라지기 전에 나타난다."],
+        ["처리되면", "probe_pin 이 스스로 null 로 돌아가 같은 핀을 다시 시험할 수 있다. 시험한 핀에는 체크 표시가 붙는다."],
+        ["기록", "핀마다 드롭다운(아직 모름 / LED 조명 / 환기팬 / 물 펌프 / 아무 일 없음). "
+                 "「변화가 없어 보이는 것도 관찰 결과예요. 그대로 기록하세요.」가 상시 문구로 떠 있다."],
+        ["채점", "다섯 칸을 모두 기록하면(시험하지 않은 핀도 추측으로) 「채점하기」가 열리고 「n / 5 맞혔어요」와 함께 정답이 공개된다."],
+        ["활동지", "관찰 결과를 활동지 활동 3 의 GPIO 관찰 기록표에 옮겨 적게 한다."],
+    ], [3.4, 14.4], bold_first=True)
+    callout(doc, "GPIO 정답 — 학생에게 미리 공개 금지",
+            "18 = LED 조명 · 19 = 환기팬 · 23 = 물 펌프 · 26·27 = 미배선(아무 일 없음). 「채점하기」가 화면에서 정답을 공개하므로 "
+            "교사가 먼저 말할 필요가 없다. 26·27 은 「신호를 보냈는데 아무 일도 없는」 핀을 일부러 넣은 것 — 변화 없음도 관찰 결과라는 게 출제 의도다. "
+            "23번은 펌프가 잠깐 돌아 물이 나오므로 탐구 전에 호스가 화분을 향해 있는지 확인한다. 23번은 급수와 물넘침 방지 대기(55초, 가드 95초)를 "
+            "함께 쓰므로, 직전에 급수했으면 앱이 전송을 막고 남은 초를 알려준다.")
+
+    callout(doc, "급수 대기가 세 가지 숫자로 보이는 이유 — 셋 다 맞다",
+            "학생·교사가 보는 숫자가 화면마다 달라 고장으로 오해하기 쉽다. 재는 대상이 서로 다르다. "
+            "① 55초 — 보드 자신의 물넘침 방지. 「보드가 실제로 물을 뿜기 시작한 순간」부터 센다(펌웨어). 이게 진짜 기준이다. "
+            "② 60초 — 캡스톤 실물 연동이 약속하는 최소 간격. 「앱이 명령을 보낸 순간」부터 센다. 명령이 보드에 닿는 데 "
+            "10~16초가 걸리고 그 지연이 다음 명령에도 똑같이 붙어, 보드가 느끼는 간격은 55초를 넘는다. "
+            "③ 95초 — STEP 3 의 가드. 여기서는 보드가 신호를 건너뛰면 학생이 「아무 일 없음」으로 잘못 기록하고 "
+            "그대로 채점에서 틀린다. 그래서 일부러 넉넉히 잡아, 펄스가 반드시 나오는 것을 보장한다. "
+            "정리 멘트: 「기다리라는 초가 화면마다 다른 건 각자 재는 시작점이 달라서예요. 화면이 말해 주는 초만 지키면 돼요.」")
+
+    h2(doc, "④ 센서 실험 · ⑤ 원격 제어")
+    table(doc, ["활동", "화면", "짚을 것"], [
+        ["④ 입김", "온습도 센서에 2~3초 불면 실시간 습도 카드와 그래프가 정말로 뛰어오른다",
+         "STEP 1 의 「창밖과 비교」에 이어, 이번엔 내 몸이 데이터를 바꾼다. 전송값이 미세하게 흔들리는 것(노이즈)도 실물이라 생기는 현상"],
+        ["④ 토양수분", "⑤ 의 「물 주기(펌프 4초)」로 비교한다. 급수 전 값을 활동지 활동 3 에 적고 급수 뒤와 비교",
+         "흙에 직접 물을 붓지 않는다"],
+        ["⑤ LED·환기팬", "「명령 전송 완료!」 → 10초쯤 뒤 실물이 켜진다. 20초가 넘도록 반응이 없을 때만 전원·WiFi 확인",
+         "명령이 기계로 직접 가는 게 아니라 데이터베이스를 거친다"],
+        ["⑤ 물 주기", "버튼이 「급수 중… (4초)」로 잠기고 4초 급수 후 「급수 완료!」",
+         "보드가 4초 후 스스로 멈춘다 — 기계를 움직이는 소프트웨어에는 안전장치가 따라온다"],
+    ], [2.2, 8.0, 7.6], bold_first=True)
+
+    h2(doc, "짚어줄 것")
+    bullet(doc, "명령의 여정을 꼭 설명한다: 버튼(또는 SQL) → 데이터베이스 값 변경 → 보드가 주기적으로 읽어감(폴링) → 실물 반응.")
+    bullet(doc, "SQL 보안 설계: 검사를 통과한 형태만 요청으로 나가고, 내 보드 id 가 아니면 막힌다 — 권한 관리의 실물 예시다.")
+    bullet(doc, "GPIO 채점 후 정리 멘트: 「핀이 무슨 일을 하는지는 번호가 정하는 게 아니라, 보드를 어떻게 배선했는지가 정해요.」")
+    bullet(doc, "측정 간격은 실측이 기준이다 — 설정 2초는 하한이고 실측은 3~8초로 들쭉거리는 것이 정상이다.")
+    bullet(doc, "오른쪽 「교육용 Supabase (실제)」 패널을 함께 본다 — STEP 1·2 의 실습용 테이블과 달리 진짜 클라우드 데이터베이스다.")
+    bullet(doc, "⑥ 미션: 「방금 내 입김과 급수가 만든 행을 SQL 로 직접 찾아보세요.」 입김 → 10초 뒤 실행 → 결과 표 맨 윗줄의 습도 확인.")
+    bullet(doc, "한 걸음 더 한 줄: 「측정값은 쌓는 표, 상태는 덮어쓰는 표 — 표를 나누는 게 데이터베이스 설계의 시작이에요.」")
+
+    callout(doc, "안전 — 물과 전기",
+            "급수 중 보드 기판에 물이 튀지 않도록 호스 방향을 미리 고정한다. 학생에게는 「물은 앱으로만 준다(컵으로 붓지 않기), "
+            "젖은 손으로 보드를 만지지 않기」를 안내한다. GPIO 23번을 시험할 때도 물이 나오므로 같은 규칙이 적용된다. "
+            "급수량은 1회 4초·보드당 60초 간격·연동 한 번에 5회로 제한되어 있어 물넘침 위험이 낮다. 연동 중에 보드가 죽으면 화면이 「보드 응답 없음」으로 바뀌고 평가를 멈춘다 — "
+            "보드 전원과 WiFi 를 확인한 뒤 그 카드의 「보드 다시 찾기」를 누르면 그 자리에서 이어진다. 그동안 만든 규칙은 그대로 살아 있어 위 규칙 시뮬레이터로 확인시키면 된다.")
+
+    h2(doc, "자주 나오는 질문")
+    table(doc, ["질문", "답"], [
+        ["SQL 이 진짜 실행돼요?", "네. 앱이 Supabase REST 로 요청을 보내면 서버가 같은 내용의 문장을 실행한다. 단, 검사를 통과한 형태만 나간다."],
+        ["대문자로 쓰면 왜 안 돼요?", "실제 SQL 은 대문자도 허용하지만 오늘 검사기는 판서를 정확히 옮겨 쓰는 연습이라 그대로 요구한다."],
+        ["26·27번은 고장난 거예요?", "아니다. 아무것도 연결되지 않은 핀이다. 「신호를 보냈는데 변화가 없다」도 훌륭한 관찰 결과다."],
+        ["물이 왜 4초만 나와요?", "물넘침 방지 안전장치. 보드가 4초 급수 후 스스로 pump_on 을 false 로 되돌린다."],
+        ["왜 바로 안 켜져요?", "보드가 데이터베이스 값을 주기적으로 확인(폴링)하기 때문 — 설정은 3초지만 실제로는 10초 안팎이다."],
+        ["설정 3초인데 왜 더 걸려요?", "보드가 한 번에 한 가지 일만 하는 단순 반복(블로킹) 구조라서다. 진짜 제품은 병렬로 처리한다."],
+        ["친구 보드도 조종할 수 있어요?", "버튼·SQL 모두 내 방 보드만 대상으로 잠겨 있다. 실제 서비스라면 로그인과 권한 관리로 막는다."],
+    ], [4.6, 13.2], bold_first=True)
+
+    h2(doc, "안 될 때")
+    table(doc, ["증상", "대처"], [
+        ["「체험 모드로 진행 중」 배너", "내 보드가 최근 2분 안에 데이터를 못 보낸 상태. 전원·LCD·WiFi 를 확인하고 「실물 보드 다시 찾기」. "
+                                          "그동안 슬라이더 시뮬레이션과 이상치 탐정으로 같은 개념을 실습하므로 수업은 멈추지 않는다."],
+        ["②·③ 에 「선생님 준비 후 열려요」", "migration-003 미적용 신호. SQL Editor 에서 migration-003-explore.sql 을 실행하고 "
+                                              "새로고침하면 그 자리에서 이어간다. 그동안 다른 세부 단계로 진행한다."],
+        ["신선도 배지가 주황", "50초 넘게 새 값이 없다는 뜻 — 보드 전원·WiFi 점검. 간격이 10초 안팎으로 들쭉날쭉한 것은 정상이다."],
+        ["GPIO 실행 버튼이 잠김", "정상이다. 일찍 풀리면 앞 핀이 덮어써져 오답이 된다 — 상태줄이 풀리면 다음 핀을 시험한다."],
+        ["23번인데 아무 일도 없음", "「보드가 쉬는 중이에요 — N초 뒤에 다시 시험해 주세요」. 알려주는 초만큼 기다렸다 다시 시험한다 — "
+                                     "「아무 일 없음」으로 기록하지 않게 안내한다."],
+        ["펌프 버튼에 migration-002 안내", "데이터베이스에 펌프 준비가 안 된 상태. LED·환기팬은 정상이므로 수업은 계속하고 급수 시연만 생략한다."],
+    ], [4.6, 13.2], bold_first=True)
+
+
+def sec9(doc):
+    h1(doc, 9, "STEP 4 — 실물 카메라 연결")
+    table(doc, None, [
+        ["시간", "7분 · 슬라이드 25~27"],
+        ["목표", "USB 웹캠(NC-150)으로 실물 잎을 촬영하고, STEP 2 에서 내가 학습시킨 모델이 그 자리에서 판정하는 것을 체험한다 — "
+                 "카메라 + AI = 자동 감시"],
+        ["세부 단계", "① 웹캠 연결하기 → ② 내 모델로 판정하기 (판정 전 코드 2줄 게이트) → ③ 장면 저장과 요약"],
+        ["다음 버튼 잠금", "① 카메라 연결 · ② 두 줄 코드를 실행해 한 장 이상 촬영"],
+        ["완료 조건", "웹캠이 연결되면 스테이션 연결 — 진행도 4/4"],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "진행")
+    table(doc, ["슬라이드", "분", "무엇을"], [
+        ["25", "0.5", "STEP 04 표지"],
+        ["26", "1.5", "세부 ① — 「웹캠 연결하기」 → 권한 허용 → 프리뷰에 LIVE 배지 (진행도 4/4). "
+                     "이어서 「STEP 2 에서 학습한 내 모델을 찾았어요!」와 정확도·샘플 수·epoch·저장 시각"],
+        ["27", "2.5", "판서 — 판정 코드 두 줄을 먼저 읽고 그다음 친다"],
+        ["", "2.5", "세부 ②③ — 촬영 2~3회(가까이·밝게 / 멀리·어둡게 각 1장), ★ HOLD 기준 바꿔 재판정, "
+                     "판정 로그 타임라인, 「오늘 농장 요약」 한 문장"],
+    ], [1.8, 1.2, 14.8])
+
+    h2(doc, "학생이 치는 것 — 두 줄을 쳐야 「촬영 · AI 판정」이 열린다")
+    code(doc, "const shot = webcam.capture();\nconst result = model.predict(shot);")
+    table(doc, None, [
+        ["낱말 뜻", "capture = 찍기 · shot = 방금 찍은 사진을 담은 변수 · predict = AI 에게 「판정해 봐」라고 시키는 것."],
+        ["구제 경로", "오류 2회부터 「붙여넣어 실행」 버튼이 뜬다. 반칙이 아니라 안전장치다 — 직접 쓰는 경험은 앞선 시도로 이미 했다."],
+        ["이후 반복", "한 번 통과하면 반복 촬영은 버튼만 누르면 같은 코드가 실행된다."],
+        ["촬영 지시", "한 장은 가까이·밝게, 한 장은 멀리·어둡게 찍어 신뢰도를 비교하고 활동지 활동 4 에 기록한다."],
+        ["저장되는 것", "스냅샷과 판정 결과가 camera_frames 테이블에 frame_0001.jpg 형식으로 INSERT."],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "짚어줄 것")
+    bullet(doc, "판정 결과는 각자 STEP 2 에서 학습시킨 모델에 따라 다르다 — 같은 잎을 찍어도 학생마다 결과가 다를 수 있고, 그 차이가 토론거리다.")
+    bullet(doc, "판단보류가 뜨면 「잎을 더 가까이, 밝게 찍어보세요」 — 조명·거리·초점이 신뢰도를 좌우한다. 데이터 품질이 곧 판정 품질이다.")
+    bullet(doc, "개념 카드 「카메라 + 내 AI = 자동 감시」는 다음 캡스톤 자동화 규칙의 예습이다.")
+    bullet(doc, "마무리로 「오늘 우리 농장은 ______ 했다.」 한 문장을 쓰고 발표하게 한다.")
+
+    h2(doc, "자주 나오는 질문")
+    table(doc, ["질문", "답"], [
+        ["영상 전체가 DB 에 저장돼요?", "아니다. 영상 스트림은 브라우저 안에서만 흐르고 DB 에는 파일 이름과 판정 결과 같은 기록만 남는다."],
+        ["왜 판단보류가 자꾸 나와요?", "학습 견본과 다른 조건(어두움·멀리·흔들림)이면 신뢰도가 떨어진다. 더 가까이·밝게 찍거나 "
+                                        "STEP 2 에서 웹캠 샘플을 추가해 다시 학습하면 좋아진다."],
+        ["잎이 아니라 손을 찍으면?", "이 AI 는 건강한 잎과 병해 잎 두 가지만 배웠다. 배운 범위 밖의 사진은 억지 분류되거나 판단보류가 된다 — "
+                                     "AI 는 학습한 세계 안에서만 판단한다."],
+    ], [4.6, 13.2], bold_first=True)
+
+    h2(doc, "안 될 때")
+    table(doc, ["증상", "대처"], [
+        ["웹캠 권한 거부·미인식", "「체험 모드로 진행 중」 배너와 함께 체험 흐름으로 자동으로 전환된다. USB·권한을 정리한 뒤 「웹캠 다시 시도」를 누른다."],
+        ["「브라우저 저장이 제한」 안내", "같은 탭 그대로 STEP 2 에서 학습·평가를 마친 뒤 STEP 4 로 이동한다 (탭을 닫지 않는다). "
+                                          "시크릿 모드는 사전 점검에서 막는다."],
+    ], [4.6, 13.2], bold_first=True)
+
+
+def sec10(doc):
+    h1(doc, 10, "앱 완성 · 파이썬 미니 강의 · 캡스톤 · 실물 연동")
+    table(doc, ["구간", "슬라이드", "분"], [
+        ["「내 앱」 확인", "28", "1"],
+        ["파이썬 미니 강의 (변수 3 · farm_data.py 3 · 한 줄 if 2.5 · 행동 함수와 세 언어 1.5)", "29–32", "10"],
+        ["캡스톤 규칙 코딩", "33", "4"],
+        ["실물 연동 시연 + 한 걸음 더", "34", "7"],
+    ], [12.4, 3.4, 2.0], bold_first=True)
+
+    h2(doc, "「내 앱」 확인 (1분)")
+    table(doc, None, [
+        ["어디", "허브 우상단 「내 앱」 버튼"],
+        ["볼 것", "폰 크기 목업에서 네 기능이 모두 켜진 것 — 오늘 날씨 / AI 진단 / 실시간 분석(실물 보드의 최신 값) / 실시간 카메라"],
+        ["못 끝낸 학생", "잠금 카드의 링크로 해당 STEP 에 가서 마저 완료한다. 이 시간이 자연스러운 보충 시간이다."],
+        ["정리 멘트", "「오늘 연결한 네 기술이 모여 이 앱 하나가 됐습니다. 세상의 모든 앱이 이런 식으로 여러 기술과 데이터의 조합입니다.」"],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "파이썬 미니 강의 (10분) — 새로 배우는 것은 변수와 한 줄 if 둘뿐",
+       "조건에 쓰는 값은 전부 오늘 이미 만든 데이터다. 아홉 개를 외우게 하지 말고 판서를 보고 치게 한다.")
+    table(doc, ["변수", "뜻", "어느 STEP 에서 온 값"], [
+        ["soil", "토양수분 (%)", "STEP 3 — 내 보드가 잰 값"],
+        ["hum", "습도 (%)", "STEP 3 — 내 보드가 잰 값"],
+        ["temp", "센서 온도 (°C)", "STEP 3 — 내 보드가 잰 값"],
+        ["outside_temp", "바깥 기온 (°C)", "STEP 1 — 날씨 (기상청)"],
+        ["rain_forecast", "비 예보 (참/거짓)", "STEP 1 — 날씨 (기상청)"],
+        ["disease", "병해 의심 (참/거짓)", "STEP 2 — 내가 학습시킨 모델"],
+        ["pest", "해충 흔적 (참/거짓)", "STEP 2 — 내가 학습시킨 모델"],
+        ["fruit", "열매 감지 (참/거짓)", "STEP 4 — 카메라 관찰"],
+        ["wilting", "잎 시듦 (참/거짓)", "STEP 4 — 카메라 관찰"],
+    ], [3.6, 5.4, 8.8], bold_first=True)
+    bullet(doc, "이름 짓기: 소문자로, 뜻이 보이게. 두 단어는 outside_temp 처럼 밑줄로 잇는다.")
+    bullet(doc, "발문 ①: 「soil 이 40 아래로 내려가는 장면을 오늘 어디서 봤나요?」 → STEP 3 의 급수 실험이 답으로 나오면 연결된 것이다.")
+
+    para(doc, "한 줄 if — 문장의 모양은 이것 하나뿐이다 (슬라이드 31)", size=9, bold=True, before=6, after=1)
+    code(doc, "if soil < 40: give_water()")
+    bullet(doc, "if(만약) → 조건(soil < 40) → 콜론(조건은 여기까지) → 행동 함수 호출(give_water()).")
+    bullet(doc, "비교 연산자는 <(보다 작다)와 >(보다 크다) 둘만 쓴다.")
+    bullet(doc, "수치형 조건 6문장: if soil < 40:  ·  if soil > 60:  ·  if hum < 40:  ·  if hum > 80:  ·  if temp > 30:  ·  if outside_temp > 30:")
+    bullet(doc, "불리언형 조건 5문장: if rain_forecast:  ·  if disease:  ·  if pest:  ·  if fruit:  ·  if wilting:")
+    bullet(doc, "발문 ②: 「if rain_forecast: 에는 왜 < 나 > 가 없을까요?」 → 이미 참/거짓이라 그 자체로 조건이 된다는 답이 나오면 불리언을 이해한 것이다.")
+    bullet(doc, "조건 두 개는 and 로 묶는다 — 판서 셋째 줄 if hum > 80 and temp > 30: fan_on(). 둘 다 참일 때만 발동한다. "
+                "여기서는 모양만 보여 주고, 실제로 만드는 것은 심화 모듈(38장)에서 학생이 직접 한다 — 답을 미리 말하지 않는다.")
+
+    table(doc, ["행동 함수", "뜻", "행동 함수", "뜻"], [
+        ["give_water()", "물을 준다 (펌프 4초)", "close_shade()", "차광 커튼을 친다"],
+        ["reduce_water()", "물 주기를 줄인다", "log_event()", "기록을 남긴다"],
+        ["led_on()", "조명(LED)을 켠다", "notify()", "농장주에게 알림을 보낸다"],
+        ["fan_on()", "환기팬을 켠다", "", ""],
+    ], [3.6, 5.3, 3.6, 5.3], bold_first=True)
+    bullet(doc, "이름 뒤 괄호까지 써야 「실행해라」는 뜻이 된다. give_water 는 이름을 부른 것일 뿐이고, give_water() 라야 물을 준다.")
+    bullet(doc, "세 언어 비교: 자바스크립트는 문장 끝마다 세미콜론, SQL 은 한 문장 끝에 세미콜론, 파이썬은 콜론과 들여쓰기. "
+                "오늘은 한 줄로 쓰니 콜론 뒤에 한 칸 띄고 행동을 쓴다.")
+
+    h2(doc, "캡스톤 — 규칙 코딩 (4분)")
+    table(doc, None, [
+        ["위치", "「내 앱」 화면 하단 「스마트팜 자동화 규칙 만들기」 — 코드 셀이 기본으로 열린다."],
+        ["목표", "코드로 2규칙 이상 + 1규칙은 자유(코드 또는 버튼) + 서로 다른 데이터 3종 이상. 화면의 체크리스트로 확인한다."],
+        ["형식 규칙", "전부 소문자 · 띄어쓰기는 한 칸씩(if 뒤·비교 연산자 양옆·콜론 뒤·and 양옆) · 콜론 필수 · 행동 뒤 괄호 필수 · "
+                      "비교값은 판서 그대로(40·60·80·30)."],
+        ["오류가 복습이 된다", "세미콜론을 붙이면 「파이썬은 세미콜론을 붙이지 않아요 — 자바스크립트와 달라요」, 대문자로 치면 "
+                                "「파이썬은 소문자로 써요」. 오늘 친 세 언어의 차이를 오류 문구가 그대로 복습시킨다."],
+        ["버튼은 구제 경로", "코드로 두 규칙을 완주했으면 마지막은 버튼으로 채워도 좋다. 코드로 만들든 버튼으로 만들든 같은 규칙이 되고 "
+                              "규칙 카드에는 같은 파이썬 코드가 표시된다."],
+        ["중복 방지", "같은 조건·행동 조합은 한 번만 추가된다 — 「이미 같은 규칙을 만들었어요」."],
+        ["시뮬레이터", "하늘·기온·습도·토양수분·AI 판정을 바꿔가며 내 규칙이 발동하는지 확인 — 설계 → 검증 → 수정 루프."],
+        ["물 주기 규칙", "공기 습도가 아니라 토양수분(40% 아래로 내려가면)으로 만들게 안내한다. 실제 농업의 관수 판단 기준이 흙의 수분이다."],
+        ["짚을 것", "방금 타이핑한 한 줄이 프로그래밍의 조건문(if → then)이다. 오늘 연결한 네 데이터가 조건이 되는 순간, "
+                    "사람이 없어도 스스로 판단하는 스마트팜이 된다."],
+        ["오류 규칙", "§6 공통 규칙과 같다 — 교사가 오류창을 풀어주지 않는다."],
+    ], [3.4, 14.4], bold_first=True)
+    table(doc, ["질문", "답"], [
+        ["콜론(:)이 뭐예요?", "「조건은 여기까지, 다음이 할 일」이라는 표시. 파이썬은 문장 끝에 아무것도 붙이지 않는다."],
+        ["왜 40이에요?", "딸기 기준 흙의 마름 경계다. 실제 서비스의 결합 진단도 같은 경계를 쓴다 — 작물마다 달라진다. "
+                        "위쪽 경계 60 은 「젖음」 쪽이고, 심화 모듈의 결합 판정에서 쓴다."],
+    ], [4.6, 13.2], bold_first=True)
+
+    h2(doc, "실물 연동 시연 (7분) — 수업의 마지막 실습")
+    table(doc, None, [
+        ["위치", "「내 앱」 하단 「실물 연동 — 내 규칙이 진짜 기계를 움직여요」"],
+        ["대상 행동", "조명(LED)을 켠다 · 환기팬을 켠다 · 물을 준다 — 세 가지만 실물 연동 대상이다 "
+                      "(알림·차광 커튼·기록은 화면 안에서만, 물 주기를 줄인다는 급수를 줄이는 행동이라 제외)."],
+        ["실행", "「실물 연동 켜기 (10초마다 자동)」 또는 「지금 바로 평가하기」 → 내 보드의 실제 최신 센서값으로 평가되고, "
+                 "발동한 규칙에 「발동! → LED ON」 같은 배지가 붙는다."],
+        ["추천 시나리오", "「토양수분이 40% 아래면 물을 준다」로 시연한다. 흙이 이미 축축해 「펌프 대기 (조건 미충족)」이 뜨면 "
+                           "「센서 온도가 30°C 를 넘으면 환기팬을 켠다」로 바꾼다."],
+        ["조건 고르는 법", "실물 연동은 내 보드가 잰 값으로 평가하므로 「바깥 기온(날씨)」이 아니라 「센서 온도」를 고른다."],
+        ["급수 안전장치", "한 번에 4초, 보드당 최소 60초 간격, 연동 한 번에 5회까지. 조건이 계속 참이어도 「급수 대기 — 물넘침 방지 N초 남음」으로 기다리고, 5회를 다 쓰면 「급수 5회를 다 썼어요」로 멈춘다(연동을 껐다 켜면 다시 센다)."],
+        ["규칙이 수동보다 우선", "연동 중에는 STEP 3 의 수동 스위치보다 규칙이 우선한다 — 실제 제어 시스템의 원칙이다."],
+        ["발표 (여기서만)", "대표 규칙 하나를 고르고 「왜 그 조건에 그 행동인지」 근거를 한 줄로 설명하게 한다 (1~2명). "
+                             "근거를 말하게 하는 것이 핵심이다."],
+        ["한 걸음 더 한 줄", "「앱이 죽어도 펌프가 스스로 멈추는 fail-safe 를 방금 봤죠 — 활동지 활동 5 에 적어요.」 "
+                              "히스테리시스(이중 경계)는 여기서 답을 말하지 말고, 심화 모듈에서 학생이 직접 넣게 남겨 둔다."],
+    ], [3.4, 14.4], bold_first=True)
+    table(doc, ["질문", "답"], [
+        ["조건 두 개를 동시에 걸 수 없나요?", "걸 수 있다 — 코드 셀에서 and 로 묶으면 둘 다 참일 때만 발동한다(버튼 경로에도 「그리고 (조건 2 · and)」 칸이 있다). 심화 모듈에서 직접 만든다."],
+        ["연동을 켜두면 물을 계속 주지 않아요?", "4초 제한과 60초 쿨다운, 연동당 5회 상한이 있고, 급수로 토양수분이 오르면 조건이 거짓이 되어 저절로 멈춘다 — "
+                                                  "센서가 행동의 결과를 되먹임하는 닫힌 루프다."],
+    ], [4.6, 13.2], bold_first=True)
+
+
+def sec11(doc):
+    h1(doc, 11, "심화 모듈 — 두 데이터를 합치면")
+    table(doc, None, [
+        ["시간", "20분 · 슬라이드 35~40 · 설명 7분 + 학생 실습 10분 + 마무리 3분 "
+                "(110:00~130:00 — 본선 안이다. 학생 실습 10분 = 결합 규칙 7 + 이중 경계 3 이고 부록 E-4 와 같은 활동이다)"],
+        ["보여 주는 화면", "슬라이드 35~37 은 실제 닥터그린 앱의 카메라 진단 화면이다 — 이 화면 자체는 프로젝터로 보여 준다."],
+        ["학생이 하는 일", "그 판정 논리를 자기 앱에서 직접 만든다. 캡스톤 화면으로 돌아가 「심화 — 결합 진단」 미션 두 개를 "
+                       "and 규칙으로 채우고(「결합 규칙 2/2」), 이어서 「채터링과 이중 경계」 칸에 경계 두 개를 넣는다. "
+                       "만든 규칙과 경계는 활동지 활동 6 에 옮겨 적는다."],
+        ["한 줄 소개", "「잎만 보면 노랗다는 것만, 흙만 보면 젖었다는 것만 안다. 둘을 합쳐야 비로소 과습이라고 말할 수 있다 — "
+                    "그 '합치는 규칙'을 지금 여러분이 직접 만듭니다.」"],
+        ["정답은 주지 않는다", "미션 문장은 우리말 상황만 준다(「흙이 젖었는데 AI가 병해를 의심하면」). 변수 이름은 판서의 표에서 "
+                          "학생이 옮겨 와야 한다. 3분 넘게 막힌 학생에게만 판서의 어느 줄을 볼지 짚어 준다."],
+        ["별도 차시", "후속 차시로 25~30분 확장할 수 있다 — 실제 앱에서 학생이 직접 스냅샷을 찍어 진단하는 구성이다."],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "20분 배분", "설명만 늘어지면 실습 시간이 사라진다. 실습 10분은 어떤 경우에도 지킨다.")
+    table(doc, ["무엇을", "슬라이드", "분"], [
+        ["노란 잎 사진 한 장으로 원인 맞히기 → 못 맞히는 게 출발점", "35", "1.5"],
+        ["비전이 보는 것 · 센서가 재는 것 · 둘을 합친 결론", "36", "2"],
+        ["결합 판정 매트릭스 — 「황화」 행을 가로로 읽는다", "37", "3.5"],
+        ["★ 학생 실습 ① 결합 규칙 두 개 (앱: 결합 규칙 2/2)", "38", "7"],
+        ["★ 학생 실습 ② 채터링과 이중 경계 (앱: 경계 두 개)", "38", "3"],
+        ["규칙 기반 판정과 생성형 AI 소견 — 왜 칸이 둘인가", "39", "2"],
+        ["AI 신뢰 규칙(가드레일) 세 가지", "40", "1"],
+    ], [12.4, 3.4, 2.0], bold_first=True)
+
+    h2(doc, "학습 목표")
+    table(doc, None, [
+        ["결합 (멀티모달)", "서로 다른 데이터(사진 + 센서 수치)를 합치면 각각만으로는 불가능한 판단이 가능해진다."],
+        ["규칙 기반 판정", "「비전 증상 × 토양수분」 조합표로 원인(과습 / 물부족 / 병해 / 영양의심)을 가려낸다."],
+        ["판단보류", "신호가 서로 엇갈리면 시스템은 억지로 답하지 않는다."],
+        ["규칙 AI vs 생성형 AI", "정해진 표로 계산하는 판정(💧)과, 그 위에서 사람 말로 소견을 쓰는 생성형 AI(🌿)의 차이."],
+        ["믿을 수 있는 AI", "「없는 값을 지어내지 않기」·「센서가 응답 없으면 그렇다고 말하기」 같은 가드레일이 왜 필요한가."],
+    ], [3.6, 14.2], bold_first=True)
+
+    h2(doc, "결합 판정 매트릭스", "같은 잎 증상이라도 토양수분에 따라 결론이 달라진다. 역병·시들음병은 병해 방제가 먼저라 수분 판정보다 우선한다.")
+    table(doc, ["비전 (잎 증상)", "흙: 젖음", "흙: 적정", "흙: 마름", "흙: 센서 없음"], [
+        ["역병·시들음병 (확신)", "병해 (+과습 경고)", "병해", "병해", "병해 (비전만)"],
+        ["황화 (노란 잎)", "과습", "영양·기타 의심", "판단보류 (신호 상충)", "판단보류"],
+        ["잎끝마름", "판단보류 (상충)", "영양·기타 (염류?)", "물부족", "판단보류"],
+        ["병징 없음 (정상 확인)", "과습 조기경보", "정상", "물부족 조기경보", "정상 (수분은 보류)"],
+        ["미탐지 (신뢰도 낮음)", "과습 조기경보", "정상", "물부족 조기경보", "판단보류"],
+    ], [4.2, 3.4, 3.4, 3.6, 3.2], bold_first=True)
+    bullet(doc, "조기경보 = 잎에 아직 증상이 없어도 흙 상태만으로 위험을 미리 알리는 것.")
+    bullet(doc, "판단보류 = 근거가 엇갈리거나 부족해 억지로 결론 내지 않는 것.")
+
+    h2(doc, "결과 화면 4층 읽는 법")
+    table(doc, None, [
+        ["① 종합 건강 평가", "병해가 있나 없나를 한 문장으로 (초록 / 노랑 / 빨강)."],
+        ["② 환경 항목", "온도·습도·토양수분을 각각 적정 / 주의 / 위험으로."],
+        ["③ 💧 수분 상태 판정", "비전 근거(잎)와 센서 근거(흙)를 나란히 보여주고 원인 뱃지와 확신(높음/보통/낮음)을 붙인다. 이것이 결합의 결과다."],
+        ["④ 🌿 AI 종합 소견", "생성형 AI 가 위 정보를 종합해 소견 한 문장·근거(실제 수치 인용)·권장 조치를 쓴다. "
+                               "확신이 낮으면 「확실하지 않아요」 뱃지가 붙는다."],
+    ], [3.6, 14.2], bold_first=True)
+
+    h2(doc, "학생 실습 10분 — 무엇을 어떻게 시키나",
+       "매트릭스를 읽은 직후, 학생을 캡스톤 화면(내 스마트팜 앱)으로 돌려보낸다. 앱은 계속 열려 있다.")
+    table(doc, ["단계", "지시 멘트", "앱에서 확인", "막히면"], [
+        ["① 결합 규칙 2개", "「방금 표에서 본 두 줄을 여러분 규칙으로 만들어 봅시다. 조건 두 개를 and 로 묶어요.」",
+         "「심화 — 결합 진단」 미션 두 칸이 모두 「완성」, 아래 「결합 규칙 2/2」",
+         "판서의 변수 표에서 흙(soil)과 잎(disease·wilting) 줄만 짚어 준다. 코드는 불러 주지 않는다"],
+        ["② 발동 확인", "「만든 규칙이 진짜 반응하는지 봅시다. 폭우를 누르고 병해 발생도 눌러 보세요.」",
+         "시뮬레이터에서 결합 규칙이 「작동!」으로 바뀐다",
+         "둘 중 하나만 눌러서는 발동하지 않는다는 것이 바로 and 의 뜻이다 — 그 자리에서 짚는다"],
+        ["③ 이중 경계", "「40% 하나로만 두면 그 근처에서 켜졌다 꺼졌다 해요. 켜는 값과 끄는 값을 다르게 정해 보세요.」",
+         "「채터링과 이중 경계」 칸에 「N%에 켜고 M%에 꺼요」",
+         "켜는 경계가 더 낮아야 한다는 것만 알려 주고 숫자는 학생이 고르게 둔다"],
+    ], [2.6, 6.0, 5.0, 4.2], bold_first=True)
+    bullet(doc, "실습 중 교사는 순회한다. 앱은 정답을 알려주지 않고 처음 어긋난 곳만 짚으므로, 학생이 두세 번 스스로 고쳐 보게 둔다.")
+    bullet(doc, "다 만든 학생은 활동지 활동 6 에 자기가 친 규칙 두 줄과 경계 두 값을 그대로 옮겨 적는다 — 그게 이 구간의 기록이다.")
+    bullet(doc, "「and 없이 규칙 두 개로 나누면 안 되나요?」가 나오면 그 자리에서 만들어 보게 한다 — 어느 한쪽만 참이어도 실행된다(OR). 이 대비가 이 실습의 핵심이다.")
+
+    h2(doc, "짚어줄 것")
+    bullet(doc, "같은 노란 잎, 다른 결론 — 매트릭스의 「황화」 행을 가로로 읽어 과습 → 영양의심 → 판단보류로 달라지는 걸 짚는다. 이 모듈의 핵심 장면.")
+    bullet(doc, "💧 는 정해진 표로 계산한 규칙의 답, 🌿 는 그 위에서 생성형 AI 가 수치를 인용해 쓴 문장. 두 칸이 왜 따로 있는지 물어본다.")
+    bullet(doc, "판단보류·「확실하지 않아요」 뱃지가 뜨는 케이스를 일부러 만들어 보여준다 — 「좋은 AI 는 모를 때 모른다고 한다.」")
+
+    h2(doc, "자주 나오는 질문")
+    table(doc, ["질문", "답"], [
+        ["잎만 보고 과습인 줄 어떻게 알아요?", "몰라요. 흙을 같이 봐야 「노란 잎 + 젖은 흙 = 과습」을 알 수 있다. 그래서 두 데이터를 합친다."],
+        ["왜 판단보류라고 나와요?", "신호가 엇갈리면(노란 잎인데 흙은 마름) 억지로 답하지 않는다. 의사도 애매하면 검사를 더 하자고 한다."],
+        ["💧 랑 🌿 는 뭐가 달라요?", "💧 는 정해진 표라 같은 입력이면 늘 같은 답. 🌿 는 생성형 AI 가 수치를 인용해 사람 말로 써준 소견."],
+        ["AI 가 없는 값을 지어내면요?", "「준 데이터에 없는 수치는 지어내지 마라, 센서가 응답 안 하면 그렇다고 말하라」는 가드레일을 미리 정해뒀다."],
+        ["센서값이 오래된 거면요?", "「이건 마지막 측정값이고 지금은 센서가 응답하지 않는다」고 밝히도록 만들었다 (실제 앱은 10분 지나면 오래된 값으로 표시)."],
+    ], [5.0, 12.8], bold_first=True)
+
+    h2(doc, "진로 연계")
+    bullet(doc, "AI 신뢰성·안전 엔지니어 · 프롬프트 엔지니어 · MLOps · 데이터 과학자 — 「AI 에게 규칙을 정해주고, 틀리지 않게 지키도록 만드는 사람들」.")
+
+
+def sec12(doc):
+    h1(doc, 12, "마무리")
+    table(doc, ["무엇을", "슬라이드", "분"], [
+        ["복습 퀴즈 — 구두 8문항, 다 같이 답을 말한다", "41–42", "3"],
+        ["마무리 퀴즈 (인앱 9문항, 자동 채점) + 셀프체크 비교", "43", "6"],
+        ["대학 연계 · 진로 · 인사", "44–46", "2"],
+    ], [12.4, 3.4, 2.0], bold_first=True)
+
+    h2(doc, "복습 퀴즈 (구두, 슬라이드 41~42)", "여기서 한 번 훑었으므로 인앱 마무리 퀴즈는 해설 없이 풀고 점수만 확인한다.")
+    table(doc, ["문항", "답"], [
+        ["공공데이터를 쓰려면 먼저 무엇을 발급받아야 할까?", "인증키"],
+        ["AI 학습에서 「반복 횟수」를 뭐라고 부를까?", "epoch"],
+        ["학습이 잘 될수록 내려가는 값은?", "loss (올라가는 값은 accuracy)"],
+        ["센서 값이 저장되는 곳은?", "데이터베이스(Supabase)의 sensor_readings 테이블"],
+        ["테이블에 새 데이터 한 줄을 추가하는 명령은?", "INSERT"],
+        ["이미 있는 행의 값을 바꾸는 명령은?", "UPDATE (오늘 LCD·GPIO 에서 직접 타이핑한 그 문장)"],
+        ["앱 버튼이 실물을 움직일 때 명령이 거쳐 가는 곳은?", "데이터베이스 (보드가 주기적으로 읽어간다)"],
+        ["펌프가 4초 급수를 마친 뒤 스스로 하는 일은?", "pump_on 을 false 로 되돌린다 (스스로 멈춘다)"],
+    ], [10.4, 7.4])
+
+    h2(doc, "마무리 퀴즈 (인앱 9문항, 슬라이드 43)")
+    table(doc, None, [
+        ["어디", "허브 상단 「마무리 퀴즈」 버튼 — 각자 풀고 자동 채점."],
+        ["범위", "인증키 보안 / epoch / 수확체감·과적합 / 오탐 / ESP32 / SQL UPDATE / GPIO 와 배선 / 판단보류(75%) / 자동화 규칙."],
+        ["진행", "9문항을 먼저 다 풀게 하고, 해설은 틀린 문항만 읽게 한다. 교사는 순회하며 점수를 확인한다."],
+        ["셀프체크 비교", "도입의 O/X 3문항과 비교하게 한다 — 배움이 눈에 보이는 순간이다."],
+    ], [3.0, 14.8], bold_first=True)
+
+    h2(doc, "대학 연계 · 진로 (슬라이드 44~46)")
+    bullet(doc, "「오늘 각 STEP 에서 한 걸음 더 들어가 본 것들은 대학 1~2학년 강의실에서 이름만 바꿔 다시 나와요.」 (슬라이드 44)")
+    bullet(doc, "직업: 스마트팜 엔지니어 · AI 개발자 · 데이터 라벨러 · IoT 임베디드·펌웨어 개발자 · 백엔드 개발자 — "
+                "「오늘 두 문장으로 해본 것을 코드로 직접 짜는 사람들」. (슬라이드 45)")
+    bullet(doc, "활동지에서 못 끝낸 칸은 같은 활동지로 이어서 하면 된다고 안내한다.")
+
+
+def sec13(doc):
+    h1(doc, 13, "트러블슈팅 — 증상으로 찾기")
+    para(doc, "STEP 안에서만 생기는 증상은 §6~§9 의 「안 될 때」에 있다. 여기는 어느 구간에서나 생길 수 있는 것만 모았다.",
+         size=9, color=GREY, after=4)
+    table(doc, ["증상", "대처"], [
+        "화면 · 진행",
+        ["화면이 멈추거나 이상함", "새로고침(F5). 진행 데이터는 브라우저에 저장되어 사라지지 않는다. STEP 3 은 새로고침 후 자동으로 실물 보드를 다시 찾는다."],
+        ["처음부터 다시 하고 싶음", "허브의 「↺ 이 방 초기화」. 저장된 인증키도 함께 삭제되므로 STEP 1 은 인증키 재입력부터 다시 시작한다."],
+        ["진행도(x/4)가 안 올라감", "완료 조건 — 날씨: 데이터 받아오기까지 · AI 비전: 홀드아웃 테스트 완료까지 · "
+                                     "센서: 첫 실물 측정값 도착 · 카메라: 웹캠 연결."],
+        ["다음 버튼이 계속 잠김", "먼저 §6~§9 의 잠금 조건을 확인한다. 채웠는데도 잠겨 있으면 단계 표시줄 오른쪽 「테스트 모드」(EDU_TEST_PIN, 미등록 배포만 0526)로 "
+                                  "그 PC 만 넘긴 뒤 바로 끈다 — 학생 PC 에 켜 둔 채 방치하지 않는다. 켜진 PC 는 위쪽 노란 띠로 표시되고, "
+                                  "그 띠의 「테스트 모드 끄기」나 허브의 「모든 방 초기화」로 끈다."],
+        ["학생 진행이 교사 화면에 안 보임", "정상이다 (원격 전송 기능 없음). 순회 지도가 기본이고, 전체 점검이 필요하면 "
+                                             "「다 같이 선생님 확인 화면을 띄워 보세요」로 「선생님 확인」 전체화면을 띄우게 해 한눈에 스캔한다."],
+        "방 배정",
+        ["방 번호를 잘못 선택함", "학생 화면에는 변경 버튼이 없다 — 교사가 허브 하단 「방 배정 다시 하기 (선생님용)」(확인 2회, 데이터는 유지) "
+                                  "또는 주소 뒤 ?room=번호로 재배정한다."],
+        ["옆 친구와 같은 방 번호를 씀", "같은 보드를 둘이 조종하게 된다 (측정값이 같고 LED·펌프 명령이 섞임). 배정표대로 교사가 재배정한다."],
+        "실물 보드 · 네트워크",
+        ["보드가 고장나 교체해야 함", "예비 esp32-16 은 방 번호로 접속할 수 없다 (앱이 1~15만 허용). 고장 난 보드의 번호로 재플래시해 "
+                                       "같은 방 번호로 이어간다 — 플래시 노트북에서 cd firmware && ./scripts/flash_edu.sh N N (약 1분). "
+                                       "그동안 학생 화면은 체험 모드로 폴백되어 수업은 계속된다."],
+        ["WiFi(ROBOT-SCIENCE)가 끊김", "보드는 자동 재접속을 시도하고 앱은 체험 모드로 폴백한다. 복구되면 「실물 보드 다시 찾기」."],
+        ["인터넷이 끊김", "STEP 1 은 인터넷 필수(복구 후 진행). STEP 2 는 첫 로드 뒤 브라우저 안에서 동작. STEP 3 실물과 실물 연동은 "
+                          "체험 모드로 폴백해 수업은 계속된다."],
+        ["PC 시계가 어긋난 자리가 있음", "신선도 판정은 서버 시각 기준으로 자동 보정된다 — 별도 조치 불필요."],
+        "교사 화면 · 정리",
+        ["리더보드가 비어 있음", "room_scores 미설치(migration-003) 또는 아직 홀드아웃 평가를 마친 방이 없는 상태. /teacher 에서 10초마다 갱신된다."],
+        ["초기화 비밀번호가 안 먹음", "배포에 등록한 EDU_RESET_PIN 을 쓴다 (미등록 배포에서만 코드 기본값 4300). "
+                                       "틀린 입력이 분당 8회를 넘으면 1분간 잠긴다."],
+        ["수업 후 데이터 정리", "① /teacher 의 「실습 데이터 초기화」(비밀번호) ② 학생 PC 각각에서 「모든 방 초기화」(브라우저 데이터는 서버가 못 지운다) "
+                                 "③ Supabase 에서 truncate sensor_readings; 와 devices 값 초기화 ④ 보드 전원 차단·물통 회수 ⑤ 활동지 수합."],
+    ], [4.6, 13.2], bold_first=True)
+
+
+GLOSSARY = [
+    "공공데이터 · 웹",
+    ["공공데이터", "정부·공공기관이 누구나 쓰도록 무료로 공개한 데이터 (예: 기상청 날씨)"],
+    ["API", "프로그램끼리 데이터를 주고받는 약속된 창구"],
+    ["REST API", "주소(URL)와 정해진 요청 규칙으로 데이터를 주고받는 웹 API 의 표준 형식"],
+    ["인증키(serviceKey)", "API 를 쓸 자격을 증명하는 열쇠 문자열. data.go.kr 에서 발급"],
+    ["초단기실황", "기상청이 매시간 발표하는 현재 날씨 관측값 (기온·습도·강수 등)"],
+    ["격자 좌표(nx, ny)", "위경도를 기상청 예보 지도의 칸 번호로 바꾼 좌표"],
+    "AI 학습",
+    ["라벨링", "학습용 데이터에 사람이 정답을 표시하는 작업. 이 수업에선 사진을 클래스 상자에 넣는 일"],
+    ["전이학습", "대량의 사진으로 이미 공부한 모델의 눈을 빌리고 그 위에 작은 판별기만 새로 학습시키는 방법"],
+    ["MobileNet", "휴대폰·브라우저에서도 돌 만큼 가벼운 이미지 인식 신경망. 이 수업의 특징 추출기"],
+    ["임베딩", "사진을 AI 가 이해할 수 있는 숫자 목록(여기선 1,280개)으로 바꾼 것"],
+    ["epoch", "전체 학습 데이터를 처음부터 끝까지 한 바퀴 학습하는 횟수"],
+    ["loss", "AI 의 실수 크기. 학습이 잘 될수록 내려간다"],
+    ["accuracy(정확도)", "AI 가 정답을 맞힌 비율. 학습이 잘 될수록 올라간다"],
+    ["learningRate", "학습 한 번에 얼마나 크게 값을 바꿀지 정하는 보폭. 오늘은 0.001 그대로, 심화에서 0.1 로 올려 발산을 본다"],
+    ["과적합", "학습 데이터를 암기해버려 처음 보는 데이터에 오히려 약해지는 현상"],
+    ["라벨 오염", "학습 데이터에 잘못 붙은 정답. 조금만 섞여도 검증 정확도가 떨어질 수 있다 — 실험 B 가 이를 재현한다"],
+    ["도메인 시프트", "학습 데이터와 운영 데이터의 조건(조명·각도·배경)이 달라 성능이 떨어지는 현상"],
+    "평가 · 판단",
+    ["홀드아웃", "학습에 쓰지 않고 숨겨둔 시험용 데이터. 세부 ③ 에서 학생이 직접 고른다 (기본은 클래스마다 약 25%)"],
+    ["검증 정확도", "홀드아웃으로 매긴 정확도. 훈련 정확도는 외운 문제 점수라 부풀 수 있어, 실력은 이 값으로 본다"],
+    ["혼동행렬", "실제 정답과 AI 판단을 네 칸(TP/FP/FN/TN)으로 집계한 표"],
+    ["정밀도(precision)", "병해라고 판정한 것 중 실제 병해였던 비율 = TP/(TP+FP)"],
+    ["재현율(recall)", "실제 병해 중 AI 가 잡아낸 비율 = TP/(TP+FN). 정밀도의 짝꿍"],
+    ["F1 점수", "2×정밀도×재현율 ÷ (정밀도+재현율). 둘 중 하나가 0 이면 F1 도 0 이다"],
+    ["오탐(FP)", "병이 아닌데 병이라고 잘못 알린 것. 반대로 병인데 놓친 것은 누락(FN)"],
+    ["신뢰도", "AI 가 자기 판단을 얼마나 확신하는지 나타내는 확률(%). 100% 는 없다"],
+    ["판단보류", "근거가 엇갈리거나 신뢰도가 75% 에 못 미칠 때 억지로 결론 내지 않는 것"],
+    ["ROC 곡선", "판단 기준을 바꿔 가며 (판정한 비율, 판정한 것 중 정확도)를 점으로 찍어 이은 곡선. 대학에서 다시 만난다"],
+    "데이터베이스 · SQL",
+    ["데이터베이스(DB)", "데이터를 표(테이블) 형태로 저장·관리하는 시스템"],
+    ["Supabase", "실제 개발자들이 많이 쓰는 클라우드 데이터베이스. STEP 3 에서 진짜로 쓴다"],
+    ["SQL", "데이터베이스에 말을 거는 표준 언어"],
+    ["INSERT", "테이블에 새 데이터 한 줄(행)을 추가하는 명령"],
+    ["UPDATE", "조건(where)에 맞는 행의 값을 바꾸는 명령. INSERT 가 새 줄 추가라면 UPDATE 는 있는 줄 고치기"],
+    ["SELECT", "테이블에서 데이터를 읽어오는 명령. 이미 있는 값을 그대로 찾아보는 것"],
+    ["IndexedDB", "브라우저 안의 작은 데이터베이스. STEP 2 에서 학습한 모델이 방 번호별로 저장되는 곳"],
+    "보드 · IoT",
+    ["IoT", "Internet of Things. 사물(센서·가전 등)이 인터넷에 연결되는 것"],
+    ["ESP32", "WiFi 가 내장된 손가락만 한 소형 컴퓨터. 간이 스마트팜 보드의 두뇌"],
+    ["토양수분", "흙 속의 물기 비율(%). 실제 농업에서 관수를 판단하는 기준 — 공기 습도와는 다르다"],
+    ["GPIO", "보드의 다리(핀)마다 붙은 번호. 핀의 역할은 번호가 아니라 배선이 정한다"],
+    ["PWM", "켜고 끄기를 1초에 수백 번 반복하며 그 비율로 밝기·세기를 조절하는 신호 방식"],
+    ["액추에이터", "전기 신호로 실제 물리 동작을 만드는 장치 — 이 수업의 LED·환기팬·워터펌프"],
+    ["폴링", "일정 주기로 「새 값 있어?」 하고 물어보는 통신 방식. 보드는 약 3초마다 명령을 읽고 값은 2초마다 보낸다"],
+    ["스냅샷", "카메라가 지금 이 순간을 찍은 사진 한 장(프레임)"],
+    "코드 · 언어",
+    ["자바스크립트", "웹 브라우저에서 실행되는 언어. 학습 설정 코드와 판정 코드가 이 언어다"],
+    ["const", "값이 안 바뀌는 상자를 만드는 자바스크립트 문법. { } 로 여러 값을 묶고 문장 끝은 세미콜론"],
+    ["변수", "값에 붙인 이름표. soil·hum·temp 처럼 오늘 만든 데이터가 이름으로 담겨 조건에 그대로 쓰인다"],
+    ["비교 연산자", "두 값을 비교해 참/거짓을 만드는 기호(<, >). 비교의 결과가 곧 조건이 된다"],
+    ["함수 호출(괄호)", "이름 뒤에 괄호를 붙여 실행시키는 것. give_water() 라야 실행된다"],
+    "시스템 설계",
+    ["자동화 규칙", "「만약 ~이면 → ~한다」로 조건과 행동을 묶은 것. 스마트팜 자동 제어의 기본 단위"],
+    ["히스테리시스", "켜는 경계와 끄는 경계를 다르게 두어 경계 근처에서 껐다 켰다 반복(채터링)하지 않게 하는 설계"],
+    ["쿨다운", "같은 동작을 너무 자주 반복하지 못하게 두는 최소 대기 시간. 실물 급수의 기준은 보드가 쥐고 있다 — §8 「급수 대기가 세 가지 숫자로 보이는 이유」 참고"],
+    ["fail-safe", "실패해도 안전한 쪽으로 동작하게 만드는 설계. 앱이 멈춰도 보드가 스스로 급수를 끝내는 것"],
+    "결합 진단 · 생성형 AI",
+    ["결합 진단(멀티모달)", "사진·센서 수치처럼 서로 다른 종류의 데이터를 합쳐 하나로 판단하는 것"],
+    ["규칙 기반", "미리 정한 조건표로 판정. 같은 입력이면 항상 같은 답"],
+    ["생성형 AI(LLM)", "사람처럼 문장을 만들어내는 AI. 근거를 사람 말로 서술한다"],
+    ["환각", "AI 가 없는 사실을 그럴듯하게 지어내는 오류"],
+    ["가드레일", "AI 가 지켜야 할 규칙(지어내지 마라 등)을 미리 정해 두는 안전장치"],
+    ["조기경보", "잎에 아직 증상이 없어도 흙 상태로 위험을 미리 알리는 것"],
+]
+
+
+def sec14(doc):
+    h1(doc, 14, "부록 A — 용어 사전")
+    table(doc, None, GLOSSARY, [4.4, 13.4], bold_first=True)
+
+
+def sec15(doc):
+    h1(doc, 15, "부록 B — 함께 쓰는 인쇄물")
+    table(doc, ["문서", "누구에게", "쓰는 법"], [
+        ["닥터그린_활동지.pdf", "학생 전원", "학생 수만큼 인쇄해 도입 때 배부. 심화(E-1~E-4) 기록란은 각 활동 안의 「한 걸음 더」 칸이다 — "
+                                            "별도 기록지를 배부하지 않는다."],
+        ["닥터그린_활동지_답지.pdf", "교사", "학생 활동지와 문항 순서가 같고 각 문항 아래 붉은 글씨로 정답과 채점 포인트가 붙어 있다. 배부 금지."],
+        ["닥터그린_방배정표_인쇄용.pdf", "교사", "부록 D 와 같은 표. 수업 전 이름을 채워 인쇄해 둔다."],
+        ["닥터그린_수업_슬라이드.pptx", "프로젝터", "46장. 판서 슬라이드(14 학습 설정, 22·23·24 SQL, 27 판정 코드, 29~32 파이썬)는 학생이 보고 그대로 친다. 38장은 심화 학생 실습 자리다."],
+        ["닥터그린_수업대본.md", "교사", "슬라이드마다 시계·멘트·발문이 그대로 적혀 있다. 수업 중에는 이 문서를 본다."],
+    ], [5.4, 2.2, 10.2], bold_first=True)
+    bullet(doc, "활동지와 답지는 scripts/make_worksheet.py 한 소스에서 함께 만들어진다 — 문항을 고칠 때는 그 스크립트를 고친다.")
+    bullet(doc, "이 교안은 scripts/make_guideline.py 로 만든다.")
+
+
+def sec16(doc):
+    h1(doc, 16, "부록 C — 학교생활기록부 참고 문구")
+    para(doc, "교사 참고용 예시다. 그대로 옮겨 적지 말고 실제 관찰한 학생의 행동 사실에 맞게 수정해 쓴다.",
+         size=9, color=GREY, after=4)
+    table(doc, ["영역", "예시 문구"], [
+        ["데이터 라벨링 · 학습 곡선",
+         "스마트팜 AI 실습에서 잎 사진 견본을 직접 라벨링하고 브라우저 기반 전이학습으로 분류 모델을 학습시킴. 학습 곡선에서 loss 가 "
+         "내려가고 accuracy 가 올라가는 이유를 반복 학습(epoch)과 연결해 설명하고, 학습에 쓰지 않은 홀드아웃 데이터로 성능을 평가해야 "
+         "하는 이유와 과적합 가능성을 스스로 지적함."],
+        ["실물 IoT 센서 · 데이터 해석",
+         "실물 ESP32 스마트팜 보드 실습에서 온도·습도·토양수분의 실측 시계열 그래프를 관찰하고, 입김·급수 실험으로 만든 변화 구간을 "
+         "근거로 물리 자극과 데이터 변화를 연결해 해석함. 센서의 잡음과 의미 있는 변화를 구분해 설명하는 등 데이터 해석 역량을 보임."],
+        ["자동화 규칙 설계 · 실물 제어",
+         "스마트팜 자동화 규칙 설계 활동에서 「토양수분이 40% 아래면 물 주기」처럼 서로 다른 데이터를 조건으로 삼는 조건·행동 규칙을 "
+         "설계하고, 시뮬레이터와 실물 보드 연동으로 발동 여부를 검증함. 급수 시간 제한·재급수 대기 같은 안전장치가 필요한 이유를 "
+         "설명하는 등 실제 시스템 관점의 사고를 보임."],
+        ["SQL · 데이터베이스 탐구",
+         "실물 스마트팜 보드 실습에서 데이터베이스 UPDATE 문을 직접 작성·실행해 보드의 LCD 표시와 GPIO 동작을 바꾸고, 문법 오류 "
+         "메시지를 읽고 원인을 찾아 스스로 수정함. GPIO 탐구 활동에서 핀별 신호 전송과 관찰 결과를 근거로 보드의 배선을 추론하는 등 "
+         "근거 기반의 탐구적 문제 해결 역량을 보임."],
+    ], [4.0, 13.8], bold_first=True)
+
+
+def sec18(doc):
+    h1(doc, 18, "부록 E — 심화 사다리 (전원 공통)")
+    table(doc, None, [
+        ["전원 공통", "빨리 끝낸 학생 전용이 아니다 — 모두가 배우는 내용이 같고, 도달 속도만 다르다."],
+        ["실습이 원칙", "판서로 설명하고 끝내지 않는다. 아래 표의 ★ 항목은 앱에 전용 셀·미션이 있어 학생이 "
+                     "직접 치고 앱에서 확인받는다. 나머지는 앱 화면을 보며 활동지에 손으로 적는다 — "
+                     "어느 쪽이든 학생이 하는 일이지, 듣기만 하는 시간이 아니다."],
+        ["기록란", "활동지 각 활동 끝의 「한 걸음 더」 칸. 별도 기록지를 배부하지 않고, 특정 학생에게만 주는 개별 배부도 하지 않는다."],
+        ["소개 시점", "각 STEP 마무리에서 교사가 전원에게 한 줄씩 소개한다 (§4 「심화는 별도 시간이 아니다」 표 참조)."],
+        ["슬롯", "타임라인이 심화에 내주는 시간은 슬라이드 10(5분)·19(6분)·24(4분)·34(3분)와 "
+              "슬라이드 38 학생 실습 10분, 합 28분이다. 항목당 분이 아니라 슬롯당 분이다 — "
+              "한 슬롯에 여러 항목이 들어 있으니 아래 표의 순서대로 위에서부터 한다."],
+        ["분은 실측이다", "★ 항목마다 정답 문자열 길이·강제 대기·기록량을 실제로 재서 잡은 값이다. "
+                    "슬롯을 심화에 맞춰 늘렸으므로(수업 145 → 151분) 자를 것을 미리 정해 둘 필요가 없다. "
+                    "그 자리에서 끝내는 것이 목표이고, 집에 가서 이어서 하게 두지 않는다."],
+        ["가장 비싼 곳", "슬라이드 19 의 지표 코드 셀 3개 — 120자를 「직렬로」 친다(앞 셀을 통과해야 다음이 열리고, "
+                  "다른 셀에 있는 붙여넣기·슬라이더 구제가 여기만 없다). 느린 학생 104초, 셀마다 오류 한 번이면 "
+                  "152초다. 이 셋을 먼저 하고 곡선 다섯 점·발산 실험으로 넘어간다."],
+        ["정답 처리", "앱 셀은 정답을 알려주지 않고 처음 어긋난 지점만 짚는다. 교사용 정답·해설은 각 항목 오른쪽 칸에 있다 — "
+                  "학생이 두세 번 스스로 고쳐 본 다음에 열어 준다."],
+        ["§11 과의 관계", "심화 모듈(결합 진단, 슬라이드 35~40)도 이제 학생 실습이다 — 캡스톤 화면의 "
+                      "「심화 — 결합 진단」 미션 두 개가 그 자리다. 사다리 E-4 와 한 몸으로 진행한다."],
+    ], [3.2, 14.6], bold_first=True)
+
+    h2(doc, "E-1. STEP 1 — 공공데이터를 해부하기",
+       "연계: 컴퓨터네트워크 · 웹프로그래밍 · 슬라이드 10 안의 5분 슬롯 — 위에서부터 한다")
+    table(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
+        ["원문 여섯 칸 해독", "2", "★ 「응답 원문 보기」를 열어 나머지 여섯 개를 활동지 표에 옮기고 오늘 값을 해석한다",
+         "PTY=강수형태(0이면 없음) · RN1=1시간 강수량(mm) · UUU=동서 바람(m/s) · VVV=남북 바람(m/s) · VEC=풍향(도, 270=서풍) · WSD=풍속(m/s)"],
+        ["URL 해부", "2", "★ 실황 화면 아래 「한 걸음 더 — 요청 URL 해부」 셀에 네 부위를 직접 친다. "
+                        "① 프로토콜 ② 호스트 ③ 경로의 마지막 조각 ④ 쿼리스트링을 여는 글자 — 「찾은 부위 4/4」가 되면 통과",
+         "https / apis.data.go.kr / getUltraSrtNcst / ? — 대학에서는 이 형식을 REST API 라고 부른다. "
+         "셀은 오답마다 어디가 어긋났는지만 짚는다(호스트에 경로를 붙이면 「첫 슬래시 앞까지」라고 알려 준다)"],
+        ["서버가 거절하는 법", "1", "★ 「응답 원문 보기」 맨 위의 「응답 상태 번호」를 읽고 활동지에 옮긴 뒤, "
+                             "인증키가 틀리면 어떤 번호가 올지 적는다",
+         "오늘 화면에 뜨는 것은 200(성공). 401 인증 실패 · 404 없는 주소 — 세 번호의 뜻이 맞으면 정답"],
+        ["키를 왜 서버에 숨겼을까", "—", "교사 발문 한 줄로 받는다(별도 분 없음). 진짜 키를 15명에게 나눠주면 그 순간이 유출이다 — 활동지에 한 줄로 쓴다",
+         "「나눠주는 순간이 유출」과 「키는 서버에 보관」 두 가지가 들어가면 정답 — §6 연출 원리와 같은 내용"],
+    ], [3.0, 0.9, 6.6, 7.3], bold_first=True)
+
+    h2(doc, "E-2. STEP 2 — 점수를 의심하기",
+       "연계: 기계학습개론 · 확률과 통계 · 슬라이드 19 안의 6분 슬롯 (+17·14) — 이 수업에서 가장 비싼 심화다")
+    table(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
+        ["지표 코드 셀 3개", "3", "★ 평가 화면 아래 「한 걸음 더 — 성적 지표 코드 셀 3개」에서 정밀도 → 재현율 → F1 을 차례로 직접 친다. "
+                            "앞 셀을 통과해야 다음 셀이 열린다. tp·fp·fn 은 내 혼동행렬 실측값이 주석으로 이미 떠 있다",
+         "const precision = tp / (tp + fp); · const recall = tp / (tp + fn); · const f1 = 2 * precision * recall / (precision + recall);  "
+         "— 셀은 값이 아니라 식의 형태를 본다. 통과하면 내 실측값으로 계산한 %가 뜬다"],
+        ["오탐과 놓침의 값", "—", "교사 발문(별도 분 없음). 농장에서 오탐과 놓침 중 무엇이 더 비싼지 활동지에 한 줄로 논증한다",
+         "어느 쪽이든 근거가 성립하면 정답 (오탐=농약 낭비, 놓침=병 확산). 재현율 셀에서 「진짜 병 N장 중 M장을 찾아냈어요」를 본 직후가 제일 좋은 타이밍"],
+        ["왜 평균이 아닐까", "—", "교사 발문(별도 분 없음). F1 셀을 통과한 뒤, 산술평균으로 바꾸면 무엇이 달라질지 활동지에 적는다",
+         "산술평균은 한쪽이 0 이어도 높게 나온다 — 「둘 다 좋아야 높다」가 요점"],
+        ["판정 비율-정확도 곡선", "1.5", "★ ⑦ 슬라이더를 50·60·75·85·95% 로 놓고 다섯 점을 찍는다 (활동지 ④ 표의 다섯 행과 같은 값)",
+         "다섯 점이 매끈하지 않아도 정상(표본 8장). 기준↑ → 판정 비율↓·정확도↑ 경향을 읽으면 성공"],
+        ["발산 실험", "1.5", "★ ④ 로 돌아가 learningRate 를 0.1 로 올려 재학습한다. loss 가 큰 값에서 더 안 내려가고 검증 점수가 50%에 붙는다",
+         "실측(견본 24장·12회 반복): 곡선이 요동치는 게 아니라 두 번째 epoch 부터 평평해지고 검증이 50%에 고정된다. 「널뛴다」고 예고하면 학생이 자기 화면을 실패로 읽는다 — 보폭이 너무 커서 골짜기를 아예 건너뛴 것이라고 짚어준다. 반드시 정상 곡선을 한 번 본 뒤에 시킨다(앱도 첫 학습 뒤에만 이 미션을 띄운다). 끝나면 0.001 로 되돌려 다시 학습하게 한다 (STEP 4 가 이 모델을 쓴다)"],
+        ["왜 12.5%p 씩 움직일까", "—", "교사 발문(별도 분 없음). 시험이 8장이라 한 장이 12.5%p 다. 87.5% 와 75% 의 차이는 한 장 차이일 뿐이다",
+         "12.5 = 100÷8. 「한 장 차이로 점수가 계단식으로 움직인다」가 나오면 정답. 대학 통계의 신뢰구간으로 이어진다"],
+    ], [3.0, 0.9, 6.6, 7.3], bold_first=True)
+
+    h2(doc, "E-3. STEP 3 — 데이터베이스와 보드의 속사정",
+       "연계: 데이터베이스 · 임베디드시스템 · 슬라이드 24 안의 4분 슬롯 (+21·23) — 30초 대기 두 번을 포함한다")
+    para(doc, "count(*) 조회 — 실행하고 30초 뒤 다시 실행해 행이 몇 개 늘었는지 센다", size=8.5, color=GREY, after=1)
+    code(doc, "select count(*) from public.sensor_readings where device_id = 'esp32-07';")
+    table(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
+        ["INSERT 속도 실측", "4", "★ 위 count(*) 문장을 SQL 콘솔에 직접 쳐서 실행하고, 30초 뒤 한 번 더 실행한다. "
+                             "(나중 값 − 처음 값) ÷ 30 = 초당 INSERT 속도. 설정은 2초에 한 번(0.5/초)인데 실측이 더 느리다면 왜일까",
+         "예) 11,300 → 11,310 이면 ≈ 0.33/초. 0.5/초보다 느린 것이 정상이고, 이유에 「한 번에 한 가지 일(블로킹)」이 들어가면 정답"],
+        ["표가 왜 두 개일까", "—", "교사 발문 + 활동지 기록(별도 분 없음 — 전용 셀이 없다). 화면의 sensor_readings(측정값이 쌓임)와 devices(현재 상태 한 줄) 두 표를 나란히 보고 차이를 적는다",
+         "쌓기(역사) vs 덮어쓰기(현재)의 대비가 나오면 정답 — 정규화라는 용어 암기는 요구하지 않는다"],
+        ["폴링의 값", "—", "교사 발문(별도 분 없음). 이 앱은 2초마다 「새 거 있어요?」라고 묻는다. 서버가 먼저 알려주는 방식(푸시)이면 무엇이 좋고 무엇이 복잡해질까",
+         "푸시의 장점 = 즉시 알림·헛질문 없음. 복잡해지는 점 = 연결을 계속 유지해야 하고 서버가 「누가 듣고 있는지」를 관리해야 한다"],
+        ["GPIO 한 걸음 더", "—", "교사 발문(별도 분 없음 — 23장에서 한 줄로 짚고 온다). 오늘 핀은 켜짐/꺼짐 두 가지였다. 켜고 끄기를 1초에 수백 번 반복하며 비율을 조절하면 밝기를 바꿀 수 있다(PWM)",
+         "개념만 다룬다 — 오늘 보드 펌웨어는 PWM 을 쓰지 않는다"],
+    ], [3.0, 0.9, 6.6, 7.3], bold_first=True)
+
+    h2(doc, "E-4. STEP 4 · 캡스톤 — 시스템으로 보기",
+       "연계: 소프트웨어공학 · 제어시스템 · 슬라이드 38 학생 실습 10분 + 슬라이드 34 안의 3분 슬롯 (+33)")
+    table(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
+        ["결합 판정 두 개 만들기 (38장)", "7", "★ 캡스톤 규칙 셀에서 and 로 조건 두 개를 묶어 「심화 — 결합 진단」 미션 두 개를 채운다. "
+                              "① 젖은 흙 + 병해 의심 → 과습 ② 마른 흙 + 시든 잎 → 물부족. 「결합 규칙 2/2」가 되면 통과. "
+                              "이것이 슬라이드 38 의 실습 지시다",
+         "if soil > 60 and disease: notify() · if soil < 40 and wilting: give_water() (행동은 자유). "
+         "미션 문장은 우리말만 준다 — 변수 이름은 판서 표에서 학생이 옮겨 와야 한다. "
+         "and 없이 규칙 두 개로 나눠 만들면 어느 한쪽만 참이어도 실행되는 OR 이 된다는 점을 꼭 짚을 것"],
+        ["채터링과 이중 경계 (38장)", "3", "★ 시뮬레이터 아래 「한 걸음 더 — 채터링과 이중 경계」 칸에 켜는 경계·끄는 경계를 직접 넣는다",
+         "켜는 경계 < 끄는 경계면 통과(수치는 자유), 완충 구간이 3%p 미만이면 좁다고 되돌려 준다. "
+         "통과하면 「N%에 켜고 M%에 꺼요 — 그 사이가 완충 구간」이 뜬다. 보일러 온도 조절기가 쓰는 방법. "
+         "34장에서 수치(40·45 같은 것)를 먼저 말하지 말 것 — 학생이 여기서 채울 답이다"],
+        ["도메인 시프트 실험 (34장)", "2", "★ 같은 잎을 가까이·밝게 / 멀리·어둡게 찍어 신뢰도를 비교한다 (활동 4 와 연결). "
+                              "STEP 4 ③ 화면에서 촬영 직후 「한 걸음 더」 HOLD 상수 셀의 기준을 바꿔 "
+                              "같은 사진의 판정이 어떻게 달라지는지도 함께 본다",
+         "대체로 가까이·밝게가 높다(견본 촬영 조건과 비슷해서). 반대가 나와도 「조건이 달라지면 성능이 달라진다」를 확인했으면 성공. "
+         "HOLD 셀은 프리필된 숫자만 고치면 되고(예: 0.75 → 0.6) 이 화면 표시에만 적용된다 — "
+         "저장·채점 기준 75%와 STEP 2 ⑦ 의 threshold 는 그대로다"],
+        ["안전장치 읽기 (34장)", "—", "교사 발문(별도 분 없음). 펌프는 왜 앱이 아니라 보드가 스스로 멈출까 (4초 급수·60초 쿨다운·연동당 5회 상한·자가 리셋) — 활동지에 적는다",
+         "「앱·인터넷이 죽어도 보드가 스스로 멈춘다」가 요점 — 이것을 fail-safe 라고 부른다"],
+        ["전체 순환도", "—", "활동지에서 마무리(별도 분 없음). 보드 → 데이터베이스 → 앱 → 모델 → 규칙 → 보드 를 활동지에 그린다",
+         "여섯 칸이 닫힌 고리를 이루면 정답"],
+    ], [3.0, 0.9, 6.6, 7.3], bold_first=True)
+
+
+def sec17_room_sheet(doc):
+    """부록 D — 한 쪽을 단독으로 쓴다. 이 쪽에서 방배정표 인쇄용 PDF 를 뽑는다."""
+    page_break(doc)
+    h1(doc, 17, "부록 D — 좌석·방(=보드) 배정표")
+    para(doc, "수업 전 학생 이름을 채워 인쇄해 두면 접속 4분의 방 선택이 빨라진다. "
+              "방 번호 = 보드 스티커 번호이므로, 접속 때 「책상 보드의 번호와 화면의 방 번호가 같은지」를 이 표로 대조한다.",
+         size=9, after=5)
+    table(doc, ["방 번호 (= 보드)", "학생 이름", "PC 좌석", "비고 (보충 · 초기화 확인)"],
+          [[f"{n:02d}", "", "", ""] for n in range(1, 16)],
+          [3.2, 5.0, 3.0, 6.6], bold_first=True, min_h=0.85)
+    table(doc, None, [
+        ["예비 보드", "esp32-16 (고장 교체용). 앱은 방 번호를 1~15만 허용하므로 16번 방으로는 접속할 수 없다 — "
+                      "고장 난 보드의 번호로 재플래시해 같은 방 번호로 이어간다."],
+        ["교사 테스트 보드", "esp32-00 — 수업 직전 리허설용. 학생 배정 금지."],
+        ["견본 인증키 (칠판 게시용)", "________________________________  (공백 없이 16자 이상 아무 문자열)"],
+    ], [4.4, 13.4], bold_first=True)
+    para(doc, "수업 후 체크    □ 각 PC 「모든 방 초기화」 실행    □ Supabase 테이블 정리(truncate)·devices 초기화    "
+              "□ 보드 전원 차단·물통 회수    □ 활동지 수합    □ (선택) 사전·사후 변화 확인",
+         size=9.5, bold=True, before=6)
+    page_break(doc)
+
+
+# ───────────────────────────────────────────────── 조립
+def build(doc, pages):
+    build_footer(doc)
+    cover(doc)
+    toc(doc, pages)
+    page_break(doc)
+    for fn in (sec1, sec2, sec3, sec4, sec5, sec6, sec7, sec8, sec9,
+               sec10, sec11, sec12, sec13, sec14, sec15, sec16):
+        fn(doc)
+    sec17_room_sheet(doc)
+    sec18(doc)
+    return doc
+
+
+SOFFICE_CANDIDATES = [
+    "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+    "soffice",
+]
+
+
+def _soffice():
+    for c in SOFFICE_CANDIDATES:
+        if c == "soffice" or Path(c).exists():
+            return c
+    return None
+
+
+def to_pdf(path: Path, outdir: Path) -> Path | None:
+    exe = _soffice()
+    if exe is None:
+        return None
+    subprocess.run([exe, "--headless", "--convert-to", "pdf", "--outdir", str(outdir), str(path)],
+                   check=True, capture_output=True)
+    return outdir / (path.stem + ".pdf")
+
+
+def page_map(pdf: Path) -> dict[int, str]:
+    """목차용 — 각 절 제목이 실제로 몇 쪽에 앉았는지 PDF 에서 읽는다."""
+    txt = subprocess.run(["pdftotext", "-layout", str(pdf), "-"],
+                         check=True, capture_output=True, text=True).stdout
+    pages = [re.sub(r"\s+", "", b) for b in txt.split("\f")]
+    start = next((i for i, b in enumerate(pages) if "목차" in b), 0) + 1   # 목차 쪽 다음부터
+    found: dict[int, str] = {}
+    for num, name in SECTIONS:
+        needle = re.sub(r"\s+", "", f"{num}. {name.split(' — ')[0].split(' (')[0]}")
+        for idx, body in enumerate(pages[start:], start=start + 1):
+            if needle in body:
+                found[num] = str(idx)
+                break
+    return found
+
+
+def rel(p: Path) -> str:
+    try:
+        return str(p.relative_to(ROOT))
+    except ValueError:
+        return str(p)
+
+
+def emit(pages: dict[int, str], path: Path) -> Path:
+    doc = new_doc()
+    build(doc, pages)
+    doc.save(str(path))
+    return path
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pdf", action="store_true", help="LibreOffice 로 PDF 까지 만든다")
+    ap.add_argument("--out", default=str(OUT))
+    args = ap.parse_args()
+    out = Path(args.out)
+
+    scratch = out.parent
+    emit({}, out)
+    print(f"  wrote {rel(out)}")
+
+    pdf = to_pdf(out, scratch)
+    if pdf is None:
+        print("경고: LibreOffice 가 없어 목차 쪽수를 비워 둡니다.", file=sys.stderr)
+        return 0
+
+    pages = page_map(pdf)
+    missing = [n for n, _ in SECTIONS if n not in pages]
+    if missing:
+        print(f"경고: 쪽수를 못 찾은 절 {missing}", file=sys.stderr)
+    emit(pages, out)                                  # 쪽수를 채워 다시 쓴다
+    print(f"  목차 쪽수 채움 {json.dumps(pages, ensure_ascii=False)}")
+
+    if args.pdf:
+        pdf = to_pdf(out, scratch)
+        print(f"  wrote {rel(pdf)}")
+    else:
+        pdf.unlink(missing_ok=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

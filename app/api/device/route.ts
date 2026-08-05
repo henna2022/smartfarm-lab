@@ -96,10 +96,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
   }
 
-  if (ipLimit.over(clientIp(req))) {
-    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
-  }
-
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -114,6 +110,15 @@ export async function POST(req: NextRequest) {
   const checked = validatePatch(body.patch);
   if (!checked.ok) {
     return NextResponse.json({ error: "BAD_PATCH", why: checked.why }, { status: 400 });
+  }
+
+  // IP 상한도 **상류에 실제로 나갈 요청만** 센다.
+  //   앞에 두면 규격을 벗어난 요청(엉터리 deviceId·patch)만으로 한도를 태울 수 있다.
+  //   교실은 NAT 로 공인 IP 하나를 공유하므로, 학생 한 명이 400 만 받는 요청을 240번
+  //   보내면 **그 순간부터 60초 동안 반 전체의 보드 제어가 429** 가 된다 — 아래
+  //   보드별 상한과 정확히 같은 이유다(제한이 공격 도구가 되면 안 된다).
+  if (ipLimit.over(clientIp(req))) {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
   // 보드별 상한은 **상류에 실제로 나갈 요청만** 센다.

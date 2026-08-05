@@ -37,7 +37,11 @@ export async function fetchUpstream(
     }
     return res;
   } catch (e) {
-    if (retries > 0) {
+    // 재시도는 **응답을 못 받은 경우**(네트워크 끊김·타임아웃)에만 한다.
+    //   상류가 상태코드로 답한 것은 다시 물어도 같은 답이 오기 쉽고, 429 는 재시도가
+    //   상황을 악화시키며, 5xx·4xx 는 그 구간에서 상류 호출을 두 배로 만든다.
+    //   기상청은 운영자 계정의 일일 쿼터를 쓰므로 헛호출 하나가 다음 수업 몫을 깎는다.
+    if (retries > 0 && !(e instanceof UpstreamError)) {
       return fetchUpstream(url, { ...options, retries: retries - 1 });
     }
     if (e instanceof UpstreamError) throw e;

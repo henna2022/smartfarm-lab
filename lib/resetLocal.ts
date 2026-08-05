@@ -9,6 +9,7 @@
 //   순간에만 동적으로 불러온다 (초기 번들에 tfjs 가 들어가지 않게).
 
 import { ROOMS, resetRoom } from "@/lib/sim";
+import { turnOffTestMode } from "@/lib/testMode";
 
 /** 방 하나 — 진행 상태(localStorage) + 학습 모델(IndexedDB) */
 export async function resetRoomFully(room: string): Promise<void> {
@@ -21,9 +22,13 @@ export async function resetRoomFully(room: string): Promise<void> {
   }
 }
 
-/** 이 PC 의 모든 방 (1~15) */
+/** 이 PC 의 모든 방 (1~15) + 테스트 모드 해제 */
 export async function resetAllRoomsFully(): Promise<void> {
   for (const room of ROOMS) {
     await resetRoomFully(room);
   }
+  // 테스트 모드(단계 잠금 해제)도 이 PC 에 남는 흔적이다. 예전에는 두 초기화 어느 쪽도
+  //   끄지 못해, 학생 PC 에서 실수로 켠 것이 12시간 동안 살아남았다 — 교사는 "이 PC 를
+  //   초기화했다"고 알고 있는데 잠금만 풀린 채로 다음 반이 앉는다.
+  await turnOffTestMode();
 }

@@ -50,7 +50,7 @@ npm run preflight      # 수업 전 원커맨드 점검 (lint·build·서버 키
 vercel --prod     # 배포
 ```
 
-- **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인** — 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다. 총 42종(smoke 19 · a11y 11 · mobile 12).
+- **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인** — 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다. 총 56종(smoke 32 · a11y 12 · mobile 12).
 
 - **환경변수** (모두 `vercel env add` 후 **재배포**해야 반영됩니다)
 

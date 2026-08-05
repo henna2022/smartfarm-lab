@@ -88,6 +88,28 @@ async function scan(page: Page, screen: string) {
     .toBe(0);
 }
 
+/**
+ * STEP 2 ② — 내 사진 찍기(필수) 단계를 실제로 통과한다.
+ * 웹캠 샘플이 클래스마다 MIN_CAM_PER_CLASS(2)장 모여야 다음 버튼이 열린다
+ * (playwright 는 --use-fake-device-for-media-stream 으로 가짜 카메라를 쓴다).
+ */
+async function passWebcamStep(page: Page) {
+  await expect(
+    page.getByRole("heading", { name: "웹캠으로 내 데이터 만들기" })
+  ).toBeVisible();
+  await page.getByRole("button", { name: "웹캠 켜기" }).click();
+  const shots = page.getByRole("button", { name: /으로 캡처$/ });
+  await expect(shots.first()).toBeEnabled({ timeout: 30_000 });
+  const n = await shots.count();
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < n; i++) {
+      await shots.nth(i).click();
+      // 임베딩 추출이 끝나야 배지 숫자가 오른다
+      await expect(shots.nth(i)).toBeEnabled({ timeout: 30_000 });
+    }
+  }
+}
+
 test.describe("axe-core 접근성 감사", () => {
   test.skip(!RUN_A11Y, "A11Y=1일 때만 실행 (smoke 8종과 분리)");
 
@@ -136,13 +158,15 @@ test.describe("axe-core 접근성 감사", () => {
 
     // 2단계 — 편집기 (키 입력 전)
     await nextBtn.click();
-    await expect(page.getByText("weather.js")).toBeVisible();
+    await expect(page.getByText("weather.js", { exact: true })).toBeVisible();
     await scan(page, "03b-weather-editor");
 
-    // 키 실행 후 (저장된 키 카드)
-    await page.getByLabel("기상청 인증키").fill("TESTKEY1234567890ABCDEF");
-    await page.getByRole("button", { name: "실행" }).click();
-    await expect(page.getByText("저장된 인증키")).toBeVisible();
+    // .env.local 한 줄을 저장한 뒤 (저장 카드)
+    await page
+      .getByLabel(".env.local 한 줄 — 변수 이름과 값")
+      .fill("KMA_SERVICE_KEY=TESTKEY1234567890ABCDEF");
+    await page.getByRole("button", { name: "저장" }).click();
+    await expect(page.getByText(".env.local 저장됨")).toBeVisible();
     await scan(page, "04-weather-unlocked");
 
     // 3단계 — 실황 (켜짐 배지 + 호출 버튼, 클릭 안 함)
@@ -173,11 +197,9 @@ test.describe("axe-core 접근성 감사", () => {
     });
     await scan(page, "05-yolo-samples");
 
-    // 2단계 — 웹캠 추가(선택)
+    // 2단계 — 내 사진 찍기(전원 필수 · 클래스마다 2장)
     await nextBtn.click();
-    await expect(
-      page.getByRole("heading", { name: "웹캠으로 내 데이터 추가" })
-    ).toBeVisible();
+    await passWebcamStep(page);
     await scan(page, "05b-yolo-webcam");
 
     // 3단계 — 시험 문제 고르기 (기본 자동 선택 상태 그대로 스캔)
@@ -340,7 +362,7 @@ test.describe("axe-core 접근성 감사", () => {
     // 2단계 — 모델 안내 + F10: 판정 코드 2줄을 직접 타이핑해 게이트를 통과한 뒤 촬영
     await nextBtn.click();
     await page
-      .getByPlaceholder("화면(또는 판서)의 코드 두 줄을 그대로 입력해요")
+      .getByPlaceholder("판서의 코드 두 줄을 그대로 입력해요")
       .fill("const shot = webcam.capture();\nconst result = model.predict(shot);");
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByText("코드를 실행했어요", { exact: false })).toBeVisible();
@@ -374,5 +396,46 @@ test.describe("axe-core 접근성 감사", () => {
     await page.goto("/control/quiz");
     await expect(page.locator("fieldset")).toHaveCount(9);
     await scan(page, "10-quiz");
+  });
+
+  // ━━━ 영어 모드 스캔 ━━━
+  //   위 스캔은 전부 한국어로만 돈다. 2026-07-29 보안 감사 §6 이 「영어 모드 axe 스캔」을
+  //   권고했고, 8회차에서 en 문구를 대량으로 고쳤다(초기화 결과·테스트 모드 실패·표시 맵
+  //   네 곳·lang 속성). 영어는 같은 자리에서 글자가 길어져 대비·겹침이 달라질 수 있으므로
+  //   대표 화면을 en 으로 한 바퀴 더 돈다.
+  test("영어 모드 — 허브·캡스톤·퀴즈·선생님 화면 axe 스캔", async ({ page }) => {
+    await lockRoom(page);
+    await page.addInitScript(
+      ([key, state]) => {
+        try {
+          localStorage.setItem("dg_lang", "en");
+        } catch {
+          /* 저장 제한 환경 — 앱의 메모리 폴백이 동작 */
+        }
+        localStorage.setItem(key as string, JSON.stringify(state));
+      },
+      [STATE_KEY, seededState()] as const
+    );
+    await page.route("**/rest/v1/room_scores**", (route) =>
+      route.fulfill({
+        json: [{ room: 3, val_acc: 0.917, samples: 24, updated_at: new Date().toISOString() }],
+      })
+    );
+
+    await page.goto("/control");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await scan(page, "11-en-hub");
+
+    await page.goto("/control/app");
+    await expect(page.getByText("My smart farm app is complete!")).toBeVisible();
+    await scan(page, "12-en-app");
+
+    await page.goto("/control/quiz");
+    await expect(page.locator("fieldset")).toHaveCount(9);
+    await scan(page, "13-en-quiz");
+
+    await page.goto("/teacher");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await scan(page, "14-en-teacher");
   });
 });

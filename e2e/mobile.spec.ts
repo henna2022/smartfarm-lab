@@ -135,7 +135,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await page.goto("/control/weather");
     const screens: [string, string][] = [
       ["1단계 발급 절차", "weather-guide"],
-      ["2단계 키 입력", "weather-editor"],
+      ["2단계 .env 만들기", "weather-editor"],
       ["3단계 실황 확인", "weather-live"],
     ];
     for (const [chip, name] of screens) {
@@ -143,8 +143,8 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
       await expectNoHorizontalOverflow(page, name);
     }
     // 편집기 파일 탭이 화면 안에 있는지 확인 (컨테이너 안에서만 가로 스크롤)
-    await page.getByRole("button", { name: "2단계 키 입력" }).click();
-    await expect(page.getByText("weather.js")).toBeVisible();
+    await page.getByRole("button", { name: "2단계 .env 만들기" }).click();
+    await expect(page.getByText("weather.js", { exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page, "weather-editor-2");
   });
 
@@ -177,7 +177,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     });
     const screens: [string, string][] = [
       ["1단계 견본 데이터", "yolo-samples"],
-      ["2단계 웹캠 추가", "yolo-webcam"],
+      ["2단계 내 사진 찍기", "yolo-webcam"],
       ["3단계 시험 문제", "yolo-holdout"],
       ["4단계 학습", "yolo-train"],
       ["5단계 홀드아웃 평가", "yolo-eval"],

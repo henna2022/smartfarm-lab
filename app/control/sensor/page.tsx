@@ -28,6 +28,9 @@ import {
   clearGpioGuesses,
   recordSqlAttempt,
   wizardKey,
+  safeGet,
+  safeSet,
+  safeRemove,
 } from "@/lib/sim";
 import {
   eduConfigured,
@@ -62,8 +65,11 @@ import {
   Term,
   useRequireRoom,
   type WizardSubStep,
+  useAutoGrowTextarea,
 } from "../shared";
 import { useLang, pick, numJosa, type Lang } from "@/lib/lang";
+import { markPumpSent, pumpWaitLeftMs } from "@/lib/pumpClock";
+import { GPIO_PINS, stablePinOrder } from "./stablePinOrder";
 import {
   Thermometer,
   Droplet,
@@ -114,10 +120,12 @@ const PROBE_MAX_LOCK_MS = 30_000; // 보드가 끝내 응답하지 않아도 이
 // 학생은 23번을 "아무 일 없음"으로 확신하고 채점에서 틀린다. 그래서 앱이 마지막
 // 급수 시각을 기억해 두었다가, 쿨다운이 풀리기 전에는 아예 보내지 않고 남은 시간을
 // 알려준다. 보드가 명령을 받아 가는 지연까지 감안해 55초보다 넉넉하게 잡는다.
+//   ▸ 같은 쿨다운을 ⑤ 「물 주기」도 공유한다 — 반대 방향(23번 탐구 → 물 주기, 물 주기 →
+//     물 주기)에서도 보드는 조용히 건너뛰고 플래그만 되돌리므로, 앱만 보면 "급수 완료"와
+//     구별되지 않는다. 그래서 runPump 도 이 가드를 읽는다.
 const PUMP_COOLDOWN_GUARD_MS = 95_000;
 
-// ━━━ GPIO 탐구 — 후보 핀과 정답 (firmware/src/main.cpp 화이트리스트와 동일) ━━━
-const GPIO_PINS = [18, 19, 23, 26, 27] as const;
+// ━━━ GPIO 탐구 — 정답표 (후보 핀·방별 순서는 stablePinOrder.ts) ━━━
 type GuessKey = "led" | "fan" | "pump" | "none";
 const GPIO_ANSWERS: Record<number, GuessKey> = {
   18: "led",
@@ -157,17 +165,6 @@ const GUESS_OPTIONS: Record<Lang, { value: "" | GuessKey; label: string }[]> = {
   ],
 };
 
-// 방 번호별로 순서는 섞이지만 같은 방에서는 항상 같은 순서 (역할 유추 방지 + 결정적 UI)
-function stablePinOrder(room: string): number[] {
-  const hash = (s: string) => {
-    let h = 0;
-    for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
-    return Math.abs(h);
-  };
-  return [...GPIO_PINS].sort(
-    (a, b) => (hash(`${room}:${a}`) % 997) - (hash(`${room}:${b}`) % 997)
-  );
-}
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SQL 검사기 — 학생이 처음부터 끝까지 직접 타이핑한 UPDATE 문을 엄격하게 검사한다
@@ -191,7 +188,7 @@ function checkEduSql(
   // ko 메시지는 글자 그대로 보존 — en은 병렬로 추가한 안내문
   const m = (ko: string, en: string): SqlCheck => err(pick(lang, ko, en));
   // PPT에서 복사할 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)만 일반 공백으로 (검사 완화 아님)
-  const s = input.replace(/ /g, " ").trim();
+  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
   if (!s)
     return m(
       "선생님 화면의 SQL을 그대로 입력한 뒤 실행을 눌러요.",
@@ -332,7 +329,14 @@ function checkEduSql(
   if (column === "lcd_name") {
     if (s[i] !== "'") {
       const w = word();
-      if (w === "null") {
+      // word()는 빈칸에서만 끊기므로, where 절을 빠뜨린 줄에서는 "null;" 이 통째로 잡힌다.
+      // 그대로 두면 "이름은 작은따옴표로 감싸요"가 되어 null 은 따옴표를 쓰지 않는다는
+      // 이 단계의 가르침과 정면으로 어긋난다.
+      const wBare = w.replace(/;+$/, "");
+      if (wBare === "null" && w !== "null") {
+        value = null;
+        i += wBare.length;
+      } else if (w === "null") {
         value = null;
         i += w.length;
       } else if (w.toLowerCase() === "null") {
@@ -358,6 +362,13 @@ function checkEduSql(
         );
       if (!raw.trim())
         return m("이름을 한 글자 이상 적어요.", "Type at least one character for the name.");
+      // 닫는 따옴표를 빠뜨리면 뒤 절이 통째로 이름 안으로 들어온다 — 이름 글자 규칙이 아니라
+      // 따옴표를 짚어야 학생이 고칠 곳을 찾는다.
+      if (/\bwhere\b|=/.test(raw))
+        return m(
+          "이름을 닫는 작은따옴표(')가 빠진 것 같아요 — 이름 양쪽을 따옴표로 감싸야 뒤 문장이 이름 안으로 들어가지 않아요.",
+          "The closing single quote (') after the name looks missing — wrap the name on both sides so the rest of the statement doesn't fall inside it."
+        );
       const bad = /[^A-Za-z0-9 ]/.exec(raw);
       if (bad)
         return m(
@@ -379,19 +390,32 @@ function checkEduSql(
         "Pin numbers are numbers, so write them without quotes. Example: probe_pin = 18"
       );
     const w = word();
-    if (!/^\d+$/.test(w))
+    // where 절을 빠뜨리면 word()가 "18;" 을 통째로 잡아 "핀 번호는 숫자로 써요"가 뜬다 —
+    // 학생은 분명히 18을 썼는데. 뒤딸린 세미콜론을 떼고 보고, 아래 where 가드로 넘긴다.
+    const wNum = w.replace(/;+$/, "");
+    if (!/^\d+$/.test(wNum))
       return m(`핀 번호는 숫자로 써요. 지금 입력: 「${w}」`, `Write the pin number as digits. You typed: "${w}"`);
-    if (!GPIO_PINS.includes(Number(w) as (typeof GPIO_PINS)[number]))
+    if (!GPIO_PINS.includes(Number(wNum) as (typeof GPIO_PINS)[number]))
       return m(
-        `이 실습에서는 ${[...GPIO_PINS].join("·")} 핀만 시험할 수 있어요. 지금 입력: 「${w}」`,
-        `In this activity you can only try pins ${[...GPIO_PINS].join("·")}. You typed: "${w}"`
+        `이 실습에서는 ${[...GPIO_PINS].join("·")} 핀만 시험할 수 있어요. 지금 입력: 「${wNum}」`,
+        `In this activity you can only try pins ${[...GPIO_PINS].join("·")}. You typed: "${wNum}"`
       );
-    value = w;
-    i += w.length;
+    value = wNum;
+    i += wNum.length;
   }
+  // 값 뒤에서 문장이 끝나 버렸다면 where 절을 통째로 빠뜨린 것이다. 그대로 spaceAfter 로
+  // 넘기면 「값」 뒤에 빈칸을 띄우라는 반대 방향 안내가 나가고, 세미콜론을 지웠다 붙였다
+  // 하는 사이를 오가게 된다.
+  if (i >= s.length || s[i] === ";")
+    return m(
+      "where 절이 빠졌어요 — 어느 보드를 바꿀지 정해 줘야 해요. (where 없이 실행하면 반 전체 보드가 바뀌어요)",
+      "The where clause is missing — you have to say which board to change. (Without where it would change every board in the class.)"
+    );
   {
     const e = spaceAfter("값", "value");
-    if (e) return err(e);
+    // 「」 는 학생이 친 글자를 인용하는 표시라, 우리말 낱말 「값」이 들어가면 자기가 그렇게
+    // 쳤다고 읽힌다 — 이 자리만 낫표를 벗긴다.
+    if (e) return err(e.replace("「값」", "값").replace('"value"', "the value"));
   }
 
   // 7) where
@@ -424,6 +448,14 @@ function checkEduSql(
         return m(
           `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
           `Put one space on each side of the equals sign (=). You typed: "${w}"`
+        );
+      // 학생이 ① 화면에서 처음 본 이름이 device_id 라서 여기서도 그렇게 쓰기 쉽다.
+      // 두 표의 칸 이름이 다르다는 것 자체가 이 단계의 배울 거리다 — 교사 멘트(대본 L573)와
+      // 같은 말을 화면도 해 준다.
+      if (bare === "device_id")
+        return m(
+          "이 표(devices)에서 보드를 가리키는 칸은 id예요 — device_id는 측정값 표(sensor_readings)의 칸 이름이에요. 표가 다르면 칸 이름도 달라요.",
+          "In this table (devices) the board column is id — device_id is the column in the readings table (sensor_readings). Different tables, different column names."
         );
       return m(
         `where 다음에는 id가 와야 해요. 지금 입력: 「${bare || w}」`,
@@ -512,7 +544,7 @@ type SelectCheck =
 function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): SelectCheck {
   const err = (error: string): SelectCheck => ({ ok: false, error });
   const m = (ko: string, en: string): SelectCheck => err(pick(lang, ko, en));
-  const s = input.replace(/ /g, " ").trim();
+  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
   if (!s)
     return m(
       "선생님 화면의 SQL을 그대로 입력한 뒤 실행을 눌러요.",
@@ -609,6 +641,14 @@ function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): 
               `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${name}」`,
               `Add one space after the comma (,). You typed: "${name}"`
             );
+          // 마지막 컬럼 뒤에 콤마를 하나 더 붙이면 다음 낱말(from)이 컬럼 자리로 흘러온다 —
+          // 그대로 두면 "from 은 쓸 수 없는 컬럼"이라며, 바로 다음 검사가 요구하는 낱말을
+          // 학생에게 되돌려 준다(시킨 대로 고치면 더 멀어진다).
+          if (["from", "where", "order", "limit"].includes(name.toLowerCase()))
+            return m(
+              `콤마(,)를 하나 더 썼어요 — 마지막 컬럼 뒤에는 콤마를 붙이지 않아요.`,
+              `You wrote one comma too many — don't put a comma after the last column.`
+            );
           return m(
             `조회할 수 있는 컬럼은 temp·hum·soil·created_at뿐이에요. 지금 입력: 「${name}」`,
             `The only columns you can select are temp, hum, soil, and created_at. You typed: "${name}"`
@@ -639,11 +679,27 @@ function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): 
   // 3) from
   {
     const w = word();
+    // `select temp , hum` 처럼 콤마 앞을 띄우면 콤마가 여기까지 흘러와 "from 을 쓰라"는
+    // 엉뚱한 안내가 된다(그대로 따르면 `select temp from , hum` 이 된다).
+    if (w.startsWith(","))
+      return m(
+        "콤마(,)는 앞 컬럼에 붙여 쓰고 뒤만 한 칸 띄어요: temp, hum",
+        "Attach the comma (,) to the column before it and put one space after: temp, hum"
+      );
     if (w !== "from") {
       if (w.toLowerCase() === "from")
         return m(
           `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
           `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      // 컬럼 사이 콤마를 빠뜨리면 다음 컬럼이 여기까지 흘러온다 — 그대로 두면 판서에서
+      // 그대로 옮겨 적은 유효 컬럼을 짚어 "여기에 from 을 쓰라"고 하고, 시킨 대로 고치면
+      // 이번엔 테이블 이름 오진으로 주제까지 튄다.
+      const bareCol = w.endsWith(",") ? w.slice(0, -1) : w;
+      if (kind !== "count" && (SELECT_COLUMNS as readonly string[]).includes(bareCol))
+        return m(
+          `컬럼 사이는 콤마(,)로 이어요 — 「${columns[columns.length - 1]}」 뒤에 콤마가 빠졌어요.`,
+          `Join columns with a comma (,) — the comma after "${columns[columns.length - 1]}" is missing.`
         );
       return m(
         `${kind === "count" ? "count(*)" : "컬럼"} 다음에는 from이 와야 해요. 지금 입력: 「${w}」`,
@@ -660,6 +716,13 @@ function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): 
   // 4) public.sensor_readings
   {
     const w = word();
+    // word()는 빈칸에서만 끊기므로 where 절을 통째로 빠뜨린 줄(`… public.sensor_readings;`)이
+    // 세미콜론까지 삼켜 "테이블 이름이 틀렸다"로 오진한다 — 진짜 문제는 where 누락이다.
+    if (w === "public.sensor_readings;")
+      return m(
+        "where 절이 빠졌어요 — 내 보드만 골라야 해요. 세미콜론(;)은 문장 맨 끝에만 붙여요.",
+        "The where clause is missing — you must select only your own board. The semicolon (;) goes at the very end of the statement."
+      );
     if (w !== "public.sensor_readings") {
       if (w.toLowerCase() === "public.sensor_readings")
         return m(
@@ -762,26 +825,49 @@ function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): 
     if (i >= s.length)
       return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
     if (s[i] !== ";") {
-      if (s[i] === " ")
+      if (s[i] === " ") {
+        const tail = s.slice(i).trim().toLowerCase();
+        if (tail.startsWith("order") || tail.startsWith("limit"))
+          return m(
+            "세는 문장에는 order by·limit 을 쓰지 않아요 — 개수는 한 줄로 나오니 정렬할 것도, 자를 것도 없어요.",
+            "A counting query doesn't take order by or limit — the count comes back as a single row, so there's nothing to sort or cut."
+          );
         return m(
           "세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
           "Don't add a space before the semicolon (;) — put it right after the quote."
         );
+      }
       return m(
         `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
         `The statement must end with a semicolon (;). You typed: "${s.slice(i, i + 8)}"`
       );
     }
     i += 1;
-    if (i < s.length)
+    if (i < s.length) {
+      // 컬럼 목록 문장의 습관대로 order by·limit 을 붙이는 실수 — 세는 문장에는 필요 없다.
+      // 그냥 두면 "세미콜론 뒤에는 아무것도" 로 위치만 짚어 진짜 이유가 안 보인다.
+      const tail = s.slice(i).trim().toLowerCase();
+      if (tail.startsWith("order") || tail.startsWith("limit"))
+        return m(
+          "세는 문장에는 order by·limit 을 쓰지 않아요 — 개수는 한 줄로 나오니 정렬할 것도, 자를 것도 없어요.",
+          "A counting query doesn't take order by or limit — the count comes back as a single row, so there's nothing to sort or cut."
+        );
       return m(
         `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
         `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
       );
+    }
     return { ok: true, kind: "count" };
   }
 
   // 9) order by created_at desc limit N (컬럼 목록일 때만)
+  //   여기서 문장이 세미콜론으로 끝나 버렸다면 order by 절을 통째로 빠뜨린 것이다.
+  //   그대로 spaceAfter 로 넘기면 「'esp32-01'」 뒤에 빈칸을 띄우라는 엉뚱한 안내가 나간다.
+  if (s[i] === ";")
+    return m(
+      "order by 절이 빠졌어요 — 최신 것부터 보려면 정렬과 개수를 함께 적어요.",
+      "The order by clause is missing — to see the newest rows first, add the sort and the row count."
+    );
   {
     const e = spaceAfter(deviceId, deviceId);
     if (e) return err(e);
@@ -843,6 +929,13 @@ function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): 
   {
     const w = word();
     if (w !== "desc") {
+      // limit 절을 빠뜨리면 word()가 "desc;"를 잡아 "desc를 쓰라"고 학생이 방금 쓴 낱말을
+      // 되돌려 준다 — 진짜 빠진 것은 limit 이다.
+      if (w === "desc;")
+        return m(
+          "limit 절이 빠졌어요 — 몇 행까지 가져올지 적어요 (1~20).",
+          "The limit clause is missing — say how many rows to fetch (1-20)."
+        );
       if (w.toLowerCase() === "desc")
         return m(
           `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
@@ -947,6 +1040,7 @@ function SqlConsole({
   extraButtons?: React.ReactNode;
 }) {
   const lang = useLang();
+  const taRef = useAutoGrowTextarea(value);
   return (
     <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
       {/* 창 타이틀 바 */}
@@ -972,6 +1066,7 @@ function SqlConsole({
           {label}
         </label>
         <textarea
+          ref={taRef}
           id={inputId}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -982,7 +1077,7 @@ function SqlConsole({
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none disabled:opacity-60 pr-4 thin-scroll"
+          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll"
         />
       </div>
       {/* 오류 콘솔 — 처음 어긋난 지점을 짚어 스스로 고치게 한다 */}
@@ -1085,7 +1180,7 @@ function SelectResultTable({
                 <tr key={idx} className="border-t border-brd">
                   {columns.map((c) => (
                     <td key={c} className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">
-                      {c === "created_at" ? fmtTime(String(r[c])) : String(r[c] ?? "—")}
+                      {c === "created_at" ? fmtTime(String(r[c]), lang) : String(r[c] ?? "—")}
                     </td>
                   ))}
                 </tr>
@@ -1153,11 +1248,14 @@ function SqlSelectStep({
   rows,
   getCount,
   onSuccess,
+  real = true,
 }: {
   room: string;
   deviceId: string;
   rows: SelectableRow[];
   getCount: () => Promise<number>;
+  /** 실물 모드인가 — 체험 모드에는 입김을 불 센서도, 앞서 실행한 UPDATE 도 없다 */
+  real?: boolean;
   /** SELECT가 최소 1회 성공(select 결과 또는 count 결과를 실제로 받음)했을 때 호출 —
    *  ⑥ 단계 칩·헤더의 "완료" 표시에 쓰인다 (잠금은 아니다, 그냥 안내) */
   onSuccess?: () => void;
@@ -1235,8 +1333,16 @@ function SqlSelectStep({
       >
         {lang === "en" ? (
           <>
-            So far <b>UPDATE</b> changed a value. <b>SELECT</b> only <b>reads</b> rows already in
-            the database — nothing changes. Look at the SQL on the teacher&apos;s screen and type
+            {real ? (
+              <>
+                So far <b>UPDATE</b> changed a value. <b>SELECT</b> only <b>reads</b>{" "}rows already
+                in the database — nothing changes.
+              </>
+            ) : (
+              <>
+                <b>SELECT</b> only <b>reads</b>{" "}rows already in the database — nothing changes.
+              </>
+            )}{" "}Look at the SQL on the teacher&apos;s screen and type
             it completely yourself, from start to finish: pick columns from{" "}
             <span className="font-mono text-xs">temp · hum · soil · created_at</span>, join them
             with a comma and one space, and write <span className="font-mono text-xs">limit</span>{" "}
@@ -1244,8 +1350,13 @@ function SqlSelectStep({
           </>
         ) : (
           <>
-            지금까지는 <b>UPDATE</b>로 값을 바꿨다면, 이번엔 <b>SELECT</b>로 데이터베이스에 이미
-            있는 값을 <b>읽기만</b> 해요 — 아무것도 바뀌지 않아요. 선생님 화면의 SQL을 보고{" "}
+            {real ? (
+              <>
+                지금까지는 <b>UPDATE</b>로 값을 바꿨다면, 이번엔{" "}
+              </>
+            ) : null}
+            <b>SELECT</b>는 데이터베이스에 이미 있는 값을 <b>읽기만</b> 해요 — 아무것도 바뀌지
+            않아요. 선생님 화면의 SQL을 보고{" "}
             <b>처음부터 끝까지 직접</b> 입력해요 — 컬럼은{" "}
             <span className="font-mono text-xs">temp · hum · soil · created_at</span> 중에서 골라
             콤마 뒤 한 칸으로 잇고, <span className="font-mono text-xs">limit</span>은 1~20 사이
@@ -1256,11 +1367,13 @@ function SqlSelectStep({
 
       <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
         <StepTitle n={1}>{pick(lang, "SQL 문장을 직접 타이핑하기", "Type the SQL statement yourself")}</StepTitle>
+        {/* 위 단계 소개(sub)가 이미 "입김 불고 10초 뒤"를 말한다 — 같은 문장을 두 번 두지 않고
+            여기서는 이 칸에서 할 일만 짚는다 */}
         <p className="text-sm text-txt2 mb-3">
           {pick(
             lang,
-            "온습도 센서에 입김을 한 번 불고, 10초쯤 뒤에 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
-            "Breathe once on the temp/humidity sensor, wait about 10 seconds, then run it. You'll see the humidity in the top row (the most recent timestamp) jump."
+            "판서의 SELECT 문장을 한 글자도 빠뜨리지 말고 그대로 옮겨 써요. 이 표에서 보드를 가리키는 칸은 device_id예요.",
+            "Copy the SELECT statement from the board exactly, character for character. In this table the board column is device_id."
           )}
         </p>
 
@@ -1312,20 +1425,50 @@ function SqlSelectStep({
         <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
         <div>
           <p className="text-sm font-extrabold text-[#B45309]">
-            {pick(lang, "빨리 끝났다면 (심화)", "If you finish early (advanced)")}
+            {pick(lang, "한 걸음 더 (심화 · 전원)", "One step further (advanced · everyone)")}
           </p>
+          {/* 체험 모드에는 스스로 보내는 보드가 없다 — 30초를 기다려도 행이 늘지 않으므로
+              「30초 뒤 다시 세어 보라」를 그대로 시키면 학생은 아무 변화도 못 보고 실패로 읽는다.
+              같은 개념(쌓이는 표)을 학생이 직접 만들 수 있는 방식으로 바꿔 준다. */}
           <p className="text-xs text-txt2 leading-relaxed mt-1">
             {lang === "en" ? (
+              real ? (
+                <>
+                  Try <span className="font-mono">{countExample}</span> — it counts rows instead of
+                  listing them. Run it again in 30 seconds and count how many more rows appeared —
+                  proof that an INSERT lands every few seconds. It is set to every 2 seconds but
+                  measures slower, because the board does{" "}
+                  <b className="text-txt2">one thing at a time (blocking)</b> — while it measures and
+                  sends, the next turn waits. Real products do this in parallel.
+                </>
+              ) : (
+                <>
+                  Try <span className="font-mono">{countExample}</span> — it counts rows instead of
+                  listing them. Run it, then go back to <b>② Measurement</b>, send a few more
+                  readings, and count again — it grows by exactly what you sent. A real board does
+                  this <b>by itself</b> every 2 seconds, so the number climbs on its own. Even then
+                  the measured rate is slower than the setting, because the board does{" "}
+                  <b className="text-txt2">one thing at a time (blocking)</b> — while it measures and
+                  sends, the next turn waits.
+                </>
+              )
+            ) : real ? (
               <>
-                Try <span className="font-mono">{countExample}</span> — it counts rows instead of
-                listing them. Run it again in 30 seconds and count how many more rows appeared —
-                proof of an INSERT every 2 seconds.
+                <span className="font-mono">{countExample}</span> 도 써 보세요 — 행을 나열하는
+                대신 개수만 세요. 30초 뒤 다시 실행해 행이 몇 개 늘었는지 세어 보세요. 몇 초마다 한 줄씩
+                INSERT되고 있다는 증거예요. 설정은 2초에 한 번인데 실측은 그보다 느린데,{" "}
+                <b className="text-txt2">보드가 한 번에 한 가지 일만 하는 단순 반복(블로킹) 구조</b>라
+                재고 보내는 동안 다음 차례가 밀리기 때문이에요. 진짜 제품은 이걸 병렬로 처리해요.
               </>
             ) : (
               <>
                 <span className="font-mono">{countExample}</span> 도 써 보세요 — 행을 나열하는
-                대신 개수만 세요. 30초 뒤 다시 실행해 행이 몇 개 늘었는지 세어 보세요. 2초마다
-                INSERT의 증거예요.
+                대신 개수만 세요. 한 번 실행한 뒤 <b>② 측정 실험</b>으로 돌아가 몇 번 더 보내고
+                다시 세어 보세요 — 보낸 만큼 정확히 늘어요. 실물 보드는 이걸{" "}
+                <b className="text-txt2">2초마다 스스로</b> 해서 숫자가 저절로 올라가요. 그런데도
+                실측은 설정보다 느린데,{" "}
+                <b className="text-txt2">보드가 한 번에 한 가지 일만 하는 단순 반복(블로킹) 구조</b>라
+                재고 보내는 동안 다음 차례가 밀리기 때문이에요.
               </>
             )}
           </p>
@@ -1350,21 +1493,40 @@ export default function SensorStationPage() {
     configured ? "checking" : "virtual"
   );
 
+  // 학생이 「체험 모드로 전환」을 직접 고른 사실을 방별로 남긴다.
+  //   남기지 않으면 보드가 살아 있는 자리에서 새로고침·화면 이동 한 번에 실물로 되돌아가고,
+  //   학생은 그 버튼을 매번 다시 찾아 눌러야 한다(체험으로 쌓은 진행은 화면에서 사라진다).
+  //   「실물 보드 다시 찾기」가 이 표시를 지운다. dg_*:room 규약이라 초기화 스윕이 함께 지운다.
+  const modeKey = `dg_sensormode:${room}`;
+  // 프로브가 **보드가 조용해서** 실패했는가, **데이터베이스에 닿지 못해서** 실패했는가
+  const [probeFailed, setProbeFailed] = useState(false);
+
   // 프로브: 내 보드의 최근 60초 데이터가 있으면 실물 모드로
+  //   (학생이 체험을 직접 골랐으면 프로브 결과와 무관하게 그 선택을 지킨다)
   const runProbe = useCallback(async () => {
+    if (safeGet(modeKey) === "virtual") {
+      setMode("virtual");
+      setProbeFailed(false);
+      return;
+    }
     try {
       const rows = await fetchRecentReadings(deviceId, 5);
       setMode(hasFreshReading(rows) ? "real" : "virtual");
+      setProbeFailed(false);
     } catch {
       setMode("virtual"); // 네트워크·설정 문제 → 수업은 체험 모드로 계속
+      // 원인이 다르면 할 일도 다르다 — 보드 전원·WiFi 를 아무리 봐도 데이터베이스가
+      //   안 읽히는 자리에서는 해결되지 않는다. 배너가 그 사실을 말하게 표시를 남긴다.
+      setProbeFailed(true);
     }
-  }, [deviceId]);
+  }, [deviceId, modeKey]);
 
   // "다시 찾기" 버튼용 — 확인 중 화면을 먼저 보여주고 프로브
   const probe = useCallback(() => {
+    safeRemove(modeKey); // 다시 찾기 = 실물을 다시 시도하겠다는 뜻
     setMode("checking");
     void runProbe();
-  }, [runProbe]);
+  }, [runProbe, modeKey]);
 
   useEffect(() => {
     // 첫 진입은 이미 "checking" 상태로 시작하므로 프로브만 돌린다
@@ -1403,7 +1565,10 @@ export default function SensorStationPage() {
       <RealSensorLab
         room={room}
         deviceId={deviceId}
-        onSwitchVirtual={() => setMode("virtual")}
+        onSwitchVirtual={() => {
+          safeSet(modeKey, "virtual");
+          setMode("virtual");
+        }}
       />
     );
   }
@@ -1419,11 +1584,28 @@ export default function SensorStationPage() {
             <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0" />
             <p className="text-sm text-txt2 leading-relaxed flex-1 min-w-[220px]">
               {lang === "en" ? (
+                probeFailed ? (
+                  <>
+                    <b className="text-[#B45309]">Running in virtual mode</b>{" "}
+                    — we couldn&apos;t reach the practice database, so we can&apos;t tell whether
+                    your board (
+                    <span className="font-mono">{deviceId}</span>) is alive. Check the internet
+                    first, then look again. Meanwhile the activity continues as a simulation.
+                  </>
+                ) : (
+                  <>
+                    <b className="text-[#B45309]">Running in virtual mode</b> — your board (
+                    <span className="font-mono">{deviceId}</span>) has no recent data. Check the
+                    board’s power and WiFi, then look again. Meanwhile the activity continues as a
+                    simulation.
+                  </>
+                )
+              ) : probeFailed ? (
                 <>
-                  <b className="text-[#B45309]">Running in virtual mode</b> — your board (
-                  <span className="font-mono">{deviceId}</span>) has no recent data. Check the
-                  board’s power and WiFi, then look again. Meanwhile the activity continues as a
-                  simulation.
+                  <b className="text-[#B45309]">체험 모드로 진행 중</b> — 교육용 데이터베이스에
+                  닿지 못해서 내 보드(<span className="font-mono">{deviceId}</span>)가 살아 있는지
+                  확인할 수 없어요. 인터넷을 먼저 확인하고 다시 찾아보세요. 그동안 실습은
+                  시뮬레이션으로 계속돼요.
                 </>
               ) : (
                 <>
@@ -1490,13 +1672,25 @@ function RealSensorLab({
   const [probeMsg, setProbeMsg] = useState<string | null>(null);
   const [probeCooling, setProbeCooling] = useState(false); // 보드가 처리할 때까지 재전송 잠금
   const [triedPins, setTriedPins] = useState<ReadonlySet<number>>(new Set());
+  // 채점 결과·SQL 성공은 방별로 남긴다 — 컴포넌트 상태로만 두면 모드를 한 번 왕복하거나
+  //   새로고침하는 순간 「5 / 5 맞혔어요」와 정답 공개가 사라지고 ③ 게이트가 다시 잠긴다
+  //   (칩에는 ✓ 가 남아 있어 학생 눈에는 고장으로 보인다). dg_*:room 규약이라 초기화가 함께 지운다.
+  const gradedKey = `dg_gpiograded:${room}`;
   const [graded, setGraded] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
+    setGraded(safeGet(gradedKey) === "1");
+  }, [gradedKey]);
 
   // ── ⑥ SQL 조회 — 성공 여부(잠금 아님, 칩·헤더의 부드러운 완료/미완 표시용) ──
+  const sqlDoneKey = `dg_sqldone:${room}:real`;
   const [sqlDone, setSqlDone] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
+    setSqlDone(safeGet(sqlDoneKey) === "1");
+  }, [sqlDoneKey]);
   const probeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const probeSentAt = useRef<number>(0);
-  const lastPumpAt = useRef<number>(0); // 물 주기·23번 탐구로 펌프가 돈 마지막 시각
   const pinOrder = useMemo(() => stablePinOrder(room), [room]);
 
   const lastIdRef = useRef<number>(0);
@@ -1566,7 +1760,13 @@ function RealSensorLab({
           }
         }
       } catch {
-        if (!stopped && seq === pollSeqRef.current) setFailCount((c) => c + 1);
+        // 순서 역전 가드(seq)는 **성공** 응답에만 필요하다 — 늦게 온 옛 데이터가 새 데이터를
+        //   덮어쓰는 것을 막는 장치다. 실패에 같은 가드를 걸면 카운터가 사실상 안 오른다:
+        //   REST 타임아웃이 5초인데 폴링은 2초마다 돌아, 타임아웃 거절이 도착할 즈음엔
+        //   이미 두세 번의 새 폴링이 seq 를 올려 둔 뒤라 전부 버려졌다. 그래서
+        //   「데이터베이스 연결이 계속 실패하고 있어요 … 체험 모드로 전환」 안내가
+        //   상류만 죽은 교실(AP 는 붙어 있는 흔한 경우)에서 한 번도 뜨지 않았다.
+        if (!stopped) setFailCount((c) => c + 1);
       }
     };
     poll();
@@ -1645,13 +1845,28 @@ function RealSensorLab({
   const pumpSupported = pumpColumnAvailable(); // false면 DB에 migration-002 미적용
   const runPump = async () => {
     if (pumpPending || pumpOn) return; // 연타·급수 중 재전송 방지
+    // 보드 쿨다운(55초, 명령 지연 포함) 안에서 다시 누르면 보드는 급수를 건너뛰고 플래그만
+    // 되돌린다 — 그러면 아래 "급수 완료" 효과가 물 한 방울 없이 발화한다. 23번 탐구 직후도
+    // 같다(펌웨어가 탐구 펄스를 급수 이력으로 계산한다). 보내기 전에 막고 남은 초를 알려준다.
+    const leftMs = pumpWaitLeftMs(room, PUMP_COOLDOWN_GUARD_MS);
+    if (leftMs > 0) {
+      const leftSec = Math.ceil(leftMs / 1000);
+      setPumpMsg(
+        pick(
+          lang,
+          `보드가 물넘침을 막으려고 쉬는 중이에요 — 지금 보내면 물이 안 나와요. ${leftSec}초 뒤에 다시 눌러 주세요.`,
+          `The board is resting to prevent overflow — sending now won't water. Try again in ${leftSec} seconds.`
+        )
+      );
+      return;
+    }
     setPumpPending(true);
     setPumpMsg(null);
     try {
       const updated = await startDevicePump(deviceId);
       if (updated) {
         setDevice(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
-        lastPumpAt.current = Date.now(); // 23번 탐구가 이 시각을 보고 쿨다운을 안내한다
+        markPumpSent(room); // 23번 탐구·캡스톤 연동이 같은 시각을 보고 쿨다운을 안내한다
         setPumpMsg(pick(lang, "급수 명령 전송! 보드가 4초 동안 물을 주고 스스로 멈춰요…", "Watering command sent! The board waters for 4 seconds, then stops on its own…"));
       } else {
         setPumpMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
@@ -1780,8 +1995,8 @@ function RealSensorLab({
     setProbeMsg(null);
     // 23번은 쿨다운 중이면 보드가 조용히 건너뛴다 → 보내기 전에 막고 이유를 말한다
     if (n === 23) {
-      const left = PUMP_COOLDOWN_GUARD_MS - (Date.now() - lastPumpAt.current);
-      if (lastPumpAt.current > 0 && left > 0) {
+      const left = pumpWaitLeftMs(room, PUMP_COOLDOWN_GUARD_MS);
+      if (left > 0) {
         const leftSec = Math.ceil(left / 1000);
         setProbeMsg(
           pick(
@@ -1792,7 +2007,7 @@ function RealSensorLab({
         );
         return;
       }
-      lastPumpAt.current = Date.now();
+      markPumpSent(room);
     }
     // 보낸 시각은 잠그기 **전에** 찍는다 — 아래 해제 효과가 이 값으로 "아직 이른 해제"를
     // 걸러내는데, PATCH 응답을 기다린 뒤에 찍으면 그 사이에 효과가 먼저 돌아
@@ -1858,10 +2073,12 @@ function RealSensorLab({
       ? Math.max(0, Math.round((now - lastArrivalAt) / 1000))
       : null;
   const stale = ageSec == null || ageSec > STALE_SEC;
+  // 5회 = 폴링 2초 × 5 ≈ 10초. 타임아웃(5초)이 겹쳐 한 번에 두세 개가 함께 실패하므로
+  //   실제로는 그보다 빨리 뜬다 — 상류가 죽은 자리에서 교사가 빨리 알아채는 편이 낫다.
   const troubled = failCount >= 5; // 연속 실패 → 네트워크 문제 안내
 
   const chart = readings.slice(-60).map((r) => ({
-    time: fmtTime(r.created_at),
+    time: fmtTime(r.created_at, lang),
     온도: r.temp ?? undefined,
     습도: r.hum ?? undefined,
     토양수분: r.soil ?? undefined,
@@ -2131,7 +2348,7 @@ function RealSensorLab({
                     disabled={lcdPending}
                     className="text-xs font-bold text-[#94a3b8] border border-[#334155] rounded-lg px-3 py-1.5 hover:text-[#e2e8f0] disabled:opacity-40 shrink-0"
                   >
-                    {pick(lang, "SQL이 어려우면 버튼으로 지우기", "If SQL feels hard, clear with this button")}
+                    {pick(lang, "이름 지우기 (버튼)", "Clear the name (button)")}
                   </button>
                 }
               />
@@ -2161,13 +2378,17 @@ function RealSensorLab({
                 {lang === "en" ? (
                   <>
                     It usually takes about 10 seconds for the board to pick up the command — run it
-                    and wait, and your board’s LCD will change. &lsquo;Clear&rsquo; resets the value
-                    to null, returning it to the default screen.
+                    and wait, and your board’s LCD will change. &lsquo;Clear the name (button)&rsquo;
+                    resets the value to null and returns the default screen — it stands in for the
+                    second statement only. To move on you still have to run the name statement once
+                    yourself.
                   </>
                 ) : (
                   <>
                     보드는 명령을 받아 가는 데 보통 10초쯤 걸려요 — 실행하고 기다리면 내 보드의 LCD가
-                    바뀌어요. &lsquo;지우기&rsquo;는 값을 null로 되돌려 기본 화면으로 돌아가요.
+                    바뀌어요. &lsquo;이름 지우기 (버튼)&rsquo;는 두 번째 문장(null)만 대신해 주는
+                    버튼이라, 값을 null로 되돌릴 뿐이에요. 다음으로 가려면 이름 문장은 직접 한 번
+                    실행해야 해요.
                   </>
                 )}
               </p>
@@ -2303,8 +2524,8 @@ function RealSensorLab({
                   <p className="text-[11px] text-txt2 leading-relaxed">
                     {pick(
                       lang,
-                      "물 펌프가 연결된 핀은 물넘침을 막으려고 한 번 돌고 나면 1분 넘게 쉬어요. 방금 물을 줬거나 같은 핀을 막 시험했다면, 반응이 없어도 잠시 뒤 다시 시험해 보세요.",
-                      "The pin connected to the water pump rests for over a minute after running once, to prevent overflow. If you just watered or just tried this pin, try again in a bit even if there's no reaction."
+                      "물 펌프가 연결된 핀은 물넘침을 막으려고 한 번 돌고 나면 1분 35초쯤 쉬어요. 방금 물을 줬거나 같은 핀을 막 시험했다면, 반응이 없어도 화면이 알려주는 초만큼 기다렸다 다시 시험해 보세요.",
+                      "The pin connected to the water pump rests for about a minute and 35 seconds after running once, to prevent overflow. If you just watered or just tried this pin, wait the seconds the screen shows and try again even if there's no reaction."
                     )}
                   </p>
                 </div>
@@ -2389,7 +2610,10 @@ function RealSensorLab({
 
                 {!graded ? (
                   <button
-                    onClick={() => setGraded(true)}
+                    onClick={() => {
+                      safeSet(gradedKey, "1");
+                      setGraded(true);
+                    }}
                     disabled={!allGuessed}
                     className="mt-4 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
                   >
@@ -2422,6 +2646,9 @@ function RealSensorLab({
                     <button
                       onClick={() => {
                         clearGpioGuesses(room);
+                        // 채점 플래그도 함께 지운다 — 안 지우면 새로고침 뒤에 빈 표가
+                        //   「0 / 5 맞혔어요」와 정답 공개를 달고 돌아온다(기록만 사라진 채로).
+                        safeRemove(gradedKey);
                         setGraded(false);
                       }}
                       className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-g3"
@@ -2639,6 +2866,7 @@ function RealSensorLab({
               </div>
               {pumpMsg && (
                 <p
+                  role="status"
                   className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
                   style={{ animation: "fadeIn 0.3s ease-out" }}
                 >
@@ -2722,7 +2950,10 @@ function RealSensorLab({
           deviceId={deviceId}
           rows={readings}
           getCount={() => fetchDeviceReadingCount(deviceId)}
-          onSuccess={() => setSqlDone(true)}
+          onSuccess={() => {
+            safeSet(sqlDoneKey, "1");
+            setSqlDone(true);
+          }}
         />
       ),
     },
@@ -2824,7 +3055,7 @@ function RealTablePanel({ deviceId, rows }: { deviceId: string; rows: EduReading
                   <td className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">{r.hum ?? "—"}</td>
                   <td className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">{r.soil ?? "—"}</td>
                   <td className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">
-                    {fmtTime(r.created_at)}
+                    {fmtTime(r.created_at, lang)}
                   </td>
                 </tr>
               ))}
@@ -2863,7 +3094,14 @@ function VirtualSensorLab({
   const [ping, setPing] = useState(0);
 
   // ── ④ SQL 조회 — 성공 여부(잠금 아님, 칩·헤더의 부드러운 완료/미완 표시용) ──
+  // 이 방이 실물 보드로 LCD·GPIO 를 이미 끝냈는가 — 끝냈으면 "연결되면 할 수 있어요"가 거짓이다
+  const didRealWork = safeGet(`dg_gpiograded:${room}`) === "1";
+  const sqlDoneKey = `dg_sqldone:${room}:virtual`;
   const [sqlDone, setSqlDone] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
+    setSqlDone(safeGet(sqlDoneKey) === "1");
+  }, [sqlDoneKey]);
 
   // ━━━ 🔎 이상치 탐정 게임 (로컬 상태, 영구저장 X) ━━━
   const DET_TOTAL = 16; // 이번 라운드에 보낼 측정 횟수
@@ -2882,6 +3120,20 @@ function VirtualSensorLab({
   // 언마운트 시 타이머 정리(누수 방지)
   useEffect(() => () => clearDetTimers(), []);
 
+  // ② 게이트는 「이 화면에서 학생이 직접 보낸 값」으로 잰다.
+  //   state.sensor_readings 만 보면, 실물 폴링이 실습 스토어에 미러링해 둔 행(sensor/page.tsx
+  //   실물 경로) 때문에 **모드를 왕복한 학생만** 슬라이더를 만지지도 않고 통과한다.
+  //   이 단계의 목표가 「내가 값을 만들어 보낸다」이므로 그 손동작을 건너뛰게 두면 안 된다.
+  //   근거는 위저드 위치와 **같은 수명**이어야 한다 — 컴포넌트 상태로만 두면 위치는 복원되는데
+  //   근거만 사라져, ② 에서 새로고침한 학생이 방금 보내고도 다시 잠긴다. 방 이름표가 붙은
+  //   키라 「이 방 초기화」 스윕에 그대로 걸린다(lib/sim roomScopedKeys).
+  const sentKey = `dg_sent:${room}:virtual`;
+  const [sentByStudent, setSentByStudent] = useState(0);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
+    setSentByStudent(safeGet(sentKey) === "1" ? 1 : 0);
+  }, [sentKey]);
+
   const send = useCallback(
     (breath = false, water = false) => {
       const t = +(temp + (Math.random() * 1.2 - 0.6)).toFixed(1);
@@ -2894,9 +3146,11 @@ function VirtualSensorLab({
       insertSensor(room, { device_id: deviceId, temp: t, hum: h, soil: sm });
       // 첫 전송 성공 순간에 스테이션 연결(완료) 처리 — 전원만 켠 상태로는 미완료
       if (!active) activateStation(room, "sensor", { device_id: deviceId });
+      setSentByStudent((n) => n + 1);
+      safeSet(sentKey, "1");
       setPing((p) => p + 1);
     },
-    [temp, hum, soil, room, deviceId, active]
+    [temp, hum, soil, room, deviceId, active, sentKey]
   );
 
   const sendRef = useRef(send);
@@ -2939,7 +3193,7 @@ function VirtualSensorLab({
         const sm = Math.round(Math.max(0, Math.min(100, soil + (Math.random() * 2 - 1))));
         const row = insertSensor(room, { device_id: deviceId, temp: t, hum: h, soil: sm });
         setPing((p) => p + 1);
-        setDetSamples((prev) => [...prev, { seq, time: fmtTime(row.created_at) }]);
+        setDetSamples((prev) => [...prev, { seq, time: fmtTime(row.created_at, lang) }]);
         if (seq === DET_TOTAL) setDetPhase("choosing");
       }, seq * 600);
       detTimers.current.push(timer);
@@ -2969,7 +3223,7 @@ function VirtualSensorLab({
 
   const rows = state.sensor_readings;
   const chart = rows.slice(-30).map((r) => ({
-    time: fmtTime(r.created_at),
+    time: fmtTime(r.created_at, lang),
     온도: r.temp,
     습도: r.hum,
     토양수분: r.soil, // 예전 저장분(soil 없음)은 undefined → 그래프에서 자연히 빠짐
@@ -3142,7 +3396,20 @@ function VirtualSensorLab({
           <div className="rounded-2xl bg-bg-main border border-dashed border-brd p-4 flex items-start gap-2.5">
             <Lock className="w-4 h-4 text-txt3 shrink-0 mt-0.5" />
             <p className="text-xs text-txt2 leading-relaxed">
-              {lang === "en" ? (
+              {didRealWork ? (
+                lang === "en" ? (
+                  <>
+                    You already did <b>LCD name</b> and <b>GPIO explore</b>{" "}
+                    on the real board — that work is kept. The board isn&apos;t responding right
+                    now, so carry on here as a simulation.
+                  </>
+                ) : (
+                  <>
+                    <b>LCD에 내 이름 띄우기</b>와 <b>GPIO 탐구</b>는 이미 실물 보드로 했어요 — 그
+                    기록은 그대로 있어요. 지금은 보드가 응답하지 않아 시뮬레이션으로 이어가요.
+                  </>
+                )
+              ) : lang === "en" ? (
                 <>
                   <b>Show your name on the LCD</b> and <b>GPIO explore</b> become available once a
                   real board is connected. For now, keep going with the sensor activity as a
@@ -3184,7 +3451,7 @@ function VirtualSensorLab({
         "센서가 재는 값을 조절해서 전송하고, 데이터베이스에 쌓이는 걸 봐요",
         "Adjust what the sensor measures, send it, and watch it pile up in the database"
       ),
-      ready: rows.length > 0,
+      ready: sentByStudent > 0,
       readyHint: pick(lang, "측정값을 한 번 보내면 다음으로 갈 수 있어요.", "Send a reading once, and you can move on."),
       content: !power ? (
         powerGuard
@@ -3327,7 +3594,7 @@ function VirtualSensorLab({
               ]}
               rows={rows}
               emptyHint={pick(lang, "'측정값 1회 전송'을 누르면 행이 쌓여요.", "Press 'Send one reading' and rows start piling up.")}
-              format={(k, v) => (k === "created_at" ? fmtTime(v) : String(v ?? "—"))}
+              format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "—"))}
             />
             {active && (
               <DoneBanner
@@ -3509,8 +3776,8 @@ function VirtualSensorLab({
       title: pick(lang, "내 데이터 SQL로 조회하기", "Query your own data with SQL"),
       sub: pick(
         lang,
-        "온습도 센서에 입김을 한 번 불고, 10초쯤 뒤에 실행해 보세요. 맨 윗줄(방금 시각)의 습도가 뛴 것을 눈으로 확인할 수 있어요.",
-        "Breathe once on the temp/humidity sensor, wait about 10 seconds, then run it. You'll see the humidity in the top row (the most recent timestamp) jump."
+        "SELECT 문장을 직접 써서, 시뮬레이터가 쌓아 둔 측정값을 최신순으로 읽어 봐요.",
+        "Write the SELECT statement yourself and read the readings the simulator has stored, newest first."
       ),
       content: !power ? (
         powerGuard
@@ -3520,7 +3787,11 @@ function VirtualSensorLab({
           deviceId={deviceId}
           rows={rows}
           getCount={() => Promise.resolve(rows.filter((r) => r.device_id === deviceId).length)}
-          onSuccess={() => setSqlDone(true)}
+          onSuccess={() => {
+            safeSet(sqlDoneKey, "1");
+            setSqlDone(true);
+          }}
+          real={false}
         />
       ),
     },
