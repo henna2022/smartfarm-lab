@@ -85,6 +85,8 @@ import {
 type Trainer = typeof import("@/lib/trainer");
 type Head = ReturnType<Trainer["createHead"]>;
 type Prediction = import("@/lib/trainer").Prediction;
+// 실험③ 전용 — lib/explain.ts 도 trainer.ts 와 같은 이유로 dynamic import 만 쓴다
+type Explainer = typeof import("@/lib/explain");
 
 // glyph: 색약 학생도 구분할 수 있도록 색에 병기하는 모양 기호 (● / ▲)
 // name — CLASS_DEFS.name 은 saveHead meta·STEP 4 판정에 저장되는 데이터라 값은 그대로
@@ -786,6 +788,126 @@ const HoldoutPickerGrid = memo(function HoldoutPickerGrid({
   );
 });
 
+/** 실험③ — 히트맵을 볼 사진 한 장을 고른다(단일 선택). list/selectedId 참조가 바뀔 때만 리렌더.
+ *  HoldoutPickerGrid 와 같은 카드 문법(썸네일 버튼 그리드 + aria-pressed) — 다만 여기는 여러 장이
+ *  아니라 한 장만 고른다. */
+const CamPickerGrid = memo(function CamPickerGrid({
+  list,
+  selectedId,
+  onSelect,
+  lang,
+}: {
+  list: (Sample & { key: ClassKey })[];
+  selectedId: number | null;
+  onSelect: (id: number) => void;
+  lang: Lang;
+}) {
+  return (
+    <div
+      className="grid grid-cols-6 sm:grid-cols-10 gap-1.5 max-h-[168px] overflow-y-auto thin-scroll"
+      role="region"
+      aria-label={pick(lang, "히트맵을 볼 사진 고르기", "Pick a photo to see the heatmap")}
+      tabIndex={0}
+    >
+      {list.map((s) => {
+        const selected = s.id === selectedId;
+        const cls = CLASS_DEFS.find((c) => c.key === s.key);
+        const name = cls ? clsName(cls, lang) : "";
+        return (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => onSelect(s.id)}
+            aria-pressed={selected}
+            aria-label={
+              selected
+                ? pick(lang, `${name} 사진 — 지금 고른 사진`, `${name} photo — currently selected`)
+                : pick(lang, `${name} 사진 — 이 사진으로 히트맵 만들기`, `${name} photo — build a heatmap from this one`)
+            }
+            className={`relative rounded-sm overflow-hidden border-2 aspect-square focus-visible:outline focus-visible:outline-2 focus-visible:outline-g1 ${
+              selected ? "border-g1" : "border-brd"
+            }`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL·URL 썸네일 */}
+            <img src={s.thumb} alt="" className="w-full h-full object-cover" />
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
+// 실험③ 히트맵 색 — 초록(#2D7A5F)→호박(#B45309)→빨강(#C0392B). CLASS_DEFS(건강/병해)·
+// 판단보류 배지와 같은 계열 색이라 "빨강=병해/의심 쪽에 크게 쓴 자리"라는 기존 색 감각을 그대로 탄다.
+const HEAT_STOPS: [number, number, number][] = ["#2D7A5F", "#B45309", "#C0392B"].map((hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+});
+function heatColor(v: number): [number, number, number] {
+  const t = Math.min(1, Math.max(0, v));
+  const seg = t < 0.5 ? 0 : 1;
+  const local = t < 0.5 ? t / 0.5 : (t - 0.5) / 0.5;
+  const [r1, g1, b1] = HEAT_STOPS[seg];
+  const [r2, g2, b2] = HEAT_STOPS[seg + 1];
+  return [r1 + (r2 - r1) * local, g1 + (g2 - g1) * local, b1 + (b2 - b1) * local];
+}
+// 히트맵을 그리는 캔버스의 내부 해상도 — trainer.ts 의 IMG_SIZE(224)와 같은 값을 여기 독립
+// 상수로 둔다(정적 import 로 trainer.ts/tfjs 를 이 페이지 초기 번들에 끌어들이지 않기 위해).
+const CAM_CANVAS_SIZE = 224;
+
+/** 실험③ 결과 — 사진 위에 히트맵을 그린다. thumb/grid/opacity 가 바뀔 때마다 다시 그린다.
+ *  캔버스는 시각 정보라 role="img"+aria-label 로 같은 내용을 글로도 전달한다. */
+function HeatmapCanvas({
+  thumb,
+  grid,
+  opacity,
+  label,
+}: {
+  thumb: string;
+  grid: number[][];
+  opacity: number; // 0~100
+  label: string;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let cancelled = false;
+    const img = new window.Image();
+    img.onload = () => {
+      if (cancelled) return;
+      canvas.width = CAM_CANVAS_SIZE;
+      canvas.height = CAM_CANVAS_SIZE;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, CAM_CANVAS_SIZE, CAM_CANVAS_SIZE);
+      ctx.drawImage(img, 0, 0, CAM_CANVAS_SIZE, CAM_CANVAS_SIZE);
+      const gridSize = grid.length;
+      const cell = CAM_CANVAS_SIZE / gridSize;
+      const alpha = opacity / 100;
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          const [cr, cg, cb] = heatColor(grid[r]?.[c] ?? 0);
+          ctx.fillStyle = `rgba(${Math.round(cr)}, ${Math.round(cg)}, ${Math.round(cb)}, ${alpha})`;
+          ctx.fillRect(c * cell, r * cell, cell, cell);
+        }
+      }
+    };
+    img.src = thumb;
+    return () => {
+      cancelled = true;
+    };
+  }, [thumb, grid, opacity]);
+  return (
+    <canvas
+      ref={canvasRef}
+      role="img"
+      aria-label={label}
+      className="w-full max-w-[224px] aspect-square rounded-xl border border-brd"
+    />
+  );
+}
+
 // Colab 풍 학습 곡선 2종(손실·정확도) — props(curve 참조)가 바뀔 때(=epoch 진행)만 리렌더.
 // tick/margin 은 매 렌더 새 객체가 되지 않도록 모듈 상수로 둔다 (memo 무력화 방지).
 const CHART_TICK = { fontSize: 10 } as const;
@@ -1142,6 +1264,7 @@ export default function YoloStationPage() {
 
   // ── AI 엔진(특징 추출기) ──
   const trainerRef = useRef<Trainer | null>(null);
+  const explainerRef = useRef<Explainer | null>(null); // 실험③ 전용 — lib/explain.ts
   const [aiStatus, setAiStatus] = useState<"loading" | "ready" | "error">("loading");
   // AI 엔진(MobileNet 2.7MB)이 오래 걸리는 자리 — 교실 AP 에서 15대가 동시에 받으면 흔하다.
   //   상한이 없던 동안에는 「AI 엔진 준비 중…」 한 줄만 남고 ① 견본 불러오기 버튼이
@@ -1261,6 +1384,22 @@ export default function YoloStationPage() {
   const [thresholdCodeError, setThresholdCodeError] = useState<string | null>(null);
   const [thresholdCodeNotice, setThresholdCodeNotice] = useState<string | null>(null);
 
+  // ── 실험 ③ 「AI는 어디를 봤을까」(순수 추가 — 실험①·②와 같은 카드 문법·게이트) ──
+  //   ▸ 학생이 자기 학습 데이터(견본+내 사진) 중 한 장을 골라 실행 → lib/explain.ts 가
+  //     CAM(되면)/가림 실험(안 되면)으로 히트맵을 만든다. ⑥·⑦처럼 evaluated 가 열림 조건.
+  const [camPickId, setCamPickId] = useState<number | null>(null);
+  const [camRunning, setCamRunning] = useState(false);
+  // CPU 폴백(가림 실험)에서 칸마다 forward 1회라 수 초 걸릴 수 있어 진행률을 보여준다.
+  // CAM 경로(빠름)에서는 채워지지 않으므로 [0,0]으로 남아 있으면 진행률 문구를 안 보여준다.
+  const [camProgress, setCamProgress] = useState<[number, number]>([0, 0]);
+  const [camResult, setCamResult] = useState<{
+    grid: number[][];
+    method: "cam" | "occlusion";
+    pred: Prediction;
+    thumb: string;
+  } | null>(null);
+  const [camOpacity, setCamOpacity] = useState(65); // 0~100 — 오버레이 투명도 슬라이더
+
   // ── 리더보드 — 이번 평가로 방 최고 기록이 실제로 올라갔을 때만 true ──
   const [scorePosted, setScorePosted] = useState(false);
 
@@ -1276,6 +1415,14 @@ export default function YoloStationPage() {
       trainerRef.current = await import("@/lib/trainer");
     }
     return trainerRef.current;
+  }, []);
+
+  // 실험③ 전용 모듈 — trainer.ts 와 같은 이유로 별도 청크(dynamic import)
+  const ensureExplainer = useCallback(async (): Promise<Explainer> => {
+    if (!explainerRef.current) {
+      explainerRef.current = await import("@/lib/explain");
+    }
+    return explainerRef.current;
   }, []);
 
   // 마운트 시 특징 추출기 준비 (셀프호스팅 /models/ 에서 로드 — 외부 요청 없음)
@@ -1343,7 +1490,8 @@ export default function YoloStationPage() {
     evaluating ||
     loadingCls !== null ||
     uploadingCls !== null ||
-    expPhase !== null;
+    expPhase !== null ||
+    camRunning; // 실험③ 계산 중에도 "학습 시작"을 막는다 — 안 그러면 옛 head가 도중에 dispose된다
   const totalSamples = samples.healthy.length + samples.diseased.length;
   const canTrain =
     aiStatus === "ready" &&
@@ -1992,6 +2140,42 @@ export default function YoloStationPage() {
       setJudging(false);
     }
   };
+
+  // ━━━ 실험 ③ 「AI는 어디를 봤을까」 ━━━
+  //   ▸ 고를 사진 풀 — 이번 시간에 모은 견본+웹캠+업로드 전부, 두 클래스 합쳐서 한 그리드로.
+  const camPool = useMemo(
+    () => [
+      ...samples.healthy.map((s) => ({ ...s, key: "healthy" as ClassKey })),
+      ...samples.diseased.map((s) => ({ ...s, key: "diseased" as ClassKey })),
+    ],
+    [samples.healthy, samples.diseased]
+  );
+
+  //   ▸ 고른 사진 하나로 판정(같은 모델 headRef)과 히트맵을 새로 낸다.
+  //     대상 클래스는 스펙대로 "모델의 판정 클래스"(pred.classIdx) — 학생이 매긴 정답이 아니다.
+  const runExplain = useCallback(async () => {
+    const head = headRef.current;
+    const chosen = camPool.find((s) => s.id === camPickId);
+    if (!head || !chosen || camRunning) return;
+    setCamRunning(true);
+    setCamProgress([0, 0]);
+    setOpError(null);
+    try {
+      const t = await ensureTrainer();
+      const ex = await ensureExplainer();
+      const extractor = await t.loadExtractor(); // 이미 로드돼 있으면 캐시된 것을 그대로 받는다
+      const img = await t.loadImageEl(chosen.thumb);
+      const pred = await t.predictImage(head, img);
+      const { grid, method } = await ex.explainImage(extractor, head, img, pred.classIdx, (done, total) =>
+        setCamProgress([done, total])
+      );
+      setCamResult({ grid, method, pred, thumb: chosen.thumb });
+    } catch {
+      setOpError(pick(lang, "히트맵을 만들지 못했어요 — 다시 눌러보세요.", "Couldn't build the heatmap — try again."));
+    } finally {
+      setCamRunning(false);
+    }
+  }, [camPool, camPickId, camRunning, ensureTrainer, ensureExplainer, lang]);
 
   const lastDiag = state.diagnoses[state.diagnoses.length - 1];
   const lastLoss = curve.length ? curve[curve.length - 1].loss : 0;
@@ -3537,6 +3721,143 @@ export default function YoloStationPage() {
               </p>
             </div>
           )}
+
+          {/* 실험 ③ 「AI는 어디를 봤을까」 — 순수 추가. 실험①(⑥)·②(위)와 같은 카드 문법과
+              같은 열림 조건(evaluated)을 쓴다 — 이 카드를 안 열어도 이 단계의 다음 버튼
+              조건(thresholdMoved)에는 영향이 없다. */}
+          <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+            <h3 className="text-base font-extrabold mb-1.5">
+              {pick(lang, "실험 ③ · AI는 어디를 봤을까", "Experiment C — Where did the AI look?")}
+            </h3>
+            <p className="text-sm text-txt2 mb-3">
+              {pick(
+                lang,
+                <>
+                  내가 모은 사진 중 한 장을 골라 실행하면, 방금 학습한 <b>내 모델</b>이 판정할
+                  때 사진의 어느 자리를 크게 봤는지 색으로 보여줘요.
+                </>,
+                <>
+                  Pick one of your own photos and run it — it shows, in color on the photo,
+                  which spot <b>your model</b> leaned on most to make that call.
+                </>
+              )}
+            </p>
+
+            {!evaluated ? (
+              <p className="text-sm sm:text-base text-txt3">
+                {pick(
+                  lang,
+                  "학습·평가를 마치면 이 실험도 할 수 있어요. (새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요. 사진은 이 화면 안에만 있어요)",
+                  "Finish training and evaluation to run this experiment too. (If you refreshed, start again from step ① Sample data — the photos live only on this screen.)"
+                )}
+              </p>
+            ) : camPool.length === 0 ? (
+              <p className="text-sm sm:text-base text-txt3">
+                {pick(
+                  lang,
+                  "고를 사진이 없어요. 새로 고침으로 이번 화면의 사진이 사라졌어요.",
+                  "There are no photos to pick from — they were lost on refresh."
+                )}
+              </p>
+            ) : (
+              <>
+                <CamPickerGrid list={camPool} selectedId={camPickId} onSelect={setCamPickId} lang={lang} />
+                <button
+                  type="button"
+                  onClick={runExplain}
+                  disabled={camPickId == null || camRunning}
+                  className="mt-3 w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                >
+                  <Eye className="w-4 h-4 shrink-0" />
+                  {camRunning
+                    ? camProgress[1] > 0
+                      ? pick(
+                          lang,
+                          `히트맵 만드는 중… ${camProgress[0]}/${camProgress[1]}`,
+                          `Building the heatmap… ${camProgress[0]}/${camProgress[1]}`
+                        )
+                      : pick(lang, "히트맵 만드는 중…", "Building the heatmap…")
+                    : camResult
+                    ? pick(lang, "실험 ③ 다시 실행", "Run experiment C again")
+                    : pick(lang, "실험 ③ 실행 · 고른 사진으로 히트맵 만들기", "Run experiment C — build a heatmap from the photo")}
+                </button>
+
+                {camResult && (
+                  <div
+                    className="mt-4 grid sm:grid-cols-[224px_1fr] gap-5 items-start max-w-2xl"
+                    data-cam-method={camResult.method}
+                  >
+                    <HeatmapCanvas
+                      thumb={camResult.thumb}
+                      grid={camResult.grid}
+                      opacity={camOpacity}
+                      label={pick(
+                        lang,
+                        `히트맵이 그려진 사진 · ${
+                          camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
+                        }, 신뢰도 ${camResult.pred.confidence}%`,
+                        `Photo with heatmap overlay — ${
+                          camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
+                        }, confidence ${camResult.pred.confidence}%`
+                      )}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold">
+                        {camResult.pred.hold ? (
+                          <span className="inline-flex items-center gap-1 text-txt2">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {holdLabelText(lang)}
+                          </span>
+                        ) : (
+                          <span style={{ color: CLASS_DEFS[camResult.pred.classIdx].color }}>
+                            {clsName(CLASS_DEFS[camResult.pred.classIdx], lang)}
+                          </span>
+                        )}
+                        <span className="text-txt3 font-bold">
+                          {" "}
+                          · {pick(lang, "신뢰도", "Confidence")} {camResult.pred.confidence}%
+                        </span>
+                      </p>
+
+                      <label className="block mt-3">
+                        <span className="text-xs font-bold text-txt3">
+                          {pick(lang, "히트맵 진하기", "Heatmap strength")}
+                        </span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={camOpacity}
+                          onChange={(e) => setCamOpacity(+e.target.value)}
+                          aria-label={pick(lang, "히트맵 오버레이 투명도 (0~100)", "Heatmap overlay opacity (0-100)")}
+                          className="w-full accent-g1 mt-1"
+                        />
+                      </label>
+
+                      <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
+                        <Eye className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>
+                          {pick(lang, "빨간 곳일수록 이 판정에 크게 쓴 자리예요.", "The redder the spot, the more this judgment leaned on it.")}
+                          {camResult.method === "occlusion" && (
+                            <>
+                              {" "}
+                              {pick(lang, "그 자리를 가리면 점수가 떨어져요.", "Covering that spot drops the score.")}
+                            </>
+                          )}
+                        </span>
+                      </p>
+                      <p className="text-xs text-txt3 mt-2">
+                        {pick(
+                          lang,
+                          "잎이 아닌 배경이 빨갛게 나오면, 그 판정은 의심해 보세요. 판단보류를 두는 이유와 같아요.",
+                          "If the background, not the leaf, comes out red, be suspicious of that judgment — the same reason we hold judgment at low confidence."
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
       ),
     },

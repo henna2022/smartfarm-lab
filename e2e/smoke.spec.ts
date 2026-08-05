@@ -1748,6 +1748,153 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled();
   });
 
+  // 실험③ 「AI는 어디를 봤을까」— 순수 추가 셀. 실험①(⑥ 데이터 실험)·②(⑦ 판단보류 실험)와
+  // 같은 카드 문법·게이트(evaluated)를 쓴다. 테스트 모드로 단계 이동만 자유롭게 하고(웹캠
+  // 촬영·홀드아웃 고르기는 실제로 하지 않아도 됨), 학습·평가는 실제로 돌려 진짜 모델로 검증한다.
+  test("13d. STEP 2 실험③ — 게이트 상태 → 학습 완료 시드 후 셀 열림 → 히트맵 캔버스", async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    await lockRoom(page);
+    await page.goto("/control/yolo");
+    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+      timeout: 120_000,
+    });
+
+    // 테스트 모드 — 단계 잠금 없이 자유롭게 오가며 게이트 상태부터 확인한다
+    page.once("dialog", (d) => d.accept(TEST_PIN));
+    await page.getByRole("button", { name: "테스트 모드" }).click();
+    await expect(page.getByText("단계 잠금이 풀려 있어요", { exact: true })).toBeVisible();
+
+    // ── 게이트 상태 — 학습·평가 전에는 잠긴 안내만 보이고, 실행 버튼·사진 그리드는 없다 ──
+    await page.getByRole("button", { name: "7단계 판단보류 실험" }).click();
+    await expect(
+      page.getByRole("heading", { name: "실험 ③ · AI는 어디를 봤을까" })
+    ).toBeVisible();
+    await expect(
+      page.getByText("학습·평가를 마치면 이 실험도 할 수 있어요", { exact: false })
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /실험 ③ 실행/ })).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "히트맵을 볼 사진 고르기" })
+    ).toHaveCount(0);
+
+    // ── 학습 완료 시드 — 견본을 채우고 실제로 학습·평가를 마친다 (테스트 모드라 웹캠
+    //    촬영·홀드아웃 직접 고르기는 건너뛴다 — 실험③은 evaluated 만 보고 열린다) ──
+    await page.getByRole("button", { name: "1단계 견본 데이터" }).click();
+    await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
+    await expect(page.getByText("16장", { exact: true })).toHaveCount(1, {
+      timeout: 120_000,
+    });
+    await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
+    await expect(page.getByText("16장", { exact: true })).toHaveCount(2, {
+      timeout: 120_000,
+    });
+
+    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    await nextBtn.click(); // ① → ②(웹캠, 테스트 모드라 촬영 없이 통과)
+    await expect(
+      page.getByRole("heading", { name: "웹캠으로 내 데이터 만들기" })
+    ).toBeVisible();
+    await nextBtn.click(); // ② → ③(시험 문제, 기본 자동 선택 그대로)
+    await expect(page.getByRole("heading", { name: "시험 문제 고르기" })).toBeVisible();
+    await nextBtn.click(); // ③ → ④(학습)
+    await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
+
+    // epoch 최소값(5)으로 빠르게 — 값은 실측치, 실험③은 이 진짜 모델로 판정한다
+    const configCell = page.locator("#yolo-config-cell");
+    await configCell.fill("const config = { epochs: 5, learningRate: 0.001 };");
+    await page.getByRole("button", { name: "실행", exact: true }).click();
+    await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
+      timeout: 120_000,
+    });
+
+    await nextBtn.click(); // ④ → ⑤(평가)
+    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
+    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
+      timeout: 60_000,
+    });
+
+    // ── 셀 열림 — 평가를 마치면(evaluated) 실험③이 사진 고르기로 바뀐다 ──
+    await page.getByRole("button", { name: "7단계 판단보류 실험" }).click();
+    await expect(
+      page.getByText("학습·평가를 마치면 이 실험도 할 수 있어요", { exact: false })
+    ).toHaveCount(0);
+    const photoGrid = page.getByRole("region", { name: "히트맵을 볼 사진 고르기" });
+    await expect(photoGrid).toBeVisible();
+    const runExpBtn = page.getByRole("button", { name: /실험 ③ 실행/ });
+    await expect(runExpBtn).toBeDisabled(); // 아직 사진을 안 골랐다
+
+    // ── 사진 선택·실행 ──
+    const photoBtn = photoGrid.locator("button").first();
+    await expect(photoBtn).toHaveAccessibleName(/이 사진으로 히트맵 만들기/);
+    await photoBtn.click();
+    await expect(photoBtn).toHaveAccessibleName(/지금 고른 사진/);
+    await expect(runExpBtn).toBeEnabled();
+    await runExpBtn.click();
+
+    // ── 히트맵 캔버스가 그려짐 — 판정·신뢰도 표시 ──
+    const canvas = page.getByRole("img", { name: /히트맵이 그려진 사진/ });
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/신뢰도 \d+(\.\d+)?%/)).toBeVisible();
+    await expect(page.getByText("빨간 곳일수록 이 판정에 크게 쓴 자리예요.")).toBeVisible();
+
+    // 1순위(CAM)가 됐는지 2순위(가림 실험) 폴백으로 떨어졌는지 — 알파채널 존재 여부만 보던
+    // 예전 검사(캔버스가 원본 사진만으로도 항상 통과)와 달리, 실제로 판정 파이프라인(cam/
+    // occlusion 중 하나)이 결과를 냈는지를 값으로 확인한다.
+    const resultBlock = page.locator("[data-cam-method]");
+    await expect(resultBlock).toBeVisible();
+    // 실측: 지금 모델(public/models/mobilenet_v2_050_224)·이 브라우저 환경에서는 항상 CAM이
+    // 된다(FEATURE_MAP_NODE 노드가 실제로 존재) — 느린 가림 실험 폴백으로 매번 떨어지는 회귀를
+    // (occlusion 도 결과를 내므로 이전 검사로는 못 잡던 자리) 여기서 값으로 잡는다.
+    await expect(resultBlock).toHaveAttribute("data-cam-method", "cam");
+
+    // 오버레이가 grid·opacity 값을 실제로 반영해 그려지는지 — 격자 칸 여러 자리를 표본으로
+    // 찍어 RGBA를 비교한다. 오버레이를 칠하는 이중 for 루프를 통째로 지워도(예전 검사는 이걸
+    // 못 잡았다) drawImage로 그린 원본 사진만 남아, 투명도를 바꿔도 픽셀이 안 바뀐다 — 그
+    // 회귀를 여기서 잡는다.
+    const samplePixels = () =>
+      canvas.evaluate((el) => {
+        const c = el as HTMLCanvasElement;
+        const ctx = c.getContext("2d")!;
+        const fracs = [0.15, 0.5, 0.85];
+        const out: number[] = [];
+        for (const fy of fracs) {
+          for (const fx of fracs) {
+            const x = Math.min(c.width - 1, Math.floor(fx * c.width));
+            const y = Math.min(c.height - 1, Math.floor(fy * c.height));
+            out.push(...Array.from(ctx.getImageData(x, y, 1, 1).data));
+          }
+        }
+        return out;
+      });
+    const setOpacity = (val: string) =>
+      opacitySlider.evaluate((el, v) => {
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+        setter.call(el, v);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }, val);
+    const opacitySlider = page.getByLabel("히트맵 오버레이 투명도 (0~100)");
+    const atDefault = await samplePixels(); // 기본값(65%)
+
+    await setOpacity("0"); // 완전 투명 — 원본 사진 그대로 보여야 함
+    await expect.poll(samplePixels).not.toEqual(atDefault);
+    const atZero = await samplePixels();
+
+    await setOpacity("100"); // 완전 불투명 — 히트맵 색만 보여야 함
+    await expect.poll(samplePixels).not.toEqual(atZero);
+    const atFull = await samplePixels();
+
+    // grid가 칸마다 다른 값을 냈다면(정상) 표본 9곳 중 최소 두 색은 달라야 한다 — grid가
+    // 전부 0/동일값으로 고장 나면(정규화의 무분산 폴백) 표본 전부가 한 색으로 나와 여기서 잡힌다
+    const distinctColors = new Set<string>();
+    for (let i = 0; i < atFull.length; i += 4) {
+      distinctColors.add(`${atFull[i]},${atFull[i + 1]},${atFull[i + 2]}`);
+    }
+    expect(distinctColors.size).toBeGreaterThan(1);
+  });
+
   test("14. 언어 전환 — 토글·?lang=·새로고침 유지, 저장 데이터는 한국어 그대로", async ({
     page,
   }) => {

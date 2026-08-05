@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 수업 슬라이드 HTML 덱 — 앱과 무관한 정적 폴더. deck-stage.js·support.js 등은
+    // 참고 덱에서 그대로 복사한 런타임(수정 금지 벤더 파일)이라 lint 대상이 아니다.
+    "deck/**",
   ]),
 ]);
 
