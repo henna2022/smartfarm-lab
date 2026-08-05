@@ -30,10 +30,10 @@
 
 | 확인 | 슬라이드 | 제목 | 링크 |
 | --- | --- | --- | --- |
-| ☐ | 02-a | 흙과 태양이 없어도, 식물공장 (KBS) | https://www.youtube.com/watch?v=MUIKJQD_sXE |
-| ☐ | 03-a | 2026 스마트팜 코리아 — 스마트농업으로 미래를 잇다 | https://www.youtube.com/watch?v=Z8CdtW_osEI |
-| ☐ | 03-b | '1천만 원대로 스마트팜을'…중소농에게 인기 (KBC뉴스) | https://www.youtube.com/watch?v=xp8Gr8HNwzI |
-| ☐ | 04-a | 스마트팜과 함께해서 즐거운 사람들 (KBS) | https://www.youtube.com/watch?v=2RjbgiG4Kz0 |
+| ☐ | 02-a | 기후 변화가 농업에 끼치는 영향 (YTN 사이언스) | https://www.youtube.com/watch?v=xWDHfcMKods |
+| ☐ | 03-a | 지하철역 수직농장 (KBS 뉴스) | https://www.youtube.com/watch?v=7Cqyau27pwA |
+| ☐ | 03-b | See &amp; Spray, the Next Generation (John Deere) | https://www.youtube.com/watch?v=noLu_xwfgXY |
+| ☐ | 04-a | WUR 자율온실 챌린지 | https://www.youtube.com/watch?v=MCjNAhk9TsI |
 | ☐ | 12-a | 뉴럴네트워크라는걸 들어 보셨다면 봐야 할 영상 — DL1 (3Blue1Brown 한국어) | https://www.youtube.com/watch?v=wrguEHxk_EI |
 | ☐ | 13-b | A.I. Experiments: Teachable Machine | https://www.youtube.com/watch?v=3BhkeY974Rg |
 

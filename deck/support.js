@@ -363,10 +363,17 @@
     "gi"
   );
   var CAMEL_ATTR_RE = /(\s)([a-z]+[A-Z][A-Za-z0-9]*)(\s*=)/g;
+  // Only real HTML tags carry attributes — matching CAMEL_ATTR_RE against the
+  // whole html string also catches camelCase identifiers sitting in plain text
+  // content (e.g. "const serviceKey = ..." inside a code panel) and mangles
+  // them into "sc-camel-service-key". Scope the rewrite to tag spans only.
+  var TAG_RE = new RegExp("<[!/]?[A-Za-z][\\w:-]*" + ATTRS + ">", "g");
   function encodeCamelAttrs(html) {
-    return html.replace(
-      CAMEL_ATTR_RE,
-      (_, sp, name, eq) => sp + CAMEL_ATTR + name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + eq
+    return html.replace(TAG_RE, (tag) =>
+      tag.replace(
+        CAMEL_ATTR_RE,
+        (_, sp, name, eq) => sp + CAMEL_ATTR + name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + eq
+      )
     );
   }
   function encodeCase(html) {

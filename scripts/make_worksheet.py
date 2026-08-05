@@ -329,8 +329,9 @@ def build(doc: Document, *, key: bool):
       "하나라도 자기 말로 쓰면 정답.")
 
     deeper(doc, "점수를 의심하기")
-    para(doc, "① 화면 아래 “성적 지표 코드 셀 3개”에 내 손으로 식을 쳐요 — 앞 셀을 통과해야 다음 셀이 열려요",
+    _p_metric_cells = para(doc, "① 화면 아래 “성적 지표 코드 셀 3개”에 내 손으로 식을 쳐요 — 앞 셀을 통과해야 다음 셀이 열려요",
          size=9.5, after=3, indent=0.35)
+    _p_metric_cells.paragraph_format.keep_with_next = True
     grid(doc, ["셀", "내가 친 식", "나온 값(%)"],
          [["precision.js", "const precision =", ""],
           ["recall.js", "const recall =", ""],
@@ -466,8 +467,9 @@ def build(doc: Document, *, key: bool):
     bullet(doc, f"   같은 내용을 규칙 두 개로 나눠 만들면 {BLANK} 가 돼요. 무엇이 달라지나요? {BLANK*5}")
     A("예) if hum > 80 and temp > 30: fan_on()  — 조건 두 개를 한 규칙 안에 묶으면 둘 다 참일 때만 발동한다(AND). "
       "규칙 두 개로 나누면 어느 한쪽만 참이어도 발동하므로 OR 이 된다. 이 차이를 설명할 수 있으면 합격.")
-    para(doc, "⑤ 오늘의 순환도를 그려요 — 보드 → 데이터베이스 → 앱 → 모델 → 규칙 → 보드",
+    _p_loop_diagram = para(doc, "⑤ 오늘의 순환도를 그려요 — 보드 → 데이터베이스 → 앱 → 모델 → 규칙 → 보드",
          size=9.5, after=3, indent=0.35)
+    _p_loop_diagram.paragraph_format.keep_with_next = True
     draw_box(doc, height_cm=3.4)
     A("여섯 칸이 한 바퀴로 이어지면 정답. 규칙이 보드를 움직이고, 그 결과를 센서가 다시 재서 "
       "조건이 거짓이 되는 ‘닫힌 루프’까지 말하면 완전 정답.")
@@ -482,7 +484,8 @@ def build(doc: Document, *, key: bool):
                 f"둘을 합치면 {BLANK*2} 라고 말할 수 있어요")
     A("잎만 보면 ‘노랗다(황화)’만, 흙만 보면 ‘젖었다’만. 둘을 합치면 ‘과습’. "
       "각각은 절반의 정보라는 것이 이 장의 요지다.")
-    para(doc, "② 같은 노란 잎인데 흙 상태만 바뀌면 결론이 달라져요", size=9.5, before=4, after=3, indent=0.35)
+    _p_leaf_matrix = para(doc, "② 같은 노란 잎인데 흙 상태만 바뀌면 결론이 달라져요", size=9.5, before=4, after=3, indent=0.35)
+    _p_leaf_matrix.paragraph_format.keep_with_next = True
     grid(doc, ["잎 판정", "흙 상태", "결론은?"],
          [["노란 잎(황화)", "젖어 있음", ""],
           ["노란 잎(황화)", "적정", ""],
@@ -510,8 +513,8 @@ def build(doc: Document, *, key: bool):
       "생성형은 유연하지만 검증이 필요하다 — 그래서 둘을 나란히 보여 준다. "
       "오늘 친 if soil < 40: give_water() 가 왼쪽 칸의 축소판이다.")
     bullet(doc, "⑥ AI를 믿을 수 있게 만드는 규칙 세 가지")
-    bullet(doc, f"   · 모를 땐 {BLANK*3}      · 없는 값은 {BLANK*3}      · 오래된 센서값은 {BLANK*3}", indent=0.7)
-    A("① 판단보류한다 ② 지어내지 않는다(환각 방지) ③ 밝힌다(마지막 측정 후 10분이 지나면 ‘오래된 값’ 표시). "
+    bullet(doc, f"모를 땐 {BLANK*3}      · 없는 값은 {BLANK*3}      · 오래된 센서값은 {BLANK*3}", indent=0.7)
+    A("① 판단보류한다 ② 지어내지 않는다(환각 방지) ③ 밝힌다(마지막 측정 후 50초가 지나면 ‘오래된 값’ 표시). "
       "마무리 한 줄: “AI를 믿을 수 있게 만드는 규칙도 결국 사람이 정한다.”")
 
 
