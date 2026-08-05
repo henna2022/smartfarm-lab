@@ -1,0 +1,422 @@
+<section data-label="20 STEP 3 표지"
+  data-speaker-notes="⏱ STEP 3 — 27분(60:00~87:00), 마감 87:00. 실물 6단계 위저드: ① 내 보드 1.5 → ② LCD에 내 이름 5 → ③ GPIO 7 → ④ 센서 실험 2 → ⑤ 원격 제어 2 → ⑥ SELECT 조회 9(조립·타이핑 5 + count(*) 한 걸음 더 4). 21·23·24장에 심화가 녹아 있다.
+▶ 도입 멘트: “책상 위 보드가 지금 이 순간에도 2초마다 온도·습도·토양수분을 재서 WiFi로 데이터베이스에 보내고 있어요. 이번 스테이션은 시뮬레이션이 아닙니다 — 여러분 입김이 진짜 그래프를 움직입니다. 이번에는 데이터베이스에 말을 거는 언어인 SQL을 여러분이 직접 타이핑합니다.”
+진입 시 “실물 보드를 찾는 중…”이 잠깐 지나가고 실물 모드로 들어간다. 보드가 꺼져 있거나 WiFi가 끊기면 체험 모드로 자동 폴백 — 수업은 멈추지 않는다. 복구되면 “실물 보드 다시 찾기”로 복귀."
+  style="background:#0F4636;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;box-sizing:border-box;">
+  <div aria-hidden="true" style="font:800 300px/1 'Paperlogy',sans-serif;color:#2D7A5F;letter-spacing:-.02em;">03</div>
+  <div style="display:flex;align-items:center;gap:20px;margin-top:-64px;">
+    <span style="width:52px;height:2px;background:#A8E6C7;opacity:.55;"></span>
+    <span style="font:700 32px/1 'Paperlogy',sans-serif;color:#A8E6C7;letter-spacing:.3em;">STEP 03</span>
+    <span style="width:52px;height:2px;background:#A8E6C7;opacity:.55;"></span>
+  </div>
+  <h1 style="margin:6px 0 0;font:800 66px/1.35 'Paperlogy',sans-serif;color:#FAFAF7;text-align:center;word-break:keep-all;">IoT 센서 연결 — 실물 보드</h1>
+</section>
+
+<section data-label="21 STEP 3 개념·조작"
+  data-speaker-notes="조작 번호는 앱 위저드 순서(① 내 보드 ② LCD 이름 ③ GPIO ④ 센서 실험 ⑤ 원격 제어 ⑥ SELECT 조회)를 그대로 따른다 — ②·③·⑥(LCD·GPIO·SELECT, SQL 판서)은 다음 슬라이드 22·23·24에서 다룬다. ① 내 보드 확인 — 화면의 device_id가 책상 위 보드 스티커 번호와 같은지 확인. “마지막 수신 N초 전” 배지와 흐름도의 초록 점(“초록 점이 지나갈 때마다 진짜 측정값 하나가 방금 도착한 거예요”). 첫 측정값 도착 시 진행도 3/4 ④ 센서 실험(입김·급수) — 온습도 센서에 입김을 불면 습도 카드·그래프가 실제로 뛴다. 토양수분 비교는 ⑤ 원격 제어의 “물 주기(펌프 4초)” 버튼으로 해요 — 급수 전 값을 활동지에 적어 두고, 급수 뒤 값과 비교해요. 흙에 직접 물을 붓지 않아요. ⑤ 원격 제어 — “LED 켜기”·“환기팬 켜기” 클릭 → 10초쯤 뒤 실물이 반응(20초 넘게 무반응일 때만 보드 확인), “물 주기 (펌프 4초)” → 버튼이 “급수 중… (4초)”로 잠기고 4초 급수 후 보드가 스스로 멈춘다. 상세 조작은 SQL 판서(②·③) 뒤에 다시 짚는다. 오른쪽 “교육용 Supabase (실제)” 패널 — sensor_readings에 내 보드의 행이 2초마다 쌓인다(STEP 1·2의 실습용 테이블과 달리 실제 클라우드 DB). ⑥ SELECT 조회 — 판서(23번)를 보고 select 문으로 방금 쌓인 행을 직접 조회한다(뒤 게이트 없는 STEP 3의 마지막 세부 단계).
+👀 명령의 여정을 꼭 설명: 버튼 → 데이터베이스의 led_on·fan_on·pump_on 값 변경 → 보드가 주기적으로 읽어간다(설정 3초, 실제 반응 10초 안팎) → 실물 반응. 명령이 기계로 직접 가는 게 아니라 데이터베이스를 거친다는 것이 실제 IoT의 구조다.
+👀 펌프 4초는 안전 설계 — 보드가 4초 후 스스로 멈추고 급수 중엔 버튼이 잠긴다. 전송값이 미세하게 흔들리는 것은 센서 노이즈(실물이라 생기는 현상).
+안전: 물은 앱 버튼으로만 준다(컵으로 붓지 않기), 젖은 손으로 보드를 만지지 않기. 급수 중 기판에 물이 튀지 않게 호스 방향은 수업 전에 고정.
+Q. “버튼을 눌렀는데 왜 바로 안 켜져요?” → A. 보드가 주기적으로 데이터베이스 값을 확인(실제 반응 10초 안팎)(폴링)하기 때문. Q. “물이 왜 4초만 나와요?” → A. 침수 방지 안전장치 — pump_on을 감지한 보드가 4초 급수 후 스스로 값을 false로 되돌린다. Q. “친구 보드도 조종할 수 있어요?” → A. 기술적으로는 가능 — 그래서 배정표대로 자기 방(=자기 보드)만 쓰기로 약속. 실제 서비스라면 로그인·권한 관리로 막는다.
+보드가 응답하지 않으면 “체험 모드로 진행 중” 배너와 함께 슬라이더 시뮬레이션으로 자동 전환 — 수업은 계속되고, 복구 후 “실물 보드 다시 찾기”로 돌아온다.
+SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다 — 3분 룰(짝꿍 → 교사가 위치만 가리키기). 검사기가 소문자·띄어쓰기 한 칸·세미콜론까지 엄격한 것은 의도된 설계다. ⏱ 87:00까지 STEP 3 전체 완료. 전환: “이제 데이터베이스에 말을 거는 언어, SQL을 직접 타이핑해 봅시다” → 다음 슬라이드(LCD SQL 판서).
+폴링 보충: 설정은 3초 확인인데 실측 반응이 5~16초인 것은 보드가 한 번에 한 가지 일만 하는 블로킹 구조라서다 — 센서 측정·전송을 마쳐야 다음 명령 확인 차례가 온다."
+  style="background:#FAFAF7;display:flex;flex-direction:column;box-sizing:border-box;padding:60px 96px 40px;">
+  <div style="position:relative;display:flex;flex-direction:column;gap:12px;">
+    <span style="display:inline-flex;align-items:center;padding:8px 20px;border-radius:999px;background:#E8F8F0;color:#2D7A5F;font:700 22px/1 'Paperlogy',sans-serif;letter-spacing:.02em;width:fit-content;">STEP 03 · IoT 센서 연결</span>
+    <h1 style="margin:0;font:800 52px/1.3 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">실물 보드가 측정값을 2초마다 보냅니다</h1>
+    <span style="position:absolute;top:2px;right:0;display:inline-flex;align-items:center;padding:9px 22px;border-radius:999px;background:#0F4636;color:#FAFAF7;font:700 22px/1 'Paperlogy',sans-serif;">진행도 3/4</span>
+  </div>
+
+  <div style="flex:1;display:grid;grid-template-columns:700px 1fr;gap:48px;margin-top:30px;min-height:0;">
+    <div style="display:flex;flex-direction:column;gap:24px;min-height:0;">
+      <div>
+        <h2 style="margin:0 0 10px;font:700 26px/1.2 'Paperlogy',sans-serif;color:#2D7A5F;">개념</h2>
+        <p style="margin:0;font:400 25px/1.65 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">
+          <b style="font-weight:700;color:#0F4636;">ESP32</b> 간이 스마트팜 보드가 온도·습도·토양수분을 2초마다 재서 <b style="font-weight:700;color:#0F4636;">WiFi</b>로 실제 데이터베이스에 보내고, 앱이 2초마다 “새 거 있어요?” 하고 물어(폴링) 그래프로 그려요. 표는 두 개입니다. 측정값은 과거라 쌓고, 상태는 현재라 덮어써요.
+        </p>
+      </div>
+
+      <div>
+        <h2 style="margin:0 0 14px;font:700 26px/1.2 'Paperlogy',sans-serif;color:#2D7A5F;">흐름</h2>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:16px;background:#FFFFFF;box-shadow:0 8px 22px rgba(15,70,54,.08);">
+            <span style="font:600 24px/1 'Paperlogy',sans-serif;color:#0F4636;">센서</span>
+          </div>
+          <span aria-hidden="true" style="font:700 26px/1 'Paperlogy',sans-serif;color:#A8E6C7;">→</span>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:16px;background:#FFFFFF;box-shadow:0 8px 22px rgba(15,70,54,.08);">
+            <span style="font:600 24px/1 'Paperlogy',sans-serif;color:#0F4636;">인터넷</span>
+          </div>
+          <span aria-hidden="true" style="font:700 26px/1 'Paperlogy',sans-serif;color:#A8E6C7;">→</span>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:16px;background:#0F4636;box-shadow:0 8px 22px rgba(15,70,54,.16);">
+            <span style="font:600 24px/1 'Paperlogy',sans-serif;color:#FAFAF7;">데이터베이스</span>
+          </div>
+          <span aria-hidden="true" style="font:700 26px/1 'Paperlogy',sans-serif;color:#A8E6C7;">→</span>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:16px;background:#FFFFFF;box-shadow:0 8px 22px rgba(15,70,54,.08);">
+            <span style="font:600 24px/1 'Paperlogy',sans-serif;color:#0F4636;">앱 그래프</span>
+          </div>
+        </div>
+        <p style="margin:14px 0 0;font:600 21px/1.5 'Paperlogy',sans-serif;color:#2D7A5F;word-break:keep-all;">실제 Supabase 패널 — 행이 2초마다 쌓임</p>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px;min-height:0;">
+      <div>
+        <h2 style="margin:0 0 14px;font:700 26px/1.2 'Paperlogy',sans-serif;color:#2D7A5F;">조작 순서</h2>
+        <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;">
+          <li style="display:flex;gap:16px;align-items:flex-start;">
+            <span aria-hidden="true" style="flex:none;width:38px;height:38px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 22px/38px 'Paperlogy',sans-serif;text-align:center;">①</span>
+            <span style="font:400 24px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;padding-top:4px;">내 보드 확인 — 스티커 번호 대조 · 첫 측정값 = 연결</span>
+          </li>
+          <li style="display:flex;gap:16px;align-items:flex-start;">
+            <span aria-hidden="true" style="flex:none;width:38px;height:38px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 19px/38px 'Paperlogy',sans-serif;text-align:center;">②③</span>
+            <span style="font:400 24px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;padding-top:4px;">LCD 이름·GPIO 탐구 — 판서 SQL 타이핑</span>
+          </li>
+          <li style="display:flex;gap:16px;align-items:flex-start;">
+            <span aria-hidden="true" style="flex:none;width:38px;height:38px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 22px/38px 'Paperlogy',sans-serif;text-align:center;">④</span>
+            <span style="font:400 24px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;padding-top:4px;">센서 실험 — 입김·물에 그래프가 실제로 움직입니다</span>
+          </li>
+          <li style="display:flex;gap:16px;align-items:flex-start;">
+            <span aria-hidden="true" style="flex:none;width:38px;height:38px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 22px/38px 'Paperlogy',sans-serif;text-align:center;">⑤</span>
+            <span style="font:400 24px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;padding-top:4px;">
+              원격 제어 — LED·환기팬 → 10초쯤 뒤 실물 반응<br>
+              <span style="color:#666666;">“물 주기” → 4초 급수 후 스스로 멈춤</span>
+            </span>
+          </li>
+          <li style="display:flex;gap:16px;align-items:flex-start;">
+            <span aria-hidden="true" style="flex:none;width:38px;height:38px;border-radius:50%;background:#0F4636;color:#FAFAF7;font:700 22px/38px 'Paperlogy',sans-serif;text-align:center;">⑥</span>
+            <span style="font:400 24px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;padding-top:4px;">SELECT 조회 — 판서 SQL로 내 데이터 확인</span>
+          </li>
+        </ol>
+      </div>
+
+      <div style="margin-top:auto;border-radius:20px;overflow:hidden;box-shadow:0 18px 46px rgba(15,70,54,.16);border:1px solid #E5E5E5;height:400px;">
+        <img src="assets/img/app-step3.png" alt="스마트팜 실습실 앱 STEP 3 센서 연결 화면 — 내 보드, LCD 이름, GPIO 탐구, 센서 실험, 원격 제어, SELECT 조회 6단계 위저드와 실시간 온도·습도·토양수분 값" style="display:block;width:100%;height:100%;object-fit:cover;object-position:top;">
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:20px;">
+    <span style="font:600 20px/1 'Paperlogy',sans-serif;color:#666666;">스마트팜 실물 실습실</span>
+    <span style="font:700 20px/1 'Paperlogy',sans-serif;color:#666666;">21</span>
+  </div>
+</section>
+
+<section data-label="22 STEP 3 판서① LCD"
+  data-speaker-notes="⏱ LCD SQL 5분 — 단어 뜻 함께 읽기 1.5분 + 직접 타이핑 3.5분. 읽는 1.5분은 줄이지 않는다(SQL은 처음일 수 있다).
+오류가 떠도 교사가 바로 고쳐주지 않는다 — 오류창이 처음 어긋난 지점을 짚어준다. 오류가 두 번 연속 뜨면 3분을 기다리지 말고 바로 짝꿍과 함께 화면을 본다. 교사는 위치만 가리킨다(정답 문장을 대신 불러주지 않기).
+성공하면 “UPDATE 1 — 1개 행이 바뀌었어요” + 10초쯤 뒤 실물 LCD 1행에 이름 표시. 이어서 이름 지우기도 SQL로: update public.devices set lcd_name = null where id = 'esp32-07'; (따옴표 없는 null만 정답).
+이름은 영문·숫자 16자 — 한글을 넣으면 “이름은 영문·숫자만 쓸 수 있어요” 오류가 뜬다(LCD가 영어만 표시). 판서 예시 RAIM은 보드의 기본 표시 이름(RAIM Smart Farm)과 같은 글자다."
+  style="background:#FAFAF7;display:flex;flex-direction:column;box-sizing:border-box;padding:56px 96px 40px;">
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <span style="display:inline-flex;align-items:center;padding:8px 20px;border-radius:999px;background:#E8F8F0;color:#2D7A5F;font:700 22px/1 'Paperlogy',sans-serif;letter-spacing:.02em;width:fit-content;">STEP 03 · SQL 판서 ①</span>
+    <h1 style="margin:0;font:800 46px/1.35 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">LCD에 내 이름 띄우기<br>— 단어 뜻부터 같이 읽어요</h1>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:6px;">
+      <span style="font:600 24px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:4px 10px;border-radius:8px;">update</code> = 바꿔라</span>
+      <span aria-hidden="true" style="color:#A8E6C7;">·</span>
+      <span style="font:600 24px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:4px 10px;border-radius:8px;">set</code> = 이 값으로</span>
+      <span aria-hidden="true" style="color:#A8E6C7;">·</span>
+      <span style="font:600 24px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:4px 10px;border-radius:8px;">where</code> = 이 행만</span>
+    </div>
+    <p style="margin:2px 0 0;font:400 24px/1.5 'Paperlogy',sans-serif;color:#555555;word-break:keep-all;"><code style="font:600 22px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">public.devices</code>는 한 덩어리로 ‘보드 목록 표’의 이름</p>
+  </div>
+
+  <div data-s4-panel style="margin-top:26px;border-radius:22px;overflow:hidden;box-shadow:0 22px 54px rgba(15,70,54,.2);cursor:pointer;">
+    <div style="display:flex;align-items:center;gap:10px;padding:16px 26px;background:#1e293b;border-bottom:1px solid #334155;">
+      <span style="width:14px;height:14px;border-radius:50%;background:#f87171;display:inline-block;"></span>
+      <span style="width:14px;height:14px;border-radius:50%;background:#fbbf24;display:inline-block;"></span>
+      <span style="width:14px;height:14px;border-radius:50%;background:#34d399;display:inline-block;"></span>
+      <span style="margin-left:10px;font:600 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#94a3b8;">SQL</span>
+      <span style="margin-left:auto;font:500 19px/1 'Paperlogy',sans-serif;color:#64748b;">클릭할 때마다 한 줄씩 강조돼요</span>
+    </div>
+    <div style="padding:26px 30px;display:flex;flex-direction:column;gap:14px;background:#0f172a;">
+      <div data-s4-line style="display:flex;gap:22px;align-items:baseline;border-radius:12px;padding:14px 18px;">
+        <span aria-hidden="true" style="flex:none;width:22px;font:600 22px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#64748b;user-select:none;">1</span>
+        <code style="font:600 28px/1.5 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#fde68a;white-space:pre;">update public.devices set lcd_name = 'RAIM' where id = 'esp32-07';</code>
+      </div>
+      <div data-s4-line style="display:flex;gap:22px;align-items:baseline;border-radius:12px;padding:14px 18px;">
+        <span aria-hidden="true" style="flex:none;width:22px;font:600 22px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#64748b;user-select:none;">2</span>
+        <code style="font:600 28px/1.5 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#fde68a;white-space:pre;">update public.devices set lcd_name = null where id = 'esp32-07';</code>
+      </div>
+    </div>
+  </div>
+
+  <ul style="list-style:none;margin:24px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 40px;">
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;"><code style="font:600 21px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">'RAIM'</code> 자리는 자기 이름으로 바꿔 써요 — 영문·숫자 16자 안</span></li>
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;"><code style="font:600 21px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">'esp32-07'</code>의 07 자리는 내 방 번호 두 자리 (예: 3번 방 → esp32-03)</span></li>
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">SQL 단어(update·set·where 등)는 전부 소문자! 이름 자리는 RAIM처럼 대문자를 섞어도 돼요. 화면에서 두 줄로 보여도 줄바꿈 없이 한 줄로 이어 써요</span></li>
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;"><code style="font:600 21px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">null</code> = 값 없음 — 따옴표를 쓰지 않아요</span></li>
+  </ul>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:16px;">
+    <span style="font:600 20px/1 'Paperlogy',sans-serif;color:#666666;">스마트팜 실물 실습실</span>
+    <span style="font:700 20px/1 'Paperlogy',sans-serif;color:#666666;">22</span>
+  </div>
+</section>
+
+<section data-label="23 STEP 3 판서② GPIO"
+  data-speaker-notes="⏱ GPIO 탐구 7분. 다섯 핀(18·19·23·26·27)을 SQL로 하나씩 전부 시험 → 관찰 기록(드롭다운) → “채점하기”. 전원이 다섯 핀을 모두 한다. 이 7분은 줄이지 말 것. 다만 이유를 정확히 알아 둔다 — 강제 대기는 핀당 10~18초(재전송 잠금 + 앱 조회)로 다섯 핀 합쳐 50~90초, 7분의 1/5 남짓이다. 나머지는 63자 첫 문장 타이핑과 핀 번호 4회 수정(콘솔 입력은 실행 뒤에도 남는다), 다섯 칸 기록, 활동지 옮겨 적기다. 「어차피 기다리는 시간」으로 읽고 느린 학생을 재촉하면 앞 핀이 덮어써져 오답이 기록된다.
+정답표(교사용 — 미리 공개 금지): 18 LED 조명 · 19 환기팬 · 23 물 펌프 · 26·27 미배선. 채점하면 화면이 정답을 공개하므로 교사가 먼저 말할 필요 없다.
+23번은 펌프가 잠깐 돌아 물이 살짝 나온다 — 호스가 화분을 향해 있는지 확인. 실행 후에는 보드가 그 신호를 처리할 때까지 재전송이 잠긴다(보통 10~16초, 최대 30초) — 4초에 안 풀리는 것이 정상이고, 일찍 재촉하면 앞 핀이 덮어써져 오답이 된다. 23번이 한 번에 안 되면 다른 핀을 먼저 시험한 뒤 돌아온다.
+오류가 두 번 연속 뜨면 3분을 기다리지 말고 바로 짝꿍과 함께 화면을 본다 — 교사는 위치만 가리킨다.
+기록을 마친 학생은 활동지의 GPIO 관찰 기록표에 옮겨 적게 한다."
+  style="background:#FAFAF7;display:flex;flex-direction:column;box-sizing:border-box;padding:56px 96px 40px;">
+  <div style="position:relative;display:flex;flex-direction:column;gap:12px;">
+    <span style="display:inline-flex;align-items:center;padding:8px 20px;border-radius:999px;background:#E8F8F0;color:#2D7A5F;font:700 22px/1 'Paperlogy',sans-serif;letter-spacing:.02em;width:fit-content;">STEP 03 · SQL 판서 ②</span>
+    <span style="position:absolute;top:0;right:0;display:inline-flex;align-items:center;gap:8px;padding:9px 22px;border-radius:999px;background:#0F4636;color:#FAFAF7;font:700 22px/1 'Paperlogy',sans-serif;">✍️ 지금 활동지 3번</span>
+    <h1 style="margin:0;font:800 46px/1.35 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">GPIO 탐구 : 핀 번호만 바꿔 가며 시험</h1>
+    <p style="margin:2px 0 0;font:400 25px/1.5 'Paperlogy',sans-serif;color:#555555;word-break:keep-all;">GPIO 핀은 보드 가장자리의 신호 출입구예요. 어느 핀에 어떤 부품이 연결됐는지는 배선한 사람만 알아요.</p>
+  </div>
+
+  <div data-s4-panel style="margin-top:26px;border-radius:22px;overflow:hidden;box-shadow:0 22px 54px rgba(15,70,54,.2);cursor:pointer;">
+    <div style="display:flex;align-items:center;gap:10px;padding:16px 26px;background:#1e293b;border-bottom:1px solid #334155;">
+      <span style="width:14px;height:14px;border-radius:50%;background:#f87171;display:inline-block;"></span>
+      <span style="width:14px;height:14px;border-radius:50%;background:#fbbf24;display:inline-block;"></span>
+      <span style="width:14px;height:14px;border-radius:50%;background:#34d399;display:inline-block;"></span>
+      <span style="margin-left:10px;font:600 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#94a3b8;">SQL</span>
+      <span style="margin-left:auto;font:500 19px/1 'Paperlogy',sans-serif;color:#64748b;">클릭하면 강조돼요</span>
+    </div>
+    <div style="padding:26px 30px;display:flex;flex-direction:column;gap:14px;background:#0f172a;">
+      <div data-s4-line style="display:flex;gap:22px;align-items:baseline;border-radius:12px;padding:14px 18px;">
+        <span aria-hidden="true" style="flex:none;width:22px;font:600 22px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#64748b;user-select:none;">1</span>
+        <code style="font:600 28px/1.5 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#fde68a;white-space:pre;">update public.devices set probe_pin = PIN where id = 'esp32-07';</code>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-top:22px;">
+    <span style="font:600 24px/1.4 'Paperlogy',sans-serif;color:#0F4636;">시험할 다섯 핀</span>
+    <div style="display:flex;gap:10px;">
+      <span style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;background:#E8F8F0;padding:8px 16px;border-radius:10px;">18</span>
+      <span style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;background:#E8F8F0;padding:8px 16px;border-radius:10px;">19</span>
+      <span style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;background:#E8F8F0;padding:8px 16px;border-radius:10px;">23</span>
+      <span style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;background:#E8F8F0;padding:8px 16px;border-radius:10px;">26</span>
+      <span style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;background:#E8F8F0;padding:8px 16px;border-radius:10px;">27</span>
+    </div>
+  </div>
+
+  <ul style="list-style:none;margin:22px 0 0;padding:0;display:flex;flex-direction:column;gap:10px;">
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;"><code style="font:600 21px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">PIN</code> 자리에 시험할 핀 번호를 쓰기 18 · 19 · 23 · 26 · 27 다섯 개를 하나씩 전부 시험해요. 모두 기록하면 채점 버튼이 열려요.</span></li>
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">핀 번호는 숫자라서 따옴표 없이 써요 (예: <code style="font:600 21px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">probe_pin = 18</code> — esp32-07은 글자와 숫자가 합쳐진 한 덩어리 문자열이라 통째로 따옴표 안에 써요)</span></li>
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">실행하면 보드가 그 핀에 잠깐 신호를 줘요. 잘 관찰하고 기록해요. 핀을 빠르게 켰다 껐다 해 밝기를 만드는 신호는 PWM이에요</span></li>
+  </ul>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:16px;">
+    <span style="font:600 20px/1 'Paperlogy',sans-serif;color:#666666;">스마트팜 실물 실습실</span>
+    <span style="font:700 20px/1 'Paperlogy',sans-serif;color:#666666;">23</span>
+  </div>
+</section>
+
+<section data-label="24 STEP 3 판서③ SELECT"
+  data-speaker-notes="⏱ SELECT 조회 9분 — 단어 뜻 함께 읽기 1.5분 + 조립·타이핑 3.5분 + count(*) 한 걸음 더 4분(73자 타이핑 + 30초 대기 두 번을 포함한 실측). 앞서 센서 실험 2분·원격 제어 2분을 먼저 끝낸 뒤 들어온다.
+이 장이 STEP 3의 ‘한 걸음 더’를 겸한다 — 별도 심화 시간이 아니라 여기서 전원이 함께 들어간다.
+순서: 판서의 단어 뜻(select · from · where · order by · limit)을 같이 읽고 → 학생이 첫 문장을 직접 조립해 타이핑한다. 이 수업 최초의 ‘작성’ 경험이다.
+허용 변형: 컬럼은 temp·hum·soil·created_at 중 1개 이상을 콤마 뒤 한 칸으로 조합, limit는 1~20 사이 숫자, device_id는 반드시 내 보드만.
+▶ 멘트: “실행 직전 입김 한 번 → 10초쯤 뒤 실행 → 맨 윗줄 습도 확인”. 결과는 방금 내 입김으로 바뀐 실제 행이다.
+두 번째 문장(count(*))이 심화다: 실행하고 30초 뒤 다시 실행해 늘어난 행 수 ÷ 30 = 초당 저장 속도. 예) 11,300 → 11,310이면 약 0.33/초. 설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유 — 보드가 한 번에 한 가지 일만 하기 때문(블로킹)이 답이면 정답.
+▶ 짚기: “표가 두 개인 건 우연이 아니에요. 측정값은 역사라서 쌓고, 상태는 현재라서 덮어써요. 대학에서는 표를 성격대로 나누는 일을 정규화라고 불러요.” 폴링과 푸시의 차이도 여기서 한 번 더.
+읽기 전용(select)이라 오답을 실행해도 아무것도 바뀌지 않는다 — 마음 놓고 여러 번 시도하게 안내할 것.
+✍ 활동지 활동 3 '한 걸음 더' 칸에 기록: 내 SELECT가 돌려준 행 수 · 가장 최근 습도 · 30초 동안 늘어난 행 수. 교사 답·해설은 교안 부록 E. ⏱ STEP 3 마감 87:00."
+  style="background:#FAFAF7;display:flex;flex-direction:column;box-sizing:border-box;padding:52px 72px 36px;">
+  <div style="display:flex;flex-direction:column;gap:10px;">
+    <span style="display:inline-flex;align-items:center;padding:8px 20px;border-radius:999px;background:#E8F8F0;color:#2D7A5F;font:700 22px/1 'Paperlogy',sans-serif;letter-spacing:.02em;width:fit-content;">STEP 03 · SQL 판서 ③</span>
+    <h1 style="margin:0;font:800 42px/1.3 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">내 데이터를 SQL로 조회해요 — 단어 뜻부터 같이 읽어요</h1>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;">
+      <span style="font:600 21px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:3px 9px;border-radius:7px;">select</code> = 골라서 보여줘</span>
+      <span aria-hidden="true" style="color:#A8E6C7;">·</span>
+      <span style="font:600 21px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:3px 9px;border-radius:7px;">from</code> = 이 표에서</span>
+      <span aria-hidden="true" style="color:#A8E6C7;">·</span>
+      <span style="font:600 21px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:3px 9px;border-radius:7px;">order by created_at desc</code> = 최신 시각부터</span>
+      <span aria-hidden="true" style="color:#A8E6C7;">·</span>
+      <span style="font:600 21px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:3px 9px;border-radius:7px;">limit 5</code> = 5행만</span>
+    </div>
+  </div>
+
+  <div style="flex:1;display:flex;flex-direction:column;gap:14px;margin-top:18px;min-height:0;min-width:0;">
+    <div data-s4-panel style="border-radius:20px;overflow:hidden;box-shadow:0 20px 48px rgba(15,70,54,.2);cursor:pointer;min-width:0;">
+      <div style="display:flex;align-items:center;gap:10px;padding:14px 24px;background:#1e293b;border-bottom:1px solid #334155;">
+        <span style="width:13px;height:13px;border-radius:50%;background:#f87171;display:inline-block;"></span>
+        <span style="width:13px;height:13px;border-radius:50%;background:#fbbf24;display:inline-block;"></span>
+        <span style="width:13px;height:13px;border-radius:50%;background:#34d399;display:inline-block;"></span>
+        <span style="margin-left:10px;font:600 19px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#94a3b8;">SQL</span>
+        <span style="margin-left:auto;font:500 18px/1 'Paperlogy',sans-serif;color:#64748b;">클릭할 때마다 한 줄씩 강조돼요</span>
+      </div>
+      <div style="padding:20px 26px;display:flex;flex-direction:column;gap:10px;background:#0f172a;min-width:0;">
+        <div data-s4-line style="display:flex;gap:18px;align-items:baseline;border-radius:12px;padding:10px 16px;min-width:0;">
+          <span aria-hidden="true" style="flex:none;width:20px;font:600 18px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#64748b;user-select:none;">1</span>
+          <code style="font:600 19px/1.5 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#fde68a;white-space:pre;">select hum, soil, created_at from public.sensor_readings where device_id = 'esp32-07' order by created_at desc limit 5;</code>
+        </div>
+        <div data-s4-line style="display:flex;gap:18px;align-items:baseline;border-radius:12px;padding:10px 16px;min-width:0;">
+          <span aria-hidden="true" style="flex:none;width:20px;font:600 18px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#64748b;user-select:none;">2</span>
+          <code style="font:600 19px/1.5 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#fde68a;white-space:pre;">select count(*) from public.sensor_readings where device_id = 'esp32-07';</code>
+        </div>
+      </div>
+    </div>
+    <p style="margin:0;font:600 21px/1.5 'Paperlogy',sans-serif;color:#2D7A5F;word-break:keep-all;">두 번째 문장은 행 수를 세요 — 30초 뒤 다시 실행해 늘어난 수 ÷ 30이 초당 저장 속도예요</p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 40px;">
+      <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;">
+        <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 21px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;"><code style="font:600 19px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">hum, soil, created_at</code> 처럼 콤마 뒤 한 칸 띄우고 컬럼을 골라 써요</span></li>
+        <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 21px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;"><code style="font:600 19px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">limit 5</code> 자리는 가져올 행 개수예요 — 1~20 사이로만 써요</span></li>
+        <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 21px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">07 자리는 내 방 번호 두 자리 (예: 3번 방 → esp32-03). 이 표의 보드 칸 이름은 device_id예요</span></li>
+      </ul>
+
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-content:start;">
+        <div style="border-radius:14px;background:#FFFFFF;box-shadow:0 8px 22px rgba(15,70,54,.08);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0;">
+          <code style="font:700 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">temp</code>
+          <span style="font:400 18px/1.3 'Paperlogy',sans-serif;color:#555555;">온도</span>
+        </div>
+        <div style="border-radius:14px;background:#FFFFFF;box-shadow:0 8px 22px rgba(15,70,54,.08);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0;">
+          <code style="font:700 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">hum</code>
+          <span style="font:400 18px/1.3 'Paperlogy',sans-serif;color:#555555;">습도</span>
+        </div>
+        <div style="border-radius:14px;background:#FFFFFF;box-shadow:0 8px 22px rgba(15,70,54,.08);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0;">
+          <code style="font:700 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">soil</code>
+          <span style="font:400 18px/1.3 'Paperlogy',sans-serif;color:#555555;">토양수분</span>
+        </div>
+        <div style="border-radius:14px;background:#FFFFFF;box-shadow:0 8px 22px rgba(15,70,54,.08);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0;">
+          <code style="font:700 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#0F4636;">created_at</code>
+          <span style="font:400 18px/1.3 'Paperlogy',sans-serif;color:#555555;">시각</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:14px;">
+    <span style="font:600 20px/1 'Paperlogy',sans-serif;color:#666666;">스마트팜 실물 실습실</span>
+    <span style="font:700 20px/1 'Paperlogy',sans-serif;color:#666666;">24</span>
+  </div>
+</section>
+
+<section data-label="25 STEP 4 표지"
+  data-speaker-notes="⏱ STEP 4 — 7분(87:00~94:00), 마감 94:00. 세부 3단계 위저드: ① 웹캠 연결 1.5분(26장) → 판정 코드 판서 2.5분(27장) → ②③ 촬영 2~3회·HOLD 기준 실험·요약 2.5분. 표지 0.5 포함 7분. 가까이·밝게 / 멀리·어둡게 두 장은 반드시 남긴다 — 활동지 활동 4 ‘한 걸음 더’ 칸에서 신뢰도를 비교한다(앱 STEP 4 판정 카드 아래 HOLD 코드 셀도 같은 자리).
+▶ 도입 멘트: “STEP 2에서 여러분이 AI를 가르쳤죠. 이제 그 AI에게 눈을 달아줄 차례예요. 카메라는 혼자선 아무것도 몰라요 — 여러분이 학습시킨 모델과 만나는 순간, 병해를 감시하는 ‘AI의 눈’이 됩니다.”"
+  style="background:#0F4636;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;box-sizing:border-box;">
+  <div aria-hidden="true" style="font:800 300px/1 'Paperlogy',sans-serif;color:#2D7A5F;letter-spacing:-.02em;">04</div>
+  <div style="display:flex;align-items:center;gap:20px;margin-top:-64px;">
+    <span style="width:52px;height:2px;background:#A8E6C7;opacity:.55;"></span>
+    <span style="font:700 32px/1 'Paperlogy',sans-serif;color:#A8E6C7;letter-spacing:.3em;">STEP 04</span>
+    <span style="width:52px;height:2px;background:#A8E6C7;opacity:.55;"></span>
+  </div>
+  <h1 style="margin:6px 0 0;font:800 66px/1.35 'Paperlogy',sans-serif;color:#FAFAF7;text-align:center;word-break:keep-all;">실물 카메라 연결</h1>
+</section>
+
+<section data-label="26 STEP 4 개념·조작"
+  data-speaker-notes="⏱ 1.5분(87:30~89:00) — 이 장에서는 ① 웹캠 연결과 내 모델 확인까지만(교안 §7 표와 동일). 판정 코드 두 줄은 다음 장(27장 판서, 89:00~91:30)에서 치고, 그 두 줄을 쳐야 「촬영 · AI 판정」이 열린다. 촬영·기록 2.5분(91:30~94:00)은 판서 뒤 앱에서 이어진다. STEP 4 마감 94:00.
+① “웹캠 연결하기” → 브라우저 권한 “허용” → “연결된 카메라”에 웹캠 이름 + 프리뷰에 LIVE 배지. 이 순간 진행도 4/4.
+② “내 AI 모델 불러오기” → “STEP 2에서 학습한 내 모델을 찾았어요!”와 함께 홀드아웃 정확도·학습 샘플 수·epoch·저장 시각이 표시된다.
+③ 잎(또는 견본 사진)을 웹캠 앞에 대고 “촬영 · AI 판정” 2~3회 — 한 장은 가까이·밝게, 한 장은 멀리·어둡게 찍어 신뢰도를 비교하게 한다(활동지 활동 4 ‘한 걸음 더’ 칸에서 쓴다).
+👀 판정 결과는 각자 STEP 2에서 학습시킨 모델에 따라 다르다 — 같은 잎을 찍어도 학생마다 결과가 다를 수 있고, 그 차이가 좋은 토론거리다.
+👀 판단보류가 뜨면 “잎을 더 가까이, 밝게 찍어보세요” — 조명·거리·초점이 신뢰도를 좌우한다. 데이터 품질이 곧 판정 품질임을 실물로 확인하는 장면.
+Q. “영상 전체가 DB에 저장돼요?” → A. 아니요. 영상은 브라우저 안에서만 흐르고, DB에는 스냅샷 파일 이름과 판정 결과 같은 ‘기록’만 저장한다.
+Q. “잎이 아니라 손을 찍으면요?” → A. 이 AI는 두 가지(건강/병해)만 배웠다 — 배운 범위 밖은 억지 분류하거나 판단보류. AI는 학습한 세계 안에서만 판단한다.
+웹캠이 안 되면(권한 거부·미인식) “체험 모드” 배너로 자동 폴백 — USB·권한 정리 후 “웹캠 다시 시도”로 복귀.
+전환: “찍기 전에 코드 두 줄만 보고 갑시다” → 다음 장(판정 코드 판서)."
+  style="background:#FAFAF7;display:flex;flex-direction:column;box-sizing:border-box;padding:60px 96px 40px;">
+  <div style="position:relative;display:flex;flex-direction:column;gap:12px;">
+    <span style="display:inline-flex;align-items:center;padding:8px 20px;border-radius:999px;background:#E8F8F0;color:#2D7A5F;font:700 22px/1 'Paperlogy',sans-serif;letter-spacing:.02em;width:fit-content;">STEP 04 · 실물 카메라 연결</span>
+    <span style="position:absolute;top:2px;right:220px;display:inline-flex;align-items:center;padding:9px 22px;border-radius:999px;background:#0F4636;color:#FAFAF7;font:700 22px/1 'Paperlogy',sans-serif;">진행도 4/4</span>
+    <span style="position:absolute;top:2px;right:0;display:inline-flex;align-items:center;gap:8px;padding:9px 22px;border-radius:999px;background:#E8F8F0;color:#0F4636;font:700 22px/1 'Paperlogy',sans-serif;">✍️ 지금 활동지 4번</span>
+    <h1 style="margin:0;font:800 52px/1.3 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">내가 학습시킨 AI가 실물 잎을 판정합니다</h1>
+  </div>
+
+  <div style="flex:1;display:grid;grid-template-columns:700px 1fr;gap:48px;margin-top:30px;min-height:0;">
+    <div style="display:flex;flex-direction:column;gap:24px;min-height:0;">
+      <div>
+        <h2 style="margin:0 0 10px;font:700 26px/1.2 'Paperlogy',sans-serif;color:#2D7A5F;">개념</h2>
+        <p style="margin:0;font:400 25px/1.65 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">
+          <b style="font-weight:700;color:#0F4636;">USB 웹캠(NC-150)</b>으로 실물 잎을 촬영하면, <b style="font-weight:700;color:#0F4636;">STEP 2에서 내가 학습시킨 모델</b>이 그 자리에서 판정합니다.
+        </p>
+        <p style="margin:14px 0 0;font:700 30px/1.4 'Paperlogy',sans-serif;color:#0F4636;">카메라 + AI = 자동 감시.</p>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <p style="margin:0;font:400 24px/1.6 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">판정 결과는 각자 STEP 2에서 학습시킨 모델에 따라 다릅니다.<br>판단보류가 뜨면 잎을 더 가까이·밝게 찍어 보세요.</p>
+        <p style="margin:0;font:400 22px/1.6 'Paperlogy',sans-serif;color:#666666;word-break:keep-all;">영상 스트림은 브라우저 안에서만 흐르고, DB에는 파일 이름·판정 결과 같은 기록만 저장됩니다.</p>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px;min-height:0;">
+      <div style="border-radius:20px;overflow:hidden;box-shadow:0 18px 46px rgba(15,70,54,.16);border:1px solid #E5E5E5;">
+        <img src="assets/img/app-step4.png" alt="스마트팜 실습실 앱 STEP 4 카메라 연결 화면 — 웹캠 연결, AI 판정, 기록·요약 3단계 위저드와 웹캠 프리뷰" style="display:block;width:100%;height:auto;">
+      </div>
+
+      <div>
+        <h2 style="margin:0 0 14px;font:700 26px/1.2 'Paperlogy',sans-serif;color:#2D7A5F;">조작 순서</h2>
+        <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;">
+          <li style="display:flex;gap:16px;align-items:flex-start;">
+            <span aria-hidden="true" style="flex:none;width:36px;height:36px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 20px/36px 'Paperlogy',sans-serif;text-align:center;">1</span>
+            <span style="font:400 23px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;padding-top:3px;">“웹캠 연결하기” → 카메라 권한 “허용” → LIVE 프리뷰</span>
+          </li>
+          <li style="display:flex;gap:16px;align-items:flex-start;">
+            <span aria-hidden="true" style="flex:none;width:36px;height:36px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 20px/36px 'Paperlogy',sans-serif;text-align:center;">2</span>
+            <span style="font:400 23px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;padding-top:3px;">“내 AI 모델 불러오기” → 내 모델의 정확도·epoch 확인</span>
+          </li>
+          <li style="display:flex;gap:16px;align-items:flex-start;">
+            <span aria-hidden="true" style="flex:none;width:36px;height:36px;border-radius:50%;background:#0F4636;color:#FAFAF7;font:700 20px/36px 'Paperlogy',sans-serif;text-align:center;">3</span>
+            <span style="font:400 23px/1.5 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;padding-top:3px;">잎을 대고 “촬영 · AI 판정” 2~3회</span>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:20px;">
+    <span style="font:600 20px/1 'Paperlogy',sans-serif;color:#666666;">스마트팜 실물 실습실</span>
+    <span style="font:700 20px/1 'Paperlogy',sans-serif;color:#666666;">26</span>
+  </div>
+</section>
+
+<section data-label="27 STEP 4 판서 판정코드"
+  data-speaker-notes="⏱ 2.5분(89:00~91:30). 타이핑을 마친 학생부터 앱으로 돌아가 촬영·기록(91:30~94:00). 첫 판정 전에 이 두 줄을 직접 타이핑해야 “촬영 · AI 판정”이 활성화된다.
+▶ 멘트: “capture는 ‘한 장 찍기’, shot은 방금 찍은 사진을 담은 변수, predict는 AI에게 ‘판정해 봐’라고 시키는 거예요. 파이썬에서 변수에 값 담던 것과 같아요 — 찍은 사진을 shot에 담아서 내 모델에게 보여주는 겁니다.”
+STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다 — 오류창이 처음 어긋난 지점을 짚어주면 소리 내어 읽고 스스로 고치게 한다.
+구제 버튼 안내: “두 번 틀리면 ‘붙여넣어 실행’ 버튼이 생겨요 — 반칙이 아니라 안전장치예요.” 코드를 직접 쓰는 경험은 앞선 시도로 이미 했으니 여기서 막혀 시간을 잃지 않게 한다.
+성공하면 앞 장으로 돌아가 촬영 2~3회 — 가까이·밝게 한 장, 멀리·어둡게 한 장.
+⏱ STEP 4 마감 94:00. 전환: “4/4 완성! 이제 내 앱을 열어봅시다.”"
+  style="background:#FAFAF7;display:flex;flex-direction:column;box-sizing:border-box;padding:56px 96px 40px;">
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <span style="display:inline-flex;align-items:center;padding:8px 20px;border-radius:999px;background:#E8F8F0;color:#2D7A5F;font:700 22px/1 'Paperlogy',sans-serif;letter-spacing:.02em;width:fit-content;">STEP 04 · 판정 코드 판서</span>
+    <h1 style="margin:0;font:800 46px/1.35 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">찍고 판정하기<br>— 두 줄이 무슨 뜻인지 먼저 읽어요</h1>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:6px;">
+      <span style="font:600 24px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:4px 10px;border-radius:8px;">capture</code> = 한 장 찍기</span>
+      <span aria-hidden="true" style="color:#A8E6C7;">·</span>
+      <span style="font:600 24px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:4px 10px;border-radius:8px;">shot</code> = 사진을 담는 변수</span>
+      <span aria-hidden="true" style="color:#A8E6C7;">·</span>
+      <span style="font:600 24px/1.5 'Paperlogy',sans-serif;color:#0F4636;"><code style="font:700 24px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;background:#E8F8F0;padding:4px 10px;border-radius:8px;">predict</code> = 내 모델의 판정</span>
+    </div>
+    <p style="margin:2px 0 0;font:400 24px/1.5 'Paperlogy',sans-serif;color:#555555;word-break:keep-all;">이 줄도 자바스크립트예요.</p>
+  </div>
+
+  <div data-s4-panel style="margin-top:26px;border-radius:22px;overflow:hidden;box-shadow:0 22px 54px rgba(15,70,54,.2);cursor:pointer;">
+    <div style="display:flex;align-items:center;gap:10px;padding:16px 26px;background:#1e293b;border-bottom:1px solid #334155;">
+      <span style="width:14px;height:14px;border-radius:50%;background:#f87171;display:inline-block;"></span>
+      <span style="width:14px;height:14px;border-radius:50%;background:#fbbf24;display:inline-block;"></span>
+      <span style="width:14px;height:14px;border-radius:50%;background:#34d399;display:inline-block;"></span>
+      <span style="margin-left:10px;font:600 20px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#94a3b8;">JavaScript</span>
+      <span style="margin-left:auto;font:500 19px/1 'Paperlogy',sans-serif;color:#64748b;">클릭할 때마다 한 줄씩 강조돼요</span>
+    </div>
+    <div style="padding:26px 30px;display:flex;flex-direction:column;gap:14px;background:#0f172a;">
+      <div data-s4-line style="display:flex;gap:22px;align-items:baseline;border-radius:12px;padding:14px 18px;">
+        <span aria-hidden="true" style="flex:none;width:22px;font:600 22px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#64748b;user-select:none;">1</span>
+        <code style="font:600 30px/1.5 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#fde68a;white-space:pre;">const shot = webcam.capture();</code>
+      </div>
+      <div data-s4-line style="display:flex;gap:22px;align-items:baseline;border-radius:12px;padding:14px 18px;">
+        <span aria-hidden="true" style="flex:none;width:22px;font:600 22px/1 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#64748b;user-select:none;">2</span>
+        <code style="font:600 30px/1.5 'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;color:#fde68a;white-space:pre;">const result = model.predict(shot);</code>
+      </div>
+    </div>
+  </div>
+
+  <ul style="list-style:none;margin:24px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 40px;">
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">찍은 사진을 shot에 담고, 그 shot을 내 모델에게 보여주는 두 줄이에요</span></li>
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">파이썬에서 변수에 값 담던 것과 같습니다. 이름을 붙여 값을 담는 일이에요</span></li>
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">자바스크립트라서 문장 끝에 세미콜론(;)을 붙여요. 괄호까지 그대로 써야 실행돼요</span></li>
+    <li style="display:flex;gap:12px;"><span aria-hidden="true" style="color:#2D7A5F;font-weight:700;">·</span><span style="font:400 23px/1.55 'Paperlogy',sans-serif;color:#333333;word-break:keep-all;">두 줄을 다 치면 “촬영 · AI 판정” 버튼이 열려요. 이후에는 버튼만 누르면 돼요</span></li>
+  </ul>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:16px;">
+    <span style="font:600 20px/1 'Paperlogy',sans-serif;color:#666666;">스마트팜 실물 실습실</span>
+    <span style="font:700 20px/1 'Paperlogy',sans-serif;color:#666666;">27</span>
+  </div>
+</section>
