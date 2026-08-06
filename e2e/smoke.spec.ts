@@ -154,9 +154,12 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // ?room 덮어쓰기는 1회용 — 소비 후 주소에서 사라진다 (새로고침이 재배정을 안 되돌림)
     await expect(page).not.toHaveURL(/room=/);
 
-    // "방 배정 다시 하기" → 진입 화면에서 3번 방 선택 → 새로고침해도 3번 유지
+    // "방 배정 다시 하기"는 /teacher 화면의 「이 PC 정리」에서 실행한다 (허브가 아니다)
+    // → 실습실로 돌아가면 진입 화면에서 3번 방 선택 → 새로고침해도 3번 유지
     page.on("dialog", (dialog) => dialog.accept());
+    await page.goto("/teacher");
     await page.getByRole("button", { name: "방 배정 다시 하기 (선생님용)" }).click();
+    await page.getByRole("link", { name: "실습실로 ›" }).click();
     await expect(
       page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
     ).toBeVisible();
@@ -695,6 +698,68 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("아직 올라온 기록이 없어요", { exact: false })).toHaveCount(0);
     await expect(page.getByText(/오류|실패/)).toHaveCount(0);
     await expect(page.getByRole("link", { name: "실습실로 ›" })).toBeVisible();
+  });
+
+  test("3f. 선생님 화면 /teacher — 「이 PC 정리」가 서버 초기화 패널과 분리돼 있고 두 버튼이 실제로 동작한다", async ({
+    page,
+  }) => {
+    // 4번 방에 진행 상태를 하나 심어 둔다 — 「모든 방 초기화」가 실제로 지우는지 확인용
+    await lockRoom(page, "4");
+    await page.addInitScript((key) => {
+      localStorage.setItem(
+        key as string,
+        JSON.stringify({
+          stations: {
+            weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
+            yolo: { active: false, payload: null },
+            sensor: { active: false, payload: null },
+            camera: { active: false, payload: null },
+          },
+          weather_cache: [],
+          diagnoses: [],
+          sensor_readings: [],
+          camera_frames: [],
+          yolo_runs: [],
+          yolo_tests: [],
+          camera_summary: "",
+          automation_rules: [],
+          quiz: null,
+        })
+      );
+    }, "dg_sim_state:4");
+    await page.goto("/teacher");
+
+    // 「이 PC 정리」는 위 「실습 데이터 초기화」(서버·PIN) 패널과 별개 구역이다 —
+    //   같은 구역에 섞여 있으면 서버 초기화 버튼처럼 보인다.
+    // hasText 만으로는 부족하다 — 위 「실습 데이터 초기화」 패널의 안내 문구가 이 구역
+    //   이름을 그대로 인용해서, section 텍스트 부분일치로는 두 구역이 다 걸린다.
+    const localSection = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "이 PC 정리 (선생님용)", exact: true }),
+    });
+    await expect(localSection.getByRole("button", { name: "모든 방 초기화 (선생님용)" })).toBeVisible();
+    await expect(localSection.getByRole("button", { name: "방 배정 다시 하기 (선생님용)" })).toBeVisible();
+    // PIN 을 넣어야 하는 서버 초기화 버튼("초기화 실행")은 이 구역 안에 없다
+    await expect(localSection.getByRole("button", { name: "초기화 실행" })).toHaveCount(0);
+
+    // "모든 방 초기화" — 이 PC 의 4번 방 진행 상태가 실제로 비워지는지 확인
+    page.on("dialog", (dialog) => dialog.accept());
+    await localSection.getByRole("button", { name: "모든 방 초기화 (선생님용)" }).click();
+    await expect(page.getByText("이 PC 의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요", { exact: false })).toBeVisible();
+    await page.getByRole("link", { name: "실습실로 ›" }).click();
+    await expect(page.getByText("0 / 4")).toBeVisible(); // 방 잠금(4번)은 유지, 진행만 초기화
+    await expect(page.getByText("4번 방 · 보드 esp32-04").first()).toBeVisible();
+
+    // "방 배정 다시 하기" — 방 잠금이 풀려 진입 화면으로 돌아간다
+    await page.goto("/teacher");
+    await page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "이 PC 정리 (선생님용)", exact: true }) })
+      .getByRole("button", { name: "방 배정 다시 하기 (선생님용)" })
+      .click();
+    await page.getByRole("link", { name: "실습실로 ›" }).click();
+    await expect(
+      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
+    ).toBeVisible();
   });
 
   test("4. STEP 3 체험 모드 — 위저드(전원 게이트→측정→탐정)·센서 완료 배지·물 주기 시 토양수분 +20 이상", async ({

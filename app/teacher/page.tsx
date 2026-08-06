@@ -11,6 +11,10 @@
 //       · **초기화 패널의 유일한 방어는 PIN 하나다.** PIN 은 배포 환경변수(EDU_RESET_PIN)로
 //         반드시 바꿔 두고, 교사용 문서(강사 가이드·1분 카드)에만 적는다 — 학생 배부물
 //         (student-help·활동지)에는 적지 않는다.
+//   ▸ "이 PC 정리" 구역(LocalCleanupSection)도 학생 허브에서 이리로 옮겨 왔다 — 지우는
+//     대상이 이 PC 의 localStorage 뿐이라 서버 초기화(위 ResetPanel)와 완전히 다른데,
+//     학생 허브에 나란히 있으면 그 차이가 안 보였다. PIN 도 안 걸려 있다(어차피 서버를
+//     안 건드리는 조작이라 실수로 눌려도 이 PC 진행 상태만 사라진다 — 확인창 2회가 방어선).
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -20,10 +24,10 @@ import {
   type RoomScoreRow,
 } from "@/lib/eduSupabase";
 import { resetAllRoomsFully } from "@/lib/resetLocal";
-import { ROOMS } from "@/lib/sim";
+import { ROOMS, clearRoom } from "@/lib/sim";
 import { fmtTime, LangToggle, TestModeBanner } from "../control/shared";
 import { getLang, useLang, type Lang } from "@/lib/lang";
-import { Sprout, Trophy, RotateCcw, TriangleAlert, Eraser } from "lucide-react";
+import { Sprout, Trophy, RotateCcw, TriangleAlert, Eraser, Laptop } from "lucide-react";
 
 const POLL_MS = 10_000;
 
@@ -136,9 +140,24 @@ const COPY = {
     runBtn: "초기화 실행",
     alsoLocal: "이 PC 의 진행 상태와 학습 모델도 함께 지우기",
     perPcNote: (
-      <>학생 PC 각각에 쌓인 진행 상태는 서버가 지울 수 없어요. 그건 각 PC 의 허브
-      하단에서 &lsquo;모든 방 초기화 (선생님용)&rsquo;를 눌러 주세요.</>
+      <>학생 PC 각각에 쌓인 진행 상태는 서버가 지울 수 없어요. 그건 각 PC 에서 이 화면(/teacher)
+      아래 &lsquo;이 PC 정리 (선생님용)&rsquo;의 &lsquo;모든 방 초기화 (선생님용)&rsquo;를 눌러 주세요.</>
     ),
+    localTitle: "이 PC 정리 (선생님용)",
+    localDesc: (
+      <>여기 두 버튼은 지금 이 화면을 보고 있는 PC 의 저장 공간만 지웁니다. 위 리더보드·초기화
+      패널은 서버 기록이고, 이 구역은 이 PC 안에만 남은 기록이에요. 학생 PC 를 정리하려면
+      그 PC 에서 이 화면을 열어 눌러 주세요.</>
+    ),
+    resetAllBtn: "모든 방 초기화 (선생님용)",
+    resetAllDone: "이 PC 의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요.",
+    resetAllConfirm1: "모든 방(1~15번)의 데이터를 초기화할까요?",
+    resetAllConfirm2:
+      "이 PC에 저장된 15개 방의 기록이 전부 지워집니다 (다른 PC와 서버 기록은 그대로예요). 되돌릴 수 없어요. 정말 진행할까요?",
+    reassignBtn: "방 배정 다시 하기 (선생님용)",
+    reassignConfirm1: "이 PC의 방 배정을 다시 할까요? 방 선택 화면으로 돌아갑니다.",
+    reassignConfirm2: "방 잠금만 풀립니다. 방 데이터는 남아 있어요. 정말 진행할까요?",
+    reassignDone: "이 PC의 방 배정을 풀었어요. ‘실습실로’를 누르면 방 선택 화면이 보여요.",
     labName: "스마트팜 실습실",
     teacherBadge: "선생님 화면",
     backToLab: "실습실로 ›",
@@ -161,7 +180,7 @@ const COPY = {
     roomsPosted: (n: number, total: number) => `${total}개 방 중 ${n}개 방이 기록을 올렸어요`,
     roomsMissing: (rooms: string) => ` · 아직 없는 방 ${rooms}번`,
     notConfiguredReset:
-      "교육용 데이터베이스가 없는 빌드라 서버 초기화는 할 수 없어요. 이 PC 에 쌓인 진행 상태는 허브 하단의 ‘모든 방 초기화 (선생님용)’로 지웁니다.",
+      "교육용 데이터베이스가 없는 빌드라 서버 초기화는 할 수 없어요. 이 PC 에 쌓인 진행 상태는 아래 ‘이 PC 정리 (선생님용)’의 ‘모든 방 초기화 (선생님용)’로 지웁니다.",
     thRank: "순위",
     thRoom: "방",
     thAcc: "검증 정확도",
@@ -195,9 +214,25 @@ const COPY = {
     runBtn: "Run reset",
     alsoLocal: "Also clear this PC's progress and trained model",
     perPcNote: (
-      <>The server can&apos;t clear progress stored on each student PC. For that, use
-      &lsquo;Reset all rooms (for teachers)&rsquo; at the bottom of each PC&apos;s hub.</>
+      <>The server can&apos;t clear progress stored on each student PC. For that, open this
+      screen (/teacher) on that PC and use &lsquo;Reset all rooms (for teachers)&rsquo; under
+      &lsquo;Clean up this PC (for teachers)&rsquo;.</>
     ),
+    localTitle: "Clean up this PC (for teachers)",
+    localDesc: (
+      <>These two buttons only clear storage on the PC you&apos;re looking at right now. The
+      leaderboard and reset panel above are server records; this section is what&apos;s left
+      on this PC. To clean up a student PC, open this screen on that PC and press these.</>
+    ),
+    resetAllBtn: "Reset all rooms (for teachers)",
+    resetAllDone: "Cleared this PC's 15 rooms, the trained model, and test mode.",
+    resetAllConfirm1: "Reset data for all rooms (1–15)?",
+    resetAllConfirm2:
+      "This wipes the records of all 15 rooms stored on this PC (other PCs and the server are untouched). It can't be undone. Continue?",
+    reassignBtn: "Reassign room (for teachers)",
+    reassignConfirm1: "Reassign this PC's room? You'll return to the room selection screen.",
+    reassignConfirm2: "Only the room lock is released — room data stays. Continue?",
+    reassignDone: "This PC's room assignment is unlocked. Press ‘To the lab’ to see the room selection screen.",
     labName: "Smart Farm Lab",
     teacherBadge: "Teacher view",
     backToLab: "To the lab ›",
@@ -219,7 +254,7 @@ const COPY = {
     roomsPosted: (n: number, total: number) => `${n} of ${total} rooms have posted a score`,
     roomsMissing: (rooms: string) => ` · still missing: ${rooms}`,
     notConfiguredReset:
-      "This build has no education database, so there is nothing to reset on the server. To clear this PC, use ‘Reset all rooms (for teachers)’ at the bottom of the hub.",
+      "This build has no education database, so there is nothing to reset on the server. To clear this PC, use ‘Reset all rooms (for teachers)’ under ‘Clean up this PC (for teachers)’ below.",
     thRank: "Rank",
     thRoom: "Room",
     thAcc: "Validation accuracy",
@@ -392,6 +427,67 @@ function ResetPanel() {
       )}
 
       <p className="mt-4 text-xs text-txt3 leading-relaxed">{c.perPcNote}</p>
+    </section>
+  );
+}
+
+// ━━━ "이 PC 정리" — 학생 허브에 있던 두 버튼(선생님용)을 그대로 이식 ━━━
+//   ▸ 위 ResetPanel과 지우는 대상이 전혀 다르다 — 저건 서버(리더보드·측정값·보드 상태),
+//     이건 **지금 이 화면을 보고 있는 PC 의 localStorage** 뿐이다. 그래서 일부러 다르게
+//     그린다 — 점선 테두리·중립색 텍스트 버튼(ResetPanel의 채운 빨간 버튼과 대비), PIN 없음.
+//   ▸ 확인 흐름·완료 메시지는 학생 허브(app/control/page.tsx)에 있던 것을 그대로 가져왔다.
+function LocalCleanupSection() {
+  const lang = useLang();
+  const c = COPY[lang];
+  // 「모든 방 초기화」는 지운 뒤 화면이 조용해서 눌렸는지 알 수 없었다 — 결과를 한 줄로 남긴다
+  const [resetAllDone, setResetAllDone] = useState(false);
+  // 「방 배정 다시 하기」도 같은 문제였다 — 이 화면은 방 상태를 구독하지 않아서(학생 허브와
+  //   달리) clearRoom() 직후 화면이 그대로였다. 위 resetAllDone과 같은 방식으로 알린다.
+  const [reassignDone, setReassignDone] = useState(false);
+
+  return (
+    <section className="mt-10 rounded-2xl border border-dashed border-brd p-5 sm:p-6 max-w-2xl">
+      <h2 className="text-lg font-extrabold mb-1.5 flex items-center gap-2 text-txt2">
+        <Laptop className="w-5 h-5 text-txt3 shrink-0" />
+        {c.localTitle}
+      </h2>
+      <p className="text-sm text-txt3 leading-relaxed mb-4">{c.localDesc}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => {
+            const cc = COPY[getLang()];
+            if (confirm(cc.resetAllConfirm1) && confirm(cc.resetAllConfirm2)) {
+              setResetAllDone(false);
+              void resetAllRoomsFully().then(() => setResetAllDone(true));
+            }
+          }}
+          className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
+        >
+          {c.resetAllBtn}
+        </button>
+        <button
+          onClick={() => {
+            const cc = COPY[getLang()];
+            if (confirm(cc.reassignConfirm1) && confirm(cc.reassignConfirm2)) {
+              clearRoom();
+              setReassignDone(true);
+            }
+          }}
+          className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
+        >
+          {c.reassignBtn}
+        </button>
+      </div>
+      {resetAllDone && (
+        <p role="status" className="mt-3 text-xs font-bold text-g1">
+          ✓ {c.resetAllDone}
+        </p>
+      )}
+      {reassignDone && (
+        <p role="status" className="mt-3 text-xs font-bold text-g1">
+          ✓ {c.reassignDone}
+        </p>
+      )}
     </section>
   );
 }
@@ -577,6 +673,9 @@ export default function TeacherPage() {
             {c.notConfiguredReset}
           </p>
         )}
+
+        {/* 서버 설정과 무관하게 항상 뜬다 — 이 구역은 서버가 아니라 이 PC 만 지운다 */}
+        <LocalCleanupSection />
       </main>
     </div>
   );

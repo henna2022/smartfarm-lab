@@ -499,7 +499,7 @@ export function depthSummary(s: RoomState): {
 // ━━━ 현재 방 번호 외부 스토어 (교사 배정 후 잠금) ━━━
 //   ▸ 학생은 진입 화면에서 한 번 고르면 그 뒤로 바꿀 수 없다(잠금).
 //   ▸ 선생님용 예외: ① URL ?room=N 으로 덮어쓰기(하드 로드 시 반영),
-//     ② 허브의 "방 배정 다시 하기"(clearRoom)로 잠금 해제.
+//     ② /teacher 화면의 "방 배정 다시 하기"(clearRoom)로 잠금 해제.
 let currentRoom: string | null = null;
 const roomListeners = new Set<() => void>();
 

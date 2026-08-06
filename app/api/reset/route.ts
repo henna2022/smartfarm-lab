@@ -7,8 +7,8 @@ import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
 //   ▸ 지우는 대상: 리더보드(room_scores) · 측정값(sensor_readings) ·
 //     보드 제어 상태(devices 를 기본값으로 되돌림).
 //   ▸ 각 PC 브라우저에 쌓이는 진행 상태(localStorage)와 학습 모델(IndexedDB)은
-//     서버가 지울 수 없다 — 그건 /teacher 화면이 자기 PC 분을 직접 지우고,
-//     학생 PC 는 허브의 "모든 방 초기화"로 처리한다.
+//     서버가 지울 수 없다 — 그건 /teacher 화면 아래 "이 PC 정리"가 자기 PC 분을 직접
+//     지우고, 학생 PC 는 그 PC 에서 /teacher 를 열어 "모든 방 초기화"로 처리한다.
 //   ▸ PIN 은 서버에서 검사한다. 클라이언트 번들에 넣으면 학생이 그대로 읽는다.
 //     실수로 누르는 것을 막는 잠금장치이지 보안 장치가 아니다 —
 //     주소를 아는 사람은 PIN 을 추측해 볼 수 있다.

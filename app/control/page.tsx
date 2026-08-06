@@ -8,11 +8,10 @@ import {
   Station,
   useRoom,
   useRoomState,
-  clearRoom,
   completedCount,
   isStorageLimited,
 } from "@/lib/sim";
-import { resetRoomFully, resetAllRoomsFully } from "@/lib/resetLocal";
+import { resetRoomFully } from "@/lib/resetLocal";
 import {
   LabShell,
   SupabasePanel,
@@ -86,7 +85,7 @@ const COPY = {
     entrySub: "내 보드에 붙은 스티커 번호와 같아요. 한 번 고르면 이 PC에 고정돼요.",
     entryFoot: (
       <>
-        잘못 골랐다면 선생님께 말해요. (선생님: 허브의 &lsquo;방 배정 다시 하기&rsquo; 또는
+        잘못 골랐다면 선생님께 말해요. (선생님: /teacher 화면의 &lsquo;방 배정 다시 하기&rsquo; 또는
         주소 뒤에 <span className="inline-block">?room=번호)</span>
       </>
     ),
@@ -95,7 +94,7 @@ const COPY = {
     hubTitle: "스마트팜 실습실",
     hubDesc: (
       <>아래 4단계를 직접 연결해서 <b className="text-g1">나만의 스마트팜 앱</b>을
-      완성해요. 연습용 공간이라 마음껏 눌러봐도 괜찮아요.</>
+      완성해요.</>
     ),
     credit: "본 교육 프로그램 제작 · 이주원",
     completion: "내 앱 완성도",
@@ -118,13 +117,6 @@ const COPY = {
     // 되돌릴 수 없는 조작이고, 확인은 한 번뿐이다.
     resetRoomConfirm: (room: string) =>
       `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다 — 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 모델, STEP 3 SQL·GPIO 기록, STEP 4 판정 코드 통과, 캡스톤 변수 이름 아홉 개와 만든 규칙 전부, 위저드 진행 위치.\n\n되돌릴 수 없어요. 방 번호와 언어 설정은 그대로예요.`,
-    resetAllBtn: "모든 방 초기화 (선생님용)",
-    resetAllDone: "이 PC 의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요.",
-    resetAllConfirm1: "모든 방(1~15번)의 데이터를 초기화할까요?",
-    resetAllConfirm2: "이 PC에 저장된 15개 방의 기록이 전부 지워집니다 (다른 PC와 서버 기록은 그대로예요). 되돌릴 수 없어요. 정말 진행할까요?",
-    reassignBtn: "방 배정 다시 하기 (선생님용)",
-    reassignConfirm1: "이 PC의 방 배정을 다시 할까요? 방 선택 화면으로 돌아갑니다.",
-    reassignConfirm2: "방 잠금만 풀립니다. 방 데이터는 남아 있어요. 정말 진행할까요?",
     leaderboardLink: "방별 리더보드 (선생님용) ↗",
   },
   en: {
@@ -134,15 +126,14 @@ const COPY = {
     ),
     entrySub: "It matches the sticker on your board. Once picked, it's locked to this PC.",
     entryFoot: (
-      <>Picked wrong? Tell your teacher. (Teachers: use &lsquo;Reassign room&rsquo; on the hub, or
+      <>Picked wrong? Tell your teacher. (Teachers: use &lsquo;Reassign room&rsquo; on the /teacher screen, or
       add ?room=number to the address)</>
     ),
     roomAria: (r: string) => `Room ${r}`,
     storageLimited: "⚠️ Saving is limited on this PC — your progress may disappear on refresh",
     hubTitle: "Smart Farm Lab",
     hubDesc: (
-      <>Connect the 4 steps below yourself to build <b className="text-g1">your own smart farm app</b>.
-      This is a practice space, so feel free to click around.</>
+      <>Connect the 4 steps below yourself to build <b className="text-g1">your own smart farm app</b>.</>
     ),
     credit: "Program created by Lee Juwon",
     completion: "App completion",
@@ -163,13 +154,6 @@ const COPY = {
     resetRoomBtn: "↺ Reset this room (start over)",
     resetRoomConfirm: (room: string) =>
       `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the model trained in STEP 2, STEP 3 SQL/GPIO records, the STEP 4 code gate, the nine capstone variable names and every rule you made, and your wizard position.\n\nIt can't be undone. Your room number and language stay.`,
-    resetAllBtn: "Reset all rooms (for teachers)",
-    resetAllDone: "Cleared this PC's 15 rooms, the trained model, and test mode.",
-    resetAllConfirm1: "Reset data for all rooms (1–15)?",
-    resetAllConfirm2: "This wipes the records of all 15 rooms stored on this PC (other PCs and the server are untouched). It can't be undone. Continue?",
-    reassignBtn: "Reassign room (for teachers)",
-    reassignConfirm1: "Reassign this PC's room? You'll return to the room selection screen.",
-    reassignConfirm2: "Only the room lock is released — room data stays. Continue?",
     leaderboardLink: "Room leaderboard (for teachers) ↗",
   },
 } as const;
@@ -221,8 +205,6 @@ export default function ControlHubPage() {
 
   // 학교 PC(키오스크·시크릿 모드 등)에서 localStorage 저장이 막힌 경우 안내
   const [storageLimited, setStorageLimited] = useState(false);
-  // 「모든 방 초기화」는 지운 뒤 화면이 조용해서 눌렸는지 알 수 없었다 — 결과를 한 줄로 남긴다
-  const [resetAllDone, setResetAllDone] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- isStorageLimited()는 localStorage 쓰기 프로브라 렌더 중 호출 불가, SSR 불일치 방지 위해 마운트 후 1회만 반영(설계 의도)
     setStorageLimited(isStorageLimited());
@@ -433,31 +415,11 @@ export default function ControlHubPage() {
           >
             {c.resetRoomBtn}
           </button>
-          <button
-            onClick={() => {
-              const cc = COPY[getLang()];
-              if (confirm(cc.resetAllConfirm1) && confirm(cc.resetAllConfirm2)) {
-                setResetAllDone(false);
-                void resetAllRoomsFully().then(() => setResetAllDone(true));
-              }
-            }}
-            className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
-          >
-            {c.resetAllBtn}
-          </button>
-          <button
-            onClick={() => {
-              const cc = COPY[getLang()];
-              if (confirm(cc.reassignConfirm1) && confirm(cc.reassignConfirm2)) {
-                clearRoom();
-              }
-            }}
-            className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
-          >
-            {c.reassignBtn}
-          </button>
-          {/* 방별 리더보드는 학생 화면에서 떼어내 /teacher 로 옮겼다.
-              여기에는 찾아갈 수 있게 조용한 링크만 남긴다 (표는 학생 화면에 그리지 않는다) */}
+          {/* 「모든 방 초기화」·「방 배정 다시 하기」(선생님용)는 /teacher 로 옮겼다 —
+              둘 다 서버가 아니라 이 PC 의 localStorage 만 건드리는데, 학생 허브에 있으면
+              서버 초기화(/teacher 의 「실습 데이터 초기화」)와 성격이 다르다는 게 한눈에 안 들어왔다.
+              방별 리더보드도 같은 이유로 여기서는 찾아갈 수 있는 조용한 링크만 남긴다
+              (표는 학생 화면에 그리지 않는다). */}
           <Link
             href="/teacher"
             className="text-xs font-bold text-txt3 px-3 py-2 hover:text-g1 underline underline-offset-2"
@@ -465,11 +427,6 @@ export default function ControlHubPage() {
             {c.leaderboardLink}
           </Link>
         </div>
-        {resetAllDone && (
-          <p role="status" className="mt-3 text-xs font-bold text-g1">
-            ✓ {c.resetAllDone}
-          </p>
-        )}
       </section>
     </LabShell>
   );

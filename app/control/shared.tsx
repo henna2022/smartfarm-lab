@@ -659,8 +659,8 @@ export function TeacherCheckButton({
   useEffect(() => setMounted(true), []);
 
   // 이 오버레이는 화면을 통째로 덮지만 **키보드는 뒤에 그대로 닿았다** — 흰 화면 뒤의
-  //   「모든 방 초기화」·「방 배정 다시 하기」가 Tab 으로 잡히고, ESC 로 닫을 수도 없었다.
-  //   교사가 교탁에서 띄워 두는 화면이라 그 두 버튼이 뒤에 살아 있는 것이 특히 나쁘다.
+  //   「이 방 초기화」 같은 버튼이 Tab 으로 잡히고, ESC 로 닫을 수도 없었다.
+  //   교사가 교탁에서 띄워 두는 화면이라 뒤에 살아 있는 버튼이 있는 것이 특히 나쁘다.
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
