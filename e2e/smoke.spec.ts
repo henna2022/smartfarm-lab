@@ -762,6 +762,136 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
   });
 
+  test("3g. STEP 2 실험④ 「loss를 더 낮춰 보기」 — 학습마다 기록표에 자동 적재·최저 loss 배지·새로고침 유지·방 초기화 후 삭제", async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    await lockRoom(page);
+    await page.goto("/control/yolo");
+    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+      timeout: 120_000,
+    });
+
+    // 테스트 모드 — 웹캠·홀드아웃은 기본값 그대로 두고 학습 단계로 바로 간다
+    // (실험④는 canTrain=샘플 수 조건만 보므로, 시험 문제는 자동 선택된 기본값으로 충분하다)
+    page.once("dialog", (d) => d.accept(TEST_PIN));
+    await page.getByRole("button", { name: "테스트 모드" }).click();
+    await expect(page.getByText("단계 잠금이 풀려 있어요", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "1단계 견본 데이터" }).click();
+    await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
+    await expect(page.getByText("16장", { exact: true })).toHaveCount(1, {
+      timeout: 120_000,
+    });
+    await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
+    await expect(page.getByText("16장", { exact: true })).toHaveCount(2, {
+      timeout: 120_000,
+    });
+
+    await page.getByRole("button", { name: "4단계 학습" }).click();
+    await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
+
+    // 학습 전에는 아직 기록표 카드 자체가 없다 (순수 추가 — lossRuns.length > 0 게이트)
+    await expect(page.getByRole("table", { name: /학습 시도 기록/ })).toHaveCount(0);
+
+    const configCell = page.locator("#yolo-config-cell");
+    // 실행/다시 실행 — 라벨이 바뀌어도 같은 셀(root) 안의 버튼은 하나뿐이라 그대로 짚을 수 있다
+    const runCellBtn = configCell.locator("xpath=ancestor::div[2]").getByRole("button");
+
+    // 1회차 — epochs 15, learningRate 0.001
+    await configCell.fill("const config = { epochs: 15, learningRate: 0.001 };");
+    await runCellBtn.click();
+    await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
+      timeout: 120_000,
+    });
+
+    // 학습을 실행하자마자(평가 전에도) 기록표에 1행이 자동으로 쌓인다 — 학생이 따로 안 적어도 된다
+    const lossTable = page.getByRole("table", { name: /학습 시도 기록/ });
+    await expect(lossTable).toBeVisible();
+    await expect(lossTable.locator("tbody tr")).toHaveCount(1);
+
+    let state = await readState(page);
+    expect(state.yolo_loss_runs).toHaveLength(1);
+    expect(state.yolo_loss_runs[0].epochs).toBe(15);
+    expect(state.yolo_loss_runs[0].learningRate).toBe(0.001);
+    expect(state.yolo_loss_runs[0].trainLoss).toBeGreaterThanOrEqual(0);
+    expect(state.yolo_loss_runs[0].valAcc).toBeGreaterThanOrEqual(0);
+    expect(state.yolo_loss_runs[0].valAcc).toBeLessThanOrEqual(100);
+    // 아직 ⑤ 홀드아웃 평가를 안 했으므로 이 행의 홀드아웃 정확도는 없다("있으면"만 채워짐)
+    expect(state.yolo_loss_runs[0].holdoutAcc).toBeUndefined();
+
+    // 2회차 — 서로 다른 값(epochs 30)으로 다시 학습
+    await configCell.fill("const config = { epochs: 30, learningRate: 0.001 };");
+    await runCellBtn.click();
+    await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
+      timeout: 120_000,
+    });
+    await expect(lossTable.locator("tbody tr")).toHaveCount(2);
+
+    state = await readState(page);
+    expect(state.yolo_loss_runs).toHaveLength(2);
+    expect(state.yolo_loss_runs[1].epochs).toBe(30);
+
+    // 최저 loss 배지 — 실측치(두 행의 trainLoss) 기준으로 정확히 그 행에만 붙는다
+    const minLossIdx =
+      state.yolo_loss_runs[0].trainLoss <= state.yolo_loss_runs[1].trainLoss ? 0 : 1;
+    const maxValAccIdx =
+      state.yolo_loss_runs[0].valAcc >= state.yolo_loss_runs[1].valAcc ? 0 : 1;
+    await expect(lossTable.getByText("최저", { exact: true })).toHaveCount(1);
+    await expect(
+      lossTable.locator("tbody tr").nth(minLossIdx).getByText("최저", { exact: true })
+    ).toBeVisible();
+    await expect(lossTable.getByText("최고", { exact: true })).toHaveCount(1);
+    await expect(
+      lossTable.locator("tbody tr").nth(maxValAccIdx).getByText("최고", { exact: true })
+    ).toBeVisible();
+
+    // 반전 발견 문구는 조건부 — 두 배지가 같은 행이면 다른 문구, 다른 행이면 반전 문구
+    // (둘 중 정확히 하나만 뜬다. 거짓을 참으로 말하지 않는다는 요구를 실측치로 확인한다)
+    if (minLossIdx !== maxValAccIdx) {
+      await expect(
+        page.getByText("훈련 loss가 가장 낮은 판이 실력(검증 정확도)도 가장 좋지는 않았어요", {
+          exact: false,
+        })
+      ).toBeVisible();
+      await expect(page.getByText("아직 갈리지 않았어요", { exact: false })).toHaveCount(0);
+    } else {
+      await expect(page.getByText("아직 갈리지 않았어요", { exact: false })).toBeVisible();
+    }
+
+    // 「지금 설정」 — 마지막으로 실행한 값(epochs 30·learningRate 0.001)이 그대로 보인다
+    await expect(page.getByText(/지금 설정/)).toBeVisible();
+
+    // ⑤ 홀드아웃 평가를 마치면 방금 학습(2회차) 행의 홀드아웃 정확도가 뒤늦게 채워진다
+    await page.getByRole("button", { name: "5단계 홀드아웃 평가" }).click();
+    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
+    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
+      timeout: 60_000,
+    });
+    state = await readState(page);
+    expect(state.yolo_loss_runs).toHaveLength(2);
+    expect(state.yolo_loss_runs[0].holdoutAcc).toBeUndefined(); // 1회차는 그대로 비어 있다
+    expect(state.yolo_loss_runs[1].holdoutAcc).toBeGreaterThanOrEqual(0);
+    expect(state.yolo_loss_runs[1].holdoutAcc).toBeLessThanOrEqual(100);
+
+    // 새로고침해도 남는다(방별 저장) — 위저드 위치는 마지막으로 보던 단계(⑤)에서 이어진다
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
+    // 기록표 자체는 ④ 학습 단계 카드라 거기로 돌아가 확인한다 — 데이터(저장)는 이미 남아 있다
+    await page.getByRole("button", { name: "4단계 학습" }).click();
+    await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
+    await expect(page.getByRole("table", { name: /학습 시도 기록/ }).locator("tbody tr")).toHaveCount(2);
+
+    // 「이 방 초기화」 후에는 사라진다
+    await page.goto("/control");
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "이 방 초기화 (처음부터 다시)" }).click();
+    await expect(page.getByText("0 / 4")).toBeVisible();
+    state = await readState(page);
+    expect(state.yolo_loss_runs).toEqual([]);
+  });
+
   test("4. STEP 3 체험 모드 — 위저드(전원 게이트→측정→탐정)·센서 완료 배지·물 주기 시 토양수분 +20 이상", async ({
     page,
   }) => {

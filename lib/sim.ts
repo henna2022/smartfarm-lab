@@ -57,6 +57,13 @@ export interface YoloQualityRun {
   expAcc: number; // 실험 조건 검증 정확도 %
   at: string; // ISO 시각
 } // STEP2 데이터 품질 실험 기록
+export interface YoloLossRun {
+  epochs: number;
+  learningRate: number;
+  trainLoss: number; // 이번 학습 마지막 epoch의 훈련 loss (소수 셋째 자리, model.fit() 실측치)
+  valAcc: number; // 이번 학습 마지막 epoch의 검증 정확도 %(model.fit()의 validationData=홀드아웃)
+  holdoutAcc?: number; // ⑤ 홀드아웃 평가(개별 채점)의 실측 정확도 % — 아직 안 했으면 없음
+} // STEP2 실험④ 「loss를 더 낮춰 보기」 기록표 — 학습을 실행할 때마다 한 행씩 쌓인다
 export interface AutoRule {
   id: number;
   source: Station;
@@ -82,6 +89,7 @@ export interface RoomState {
   yolo_runs: YoloRun[]; // STEP2 실험 로그(에폭별 정확도)
   yolo_tests: YoloTest[]; // STEP2 혼동행렬(정답 vs 예측)
   yolo_quality: YoloQualityRun[]; // STEP2 데이터 품질 실험(데이터 양·라벨 오염)
+  yolo_loss_runs: YoloLossRun[]; // STEP2 실험④ 「loss를 더 낮춰 보기」 기록표
   camera_summary: string; // STEP4 카메라가 본 것 요약
   automation_rules: AutoRule[]; // 캡스톤 자동화 규칙
   quiz: { score: number; total: number; at: string } | null; // 마무리 골든벨 퀴즈 결과
@@ -167,6 +175,7 @@ function emptyState(): RoomState {
     yolo_runs: [],
     yolo_tests: [],
     yolo_quality: [],
+    yolo_loss_runs: [],
     camera_summary: "",
     automation_rules: [],
     quiz: null,
@@ -342,6 +351,30 @@ export function addYoloQuality(room: string, q: YoloQualityRun) {
 export function clearYoloQuality(room: string) {
   const s = load(room);
   save(room, { ...s, yolo_quality: [] });
+}
+
+// ━━━ STEP2 실험④ 「loss를 더 낮춰 보기」 — 학습(④)을 실행할 때마다 한 행씩 쌓인다 ━━━
+//   최근 10행만 보관 — 새로고침해도 남고, 방 초기화(resetRoom)에는 다른 실습 데이터와
+//   함께 지워진다(같은 dg_sim_state:<방> 안에 있으므로 별도 스윕 등록이 필요 없다).
+export function addYoloLossRun(room: string, run: YoloLossRun) {
+  const s = load(room);
+  save(room, { ...s, yolo_loss_runs: [...(s.yolo_loss_runs ?? []), run].slice(-10) });
+}
+
+/** ⑤ 홀드아웃 평가가 끝나면, 방금 학습(④)이 남긴 마지막 행에 실측 홀드아웃 정확도를
+ *  뒤늦게 채운다 — 재채점("다시 채점하기")해도 같은 행을 덮어쓸 뿐이라 안전하다. */
+export function setLastYoloLossRunHoldout(room: string, holdoutAcc: number) {
+  const s = load(room);
+  const runs = s.yolo_loss_runs ?? [];
+  if (runs.length === 0) return;
+  const next = runs.slice();
+  next[next.length - 1] = { ...next[next.length - 1], holdoutAcc };
+  save(room, { ...s, yolo_loss_runs: next });
+}
+
+export function clearYoloLossRuns(room: string) {
+  const s = load(room);
+  save(room, { ...s, yolo_loss_runs: [] });
 }
 
 // ━━━ STEP2: 혼동행렬 테스트 결과(정답 vs 예측) ━━━

@@ -33,7 +33,7 @@
 </style>
 
 <section data-label="01 표지 · 데이터의 눈으로 키우는 농장"
-  data-speaker-notes="⏱ 도입 6분(00:00~06:00) — 마감 06:00. 오늘 수업은 총 151분이다(예비 4분 포함). 인사 후 이 화면에서 시작. 책상 위 간이 스마트팜 보드는 아직 만지지 않게 안내.
+  data-speaker-notes="⏱ 도입 6분(00:00~06:00) — 마감 06:00. 오늘 수업은 총 156분이다(예비 4분 포함). 인사 후 이 화면에서 시작. 책상 위 간이 스마트팜 보드는 아직 만지지 않게 안내.
 ▶ 멘트: “오늘 키보드로 하는 일은 다섯 가지예요. 앱이 쓸 비밀 값을 넣는 .env 파일 한 줄, AI 학습 설정 코드 한 줄, 데이터 창고에 말을 거는 SQL 문장들, 카메라 판정 코드 두 줄, 그리고 마지막에 내가 만든 데이터에 이름을 붙이고 자동화 규칙을 파이썬으로 쓰는 일. 지금은 이 말들이 낯설어도 괜찮아요. 끝날 때쯤엔 다섯 가지 모두 여러분이 직접 해 본 게 됩니다. 여러분이 친 문장이 보드 화면의 글자를 바꾸고, 여러분이 만든 규칙이 책상 위 펌프로 진짜 물을 주고 있을 거예요.”
 전환: 다음 슬라이드의 질문으로 동기 유발(2분)."
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
@@ -768,7 +768,7 @@
 </section>
 
 <!-- ════════════════════════════════════════════════════════════════════
-     섹션 S3 — STEP 2. AI 비전 학습 (필수 11~19 + 보강 12-a·13-a·13-b·16-a·17-a, 전부 기본 표시)
+     섹션 S3 — STEP 2. AI 비전 학습 (필수 11~19 + 보강 12-a·13-a·13-b·15-a·16-a·17-a, 전부 기본 표시)
      x-import 안에 <section> 형제로 그대로 붙여 넣는 조각. 스타일은 전부
      인라인 — deck-stage.js 계약상 이 파일에는 <style> 태그를 넣지 않는다.
      상호작용이 필요한 조각(13-a·16-a·17-a)은 03-step2-ai.js 의
@@ -1073,6 +1073,75 @@
   </div>
 </section>
 
+<!-- 15-a — 보강(기본 표시, data-deck-skip 없음). 실험 ④ 「loss를 더 낮춰 보기」 —
+     전원 필수, 학생이 앱 STEP 2 ④ 학습 화면의 코드 셀에 값을 직접 타이핑한다.
+     인터랙티브는 순수 HTML의 <details>/<summary> 만 쓴다 — 새 <script>·<style> 태그를
+     추가하지 않는다(이 섹션은 x-import 조각이라 <style> 태그를 넣지 않는다는 계약을
+     지키고, 이번 작업 범위가 slides.dc.html 마크업 추가로 한정되어 런타임 스크립트는
+     손대지 않는다). 답은 클릭해야 열린다(41·42 복습 퀴즈와 같은 스포일러 원칙). -->
+<section data-label="15-a 실험 ④ · loss를 더 낮춰 보기"
+  style="background:#FAFAF7;display:flex;flex-direction:column;justify-content:center;padding:68px 120px 56px;box-sizing:border-box;"
+  data-speaker-notes="5분. 전원 필수 — 모든 학생이 앱 STEP 2 실험 ④ 학습 화면에서 오늘 직접 합니다.&#10;【할 일】 학습 코드 셀에서 epochs와 learningRate 값을 바꿔 최소 세 번 다시 학습하게 합니다.&#10;【멘트】&#10;&quot;이번엔 여러분이 숫자를 직접 정합니다. 학습 코드 셀에서 epochs와 learningRate를 바꿔 다시 학습해 보세요. 학습을 마칠 때마다 아래 표에 새 줄이 자동으로 쌓입니다. 최소 세 번은 서로 다른 값으로 해 보고, 이 질문에 답해 보세요. 훈련 loss가 가장 낮았던 판이 실력, 즉 검증 정확도도 가장 좋았나요?&quot;&#10;【운영】 값을 마음대로 바꾸게 두되, 최소 세 번은 시도하게 하세요. 같은 값을 반복하면 표가 갈리지 않습니다. epochs는 5에서 30 사이, learningRate는 0.0001에서 0.5 사이에서만 움직입니다 — 범위를 벗어나면 앱이 자동으로 안쪽 값으로 당겨 줍니다.&#10;【정리】 loss가 가장 낮다고 실력이 가장 좋은 건 아닙니다. 공부한 문제를 더 잘 외웠을 뿐일 수 있습니다.&#10;【시간이 모자를 때】 세 번을 다 못 채웠어도 괜찮습니다. 표에 두 줄만 쌓여도 최저 loss 배지와 최고 정확도 배지가 다른 줄에 붙는지는 비교할 수 있습니다. 값을 바꿔 다시 학습하는 경험 자체가 목표라, 이 5분은 다른 실습을 줄이지 않고 그대로 확보합니다.">
+  <div style="display:flex;align-items:baseline;justify-content:space-between;">
+    <h2 style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:46px;color:#0F4636;word-break:keep-all;">실험 ④ · loss를 더 낮춰 보기</h2>
+  </div>
+  <div style="font-family:'Paperlogy',sans-serif;font-weight:600;font-size:20px;color:rgba(15,70,54,0.6);margin-top:10px;word-break:keep-all;">이번엔 여러분이 epochs와 learningRate 값을 직접 골라 봅니다.</div>
+
+  <div style="display:flex;gap:24px;margin-top:28px;">
+    <div style="flex:1;background:rgba(15,70,54,0.05);border-radius:20px;padding:24px 26px;">
+      <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:24px;color:#0F4636;">epochs</div>
+      <p style="margin:10px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:17px;line-height:1.5;color:rgba(15,70,54,0.72);word-break:keep-all;">몇 번 반복해서 공부할지, 5에서 30 사이에서 골라요.</p>
+    </div>
+    <div style="flex:1;background:rgba(15,70,54,0.05);border-radius:20px;padding:24px 26px;">
+      <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:24px;color:#0F4636;">learningRate</div>
+      <p style="margin:10px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:17px;line-height:1.5;color:rgba(15,70,54,0.72);word-break:keep-all;">한 번에 얼마나 크게 고칠지, 0.0001에서 0.5 사이에서 골라요.</p>
+    </div>
+    <div style="flex:1;background:rgba(15,70,54,0.05);border-radius:20px;padding:24px 26px;">
+      <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:24px;color:#0F4636;">기록표</div>
+      <p style="margin:10px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:17px;line-height:1.5;color:rgba(15,70,54,0.72);word-break:keep-all;">학습할 때마다 새 줄이 저절로 생겨요. 따로 적지 않아도 됩니다.</p>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:16px;margin-top:20px;background:rgba(156,90,30,0.08);border-radius:16px;padding:16px 24px;">
+    <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:16px;color:#9C5A1E;background:rgba(156,90,30,0.14);padding:4px 12px;border-radius:999px;white-space:nowrap;">실측</div>
+    <div style="font-family:'Paperlogy',sans-serif;font-weight:600;font-size:17px;color:rgba(15,70,54,0.72);word-break:keep-all;">epochs 15 · learningRate 0.001(처음 값)로 학습하면 훈련 loss가 0.03에서 0.05까지 내려갑니다.</div>
+  </div>
+
+  <div style="margin-top:26px;background:#0F4636;border-radius:24px;padding:28px 34px;box-shadow:0 16px 32px rgba(15,70,54,0.22);">
+    <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:18px;color:rgba(250,250,247,0.65);">핵심 질문</div>
+    <div style="margin-top:10px;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:30px;color:#FAFAF7;word-break:keep-all;">훈련 loss가 가장 낮은 판이 실력도 가장 좋았나요?</div>
+
+    <details style="margin:20px 0 0;">
+      <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;width:fit-content;background:rgba(250,250,247,0.12);color:#FAFAF7;font-family:'Paperlogy',sans-serif;font-weight:700;font-size:20px;padding:14px 22px;border-radius:14px;">눌러서 답 확인하기</summary>
+      <div style="margin-top:16px;background:#FAFAF7;border-radius:18px;padding:24px 28px;">
+        <svg width="100%" viewBox="0 0 460 160" preserveAspectRatio="xMidYMid meet" style="max-height:170px;display:block;" aria-hidden="true">
+          <line x1="30" y1="140" x2="30" y2="10" stroke="rgba(15,70,54,0.18)" stroke-width="2"/>
+          <line x1="30" y1="140" x2="430" y2="140" stroke="rgba(15,70,54,0.18)" stroke-width="2"/>
+          <path d="M30,20 C110,55 190,85 240,102 C300,118 370,128 430,132" fill="none" stroke="#0F4636" stroke-width="3" stroke-linecap="round"/>
+          <path d="M30,120 C100,88 180,58 270,44" fill="none" stroke="#2D7A5F" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 8"/>
+          <path d="M270,44 C330,52 390,72 430,98" fill="none" stroke="#C0392B" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 8"/>
+          <circle cx="270" cy="44" r="5" fill="#C0392B"/>
+          <text x="430" y="155" text-anchor="end" font-family="Paperlogy, sans-serif" font-weight="600" font-size="13" fill="rgba(15,70,54,0.5)">epoch</text>
+        </svg>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
+          <svg width="26" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke="#0F4636" stroke-width="3"/></svg>
+          <span style="font-family:'Paperlogy',sans-serif;font-weight:600;font-size:15px;color:rgba(15,70,54,0.6);">실선 = 훈련 loss</span>
+          <span style="font-family:'Paperlogy',sans-serif;font-weight:600;font-size:15px;color:rgba(15,70,54,0.4);">·</span>
+          <svg width="26" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke="#C0392B" stroke-width="3" stroke-dasharray="2 5"/></svg>
+          <span style="font-family:'Paperlogy',sans-serif;font-weight:600;font-size:15px;color:rgba(15,70,54,0.6);">점선 = 검증 점수</span>
+        </div>
+        <p style="margin:14px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:17px;line-height:1.55;color:rgba(15,70,54,0.75);word-break:keep-all;">두 곡선은 처음엔 같이 좋아지다가, 어느 지점부터 갈라집니다. 훈련 loss는 계속 내려가도, 검증 점수는 그 지점부터 다시 나빠질 수 있어요.</p>
+        <p style="margin:10px 0 0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:19px;color:#0F4636;word-break:keep-all;">그러니 loss가 가장 낮은 줄이 아니라, 표의 검증 정확도(또는 홀드아웃 정확도)가 가장 높은 줄을 찾아보세요.</p>
+      </div>
+    </details>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:10px;margin-top:22px;">
+    <div aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#0F4636;"></div>
+    <span style="font-family:'Paperlogy',sans-serif;font-weight:600;font-size:21px;color:rgba(15,70,54,0.6);">스마트팜 실습실</span>
+  </div>
+</section>
+
 <!-- 16 — 학습의 정체 (2분) -->
 <section data-label="16 학습의 정체 · loss는 내려가고 accuracy는 올라간다"
   style="background:#FAFAF7;display:flex;flex-direction:column;padding:76px 120px;box-sizing:border-box;"
@@ -1367,7 +1436,7 @@
 </section>
 
 <section data-label="20 STEP 3 표지"
-  data-speaker-notes="⏱ STEP 3 — 27분(60:00~87:00), 마감 87:00. 실물 6단계 위저드: ① 내 보드 1.5 → ② LCD에 내 이름 5 → ③ GPIO 7 → ④ 센서 실험 2 → ⑤ 원격 제어 2 → ⑥ SELECT 조회 9(조립·타이핑 5 + count(*) 한 걸음 더 4). 21·23·24장에 심화가 녹아 있다.
+  data-speaker-notes="⏱ STEP 3 — 27분(65:00~92:00), 마감 92:00. 실물 6단계 위저드: ① 내 보드 1.5 → ② LCD에 내 이름 5 → ③ GPIO 7 → ④ 센서 실험 2 → ⑤ 원격 제어 2 → ⑥ SELECT 조회 9(조립·타이핑 5 + count(*) 한 걸음 더 4). 21·23·24장에 심화가 녹아 있다.
 ▶ 도입 멘트: “책상 위 보드가 지금 이 순간에도 2초마다 온도·습도·토양수분을 재서 WiFi로 데이터베이스에 보내고 있어요. 이번 스테이션은 시뮬레이션이 아닙니다 — 여러분 입김이 진짜 그래프를 움직입니다. 이번에는 데이터베이스에 말을 거는 언어인 SQL을 여러분이 직접 타이핑합니다.”
 진입 시 “실물 보드를 찾는 중…”이 잠깐 지나가고 실물 모드로 들어간다. 보드가 꺼져 있거나 WiFi가 끊기면 체험 모드로 자동 폴백 — 수업은 멈추지 않는다. 복구되면 “실물 보드 다시 찾기”로 복귀."
   style="position:relative;background:#0F4636;box-sizing:border-box;overflow:hidden;">
@@ -1390,7 +1459,7 @@
 안전: 물은 앱 버튼으로만 준다(컵으로 붓지 않기), 젖은 손으로 보드를 만지지 않기. 급수 중 기판에 물이 튀지 않게 호스 방향은 수업 전에 고정.
 Q. “버튼을 눌렀는데 왜 바로 안 켜져요?” → A. 보드가 주기적으로 데이터베이스 값을 확인(실제 반응 10초 안팎)(폴링)하기 때문. Q. “물이 왜 4초만 나와요?” → A. 침수 방지 안전장치 — pump_on을 감지한 보드가 4초 급수 후 스스로 값을 false로 되돌린다. Q. “친구 보드도 조종할 수 있어요?” → A. 기술적으로는 가능 — 그래서 배정표대로 자기 방(=자기 보드)만 쓰기로 약속. 실제 서비스라면 로그인·권한 관리로 막는다.
 보드가 응답하지 않으면 “체험 모드로 진행 중” 배너와 함께 슬라이더 시뮬레이션으로 자동 전환 — 수업은 계속되고, 복구 후 “실물 보드 다시 찾기”로 돌아온다.
-SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다 — 3분 룰(짝꿍 → 교사가 위치만 가리키기). 검사기가 소문자·띄어쓰기 한 칸·세미콜론까지 엄격한 것은 의도된 설계다. ⏱ 87:00까지 STEP 3 전체 완료. 전환: “이제 데이터베이스에 말을 거는 언어, SQL을 직접 타이핑해 봅시다” → 다음 슬라이드(LCD SQL 판서).
+SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다 — 3분 룰(짝꿍 → 교사가 위치만 가리키기). 검사기가 소문자·띄어쓰기 한 칸·세미콜론까지 엄격한 것은 의도된 설계다. ⏱ 92:00까지 STEP 3 전체 완료. 전환: “이제 데이터베이스에 말을 거는 언어, SQL을 직접 타이핑해 봅시다” → 다음 슬라이드(LCD SQL 판서).
 폴링 보충: 설정은 3초 확인인데 실측 반응이 5~16초인 것은 보드가 한 번에 한 가지 일만 하는 블로킹 구조라서다 — 센서 측정·전송을 마쳐야 다음 명령 확인 차례가 온다."
   style="background:#FAFAF7;display:flex;flex-direction:column;box-sizing:border-box;padding:60px 96px 40px;">
   <div style="position:relative;display:flex;flex-direction:column;gap:12px;">
@@ -1587,7 +1656,7 @@ SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다 — 3분 룰(�
 두 번째 문장(count(*))이 심화다: 실행하고 30초 뒤 다시 실행해 늘어난 행 수 ÷ 30 = 초당 저장 속도. 예) 11,300 → 11,310이면 약 0.33/초. 설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유 — 보드가 한 번에 한 가지 일만 하기 때문(블로킹)이 답이면 정답.
 ▶ 짚기: “표가 두 개인 건 우연이 아니에요. 측정값은 역사라서 쌓고, 상태는 현재라서 덮어써요. 대학에서는 표를 성격대로 나누는 일을 정규화라고 불러요.” 폴링과 푸시의 차이도 여기서 한 번 더.
 읽기 전용(select)이라 오답을 실행해도 아무것도 바뀌지 않는다 — 마음 놓고 여러 번 시도하게 안내할 것.
-✍ 활동지 활동 3 '한 걸음 더' 칸에 기록: 내 SELECT가 돌려준 행 수 · 가장 최근 습도 · 30초 동안 늘어난 행 수. 교사 답·해설은 교안 부록 E. ⏱ STEP 3 마감 87:00."
+✍ 활동지 활동 3 '한 걸음 더' 칸에 기록: 내 SELECT가 돌려준 행 수 · 가장 최근 습도 · 30초 동안 늘어난 행 수. 교사 답·해설은 교안 부록 E. ⏱ STEP 3 마감 92:00."
   style="background:#FAFAF7;display:flex;flex-direction:column;box-sizing:border-box;padding:52px 72px 36px;">
   <div style="display:flex;flex-direction:column;gap:10px;">
     <span style="display:inline-flex;align-items:center;padding:8px 20px;border-radius:999px;background:#E8F8F0;color:#2D7A5F;font:700 22px/1 'Paperlogy',sans-serif;width:fit-content;">STEP 03 · SQL 판서 ③</span>
@@ -1660,7 +1729,7 @@ SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다 — 3분 룰(�
 </section>
 
 <section data-label="25 STEP 4 표지"
-  data-speaker-notes="⏱ STEP 4 — 7분(87:00~94:00), 마감 94:00. 세부 3단계 위저드: ① 웹캠 연결 1.5분(26장) → 판정 코드 판서 2.5분(27장) → ②③ 촬영 2~3회·HOLD 기준 실험·요약 2.5분. 표지 0.5 포함 7분. 가까이·밝게 / 멀리·어둡게 두 장은 반드시 남긴다 — 활동지 활동 4 ‘한 걸음 더’ 칸에서 신뢰도를 비교한다(앱 STEP 4 판정 카드 아래 HOLD 코드 셀도 같은 자리).
+  data-speaker-notes="⏱ STEP 4 — 7분(92:00~99:00), 마감 99:00. 세부 3단계 위저드: ① 웹캠 연결 1.5분(26장) → 판정 코드 판서 2.5분(27장) → ②③ 촬영 2~3회·HOLD 기준 실험·요약 2.5분. 표지 0.5 포함 7분. 가까이·밝게 / 멀리·어둡게 두 장은 반드시 남긴다 — 활동지 활동 4 ‘한 걸음 더’ 칸에서 신뢰도를 비교한다(앱 STEP 4 판정 카드 아래 HOLD 코드 셀도 같은 자리).
 ▶ 도입 멘트: “STEP 2에서 여러분이 AI를 가르쳤죠. 이제 그 AI에게 눈을 달아줄 차례예요. 카메라는 혼자선 아무것도 몰라요 — 여러분이 학습시킨 모델과 만나는 순간, 병해를 감시하는 ‘AI의 눈’이 됩니다.”"
   style="position:relative;background:#0F4636;box-sizing:border-box;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 140px;font-family:'Paperlogy',sans-serif;">
@@ -1676,7 +1745,7 @@ SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다 — 3분 룰(�
 </section>
 
 <section data-label="26 STEP 4 개념·조작"
-  data-speaker-notes="⏱ 1.5분(87:30~89:00) — 이 장에서는 ① 웹캠 연결과 내 모델 확인까지만(교안 §7 표와 동일). 판정 코드 두 줄은 다음 장(27장 판서, 89:00~91:30)에서 치고, 그 두 줄을 쳐야 「촬영 · AI 판정」이 열린다. 촬영·기록 2.5분(91:30~94:00)은 판서 뒤 앱에서 이어진다. STEP 4 마감 94:00.
+  data-speaker-notes="⏱ 1.5분(92:30~94:00) — 이 장에서는 ① 웹캠 연결과 내 모델 확인까지만(교안 §7 표와 동일). 판정 코드 두 줄은 다음 장(27장 판서, 94:00~96:30)에서 치고, 그 두 줄을 쳐야 「촬영 · AI 판정」이 열린다. 촬영·기록 2.5분(96:30~99:00)은 판서 뒤 앱에서 이어진다. STEP 4 마감 99:00.
 ① “웹캠 연결하기” → 브라우저 권한 “허용” → “연결된 카메라”에 웹캠 이름 + 프리뷰에 LIVE 배지. 이 순간 진행도 4/4.
 ② “내 AI 모델 불러오기” → “STEP 2에서 학습한 내 모델을 찾았어요!”와 함께 홀드아웃 정확도·학습 샘플 수·epoch·저장 시각이 표시된다.
 ③ 잎(또는 견본 사진)을 웹캠 앞에 대고 “촬영 · AI 판정” 2~3회 — 한 장은 가까이·밝게, 한 장은 멀리·어둡게 찍어 신뢰도를 비교하게 한다(활동지 활동 4 ‘한 걸음 더’ 칸에서 쓴다).
@@ -1742,12 +1811,12 @@ Q. “잎이 아니라 손을 찍으면요?” → A. 이 AI는 두 가지(건�
 </section>
 
 <section data-label="27 STEP 4 판서 판정코드"
-  data-speaker-notes="⏱ 2.5분(89:00~91:30). 타이핑을 마친 학생부터 앱으로 돌아가 촬영·기록(91:30~94:00). 첫 판정 전에 이 두 줄을 직접 타이핑해야 “촬영 · AI 판정”이 활성화된다.
+  data-speaker-notes="⏱ 2.5분(94:00~96:30). 타이핑을 마친 학생부터 앱으로 돌아가 촬영·기록(96:30~99:00). 첫 판정 전에 이 두 줄을 직접 타이핑해야 “촬영 · AI 판정”이 활성화된다.
 ▶ 멘트: “capture는 ‘한 장 찍기’, shot은 방금 찍은 사진을 담은 변수, predict는 AI에게 ‘판정해 봐’라고 시키는 거예요. 파이썬에서 변수에 값 담던 것과 같아요 — 찍은 사진을 shot에 담아서 내 모델에게 보여주는 겁니다.”
 STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다 — 오류창이 처음 어긋난 지점을 짚어주면 소리 내어 읽고 스스로 고치게 한다.
 구제 버튼 안내: “두 번 틀리면 ‘붙여넣어 실행’ 버튼이 생겨요 — 반칙이 아니라 안전장치예요.” 코드를 직접 쓰는 경험은 앞선 시도로 이미 했으니 여기서 막혀 시간을 잃지 않게 한다.
 성공하면 앞 장으로 돌아가 촬영 2~3회 — 가까이·밝게 한 장, 멀리·어둡게 한 장.
-⏱ STEP 4 마감 94:00. 전환: “4/4 완성! 이제 내 앱을 열어봅시다.”"
+⏱ STEP 4 마감 99:00. 전환: “4/4 완성! 이제 내 앱을 열어봅시다.”"
   style="background:#FAFAF7;display:flex;flex-direction:column;box-sizing:border-box;padding:56px 96px 40px;">
   <div style="display:flex;flex-direction:column;gap:12px;">
     <span style="display:inline-flex;align-items:center;padding:8px 20px;border-radius:999px;background:#E8F8F0;color:#2D7A5F;font:700 22px/1 'Paperlogy',sans-serif;width:fit-content;">STEP 04 · 판정 코드 판서</span>
@@ -2635,7 +2704,7 @@ where device_id = 'esp32-07' limit 5;</pre>
     </div>
   </section>
 
-<section data-label="35 심화 모듈" data-speaker-notes="⏱ 심화 모듈 20분(116:00~136:00), 마감 136:00. 배분: 이 장 1.5분 · 36장 2분 · 37장 3.5분 · 38장(학생 실습) 10분 · 39장 2분 · 40장 1분. 이 구간은 교사 설명만 하는 시간이 아니다. 35~37장은 실제 닥터그린 앱의 카메라 진단 화면을 보여 주지만, 그 판정 논리는 38장에서 학생이 자기 앱에 직접 만든다 — 실습 10분은 어떤 경우에도 자르지 않는다. ▶ 도입: 노란 잎 사진 한 장을 띄우고 “이것만 보고 원인을 맞혀 보세요” — 학생들이 못 맞히는 것이 이 구간의 출발점이다. 못 맞히는 게 정상이라고 짚어 줄 것. ▶ 멘트: “오늘 여러분은 AI 비전으로 잎을 보고, 센서로 흙을 쟀어요. 그런데 이 둘을 따로 보면 각각 절반만 아는 거예요. 합치면 무슨 일이 생기는지 지금부터 보고, 그다음 여러분이 직접 만듭니다.” 전환: “잎만 보면 뭘 알 수 있을까요?” → 다음 장." style="position:relative;background:#0F4636;box-sizing:border-box;overflow:hidden;">
+<section data-label="35 심화 모듈" data-speaker-notes="⏱ 심화 모듈 20분(121:00~141:00), 마감 141:00. 배분: 이 장 1.5분 · 36장 2분 · 37장 3.5분 · 38장(학생 실습) 10분 · 39장 2분 · 40장 1분. 이 구간은 교사 설명만 하는 시간이 아니다. 35~37장은 실제 닥터그린 앱의 카메라 진단 화면을 보여 주지만, 그 판정 논리는 38장에서 학생이 자기 앱에 직접 만든다 — 실습 10분은 어떤 경우에도 자르지 않는다. ▶ 도입: 노란 잎 사진 한 장을 띄우고 “이것만 보고 원인을 맞혀 보세요” — 학생들이 못 맞히는 것이 이 구간의 출발점이다. 못 맞히는 게 정상이라고 짚어 줄 것. ▶ 멘트: “오늘 여러분은 AI 비전으로 잎을 보고, 센서로 흙을 쟀어요. 그런데 이 둘을 따로 보면 각각 절반만 아는 거예요. 합치면 무슨 일이 생기는지 지금부터 보고, 그다음 여러분이 직접 만듭니다.” 전환: “잎만 보면 뭘 알 수 있을까요?” → 다음 장." style="position:relative;background:#0F4636;box-sizing:border-box;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 140px;font-family:'Paperlogy',sans-serif;">
     <div aria-hidden="true" style="position:absolute;right:150px;top:50%;transform:translateY(-50%);font-weight:800;font-size:380px;line-height:1;color:#2D7A5F;user-select:none;pointer-events:none;">＋</div>
 
@@ -2650,7 +2719,7 @@ where device_id = 'esp32-07' limit 5;</pre>
   </div>
 </section>
 
-<section data-label="36 잎만 보면? 흙만 보면? 합쳐야 보인다" data-speaker-notes="⏱ 2분(117:30~119:30). ▶ 핵심 한 줄: “잎만 보면 노랗다는 것만, 흙만 보면 젖었다는 것만 알아요. 둘을 합쳐야 비로소 ‘과습’이라고 말할 수 있어요.” 세 칸을 차례로 짚는다 — ① 비전이 보는 것(노란 잎=황화) ② 센서가 재는 것(흙이 젖음) ③ 둘을 합친 결론(과습). 발문: “여러분이 오늘 이름 붙인 disease 변수와 soil 변수, 이 둘을 같이 쓰면 뭘 알 수 있을까요?” — 38장에서 학생이 직접 만들 규칙이 바로 이것이다. 활동지 활동 6 ①번 칸을 여기서 채우게 한다. 전환: “그럼 흙 상태가 달라지면 결론도 달라질까요?” → 다음 장." style="background:#FAFAF7;overflow:hidden;">
+<section data-label="36 잎만 보면? 흙만 보면? 합쳐야 보인다" data-speaker-notes="⏱ 2분(122:30~124:30). ▶ 핵심 한 줄: “잎만 보면 노랗다는 것만, 흙만 보면 젖었다는 것만 알아요. 둘을 합쳐야 비로소 ‘과습’이라고 말할 수 있어요.” 세 칸을 차례로 짚는다 — ① 비전이 보는 것(노란 잎=황화) ② 센서가 재는 것(흙이 젖음) ③ 둘을 합친 결론(과습). 발문: “여러분이 오늘 이름 붙인 disease 변수와 soil 변수, 이 둘을 같이 쓰면 뭘 알 수 있을까요?” — 38장에서 학생이 직접 만들 규칙이 바로 이것이다. 활동지 활동 6 ①번 칸을 여기서 채우게 한다. 전환: “그럼 흙 상태가 달라지면 결론도 달라질까요?” → 다음 장." style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:96px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:28px;">
       <div aria-hidden="true" style="width:10px;height:64px;border-radius:5px;background:#0F4636;flex:0 0 auto;"></div>
@@ -2687,7 +2756,7 @@ where device_id = 'esp32-07' limit 5;</pre>
   </div>
 </section>
 
-<section data-label="37 같은 노란 잎, 흙에 따라 결론이 바뀝니다" data-speaker-notes="⏱ 3.5분(119:30~123:00). 이 장이 실습으로 넘어가는 발판이다. 결합 판정 매트릭스: ‘황화(노란 잎)’ 행을 가로로 읽는다. 잎 판정은 그대로인데 흙 상태만 바뀌어도 결론이 과습 → 영양·기타 의심 → 판단보류로 달라진다. ▶ 멘트: “같은 노란 잎이에요. 사진은 하나도 안 바뀌었어요. 그런데 흙이 젖었냐, 적당하냐, 말랐냐에 따라 결론이 세 가지로 갈립니다.” 세 번째 줄(흙이 마름 → 판단보류)을 특히 짚을 것 — 신호가 엇갈리면 단정하지 않는다. STEP 2에서 배운 판단보류와 같은 원칙이 여기서 회수된다. 예외도 한마디: 역병·시들음병은 병해 방제가 먼저라 수분 판정보다 우선한다. 전체 조합표는 교안 §11. 활동지 활동 6 ②번 표(세 줄)를 여기서 채우게 한다. 전환: “자, 이제 이 표의 두 줄을 여러분이 직접 규칙으로 만듭니다” → 다음 장." style="background:#FAFAF7;overflow:hidden;">
+<section data-label="37 같은 노란 잎, 흙에 따라 결론이 바뀝니다" data-speaker-notes="⏱ 3.5분(124:30~128:00). 이 장이 실습으로 넘어가는 발판이다. 결합 판정 매트릭스: ‘황화(노란 잎)’ 행을 가로로 읽는다. 잎 판정은 그대로인데 흙 상태만 바뀌어도 결론이 과습 → 영양·기타 의심 → 판단보류로 달라진다. ▶ 멘트: “같은 노란 잎이에요. 사진은 하나도 안 바뀌었어요. 그런데 흙이 젖었냐, 적당하냐, 말랐냐에 따라 결론이 세 가지로 갈립니다.” 세 번째 줄(흙이 마름 → 판단보류)을 특히 짚을 것 — 신호가 엇갈리면 단정하지 않는다. STEP 2에서 배운 판단보류와 같은 원칙이 여기서 회수된다. 예외도 한마디: 역병·시들음병은 병해 방제가 먼저라 수분 판정보다 우선한다. 전체 조합표는 교안 §11. 활동지 활동 6 ②번 표(세 줄)를 여기서 채우게 한다. 전환: “자, 이제 이 표의 두 줄을 여러분이 직접 규칙으로 만듭니다” → 다음 장." style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:96px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:28px;">
       <div aria-hidden="true" style="width:10px;height:64px;border-radius:5px;background:#0F4636;flex:0 0 auto;"></div>
@@ -2731,7 +2800,7 @@ where device_id = 'esp32-07' limit 5;</pre>
   </div>
 </section>
 
-<section data-label="38 이제 여러분 앱에서 직접 만듭니다" data-speaker-notes="⏱ 학생 실습 10분(123:00~133:00). 결합 규칙 7분 + 이중 경계 3분. 이 10분은 어떤 경우에도 자르지 않는다. ▶ 지시 ①: “방금 표에서 본 두 줄을 여러분 규칙으로 만들어 봅시다. 캡스톤 화면으로 돌아가서, 조건 두 개를 and 로 묶어요.” 학생은 앱의 「심화 — 결합 진단」 칸에 미션 두 개가 떠 있는 것을 그대로 보고 만든다. 정답 코드는 화면에도 슬라이드에도 없다 — 판서의 변수 표(soil·disease·wilting)에서 학생이 옮겨 와야 한다. 3분 넘게 막힌 학생에게만 “판서 표의 흙 줄과 잎 줄을 보세요”라고 짚어 준다. ▶ 지시 ②(발동 확인): “만든 규칙이 진짜 반응하는지 봅시다. 폭우를 누르고, 병해 발생도 눌러 보세요.” 하나만 눌러서는 발동하지 않는다 — 그게 and 의 뜻이다. 이 장면을 꼭 각자 손으로 확인시킬 것. ▶ 지시 ③(이중 경계): “40% 하나로만 두면 그 근처에서 켜졌다 꺼졌다 해요. 켜는 값과 끄는 값을 다르게 정해 보세요.” 켜는 경계가 더 낮아야 한다는 것만 알려 주고 숫자는 학생이 고른다. 완충 구간이 3%p 미만이면 앱이 좁다고 되돌려 준다. Q. “and 없이 규칙 두 개로 나누면 안 되나요?” → 그 자리에서 만들어 보게 한다. 어느 한쪽만 참이어도 발동한다(OR). 이 대비가 이 실습의 핵심. 다 만든 학생은 활동지 활동 6 ③번 칸에 자기가 친 규칙 두 줄을 그대로 옮겨 적고, ④번은 발동 확인 체크를 한다. 교사는 순회하며 「결합 규칙 2/2」를 확인한다." style="background:#FAFAF7;overflow:hidden;">
+<section data-label="38 이제 여러분 앱에서 직접 만듭니다" data-speaker-notes="⏱ 학생 실습 10분(128:00~138:00). 결합 규칙 7분 + 이중 경계 3분. 이 10분은 어떤 경우에도 자르지 않는다. ▶ 지시 ①: “방금 표에서 본 두 줄을 여러분 규칙으로 만들어 봅시다. 캡스톤 화면으로 돌아가서, 조건 두 개를 and 로 묶어요.” 학생은 앱의 「심화 — 결합 진단」 칸에 미션 두 개가 떠 있는 것을 그대로 보고 만든다. 정답 코드는 화면에도 슬라이드에도 없다 — 판서의 변수 표(soil·disease·wilting)에서 학생이 옮겨 와야 한다. 3분 넘게 막힌 학생에게만 “판서 표의 흙 줄과 잎 줄을 보세요”라고 짚어 준다. ▶ 지시 ②(발동 확인): “만든 규칙이 진짜 반응하는지 봅시다. 폭우를 누르고, 병해 발생도 눌러 보세요.” 하나만 눌러서는 발동하지 않는다 — 그게 and 의 뜻이다. 이 장면을 꼭 각자 손으로 확인시킬 것. ▶ 지시 ③(이중 경계): “40% 하나로만 두면 그 근처에서 켜졌다 꺼졌다 해요. 켜는 값과 끄는 값을 다르게 정해 보세요.” 켜는 경계가 더 낮아야 한다는 것만 알려 주고 숫자는 학생이 고른다. 완충 구간이 3%p 미만이면 앱이 좁다고 되돌려 준다. Q. “and 없이 규칙 두 개로 나누면 안 되나요?” → 그 자리에서 만들어 보게 한다. 어느 한쪽만 참이어도 발동한다(OR). 이 대비가 이 실습의 핵심. 다 만든 학생은 활동지 활동 6 ③번 칸에 자기가 친 규칙 두 줄을 그대로 옮겨 적고, ④번은 발동 확인 체크를 한다. 교사는 순회하며 「결합 규칙 2/2」를 확인한다." style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:96px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:28px;">
       <div aria-hidden="true" style="width:10px;height:64px;border-radius:5px;background:#0F4636;flex:0 0 auto;"></div>
@@ -2769,7 +2838,7 @@ where device_id = 'esp32-07' limit 5;</pre>
   </div>
 </section>
 
-<section data-label="39 규칙이 계산하고, AI가 소견을 씁니다" data-speaker-notes="⏱ 2분(133:00~135:00). 실습에서 돌아온 직후다 — 방금 만든 규칙을 곧바로 회수한다. 💧 수분 상태 판정 = 정해진 조합표(규칙)로 계산한 답 — 같은 입력이면 늘 같은 결론. ▶ 멘트: “방금 여러분이 친 if soil &gt; 60 and disease: 가 바로 이 왼쪽 칸의 축소판이에요.” 🌿 AI 종합 소견 = 생성형 AI가 실제 수치를 인용해 사람의 말로 쓴 소견·근거·조치. ▶ 발문: “두 칸이 왜 따로 있을까요?” → 규칙은 설명하기 쉽고 늘 같은 답을 주지만 딱딱하고, 생성형은 유연하지만 검증이 필요하다. 그래서 둘을 나란히 보여 준다. 활동지 활동 6 ⑤번 칸. 전환: “그럼 오른쪽 AI가 아무 말이나 하면 어떡하죠?” → 다음 장." style="background:#FAFAF7;overflow:hidden;">
+<section data-label="39 규칙이 계산하고, AI가 소견을 씁니다" data-speaker-notes="⏱ 2분(138:00~140:00). 실습에서 돌아온 직후다 — 방금 만든 규칙을 곧바로 회수한다. 💧 수분 상태 판정 = 정해진 조합표(규칙)로 계산한 답 — 같은 입력이면 늘 같은 결론. ▶ 멘트: “방금 여러분이 친 if soil &gt; 60 and disease: 가 바로 이 왼쪽 칸의 축소판이에요.” 🌿 AI 종합 소견 = 생성형 AI가 실제 수치를 인용해 사람의 말로 쓴 소견·근거·조치. ▶ 발문: “두 칸이 왜 따로 있을까요?” → 규칙은 설명하기 쉽고 늘 같은 답을 주지만 딱딱하고, 생성형은 유연하지만 검증이 필요하다. 그래서 둘을 나란히 보여 준다. 활동지 활동 6 ⑤번 칸. 전환: “그럼 오른쪽 AI가 아무 말이나 하면 어떡하죠?” → 다음 장." style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:96px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:28px;">
       <div aria-hidden="true" style="width:10px;height:64px;border-radius:5px;background:#0F4636;flex:0 0 auto;"></div>
@@ -2795,7 +2864,7 @@ where device_id = 'esp32-07' limit 5;</pre>
   </div>
 </section>
 
-<section data-label="40 믿을 수 있는 AI로 만드는 규칙" data-speaker-notes="⏱ 1분(135:00~136:00), 심화 모듈 마감 136:00. AI 신뢰 규칙(가드레일) 3가지: ① 모르면 판단보류 ② 없는 값은 지어내지 않기(환각 방지) ③ 오래된 센서값은 밝히기(실제 앱 기준: 마지막 측정 후 50초가 지나면 ‘오래된 값’ 표시). ▶ 마무리 한 줄: “AI를 믿을 수 있게 만드는 규칙도 결국 사람이 정해요. 방금 여러분이 규칙을 직접 만든 것처럼요.” ①은 STEP 2의 판단보류(75%)와 같은 원칙 — 오늘 이미 만난 것이라고 회수해 줄 것. 활동지 활동 6 ⑥번 칸(세 가지 적기). 전환: “자, 오늘 배운 걸 한 번 훑어봅시다” → 복습 퀴즈." style="background:#FAFAF7;overflow:hidden;">
+<section data-label="40 믿을 수 있는 AI로 만드는 규칙" data-speaker-notes="⏱ 1분(140:00~141:00), 심화 모듈 마감 141:00. AI 신뢰 규칙(가드레일) 3가지: ① 모르면 판단보류 ② 없는 값은 지어내지 않기(환각 방지) ③ 오래된 센서값은 밝히기(실제 앱 기준: 마지막 측정 후 50초가 지나면 ‘오래된 값’ 표시). ▶ 마무리 한 줄: “AI를 믿을 수 있게 만드는 규칙도 결국 사람이 정해요. 방금 여러분이 규칙을 직접 만든 것처럼요.” ①은 STEP 2의 판단보류(75%)와 같은 원칙 — 오늘 이미 만난 것이라고 회수해 줄 것. 활동지 활동 6 ⑥번 칸(세 가지 적기). 전환: “자, 오늘 배운 걸 한 번 훑어봅시다” → 복습 퀴즈." style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:96px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:28px;">
       <div aria-hidden="true" style="width:10px;height:64px;border-radius:5px;background:#0F4636;flex:0 0 auto;"></div>
@@ -2835,7 +2904,7 @@ where device_id = 'esp32-07' limit 5;</pre>
 
 <!-- 41 — 복습 퀴즈 1~4번 (1.5분) -->
 <section data-label="41 복습 퀴즈 1~4번"
-  data-speaker-notes="⏱ 복습 퀴즈 1.5분(136:00~137:30). 구두로 다 같이 답한다 — 손을 들게 하거나 짝꿍과 맞춰 보게 해도 좋다.&#10;이어지는 43장의 인앱 ‘마무리 퀴즈’(9문항·자동 채점)와는 다르다. 이 두 장은 그 전에 구두로 훑는 복습이다 — 여기서 한 번 훑었으므로 인앱 퀴즈는 해설 없이 풀고 채점만 한다.&#10;1번 인증키 — 오늘 .env.local에 직접 써 넣은 그 값. 2번 epoch — 학습 코드 셀에서 15로 고친 그 자리.&#10;3번 loss — 곡선에서 내려가던 값. 올라가던 값은 정확도(accuracy)다. 4번 데이터베이스 — 센서 값이 쌓이던 sensor_readings 표.&#10;전환: “5번부터는 오늘 직접 타이핑한 SQL 이야기입니다” → 다음 장."
+  data-speaker-notes="⏱ 복습 퀴즈 1.5분(141:00~142:30). 구두로 다 같이 답한다 — 손을 들게 하거나 짝꿍과 맞춰 보게 해도 좋다.&#10;이어지는 43장의 인앱 ‘마무리 퀴즈’(9문항·자동 채점)와는 다르다. 이 두 장은 그 전에 구두로 훑는 복습이다 — 여기서 한 번 훑었으므로 인앱 퀴즈는 해설 없이 풀고 채점만 한다.&#10;1번 인증키 — 오늘 .env.local에 직접 써 넣은 그 값. 2번 epoch — 학습 코드 셀에서 15로 고친 그 자리.&#10;3번 loss — 곡선에서 내려가던 값. 올라가던 값은 정확도(accuracy)다. 4번 데이터베이스 — 센서 값이 쌓이던 sensor_readings 표.&#10;전환: “5번부터는 오늘 직접 타이핑한 SQL 이야기입니다” → 다음 장."
   style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:84px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;">
@@ -2909,7 +2978,7 @@ where device_id = 'esp32-07' limit 5;</pre>
 
 <!-- 42 — 복습 퀴즈 5~8번 (1.5분) -->
 <section data-label="42 복습 퀴즈 5~8번"
-  data-speaker-notes="⏱ 복습 퀴즈 1.5분(137:30~139:00), 마감 139:00.&#10;5·6번은 STEP 3에서 직접 타이핑한 문장과 그대로 이어진다 — INSERT는 새 줄을 넣는 명령, UPDATE는 이미 있는 행의 값을 바꾸는 명령(LCD 이름·GPIO 탐구에서 쓴 그 문장).&#10;7번 보충: 앱 버튼의 명령도 데이터베이스를 거쳐 보드가 주기적으로 읽어 간다(실제 반응 10초 안팎) — 명령이 기계로 직접 가지 않는다는 것이 핵심이다.&#10;8번 보충: 펌프는 4초 급수 후 보드가 스스로 pump_on을 false로 되돌린다(침수 방지). 34장에서 fail-safe라고 부른 그 설계다.&#10;전환: “이제 각자 마무리 퀴즈를 풀어 봅시다” → 다음 장(인앱 9문항)."
+  data-speaker-notes="⏱ 복습 퀴즈 1.5분(142:30~144:00), 마감 144:00.&#10;5·6번은 STEP 3에서 직접 타이핑한 문장과 그대로 이어진다 — INSERT는 새 줄을 넣는 명령, UPDATE는 이미 있는 행의 값을 바꾸는 명령(LCD 이름·GPIO 탐구에서 쓴 그 문장).&#10;7번 보충: 앱 버튼의 명령도 데이터베이스를 거쳐 보드가 주기적으로 읽어 간다(실제 반응 10초 안팎) — 명령이 기계로 직접 가지 않는다는 것이 핵심이다.&#10;8번 보충: 펌프는 4초 급수 후 보드가 스스로 pump_on을 false로 되돌린다(침수 방지). 34장에서 fail-safe라고 부른 그 설계다.&#10;전환: “이제 각자 마무리 퀴즈를 풀어 봅시다” → 다음 장(인앱 9문항)."
   style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:84px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;">
@@ -2984,7 +3053,7 @@ where device_id = 'esp32-07' limit 5;</pre>
 
 <!-- 43 — 마무리 퀴즈 (6분: 인앱 퀴즈 5분 + 셀프체크 비교 1분) -->
 <section data-label="43 마무리 퀴즈"
-  data-speaker-notes="⏱ 6분(139:00~145:00), 마감 145:00 — 인앱 퀴즈 5분 + 셀프체크 비교 1분.&#10;허브의 “마무리 퀴즈”(9문항, 자동 채점)를 각자 푼다. 교사는 순회하며 점수를 확인한다.&#10;앞 두 장에서 구두로 이미 훑었으므로 해설은 읽지 않고 점수만 확인한다 — 9문항을 먼저 다 풀게 하고, 틀린 문항이 궁금한 학생만 개별로 본다.&#10;문항 범위: 인증키 보안 / epoch / 수확체감&middot;과적합 / 오탐 / ESP32 / 판단보류(신뢰도 75%) / 자동화 규칙 / SQL UPDATE / GPIO와 배선 — 모두 오늘 다룬 내용이다.&#10;채점이 끝난 그 화면에서 바로 1분간 도입 때 푼 셀프체크 O/X와 비교하게 한다 — 배움이 눈에 보이는 순간이다.&#10;전환: “오늘 한 걸음 더 들어가 본 것들이 어디서 다시 나오는지 볼까요” → 다음 장."
+  data-speaker-notes="⏱ 6분(144:00~150:00), 마감 150:00 — 인앱 퀴즈 5분 + 셀프체크 비교 1분.&#10;허브의 “마무리 퀴즈”(9문항, 자동 채점)를 각자 푼다. 교사는 순회하며 점수를 확인한다.&#10;앞 두 장에서 구두로 이미 훑었으므로 해설은 읽지 않고 점수만 확인한다 — 9문항을 먼저 다 풀게 하고, 틀린 문항이 궁금한 학생만 개별로 본다.&#10;문항 범위: 인증키 보안 / epoch / 수확체감&middot;과적합 / 오탐 / ESP32 / 판단보류(신뢰도 75%) / 자동화 규칙 / SQL UPDATE / GPIO와 배선 — 모두 오늘 다룬 내용이다.&#10;채점이 끝난 그 화면에서 바로 1분간 도입 때 푼 셀프체크 O/X와 비교하게 한다 — 배움이 눈에 보이는 순간이다.&#10;전환: “오늘 한 걸음 더 들어가 본 것들이 어디서 다시 나오는지 볼까요” → 다음 장."
   style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:96px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:28px;">
@@ -3009,7 +3078,7 @@ where device_id = 'esp32-07' limit 5;</pre>
 
 <!-- 44 — 대학에서 다시 만나요 (40초) -->
 <section data-label="44 대학에서 다시 만나요"
-  data-speaker-notes="⏱ 40초(145:00~145:40).&#10;▶ 안내 멘트: “오늘 각 STEP에서 한 걸음 더 들어가 본 것들은 대학 1~2학년 강의실에서 이름만 바꿔 다시 나와요.” 과목 이름은 학교마다 조금씩 다르다는 것도 한마디.&#10;활동지의 ‘한 걸음 더’ 칸을 다 채웠는지 한 번 확인하고 넘어가세요."
+  data-speaker-notes="⏱ 40초(150:00~150:40).&#10;▶ 안내 멘트: “오늘 각 STEP에서 한 걸음 더 들어가 본 것들은 대학 1~2학년 강의실에서 이름만 바꿔 다시 나와요.” 과목 이름은 학교마다 조금씩 다르다는 것도 한마디.&#10;활동지의 ‘한 걸음 더’ 칸을 다 채웠는지 한 번 확인하고 넘어가세요."
   style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:80px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:26px;">
@@ -3063,7 +3132,7 @@ where device_id = 'esp32-07' limit 5;</pre>
 
 <!-- 45 — 오늘의 기술, 이런 직업으로 이어집니다 (30초) -->
 <section data-label="45 오늘의 기술, 이런 직업으로 이어집니다"
-  data-speaker-notes="⏱ 30초(145:40~146:10). ▶ 멘트: “오늘 여러분이 직접 코드로 짜 본 것을 매일 하는 사람들이 바로 이 직업들입니다.”&#10;각 직업을 오늘 활동과 연결해 한 번씩만 터치: 스마트팜 엔지니어(전체 시스템)&middot;AI 개발자(STEP2 학습)&middot;데이터 라벨러(STEP2 라벨링과 내가 찍은 사진)&middot;IoT 임베디드 개발자(STEP3)&middot;백엔드 개발자(데이터베이스).&#10;전환: 마지막 슬라이드로 — 수고 인사."
+  data-speaker-notes="⏱ 30초(150:40~151:10). ▶ 멘트: “오늘 여러분이 직접 코드로 짜 본 것을 매일 하는 사람들이 바로 이 직업들입니다.”&#10;각 직업을 오늘 활동과 연결해 한 번씩만 터치: 스마트팜 엔지니어(전체 시스템)&middot;AI 개발자(STEP2 학습)&middot;데이터 라벨러(STEP2 라벨링과 내가 찍은 사진)&middot;IoT 임베디드 개발자(STEP3)&middot;백엔드 개발자(데이터베이스).&#10;전환: 마지막 슬라이드로 — 수고 인사."
   style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:88px 130px;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:26px;">
@@ -3114,9 +3183,9 @@ where device_id = 'esp32-07' limit 5;</pre>
   </div>
 </section>
 
-<!-- 46 — 마무리 인사 (50초, 본선 147분 + 예비 4분 = 151분) -->
+<!-- 46 — 마무리 인사 (50초, 본선 152분 + 예비 4분 = 156분) -->
 <section data-label="46 마무리 인사"
-  data-speaker-notes="⏱ 50초(146:10~147:00). 여기서 끝내면 151:00까지 예비 4분이 남는다.&#10;▶ 종료 멘트: “스마트팜 앱 개발에 성공한 여러분, 수고하셨습니다!” — 박수로 마무리.&#10;수업 후 정리: /teacher의 “실습 데이터 초기화”로 한 번에 정리(sensor_readings&middot;room_scores 비우기, devices의 led_on&middot;fan_on&middot;pump_on을 false로, lcd_name&middot;probe_pin을 null로) + 각 학생 PC에서 “모든 방 초기화(선생님용)” 실행 + 보드 전원 차단&middot;물통 회수 + 활동지 수합."
+  data-speaker-notes="⏱ 50초(151:10~152:00). 여기서 끝내면 156:00까지 예비 4분이 남는다.&#10;▶ 종료 멘트: “스마트팜 앱 개발에 성공한 여러분, 수고하셨습니다!” — 박수로 마무리.&#10;수업 후 정리: /teacher의 “실습 데이터 초기화”로 한 번에 정리(sensor_readings&middot;room_scores 비우기, devices의 led_on&middot;fan_on&middot;pump_on을 false로, lcd_name&middot;probe_pin을 null로) + 각 학생 PC에서 “모든 방 초기화(선생님용)” 실행 + 보드 전원 차단&middot;물통 회수 + 활동지 수합."
   style="background:#FAFAF7;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;padding:0 150px;display:flex;flex-direction:column;align-items:center;justify-content:center;">
     <svg aria-hidden="true" width="560" height="560" viewBox="0 0 24 24" fill="none" stroke="rgba(15,70,54,0.05)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);"><path d="M4 13l6 6L20 6"/></svg>
@@ -3459,7 +3528,7 @@ function initSection1(root) {
 }
 
   // ── S3: STEP 2 AI 비전 학습 ───────────────────────────────────────────
-// 섹션 S3 — STEP 2 AI 비전 학습 (슬라이드 11~19 + 보강 12-a·13-a·13-b·16-a·17-a, 전부 기본 표시)
+// 섹션 S3 — STEP 2 AI 비전 학습 (슬라이드 11~19 + 보강 12-a·13-a·13-b·15-a·16-a·17-a, 전부 기본 표시)
 // slides.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection3(root) 를
 // 호출한다. 이 함수 안에서는 root.querySelector(...) 로 이 섹션 안의 요소만
 // 찾아 다룬다 — 다른 섹션 스크립트와 전역 id 를 공유하지 않는다.

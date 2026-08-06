@@ -37,6 +37,8 @@ import {
   clearYoloTests,
   addYoloQuality,
   clearYoloQuality,
+  addYoloLossRun,
+  setLastYoloLossRunHoldout,
   wizardKey,
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
@@ -1808,8 +1810,11 @@ export default function YoloStationPage() {
 
     try {
       const head = t.createHead(undefined, useLr);
+      // 실험④ 기록표용 — model.fit()이 이번 학습의 마지막 epoch에 실제로 낸 loss/valAcc.
+      // curve(state)는 비동기라 이 함수 안에서 바로 못 읽으므로, trainHead()의 반환값을 쓴다.
+      let finalStats: Awaited<ReturnType<Trainer["trainHead"]>> | null = null;
       try {
-        await t.trainHead(
+        finalStats = await t.trainHead(
           head,
           trainEmb,
           trainLabels,
@@ -1844,6 +1849,16 @@ export default function YoloStationPage() {
       setHoldout(shuffle(held));
       setTrainCount(trainEmb.length);
       setPhase("done");
+      // 실험④ 「loss를 더 낮춰 보기」 — 코드 셀이든 슬라이더 폴백이든, 학습이 성공적으로
+      // 끝날 때마다 한 행을 자동으로 쌓는다. 학생이 따로 적을 필요가 없다.
+      if (finalStats && finalStats.valAcc != null) {
+        addYoloLossRun(room, {
+          epochs: useEpochs,
+          learningRate: useLr,
+          trainLoss: +finalStats.loss.toFixed(3),
+          valAcc: +(finalStats.valAcc * 100).toFixed(1),
+        });
+      }
     } catch {
       if (alive()) {
         setPhase("idle");
@@ -1907,6 +1922,8 @@ export default function YoloStationPage() {
       const accuracy = Math.round((correct / holdout.length) * 1000) / 10;
       setFinalAcc(accuracy);
       addYoloRun(room, { epoch: trainedEpochs.current, accuracy }); // 실험 로그 (epoch별 비교)
+      // 실험④ 기록표 — 방금 학습(④)이 남긴 마지막 행에 이번 홀드아웃 실측 정확도를 채운다
+      setLastYoloLossRunHoldout(room, accuracy);
       let savedOk = false;
       try {
         // 방 번호별 IndexedDB 저장 — STEP 4(웹캠)에서 이 모델을 다시 불러 쓴다
@@ -2182,6 +2199,18 @@ export default function YoloStationPage() {
   const lastAcc = curve.length ? curve[curve.length - 1].acc : 0;
   // 대표 숫자는 검증(홀드아웃) 정확도 — 훈련 정확도는 외운 문제 점수라 부풀 수 있다
   const lastValAcc = curve.length ? curve[curve.length - 1].valAcc ?? null : null;
+
+  // ━━━ 실험 ④ 「loss를 더 낮춰 보기」 — train()이 쌓아 둔 기록표 파생값 ━━━
+  const lossRuns = state.yolo_loss_runs ?? [];
+  const minLossIdx = lossRuns.length
+    ? lossRuns.reduce((best, r, i) => (r.trainLoss < lossRuns[best].trainLoss ? i : best), 0)
+    : -1;
+  const maxValAccIdx = lossRuns.length
+    ? lossRuns.reduce((best, r, i) => (r.valAcc > lossRuns[best].valAcc ? i : best), 0)
+    : -1;
+  // 두 배지가 서로 다른 행에 붙을 때만 "반전을 발견했다"고 말한다 — 같은 행이면 아직
+  // 갈리지 않은 것이므로 다른 문구를 보여준다(거짓을 참으로 말하지 않는다)
+  const lossReversalFound = lossRuns.length > 0 && minLossIdx !== maxValAccIdx;
 
   // ⑤ 채점이 진행되는 동안(또는 끝난 뒤) 실시간으로 보여줄 분수 — "맞음 n장 ÷ 시험 m장"
   const gradedCount = evalResults.length;
@@ -2693,6 +2722,7 @@ export default function YoloStationPage() {
       ready: phase === "done",
       readyHint: pick(lang, "학습을 마치면 다음으로 갈 수 있어요.", "Finish training to move on."),
       content: (
+        <div className="space-y-5">
         <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
           <div className="max-w-xl">
             <p className="text-sm text-txt3 mb-4">
@@ -2874,6 +2904,177 @@ export default function YoloStationPage() {
               )}
             </p>
           )}
+        </div>
+
+        {/* 실험 ④ 「loss를 더 낮춰 보기」 — 순수 추가. 실험①(⑥ 데이터 품질)·②(⑦ 판단보류)·
+            ③(⑦의 히트맵 카드)과 같은 카드 문법. 슬라이더·프리셋 같은 새 입력 위젯은 만들지
+            않는다 — 학생은 위 F3 코드 셀(또는 그 슬라이더 폴백)에 직접 값을 타이핑하고,
+            그 결과를 train()이 자동으로 여기 한 행씩 쌓는다(학생이 따로 적지 않는다). */}
+        {lossRuns.length > 0 && (
+          <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+            <h3 className="text-base font-extrabold mb-1.5">
+              {pick(lang, "실험 ④ · loss를 더 낮춰 보기", "Experiment D — Push the loss lower")}
+            </h3>
+            <p className="text-sm text-txt2 mb-3">
+              {pick(
+                lang,
+                <>
+                  위 코드 셀에서 <b>epochs</b>나 <b>learningRate</b>를 바꿔 다시 학습할 때마다,
+                  이번 판의 결과가 아래 표에 새 줄로 자동으로 쌓여요.
+                </>,
+                <>
+                  Every time you retrain above with a different <b>epochs</b> or{" "}
+                  <b>learningRate</b>, this run&apos;s result is added as a new row below —
+                  automatically.
+                </>
+              )}
+            </p>
+            <p className="text-sm text-txt2 mb-4 flex items-start gap-1.5">
+              <Target className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                {pick(
+                  lang,
+                  <>
+                    epochs는 <b>{EPOCHS_MIN}~{EPOCHS_MAX}</b>, learningRate는{" "}
+                    <b>{LR_MIN}~{LR_MAX}</b> 사이에서 값을 바꿀 수 있어요. 서로 다른 값으로{" "}
+                    <b>세 번 이상</b> 학습해 표를 채워 보세요.
+                  </>,
+                  <>
+                    You can set epochs between <b>{EPOCHS_MIN}-{EPOCHS_MAX}</b> and
+                    learningRate between <b>{LR_MIN}-{LR_MAX}</b>. Train at least{" "}
+                    <b>three times</b> with different values to fill the table.
+                  </>
+                )}
+              </span>
+            </p>
+
+            <div className="overflow-x-auto rounded-xl border border-brd">
+              <table className="w-full text-sm min-w-[560px]">
+                <caption className="sr-only">
+                  {pick(
+                    lang,
+                    "학습 시도 기록 — 회차별 epochs, learningRate, 훈련 loss, 검증 정확도, 홀드아웃 정확도",
+                    "Training attempt log — epochs, learning rate, train loss, validation accuracy, and holdout accuracy per run"
+                  )}
+                </caption>
+                <thead>
+                  <tr className="text-txt3 bg-[#F7F7F4]">
+                    <th scope="col" className="text-left font-semibold px-3 py-2">
+                      {pick(lang, "회차", "Run")}
+                    </th>
+                    <th scope="col" className="text-left font-semibold px-3 py-2">epochs</th>
+                    <th scope="col" className="text-left font-semibold px-3 py-2">learningRate</th>
+                    <th scope="col" className="text-left font-semibold px-3 py-2">
+                      {pick(lang, "훈련 loss", "Train loss")}
+                    </th>
+                    <th scope="col" className="text-left font-semibold px-3 py-2">
+                      {pick(lang, "검증 정확도", "Val accuracy")}
+                    </th>
+                    <th scope="col" className="text-left font-semibold px-3 py-2">
+                      {pick(lang, "홀드아웃 정확도", "Holdout accuracy")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lossRuns.map((r, i) => (
+                    <tr key={i} className="border-t border-brd">
+                      <td className="px-3 py-2 font-mono text-txt3">{i + 1}</td>
+                      <td className="px-3 py-2 font-mono font-bold text-txt2">{r.epochs}</td>
+                      <td className="px-3 py-2 font-mono font-bold text-txt2">{r.learningRate}</td>
+                      <td className="px-3 py-2 font-mono font-extrabold text-txt2 whitespace-nowrap">
+                        {r.trainLoss.toFixed(3)}
+                        {i === minLossIdx && (
+                          <span className="ml-1.5 inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-blue text-white align-middle">
+                            {pick(lang, "최저", "lowest")}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 font-mono font-extrabold text-txt2 whitespace-nowrap">
+                        {r.valAcc}%
+                        {i === maxValAccIdx && (
+                          <span className="ml-1.5 inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-g3 text-g1 align-middle">
+                            {pick(lang, "최고", "highest")}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-txt2">
+                        {r.holdoutAcc != null ? `${r.holdoutAcc}%` : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* 새 행이 쌓일 때마다 스크린리더에 알린다 — 표 자체는 시각적으로 갱신되지만
+                포커스가 다른 곳(코드 셀)에 있을 수 있어 role="status" 로 별도 공지한다 */}
+            <p role="status" className="sr-only">
+              {(() => {
+                const last = lossRuns[lossRuns.length - 1];
+                return pick(
+                  lang,
+                  `${lossRuns.length}번째 시도가 기록에 추가됐어요 — epochs ${last.epochs}, learningRate ${last.learningRate}, 훈련 loss ${last.trainLoss}, 검증 정확도 ${last.valAcc}%.`,
+                  `Attempt ${lossRuns.length} added to the log — epochs ${last.epochs}, learning rate ${last.learningRate}, train loss ${last.trainLoss}, validation accuracy ${last.valAcc}%.`
+                );
+              })()}
+            </p>
+
+            {/* 반전 발견 문구는 조건부 — 두 배지가 서로 다른 행에 붙을 때만(사실일 때만)
+                띄운다. 같은 행이면 아직 갈리지 않은 것이므로 다른 문구를 보여준다
+                (거짓을 참으로 말하지 않는다) */}
+            {lossReversalFound ? (
+              <p className="text-sm font-bold text-g1 mt-4 flex items-start gap-1.5">
+                <Eye className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  {pick(
+                    lang,
+                    <>
+                      훈련 loss가 가장 낮은 판이 실력(검증 정확도)도 가장 좋지는 않았어요.
+                      훈련 문제를 외우는 것과 처음 보는 사진을 맞히는 것은 다른 일이라
+                      그래요.
+                    </>,
+                    <>
+                      The run with the lowest training loss wasn&apos;t the one with the best
+                      skill (validation accuracy). Memorizing the training questions and
+                      judging photos it has never seen are two different things.
+                    </>
+                  )}
+                </span>
+              </p>
+            ) : (
+              <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
+                <Eye className="w-4 h-4 shrink-0 mt-0.5 text-txt3" />
+                <span>
+                  {lossRuns.length < 2
+                    ? pick(
+                        lang,
+                        "아직 한 판뿐이라 비교할 수 없어요. 값을 바꿔 한 번 더 학습해 보세요.",
+                        "There's only one run so far — nothing to compare yet. Train again with a different value."
+                      )
+                    : pick(
+                        lang,
+                        "아직 갈리지 않았어요 — epochs나 learningRate를 다른 값으로 바꿔 몇 번 더 학습해 보세요.",
+                        "They haven't diverged yet — try a few more runs with different epochs or learningRate values."
+                      )}
+                </span>
+              </p>
+            )}
+
+            <p className="text-xs text-txt3 mt-3 pt-3 border-t border-brd">
+              {pick(
+                lang,
+                <>
+                  지금 설정 — epochs <b className="text-txt2 font-bold">{epochs}</b> ·
+                  learningRate <b className="text-txt2 font-bold">{learningRate}</b>
+                </>,
+                <>
+                  Current setting — epochs <b className="text-txt2 font-bold">{epochs}</b> ·
+                  learningRate <b className="text-txt2 font-bold">{learningRate}</b>
+                </>
+              )}
+            </p>
+          </div>
+        )}
         </div>
       ),
     },
