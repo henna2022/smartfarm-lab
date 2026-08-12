@@ -22,11 +22,14 @@ import json
 import re
 import subprocess
 import sys
+import unicodedata
+from datetime import date
 from pathlib import Path
 
 from docx import Document
+from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
@@ -35,82 +38,188 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 OUT = DOCS / "닥터그린_수업_가이드라인.docx"
 
+# ───────────────────────────────────────────────── 디자인 토큰
+# 색·치수는 `docs/manual/사용설명서.html` 의 :root 를 그대로 옮긴 것이다.
+# 그 문서가 조판 기준이고, 여기서는 docx 가 표현할 수 있는 범위에서 따라간다.
+INK = RGBColor(0x1A, 0x1A, 0x1A)      # --ink   본문
+INK2 = RGBColor(0x55, 0x55, 0x55)     # --ink2  부제·안내문
+INK3 = RGBColor(0x66, 0x66, 0x66)     # --ink3  머리글·바닥글
+G1 = RGBColor(0x0F, 0x46, 0x36)       # --g1    절 제목 칩·표 머리글 글자
+G2 = RGBColor(0x2D, 0x7A, 0x5F)       # --g2    헤어라인·질문 글자
+WARN = RGBColor(0xB4, 0x53, 0x09)     # --warn  경고 콜아웃 제목
+
+GREEN = G1              # 옛 이름 — callout(color=GREEN) 호출부가 kind 판정에 쓴다
+GREY = INK2             # 옛 이름 — 안내문 색
+
+# 음영·테두리는 hex 문자열이다 (w:shd · w:pBdr 는 RGBColor 를 못 받는다)
+G1_HEX = "0F4636"
+G2_HEX = "2D7A5F"
+G3_HEX = "4ECAA0"       # --g3  소제목 왼쪽 세로 막대
+G5_HEX = "E8F8F0"       # --g5  표 머리글 틴트·팁 상자·목차 번호 칩
+WARN_BG = "FFF8E7"      # --warn-bg
+WARN_HEX = "B45309"
+BORDER = "E5E5E5"       # --border  머리글 아래 선·표 머리글 아래 선
+ROW_RULE = "EFEFEF"     # td border-bottom  행 사이 옅은 가로선
+BAND_BG = "F7FAF8"      # 매트릭스 줄무늬·표 안 구분줄 (G5 를 절반 농도로)
+CODE_BG = "EEF5F0"      # chip-code 의 --g5 를 블록용으로 반 톤 낮춘 값
+FORM_RULE = "C9C9C0"    # 부록 D 기입용 격자 — 이 문서에서 격자를 남기는 유일한 표
+DOT_RULE = "D8D8D0"     # 목차 행 아래 점선
+
 FONT = "Apple SD Gothic Neo"
 MONO = "Menlo"
-GREEN = RGBColor(0x2C, 0x5F, 0x2D)
-GREY = RGBColor(0x66, 0x66, 0x66)
-RED = RGBColor(0xB0, 0x30, 0x20)
-INK = RGBColor(0x1A, 0x1A, 0x1A)
+BODY_PT = 10.5          # 워드 A4 본문
+LINE = 1.47             # 사용설명서 line-height 1.62 를 워드 배수 행간으로 환산
+TABLE_PT = 9.8          # 표 안 글자 — 본문보다 한 단계만 작게
+SMALL_PT = 9.0          # 소제목 아래 안내문·캡션
+META_PT = 8.0           # 머리글·바닥글
+WIDE = 17.2             # A4 - 좌우 여백 1.9cm
 
-HEAD_BG = "EAF1EA"      # 표 머리글
-GROUP_BG = "F3F6F3"     # 표 안 구분줄
-BOX_BG = "F7F5EE"       # 알림 상자
-CODE_BG = "F2F2F0"      # 코드 줄
+DOC_DATE = date.today().isoformat()   # --date 로 덮어쓴다
 
-WIDE = 17.8             # A4 - 좌우 여백 1.6cm
-
-# w:pPr · w:tblPr 안의 자식 순서는 스키마가 정한다 — 삽입 위치를 이 목록으로 잡는다
-PPR_AFTER_PBDR = (
-    "w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap", "w:overflowPunct",
-    "w:topLinePunct", "w:autoSpaceDE", "w:autoSpaceDN", "w:bidi", "w:adjustRightInd",
-    "w:snapToGrid", "w:spacing", "w:ind", "w:contextualSpacing", "w:mirrorIndents",
-    "w:suppressOverlap", "w:jc", "w:textDirection", "w:textAlignment", "w:textboxTightWrap",
-    "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange",
+# w:pPr · w:tblPr · w:tcPr 안의 자식 순서는 스키마가 정한다 — 삽입 자리를 이 목록으로 잡는다
+PPR_ORDER = (
+    "w:pStyle", "w:keepNext", "w:keepLines", "w:pageBreakBefore", "w:framePr", "w:widowControl",
+    "w:numPr", "w:suppressLineNumbers", "w:pBdr", "w:shd", "w:tabs", "w:suppressAutoHyphens",
+    "w:kinsoku", "w:wordWrap", "w:overflowPunct", "w:topLinePunct", "w:autoSpaceDE",
+    "w:autoSpaceDN", "w:bidi", "w:adjustRightInd", "w:snapToGrid", "w:spacing", "w:ind",
+    "w:contextualSpacing", "w:mirrorIndents", "w:suppressOverlap", "w:jc", "w:textDirection",
+    "w:textAlignment", "w:textboxTightWrap", "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr",
+    "w:sectPr", "w:pPrChange",
 )
-TBLPR_AFTER_TBLW = (
-    "w:jc", "w:tblCellSpacing", "w:tblInd", "w:tblBorders", "w:shd", "w:tblLayout",
-    "w:tblCellMar", "w:tblLook", "w:tblCaption", "w:tblDescription", "w:tblPrChange",
+TBLPR_ORDER = (
+    "w:tblStyle", "w:tblpPr", "w:tblOverlap", "w:bidiVisual", "w:tblStyleRowBandSize",
+    "w:tblStyleColBandSize", "w:tblW", "w:jc", "w:tblCellSpacing", "w:tblInd", "w:tblBorders",
+    "w:shd", "w:tblLayout", "w:tblCellMar", "w:tblLook", "w:tblCaption", "w:tblDescription",
+    "w:tblPrChange",
 )
+TCPR_ORDER = (
+    "w:cnfStyle", "w:tcW", "w:gridSpan", "w:hMerge", "w:vMerge", "w:tcBorders", "w:shd",
+    "w:noWrap", "w:tcMar", "w:textDirection", "w:tcFitText", "w:vAlign", "w:hideMark",
+)
+EDGE_ORDER = ("w:top", "w:left", "w:bottom", "w:right", "w:insideH", "w:insideV")
 
 
-# ───────────────────────────────────────────────── 서식 기본
-def new_doc() -> Document:
-    doc = Document()
-    st = doc.styles["Normal"]
-    st.font.name = FONT
-    st.font.size = Pt(9.5)
-    st.font.color.rgb = INK
-    rpr = st.element.get_or_add_rPr().get_or_add_rFonts()
+# ───────────────────────────────────────────────── XML 도우미
+def _put(parent, order, tag, **attrs):
+    """스키마가 정한 자리에 자식을 넣는다 (이미 있으면 그것을 고친다)."""
+    el = parent.find(qn(tag))
+    if el is None:
+        el = OxmlElement(tag)
+        parent.insert_element_before(el, *order[order.index(tag) + 1:])
+    for k, v in attrs.items():
+        el.set(qn(k), v)
+    return el
+
+
+def _pPr_put(pPr, tag: str, **attrs):
+    return _put(pPr, PPR_ORDER, tag, **attrs)
+
+
+def _tblPr_put(tblPr, tag: str, **attrs):
+    return _put(tblPr, TBLPR_ORDER, tag, **attrs)
+
+
+def _tcPr_put(tcPr, tag: str, **attrs):
+    return _put(tcPr, TCPR_ORDER, tag, **attrs)
+
+
+def _shade_pPr(pPr, fill: str):
+    _pPr_put(pPr, "w:shd", **{"w:val": "clear", "w:color": "auto", "w:fill": fill})
+
+
+def _edge_put(bdr, tag: str, val: str, sz: str, color: str, space: str = "0"):
+    """w:pBdr · w:tblBorders 의 자식도 top→left→bottom→right→insideH→insideV 순서가 강제다.
+    OxmlElement 로 만든 pBdr 는 python-docx 의 삽입 도우미가 없어 자리를 직접 찾는다."""
+    old = bdr.find(qn(tag))
+    if old is not None:
+        bdr.remove(old)
+    e = OxmlElement(tag)
+    e.set(qn("w:val"), val)
+    e.set(qn("w:sz"), sz)
+    e.set(qn("w:space"), space)
+    e.set(qn("w:color"), color)
+    later = {qn(s) for s in EDGE_ORDER[EDGE_ORDER.index(tag) + 1:]}
+    pos = len(bdr)
+    for idx, child in enumerate(bdr):
+        if child.tag in later:
+            pos = idx
+            break
+    bdr.insert(pos, e)
+    return e
+
+
+def _left_bar(pPr, color: str, sz: str = "18", space: str = "8"):
+    """왼쪽 세로 굵은 선 — 콜아웃과 소제목이 이걸로 본문에서 떨어져 나온다."""
+    _edge_put(_pPr_put(pPr, "w:pBdr"), "w:left", "single", sz, color, space)
+
+
+def _bottom_rule(pPr, color: str = BORDER, sz: str = "6", val: str = "single"):
+    _edge_put(_pPr_put(pPr, "w:pBdr"), "w:bottom", val, sz, color, "4")
+
+
+def _fonts(style, name: str):
+    rf = style.element.get_or_add_rPr().get_or_add_rFonts()
     for attr in ("w:ascii", "w:eastAsia", "w:hAnsi", "w:cs"):
-        rpr.set(qn(attr), FONT)
-    # 언어 태그가 없으면 LibreOffice 가 한글을 중국어·일본어처럼 **글자 단위**로 줄바꿈한다 —
-    # 어절 중간에서 낱말이 쪼개진다(교안 84곳·활동지 21곳 실측). ko-KR 로 못 박아
-    # 한국어 규칙(공백 단위 줄바꿈)을 태우면 keep-all 카피 규칙과 같은 결과가 된다.
-    lang_el = st.element.get_or_add_rPr().find(qn("w:lang"))
-    if lang_el is None:
-        from docx.oxml import OxmlElement
-        lang_el = OxmlElement("w:lang")
-        st.element.get_or_add_rPr().append(lang_el)
-    lang_el.set(qn("w:eastAsia"), "ko-KR")
-    lang_el.set(qn("w:val"), "ko-KR")
-    st.paragraph_format.space_after = Pt(2)
-    st.paragraph_format.line_spacing = 1.16
+        rf.set(qn(attr), name)
 
-    sec = doc.sections[0]
-    sec.page_width, sec.page_height = Cm(21.0), Cm(29.7)
-    sec.top_margin = Cm(1.5)
-    sec.bottom_margin = Cm(1.5)
-    sec.left_margin = sec.right_margin = Cm(1.6)
-    sec.footer_distance = Cm(0.9)
 
-    # python-docx 기본 템플릿의 <w:zoom w:val="bestFit"/> 는 스키마 검사에서 걸린다
-    zoom = doc.settings.element.find(qn("w:zoom"))
-    if zoom is not None:
-        zoom.attrib.clear()
-        zoom.set(qn("w:percent"), "100")
-    return doc
+def _run_font(run, name: str = FONT):
+    """한글은 w:eastAsia 까지 네 속성을 다 찍어야 폰트가 바뀐다."""
+    rf = run._element.get_or_add_rPr().get_or_add_rFonts()
+    for attr in ("w:ascii", "w:eastAsia", "w:hAnsi", "w:cs"):
+        rf.set(qn(attr), name)
+    return run
+
+
+def _rPr_shade(run, fill: str):
+    """글자 배경(문자 음영) — 칩 모양을 내는 유일한 docx 수단이다."""
+    el = OxmlElement("w:shd")
+    el.set(qn("w:val"), "clear")
+    el.set(qn("w:color"), "auto")
+    el.set(qn("w:fill"), fill)
+    run._element.get_or_add_rPr().append(el)
+    return run
+
+
+def _shade(cell, hex_fill: str):
+    _tcPr_put(cell._tc.get_or_add_tcPr(), "w:shd",
+              **{"w:val": "clear", "w:color": "auto", "w:fill": hex_fill})
+
+
+def _field(run, instr: str, *, dirty: bool = False):
+    """begin → instrText → separate → (자리표시) → end. separate 가 없으면 워드가 결과 자리를 못 잡는다."""
+    begin = OxmlElement("w:fldChar")
+    begin.set(qn("w:fldCharType"), "begin")
+    if dirty:
+        begin.set(qn("w:dirty"), "true")
+    run._r.append(begin)
+    it = OxmlElement("w:instrText")
+    it.set(qn("xml:space"), "preserve")
+    it.text = instr
+    run._r.append(it)
+    sep = OxmlElement("w:fldChar")
+    sep.set(qn("w:fldCharType"), "separate")
+    run._r.append(sep)
+
+
+def _field_end(run):
+    end = OxmlElement("w:fldChar")
+    end.set(qn("w:fldCharType"), "end")
+    run._r.append(end)
+
+
+def _disp(s: str) -> int:
+    """한글 2칸·영문 1칸 — 매달린 들여쓰기를 쓸지 두 문단으로 펼지 고르는 데 쓴다."""
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in s)
 
 
 def _fixed_layout(t, widths):
-    """LibreOffice·Word 가 지정한 칸 너비를 그대로 쓰게 한다 — 없으면 균등 분할된다."""
+    """지정한 칸 너비를 그대로 쓰게 한다 — w:tblLayout fixed 가 없으면 균등 분할된다."""
     tblPr = t._tbl.tblPr
-    tblPr.get_or_add_tblLayout().set(qn("w:type"), "fixed")
-    w = tblPr.find(qn("w:tblW"))          # add_table 이 이미 하나 넣어 둔다 — 새로 넣으면 중복이다
-    if w is None:
-        w = OxmlElement("w:tblW")
-        tblPr.insert_element_before(w, *TBLPR_AFTER_TBLW)
-    w.set(qn("w:w"), str(int(sum(widths) * 567)))
-    w.set(qn("w:type"), "dxa")
+    _tblPr_put(tblPr, "w:tblLayout", **{"w:type": "fixed"})
+    # add_table 이 w:tblW 를 이미 하나 넣어 둔다 — 새로 넣으면 중복이다
+    _tblPr_put(tblPr, "w:tblW",
+               **{"w:w": str(int(sum(widths) * 567)), "w:type": "dxa"})
     grid = OxmlElement("w:tblGrid")
     for cm in widths:
         gc = OxmlElement("w:gridCol")
@@ -123,164 +232,581 @@ def _fixed_layout(t, widths):
         t._tbl.insert(1, grid)
 
 
-def _shade(cell, hex_fill):
-    el = OxmlElement("w:shd")
-    el.set(qn("w:val"), "clear")
-    el.set(qn("w:fill"), hex_fill)
-    cell._tc.get_or_add_tcPr().append(el)
+def _scale(widths, total: float = WIDE):
+    """호출부에 적힌 cm 값을 비율로만 읽어 지금 본문 폭에 맞춘다 — 호출부를 안 고쳐도 된다."""
+    s = sum(widths)
+    return [w * total / s for w in widths]
 
 
-def _page_field(run):
-    for kind, text in (("begin", None), (None, " PAGE "), ("end", None)):
-        if kind:
-            fld = OxmlElement("w:fldChar")
-            fld.set(qn("w:fldCharType"), kind)
-            run._r.append(fld)
-        else:
-            instr = OxmlElement("w:instrText")
-            instr.set(qn("xml:space"), "preserve")
-            instr.text = text
-            run._r.append(instr)
+# ───────────────────────────────────────────────── 문서·스타일
+def new_doc() -> Document:
+    doc = Document()
+    sec = doc.sections[0]
+    sec.page_width, sec.page_height = Cm(21.0), Cm(29.7)
+    sec.top_margin = Cm(1.7)
+    sec.bottom_margin = Cm(1.6)
+    sec.left_margin = sec.right_margin = Cm(1.9)
+    sec.header_distance = Cm(0.9)
+    sec.footer_distance = Cm(0.9)
+    sec.different_first_page_header_footer = True   # 표지에는 머리글·바닥글을 걸지 않는다
+
+    # python-docx 기본 템플릿의 <w:zoom w:val="bestFit"/> 는 스키마 검사에서 걸린다
+    zoom = doc.settings.element.find(qn("w:zoom"))
+    if zoom is not None:
+        zoom.attrib.clear()
+        zoom.set(qn("w:percent"), "100")
+    setup_styles(doc)
+    return doc
+
+
+def _para_style(doc, name, base="Normal"):
+    st = doc.styles.add_style(name, WD_STYLE_TYPE.PARAGRAPH)
+    st.base_style = doc.styles[base]
+    st.quick_style = True
+    return st
+
+
+def setup_styles(doc):
+    """크기·색·간격은 전부 이름 있는 스타일로 둔다 — 교사가 워드 스타일 창에서 한 번에 고칠 수 있게."""
+    n = doc.styles["Normal"]
+    n.font.name = FONT
+    n.font.size = Pt(BODY_PT)
+    n.font.color.rgb = INK
+    _fonts(n, FONT)
+    # 언어 태그가 없으면 LibreOffice 가 한글을 중국어·일본어처럼 글자 단위로 줄바꿈한다 —
+    # 어절 중간에서 낱말이 쪼개진다. eastAsia 를 ko-KR 로 못 박아 한국어 규칙(공백 단위)을 태운다.
+    # 라틴 문자 쪽(w:val)까지 ko-KR 로 두면 안 된다 — 그러면 숫자·영문에도 한국어 규칙이 걸려
+    # 「38」이 「3」/「8」로, 「WSD」가 「W」/「SD」로 줄 끝에서 갈린다(실측). w:val 은 en-US 로
+    # 둬야 라틴 토큰이 통째로 다음 줄로 넘어간다. w:wordWrap 만으로는 막히지 않는다.
+    rpr = n.element.get_or_add_rPr()
+    lang = rpr.find(qn("w:lang"))
+    if lang is None:
+        lang = OxmlElement("w:lang")
+        rpr.append(lang)
+    lang.set(qn("w:val"), "en-US")
+    lang.set(qn("w:eastAsia"), "ko-KR")
+    pf = n.paragraph_format
+    pf.space_before, pf.space_after = Pt(0), Pt(4)
+    pf.line_spacing = LINE
+    pf.alignment = WD_ALIGN_PARAGRAPH.LEFT      # 양쪽 정렬 금지 — keep-all 과 겹치면 어절 사이가 벌어진다
+    npr = n.element.get_or_add_pPr()
+    for tag in ("w:kinsoku", "w:overflowPunct", "w:autoSpaceDE", "w:autoSpaceDN",
+                "w:widowControl"):
+        _pPr_put(npr, tag, **{"w:val": "1"})
+    _pPr_put(npr, "w:wordWrap", **{"w:val": "0"})     # 낱말 중간에서 자르지 않는다
+    _pPr_put(npr, "w:snapToGrid", **{"w:val": "0"})
+
+    # 굵기·색이 같은 밑줄이 위아래로 잇달으면 워드가 한 덩이로 묶어 사이 선을 안 그린다.
+    # 절 제목은 sz 16·G2, 목차 행은 sz 4·DOT_RULE 로 서로 다르게 둔다.
+    def head(name, size, color, before, after, *, rule=None, bar=None, indent=None):
+        st = doc.styles[name]
+        st.font.name = FONT
+        st.font.size = Pt(size)
+        st.font.bold = True
+        st.font.italic = False
+        st.font.color.rgb = color
+        _fonts(st, FONT)
+        p = st.paragraph_format
+        p.space_before, p.space_after = Pt(before), Pt(after)
+        p.line_spacing = 1.25
+        p.keep_with_next = True
+        p.keep_together = True
+        p.page_break_before = False
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        if indent is not None:
+            p.left_indent = Cm(indent)
+        spr = st.element.get_or_add_pPr()
+        if rule:
+            _bottom_rule(spr, *rule)
+        if bar:
+            _left_bar(spr, *bar)
+        return st
+
+    head("Title", 30, G1, 0, 6, rule=(G2_HEX, "12"))
+    head("Heading 1", 17, INK, 16, 7, rule=(G2_HEX, "16"))             # 절 제목 — 2pt 초록 헤어라인
+    head("Heading 2", 12.5, INK, 16, 4, bar=(G3_HEX, "18", "6"), indent=0.32)
+    head("Heading 3", 11, G1, 12, 3)
+
+    def sty(name, *, size=BODY_PT, color=None, bold=False, mono=False,
+            left=None, right=None, first=None, before=0, after=5, line=None,
+            keep_next=False, keep_together=False, contextual=False,
+            shade=None, bar=None, tabs=()):
+        st = _para_style(doc, name)
+        st.font.name = MONO if mono else FONT
+        st.font.size = Pt(size)
+        st.font.bold = bold
+        if color is not None:
+            st.font.color.rgb = color
+        _fonts(st, MONO if mono else FONT)
+        p = st.paragraph_format
+        p.space_before, p.space_after = Pt(before), Pt(after)
+        if line is not None:
+            p.line_spacing = line
+        if left is not None:
+            p.left_indent = Cm(left)
+        if right is not None:
+            p.right_indent = Cm(right)
+        if first is not None:
+            p.first_line_indent = Cm(first)
+        p.keep_with_next = keep_next
+        p.keep_together = keep_together
+        for pos, align, leader in tabs:
+            p.tab_stops.add_tab_stop(Cm(pos), align, leader)
+        spr = st.element.get_or_add_pPr()
+        if contextual:
+            _pPr_put(spr, "w:contextualSpacing", **{"w:val": "1"})
+        if shade:
+            _shade_pPr(spr, shade)
+        if bar:
+            _left_bar(spr, *bar)
+        return st
+
+    sty("여백", size=4, before=0, after=0, line=1.0)   # 빈 문단 = 간격 장치. 높이만 줄인다
+    sty("소제목 안내", size=SMALL_PT, color=INK2, after=6, keep_next=True)
+    sty("불릿", left=0.42, first=-0.42, after=2, contextual=True)
+    sty("정의 용어", bold=True, color=G1, before=6, after=0, keep_next=True)
+    sty("정의 본문", left=0.4, after=5)
+    sty("정의 항목", left=3.9, first=-3.9, after=3,
+        tabs=((3.9, WD_TAB_ALIGNMENT.LEFT, None),))
+    sty("질문", bold=True, color=G2, before=7, after=1, keep_next=True)
+    sty("답", left=0.45, after=5)
+    sty("코드 블록", size=10, color=INK, mono=True, left=0.4, right=0.2,
+        before=2, after=2, line=1.2, keep_together=True, shade=CODE_BG, contextual=True)
+    # 색면 상자는 keep_together 로 통째로 묶는다 — 쪽 경계에서 잘리면 아래 테두리 없이
+    # 끊긴 상자가 남아 「여기서 끝인가」로 읽힌다.
+    sty("팁 상자", left=0.5, right=0.25, before=3, after=3, line=1.42,
+        shade=G5_HEX, bar=(G1_HEX, "24"), contextual=True, keep_together=True)
+    sty("주의 상자", left=0.5, right=0.25, before=3, after=3, line=1.42,
+        shade=WARN_BG, bar=(WARN_HEX, "24"), contextual=True, keep_together=True)
+    sty("카드 용어", bold=True, color=G1, left=0.5, right=0.25, before=3, after=0,
+        line=1.35, keep_next=True, shade=G5_HEX, bar=(G1_HEX, "24"), contextual=True,
+        keep_together=True)
+    sty("카드 본문", left=4.3, right=0.25, first=-3.8, before=0, after=3, line=1.35,
+        shade=G5_HEX, bar=(G1_HEX, "24"), contextual=True, keep_together=True,
+        tabs=((4.3, WD_TAB_ALIGNMENT.LEFT, None),))
+    sty("표 머리글", size=TABLE_PT, bold=True, color=G1, before=2, after=2, line=1.2)
+    sty("표 본문", size=TABLE_PT, color=INK, before=2, after=2, line=1.32)
+    sty("표 구분줄", size=TABLE_PT, bold=True, color=G1, before=2, after=2, line=1.2)
+    sty("목차 행", before=0, after=0, line=1.3)
+    sty("머리글", size=META_PT, color=INK3, after=0)
+    sty("바닥글", size=META_PT, color=INK3, after=0)
+
+    ch = doc.styles.add_style("인라인 코드", WD_STYLE_TYPE.CHARACTER)   # 사용설명서 .chip-code
+    ch.font.name = MONO
+    ch.font.size = Pt(10)
+    ch.font.color.rgb = G1
+    _fonts(ch, MONO)
+    ch.quick_style = True
+    return doc
+
+
+# ───────────────────────────────────────────────── 머리글·바닥글
+def build_header(doc: Document):
+    sec = doc.sections[0]
+    p = sec.header.paragraphs[0]
+    p.style = doc.styles["머리글"]
+    r = p.add_run("스마트팜 실습실 · 수업 가이드라인")
+    r.font.size, r.font.color.rgb = Pt(META_PT), INK3
+    _run_font(r)
+    _bottom_rule(p._p.get_or_add_pPr(), BORDER, sz="4")
 
 
 def build_footer(doc: Document):
     sec = doc.sections[0]
     p = sec.footer.paragraphs[0]
-    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.space_after = Pt(0)
+    p.style = doc.styles["바닥글"]
     usable = sec.page_width - sec.left_margin - sec.right_margin
     p.paragraph_format.tab_stops.add_tab_stop(int(usable), WD_TAB_ALIGNMENT.RIGHT)
-    head = p.add_run("스마트팜 실습실 · 수업 가이드라인")
-    head.font.size, head.font.color.rgb = Pt(7.5), GREY
     tail = p.add_run("\t")
-    tail.font.size, tail.font.color.rgb = Pt(8.5), GREY
-    _page_field(tail)
+    _field(tail, " PAGE ")
+    n1 = p.add_run("1")
+    _field_end(n1)
+    p.add_run(" / ")
+    r2 = p.add_run("")
+    _field(r2, " NUMPAGES ")
+    n2 = p.add_run("1")
+    _field_end(n2)
+    for r in p.runs:
+        r.font.size, r.font.color.rgb = Pt(META_PT), INK3
+        _run_font(r)
 
 
 # ───────────────────────────────────────────────── 문단 도우미
-def para(doc, text="", *, size=9.5, bold=False, color=None, before=0, after=2,
-         align=None, indent=None):
-    p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(before)
-    p.paragraph_format.space_after = Pt(after)
-    p.paragraph_format.keep_together = True
+def para(doc, text="", *, size=None, bold=False, color=None, before=None, after=None,
+         align=None, indent=None, style=None):
+    """크기·색을 안 주면 스타일에 맡긴다. 준 경우에만 run 에 얹는다."""
+    p = doc.add_paragraph(style=style or ("Normal" if text else "여백"))
+    if before is not None:
+        p.paragraph_format.space_before = Pt(before)
+    if after is not None:
+        p.paragraph_format.space_after = Pt(after)
     if align is not None:
         p.alignment = align
     if indent is not None:
         p.paragraph_format.left_indent = Cm(indent)
     if text:
         r = p.add_run(text)
-        r.font.size, r.font.bold = Pt(size), bold
-        r.font.color.rgb = color if color is not None else INK
+        if size is not None:
+            r.font.size = Pt(size)
+        if bold:
+            r.font.bold = True
+        if color is not None:
+            r.font.color.rgb = color
+        _run_font(r)
     return p
 
 
+def note(doc, text):
+    """소제목 아래 안내문·코드 캡션 — 뒤에 오는 것과 떨어지지 않는다."""
+    p = doc.add_paragraph(style="소제목 안내")
+    _run_font(p.add_run(text))
+    return p
+
+
+def _last_is_text_para(doc) -> bool:
+    kids = [c for c in doc.element.body.iterchildren()
+            if c.tag in (qn("w:p"), qn("w:tbl"))]
+    if not kids or kids[-1].tag == qn("w:tbl"):
+        return False
+    return bool("".join(kids[-1].itertext()).strip())
+
+
 def h1(doc, num, text):
-    p = para(doc, f"{num}. {text}", size=15, bold=True, color=GREEN, before=14, after=3)
-    p.paragraph_format.keep_with_next = True
-    pbdr = OxmlElement("w:pBdr")
-    bottom = OxmlElement("w:bottom")
-    bottom.set(qn("w:val"), "single")
-    bottom.set(qn("w:sz"), "6")
-    bottom.set(qn("w:space"), "3")
-    bottom.set(qn("w:color"), "C7D8C7")
-    pbdr.append(bottom)
-    # w:pBdr 는 pPr 안에서 자리가 정해져 있다 — 그냥 append 하면 스키마 위반이다
-    p._p.get_or_add_pPr().insert_element_before(pbdr, *PPR_AFTER_PBDR)
+    """절 제목. 번호는 색 칩, 제목은 먹, 아래는 2pt 초록 헤어라인."""
+    if _last_is_text_para(doc):
+        para(doc, "", after=0)                     # 절과 절 사이 숨돌림
+    p = doc.add_paragraph(style="Heading 1")
+    chip = p.add_run(f" {num}. ")                  # 글자는 반드시 "N." 을 유지한다 (목차 2패스)
+    chip.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    chip.font.bold = True
+    _run_font(chip)
+    _rPr_shade(chip, G1_HEX)
+    p.add_run(" ")
+    t = p.add_run(text)
+    t.font.bold = True
+    _run_font(t)
     return p
 
 
 def h2(doc, text, hint=None):
-    p = para(doc, text, size=11, bold=True, color=GREEN, before=9, after=2)
-    p.paragraph_format.keep_with_next = True
+    p = doc.add_paragraph(style="Heading 2")
+    _run_font(p.add_run(text))
     if hint:
-        para(doc, hint, size=8.5, color=GREY, after=3)
+        note(doc, hint)
     return p
 
 
-def bullet(doc, text, *, indent=0.32, size=9.5):
-    p = para(doc, f"· {text}", size=size, after=1.5, indent=indent)
-    p.paragraph_format.first_line_indent = Cm(-0.32)
+def h3(doc, text):
+    """표에서 푼 소제목."""
+    p = doc.add_paragraph(style="Heading 3")
+    _run_font(p.add_run(text))
+    return p
+
+
+def bullet(doc, text, *, indent=None, size=None):
+    p = doc.add_paragraph(style="불릿")
+    r = p.add_run(f"· {text}")
+    if size is not None:
+        r.font.size = Pt(size)
+    _run_font(r)
     return p
 
 
 def code(doc, text, *, indent=0.32):
     """학생이 그대로 타이핑하는 문장 — 판서와 글자가 같아야 한다."""
-    t = doc.add_table(rows=1, cols=1)
-    t.alignment = WD_TABLE_ALIGNMENT.LEFT
-    c = t.rows[0].cells[0]
-    c.width = Cm(WIDE - indent)
-    _shade(c, CODE_BG)
-    p = c.paragraphs[0]
-    p.paragraph_format.space_before = Pt(2)
-    p.paragraph_format.space_after = Pt(2)
-    p.paragraph_format.left_indent = Cm(0.2)
-    r = p.add_run(text)
-    r.font.size = Pt(9)
-    r.font.name = MONO
-    r._element.rPr.rFonts.set(qn("w:eastAsia"), MONO)
-    _fixed_layout(t, [WIDE - indent])
-    para(doc, "", after=1)
-    return t
+    lines = text.split("\n")
+    out = None
+    for line in lines:
+        p = doc.add_paragraph(style="코드 블록")
+        r = p.add_run(line)
+        _run_font(r, MONO)
+        out = out or p
+    para(doc, "", after=3)
+    return out
 
 
-def callout(doc, label, text, *, color=None):
-    """교사만 알아둘 것 · 안전 · 주의 — 본문 흐름에서 눈에 띄게 뺀다."""
-    t = doc.add_table(rows=1, cols=1)
-    t.alignment = WD_TABLE_ALIGNMENT.LEFT
-    c = t.rows[0].cells[0]
-    c.width = Cm(WIDE)
-    _shade(c, BOX_BG)
-    p = c.paragraphs[0]
-    p.paragraph_format.space_before = Pt(2)
-    p.paragraph_format.space_after = Pt(2)
-    r = p.add_run(f"{label}  ")
-    r.font.size, r.font.bold = Pt(9), True
-    r.font.color.rgb = color if color is not None else RED
-    r2 = p.add_run(text)
-    r2.font.size = Pt(9)
-    _fixed_layout(t, [WIDE])
-    para(doc, "", after=2)
-    return t
+def callout(doc, label, text, *, color=None, kind=None):
+    """kind: 'warn'(주의·안전) | 'tip'(교사 참고·연출 원리). 옛 호출부는 color 로 고른다."""
+    if kind is None:
+        kind = "tip" if color is GREEN else "warn"
+    p = doc.add_paragraph(style="주의 상자" if kind == "warn" else "팁 상자")
+    lab = p.add_run(label)
+    lab.font.bold = True
+    lab.font.color.rgb = WARN if kind == "warn" else G1
+    _run_font(lab)
+    p.add_run("\n")                       # 같은 문단이라 음영이 한 덩이가 된다
+    _run_font(p.add_run(text))
+    para(doc, "", after=4)                # 뒤 숨돌림 — 빈 문단은 간격 장치다
+    return p
 
 
-def table(doc, headers, rows, widths, *, bold_first=False, size=9, min_h=None):
+# ───────────────────────────────────────────────── 표 대신 쓰는 조판
+def deflist(doc, rows, *, tint=False, term_max=12, mono=()):
+    """[[용어, 설명], ...] 을 표 대신 정의 목록으로 편다. 글자는 그대로 둔다."""
+    for term, body in rows:
+        if _disp(term) <= term_max * 2:
+            p = doc.add_paragraph(style="카드 본문" if tint else "정의 항목")
+            t = p.add_run(term)
+            t.font.bold = True
+            t.font.color.rgb = G1
+            _run_font(t)
+            p.add_run("\t")
+            r = p.add_run(body)
+            if term in mono:
+                r.style = doc.styles["인라인 코드"]
+                _run_font(r, MONO)
+            else:
+                _run_font(r)
+        else:
+            tp = doc.add_paragraph(style="카드 용어" if tint else "정의 용어")
+            _run_font(tp.add_run(term))
+            bp = doc.add_paragraph(style="카드 본문" if tint else "정의 본문")
+            if tint:
+                bp.paragraph_format.first_line_indent = Cm(0)
+                bp.paragraph_format.left_indent = Cm(0.9)
+            _run_font(bp.add_run(body))
+    para(doc, "", after=5)
+
+
+def colhead(doc, words, stops=()):
+    """표를 목록으로 풀 때 머리글 행의 글자를 잃지 않으려고 남기는 열 이름 줄.
+    글자는 한 자도 버리지 않는다 — 담는 그릇만 바뀐다."""
+    p = doc.add_paragraph(style="소제목 안내")
+    for pos in stops:
+        p.paragraph_format.tab_stops.add_tab_stop(Cm(pos), WD_TAB_ALIGNMENT.LEFT)
+    for i, wd in enumerate(words):
+        if i:
+            p.add_run("\t")
+        r = p.add_run(wd)
+        r.font.bold = True
+        _run_font(r)
+    _bottom_rule(p._p.get_or_add_pPr(), BORDER, sz="4")
+    return p
+
+
+def unpack(doc, rows, *, box=None, headers=None, stops=()):
+    """[[라벨, 해설], ...] 을 소제목 + 문단으로 푼다 — 각주 같은 긴 해설이 본문 폭을 다 쓴다."""
+    if headers:
+        colhead(doc, headers, stops)
+    for label, body in rows:
+        h3(doc, label)
+        para(doc, body, style=box)
+    para(doc, "", after=4)
+
+
+def qa(doc, pairs, *, headers=None, stops=()):
+    """[[질문, 답], ...] → 질문 문단(굵게·G2) + 답 문단(들여쓰기). 글자는 그대로 둔다."""
+    if headers:
+        colhead(doc, headers, stops)
+    for q, a in pairs:
+        p = doc.add_paragraph(style="질문")
+        _run_font(p.add_run(q))
+        b = doc.add_paragraph(style="답")
+        _run_font(b.add_run(a))
+    para(doc, "", after=4)
+
+
+MIN_TAB = 6.6      # 부록 E — 활동 이름 뒤 「분」 칩이 서는 자리 (열 이름 「분」과 같은 x)
+
+
+def ladder(doc, headers, rows, *, sep=" · ", split_min=3):
+    """부록 E 전용 — 「활동 · 분 · 무엇을 · 교사용 정답」 네 칸을 본문 폭으로 편다.
+
+    좁은 칸(5cm 남짓)에 대여섯 줄짜리 서술이 갇히던 자리다. 활동 이름은 소제목으로,
+    분은 소제목 줄 오른쪽 끝 칩으로, 「무엇을」은 본문 문단으로, 「교사용 정답」은
+    틴트 상자로 내린다. 열 이름은 위 한 줄에 그대로 남겨 글자를 잃지 않는다.
+    나열이 긴 정답은 구분자 자리에서 미리 줄을 갈라, 좁은 자리에서 숫자·식별자가
+    줄 끝에 걸리지 않게 한다(구분자는 줄 끝에 남기므로 글자는 그대로다)."""
+    colhead(doc, headers, stops=(MIN_TAB, MIN_TAB + 1.0, 11.9))
+    for act, mins, what, ans in rows:
+        p = doc.add_paragraph(style="Heading 3")
+        p.paragraph_format.tab_stops.add_tab_stop(Cm(MIN_TAB), WD_TAB_ALIGNMENT.LEFT)
+        _run_font(p.add_run(act))
+        if mins:
+            p.add_run("\t")                      # 분은 열 이름 「분」 바로 아래에 세운다
+            chip = p.add_run(f" {mins} ")
+            chip.font.size = Pt(SMALL_PT)
+            chip.font.bold = True
+            chip.font.color.rgb = G1
+            _run_font(chip)
+            _rPr_shade(chip, G5_HEX)
+        para(doc, what)
+        parts = ans.split(sep)
+        if len(parts) >= split_min:
+            ans = "\n".join(s + (" " + sep.strip() if i < len(parts) - 1 else "")
+                            for i, s in enumerate(parts))
+        para(doc, ans, style="팁 상자")
+    para(doc, "", after=4)
+
+
+def glossary(doc, rows, *, hang=4.2):
+    """부록 A — 그룹 문자열은 소제목으로 올리고 각 항목은 매달린 들여쓰기 한 문단으로."""
+    for row in rows:
+        if isinstance(row, str):
+            h3(doc, row)
+            continue
+        term, mean = row
+        p = doc.add_paragraph(style="정의 항목")
+        p.paragraph_format.left_indent = Cm(hang)
+        p.paragraph_format.first_line_indent = Cm(-hang)
+        p.paragraph_format.tab_stops.add_tab_stop(Cm(hang), WD_TAB_ALIGNMENT.LEFT)
+        t = p.add_run(term)
+        t.font.bold = True
+        t.font.color.rgb = G1
+        _run_font(t)
+        p.add_run("\t")
+        _run_font(p.add_run(mean))
+    para(doc, "", after=5)
+
+
+def unfold(doc, text, sep=" · ", *, check=False):
+    """한 칸 안에 나열된 것을 줄바꿈으로 편다. 구분자만 지우고 글자는 보존한다.
+
+    check=True 는 체크리스트다 — §3 의 체크리스트와 같은 성격이므로 같은 그릇(표의
+    체크 열)에 담는다. 인쇄한 뒤 손으로 표시할 때 칸이 있는 쪽이 낫다."""
+    pieces = [s.strip() for s in text.split(sep) if s.strip()]
+    if check:
+        rows: list[list[str]] = []
+
+        def flush():
+            if rows:
+                table(doc, None, [list(r) for r in rows], [0.8, 17.0], check_col=0)
+                rows.clear()
+
+        for piece in pieces:
+            if not piece.startswith("□"):          # 나열 앞에 붙은 라벨은 소제목이 된다
+                flush()
+                h3(doc, piece)
+                continue
+            rows.append(["□", piece[1:].lstrip()])
+        flush()
+        return
+    for piece in pieces:
+        p = doc.add_paragraph(style="불릿")
+        _run_font(p.add_run(piece))
+    para(doc, "", after=4)
+
+
+# ───────────────────────────────────────────────── 표
+def _borders(t, *, grid=False):
+    b = _tblPr_put(t._tbl.tblPr, "w:tblBorders")
+    for old in list(b):
+        b.remove(old)
+
+    if grid:                                    # 부록 D 기입표 — 여기만 격자를 남긴다
+        for tag in EDGE_ORDER:
+            _edge_put(b, tag, "single", "4", FORM_RULE)
+    else:                                       # 나머지 전부: 가로선만
+        for tag in ("w:top", "w:left", "w:bottom", "w:right", "w:insideV"):
+            _edge_put(b, tag, "none", "0", "auto")
+        _edge_put(b, "w:insideH", "single", "4", ROW_RULE)   # td border-bottom
+
+
+def _cell_margins(t, dxa=("60", "120", "60", "120")):
+    """사용설명서 td { padding: 5.5px 8px } 대응 — 「빽빽하다」의 절반이 여기서 풀린다."""
+    mar = _tblPr_put(t._tbl.tblPr, "w:tblCellMar")
+    for old in list(mar):
+        mar.remove(old)
+    for tag, w in zip(("w:top", "w:left", "w:bottom", "w:right"), dxa):
+        e = OxmlElement(tag)
+        e.set(qn("w:w"), w)
+        e.set(qn("w:type"), "dxa")
+        mar.append(e)
+
+
+def _tight_cell(cell):
+    """좁은 칸은 좌우 여백을 낮춘다 — 안 그러면 글자가 한 자씩 세로로 접힌다."""
+    mar = _tcPr_put(cell._tc.get_or_add_tcPr(), "w:tcMar")
+    for old in list(mar):
+        mar.remove(old)
+    for tag, w in (("w:top", "60"), ("w:left", "40"), ("w:bottom", "60"), ("w:right", "40")):
+        e = OxmlElement(tag)
+        e.set(qn("w:w"), w)
+        e.set(qn("w:type"), "dxa")
+        mar.append(e)
+
+
+def _valign(cell, val="top"):
+    _tcPr_put(cell._tc.get_or_add_tcPr(), "w:vAlign", **{"w:val": val})
+
+
+def _head_rule(cell):
+    """사용설명서 th { border-bottom: 1px solid var(--border) } 대응.
+    다만 색은 --border 대신 G3 을 쓴다. 교안은 흑백 레이저로 인쇄되는 일이 흔한데
+    E5E5E5 는 흑백에서 거의 안 보여 머리글과 본문이 붙어 버린다 (G3 은 회색 180 쯤)."""
+    tb = _tcPr_put(cell._tc.get_or_add_tcPr(), "w:tcBorders")
+    for old in list(tb):
+        tb.remove(old)
+    e = OxmlElement("w:bottom")
+    e.set(qn("w:val"), "single")
+    e.set(qn("w:sz"), "8")
+    e.set(qn("w:space"), "0")
+    e.set(qn("w:color"), G3_HEX)
+    tb.append(e)
+
+
+def table(doc, headers, rows, widths, *, bold_first=False, size=None, min_h=None,
+          grid=False, band=False, check_col=None, num_cols=()):
     """headers=None 이면 머리글 없는 표. rows 의 문자열 항목은 구분줄이 된다."""
-    body = [r for r in rows]
-    total = (1 if headers else 0) + len(body)
-    cols = len(widths)
-    t = doc.add_table(rows=total, cols=cols)
-    t.style = "Table Grid"
+    w = _scale(widths)
+    if check_col is not None:                    # 체크 열은 폭을 못 박고 나머지에서 뺀다
+        rest = WIDE - 0.95
+        s = sum(x for j, x in enumerate(w) if j != check_col)
+        w = [0.95 if j == check_col else x * rest / s for j, x in enumerate(w)]
+        if min_h is None:
+            min_h = 0.78                         # 펜이 들어갈 자리
+    body = list(rows)
+    cols = len(w)
+    t = doc.add_table(rows=(1 if headers else 0) + len(body), cols=cols)
     t.alignment = WD_TABLE_ALIGNMENT.LEFT
     t.autofit = False
+    _borders(t, grid=grid)
+    _cell_margins(t)
+
+    def fill(cell, text, style, *, j=None, first_col=False):
+        p = cell.paragraphs[0]
+        p.style = doc.styles[style]
+        if j is not None and j == check_col:
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.line_spacing = 1.0   # 13pt □ 의 줄높이를 본문 첫 줄에 맞춘다
+        elif j is not None and j in num_cols:
+            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        if text:
+            r = p.add_run(text)
+            if size is not None:
+                r.font.size = Pt(size)
+            if j is not None and j == check_col:
+                r.font.size = Pt(13)
+                r.font.color.rgb = G2
+            if first_col:
+                r.font.bold = True
+                r.font.color.rgb = G1
+            _run_font(r)
+        return p
 
     i = 0
     if headers:
         for j, htxt in enumerate(headers):
             c = t.rows[0].cells[j]
-            _shade(c, HEAD_BG)
-            r = c.paragraphs[0].add_run(htxt)
-            r.font.size, r.font.bold = Pt(size), True
-            r.font.color.rgb = GREEN
+            _shade(c, G5_HEX)
+            _head_rule(c)
+            fill(c, htxt, "표 머리글", j=j)
         i = 1
 
-    for row in body:
+    for k, row in enumerate(body):
         cells = t.rows[i].cells
-        if isinstance(row, str):                       # 구분줄
+        if isinstance(row, str):                 # 구분줄 — 머리글과 다른 색으로 위계를 만든다
             merged = cells[0]
-            for k in range(1, cols):
-                merged = merged.merge(cells[k])
-            _shade(merged, GROUP_BG)
-            r = merged.paragraphs[0].add_run(row)
-            r.font.size, r.font.bold = Pt(size), True
-            r.font.color.rgb = GREEN
+            for m in range(1, cols):
+                merged = merged.merge(cells[m])
+            _shade(merged, BAND_BG)
+            fill(merged, row, "표 구분줄")
         else:
+            if band and k % 2 == 1:
+                for c in cells:
+                    _shade(c, BAND_BG)
             for j, v in enumerate(row):
-                c = cells[j]
-                r = c.paragraphs[0].add_run(v)
-                r.font.size = Pt(size)
-                if bold_first and j == 0:
-                    r.font.bold = True
+                fill(cells[j], v, "표 본문", j=j, first_col=bold_first and j == 0)
         i += 1
 
     for ri, row in enumerate(t.rows):
@@ -292,20 +818,60 @@ def table(doc, headers, rows, widths, *, bold_first=False, size=9, min_h=None):
             trh.set(qn("w:hRule"), "atLeast")
             pr.append(trh)
         for j, c in enumerate(row.cells):
-            c.width = Cm(widths[j])
-            for p in c.paragraphs:
-                p.paragraph_format.space_before = Pt(1)
-                p.paragraph_format.space_after = Pt(1)
-                p.paragraph_format.line_spacing = 1.10
+            c.width = Cm(w[j])
+            # 체크 열도 위쪽 정렬이다 — 가운데로 두면 두 줄짜리 행에서 □ 가 항목보다
+            # 반 줄 아래로 내려가 어느 줄의 체크인지 헷갈린다
+            _valign(c, "center" if j in num_cols else "top")
+            if w[j] < 1.7 or j == check_col:
+                _tight_cell(c)
+            if j in num_cols:
+                _tcPr_put(c._tc.get_or_add_tcPr(), "w:noWrap")
     if headers:
         t.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
-    _fixed_layout(t, widths)
-    para(doc, "", after=3)
+    _fixed_layout(t, w)
+    para(doc, "", after=7)      # 표 뒤 숨돌림 — 지우면 LibreOffice 에서 표끼리 붙어 합쳐진다
     return t
 
 
 def page_break(doc):
     doc.add_page_break()
+
+
+# 제목과 다음 블록 사이에 낄 수 있는 것들 — 안내문·캡션·코드·간격용 빈 문단.
+# 이것들까지 이어 묶어야 「제목만 쪽 끝에 남고 표는 다음 쪽」이 안 생긴다.
+LEAD_STYLES = ("소제목 안내", "여백", "Normal", "코드 블록")
+HEAD_STYLES = ("Heading 1", "Heading 2", "Heading 3")
+LEAD_MAX = 5
+
+
+def bind_leads(doc):
+    """제목 + 안내문 + 다음 블록의 첫 줄이 함께 움직이게 한다.
+
+    제목 스타일에 이미 keepNext 가 있지만, 제목과 표 사이에 안내문·캡션이 끼면
+    거기서 사슬이 끊긴다 — 제목은 keepNext 로 안내문을 붙들 뿐이고 안내문은
+    표를 안 붙든다. 그래서 사이에 낀 문단에도 keepNext 를 이어 건다.
+    표를 만나면 사슬이 완성된 것이니 멈추고, 본문 블록(불릿·정의·상자)을
+    만나도 멈춘다 — 그 첫 줄까지만 함께 오면 된다.
+
+    다음이 또 제목이면 걸지 않는다. 「소제목 + 문단」이 잇달으는 목록(unpack)에서
+    사슬이 항목을 타고 끝없이 이어져, 절 하나가 통째로 다음 쪽으로 밀려간다."""
+    from docx.text.paragraph import Paragraph
+
+    kids = [c for c in doc.element.body.iterchildren()
+            if c.tag in (qn("w:p"), qn("w:tbl"))]
+
+    def name(el):
+        return Paragraph(el, doc).style.name if el.tag == qn("w:p") else None
+
+    for i, el in enumerate(kids):
+        if name(el) not in HEAD_STYLES:
+            continue
+        for j in range(i + 1, min(i + 1 + LEAD_MAX, len(kids))):
+            if name(kids[j]) not in LEAD_STYLES:      # 표(None)·본문 블록에서 멈춘다
+                break
+            if j + 1 < len(kids) and name(kids[j + 1]) in HEAD_STYLES:
+                break                                 # 사슬이 다음 항목으로 번지지 않게
+            _pPr_put(kids[j].get_or_add_pPr(), "w:keepNext", **{"w:val": "1"})
 
 
 # ───────────────────────────────────────────────── 목차 골격
@@ -316,7 +882,7 @@ SECTIONS = [
     (4, "수업 타임라인"),
     (5, "도입 · 접속·방 선택"),
     (6, "STEP 1: 공공데이터 날씨 연결"),
-    (7, "STEP 2: AI 비전 학습"),
+    (7, "STEP 2: AI 비전 학습 (수업의 핵심)"),   # 본문 제목 그대로 — 목차가 본문을 따른다
     (8, "STEP 3: IoT 센서 연결 · 실물 보드"),
     (9, "STEP 4: 실물 카메라 연결"),
     (10, "재료 준비 · 파이썬 미니 강의 · 캡스톤 · 실물 연동"),
@@ -331,44 +897,99 @@ SECTIONS = [
 ]
 
 
-def cover(doc):
-    para(doc, "", after=0)
-    for _ in range(4):
-        para(doc, "", after=0)
-    para(doc, "스마트팜 실습실", size=13, bold=True, color=GREY,
-         align=WD_ALIGN_PARAGRAPH.CENTER, after=4)
-    para(doc, "수업 가이드라인", size=28, bold=True, color=GREEN,
-         align=WD_ALIGN_PARAGRAPH.CENTER, after=6)
-    para(doc, "교사용 운영 매뉴얼 · 고등학생 · 서울로봇인공지능과학관",
-         size=10.5, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, after=2)
-    para(doc, "2026-07-31", size=9, color=GREY,
-         align=WD_ALIGN_PARAGRAPH.CENTER, after=16)
+def _brand_block(doc, word):
+    """표지 맨 위 브랜드 색면 — 테두리 없는 1칸 표라 순수 색면으로 보인다."""
+    t = doc.add_table(rows=1, cols=1)
+    t.alignment = WD_TABLE_ALIGNMENT.LEFT
+    t.autofit = False
+    _borders(t)
+    c = t.rows[0].cells[0]
+    c.width = Cm(WIDE)
+    _shade(c, G1_HEX)
+    _valign(c, "center")
+    mar = _tcPr_put(c._tc.get_or_add_tcPr(), "w:tcMar")
+    for tag, dxa in (("w:top", "160"), ("w:left", "340"), ("w:bottom", "160"), ("w:right", "340")):
+        e = OxmlElement(tag)
+        e.set(qn("w:w"), dxa)
+        e.set(qn("w:type"), "dxa")
+        mar.append(e)
+    p = c.paragraphs[0]
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    r = p.add_run(word)
+    r.font.size, r.font.bold = Pt(13), True
+    r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    _run_font(r)
+    trh = OxmlElement("w:trHeight")
+    trh.set(qn("w:val"), str(int(2.4 * 567)))
+    trh.set(qn("w:hRule"), "atLeast")
+    t.rows[0]._tr.get_or_add_trPr().append(trh)
+    _fixed_layout(t, [WIDE])
+    return t
 
-    table(doc, None, [
+
+def _date_pill(doc, s):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(0), Pt(0)
+    r = p.add_run(f"  {s}  ")
+    r.font.size, r.font.bold = Pt(9.5), True
+    r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    _run_font(r)
+    _rPr_shade(r, G1_HEX)
+    return p
+
+
+def cover(doc):
+    para(doc, "", after=58)          # 표지 윗숨 (빈 문단 = 간격 장치)
+    _brand_block(doc, "스마트팜 실습실")
+    para(doc, "", after=0)
+    p = doc.add_paragraph(style="Title")
+    _run_font(p.add_run("수업 가이드라인"))
+    para(doc, "교사용 운영 매뉴얼 · 고등학생 · 서울로봇인공지능과학관",
+         size=12, color=INK2, bold=True, after=10)
+    _date_pill(doc, DOC_DATE)
+    para(doc, "", after=14)
+
+    deflist(doc, [
         ["수업 한 줄",
          "공공데이터·AI 비전·IoT 센서·카메라 네 가지를 하나씩 연결해 「내 앱」을 완성하고, "
          "마지막에는 학생이 파이썬 한 줄 if 로 쓴 규칙이 책상 위 펌프를 돌린다."],
         ["이 문서는", "준비 · 구조 · 문제 해결의 기준표다. 표에서 필요한 줄만 찾아 쓴다."],
         ["읽는 멘트는", "「수업대본」(docs/닥터그린_수업대본.md). 슬라이드마다 시계와 멘트가 그대로 적혀 있다."],
         ["학생이 채우는 칸은", "「활동지」. 도입 때 전원 배부. 심화 기록란도 활동지 안에 있다."],
-    ], [3.4, 14.4], bold_first=True)
+    ], tint=True)
 
-    para(doc, "", before=10)
-    para(doc, "목차", size=13, bold=True, color=GREEN, before=8, after=4)
+    page_break(doc)          # 표지는 한 쪽을 통째로 쓴다 — 목차가 걸치면 둘 다 어중간해진다
+    p = doc.add_paragraph(style="Heading 1")
+    _run_font(p.add_run("목차"))
     return doc
 
 
 def toc(doc, pages):
-    rows = []
     for num, name in SECTIONS:
-        rows.append([str(num), name, pages.get(num, "")])
-    table(doc, None, rows, [1.1, 15.0, 1.7], size=9.5)
+        p = doc.add_paragraph(style="목차 행")
+        pf = p.paragraph_format
+        pf.tab_stops.add_tab_stop(Cm(1.15), WD_TAB_ALIGNMENT.LEFT)
+        pf.tab_stops.add_tab_stop(Cm(WIDE), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
+        chip = p.add_run(f" {num} ")
+        chip.font.bold = True
+        chip.font.color.rgb = G1
+        _rPr_shade(chip, G5_HEX)
+        p.add_run("\t")
+        p.add_run(name).font.bold = True
+        p.add_run("\t")
+        pg = p.add_run(str(pages.get(num, "")))
+        pg.font.bold = True
+        pg.font.color.rgb = G1
+        for r in p.runs:
+            _run_font(r)
+        _bottom_rule(p._p.get_or_add_pPr(), DOT_RULE, sz="4", val="dotted")
 
 
 # ───────────────────────────────────────────────── 본문
 def sec1(doc):
     h1(doc, 1, "수업 한눈에")
-    table(doc, None, [
+    deflist(doc, [
         ["수업명", "스마트팜 실습실: 나만의 스마트팜 앱으로 진짜 보드까지 움직이기"],
         ["대상·인원", "고등학생 15명 · 1인 1PC + 1인 1보드"],
         ["장소", "컴퓨터실(학생 PC 15대 + 교사 PC 1대 + 프로젝터)"],
@@ -380,7 +1001,7 @@ def sec1(doc):
         ["기기 환경", "PC 환경으로만 진행한다. 2단 화면 구성이라 태블릿·스마트폰에서는 레이아웃이 무너지고, "
                       "웹캠도 PC 에 USB 로 꽂아 쓴다"],
         ["제작", "서울로봇인공지능과학관"],
-    ], [3.0, 14.8], bold_first=True)
+    ], mono=("실습 URL",))
 
     h2(doc, "오늘 학생이 직접 타이핑하는 것 (전원 공통)",
        "버튼으로 대신할 수 있는 자리에도 코드 셀이 기본이다. 버튼은 반칙이 아니라 구제 경로다.")
@@ -460,7 +1081,7 @@ def sec3(doc):
         ["□", "종합 점검 원커맨드", "실습실 저장소에서 npm run preflight (배포 상태·e2e 스모크·접근성)"],
         ["□", "견본 잎 인쇄물", "건강·병해 각 1장 이상을 책상마다"],
         ["□", "인쇄물 준비", "활동지(학생 수) · 답지(교사용) · 방배정표"],
-    ], [0.8, 4.6, 12.4])
+    ], [0.8, 4.6, 12.4], check_col=0)
 
     h2(doc, "수업 직전")
     table(doc, ["□", "할 일", "확인 포인트"], [
@@ -474,7 +1095,7 @@ def sec3(doc):
          "그 띠의 「테스트 모드 끄기」로 끈다. /teacher 화면의 「모든 방 초기화 (선생님용)」도 함께 끈다"],
         ["□", "판서 슬라이드 점검", "14(학습 설정) · 22·23·24(SQL) · 27(판정 코드) · 29~32(파이썬). 뒷자리에서 따옴표·세미콜론·콜론·괄호가 읽히는지 프로젝터로 확인"],
         ["□", "학생 초기화 안내 준비", "도입에서 각자 「이 방 초기화」를 누르게 한다. 저장된 인증키도 함께 지워진다"],
-    ], [0.8, 4.6, 12.4])
+    ], [0.8, 4.6, 12.4], check_col=0)
 
     h2(doc, "알아두면 좋은 운영 특성")
     table(doc, None, [
@@ -493,8 +1114,7 @@ def sec3(doc):
 
 def sec4(doc):
     h1(doc, 4, "수업 타임라인")
-    para(doc, "구간별 권장 배분이다. 시계를 칼같이 맞출 필요는 없다. 크게 밀렸다 싶을 때만 아래 컷 리스트를 쓴다.",
-         size=9, color=GREY, after=4)
+    para(doc, "구간별 권장 배분이다. 시계를 칼같이 맞출 필요는 없다. 크게 밀렸다 싶을 때만 아래 컷 리스트를 쓴다.")
     table(doc, ["구간", "슬라이드", "분"], [
         ["도입", "1–4", "6"],
         ["접속·방 선택", "5", "4"],
@@ -511,9 +1131,9 @@ def sec4(doc):
         ["마무리 퀴즈 + 셀프체크 비교", "43", "6"],
         ["대학 연계 · 진로 · 인사", "44–46", "2"],
         ["예비", "", "4"],
-    ], [12.4, 3.4, 2.0], bold_first=True)
+    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2))
 
-    table(doc, None, [
+    unpack(doc, [
         ["STEP 2 는 41분", "슬라이드 15 화면에서 실험 ④ 「loss를 더 낮춰 보기」를 새로 한다. 위 학습 설정 코드 셀 값만 바꿔 "
                           "3회 이상 다시 학습해, 훈련 loss는 내려가도 검증 정확도는 따라오지 않는 반전(과적합)을 학생이 "
                           "스스로 찾는다. 새 입력 위젯은 없다. 전원 필수라 다른 활동을 줄이지 않고 5분을 새로 배정했다."],
@@ -526,7 +1146,7 @@ def sec4(doc):
                              "해설 없이 풀고 점수만 확인한다."],
         ["휴식", "이 배분에는 별도 휴식이 없다. 넣는다면 자리는 STEP 2 를 마친 직후 하나뿐이다. "
                  "예비 4분과 아래 컷 리스트로 그만큼 회수한다."],
-    ], [3.4, 14.4], bold_first=True)
+    ])
 
     h2(doc, "심화는 별도 시간이 아니다. 슬롯은 이 다섯 곳, 합 28분이다",
        "심화 전용 슬라이드는 없다. 각 STEP 의 마지막 슬라이드 안에 들어가 있고, 그 STEP 시간 안에서 전원이 함께 한다. "
@@ -560,12 +1180,12 @@ def sec4(doc):
               "학생 실습 10분(결합 미션 2개·이중 경계)은 자르지 않는다", "4분", "심화 모듈 안에서"],
         ["6", "(최후) 실물 연동 시연을 각자 보드 → 교사 보드 단체 시연으로", "3분", "실물 연동 안에서"],
     ], [1.4, 10.6, 1.8, 4.0])
-    table(doc, None, [
+    unpack(doc, [
         ["회수량", "1~5번만으로 10.5분, 6번까지 13.5분. 예비 4분과 합치면 최대 17.5분."],
         ["점검은 두 번", "STEP 2 를 마쳤을 때와 STEP 3 을 마쳤을 때. 여기서 밀려 있으면 그 자리에서 발동한다. "
                          "「나중에 따라잡자」가 가장 위험하다."],
         ["자르지 않는 것", "각 STEP 끝의 「한 걸음 더」. 남는 시간에 하는 곁가지가 아니라 활동지에 채울 칸이 있는 수업의 한 부분이다."],
-    ], [3.4, 14.4], bold_first=True)
+    ])
 
 
 def sec5(doc):
@@ -598,14 +1218,14 @@ def sec5(doc):
 
 def sec6(doc):
     h1(doc, 6, "STEP 1: 공공데이터 날씨 연결")
-    table(doc, None, [
+    deflist(doc, [
         ["시간", "14분 · 슬라이드 6~10"],
         ["목표", ".env.local 한 줄을 직접 만들어 잠긴 날씨 기능을 열고, 기상청 초단기실황으로 내 위치의 진짜 날씨를 "
                  "받아 weather_cache 에 쌓이는 것을 관찰한다"],
         ["세부 단계", "① 인증키 발급 받기 → ② .env.local 파일 만들기 → ③ 진짜 날씨 받아오기"],
         ["다음 버튼 잠금", "② 에서 한 줄을 저장해야 ③ 이 열린다"],
         ["완료 조건", "실제 날씨 카드가 뜨면 스테이션 연결 (진행도 1/4)"],
-    ], [3.0, 14.8], bold_first=True)
+    ], tint=True)
 
     h2(doc, "진행")
     table(doc, ["슬라이드", "분", "무엇을"], [
@@ -615,14 +1235,13 @@ def sec6(doc):
         ["9", "2", "세부 ③: 「내 위치 날씨 가져오기」 → 위치 권한 허용 → 실제 기온·하늘 카드, weather_cache 에 INSERT"],
         ["10", "6.5", "관찰 1.5 + 한 걸음 더 5: 「응답 원문 보기」를 열어 T1H·REH 를 활동지 활동 1 에 옮겨 적고, "
                        "URL 해부 셀 네 부위와 응답 상태 번호까지 그 자리에서 한다"],
-    ], [1.8, 1.2, 14.8])
+    ], [1.8, 1.2, 14.8], num_cols=(0, 1))
 
     h2(doc, "학생이 치는 것")
-    para(doc, "먼저 함께 읽는 줄 (읽기 전용 weather.js)", size=8.5, color=GREY, after=1)
+    note(doc, "먼저 함께 읽는 줄 (읽기 전용 weather.js)")
     code(doc, "const serviceKey = process.env.KMA_SERVICE_KEY;")
-    para(doc, "학생이 .env.local 창에 만드는 한 줄이다. 이름은 직접 치고, 값은 붙여넣는다 "
-              "(실제 인증키가 88자쯤이라 값까지 치면 배정된 쓰기 2분이 그것만으로 찬다. 칠판 견본 키를 쓰는 반만 값도 직접 친다)",
-         size=8.5, color=GREY, after=1)
+    note(doc, "학생이 .env.local 창에 만드는 한 줄이다. 이름은 직접 치고, 값은 붙여넣는다 "
+              "(실제 인증키가 88자쯤이라 값까지 치면 배정된 쓰기 2분이 그것만으로 찬다. 칠판 견본 키를 쓰는 반만 값도 직접 친다)")
     code(doc, "KMA_SERVICE_KEY=<인증키>")
     table(doc, None, [
         ["저장 확인", "약 1초 뒤 「.env.local 저장됨 · N번 방」. 방별 저장이라 새로고침해도 다시 입력할 필요가 없다."],
@@ -649,7 +1268,7 @@ def sec6(doc):
             "STEP 2 학습·STEP 3 센서와 제어·STEP 4 카메라는 실제로 동작하는 것이므로 「다른 것도 이런 식인가요?」에는 아니라고 답한다.")
 
     h2(doc, "자주 나오는 질문")
-    table(doc, ["질문", "답"], [
+    qa(doc, headers=["질문", "답"], stops=(4.44,), pairs=[
         ["진짜 오늘 날씨예요?", "네. 기상청 초단기실황, 방금 관측된 실제 값이다 (매시간 갱신)."],
         ["왜 친구랑 온도가 달라요?", "위치(격자 칸)가 다르면 관측값이 다르다."],
         ["인증키는 왜 필요해요?", "누가 얼마나 쓰는지 관리하고 서버 과부하를 막기 위해. data.go.kr 에서 누구나 무료 발급."],
@@ -657,7 +1276,7 @@ def sec6(doc):
                                     ".env 같은 파일에 따로 두고 그 파일은 함께 올리지 않는다."],
         ["PTY·VEC 같은 건 뭐예요?", "PTY=강수형태 · RN1=1시간 강수량 · UUU·VVV=동서/남북 바람 성분 · VEC=풍향 · WSD=풍속. "
                                      "기상청은 여덟 가지를 한꺼번에 보내고 앱은 T1H·REH 둘만 골라 쓴다."],
-    ], [4.6, 13.2], bold_first=True)
+    ])
 
     h2(doc, "안 될 때")
     table(doc, ["증상", "대처"], [
@@ -670,7 +1289,7 @@ def sec6(doc):
 
 def sec7(doc):
     h1(doc, 7, "STEP 2: AI 비전 학습 (수업의 핵심)")
-    table(doc, None, [
+    deflist(doc, [
         ["시간", "41분 · 슬라이드 11~19"],
         ["목표", "라벨링 → 시험 문제(홀드아웃) 고르기 → 전이학습 → 홀드아웃 평가 → 데이터 품질·판단보류 실험 → 진단까지 "
                  "실제 AI 개발 흐름을 브라우저 안에서 돌리고, 학습 곡선과 혼동행렬을 해석한다"],
@@ -682,7 +1301,7 @@ def sec7(doc):
                             "· ⑥ 실험 A 1회"],
         ["완료 조건", "⑤ 홀드아웃 테스트를 마치면 스테이션 연결 (진행도 2/4). 학습만으로는 미완이다"],
         ["대표 숫자", "훈련 정확도가 아니라 검증(홀드아웃) 정확도. 학습된 모델은 STEP 4 에서 실물 잎 판정에 다시 쓰인다"],
-    ], [3.0, 14.8], bold_first=True)
+    ], tint=True)
 
     h2(doc, "진행")
     table(doc, ["슬라이드", "분", "무엇을"], [
@@ -700,7 +1319,7 @@ def sec7(doc):
                     "실험 ③ AI는 어디를 봤을까(히트맵) 카드도 있다. ⑤ 평가를 마치면 함께 열리는 순수 추가 "
                     "활동이라 시간을 따로 배정하지 "
                     "않고, 위 세 가지까지 다 끝내고도 남는 학생에게만 활동지의 「(빨리 끝냈다면) 실험 ③」과 함께 안내한다"],
-    ], [1.8, 1.2, 14.8])
+    ], [1.8, 1.2, 14.8], num_cols=(0, 1))
     callout(doc, "슬라이드 15 의 실험 ④ 5분은 새 활동이다. 전원 필수, 줄이지 않는다",
             "epochs·learningRate 값을 매번 다시 정해 코드 셀에 세미콜론까지 정확히 치는 시간(회당 15~20초)에 "
             "학습 진행을 지켜보는 시간(8~16초), 표를 읽고 다음 값을 고르는 시간(10~15초)을 세 번 반복하면 "
@@ -788,7 +1407,7 @@ def sec7(doc):
     ], [3.0, 14.8], bold_first=True)
 
     h2(doc, "자주 나오는 질문")
-    table(doc, ["질문", "답"], [
+    qa(doc, headers=["질문", "답"], stops=(4.44,), pairs=[
         ["epoch 를 30 으로 하면?", "더 오래 공부하는 것. 대체로 오르지만 어느 순간부터 거의 안 오르고, 너무 반복하면 과잉 학습(암기)이 생긴다."],
         ["32장으로 충분해요?", "전이학습 덕분이다. 특징 추출기가 이미 「사진의 특징을 뽑는 법」을 갖췄고 우리는 그 위의 작은 판별기만 학습시킨다."],
         ["실험 A 에서 점수가 올랐어요", "정상. 남길 4장을 무작위로 뽑기 때문이다. 매번 같지 않은 것 자체가 진짜 실험의 성질이다."],
@@ -798,7 +1417,7 @@ def sec7(doc):
         ["판단보류 기준을 100%로?", "슬라이더는 95%까지다. 아주 높이면 거의 전부 보류돼 판정 자체를 못 한다. 확실함과 쓸모 사이의 균형 문제다."],
         ["사진이 서버로 가요?", "아니다. 학습은 전부 이 컴퓨터 안에서 돌고 사진은 어디로도 전송되지 않는다."],
         ["라벨링을 사람이 다 해요?", "그렇다. 그래서 데이터 라벨러라는 직업이 있다. 실험 B 가 보여주듯 라벨이 틀리면 모델도 함께 나빠진다."],
-    ], [4.6, 13.2], bold_first=True)
+    ])
 
     h2(doc, "안 될 때")
     table(doc, ["증상", "대처"], [
@@ -811,7 +1430,7 @@ def sec7(doc):
 
 def sec8(doc):
     h1(doc, 8, "STEP 3: IoT 센서 연결 · 실물 보드")
-    table(doc, None, [
+    deflist(doc, [
         ["시간", "27분 · 슬라이드 20~24"],
         ["목표", "내 자리 보드가 2초마다 보내는 실데이터를 보고, SQL 을 처음부터 끝까지 직접 타이핑해 LCD 글자를 바꾸고, "
                  "GPIO 핀에 신호를 보내 숨은 배선을 추리하고, 실물 LED·환기팬·펌프를 원격 제어한 뒤, 내가 쌓은 데이터를 SELECT 로 조회한다"],
@@ -819,7 +1438,7 @@ def sec8(doc):
         ["세부 단계 (체험)", "① 전원 → ② 측정 실험 → ③ 이상치 탐정 → ④ SQL 조회. LCD·GPIO 는 실물 전용이라 잠금 안내가 뜬다"],
         ["다음 버튼 잠금", "① 첫 측정값 도착 · ② LCD SQL 1회 성공 · ③ 다섯 핀을 모두 기록하고 채점 (④⑤⑥ 에는 잠금 없음)"],
         ["완료 조건", "첫 실물 측정값이 도착하면 스테이션 연결 (진행도 3/4)"],
-    ], [3.2, 14.6], bold_first=True)
+    ], tint=True)
 
     h2(doc, "진행")
     table(doc, ["슬라이드", "분", "무엇을"], [
@@ -829,21 +1448,20 @@ def sec8(doc):
         ["23", "7", "판서 ② + 세부 ③: GPIO 탐구. 다섯 핀 18·19·23·26·27 을 하나씩 시험하고 기록·채점"],
         ["", "4", "세부 ④⑤: 센서 실험(입김)과 원격 제어 3종"],
         ["24", "9", "판서 ③ 1.5 + 세부 ⑥ 조립·타이핑 3.5 + 한 걸음 더 4: SELECT 조회와 count(*) 실측"],
-    ], [1.8, 1.2, 14.8])
+    ], [1.8, 1.2, 14.8], num_cols=(0, 1))
     callout(doc, "GPIO 7분은 줄이지 않는다. 다만 이유를 정확히 안다",
             "강제 대기는 핀당 10~18초(재전송 잠금 10~16초 + 앱 조회 0~2초)로 다섯 핀 합쳐 50~90초, 7분의 1/5 남짓이다. "
             "나머지는 63자 첫 문장 타이핑과 핀 번호 4회 수정(콘솔 입력이 실행 뒤에도 남는다), 다섯 칸 기록, 활동지 옮겨 적기다. "
             "「어차피 기다리는 시간」으로 읽고 타이핑이 느린 학생을 재촉하면, 앞 핀이 펄스를 내기 전에 다음 핀이 덮어써 오답이 기록된다.")
 
     h2(doc, "학생이 치는 것: 판서를 보고 문장 전체를 타이핑한다 (빈칸 채우기가 아니다)")
-    para(doc, "② LCD 에 내 이름: 이름은 영문·숫자 16자 이내, id 는 esp32 + 내 방 번호 두 자리", size=8.5, color=GREY, after=1)
+    note(doc, "② LCD 에 내 이름: 이름은 영문·숫자 16자 이내, id 는 esp32 + 내 방 번호 두 자리")
     code(doc, "update public.devices set lcd_name = 'RAIM' where id = 'esp32-07';")
-    para(doc, "② 이어서 이름 지우기: 따옴표 없는 null 만 정답이다", size=8.5, color=GREY, after=1)
+    note(doc, "② 이어서 이름 지우기: 따옴표 없는 null 만 정답이다")
     code(doc, "update public.devices set lcd_name = null where id = 'esp32-07';")
-    para(doc, "③ GPIO 탐구: 같은 문장에서 핀 번호만 18 · 19 · 23 · 26 · 27 로 바꿔 다섯 번", size=8.5, color=GREY, after=1)
+    note(doc, "③ GPIO 탐구: 같은 문장에서 핀 번호만 18 · 19 · 23 · 26 · 27 로 바꿔 다섯 번")
     code(doc, "update public.devices set probe_pin = 18 where id = 'esp32-07';")
-    para(doc, "⑥ 내 데이터 조회: select = 무엇을 · from = 어느 표에서 · order by … desc = 최신순 · limit = 몇 행까지",
-         size=8.5, color=GREY, after=1)
+    note(doc, "⑥ 내 데이터 조회: select = 무엇을 · from = 어느 표에서 · order by … desc = 최신순 · limit = 몇 행까지")
     code(doc, "select hum, soil, created_at from public.sensor_readings\n"
               "  where device_id = 'esp32-NN' order by created_at desc limit 5;")
 
@@ -912,7 +1530,7 @@ def sec8(doc):
             "보드 전원과 WiFi 를 확인한 뒤 그 카드의 「보드 다시 찾기」를 누르면 그 자리에서 이어진다. 그동안 만든 규칙은 그대로 살아 있어 위 규칙 시뮬레이터로 확인시키면 된다.")
 
     h2(doc, "자주 나오는 질문")
-    table(doc, ["질문", "답"], [
+    qa(doc, headers=["질문", "답"], stops=(4.44,), pairs=[
         ["SQL 이 진짜 실행돼요?", "네. 앱이 Supabase REST 로 요청을 보내면 서버가 같은 내용의 문장을 실행한다. 단, 검사를 통과한 형태만 나간다."],
         ["대문자로 쓰면 왜 안 돼요?", "실제 SQL 은 대문자도 허용하지만 오늘 검사기는 판서를 정확히 옮겨 쓰는 연습이라 그대로 요구한다."],
         ["26·27번은 고장난 거예요?", "아니다. 아무것도 연결되지 않은 핀이다. 「신호를 보냈는데 변화가 없다」도 훌륭한 관찰 결과다."],
@@ -920,7 +1538,7 @@ def sec8(doc):
         ["왜 바로 안 켜져요?", "보드가 데이터베이스 값을 주기적으로 확인(폴링)하기 때문이다. 설정은 3초지만 실제로는 10초 안팎이다."],
         ["설정 3초인데 왜 더 걸려요?", "보드가 한 번에 한 가지 일만 하는 단순 반복(블로킹) 구조라서다. 진짜 제품은 병렬로 처리한다."],
         ["친구 보드도 조종할 수 있어요?", "버튼·SQL 모두 내 방 보드만 대상으로 잠겨 있다. 실제 서비스라면 로그인과 권한 관리로 막는다."],
-    ], [4.6, 13.2], bold_first=True)
+    ])
 
     h2(doc, "안 될 때")
     table(doc, ["증상", "대처"], [
@@ -938,14 +1556,14 @@ def sec8(doc):
 
 def sec9(doc):
     h1(doc, 9, "STEP 4: 실물 카메라 연결")
-    table(doc, None, [
+    deflist(doc, [
         ["시간", "7분 · 슬라이드 25~27"],
         ["목표", "USB 웹캠(NC-150)으로 실물 잎을 촬영하고, STEP 2 에서 내가 학습시킨 모델이 그 자리에서 판정하는 것을 체험한다. "
                  "카메라 + AI = 자동 감시"],
         ["세부 단계", "① 웹캠 연결하기 → ② 내 모델로 판정하기 (판정 전 코드 2줄 게이트) → ③ 장면 저장과 요약"],
         ["다음 버튼 잠금", "① 카메라 연결 · ② 두 줄 코드를 실행해 한 장 이상 촬영"],
         ["완료 조건", "웹캠이 연결되면 스테이션 연결 (진행도 4/4)"],
-    ], [3.0, 14.8], bold_first=True)
+    ], tint=True)
 
     h2(doc, "진행")
     table(doc, ["슬라이드", "분", "무엇을"], [
@@ -955,7 +1573,7 @@ def sec9(doc):
         ["27", "2.5", "판서: 판정 코드 두 줄을 먼저 읽고 그다음 친다"],
         ["", "2.5", "세부 ②③: 촬영 2~3회(가까이·밝게 / 멀리·어둡게 각 1장), ★ HOLD 기준 바꿔 재판정, "
                      "판정 로그 타임라인, 「오늘 농장 요약」 한 문장"],
-    ], [1.8, 1.2, 14.8])
+    ], [1.8, 1.2, 14.8], num_cols=(0, 1))
 
     h2(doc, "학생이 치는 것: 두 줄을 쳐야 「촬영 · AI 판정」이 열린다")
     code(doc, "const shot = webcam.capture();\nconst result = model.predict(shot);")
@@ -974,13 +1592,13 @@ def sec9(doc):
     bullet(doc, "마무리로 「오늘 우리 농장은 ______ 했다.」 한 문장을 쓰고 발표하게 한다.")
 
     h2(doc, "자주 나오는 질문")
-    table(doc, ["질문", "답"], [
+    qa(doc, headers=["질문", "답"], stops=(4.44,), pairs=[
         ["영상 전체가 DB 에 저장돼요?", "아니다. 영상 스트림은 브라우저 안에서만 흐르고 DB 에는 파일 이름과 판정 결과 같은 기록만 남는다."],
         ["왜 판단보류가 자꾸 나와요?", "학습 견본과 다른 조건(어두움·멀리·흔들림)이면 신뢰도가 떨어진다. 더 가까이·밝게 찍거나 "
                                         "STEP 2 에서 웹캠 샘플을 추가해 다시 학습하면 좋아진다."],
         ["잎이 아니라 손을 찍으면?", "이 AI 는 건강한 잎과 병해 잎 두 가지만 배웠다. 배운 범위 밖의 사진은 억지 분류되거나 판단보류가 된다. "
                                      "AI 는 학습한 세계 안에서만 판단한다."],
-    ], [4.6, 13.2], bold_first=True)
+    ])
 
     h2(doc, "안 될 때")
     table(doc, ["증상", "대처"], [
@@ -997,7 +1615,7 @@ def sec10(doc):
         ["파이썬 미니 강의 (변수 3 · farm_data.py 3 · 한 줄 if 2.5 · 행동 함수와 세 언어 1.5)", "29–32", "10"],
         ["캡스톤 규칙 코딩", "33", "4"],
         ["실물 연동 시연 + 한 걸음 더", "34", "7"],
-    ], [12.4, 3.4, 2.0], bold_first=True)
+    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2))
 
     h2(doc, "「내 앱」 확인 (1분)")
     table(doc, None, [
@@ -1023,7 +1641,7 @@ def sec10(doc):
     bullet(doc, "이름 짓기: 소문자로, 뜻이 보이게. 두 단어는 outside_temp 처럼 밑줄로 잇는다.")
     bullet(doc, "발문 ①: 「soil 이 40 아래로 내려가는 장면을 오늘 어디서 봤나요?」 → STEP 3 의 급수 실험이 답으로 나오면 연결된 것이다.")
 
-    para(doc, "한 줄 if: 문장의 모양은 이것 하나뿐이다 (슬라이드 31)", size=9, bold=True, before=6, after=1)
+    h3(doc, "한 줄 if: 문장의 모양은 이것 하나뿐이다 (슬라이드 31)")
     code(doc, "if soil < 40: give_water()")
     bullet(doc, "if(만약) → 조건(soil < 40) → 콜론(조건은 여기까지) → 행동 함수 호출(give_water()).")
     bullet(doc, "비교 연산자는 <(보다 작다)와 >(보다 크다) 둘만 쓴다.")
@@ -1060,11 +1678,11 @@ def sec10(doc):
                     "사람이 없어도 스스로 판단하는 스마트팜이 된다."],
         ["오류 규칙", "§6 공통 규칙과 같다. 교사가 오류창을 풀어주지 않는다."],
     ], [3.4, 14.4], bold_first=True)
-    table(doc, ["질문", "답"], [
+    qa(doc, headers=["질문", "답"], stops=(4.44,), pairs=[
         ["콜론(:)이 뭐예요?", "「조건은 여기까지, 다음이 할 일」이라는 표시. 파이썬은 문장 끝에 아무것도 붙이지 않는다."],
         ["왜 40이에요?", "딸기 기준 흙의 마름 경계다. 실제 서비스의 결합 진단도 같은 경계를 쓴다. 작물마다 달라진다. "
                         "위쪽 경계 60 은 「젖음」 쪽이고, 심화 모듈의 결합 판정에서 쓴다."],
-    ], [4.6, 13.2], bold_first=True)
+    ])
 
     h2(doc, "실물 연동 시연 (7분): 수업의 마지막 실습")
     table(doc, None, [
@@ -1083,16 +1701,16 @@ def sec10(doc):
         ["한 걸음 더 한 줄", "「앱이 죽어도 펌프가 스스로 멈추는 fail-safe 를 방금 봤죠. 활동지 활동 5 에 적어요.」 "
                               "히스테리시스(이중 경계)는 여기서 답을 말하지 말고, 심화 모듈에서 학생이 직접 넣게 남겨 둔다."],
     ], [3.4, 14.4], bold_first=True)
-    table(doc, ["질문", "답"], [
+    qa(doc, headers=["질문", "답"], stops=(4.44,), pairs=[
         ["조건 두 개를 동시에 걸 수 없나요?", "걸 수 있다. 코드 셀에서 and 로 묶으면 둘 다 참일 때만 발동한다(버튼 경로에도 「그리고 (조건 2 · and)」 칸이 있다). 심화 모듈에서 직접 만든다."],
         ["연동을 켜두면 물을 계속 주지 않아요?", "4초 제한과 60초 쿨다운, 연동당 5회 상한이 있고, 급수로 토양수분이 오르면 조건이 거짓이 되어 저절로 멈춘다. "
                                                   "센서가 행동의 결과를 되먹임하는 닫힌 루프다."],
-    ], [4.6, 13.2], bold_first=True)
+    ])
 
 
 def sec11(doc):
     h1(doc, 11, "심화 모듈: 두 데이터를 합치면")
-    table(doc, None, [
+    deflist(doc, [
         ["시간", "20분 · 슬라이드 35~40 · 설명 7분 + 학생 실습 10분 + 마무리 3분 "
                 "(121:00~141:00, 타임라인 안이다. 학생 실습 10분 = 결합 규칙 7 + 이중 경계 3 이고 부록 E-4 와 같은 활동이다)"],
         ["보여 주는 화면", "슬라이드 35~37 은 실제 서비스가 카메라 진단 결과를 어떻게 보여주는지 재구성한 "
@@ -1105,7 +1723,7 @@ def sec11(doc):
         ["정답은 주지 않는다", "미션 문장은 우리말 상황만 준다(「흙이 젖었는데 AI가 병해를 의심하면」). 변수 이름은 판서의 표에서 "
                           "학생이 옮겨 와야 한다. 3분 넘게 막힌 학생에게만 판서의 어느 줄을 볼지 짚어 준다."],
         ["별도 차시", "후속 차시로 25~30분 확장할 수 있다. 실제 앱에서 학생이 직접 스냅샷을 찍어 진단하는 구성이다."],
-    ], [3.0, 14.8], bold_first=True)
+    ], tint=True)
 
     h2(doc, "20분 배분", "설명만 늘어지면 실습 시간이 사라진다. 실습 10분은 어떤 경우에도 지킨다.")
     table(doc, ["무엇을", "슬라이드", "분"], [
@@ -1116,7 +1734,7 @@ def sec11(doc):
         ["★ 학생 실습 ② 채터링과 이중 경계 (앱: 경계 두 개)", "38", "3"],
         ["규칙 기반 판정과 생성형 AI 소견: 왜 칸이 둘인가", "39", "2"],
         ["AI 신뢰 규칙(가드레일) 세 가지", "40", "1"],
-    ], [12.4, 3.4, 2.0], bold_first=True)
+    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2))
 
     h2(doc, "학습 목표")
     table(doc, None, [
@@ -1134,7 +1752,7 @@ def sec11(doc):
         ["잎끝마름", "판단보류 (상충)", "영양·기타 (염류?)", "물부족", "판단보류"],
         ["병징 없음 (정상 확인)", "과습 조기경보", "정상", "물부족 조기경보", "정상 (수분은 보류)"],
         ["미탐지 (신뢰도 낮음)", "과습 조기경보", "정상", "물부족 조기경보", "판단보류"],
-    ], [4.2, 3.4, 3.4, 3.6, 3.2], bold_first=True)
+    ], [4.2, 3.4, 3.4, 3.6, 3.2], bold_first=True, band=True, num_cols=(1, 2, 3, 4))
     bullet(doc, "조기경보 = 잎에 아직 증상이 없어도 흙 상태만으로 위험을 미리 알리는 것.")
     bullet(doc, "판단보류 = 근거가 엇갈리거나 부족해 억지로 결론 내지 않는 것.")
 
@@ -1171,13 +1789,13 @@ def sec11(doc):
     bullet(doc, "판단보류·「확실하지 않아요」 뱃지가 뜨는 케이스를 일부러 만들어 보여준다. 「좋은 AI 는 모를 때 모른다고 한다.」")
 
     h2(doc, "자주 나오는 질문")
-    table(doc, ["질문", "답"], [
+    qa(doc, headers=["질문", "답"], stops=(4.83,), pairs=[
         ["잎만 보고 과습인 줄 어떻게 알아요?", "몰라요. 흙을 같이 봐야 「노란 잎 + 젖은 흙 = 과습」을 알 수 있다. 그래서 두 데이터를 합친다."],
         ["왜 판단보류라고 나와요?", "신호가 엇갈리면(노란 잎인데 흙은 마름) 억지로 답하지 않는다. 의사도 애매하면 검사를 더 하자고 한다."],
         ["💧 랑 🌿 는 뭐가 달라요?", "💧 는 정해진 표라 같은 입력이면 늘 같은 답. 🌿 는 생성형 AI 가 수치를 인용해 사람 말로 써준 소견."],
         ["AI 가 없는 값을 지어내면요?", "「준 데이터에 없는 수치는 지어내지 마라, 센서가 응답 안 하면 그렇다고 말하라」는 가드레일을 미리 정해뒀다."],
         ["센서값이 오래된 거면요?", "「이건 마지막 측정값이고 지금은 센서가 응답하지 않는다」고 밝히도록 만들었다 (실제 앱은 50초 지나면 오래된 값으로 표시)."],
-    ], [5.0, 12.8], bold_first=True)
+    ])
 
     h2(doc, "진로 연계")
     bullet(doc, "AI 신뢰성·안전 엔지니어 · 프롬프트 엔지니어 · MLOps · 데이터 과학자. 「AI 에게 규칙을 정해주고, 틀리지 않게 지키도록 만드는 사람들」이다.")
@@ -1189,7 +1807,7 @@ def sec12(doc):
         ["복습 퀴즈: 구두 8문항, 다 같이 답을 말한다", "41–42", "3"],
         ["마무리 퀴즈 (인앱 9문항, 자동 채점) + 셀프체크 비교", "43", "6"],
         ["대학 연계 · 진로 · 인사", "44–46", "2"],
-    ], [12.4, 3.4, 2.0], bold_first=True)
+    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2))
 
     h2(doc, "복습 퀴즈 (구두, 슬라이드 41~42)", "여기서 한 번 훑었으므로 인앱 마무리 퀴즈는 해설 없이 풀고 점수만 확인한다.")
     table(doc, ["문항", "답"], [
@@ -1220,8 +1838,7 @@ def sec12(doc):
 
 def sec13(doc):
     h1(doc, 13, "트러블슈팅: 증상으로 찾기")
-    para(doc, "STEP 안에서만 생기는 증상은 §6~§9 의 「안 될 때」에 있다. 여기는 어느 구간에서나 생길 수 있는 것만 모았다.",
-         size=9, color=GREY, after=4)
+    para(doc, "STEP 안에서만 생기는 증상은 §6~§9 의 「안 될 때」에 있다. 여기는 어느 구간에서나 생길 수 있는 것만 모았다.")
     table(doc, ["증상", "대처"], [
         "화면 · 진행",
         ["화면이 멈추거나 이상함", "새로고침(F5). 진행 데이터는 대부분 브라우저에 저장되어 사라지지 않는다. STEP 3 은 새로고침 후 자동으로 실물 보드를 다시 찾는다. "
@@ -1327,7 +1944,7 @@ GLOSSARY = [
 
 def sec14(doc):
     h1(doc, 14, "부록 A: 용어 사전")
-    table(doc, None, GLOSSARY, [4.4, 13.4], bold_first=True)
+    glossary(doc, GLOSSARY)
 
 
 def sec15(doc):
@@ -1347,9 +1964,8 @@ def sec15(doc):
 
 def sec16(doc):
     h1(doc, 16, "부록 C: 학교생활기록부 참고 문구")
-    para(doc, "교사 참고용 예시다. 그대로 옮겨 적지 말고 실제 관찰한 학생의 행동 사실에 맞게 수정해 쓴다.",
-         size=9, color=GREY, after=4)
-    table(doc, ["영역", "예시 문구"], [
+    note(doc, "교사 참고용 예시다. 그대로 옮겨 적지 말고 실제 관찰한 학생의 행동 사실에 맞게 수정해 쓴다.")
+    unpack(doc, headers=["영역", "예시 문구"], stops=(4.0,), box="팁 상자", rows=[
         ["데이터 라벨링 · 학습 곡선",
          "스마트팜 AI 실습에서 잎 사진 견본을 직접 라벨링하고 브라우저 기반 전이학습으로 분류 모델을 학습시킴. 학습 곡선에서 loss 가 "
          "내려가고 accuracy 가 올라가는 이유를 반복 학습(epoch)과 연결해 설명하고, 학습에 쓰지 않은 홀드아웃 데이터로 성능을 평가해야 "
@@ -1365,12 +1981,12 @@ def sec16(doc):
          "실물 스마트팜 보드 실습에서 데이터베이스 UPDATE 문을 직접 작성·실행해 보드의 LCD 표시와 GPIO 동작을 바꾸고, 문법 오류 "
          "메시지를 읽고 원인을 찾아 스스로 수정함. GPIO 탐구 활동에서 핀별 신호 전송과 관찰 결과를 근거로 보드의 배선을 추론하는 등 "
          "근거 기반의 탐구적 문제 해결 역량을 보임."],
-    ], [4.0, 13.8], bold_first=True)
+    ])
 
 
 def sec18(doc):
     h1(doc, 18, "부록 E: 심화 사다리 (전원 공통)")
-    table(doc, None, [
+    deflist(doc, [
         ["전원 공통", "빨리 끝낸 학생 전용이 아니다. 모두가 배우는 내용이 같고, 도달 속도만 다르다."],
         ["실습이 원칙", "판서로 설명하고 끝내지 않는다. 아래 표의 ★ 항목은 앱에 전용 셀·미션이 있어 학생이 "
                      "직접 치고 앱에서 확인받는다. 나머지는 앱 화면을 보며 활동지에 손으로 적는다. "
@@ -1391,11 +2007,11 @@ def sec18(doc):
                   "학생이 두세 번 스스로 고쳐 본 다음에 열어 준다."],
         ["§11 과의 관계", "심화 모듈(결합 진단, 슬라이드 35~40)도 이제 학생 실습이다. 캡스톤 화면의 "
                       "「심화 — 결합 진단」 미션 두 개가 그 자리다. 사다리 E-4 와 한 몸으로 진행한다."],
-    ], [3.2, 14.6], bold_first=True)
+    ])
 
     h2(doc, "E-1. STEP 1: 공공데이터를 해부하기",
        "연계: 컴퓨터네트워크 · 웹프로그래밍 · 슬라이드 10 안의 5분 슬롯. 위에서부터 한다")
-    table(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
+    ladder(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
         ["원문 여섯 칸 해독", "2", "★ 「응답 원문 보기」를 열어 나머지 여섯 개를 활동지 표에 옮기고 오늘 값을 해석한다",
          "PTY=강수형태(0이면 없음) · RN1=1시간 강수량(mm) · UUU=동서 바람(m/s) · VVV=남북 바람(m/s) · VEC=풍향(도, 270=서풍) · WSD=풍속(m/s)"],
         ["URL 해부", "2", "★ 실황 화면 아래 「한 걸음 더 — 요청 URL 해부」 셀에 네 부위를 직접 친다. "
@@ -1407,17 +2023,14 @@ def sec18(doc):
          "오늘 화면에 뜨는 것은 200(성공). 401 인증 실패 · 404 없는 주소. 세 번호의 뜻이 맞으면 정답"],
         ["키를 왜 서버에 숨겼을까", "", "교사 발문 한 줄로 받는다(별도 분 없음). 진짜 키를 15명에게 나눠주면 그 순간이 유출이다. 활동지에 한 줄로 쓴다",
          "「나눠주는 순간이 유출」과 「키는 서버에 보관」 두 가지가 들어가면 정답이다(§6 연출 원리와 같은 내용)"],
-    ], [3.0, 0.9, 6.6, 7.3], bold_first=True)
+    ])
 
-    # LibreOffice 변환 버그 회피: 이 표(cantSplit 행 6개)가 E-1 표 꼬리와 같은 쪽에서
-    # 시작해 쪽 경계를 넘어가면, 넘어간 나머지 행이 다음 쪽으로 밀리지 않고 통째로
-    # 사라진다(재현: E-2만 "지표 코드 셀 3개" 한 행만 남고 5행 소실 — 원본 docx엔
-    # 6행 다 있는데 PDF 변환에서만 없어짐). 표를 새 쪽 맨 위에서 시작시키면 사라지지
-    # 않는다 — 재현 스크립트로 확인(쪽수·다른 절 위치 변화 없음).
-    page_break(doc)
+    # 앞서 여기에 쪽나눔이 있었다 — 표를 새 쪽에서 시작시켜 LibreOffice 의 행 소실
+    # 버그(cantSplit 행이 쪽 경계를 넘으면 통째로 사라진다)를 피하려던 것이다.
+    # 이제 이 절에 표가 없으니 그 회피도 필요 없다.
     h2(doc, "E-2. STEP 2: 점수를 의심하기",
        "연계: 기계학습개론 · 확률과 통계 · 슬라이드 19 안의 6분 슬롯 (+17·14). 이 수업에서 가장 비싼 심화다")
-    table(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
+    ladder(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
         ["지표 코드 셀 3개", "3", "★ 평가 화면 아래 「한 걸음 더 — 성적 지표 코드 셀 3개」에서 정밀도 → 재현율 → F1 을 차례로 직접 친다. "
                             "앞 셀을 통과해야 다음 셀이 열린다. tp·fp·fn 은 내 혼동행렬 실측값이 주석으로 이미 떠 있다",
          "const precision = tp / (tp + fp); · const recall = tp / (tp + fn); · const f1 = 2 * precision * recall / (precision + recall);  "
@@ -1432,13 +2045,13 @@ def sec18(doc):
          "실측(견본 24장·12회 반복): 곡선이 요동치는 게 아니라 두 번째 epoch 부터 평평해지고 검증이 50%에 고정된다. 「널뛴다」고 예고하면 학생이 자기 화면을 실패로 읽는다. 보폭이 너무 커서 골짜기를 아예 건너뛴 것이라고 짚어준다. 반드시 정상 곡선을 한 번 본 뒤에 시킨다(앱도 첫 학습 뒤에만 이 미션을 띄운다). 끝나면 0.001 로 되돌려 다시 학습하게 한다 (STEP 4 가 이 모델을 쓴다)"],
         ["왜 12.5%p 씩 움직일까", "", "교사 발문(별도 분 없음). 시험이 8장이라 한 장이 12.5%p 다. 87.5% 와 75% 의 차이는 한 장 차이일 뿐이다",
          "12.5 = 100÷8. 「한 장 차이로 점수가 계단식으로 움직인다」가 나오면 정답. 대학 통계의 신뢰구간으로 이어진다"],
-    ], [3.0, 0.9, 6.6, 7.3], bold_first=True)
+    ])
 
     h2(doc, "E-3. STEP 3: 데이터베이스와 보드의 속사정",
        "연계: 데이터베이스 · 임베디드시스템 · 슬라이드 24 안의 4분 슬롯 (+21·23). 30초 대기 두 번을 포함한다")
-    para(doc, "count(*) 조회: 실행하고 30초 뒤 다시 실행해 행이 몇 개 늘었는지 센다", size=8.5, color=GREY, after=1)
+    para(doc, "count(*) 조회: 실행하고 30초 뒤 다시 실행해 행이 몇 개 늘었는지 센다")
     code(doc, "select count(*) from public.sensor_readings where device_id = 'esp32-07';")
-    table(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
+    ladder(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
         ["INSERT 속도 실측", "4", "★ 위 count(*) 문장을 SQL 콘솔에 직접 쳐서 실행하고, 30초 뒤 한 번 더 실행한다. "
                              "(나중 값 − 처음 값) ÷ 30 = 초당 INSERT 속도. 설정은 2초에 한 번(0.5/초)인데 실측이 더 느리다면 왜일까",
          "예) 11,300 → 11,310 이면 ≈ 0.33/초. 0.5/초보다 느린 것이 정상이고, 이유에 「한 번에 한 가지 일(블로킹)」이 들어가면 정답"],
@@ -1448,11 +2061,11 @@ def sec18(doc):
          "푸시의 장점 = 즉시 알림·헛질문 없음. 복잡해지는 점 = 연결을 계속 유지해야 하고 서버가 「누가 듣고 있는지」를 관리해야 한다"],
         ["GPIO 한 걸음 더", "", "교사 발문(별도 분 없음, 23장에서 한 줄로 짚고 온다). 오늘 핀은 켜짐/꺼짐 두 가지였다. 켜고 끄기를 1초에 수백 번 반복하며 비율을 조절하면 밝기를 바꿀 수 있다(PWM)",
          "개념만 다룬다. 오늘 보드 펌웨어는 PWM 을 쓰지 않는다"],
-    ], [3.0, 0.9, 6.6, 7.3], bold_first=True)
+    ])
 
     h2(doc, "E-4. STEP 4 · 캡스톤: 시스템으로 보기",
        "연계: 소프트웨어공학 · 제어시스템 · 슬라이드 38 학생 실습 10분 + 슬라이드 34 안의 3분 슬롯 (+33)")
-    table(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
+    ladder(doc, ["활동 (위에서부터)", "분", "무엇을 (★ = 앱에서 직접)", "교사용 정답"], [
         ["결합 판정 두 개 만들기 (38장)", "7", "★ 캡스톤 규칙 셀에서 and 로 조건 두 개를 묶어 「심화 — 결합 진단」 미션 두 개를 채운다. "
                               "① 젖은 흙 + 병해 의심 → 과습 ② 마른 흙 + 시든 잎 → 물부족. 「결합 규칙 2/2」가 되면 통과. "
                               "이것이 슬라이드 38 의 실습 지시다",
@@ -1473,7 +2086,7 @@ def sec18(doc):
          "「앱·인터넷이 죽어도 보드가 스스로 멈춘다」가 요점이다. 이것을 fail-safe 라고 부른다"],
         ["전체 순환도", "", "활동지에서 마무리(별도 분 없음). 보드 → 데이터베이스 → 앱 → 모델 → 규칙 → 보드 를 활동지에 그린다",
          "여섯 칸이 닫힌 고리를 이루면 정답"],
-    ], [3.0, 0.9, 6.6, 7.3], bold_first=True)
+    ])
 
 
 def sec17_room_sheet(doc):
@@ -1485,21 +2098,24 @@ def sec17_room_sheet(doc):
          size=9, after=5)
     table(doc, ["방 번호 (= 보드)", "학생 이름", "PC 좌석", "비고 (보충 · 초기화 확인)"],
           [[f"{n:02d}", "", "", ""] for n in range(1, 16)],
-          [3.2, 5.0, 3.0, 6.6], bold_first=True, min_h=0.85)
+          [3.2, 5.0, 3.0, 6.6], bold_first=True, min_h=0.85, grid=True)
     table(doc, None, [
         ["예비 보드", "esp32-16 (고장 교체용). 앱은 방 번호를 1~15만 허용하므로 16번 방으로는 접속할 수 없다. "
                       "고장 난 보드의 번호로 재플래시해 같은 방 번호로 이어간다."],
         ["교사 테스트 보드", "esp32-00 (수업 직전 리허설용). 학생 배정 금지."],
         ["견본 인증키 (칠판 게시용)", "________________________________  (공백 없이 16자 이상 아무 문자열)"],
     ], [4.4, 13.4], bold_first=True)
-    para(doc, "수업 후 체크    □ 각 PC 에서 /teacher 의 「모든 방 초기화」 실행    □ Supabase 테이블 정리(truncate)·devices 초기화    "
-              "□ 보드 전원 차단·물통 회수    □ 활동지 수합    □ (선택) 사전·사후 변화 확인",
-         size=9.5, bold=True, before=6)
+    # 한 문단에 눌려 있던 □ 다섯 개를 줄바꿈으로 편다 — 구분자(공백)만 지우고 글자는 그대로다
+    unfold(doc,
+           "수업 후 체크    □ 각 PC 에서 /teacher 의 「모든 방 초기화」 실행    □ Supabase 테이블 정리(truncate)·devices 초기화    "
+           "□ 보드 전원 차단·물통 회수    □ 활동지 수합    □ (선택) 사전·사후 변화 확인",
+           sep="    ", check=True)
     page_break(doc)
 
 
 # ───────────────────────────────────────────────── 조립
 def build(doc, pages):
+    build_header(doc)
     build_footer(doc)
     cover(doc)
     toc(doc, pages)
@@ -1509,6 +2125,7 @@ def build(doc, pages):
         fn(doc)
     sec17_room_sheet(doc)
     sec18(doc)
+    bind_leads(doc)          # 제목·안내문·다음 블록 첫 줄을 한 쪽에 묶는다 (조립이 끝난 뒤에)
     return doc
 
 
@@ -1568,8 +2185,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pdf", action="store_true", help="LibreOffice 로 PDF 까지 만든다")
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--date", default=None,
+                    help="표지 생성일 (YYYY-MM-DD). 안 주면 오늘 — 재현이 필요할 때 못 박는다")
     args = ap.parse_args()
     out = Path(args.out)
+    if args.date:
+        global DOC_DATE
+        DOC_DATE = args.date
 
     scratch = out.parent
     emit({}, out)
