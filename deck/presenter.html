@@ -47,6 +47,13 @@
   받는 쪽 로직은 slides.dc.html 자체의 <script data-dc-script> Component 안에
   있다(componentDidMount) — 이 파일이 아니라 그쪽에 추가했다. 한 방향만
   구현했다: 프로젝터 창을 직접 조작해도 이 화면은 갱신되지 않는다(확정 사항).
+
+  이 화면 자체를 다시 열 때(재접속·새로고침): mainIframe 은 항상 슬라이드
+  1부터 새로 뜨는 deck-stage.js 인데, 그 자리를 그대로 위 BroadcastChannel 로
+  방송하면 이미 진행 중이던 프로젝터가 청중 앞에서 표지로 되돌아간다. 그래서
+  이 화면이 마지막으로 알던 위치를 localStorage(POS_KEY)에 적어 두고, 다시 열
+  때 그 값을 deck-stage.js 의 ?slide= → #<n> 해시 계약으로 mainIframe.src 에
+  실어 보내 처음부터 그 위치에서 시작시킨다(아래 스크립트 restoreHash).
 -->
 <link rel="stylesheet" href="./fonts.css">
 <style>
@@ -269,6 +276,23 @@
   var mainIframe = document.getElementById('deck-main');
   var previewIframe = document.getElementById('deck-preview');
 
+  // 마지막으로 알려진 슬라이드 위치 — localStorage 에 적어 둔다. 이 페이지를
+  // (재접속·새로고침·절전 복귀로) 다시 열 때마다 mainIframe 은 항상 슬라이드
+  // 1부터 새로 시작하는데, 그 초기 위치가 그대로 BroadcastChannel 로 방송돼
+  // 청중이 보는 프로젝터 창을 표지로 되돌려 버렸다. deck-stage.js 는 애초에
+  // "host app 이 ?slide= 를 #<n> 해시로 iframe에 넘기면 그 위치에서 시작한다"는
+  // 계약을 갖고 있으므로(deck-stage.js 상단 주석, _restoreIndex()), 저장해 둔
+  // 위치를 그 해시로 넘기면 mainIframe 이 처음부터 올바른 위치로 뜬다.
+  var POS_KEY = 'dg_deck_pos';
+  var savedIndex = null;
+  try {
+    var savedRaw = localStorage.getItem(POS_KEY);
+    if (savedRaw !== null) {
+      var savedN = parseInt(savedRaw, 10);
+      if (Number.isFinite(savedN) && savedN >= 0) savedIndex = savedN;
+    }
+  } catch (e) { /* localStorage 접근 불가 — 예전처럼 슬라이드 1부터 시작 */ }
+
   // Cache-bust both loads: python's http.server sends no Cache-Control, so
   // browsers fall back to heuristic freshness off Last-Modified — a teacher
   // who edits slides.dc.html and reloads this page shortly after can get a
@@ -276,7 +300,8 @@
   // src is set here (not in the markup) so every load of this page gets a
   // fresh fetch.
   var CACHE_BUST = String(Date.now());
-  mainIframe.src = './slides.dc.html?_t=' + CACHE_BUST;
+  var restoreHash = savedIndex != null ? ('#' + (savedIndex + 1)) : '';
+  mainIframe.src = './slides.dc.html?_t=' + CACHE_BUST + restoreHash;
   previewIframe.src = './slides.dc.html?_snthumb=1&_t=' + CACHE_BUST;
 
   var els = {
@@ -304,6 +329,10 @@
   // One-way by design: a projector window navigated by hand doesn't need to
   // report back here — see README's 발표자 화면 section.
   var syncChannel = (typeof BroadcastChannel === 'function') ? new BroadcastChannel('dg-deck-sync') : null;
+  // mainIframe 을 이미 savedIndex 위치로 띄웠으므로(위) 최초 보고도 그 값으로 온다.
+  // 프로젝터가 그 사이 그대로였다면 받는 쪽의 "같은 값이면 무시" 가드(slides.dc.html
+  // _onSyncMessage)가 조용히 넘어가 화면은 안 바뀐다 — 예전처럼 무조건 0을 보내
+  // 표지로 되돌리던 것과 달리, 여기서는 최소한 이 화면이 마지막으로 알던 위치를 보낸다.
   var lastBroadcastIndex = null;
 
   // Mirrors deck-stage.js _collectSlides()'s filter: slides are the direct
@@ -401,6 +430,10 @@
 
     desiredNextIndex = computeNextIndex(curr, total, skipSet);
     renderPreviewPanel(mainDoc);
+
+    // 이 화면이 다음에 (재접속 등으로) 다시 열릴 때 mainIframe 을 여기서 시작시키려고
+    // 매번 적어 둔다 — 위 POS_KEY 복원과 짝을 이룬다.
+    try { localStorage.setItem(POS_KEY, String(curr)); } catch (e) { /* 접근 불가면 그냥 넘어간다 */ }
 
     if (syncChannel && curr !== lastBroadcastIndex) {
       lastBroadcastIndex = curr;

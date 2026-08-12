@@ -1,11 +1,11 @@
 # 스마트팜 실습실 (doctor-green-edu)
 
-서울로봇인공지능과학관 고등학생 156분(본선 152분+예비 4분) 수업용 **스마트팜 실습실**.
+서울로봇인공지능과학관 고등학생 대상 수업용 **스마트팜 실습실**.
 학생이 날씨·AI 비전·IoT 센서·카메라를 한 단계씩 "연결"해 나만의 스마트팜 앱을 완성하는 체험형 웹앱입니다.
 
 - 배포: https://doctor-green-edu.vercel.app (루트 접속 시 `/control`로 리다이렉트)
 - 방 번호 1~15. 진행 상태는 브라우저 localStorage(저장이 제한된 학교 PC에서는 세션 메모리 폴백 + 경고 배너), 학습한 모델은 IndexedDB, 실물 보드의 측정값·제어 상태는 교육용 Supabase에 있습니다
-- **한/영 전환**: 모든 화면 헤더의 언어 토글 또는 `?lang=en`(1회 소비 후 주소에서 사라짐, localStorage `dg_lang`에 기억). 기본은 한국어. **저장 데이터 값(자동화 규칙 조건·진단 라벨·카메라 노트 등)은 언어와 무관하게 한국어로 고정**되고 화면 표시만 바뀝니다 — e2e가 한국어 원문을 byte 단위로 단언하므로 한국어 카피를 고칠 때는 e2e도 함께 봐야 합니다. 패턴·API는 [`lib/lang.ts`](lib/lang.ts) 상단 주석 참고
+- **한/영 전환**: 모든 화면 헤더의 언어 토글 또는 `?lang=en`(1회 소비 후 주소에서 사라짐, localStorage `dg_lang`에 기억). 기본은 한국어. **저장 데이터 값(자동화 규칙 조건·진단 라벨·카메라 노트 등)은 언어와 무관하게 한국어로 고정**되고 화면 표시만 바뀝니다. e2e가 한국어 원문을 byte 단위로 단언하므로 한국어 카피를 고칠 때는 e2e도 함께 봐야 합니다. 패턴·API는 [`lib/lang.ts`](lib/lang.ts) 상단 주석 참고
 
 ## 구조
 
@@ -13,15 +13,15 @@
 
 | 단계 | 내용 | 동작 방식 |
 |---|---|---|
-| STEP 1 | 공공데이터 날씨 연결 | **실제 기상청 초단기실황 API** 호출 — 서버 보관 키(`KMA_SERVICE_KEY`) 사용, 키/네트워크 문제 시 🧪 체험 모드(시뮬레이션 날씨)로 폴백 |
-| STEP 2 | AI 비전 학습 | **브라우저 안 실제 전이학습** — MobileNet v2 셀프호스팅 + dense 헤드 `model.fit()`, 학습한 모델은 방별 IndexedDB에 저장 |
-| STEP 3 | IoT 센서 연결 | **실물 ESP32 보드** — 교육용 Supabase로 실측값 수신, SQL 콘솔(LCD 이름·GPIO 탐구), LED·환기팬·펌프 원격 제어. 보드가 없거나 응답이 없으면 체험 모드로 폴백 |
+| STEP 1 | 공공데이터 날씨 연결 | **실제 기상청 초단기실황 API** 호출. 서버 보관 키(`KMA_SERVICE_KEY`)를 쓰고, 키/네트워크 문제 시 🧪 체험 모드(시뮬레이션 날씨)로 폴백 |
+| STEP 2 | AI 비전 학습 | **브라우저 안 실제 전이학습**. MobileNet v2 셀프호스팅 + dense 헤드 `model.fit()`, 학습한 모델은 방별 IndexedDB에 저장 |
+| STEP 3 | IoT 센서 연결 | **실물 ESP32 보드**. 교육용 Supabase로 실측값 수신, SQL 콘솔(LCD 이름·GPIO 탐구), LED·환기팬·펌프 원격 제어. 보드가 없거나 응답이 없으면 체험 모드로 폴백 |
 | STEP 4 | 카메라(영상) 연결 | **실물 USB 웹캠**(getUserMedia) 촬영 + STEP 2에서 학습한 내 모델로 판정. 웹캠 실패 시 체험 모드 |
 | 내 앱 | 4개 데이터를 "만약 ~이면 → ~한다" 자동화 규칙으로 조합하는 캡스톤 | 클라이언트 |
 | 마무리 퀴즈 | 골든벨 퀴즈 | 클라이언트 |
-| 선생님 확인 | 방 번호·스테이션 진행 코드(예: `R07-…`)를 전체화면으로 표시 — 교사가 순회 없이 일괄 확인 | 로컬 (무서버) |
+| 선생님 확인 | 방 번호·스테이션 진행 코드(예: `R07-…`)를 전체화면으로 표시. 교사가 순회 없이 일괄 확인 | 로컬 (무서버) |
 
-선생님 전용 화면 `/teacher` — 방별 리더보드(10초 갱신)와 실습 데이터 초기화 패널. 방 배정 없이 열립니다.
+선생님 전용 화면 `/teacher`에는 방별 리더보드(10초 갱신)와 실습 데이터 초기화 패널이 있습니다. 방 배정 없이 열립니다.
 
 보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 격자 범위 검사 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요 · 요청 제한), `app/api/device`(보드 제어 쓰기 프록시 · IP/보드별 제한), `app/api/score`(리더보드 기록 쓰기 프록시), `app/api/reset`(실습 데이터 초기화 · PIN 서버 검사 · 분당 8회), `app/api/test-mode`(단계 잠금 해제 비밀번호 검사).
 
@@ -29,11 +29,11 @@
 
 ### 보드 제어 쓰기가 서버를 거치는 이유
 
-교육용 Supabase의 anon 키는 `NEXT_PUBLIC_`이라 브라우저 번들에 그대로 들어갑니다. 브라우저가 Supabase로 직접 PATCH 하는 구조에서는 개발자도구에서 같은 키로 **아무 방 보드나** 조작할 수 있습니다. 그래서 읽기(2초 폴링)는 Supabase로 직접 가지만, **쓰기는 전부 `/api/device`를 거칩니다** — 서버가 보드 이름·컬럼·GPIO 핀·LCD 규격을 검증하고 요청 수를 제한합니다.
+교육용 Supabase의 anon 키는 `NEXT_PUBLIC_`이라 브라우저 번들에 그대로 들어갑니다. 브라우저가 Supabase로 직접 PATCH 하는 구조에서는 개발자도구에서 같은 키로 **아무 방 보드나** 조작할 수 있습니다. 그래서 읽기(2초 폴링)는 Supabase로 직접 가지만, **쓰기는 전부 `/api/device`를 거칩니다**. 서버가 보드 이름·컬럼·GPIO 핀·LCD 규격을 검증하고 요청 수를 제한합니다.
 
-`EDU_SUPABASE_SERVICE_KEY`(서버 전용)를 넣고 [`supabase/migration-005-lockdown.sql`](supabase/migration-005-lockdown.sql)을 적용하면 DB 단에서도 anon 쓰기가 잠깁니다(보드의 자가 리셋만 허용). 키를 비워 두면 서버가 기존처럼 anon 키로 쓰므로 동작은 그대로입니다. 리더보드(`room_scores`)도 같은 구조입니다 — 쓰기는 `app/api/score`를 거치고, [`supabase/migration-006-scores-lockdown.sql`](supabase/migration-006-scores-lockdown.sql)을 적용하면 anon 직접 쓰기가 잠깁니다(읽기는 그대로 열려 있어야 `/teacher` 리더보드가 보입니다). 둘 다 **서비스 키 등록 → 재배포 → SQL 실행** 순서를 지켜야 합니다.
+`EDU_SUPABASE_SERVICE_KEY`(서버 전용)를 넣고 [`supabase/migration-005-lockdown.sql`](supabase/migration-005-lockdown.sql)을 적용하면 DB 단에서도 anon 쓰기가 잠깁니다(보드의 자가 리셋만 허용). 키를 비워 두면 서버가 기존처럼 anon 키로 쓰므로 동작은 그대로입니다. 리더보드(`room_scores`)도 같은 구조입니다. 쓰기는 `app/api/score`를 거치고, [`supabase/migration-006-scores-lockdown.sql`](supabase/migration-006-scores-lockdown.sql)을 적용하면 anon 직접 쓰기가 잠깁니다(읽기는 그대로 열려 있어야 `/teacher` 리더보드가 보입니다). 둘 다 **서비스 키 등록 → 재배포 → SQL 실행** 순서를 지켜야 합니다.
 
-측정값(`sensor_readings`)만은 보드가 anon 키로 직접 INSERT 하는 구조라 같은 수를 쓸 수 없습니다. 대신 [`supabase/migration-007-readings-throttle.sql`](supabase/migration-007-readings-throttle.sql)이 보드당 최소 간격(1초)을 걸어 도배를 막습니다 — 실측 전송 간격이 8초대라 정상 전송은 걸리지 않고, 앱·펌웨어 변경도 필요 없어 순서를 지킬 것이 없습니다.
+측정값(`sensor_readings`)만은 보드가 anon 키로 직접 INSERT 하는 구조라 같은 수를 쓸 수 없습니다. 대신 [`supabase/migration-007-readings-throttle.sql`](supabase/migration-007-readings-throttle.sql)이 보드당 최소 간격(1초)을 걸어 도배를 막습니다. 실측 전송 간격이 8초대라 정상 전송은 걸리지 않고, 앱·펌웨어 변경도 필요 없어 순서를 지킬 것이 없습니다.
 
 테스트 모드(단계 잠금 해제)는 켜져 있다는 사실 자체를 서버가 HMAC 으로 서명한 httpOnly 쿠키로 들고 있습니다. 브라우저 스크립트가 그 쿠키를 읽지도 쓰지도 못하므로, 개발자도구에서 저장소 값을 바꾸는 것만으로는 잠금이 열리지 않습니다. 서명 비밀은 `EDU_TEST_SECRET`(선택 · 미설정 시 비밀번호에서 파생)입니다.
 
@@ -50,25 +50,25 @@ npm run preflight      # 수업 전 원커맨드 점검 (lint·build·서버 키
 vercel --prod     # 배포
 ```
 
-- **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인** — 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다. 총 56종(smoke 32 · a11y 12 · mobile 12).
+- **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다. 총 59종(smoke 35 · a11y 12 · mobile 12).
 
 - **환경변수** (모두 `vercel env add` 후 **재배포**해야 반영됩니다)
 
   | 변수 | 필수 | 용도 |
   |---|---|---|
   | `KMA_SERVICE_KEY` | 필수 | 기상청 인증키. 없으면 전 학생이 체험 모드 날씨 |
-  | `NEXT_PUBLIC_EDU_SUPABASE_URL` | 실물 모드 | 교육용 Supabase — 없으면 STEP 3·캡스톤이 체험 모드 |
+  | `NEXT_PUBLIC_EDU_SUPABASE_URL` | 실물 모드 | 교육용 Supabase. 없으면 STEP 3·캡스톤이 체험 모드 |
   | `NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY` | 실물 모드 | 위와 한 쌍 (브라우저 번들에 인라인됨) |
   | `EDU_SUPABASE_SERVICE_KEY` | 권장 | 서버 경유 쓰기·초기화 삭제 권한·migration-005/006 전제 |
   | `EDU_RESET_PIN` | 권장 | `/teacher` 초기화 PIN (미설정 시 코드 기본값 `4300`) |
-  | `EDU_TEST_PIN` | 선택 | 단계 잠금 해제용 테스트 모드 비밀번호 (미설정 시 `0526`). 변수를 만들고 **값을 비워 두면 안 됩니다** — 빈 값은 코드 기본값으로 되돌아갑니다 |
+  | `EDU_TEST_PIN` | 선택 | 단계 잠금 해제용 테스트 모드 비밀번호 (미설정 시 `0526`). 변수를 만들고 **값을 비워 두면 안 됩니다**. 빈 값은 코드 기본값으로 되돌아갑니다 |
   | `EDU_TEST_SECRET` | 선택 | 테스트 모드 쿠키 서명 비밀 (미설정 시 비밀번호에서 파생). 켜짐 상태는 이 서명으로만 인정되므로 브라우저 저장소 조작으로는 잠금이 열리지 않습니다 |
 - 스택: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Recharts · lucide-react · Paperlogy 로컬 폰트
 
 ## 펌웨어 (firmware/)
 
 수업용 간이 스마트팜 키트(ESP32) 펌웨어가 [`firmware/`](firmware/)에 함께 있습니다
-(PlatformIO, env `edu00~16`, 일괄 플래시 `firmware/scripts/flash_edu.sh` — 상세: [`firmware/README.md`](firmware/README.md)).
+(PlatformIO, env `edu00~16`, 일괄 플래시 `firmware/scripts/flash_edu.sh`, 상세는 [`firmware/README.md`](firmware/README.md)).
 2026-07-23 구 hexa-smart-farm 저장소에서 이관됐고, 구 저장소는 보관용입니다.
 실자격증명 파일 `firmware/include/config_edu.h`는 gitignore 대상이라 커밋되지 않습니다.
 
@@ -78,8 +78,8 @@ vercel --prod     # 배포
 - 수업 중 1분 문제해결 카드(교사용): [`docs/quick-troubleshooting.md`](docs/quick-troubleshooting.md)
 - 막혔을 때 5줄 가이드(학생용): [`docs/student-help.md`](docs/student-help.md)
 - 슬라이드(정본): [`deck/slides.dc.html`](deck/slides.dc.html)(실행·안내는 [`deck/README.md`](deck/README.md), 폴백 pptx는 `docs/`)
-- 상세 교안·활동지·인수인계: 이 저장소의 `docs/` (닥터그린_수업_가이드라인.docx, HANDOVER-real-lab.md 등 — 2026-07-23 `doctor_green`에서 이전)
+- 상세 교안·활동지·인수인계: 이 저장소의 `docs/` (닥터그린_수업_가이드라인.docx, HANDOVER-real-lab.md 등, 2026-07-23 `doctor_green`에서 이전)
 
 ## 관련 문서
 
-- [`docs/ADR-001-교사-모니터링.md`](docs/ADR-001-교사-모니터링.md) — 교사 모니터링 방식 결정 (A안: 무서버 진행 코드)
+- [`docs/ADR-001-교사-모니터링.md`](docs/ADR-001-교사-모니터링.md): 교사 모니터링 방식 결정 (A안: 무서버 진행 코드)

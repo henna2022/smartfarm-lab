@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>스마트팜 실습실 수업 진행·사용 설명서</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  @font-face {
+    font-family: 'Paperlogy';
+    src: url('../../deck/assets/fonts/Paperlogy-4Regular.ttf') format('truetype');
+    font-weight: 400; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'Paperlogy';
+    src: url('../../deck/assets/fonts/Paperlogy-6SemiBold.ttf') format('truetype');
+    font-weight: 600; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'Paperlogy';
+    src: url('../../deck/assets/fonts/Paperlogy-7Bold.ttf') format('truetype');
+    font-weight: 700; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'Paperlogy';
+    src: url('../../deck/assets/fonts/Paperlogy-8ExtraBold.ttf') format('truetype');
+    font-weight: 800; font-style: normal; font-display: swap;
+  }
+
+  :root {
+    --ink: #1A1A1A;
+    --ink2: #555555;
+    --ink3: #666666;
+    --g1: #0F4636;
+    --g2: #2D7A5F;
+    --g3: #4ECAA0;
+    --g4: #A8E6C7;
+    --g5: #E8F8F0;
+    --paper: #FAFAF7;
+    --warn: #B45309;
+    --warn-bg: #FFF8E7;
+    --border: #E5E5E5;
+  }
+
+  @page { size: A4; margin: 0; }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0; padding: 0;
+    background: #d9d9d9;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body {
+    font-family: 'Paperlogy', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    color: var(--ink);
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    letter-spacing: 0.01em;
+  }
+
+  h1, h2, h3, h4, p, ul, ol, li, table { margin: 0; padding: 0; }
+
+  code, .code, .mono { font-family: 'SFMono-Regular', Menlo, Consolas, monospace; letter-spacing: 0; }
+
+  @media screen {
+    body { padding: 24px 0; }
+    .page { margin: 0 auto 24px; box-shadow: 0 6px 28px rgba(0,0,0,0.22); }
+  }
+  @media print {
+    body { background: var(--paper); }
+    .page { box-shadow: none; margin: 0; }
+  }
+
+  /* ---------- page shell ---------- */
+  .page {
+    width: 210mm;
+    height: 297mm;
+    background: var(--paper);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    page-break-after: always;
+    break-after: page;
+  }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+
+  .page-inner {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 15mm 16mm 4mm 16mm;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .footer {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3mm 16mm 8mm 16mm;
+    border-top: 1px solid var(--border);
+    font-size: 8.3pt;
+    color: var(--ink3);
+  }
+  .footer .right { font-variant-numeric: tabular-nums; }
+
+  /* ---------- chapter header ---------- */
+  .chapter-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+  .chapter-chip {
+    background: var(--g1); color: #fff; font-weight: 700; font-size: 11pt;
+    border-radius: 999px; padding: 4px 14px; flex: 0 0 auto;
+  }
+  .chapter-title { font-size: 21pt; font-weight: 800; color: var(--ink); }
+  .hairline { height: 2px; background: var(--g2); border-radius: 2px; margin-bottom: 10mm; opacity: 0.85; }
+
+  .section-title {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12pt; font-weight: 700; color: var(--ink); margin: 7mm 0 3mm 0;
+  }
+  .section-title:first-of-type { margin-top: 0; }
+  .section-title .bar { width: 4px; height: 13px; background: var(--g3); border-radius: 2px; }
+
+  p.body-text, .body-text { font-size: 9.8pt; line-height: 1.62; color: var(--ink); }
+  .muted { color: var(--ink2); }
+
+  /* ---------- tables ---------- */
+  table.doc-table { width: 100%; border-collapse: collapse; font-size: 9.3pt; }
+  table.doc-table th {
+    background: var(--g5); color: var(--g1); text-align: left; font-weight: 700;
+    padding: 5px 8px; border-bottom: 1px solid var(--border);
+  }
+  table.doc-table td {
+    padding: 5.5px 8px; border-bottom: 1px solid #EFEFEF; vertical-align: top; line-height: 1.5;
+  }
+  table.doc-table tr:last-child td { border-bottom: none; }
+  table.doc-table td.num, table.doc-table th.num { white-space: nowrap; text-align: right; }
+
+  /* ---------- code chip ---------- */
+  .chip-code {
+    display: inline-block; background: var(--g5); color: var(--g1);
+    font-family: 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 0.86em;
+    padding: 1px 6px; border-radius: 4px;
+  }
+
+  /* ---------- callouts ---------- */
+  .callout {
+    background: var(--g5); border-radius: 10px; padding: 9px 13px;
+    font-size: 9.3pt; line-height: 1.58; color: var(--ink);
+  }
+  .callout .callout-title { display: block; font-weight: 700; color: var(--g1); margin-bottom: 3px; }
+  .callout.warn { background: var(--warn-bg); }
+  .callout.warn .callout-title { color: var(--warn); }
+
+  /* ---------- checklist ---------- */
+  ul.checklist { list-style: none; display: flex; flex-direction: column; gap: 6.5px; }
+  ul.checklist li { display: flex; gap: 8px; align-items: flex-start; font-size: 9.6pt; line-height: 1.56; }
+  ul.checklist li .mark {
+    flex: 0 0 auto; color: var(--g1); font-weight: 700; width: 13px; text-align: center;
+    line-height: 1.5;
+  }
+  ul.checklist li b { color: var(--g1); }
+
+  /* ---------- bullet list (compact) ---------- */
+  ul.dot-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+  ul.dot-list li {
+    position: relative; padding-left: 12px; font-size: 9.3pt; line-height: 1.55; color: var(--ink);
+  }
+  ul.dot-list li::before {
+    content: "·"; position: absolute; left: 0; top: 0; color: var(--g2); font-weight: 700;
+  }
+  ul.dot-list li b { color: var(--g1); }
+
+  /* ---------- capture cards ---------- */
+  .capture-card {
+    background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(15,70,54,0.10);
+    padding: 5px 5px 0; overflow: hidden;
+  }
+  .capture-card img { width: 100%; height: auto; display: block; border-radius: 9px 9px 0 0; }
+  .capture-caption { text-align: center; color: var(--ink3); font-size: 8.2pt; padding: 5px 8px 7px; line-height: 1.4; }
+
+  .step-label {
+    display: inline-block; background: var(--g1); color: #fff; font-weight: 700; font-size: 8.8pt;
+    border-radius: 999px; padding: 2.5px 11px; margin-bottom: 4mm;
+  }
+
+  /* ---------- layout helpers ---------- */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+  /* 캡처 위주 페이지: 좌우 여백을 줄여 캡처 카드 자체를 키운다 */
+  .page.wide .page-inner { padding-left: 10mm; padding-right: 10mm; }
+  .page.wide .footer { padding-left: 10mm; padding-right: 10mm; }
+  .page.wide .two-col { gap: 6mm; }
+  .col-text-img { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 9mm; align-items: start; }
+  .step-block { display: flex; flex-direction: column; }
+  .step-block .capture-card { margin-bottom: 3.5mm; }
+
+  /* ---------- mini info card (tinted) ---------- */
+  .mini-card { background: var(--g5); border-radius: 10px; padding: 9px 12px; }
+  .mini-card-title { font-weight: 700; color: var(--g1); font-size: 9.6pt; margin-bottom: 5px; }
+  .mini-row { display: flex; gap: 8px; font-size: 8.9pt; line-height: 1.5; padding: 5px 0; border-top: 1px solid rgba(15,70,54,0.13); color: var(--ink); }
+  .mini-row:first-of-type { border-top: none; }
+  .mini-label {
+    flex: 0 0 auto; font-weight: 700; color: var(--g1); font-size: 8.4pt;
+    background: #fff; border-radius: 999px; padding: 2px 9px; height: fit-content;
+  }
+
+  /* ---------- flow row (1장) ---------- */
+  .flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2mm 0 1mm; }
+  .flow-chip {
+    background: var(--g5); color: var(--g1); font-weight: 700; font-size: 9pt;
+    border-radius: 999px; padding: 4px 11px; white-space: nowrap;
+  }
+  .flow-arrow { color: var(--g3); font-weight: 700; font-size: 11pt; }
+
+  /* ============ COVER ============ */
+  .cover .page-inner { padding: 0; position: relative; }
+  .cover-blob {
+    position: absolute; border-radius: 50%; filter: blur(2px); z-index: 0;
+  }
+  .blob-a {
+    width: 300mm; height: 300mm; top: -160mm; right: -120mm;
+    background: radial-gradient(circle at 35% 35%, rgba(168,230,199,0.55), rgba(232,248,240,0.0) 62%);
+  }
+  .blob-b {
+    width: 220mm; height: 220mm; bottom: -120mm; left: -110mm;
+    background: radial-gradient(circle at 60% 40%, rgba(78,202,160,0.30), rgba(232,248,240,0.0) 65%);
+  }
+  .cover-content { position: relative; z-index: 1; padding: 20mm 18mm 0 18mm; }
+  .brand-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14mm; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--g3); }
+  .brand-word { font-size: 11pt; font-weight: 700; color: var(--g1); letter-spacing: 0.02em; }
+  .cover-title { margin-bottom: 6mm; }
+  .cover-title .line1 { display: block; font-size: 30pt; font-weight: 800; color: var(--ink); line-height: 1.25; }
+  .cover-title .line2 { display: block; font-size: 30pt; font-weight: 800; color: var(--g2); line-height: 1.25; }
+  .cover-subtitle { font-size: 12pt; color: var(--ink2); margin-bottom: 13mm; font-weight: 600; }
+  .cover-capture { max-width: 138mm; margin: 0 auto; }
+  .cover-capture .capture-card { border-radius: 22px; padding: 8px 8px 0; box-shadow: 0 10px 34px rgba(15,70,54,0.18); }
+  .cover-capture .capture-card img { border-radius: 16px 16px 0 0; }
+  .cover-capture .capture-caption { font-size: 8.8pt; padding: 7px 10px 11px; }
+
+  .cover-bottom {
+    position: absolute; left: 18mm; right: 18mm; bottom: 20mm; z-index: 1;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 10mm;
+  }
+  .version-pill {
+    display: inline-block; background: var(--g1); color: #fff; font-weight: 700; font-size: 9.5pt;
+    border-radius: 999px; padding: 6px 16px; margin-bottom: 5px;
+  }
+  .cover-meta { font-size: 8.6pt; color: var(--ink2); line-height: 1.5; }
+  .cover-logos { display: flex; align-items: flex-end; justify-content: flex-end; }
+  .cover-logos img { height: 12mm; width: auto; object-fit: contain; display: block; }
+
+  /* ============ TOC ============ */
+  .toc-title { font-size: 21pt; font-weight: 800; margin-bottom: 3mm; }
+  .toc-sub { font-size: 9.6pt; color: var(--ink2); margin-bottom: 8mm; }
+  .toc-list { display: flex; flex-direction: column; }
+  .toc-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6.5px 0; border-bottom: 1px dotted #D8D8D0;
+  }
+  .toc-num {
+    flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px;
+    background: var(--g5); color: var(--g1); font-weight: 700; font-size: 10pt;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .toc-title-txt { flex: 0 0 auto; font-weight: 700; font-size: 10.4pt; color: var(--ink); white-space: nowrap; }
+  .toc-desc { flex: 0 1 auto; font-size: 8.8pt; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toc-leader { flex: 1 1 auto; border-bottom: 1px dotted #C9C9C0; margin: 0 6px 3px; }
+  .toc-page { flex: 0 0 auto; font-weight: 700; color: var(--g1); font-size: 9.8pt; font-variant-numeric: tabular-nums; }
+  .toc-callout { margin-top: 9mm; }
+
+  /* misc */
+  .mt-8 { margin-top: 8mm; }
+  .mt-6 { margin-top: 6mm; }
+  .mt-4 { margin-top: 4mm; }
+  .mb-3 { margin-bottom: 3mm; }
+  strong { color: var(--g1); }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- PAGE 1: 표지 -->
+<!-- ============================================================ -->
+<div class="page cover">
+  <div class="cover-blob blob-a"></div>
+  <div class="cover-blob blob-b"></div>
+  <div class="page-inner">
+    <div class="cover-content">
+      <div class="brand-row">
+        <span class="brand-dot"></span>
+        <span class="brand-word">스마트팜 실습실</span>
+      </div>
+      <h1 class="cover-title">
+        <span class="line1">스마트팜 실습실</span>
+        <span class="line2">수업 진행·사용 설명서</span>
+      </h1>
+      <p class="cover-subtitle">고등학생 대상 웹앱 실습실 운영 (교사용)</p>
+      <div class="cover-capture">
+        <div class="capture-card">
+          <img src="./img/01-hub.png" alt="실습실 허브 화면" />
+          <p class="capture-caption">실제 실습실 화면: 허브 · 4단계 카드 · 실습용 데이터베이스</p>
+        </div>
+      </div>
+    </div>
+    <div class="cover-bottom">
+      <div>
+        <div class="version-pill">2026년 8월 수업 배포판</div>
+        <div class="cover-meta">원문: docs/instructor-guide.md · 문제 해결: docs/quick-troubleshooting.md</div>
+      </div>
+      <div class="cover-logos">
+        <img src="./img/museum-logo.png" alt="서울로봇인공지능과학관" />
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 2: 목차 -->
+<!-- ============================================================ -->
+<div class="page">
+  <div class="page-inner">
+    <h1 class="toc-title">목차</h1>
+    <p class="toc-sub">필요한 곳에는 실제 화면 캡처를 그대로 실었고, 교사가 수업 중 바로 쓰는 정보만 담았습니다.</p>
+
+    <div class="toc-list">
+      <div class="toc-row" data-toc-target="ch1">
+        <span class="toc-num">1</span>
+        <span class="toc-title-txt">시스템 한눈에</span>
+        <span class="toc-desc">구성 요소 · 수업 뼈대 · 멈추지 않는 수업 설계</span>
+        <span class="toc-leader"></span>
+        <span class="toc-page"></span>
+      </div>
+      <div class="toc-row" data-toc-target="ch2">
+        <span class="toc-num">2</span>
+        <span class="toc-title-txt">수업 전 준비</span>
+        <span class="toc-desc">서버 키 · 마이그레이션 · 초기화 체크리스트</span>
+        <span class="toc-leader"></span>
+        <span class="toc-page"></span>
+      </div>
+      <div class="toc-row" data-toc-target="ch3">
+        <span class="toc-num">3</span>
+        <span class="toc-title-txt">접속과 방 배정</span>
+        <span class="toc-desc">접속 주소 · 방 고르기 · 재배정</span>
+        <span class="toc-leader"></span>
+        <span class="toc-page"></span>
+      </div>
+      <div class="toc-row" data-toc-target="ch4">
+        <span class="toc-num">4</span>
+        <span class="toc-title-txt">화면 구성</span>
+        <span class="toc-desc">허브와 STEP 1~4 · 내 앱 · 마무리 퀴즈</span>
+        <span class="toc-leader"></span>
+        <span class="toc-page"></span>
+      </div>
+      <div class="toc-row" data-toc-target="ch5">
+        <span class="toc-num">5</span>
+        <span class="toc-title-txt">수업 진행</span>
+        <span class="toc-desc">구간별 시간 배분과 점검 시점</span>
+        <span class="toc-leader"></span>
+        <span class="toc-page"></span>
+      </div>
+      <div class="toc-row" data-toc-target="ch6">
+        <span class="toc-num">6</span>
+        <span class="toc-title-txt">선생님 화면</span>
+        <span class="toc-desc">리더보드 읽는 법과 이 PC 정리</span>
+        <span class="toc-leader"></span>
+        <span class="toc-page"></span>
+      </div>
+      <div class="toc-row" data-toc-target="ch7">
+        <span class="toc-num">7</span>
+        <span class="toc-title-txt">문제 해결</span>
+        <span class="toc-desc">수업 중 자주 막히는 지점 15가지</span>
+        <span class="toc-leader"></span>
+        <span class="toc-page"></span>
+      </div>
+      <div class="toc-row" data-toc-target="ch8">
+        <span class="toc-num">8</span>
+        <span class="toc-title-txt">부록</span>
+        <span class="toc-desc">문서 지도와 이 배포판의 검증 상태</span>
+        <span class="toc-leader"></span>
+        <span class="toc-page"></span>
+      </div>
+    </div>
+
+    <div class="callout toc-callout">
+      <span class="callout-title">이 문서 읽는 법</span>
+      이 PDF는 <span class="chip-code">docs/instructor-guide.md</span>와 <span class="chip-code">docs/quick-troubleshooting.md</span>를
+      교사 인쇄용으로 재구성한 것입니다. 화면 캡처는 전부 실제 앱에서 찍었습니다. 코드체로 쓴 글자는 명령이나 파일 이름입니다.
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 3: 1장 시스템 한눈에 -->
+<!-- ============================================================ -->
+<div class="page" data-chapter="ch1">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">1장</span>
+      <span class="chapter-title">시스템 한눈에</span>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="section-title"><span class="bar"></span>구성 요소</div>
+    <table class="doc-table">
+      <tr><th style="width:34%">구성 요소</th><th>역할</th></tr>
+      <tr><td><b>웹앱</b> (Vercel)</td><td>학생 실습 화면과 선생님 화면(<span class="chip-code">/teacher</span>)을 배포하고 서빙합니다.</td></tr>
+      <tr><td><b>ESP32 보드</b> (15대 + 예비 1대)</td><td>책상마다 온도·습도·토양수분을 실측해 전송하고, LED·환기팬·펌프 원격 제어 명령을 받습니다.</td></tr>
+      <tr><td><b>교육용 Supabase</b></td><td>실물 보드의 측정값·제어 상태와 방별 리더보드를 저장합니다.</td></tr>
+      <tr><td><b>기상청 API</b></td><td>STEP 1의 실제 초단기실황 날씨를 서버에 저장된 키로 호출합니다.</td></tr>
+      <tr><td><b>브라우저 AI 학습</b></td><td>STEP 2의 전이학습(MobileNet)이 학생 PC 브라우저 안에서 직접 실행됩니다.</td></tr>
+    </table>
+
+    <div class="section-title"><span class="bar"></span>수업 뼈대 한 줄</div>
+    <div class="flow-row" style="flex-wrap:nowrap;">
+      <span class="flow-chip">STEP 1 날씨</span><span class="flow-arrow">→</span>
+      <span class="flow-chip">STEP 2 AI 비전</span><span class="flow-arrow">→</span>
+      <span class="flow-chip">STEP 3 IoT 센서</span>
+    </div>
+    <div class="flow-row" style="flex-wrap:nowrap; margin-top:4px;">
+      <span class="flow-chip">STEP 4 카메라</span><span class="flow-arrow">→</span>
+      <span class="flow-chip">내 앱 캡스톤</span><span class="flow-arrow">→</span>
+      <span class="flow-chip">마무리 퀴즈</span>
+    </div>
+    <p class="body-text mt-4">
+      학생은 4가지 기술 요소(공공데이터 날씨 · AI 비전 · IoT 센서 · 카메라)를 한 단계씩 직접 연결해 나가면서,
+      마지막에는 그 네 가지 데이터를 하나로 묶는 「내 앱」을 완성합니다. 각 STEP 화면은 세부 단계 위저드로
+      진행되며, 진행 위치는 방별로 저장되어 새로고침해도 이어집니다.
+    </p>
+
+    <div class="callout mt-8">
+      <span class="callout-title">멈추지 않는 수업</span>
+      실물 보드, 인증키, 네트워크 중 무엇이 준비되지 않아도 각 STEP은 <b>체험 모드</b>로 자동 전환되어 수업이 멈추지
+      않습니다. 보드가 응답하지 않으면 STEP 3이, 웹캠을 쓸 수 없으면 STEP 4가, 서버에 기상청 키가 없으면 STEP 1이
+      각각 체험 모드로 넘어갑니다. 체험 모드에서도 활동 흐름은 실물과 같은 순서로 진행됩니다.
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 4: 2장 수업 전 준비 -->
+<!-- ============================================================ -->
+<div class="page" data-chapter="ch2">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">2장</span>
+      <span class="chapter-title">수업 전 준비</span>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="section-title"><span class="bar"></span>체크리스트 (수업 전날까지)</div>
+    <ul class="checklist">
+      <li><span class="mark">✓</span><span><b>서버에 기상청 인증키 등록.</b> 배포(Vercel) 환경변수에 <span class="chip-code">KMA_SERVICE_KEY</span>를 등록하고 재배포합니다. 미등록이면 전 학생이 체험 모드 날씨로만 진행됩니다.</span></li>
+      <li><span class="mark">✓</span><span><b>migration-003 · migration-007 실행 (필수).</b> Supabase SQL Editor에서 <span class="chip-code">migration-003-explore.sql</span>(LCD 이름·GPIO 탐구·리더보드)과 <span class="chip-code">migration-007-readings-throttle.sql</span>(측정값 도배 방지)을 실행합니다. 004·006(권장)과 005(선택 · 서비스 키 등록 → 재배포 → SQL 순서 주의)도 함께 검토합니다.</span></li>
+      <li><span class="mark">✓</span><span><b>리더보드·이 PC 초기화.</b> 이전 기수 기록이 남아 있으면 새 기록이 리더보드에 올라가지 않습니다. <span class="chip-code">/teacher</span> 화면에서 서버 쪽 초기화와 "모든 방 초기화"를 수업 전 반드시 실행합니다.</span></li>
+      <li><span class="mark">✓</span><span><b>보드 생존 확인.</b> 부팅 몇 초 뒤 LCD 1행에 <span class="chip-code">esp32-NN</span>이 떴다가 2행에 "<b>RAIM Smart Farm</b>"과 온습도가 나오면 정상입니다. 15대 전체를 리허설에서 확인합니다.</span></li>
+      <li><span class="mark">✓</span><span><b>학생 인증키 사전 과제.</b> data.go.kr 발급 자체는 바로 끝나지만 기상청 서버 반영에 최대 1시간이 걸릴 수 있어, 사전 과제로 미리 받아 오게 하면 매끄럽습니다.</span></li>
+      <li><span class="mark">✓</span><span><b>시크릿 모드 금지.</b> STEP 2에서 학습한 모델은 브라우저(IndexedDB)에 저장되므로 시크릿 모드로 접속하면 안 됩니다. 최신 크롬을 권장합니다.</span></li>
+    </ul>
+
+    <div class="section-title"><span class="bar"></span>그 밖의 준비</div>
+    <ul class="dot-list">
+      <li>기기는 학생 1인당 PC(또는 노트북) 1대입니다. 2단 화면 구성이라 태블릿·스마트폰보다 PC를 권장합니다.</li>
+      <li>접속 주소는 <span class="chip-code">/control</span> 실습실 허브로 학생들을 안내합니다.</li>
+      <li>학생별 방 번호 배정표를 준비합니다. 방 번호(1~15)는 책상 위 보드의 스티커 번호와 같아야 합니다.</li>
+      <li>인터넷은 STEP 1(날씨)·STEP 3(실물 보드)·캡스톤 실물 연동에 실시간으로 필요합니다. 불안정한 교실이라면 수업 시작 시 각 STEP 페이지를 한 번씩 미리 열어 두면 안전합니다.</li>
+    </ul>
+
+    <div class="callout warn mt-8">
+      <span class="callout-title">값 위치 원칙</span>
+      초기화 PIN·테스트 모드 비밀번호 같은 값은 이 문서에 적지 않습니다. <span class="chip-code">EDU_RESET_PIN</span> ·
+      <span class="chip-code">EDU_TEST_PIN</span> · <span class="chip-code">EDU_TEST_SECRET</span>은 배포 환경변수에만 등록하고,
+      값이 적힌 교사용 문서는 학생 책상에 두지 않습니다. 코드 기본값을 그대로 쓰지 말고 반드시 별도 값으로 등록하세요.
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 5: 3장 접속과 방 배정 -->
+<!-- ============================================================ -->
+<div class="page" data-chapter="ch3">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">3장</span>
+      <span class="chapter-title">접속과 방 배정</span>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="col-text-img" style="grid-template-columns: 0.92fr 1.08fr;">
+      <div>
+        <div class="section-title" style="margin-top:0"><span class="bar"></span>접속 주소</div>
+        <p class="body-text">
+          <span class="chip-code">doctor-green-edu.vercel.app</span>로 접속합니다. 루트 주소로 들어오면
+          자동으로 <span class="chip-code">/control</span> 실습실 허브로 이동합니다.
+        </p>
+
+        <div class="section-title"><span class="bar"></span>방 = 보드 스티커 번호</div>
+        <p class="body-text">
+          방 번호는 1번부터 15번까지이며, 책상 위 보드에 붙은 스티커 번호와 같습니다. 학생이 처음 접속하면
+          전체화면으로 방을 고르는 화면이 뜨고, 한 번 고르면 그 PC에 고정됩니다. 학생 화면에는 변경 버튼이
+          없습니다.
+        </p>
+
+        <div class="section-title"><span class="bar"></span>잘못 골랐을 때</div>
+        <p class="body-text">
+          학생은 스스로 방을 바꿀 수 없습니다. 교사가 <span class="chip-code">/teacher</span> 화면의
+          "방 배정 다시 하기"(확인 2회, 방 데이터는 유지)를 쓰거나, 주소 뒤에 <span class="chip-code">?room=번호</span>를
+          붙여 강제로 재배정합니다. 반드시 책상 위 보드의 스티커 번호와 같은 방으로 배정합니다.
+        </p>
+
+        <div class="section-title"><span class="bar"></span>수업 후 「이 PC 정리」</div>
+        <p class="body-text">
+          <span class="chip-code">/teacher</span> 화면 아래 "이 PC 정리" 구역에서 "모든 방 초기화"를 실행합니다.
+          확인 창이 2번 뜨고 되돌릴 수 없습니다. 이 PC에 저장된 15개 방의 기록만 지워지고, 다른 PC와 서버 기록은
+          그대로입니다.
+        </p>
+      </div>
+      <div class="step-block">
+        <div class="capture-card">
+          <img src="./img/00-room-picker.png" alt="방 번호 고르기 화면" />
+          <p class="capture-caption">실제 실습실 화면: 방 번호를 고르는 첫 진입 화면</p>
+        </div>
+        <div class="mini-card mt-6">
+          <div class="mini-card-title">방 재배정 방법 두 가지</div>
+          <div class="mini-row">
+            <span class="mini-label">방법 1</span>
+            <span><span class="chip-code">/teacher</span> 화면의 "방 배정 다시 하기": 확인 창 2회, 방 데이터는 유지됩니다.</span>
+          </div>
+          <div class="mini-row">
+            <span class="mini-label">방법 2</span>
+            <span>주소 뒤에 <span class="chip-code">?room=번호</span> 붙이기: 확인 창 없이 즉시 재배정됩니다.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 6: 4장 화면 구성 : 허브 -->
+<!-- ============================================================ -->
+<div class="page" data-chapter="ch4">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">4장</span>
+      <span class="chapter-title">화면 구성</span>
+    </div>
+    <div class="hairline"></div>
+
+    <span class="step-label">허브 · /control</span>
+    <div class="capture-card" style="max-width:150mm; margin:0 auto;">
+      <img src="./img/01-hub.png" alt="실습실 허브 화면" />
+      <p class="capture-caption">실제 실습실 화면: 4단계 카드와 실습용 데이터베이스 패널</p>
+    </div>
+
+    <div class="section-title"><span class="bar"></span>핵심 포인트</div>
+    <ul class="dot-list">
+      <li><b>4단계 카드</b>: STEP 1~4가 각각 "미연결"·"연결됨" 상태를 보여주고, 완료 조건을 만족하면 자동으로 바뀝니다.</li>
+      <li><b>실습용 데이터베이스</b>: STEP 1·2가 만든 데이터를 실제 표 형태로 보여주는 패널로, 학생이 "데이터가 쌓인다"는 감각을 직접 봅니다. STEP 3의 진짜 클라우드 데이터베이스와는 구분됩니다.</li>
+      <li><b>선생님 확인 버튼</b>: 어느 화면에서든 상단 버튼으로 열리는 전체화면 진행 코드 보기입니다. 교사가 순회 없이 반 전체 진행 상황을 한눈에 확인합니다.</li>
+    </ul>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 7: 4장 화면 구성 : STEP1 · STEP2 -->
+<!-- ============================================================ -->
+<div class="page">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">4장</span>
+      <span class="chapter-title">화면 구성: STEP 1 · STEP 2</span>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="two-col">
+      <div class="step-block">
+        <span class="step-label">STEP 1 · 공공데이터 날씨</span>
+        <div class="capture-card">
+          <img src="./img/02-weather.png" alt="STEP 1 날씨 화면" />
+          <p class="capture-caption">실제 실습실 화면: STEP 1 공공데이터 날씨 연결</p>
+        </div>
+        <ul class="dot-list">
+          <li><b>3단계 위저드</b>: ① 인증키 발급 안내 → ② <span class="chip-code">.env.local</span> 만들기 → ③ 진짜 날씨 받아오기.</li>
+          <li>학생이 <span class="chip-code">KMA_SERVICE_KEY=&lt;인증키&gt;</span> 한 줄을 직접 타이핑해 잠긴 기능을 엽니다. 실제 호출은 서버가 저장한 키로 이뤄집니다.</li>
+          <li>서버 키·네트워크 문제가 있으면 체험 모드(시뮬레이션 날씨)로 자동 전환됩니다.</li>
+        </ul>
+      </div>
+
+      <div class="step-block">
+        <span class="step-label">STEP 2 · AI 비전 학습</span>
+        <div class="capture-card">
+          <img src="./img/06-yolo.png" alt="STEP 2 AI 비전 학습 화면" />
+          <p class="capture-caption">실제 실습실 화면: STEP 2 AI 비전 학습</p>
+        </div>
+        <ul class="dot-list">
+          <li><b>8단계 위저드</b>: ① 견본 ② 내 사진 찍기 ③ 시험 문제 고르기 ④ 학습 ⑤ 홀드아웃 평가 ⑥ 데이터 실험 ⑦ 판단보류 실험 ⑧ 진단.</li>
+          <li><b>실험 A·B</b>: 데이터 양·라벨 오염을 같은 시험 문제로 비교합니다. 실험 A 1회가 다음 단계 조건입니다.</li>
+          <li><b>실험 ③ 「AI는 어디를 봤을까」</b>(히트맵) · <b>실험 ④ 「loss를 더 낮춰 보기」</b>(전원 필수): 훈련 loss 최저와 검증 정확도 최고 배지가 갈리는 반전으로 과적합을 직접 만납니다.</li>
+          <li>수업의 핵심 41분입니다. 대표 숫자는 훈련 정확도가 아니라 <b>검증(홀드아웃) 정확도</b>로 읽습니다.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 8: 4장 화면 구성 : STEP3 · STEP4 -->
+<!-- ============================================================ -->
+<div class="page wide">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">4장</span>
+      <span class="chapter-title">화면 구성: STEP 3 · STEP 4</span>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="two-col">
+      <div class="step-block">
+        <span class="step-label">STEP 3 · IoT 센서 연결</span>
+        <div class="capture-card">
+          <img src="./img/03-sensor.png" alt="STEP 3 센서 화면" />
+          <p class="capture-caption">실제 실습실 화면: STEP 3 IoT 센서 연결</p>
+        </div>
+        <ul class="dot-list">
+          <li><b>실물 6단계</b>: ① 내 보드 확인 ② LCD 이름 SQL ③ GPIO 탐구 ④ 센서 실험 ⑤ 원격 제어 ⑥ SELECT 조회 (체험 모드는 4단계: 전원·측정 실험·이상치 탐정·SQL 조회).</li>
+          <li>SQL 콘솔에 UPDATE·SELECT 문장을 처음부터 끝까지 직접 타이핑합니다. 엄격 검사가 오류 지점을 짚어 주지만 정답 문장은 대신 불러주지 않습니다.</li>
+          <li><b>GPIO 정답(교사용)</b>: 18 LED 조명 · 19 환기팬 · 23 물 펌프 · 26·27 미배선(채점 전까지 학생에게 비공개). 23번은 침수 방지 쿨다운이 있습니다.</li>
+        </ul>
+      </div>
+
+      <div class="step-block">
+        <span class="step-label">STEP 4 · 카메라(영상) 연결</span>
+        <div class="capture-card">
+          <img src="./img/05-camera.png" alt="STEP 4 카메라 화면" />
+          <p class="capture-caption">실제 실습실 화면: STEP 4 카메라(영상) 연결</p>
+        </div>
+        <ul class="dot-list">
+          <li><b>3단계</b>: ① 웹캠 연결 ② 내 모델로 판정(판정 전 코드 2줄 직접 타이핑) ③ 기록·요약.</li>
+          <li>STEP 2에서 학습한 모델을 그대로 씁니다. 그래서 STEP 2를 먼저 마치는 순서를 권장합니다.</li>
+          <li>웹캠을 쓸 수 없으면 체험 모드(스냅샷)로 자동 전환되고, 실물이 복구되면 다시 돌아올 수 있습니다.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 9: 4장 화면 구성 : 내 앱 · 마무리 퀴즈 -->
+<!-- ============================================================ -->
+<div class="page wide">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">4장</span>
+      <span class="chapter-title">화면 구성: 내 앱 · 마무리 퀴즈</span>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="two-col">
+      <div class="step-block">
+        <span class="step-label">내 앱 · /control/app</span>
+        <div class="capture-card">
+          <img src="./img/04-app.png" alt="내 앱 화면" />
+          <p class="capture-caption">실제 실습실 화면: 내 앱(캡스톤) 화면</p>
+        </div>
+        <ul class="dot-list">
+          <li>4개 STEP이 만든 데이터에 학생이 <b>변수 이름 9종</b>(<span class="chip-code">soil</span>·<span class="chip-code">hum</span>·<span class="chip-code">temp</span>·<span class="chip-code">outside_temp</span>·<span class="chip-code">rain_forecast</span>·<span class="chip-code">disease</span>·<span class="chip-code">pest</span>·<span class="chip-code">fruit</span>·<span class="chip-code">wilting</span>)을 직접 붙입니다.</li>
+          <li>그 이름으로 <b>파이썬 한 줄 if 규칙</b>(<span class="chip-code">if 조건: 행동()</span>)을 직접 코딩해 저장합니다. 코드가 어려운 학생은 버튼 조합으로도 같은 규칙을 만들 수 있습니다.</li>
+          <li>만든 규칙은 실물 LED·환기팬·펌프까지 움직입니다(실물 연동 시연).</li>
+        </ul>
+      </div>
+
+      <div class="step-block">
+        <span class="step-label">마무리 퀴즈</span>
+        <div class="capture-card">
+          <img src="./img/07-quiz.png" alt="마무리 퀴즈 화면" />
+          <p class="capture-caption">실제 실습실 화면: 마무리 퀴즈(골든벨)</p>
+        </div>
+        <ul class="dot-list">
+          <li>골든벨 형식 9문항입니다. 인증키·epoch·오탐·판단보류·IoT·자동화 규칙에 더해 SQL UPDATE·GPIO와 배선 문항이 포함됩니다.</li>
+          <li>도입 때 답한 셀프체크 문항에 다시 답해 비교합니다.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 10: 5장 수업 진행 -->
+<!-- ============================================================ -->
+<div class="page" data-chapter="ch5">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">5장</span>
+      <span class="chapter-title">수업 진행</span>
+    </div>
+    <div class="hairline"></div>
+
+    <table class="doc-table">
+      <tr><th>구성</th><th class="num" style="width:20%">시간</th></tr>
+      <tr><td>도입 (실물 보드 소개, 수업 목표, 셀프체크)</td><td class="num">6분</td></tr>
+      <tr><td>접속·방 선택</td><td class="num">4분</td></tr>
+      <tr><td>STEP 1. 공공데이터 날씨</td><td class="num">14분</td></tr>
+      <tr><td>STEP 2. AI 비전 학습 (수업의 핵심)</td><td class="num">41분</td></tr>
+      <tr><td>STEP 3. IoT 센서</td><td class="num">27분</td></tr>
+      <tr><td>STEP 4. 카메라</td><td class="num">7분</td></tr>
+      <tr><td>「내 앱」 확인</td><td class="num">1분</td></tr>
+      <tr><td>파이썬 미니 강의</td><td class="num">10분</td></tr>
+      <tr><td>캡스톤 규칙 코딩</td><td class="num">4분</td></tr>
+      <tr><td>실물 연동 시연 + 한 걸음 더</td><td class="num">7분</td></tr>
+      <tr><td><b>심화 모듈</b>: 두 데이터를 합치면</td><td class="num">20분</td></tr>
+      <tr><td><b>복습 퀴즈</b> (구두)</td><td class="num">3분</td></tr>
+      <tr><td>마무리 퀴즈 + 셀프체크 비교</td><td class="num">6분</td></tr>
+      <tr><td>대학 연계 · 진로 · 인사</td><td class="num">2분</td></tr>
+      <tr><td>예비</td><td class="num">4분</td></tr>
+    </table>
+    <p class="body-text mt-4 muted">심화 모듈 20분과 복습 퀴즈 3분은 본 수업에 포함되며, 심화 슬롯 네 곳은 실측값에 맞춘 시간입니다. 이 배분은 계획값이고 실제로 재본 값이 아닙니다.</p>
+
+    <div class="callout mt-8">
+      <span class="callout-title">밀렸을 때</span>
+      크게 밀렸다 싶으면 그 자리에서 바로 컷 리스트를 씁니다. 순서와 회수량은 <b>강사 가이드 §1</b>을 따르세요
+      (심화 슬롯과 각 STEP 끝의 "한 걸음 더"는 컷 리스트에 없습니다. 자르면 그 활동이 그 자리에서 실패합니다).
+      뒤로 갈수록 학생이 직접 치는 구간이라 압축이 되지 않으므로, 다음 구간에서 만회하려 하지 마세요.
+      <b>점검은 두 번이면 충분합니다.</b> STEP 2를 마쳤을 때와 STEP 3을 마쳤을 때입니다.
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 11: 6장 선생님 화면 -->
+<!-- ============================================================ -->
+<div class="page" data-chapter="ch6">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">6장</span>
+      <span class="chapter-title">선생님 화면</span>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="col-text-img">
+      <div>
+        <div class="section-title" style="margin-top:0"><span class="bar"></span>리더보드 읽는 법</div>
+        <p class="body-text">
+          각 방의 최고 검증 정확도가 순위·표본 수·갱신 시각과 함께 10초마다 갱신됩니다. <b>동점은 같은 등수로
+          묶여</b> 함께 강조됩니다. 홀드아웃이 8장뿐이라 점수가 12.5%p 단위로만 움직여 동점이 흔합니다.
+        </p>
+        <p class="body-text mt-4">
+          표 아래 "<b>15개 방 중 N개 방이 기록을 올렸어요</b>" 줄을 보세요. 수업 중에는 등수보다 이 줄이 더
+          유용합니다. 표에 없는 방은 아직 홀드아웃 평가를 마치지 않은 방입니다.
+        </p>
+        <p class="body-text mt-4">
+          인터넷·DB 문제가 있으면 표 위에 "<b>리더보드 갱신이 멈췄어요</b>" 배너가 뜨고, 표는 마지막으로 받은
+          값 그대로 남습니다. 배너 없이 갱신 시각만 그대로면 <b>동점이라 최고 기록이 바뀌지 않은 것</b>이 정상입니다.
+        </p>
+      </div>
+      <div class="step-block">
+        <div class="capture-card">
+          <img src="./img/08-teacher.png" alt="선생님 화면" />
+          <p class="capture-caption">실제 실습실 화면: /teacher 리더보드와 이 PC 정리</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title"><span class="bar"></span>「이 PC 정리」</div>
+    <ul class="dot-list">
+      <li><b>모든 방 초기화</b>: 확인 창 2회, 되돌릴 수 없습니다. 이 PC에 저장된 15개 방의 기록이 전부 지워지고, STEP 1 인증키도 함께 삭제됩니다.</li>
+      <li><b>방 배정 다시 하기</b>: 확인 창 2회, 방 데이터는 유지한 채 진입 화면으로 되돌립니다.</li>
+      <li><b>테스트 모드 끄기</b>: 켜진 PC는 화면 위쪽에 노란 띠("이 PC는 테스트 모드예요")가 뜹니다. 그 띠의 끄기 버튼이나 같은 토글로 끄고, "모든 방 초기화"로도 함께 꺼집니다.</li>
+    </ul>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 12: 7장 문제 해결 (1/2) -->
+<!-- ============================================================ -->
+<div class="page" data-chapter="ch7">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">7장</span>
+      <span class="chapter-title">문제 해결</span>
+    </div>
+    <div class="hairline"></div>
+
+    <table class="doc-table">
+      <tr><th style="width:34%">증상</th><th>조치</th></tr>
+      <tr><td>화면 멈춤 / 이상</td><td><b>F5 새로고침</b>: 진행 기록은 유지됩니다. 단, 화면이 이미 안내와 버튼을 주고 있으면 그걸 먼저 씁니다. <b>예외</b>: STEP 2 ①~④(견본·내 사진·시험 문제·학습 중)는 평가 전이라 F5로 사라집니다. 이 구간에서는 새로고침 대신 좀 더 기다리게 합니다.</td></tr>
+      <tr><td>STEP 2 "AI 엔진 준비 중…"이 오래 감</td><td>20초 뒤 앱이 "<b>AI 엔진 다시 받기</b>" 버튼을 띄웁니다. 그 버튼을 쓰게 하세요. F5는 다운로드를 처음부터 다시 시킵니다.</td></tr>
+      <tr><td><span class="chip-code">.env.local</span> 저장 안 됨</td><td>오류 문구를 읽게 하세요. 이름은 전부 대문자 <span class="chip-code">KMA_SERVICE_KEY</span>, 등호 양옆 빈칸 없음, 따옴표·세미콜론 없음, 값은 공백 없이 16자 이상입니다.</td></tr>
+      <tr><td>날씨가 체험 모드로만</td><td><b>학생 잘못 아님</b>: 서버 키·네트워크 문제입니다. 급하면 체험 모드로 수업을 계속하세요.</td></tr>
+      <tr><td>진단이 판단보류</td><td><b>정상</b>: 신뢰도 75% 미만이면 보류하는 규칙입니다. 잎을 더 가까이·밝게 찍고 다시 진단하게 하세요.</td></tr>
+      <tr><td>STEP 2 결과가 지워지고 "다시 학습해요"</td><td><b>정상</b>: ③ 시험 문제 선택을 바꾸면 공정한 채점을 위해 이전 학습·평가가 무효화됩니다. 같은 문제로 비교하려면 ③을 그대로 두라고 안내하세요.</td></tr>
+      <tr><td>SQL 실행이 계속 오류</td><td><b>정상 학습 과정</b>: 오류창이 어긋난 지점을 짚어 줍니다. 바로 고쳐주지 말고 <b>3분 룰</b>: 3분 막히면 짝꿍 → 그래도 안 되면 교사가 위치만 가리킵니다.</td></tr>
+      <tr><td>LCD·GPIO에 "선생님 준비 후 열려요"</td><td><b>migration-003 미실행</b>: Supabase SQL Editor에서 실행 후 새로고침하면 그 자리에서 이어갑니다.</td></tr>
+    </table>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 13: 7장 문제 해결 (2/2) -->
+<!-- ============================================================ -->
+<div class="page">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">7장</span>
+      <span class="chapter-title">문제 해결 (계속)</span>
+    </div>
+    <div class="hairline"></div>
+
+    <table class="doc-table">
+      <tr><th style="width:34%">증상</th><th>조치</th></tr>
+      <tr><td>GPIO 실행 버튼이 잠김</td><td><b>정상</b>: 보드가 신호를 처리할 때까지 잠깁니다(보통 10~16초, 최대 30초). 일찍 풀리지 않는 것이 정상이며, 상태줄이 풀리면 다음 핀으로 넘어갑니다.</td></tr>
+      <tr><td>23번(펌프)인데 아무 반응 없음</td><td><b>보드 쿨다운</b>: 침수 방지용 대기 시간입니다. 앱이 전송을 막고 남은 초를 알려주니, <b>화면이 알려주는 초만큼</b> 기다렸다가 재시험하게 하세요.</td></tr>
+      <tr><td>STEP 4 웹캠이 켜졌는데 화면이 까맣다</td><td>8초 뒤 앱이 "웹캠 다시 연결"·"체험 카메라로 이어서 하기" 두 버튼을 엽니다. 체험 카메라로 넘어가도 내 모델이 실제로 판정하니 활동은 그대로 됩니다.</td></tr>
+      <tr><td>캡스톤에 "보드 응답 없음"</td><td>그 방 보드가 120초 넘게 값을 안 보낸 것입니다. 전원·WiFi 확인 후 카드의 "<b>보드 다시 찾기</b>"를 누르게 하세요.</td></tr>
+      <tr><td>리더보드가 비어 있음 / 안 바뀜</td><td><span class="chip-code">/teacher</span> 주소로 엽니다(학생 화면과 분리). 표 아래 "15개 방 중 N개" 줄로 아직 안 올린 방을 확인하고, 갱신 시각만 그대로면 동점이라 정상입니다.</td></tr>
+      <tr><td>초기화 PIN이 안 먹음</td><td>배포에 등록한 값을 확인하세요(값은 이 문서에 없음). 틀린 입력이 <b>분당 8회</b>를 넘으면 1분간 잠깁니다.</td></tr>
+      <tr><td>방 번호를 잘못 골랐어요</td><td>학생은 변경할 수 없습니다. <span class="chip-code">/teacher</span> 화면의 "방 배정 다시 하기" 또는 주소 뒤 <span class="chip-code">?room=번호</span>로 재배정합니다.</td></tr>
+      <tr><td>기다리라는 초가 화면마다 다르다 (55·60·95)</td><td><b>셋 다 정상</b>: 재는 시작점이 다릅니다(보드가 물을 뿜은 시각 / 명령을 보낸 시각 / STEP 3 가드). <b>화면이 알려주는 초만 지키면 됩니다.</b></td></tr>
+    </table>
+
+    <div class="callout mt-8">
+      <span class="callout-title">「오래된 값」 50초 기준</span>
+      측정값 간격이 10초 안팎으로 들쭉날쭉한 것은 정상이고, <b>50초를 넘겨야</b> "오래된 값이에요" 경고가 뜹니다.
+      화면이 알려주는 초만 지키면 됩니다. 그전에 보드를 재부팅하거나 학생을 재촉하지 않아도 됩니다.
+    </div>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 14: 8장 부록 -->
+<!-- ============================================================ -->
+<div class="page" data-chapter="ch8">
+  <div class="page-inner">
+    <div class="chapter-head">
+      <span class="chapter-chip">8장</span>
+      <span class="chapter-title">부록</span>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="section-title" style="margin-top:0"><span class="bar"></span>문서 지도 (저장소 <span class="chip-code">docs/</span>)</div>
+    <table class="doc-table">
+      <tr><th style="width:40%">문서</th><th>내용</th></tr>
+      <tr><td><span class="chip-code">닥터그린_수업_가이드라인.docx</span></td><td>상세 시나리오 기준 교안: 멘트·타임라인·활동지 근거</td></tr>
+      <tr><td><span class="chip-code">닥터그린_수업대본.md</span></td><td>그대로 읽는 수업 대본</td></tr>
+      <tr><td><span class="chip-code">닥터그린_활동지.docx / .pdf</span></td><td>학생 배부용 활동지</td></tr>
+      <tr><td><span class="chip-code">닥터그린_활동지_답지.docx / .pdf</span></td><td>활동지 답지 (교사용)</td></tr>
+      <tr><td><span class="chip-code">deck/slides.dc.html</span></td><td>슬라이드 정본 (HTML 덱). 폴백 pptx는 <b>2026-08-04 시점 동결판</b>입니다(실험 ③·④ 없음).</td></tr>
+      <tr><td><span class="chip-code">quick-troubleshooting.md</span></td><td>1분 문제해결 카드 (교사용)</td></tr>
+      <tr><td><span class="chip-code">manual/사용설명서.html</span></td><td>이 설명서의 원본 (<span class="chip-code">닥터그린_사용설명서.pdf</span>가 인쇄본)</td></tr>
+    </table>
+
+    <div class="section-title"><span class="bar"></span>이 배포판의 검증 상태</div>
+    <ul class="dot-list">
+      <li>e2e 회귀 테스트 총 <b>59종</b>(smoke 35 · a11y 12 · mobile 12)이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 자동으로 검증합니다.</li>
+      <li><span class="chip-code">npm run preflight</span> 원커맨드 점검으로 lint·build·서버 키·프로덕션 회귀·접근성을 수업 전 한 번에 확인합니다.</li>
+      <li>2026-08-12 웹앱·문서·덱(슬라이드) 3자 교차검증을 마쳤습니다. 확정 불일치 14건과 수정안은 <span class="chip-code">docs/교차검증_리포트_20260812.md</span>를 참고하세요.</li>
+    </ul>
+  </div>
+  <div class="footer">
+    <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 8월)</span>
+    <span class="right"><span class="page-num"></span> / <span class="page-total"></span></span>
+  </div>
+</div>
+
+<script>
+(function () {
+  var pages = document.querySelectorAll('.page');
+  var total = pages.length;
+  var pageNumByChapter = {};
+  pages.forEach(function (p, i) {
+    var n = i + 1;
+    var numEl = p.querySelector('.footer .page-num');
+    var totalEl = p.querySelector('.footer .page-total');
+    if (numEl) numEl.textContent = String(n);
+    if (totalEl) totalEl.textContent = String(total);
+    var chId = p.getAttribute('data-chapter');
+    if (chId && !(chId in pageNumByChapter)) {
+      pageNumByChapter[chId] = n;
+    }
+  });
+  document.querySelectorAll('.toc-row').forEach(function (row) {
+    var target = row.getAttribute('data-toc-target');
+    var span = row.querySelector('.toc-page');
+    if (target && span && pageNumByChapter[target]) {
+      span.textContent = String(pageNumByChapter[target]);
+    }
+  });
+  document.documentElement.setAttribute('data-manual-ready', 'true');
+})();
+</script>
+
+</body>
+</html>

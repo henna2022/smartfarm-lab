@@ -112,6 +112,16 @@ const stateKey = (room: string) => `dg_sim_state:${room}`;
 //     (새로고침하면 사라지지만 앱이 백지가 되지는 않는다)
 const memStore = new Map<string, string>();
 let storageBroken = false;
+// storageBroken이 바뀌는 순간(마운트 후 언제든) 구독한 화면에 알린다 — 예전에는 허브 화면이
+// 마운트 시 1회만 프로브해서, 세션 도중(용량 소진 등) 저장이 막히면 그 뒤로 이어지는 어떤
+// 화면(STEP·센서·카메라·퀴즈·캡스톤)에도 경고가 뜨지 않았고, 그 화면들의 "저장됨" 문구는
+// 실패를 모른 채 그대로 성공을 확언했다.
+const storageListeners = new Set<() => void>();
+function markStorageBroken() {
+  if (storageBroken) return;
+  storageBroken = true;
+  storageListeners.forEach((fn) => fn());
+}
 
 export function safeGet(key: string): string | null {
   // 같은 세션에서 우리가 쓴 값이 항상 최신 (setItem 실패 시 localStorage는 구값)
@@ -120,18 +130,23 @@ export function safeGet(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
   } catch {
-    storageBroken = true;
+    markStorageBroken();
     return null;
   }
 }
 
-export function safeSet(key: string, value: string) {
+/** 반환값: 이번 호출이 localStorage에 실제로 남았는지 (false면 이 세션 메모리 폴백뿐 —
+ *  새로고침·다른 화면의 "선생님 확인"에는 나타나지 않는다). 호출자가 실패를 구분해
+ *  성공 문구를 잘못 확언하지 않게 하려면 이 값을 확인한다. */
+export function safeSet(key: string, value: string): boolean {
   memStore.set(key, value);
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") return false;
   try {
     window.localStorage.setItem(key, value);
+    return true;
   } catch {
-    storageBroken = true; // 접근 차단·quota 초과 — 메모리 폴백만 유지
+    markStorageBroken(); // 접근 차단·quota 초과 — 메모리 폴백만 유지
+    return false;
   }
 }
 
@@ -141,11 +156,13 @@ export function safeRemove(key: string) {
   try {
     window.localStorage.removeItem(key);
   } catch {
-    storageBroken = true;
+    markStorageBroken();
   }
 }
 
-/** 이 PC에서 localStorage 저장이 제한되어 있는지 (마운트 후 useEffect에서 호출) */
+/** 이 PC에서 localStorage 저장이 제한되어 있는지 능동 프로브(실제 쓰기 시도) —
+ *  storageBroken을 아직 모르는 상태(예: 화면 진입 직후, 아직 한 번도 safeSet을 안 쓴 시점)에서
+ *  미리 알아채려 할 때 쓴다. 렌더 중이 아니라 마운트 후 useEffect에서 호출한다. */
 export function isStorageLimited(): boolean {
   if (typeof window === "undefined") return false;
   if (storageBroken) return true;
@@ -155,9 +172,22 @@ export function isStorageLimited(): boolean {
     window.localStorage.removeItem(probe);
     return false;
   } catch {
-    storageBroken = true;
+    markStorageBroken();
     return true;
   }
+}
+
+/** 훅: 이 PC에서 저장이 제한된 상태인가 — safeGet/safeSet/safeRemove가 실패를 감지한
+ *  순간(세션 도중이라도) 구독한 모든 화면이 즉시 반응한다. */
+export function useStorageLimited(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      storageListeners.add(cb);
+      return () => storageListeners.delete(cb);
+    },
+    () => storageBroken,
+    () => false
+  );
 }
 
 function emptyState(): RoomState {
@@ -190,6 +220,29 @@ function emptyState(): RoomState {
 const cache = new Map<string, RoomState>();
 const listeners = new Set<(room: string) => void>();
 const EMPTY: RoomState = emptyState(); // 서버 스냅샷용 안정 참조
+
+// ━━━ 다른 탭이 이 방의 저장 상태를 바꾸면 이 탭의 캐시도 맞춘다 ━━━
+//   load() 는 캐시가 있으면 그대로 돌려주고 localStorage 를 다시 읽지 않는다(아래 load()
+//   주석). 그래서 다른 탭/화면이 resetRoom() 으로 localStorage 를 지워도, 이미 이 방을
+//   읽어 둔 탭은 그 사실을 모른 채 옛 캐시를 들고 있다가 다음 save() 에서 그대로 다시
+//   써 넣어 초기화를 되살려 놓는다 — 실물 센서 폴링 탭(2초마다 insertSensor 가
+//   load→save)이 특히 취약하다. storage 이벤트는 "다른 탭이 바꿨을 때만" 뜨므로(같은
+//   탭의 변경으로는 안 뜬다) 여기서 그 방의 캐시만 지우면, 다음 load() 가 localStorage 를
+//   다시 읽어 최신 값(초기화 포함)을 그대로 따라간다.
+//   ▸ memStore(safeGet/safeSet 의 세션 폴백 캐시, 위 116행)도 함께 지워야 한다 — 이 탭이
+//     그 방에 한 번이라도 저장한 적이 있으면 safeGet 이 memStore 를 먼저 보고 돌려주므로,
+//     cache 만 지우면 load() 가 localStorage 대신 그 폴백의 옛 값을 다시 읽어 버린다.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (!e.key) return; // localStorage.clear() 등 — 방 단위로 알 수 없어 손대지 않는다
+    const m = /^dg_sim_state:(.+)$/.exec(e.key);
+    if (!m) return;
+    const room = m[1];
+    memStore.delete(e.key);
+    cache.delete(room);
+    listeners.forEach((fn) => fn(room));
+  });
+}
 
 // ━━━ 자동화 규칙 조건 라벨 마이그레이션 (구 라벨 → 신 라벨) ━━━
 //   조건 문자열은 화면의 CONDITION_EVAL 키와 일치해야 작동한다.
@@ -251,10 +304,12 @@ function load(room: string): RoomState {
   return s;
 }
 
-function save(room: string, next: RoomState) {
+/** 반환값: localStorage에 실제로 남았는지 (safeSet 참고 — false면 이 세션 메모리뿐) */
+function save(room: string, next: RoomState): boolean {
   cache.set(room, next);
-  safeSet(stateKey(room), JSON.stringify(next));
+  const persisted = safeSet(stateKey(room), JSON.stringify(next));
   listeners.forEach((fn) => fn(room));
+  return persisted;
 }
 
 function subscribe(fn: (room: string) => void) {
@@ -430,9 +485,11 @@ export function recordSqlAttempt(room: string, ok: boolean) {
 }
 
 // ━━━ 마무리 골든벨 퀴즈 결과(불변 갱신) ━━━
-export function setQuizResult(room: string, score: number, total: number) {
+//   반환값: 실제로 이 PC에 저장됐는지 — 저장 제한(용량 초과 등)이면 false. 호출자가
+//   "저장됨" 문구를 실제와 다르게 확언하지 않도록 화면에서 이 값을 확인한다.
+export function setQuizResult(room: string, score: number, total: number): boolean {
   const s = load(room);
-  save(room, { ...s, quiz: { score, total, at: new Date().toISOString() } });
+  return save(room, { ...s, quiz: { score, total, at: new Date().toISOString() } });
 }
 
 // ━━━ 세부 단계 위저드 위치 저장 키 (STEP 페이지의 StepWizard 가 사용) ━━━
@@ -591,6 +648,29 @@ export function clearRoom() {
   safeRemove(ROOM_KEY);
   stripRoomParam(); // 주소에 남은 ?room이 해제 직후 새로고침으로 재배정되지 않게
   roomListeners.forEach((fn) => fn());
+}
+
+// ━━━ 다른 탭에서 방 배정이 바뀌면 이 탭의 방 잠금도 맞춘다 ━━━
+//   /teacher 의 "방 배정 다시 하기"(clearRoom)·?room= 재배정(setRoom)은 그 탭의
+//   localStorage 만 바로 바꾼다. currentRoom 은 모듈 메모리 캐시라, 새로고침 없이
+//   열려 있는 다른 /control 탭은 이 변화를 저절로 모른다 — 그 탭은 옛 방 번호로
+//   계속 잠긴 채 정상 동작을 계속하고, 다음 학생이 그 탭을 이어 쓰면 전 학생의
+//   진행 상태(dg_sim_state:<옛 방>) 위에 그대로 이어 쓰게 된다. 위(194행) dg_sim_state:*
+//   리스너는 이 키(방 이름표 `:<room>`이 없는 dg_sim_room)에 안 걸리므로 따로 듣는다.
+//   ▸ currentRoom 을 비우는 것만으로는 부족하다 — safeGet(116행)은 memStore(이 탭이
+//     한 번이라도 그 키에 safeSet 한 적이 있으면 남는 세션 폴백 캐시)를 localStorage
+//     보다 먼저 본다. 이 탭이 처음 방을 배정받을 때 이미 safeSet(ROOM_KEY, ...)을 한
+//     번 거쳤으므로(587·606행), memStore 를 같이 지우지 않으면 currentRoom 을 null로
+//     비워도 getRoomSnapshot() 이 safeGet 을 통해 그 옛 값을 다시 돌려줘 아무 것도
+//     안 바뀐 것처럼 보인다 — 위 dg_sim_state:* 리스너(211행)가 memStore.delete 를
+//     먼저 하는 것과 같은 이유다.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== ROOM_KEY) return;
+    memStore.delete(ROOM_KEY);
+    currentRoom = null; // 캐시를 비워 다음 getRoomSnapshot() 이 storage 를 다시 읽게 한다
+    roomListeners.forEach((fn) => fn());
+  });
 }
 
 // ━━━ 훅: 현재 방 번호 ━━━

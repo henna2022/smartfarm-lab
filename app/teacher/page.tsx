@@ -293,11 +293,15 @@ function ResetPanel() {
     setLocalDone(false);
     setMessage(null);
     try {
+      // 앞뒤 공백은 다듬고 보낸다 — 문서에서 PIN을 복사-붙여넣기 하면 줄바꿈·공백이
+      // 섞이기 쉽다. app/control/shared.tsx의 테스트 모드 잠금 해제(pin.trim())와
+      // 같은 처리를 여기(초기화 패널)에도 맞춘다 — 서버는 trim 없이 그대로 비교한다.
+      const trimmedPin = pin.trim();
       const post = (verify?: boolean) =>
         fetch("/api/reset", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(verify ? { pin, verify: true } : { pin }),
+          body: JSON.stringify(verify ? { pin: trimmedPin, verify: true } : { pin: trimmedPin }),
         });
 
       // ① 비밀번호부터 확인한다 — 틀린 비밀번호로도 "되돌릴 수 없어요" 경고를 먼저
@@ -379,6 +383,8 @@ function ResetPanel() {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) void run();
             }}
             placeholder={lang === "en" ? "password" : "비밀번호"}
+            aria-invalid={message === c.wrongPin || undefined}
+            aria-describedby={message ? "reset-pin-message" : undefined}
             className="w-44 rounded-xl border border-brd bg-bg-main px-3 py-2.5 text-sm font-mono font-bold tracking-widest text-txt2 focus:border-g1 focus:outline-none"
           />
         </label>
@@ -402,7 +408,11 @@ function ResetPanel() {
       </label>
 
       {message && (
-        <p className="mt-3 text-sm font-bold text-[#B45309] flex items-start gap-1.5">
+        <p
+          id="reset-pin-message"
+          role="alert"
+          className="mt-3 text-sm font-bold text-[#B45309] flex items-start gap-1.5"
+        >
           <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{message}</span>
         </p>
@@ -441,6 +451,10 @@ function LocalCleanupSection() {
   const c = COPY[lang];
   // 「모든 방 초기화」는 지운 뒤 화면이 조용해서 눌렸는지 알 수 없었다 — 결과를 한 줄로 남긴다
   const [resetAllDone, setResetAllDone] = useState(false);
+  // 15개 방 순회(로컬스토리지 스윕 + tfjs 동적 import + IndexedDB 모델 삭제)가 도는 동안
+  // 버튼에 아무 표시가 없어 완료 전에 다시 눌러도 막을 장치가 없었다 — 위 ResetPanel의
+  // disabled={busy}·"지우는 중…" 표시와 같은 수준으로 맞춘다.
+  const [resetAllBusy, setResetAllBusy] = useState(false);
   // 「방 배정 다시 하기」도 같은 문제였다 — 이 화면은 방 상태를 구독하지 않아서(학생 허브와
   //   달리) clearRoom() 직후 화면이 그대로였다. 위 resetAllDone과 같은 방식으로 알린다.
   const [reassignDone, setReassignDone] = useState(false);
@@ -455,15 +469,22 @@ function LocalCleanupSection() {
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => {
+            if (resetAllBusy) return;
             const cc = COPY[getLang()];
             if (confirm(cc.resetAllConfirm1) && confirm(cc.resetAllConfirm2)) {
               setResetAllDone(false);
-              void resetAllRoomsFully().then(() => setResetAllDone(true));
+              setResetAllBusy(true);
+              // 실패해도 busy 를 반드시 풀어 준다 — 안 그러면 버튼이 "지우는 중…"
+              //   상태로 굳어 새로고침 전까지 다시 누를 수 없다.
+              void resetAllRoomsFully()
+                .then(() => setResetAllDone(true))
+                .finally(() => setResetAllBusy(false));
             }
           }}
-          className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
+          disabled={resetAllBusy}
+          className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red disabled:opacity-50 disabled:hover:text-txt3"
         >
-          {c.resetAllBtn}
+          {resetAllBusy ? c.running : c.resetAllBtn}
         </button>
         <button
           onClick={() => {

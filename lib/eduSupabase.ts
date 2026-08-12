@@ -210,6 +210,22 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
 // 개발자도구로 아무 방 보드나 조작할 수 있기 때문이다. 서버가 값·핀 번호를 검증하고
 // 요청 수를 제한하며, 서비스 키를 넣으면 DB 쪽 anon 쓰기까지 잠글 수 있다
 // (supabase/migration-005-lockdown.sql).
+/**
+ * /api/device 가 거절할 때 이유를 담아 던지는 오류 — 화면이 원인별로 다른 안내를
+ * 보여줄 수 있게(특히 PUMP_COOLDOWN: 서버가 펌프 쿨다운 중이라 걸렀다는 뜻이지
+ * "인터넷을 확인하라"는 안내와는 다르다) code·waitMs 를 함께 들고 다닌다.
+ */
+export class DeviceApiError extends Error {
+  code?: string;
+  waitMs?: number;
+  constructor(message: string, code?: string, waitMs?: number) {
+    super(message);
+    this.name = "DeviceApiError";
+    this.code = code;
+    this.waitMs = waitMs;
+  }
+}
+
 async function patchDevice(
   deviceId: string,
   body: Partial<Pick<EduDevice, "led_on" | "fan_on" | "pump_on" | "lcd_name" | "probe_pin">>
@@ -224,7 +240,16 @@ async function patchDevice(
       body: JSON.stringify({ deviceId, patch: body }),
     });
     if (!res.ok) {
-      throw new Error(`보드 제어 응답 오류: HTTP ${res.status}`);
+      let code: string | undefined;
+      let waitMs: number | undefined;
+      try {
+        const errBody = (await res.json()) as { error?: string; waitMs?: number };
+        code = errBody?.error;
+        waitMs = errBody?.waitMs;
+      } catch {
+        /* 본문이 JSON이 아니면 코드 없이 그냥 던진다 */
+      }
+      throw new DeviceApiError(`보드 제어 응답 오류: HTTP ${res.status}`, code, waitMs);
     }
     const rows = (await res.json()) as RawDevice[];
     return normalizeDevice(Array.isArray(rows) ? rows[0] : undefined);
@@ -351,7 +376,13 @@ export async function upsertRoomScoreIfBetter(
   if (!eduConfigured() || roomScoresMissing()) return false;
   if (!Number.isInteger(room) || room < 1 || room > 15) return false;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  // /api/score 는 상류(Supabase)를 순서대로 두 번(GET 확인 → POST 저장) 부르고, 각각
+  // 독립된 5000ms 타임아웃을 쓴다(app/api/score/route.ts upstream()) — 최악의 경우
+  // 서버 쪽에서만 약 10초가 걸릴 수 있다. 여기를 5000ms로 두면 상류가 느려질 때
+  // (교실 15개 방이 몰리는 순간 등) 클라이언트가 서버보다 먼저 포기해, 실제로는
+  // 정상적으로 저장된 새 기록도 학생 화면엔 조용히 "실패"로만 보인다. 서버 최악
+  // 시간보다 넉넉히 길게 잡아 그 사이에 끊지 않는다.
+  const timer = setTimeout(() => controller.abort(), 12_000);
   try {
     const res = await fetch("/api/score", {
       method: "POST",

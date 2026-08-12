@@ -195,15 +195,33 @@ export function checkEnvLine(raw: string): EnvCheck {
   const eqAt = v.search(/=[^=]/);
   if (eqAt >= 0) {
     const head = v.slice(0, eqAt);
-    return /^[A-Za-z_][A-Za-z0-9_]*$/.test(head)
-      ? m(
-          `값 자리에 이름이 한 번 더 들어갔어요 — 등호(=) 뒤에는 인증키만 남겨요. 지금 입력: 「${clip(head)}=…」`,
-          `The name appears again in the value — leave only the key after the equals sign (=). You typed: "${clip(head)}=…"`
-        )
-      : m(
-          "인증키 안에 등호(=)가 들어갔어요 — 등호는 이름과 값을 가르는 자리에 하나만 써요. 복사할 때 앞뒤가 섞였는지 확인해요.",
-          "There's an equals sign (=) inside the key — the only = belongs between the name and the value. Check that the copy didn't get mixed up."
-        );
+    // "이름을 한 번 더 썼다"는, head가 식별자 문법에 맞다고만 해서 확정할 수 없다 —
+    //   base64 인증키(밑줄 없음, A–Z a–z 0–9 + /)도 대부분 이 식별자 검사를 그대로 통과한다.
+    //   표준 이름(KMA_SERVICE_KEY)은 반드시 밑줄(_)을 포함하고, 표준 base64에는 밑줄이 없으므로
+    //   head에 밑줄이 있을 때만 "이름이 또 들어갔다"로 본다. 그렇지 않고 자리가 값 끝(패딩
+    //   자리) 가까이면, 패딩 앞뒤에 낯선 글자 하나가 낀 흔한 오타로 본다 — 이때 head(=학생의
+    //   진짜 키 대부분)를 지우라고 하면 안 된다.
+    //   ▸ 밑줄만으로는 학생이 이름을 밑줄 없이(KMASERVICEKEY) 그대로 한 번 더 붙여 넣은 경우를
+    //     놓친다 — head를 밑줄 없이 대문자로 맞췄을 때 이름과 정확히 같으면(우연히 같은 base64
+    //     문자열일 가능성은 사실상 없다) 그것도 "이름을 또 썼다"로 본다.
+    const looksLikeDuplicateName =
+      /^[A-Za-z_][A-Za-z0-9_]*$/.test(head) &&
+      (head.includes("_") || head.toUpperCase() === ENV_VAR_NAME.replace(/_/g, ""));
+    if (looksLikeDuplicateName)
+      return m(
+        `값 자리에 이름이 한 번 더 들어갔어요 — 등호(=) 뒤에는 인증키만 남겨요. 지금 입력: 「${clip(head)}=…」`,
+        `The name appears again in the value — leave only the key after the equals sign (=). You typed: "${clip(head)}=…"`
+      );
+    const nearPadding = v.length - eqAt <= 4;
+    if (nearPadding)
+      return m(
+        `인증키 끝(패딩 =) 자리에 낯선 글자가 있어요 — data.go.kr 인증키는 보통 '=='로 끝나요. 지금 입력 끝부분: 「…${clip(v.slice(Math.max(0, v.length - 12)), 12)}」`,
+        `There's an unexpected character where the padding (=) should be — data.go.kr keys usually end in '=='. End of what you typed: "…${clip(v.slice(Math.max(0, v.length - 12)), 12)}"`
+      );
+    return m(
+      "인증키 안에 등호(=)가 들어갔어요 — 등호는 이름과 값을 가르는 자리에 하나만 써요. 복사할 때 앞뒤가 섞였는지 확인해요.",
+      "There's an equals sign (=) inside the key — the only = belongs between the name and the value. Check that the copy didn't get mixed up."
+    );
   }
 
   if (v.length < ENV_MIN_VALUE_LEN)

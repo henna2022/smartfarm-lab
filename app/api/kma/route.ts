@@ -85,7 +85,11 @@ const RATE_WINDOW_MS = 60_000;
 // 전원이 동시에 눌러 재시도까지 해도 분당 40~50이고, 이 값에 걸리면 막으려던 것
 // (수업이 멈추는 상황)을 스스로 만들게 된다. 상류 호출을 실제로 줄이는 건 위 캐시이고,
 // 이 제한은 스크립트로 긁는 외부 남용만 끊는 상한이다.
-const RATE_MAX = 120;
+//   ⚠️ 아래 UPSTREAM_BUDGET_MAX(전역 상류 예산) 보다 커서는 안 된다 — 크면 단일 발신자
+//   혼자서도(자기 IP 상한에는 한 번도 안 걸리면서) 전역 예산을 매 분 통째로 써 버릴 수
+//   있어, IP별 상한이 사실상 아무것도 못 끊는다. 좌표만 바꿔가며 계속 부르면(캐시가
+//   매번 빗나간다) 이 값 하나로 전역 예산 소진 여부가 갈린다.
+const RATE_MAX = 55;
 
 const gridCache = new Map<string, { at: number; body: unknown }>();
 const rateLimit = createRateLimiter({ windowMs: RATE_WINDOW_MS, max: RATE_MAX });
@@ -97,6 +101,7 @@ const rateLimit = createRateLimiter({ windowMs: RATE_WINDOW_MS, max: RATE_MAX })
 //   타면 그 뒤의 모든 수업이 STEP 1 실호출을 잃고, 교사가 앱에서 되돌릴 방법이 없다.
 //   한 교실이 실제로 쓰는 양은 분당 10건 안팎(지역 8곳 + 내 위치, 60초 캐시)이므로
 //   60이면 정상 사용에 넉넉하고 남용은 끊는다. 서버리스라 인스턴스별 최선 노력이다.
+//   ⚠️ 위 RATE_MAX(IP별 상한) 은 이 값보다 커서는 안 된다(위 주석 참고).
 const UPSTREAM_BUDGET_MAX = 60;
 const upstreamBudget = createRateLimiter({ windowMs: 60_000, max: UPSTREAM_BUDGET_MAX, maxKeys: 4 });
 const BUDGET_KEY = "kma-upstream";

@@ -22,8 +22,20 @@ bool g_fanOn = false;
 #include <WiFiMulti.h>
 static WiFiMulti wifiMulti;
 
+// 한 번의 connectWifi() 시도가 이 시간 안에 못 붙으면 일단 loop() 로 되돌아간다
+// (postReading/pollControl 이 계속 돌 수 있게 하기 위함 — 무한 블로킹 방지).
+#ifndef WIFI_CONNECT_TIMEOUT_MS
+#define WIFI_CONNECT_TIMEOUT_MS 15000UL
+#endif
+// AP 가 응답을 안 주는 상태가 이만큼 누적되면 워치독도 못 잡는 이 블로킹 루프 대신
+// 스스로 재부팅해 복구를 시도한다 (감시 없는 무한 대기 방지, 최후 안전망).
+#ifndef WIFI_RESTART_AFTER_MS
+#define WIFI_RESTART_AFTER_MS 300000UL
+#endif
+
 void connectWifi() {
   static bool registered = false; // 재접속 때 addAP 가 중복 누적되지 않게 1회만 등록
+  static unsigned long downSinceMs = 0;  // 연속 연결 실패가 시작된 시각(0=현재 정상)
   if (!registered) {
     wifiMulti.addAP(WIFI_SSID, WIFI_PASSWORD);
 #if defined(WIFI_SSID2)
@@ -36,12 +48,51 @@ void connectWifi() {
                 WIFI_SSID2[0] != '\0' ? " (+예비망)" :
 #endif
                 "");
+  if (downSinceMs == 0) downSinceMs = millis();
+  unsigned long attemptStart = millis();
+  // 재시도 간격에 보드별 지터(0~299ms, DEVICE_NUM 기반)를 더해, AP/백엔드
+  // 장애로 여러 보드가 동시에 끊겼다가 동시에 재시도를 몰아치는 것(retry
+  // storm)을 완화한다. 16대가 완전히 같은 타이밍에 재시도하지 않게 하는
+  // 목적이라 진짜 난수는 필요 없다 — 보드마다 고정된 값이면 충분하다.
+  unsigned long retryDelayMs = 500UL + ((unsigned long)DEVICE_NUM * 37UL) % 300UL;
   while (wifiMulti.run() != WL_CONNECTED) {
-    delay(500);
+    delay(retryDelayMs);
     Serial.print(".");
+    if (millis() - attemptStart > WIFI_CONNECT_TIMEOUT_MS) {
+      unsigned long downFor = millis() - downSinceMs;
+      Serial.printf("\n[WiFi] %lu ms 동안 미연결 — 이번 시도 포기, 다음 주기에 재시도 (누적 %lu ms)\n",
+                    WIFI_CONNECT_TIMEOUT_MS, downFor);
+      if (downFor > WIFI_RESTART_AFTER_MS) {
+        Serial.println("[WiFi] 장시간 연결 실패 — 재부팅으로 복구 시도");
+        delay(100);
+        ESP.restart();
+      }
+      return;  // 연결 미완료 상태로 반환 — 호출자는 WiFi.status() 로 계속 확인
+    }
   }
+  downSinceMs = 0;  // 연결 성공 — 누적 실패 시각 리셋
   Serial.printf("\n연결 완료: %s · IP: %s\n", WiFi.SSID().c_str(),
                 WiFi.localIP().toString().c_str());
+}
+
+// ── 네트워크 회복 안전망 ───────────────────────
+// WiFi(L2)는 CONNECTED 로 유지된 채 실제 HTTPS 요청(TLS 핸드셰이크 등)만
+// 계속 실패하는 경우, connectWifi() 는 WiFi.status() 만 보므로 전혀
+// 트리거되지 않는다 — 이 사각지대를 메우는 최후 안전망.
+// 연속 실패가 임계치를 넘으면 스스로 재연결을 시도해 저하된 링크/세션을
+// 새로 맺는다. postReading/patchDeviceSelf/getDeviceState 가 공유해서 쓴다.
+#ifndef NET_FAIL_RECONNECT_THRESHOLD
+#define NET_FAIL_RECONNECT_THRESHOLD 3
+#endif
+static uint8_t g_netFailStreak = 0;
+static void noteNetResult(bool ok) {
+  if (ok) { g_netFailStreak = 0; return; }
+  if (++g_netFailStreak >= NET_FAIL_RECONNECT_THRESHOLD) {
+    Serial.printf("[NET] 연속 %u회 통신 실패(WiFi는 연결 상태) — 강제 재연결 시도\n", g_netFailStreak);
+    g_netFailStreak = 0;
+    WiFi.disconnect();
+    connectWifi();
+  }
 }
 
 // ── LED 켜기/끄기 (네오픽셀 30개, 켜면 따뜻한 흰색) ──
@@ -126,12 +177,15 @@ void postReading(float temp, float hum, int soil) {
   } else {
     Serial.printf("[ERR] HTTP %d  body=%s\n", code, http.getString().c_str());
   }
+  noteNetResult(code > 0);  // code>0 이면 TLS까지는 통과(응답 코드 자체는 실패여도 무관)
   http.end();
 }
 
 #ifdef EDU_BUILD
 // ── devices 자기 행 PATCH 공용 헬퍼 (1회성 플래그 자가 리셋용) ──
-static void patchDeviceSelf(const char *body, const char *tag) {
+// 반환값: PATCH 성공 여부 — 호출자가 실패 시 "리셋 미확인" 상태를 기억해
+// 다음 폴링에서 액추에이터를 재구동하지 않고 리셋만 재시도하도록 한다.
+static bool patchDeviceSelf(const char *body, const char *tag) {
   HTTPClient http;
   String url = String(SUPABASE_URL) + "/rest/v1/devices?id=eq." + DEVICE_ID;
   http.begin(url);
@@ -140,17 +194,20 @@ static void patchDeviceSelf(const char *body, const char *tag) {
   http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
   http.addHeader("Prefer", "return=minimal");
   int code = http.PATCH(body);
-  if (code < 200 || code >= 300) {
+  bool ok = (code >= 200 && code < 300);
+  if (!ok) {
     Serial.printf("[CTRL] %s 리셋 실패 HTTP %d\n", tag, code);
   }
+  noteNetResult(code > 0);  // code>0 이면 TLS까지는 통과(응답 코드 자체는 실패여도 무관)
   http.end();
+  return ok;
 }
 
 // ── 급수 완료 후 devices.pump_on 을 false 로 되돌림 (PATCH) ──
-void clearPumpFlag() { patchDeviceSelf("{\"pump_on\": false}", "pump_on"); }
+bool clearPumpFlag() { return patchDeviceSelf("{\"pump_on\": false}", "pump_on"); }
 
 // ── GPIO 탐구 처리 후 devices.probe_pin 을 null 로 되돌림 (PATCH) ──
-static void clearProbePin() { patchDeviceSelf("{\"probe_pin\": null}", "probe_pin"); }
+static bool clearProbePin() { return patchDeviceSelf("{\"probe_pin\": null}", "probe_pin"); }
 
 // ── 펌프 쿨다운 (물넘침 방지 — 보드측 최후 방어선) ──────────────
 // 캡스톤 앱은 자체 60초 클라이언트 쿨다운(전송 시각 기준)을 두지만,
@@ -169,6 +226,11 @@ static void clearProbePin() { patchDeviceSelf("{\"probe_pin\": null}", "probe_pi
 #endif
 static unsigned long g_pumpLastStartMs = 0;  // 마지막 급수 시작 시각 (millis)
 static bool g_pumpHasRun = false;            // 부팅 후 급수 이력 (첫 급수를 쿨다운으로 오판하지 않기 위함)
+// 급수(또는 쿨다운 스킵) 뒤 pump_on=false 리셋 PATCH 가 아직 성공을 확인하지
+// 못한 상태. true 인 동안은 DB에 pump_on=true 가 남아 있어도 재급수하지
+// 않고 리셋만 재시도한다 — 리셋 실패가 곧 "다시 급수하라"는 신호로 잘못
+// 읽혀 쿨다운이 오히려 반복 급수를 유발하는 것을 막기 위함.
+static bool g_pumpClearPending = false;
 
 // ── 1회 급수 시퀀스: PUMP_RUN_MS 동안 HIGH → LOW → 서버 플래그 리셋 ──
 // PUMP_RUN_MS(4초) 동안 blocking — 전송주기 2초라 센서 1회 결손은 허용 범위.
@@ -181,7 +243,7 @@ void runPumpOnce() {
   digitalWrite(PUMP_PIN, HIGH);
   delay(PUMP_RUN_MS);
   digitalWrite(PUMP_PIN, LOW);
-  clearPumpFlag();               // 스스로 pump_on=false 로 되돌림 (1회성 보장)
+  g_pumpClearPending = !clearPumpFlag();  // 스스로 pump_on=false 로 되돌림 (1회성 보장) — 실패 시 재급수 대신 리셋만 재시도
   Serial.println("[CTRL] PUMP 1회 급수 완료");
 }
 
@@ -214,15 +276,28 @@ static const ProbePin PROBE_WHITELIST[] = {
   { 27,       1500, "DECOY" },   // 미배선 — 무반응이 정상
 };
 
+// 직전 탐구의 probe_pin 리셋 PATCH 가 아직 확인되지 않은 상태.
+// true 인 동안 같은 핀이 다시 들어오면(=DB 값이 안 바뀐 것) 재펄스하지 않고
+// 리셋만 재시도한다 — pump_on 과 같은 이유로, 리셋 실패가 "다시 펄스하라"는
+// 신호로 잘못 읽혀 폴링 주기(3초)마다 반복 펄스되는 것을 막기 위함.
+static bool g_probeClearPending = false;
+static int  g_probeLastPin = -1;
+
 // 펄스 동안 blocking (최대 1.5초 < 급수 4초) — 센서 전송 1회 결손은 허용 범위.
 void handleProbe(int pin) {
+  if (g_probeClearPending && pin == g_probeLastPin) {
+    Serial.printf("[PROBE] GPIO %d — 이전 리셋 PATCH 미확인, 재펄스 대신 리셋만 재시도\n", pin);
+    g_probeClearPending = !clearProbePin();
+    return;
+  }
+  g_probeLastPin = pin;
   const ProbePin *hit = nullptr;
   for (const ProbePin &p : PROBE_WHITELIST) {
     if ((int)p.pin == pin) { hit = &p; break; }
   }
   if (!hit) {
     Serial.printf("[PROBE] GPIO %d — 화이트리스트 밖, 핀 미조작 · 플래그만 리셋\n", pin);
-    clearProbePin();
+    g_probeClearPending = !clearProbePin();
     return;
   }
   if (hit->pin == PUMP_PIN) {
@@ -231,7 +306,7 @@ void handleProbe(int pin) {
     if (g_pumpHasRun && sincePump < PUMP_COOLDOWN_MS) {
       Serial.printf("[PROBE] GPIO %d (PUMP) — 쿨다운 중이라 펄스 생략 (남은 %lu초) · 플래그만 리셋\n",
                     pin, (PUMP_COOLDOWN_MS - sincePump + 999UL) / 1000UL);
-      clearProbePin();
+      g_probeClearPending = !clearProbePin();
       return;
     }
     g_pumpLastStartMs = millis();  // 탐구 펄스도 급수 이력으로 계산 (쿨다운 우회 방지)
@@ -244,7 +319,7 @@ void handleProbe(int pin) {
   // 펄스 후 원래 논리 상태로 복원 — LED2/FAN 은 토글 상태(g_ledOn/g_fanOn) 유지, 나머지는 LOW
   bool restoreHigh = (hit->pin == LED2_PIN && g_ledOn) || (hit->pin == FAN_PIN && g_fanOn);
   digitalWrite(hit->pin, restoreHigh ? HIGH : LOW);
-  clearProbePin();
+  g_probeClearPending = !clearProbePin();
   Serial.printf("[PROBE] GPIO %d 펄스 완료 · probe_pin 리셋\n", pin);
 }
 #endif
@@ -292,6 +367,7 @@ void pollControl() {
 #else
   int code = getDeviceState(http, "led_on,fan_on");
 #endif
+  noteNetResult(code > 0);  // code>0 이면 TLS까지는 통과(응답 코드 자체는 실패여도 무관)
 
   if (code == 200) {
     JsonDocument doc;
@@ -315,13 +391,19 @@ void pollControl() {
       // 쿨다운 중이면 급수는 건너뛰되 플래그는 즉시 리셋 (플래그가 true 로
       // 남아 UI/브리지가 완료를 기다리며 매달리는 것 방지).
       if (doc[0]["pump_on"] | false) {
-        unsigned long sincePump = millis() - g_pumpLastStartMs;  // 오버플로 안전 (unsigned 뺄셈)
-        if (g_pumpHasRun && sincePump < PUMP_COOLDOWN_MS) {
-          Serial.printf("[CTRL] PUMP 쿨다운 중이라 무시 (남은 %lu초) — pump_on 만 리셋\n",
-                        (PUMP_COOLDOWN_MS - sincePump + 999UL) / 1000UL);
-          clearPumpFlag();
+        if (g_pumpClearPending) {
+          // 직전 급수의 리셋 PATCH 가 아직 확인되지 않음 — 재급수하지 않고 리셋만 재시도.
+          Serial.println("[CTRL] PUMP 이전 리셋 PATCH 미확인 — 재급수 대신 리셋만 재시도");
+          g_pumpClearPending = !clearPumpFlag();
         } else {
-          runPumpOnce();
+          unsigned long sincePump = millis() - g_pumpLastStartMs;  // 오버플로 안전 (unsigned 뺄셈)
+          if (g_pumpHasRun && sincePump < PUMP_COOLDOWN_MS) {
+            Serial.printf("[CTRL] PUMP 쿨다운 중이라 무시 (남은 %lu초) — pump_on 만 리셋\n",
+                          (PUMP_COOLDOWN_MS - sincePump + 999UL) / 1000UL);
+            g_pumpClearPending = !clearPumpFlag();
+          } else {
+            runPumpOnce();
+          }
         }
       }
       // LCD 이름(lcd_name): 설정되면 1행에 표시, 비우면 기본 타이틀 복귀.
@@ -373,6 +455,11 @@ void setup() {
   dht.begin();
   delay(2000);
   connectWifi();
+  // 전송/폴링 주기 시작점에도 보드별 지터(0~1999ms, DEVICE_NUM 기반)를 둔다.
+  // SEND_INTERVAL_MS·CONTROL_POLL_MS 값 자체는 16대가 동일해도(교육용 공통
+  // 빌드), 주기가 시작되는 시각을 어긋나게 하면 정전·AP 재시작 등으로 여러
+  // 보드가 한꺼번에 재부팅된 뒤에도 전송/재시도가 한 타이밍에 몰리지 않는다.
+  delay(((unsigned long)DEVICE_NUM * 173UL) % 2000UL);
 }
 
 unsigned long lastSend = 0;

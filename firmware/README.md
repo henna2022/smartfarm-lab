@@ -1,4 +1,4 @@
-# firmware — 간이 스마트팜 키트(ESP32) 펌웨어
+# firmware: 간이 스마트팜 키트(ESP32) 펌웨어
 
 수업용 간이 스마트팜 키트 **16+1대**(esp32-00~16)의 ESP32 펌웨어 (PlatformIO / Arduino framework).
 
@@ -6,7 +6,7 @@
 `devices` 테이블의 제어 상태(LED·팬·펌프)를 폴링해 액추에이터를 구동합니다.
 device_id는 빌드 환경(`edu00`~`edu16`)에 따라 `esp32-00`~`esp32-16`으로 자동 생성됩니다.
 
-> 2026-07-23 구 저장소(hexa-smart-farm)에서 이관됨 — 구 저장소는 보관용(read-only)이며,
+> 2026-07-23 구 저장소(hexa-smart-farm)에서 이관됐습니다. 구 저장소는 보관용(read-only)이며,
 > 이관 전 구형 보드(배선 상이: DHT=33/SOIL=32)의 이력도 그쪽에만 남아 있습니다.
 
 ## 빠른 시작
@@ -35,7 +35,7 @@ pio run -e edu01 -t upload
 | 기능 | GPIO | 비고 |
 |---|---|---|
 | DHT11 DATA | 25 | pindiag 스캔으로 실측 확정 |
-| 토양수분 (ADC) | 34 | ADC1 전용 — WiFi 사용 중 ADC2 불가. 보정: DRY=2530 / WET=950 |
+| 토양수분 (ADC) | 34 | ADC1 전용이라 WiFi 사용 중 ADC2 불가. 보정: DRY=2530 / WET=950 |
 | 네오픽셀 스트립 | 4 | 30개, 식물생장 LED |
 | 추가 LED 조명 | 18 | 네오픽셀과 별개, digitalWrite HIGH-active |
 | 환기팬 | 19 | 연속 동작, `fan_on` 토글 |
@@ -46,9 +46,9 @@ pio run -e edu01 -t upload
 
 배선이 의심될 때 쓰는 전용 빌드 env (본 펌웨어와 독립, 가드 매크로로 분리):
 
-- **`pindiag`** — DHT11 DATA 핀 + ADC 핀 스캔.
+- **`pindiag`**: DHT11 DATA 핀 + ADC 핀 스캔.
   `pio run -e pindiag -t upload` → 시리얼에서 `[FOUND]` 라인 확인.
-- **`actdiag`** — 액추에이터(팬·워터펌프 등) GPIO 스윕.
+- **`actdiag`**: 액추에이터(팬·워터펌프 등) GPIO 스윕.
   `pio run -e actdiag -t upload` → LCD/시리얼의 "GPIO NN" 표시를 보며
   팬·펌프가 반응하는 순간의 번호 기록.
 
@@ -75,7 +75,7 @@ ser.rts = True; time.sleep(0.1); ser.rts = False
 
 ## 하드웨어 노트
 
-- **NC-150 USB 웹캠은 보드에 직결 불가** — ESP32-WROOM-32D에는 USB 호스트
+- **NC-150 USB 웹캠은 보드에 직결 불가**. ESP32-WROOM-32D에는 USB 호스트
   컨트롤러가 없습니다. 웹캠 영상은 별도 호스트(PC 등)에서 처리해야 합니다.
 - WiFi는 **2.4GHz만** 지원합니다.
 - 업로드 실패 시 데이터 전송 가능한 USB 케이블인지, CH340/CP210x 드라이버

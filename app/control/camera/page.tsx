@@ -267,9 +267,12 @@ function checkCodeLine(
       // 없는 입력에서도 공백 제거 비교는 참이 되어 엉뚱한 안내가 나갔다.
       const callRegion = restOfLine.slice(0, (restOfLine.indexOf(")") + 1) || restOfLine.length);
       if (restOfLine.replace(/\s+/g, "").startsWith(callExpr) && /\s/.test(callRegion))
+        // 점 앞뒤·여는 괄호 뒤·닫는 괄호 앞 등 호출식 어디에 빈칸이 있어도 이 조건은 참이
+        // 된다 — "함수 이름과 괄호 사이"로 위치를 못박으면 실제 빈칸 자리와 다른 곳을
+        // 가리킬 수 있다. 정답 전체를 보여 주므로 위치를 짚지 않아도 고칠 수 있다.
         return m(
-          `함수 이름과 괄호 사이에는 빈칸을 넣지 않아요 — 붙여 써요: ${callExpr}; 지금 입력: 「${restOfLine.trim()}」`,
-          `No spaces between the function name and its parentheses — write ${callExpr}; You typed: "${restOfLine.trim()}"`
+          `빈칸 없이 붙여 써요: ${callExpr}; 지금 입력: 「${restOfLine.trim()}」`,
+          `Write it with no spaces at all: ${callExpr}; You typed: "${restOfLine.trim()}"`
         );
       const [tk, te] = gotClause(w);
       return m(
@@ -652,6 +655,11 @@ const COPY = {
         "다른 프로그램이 웹캠을 쓰고 있을 때 이렇게 돼요. USB를 다시 꽂거나 웹캠을 쓰는 다른 프로그램을 닫고 「웹캠 다시 연결」을 눌러 보세요. 기다리지 말고 체험 카메라로 이어서 해도 되고, 선생님께 알려 주세요.",
       noFrameRetry: "웹캠 다시 연결",
       noFrameFallback: "체험 카메라로 이어서 하기",
+      // 촬영 중이던 웹캠이 USB 뽑힘 등으로 갑자기 끊긴 자리 — "먼저 연결해 주세요"(한
+      // 번도 연결한 적 없을 때와 같은 문구)를 쓰면 방금까지 되던 게 왜 막혔는지 설명이 안 된다.
+      unpluggedTitle: "웹캠 연결이 끊겼어요",
+      unpluggedBody:
+        "USB가 빠졌거나 다른 프로그램이 웹캠을 가져간 것 같아요. 다시 꽂거나 그 프로그램을 닫고 「웹캠 다시 연결」을 눌러 보세요. 기다리지 말고 체험 카메라로 이어서 해도 돼요.",
     },
     deepDive: {
       // F11(심화) — HOLD 상수 셀: 이 화면 한정 판단보류 기준 실험 (저장 기준 75%는 불변)
@@ -854,6 +862,9 @@ const COPY = {
         "This happens when another program is using the webcam. Replug the USB or close the other program, then press “Reconnect webcam”. You don't have to wait — you can carry on with the practice camera. Let your teacher know.",
       noFrameRetry: "Reconnect webcam",
       noFrameFallback: "Carry on with the practice camera",
+      unpluggedTitle: "The webcam disconnected",
+      unpluggedBody:
+        "Looks like the USB came unplugged, or another program grabbed the webcam. Replug it or close that program, then press “Reconnect webcam”. You don't have to wait — you can carry on with the practice camera.",
     },
     deepDive: {
       title: "If you finish early",
@@ -1100,6 +1111,10 @@ export default function CameraStationPage() {
   //   dg_*:room 규약이라 「이 방 초기화」 스윕이 함께 지운다.
   const camModeKey = `dg_cammode:${room}`;
   const [camPhase, setCamPhase] = useState<CamPhase>("idle");
+  // 촬영 중이던 웹캠이 USB 뽑힘 등으로 갑자기 끊겼는가 — detachCamera() 에서만 세운다.
+  // live 가 곧바로 false 로 떨어져 "한 번도 연결한 적 없음"과 화면이 똑같아지는데,
+  // 이 플래그로 그 둘을 구분해 방금까지 되던 게 왜 막혔는지 설명하는 배너를 띄운다.
+  const [camUnplugged, setCamUnplugged] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   // 첫 프레임이 실제로 도착했는지 — 도착 전에 촬영하면 빈 화면이 찍히므로 버튼을 잠근다
@@ -1248,6 +1263,7 @@ export default function CameraStationPage() {
     setCamPhase("idle");
     setVideoReady(false);
     setCamNoFrame(false);
+    setCamUnplugged(false);
     deactivateStation(room, "camera");
   };
 
@@ -1259,6 +1275,7 @@ export default function CameraStationPage() {
     setCamPhase("idle");
     setVideoReady(false);
     setCamNoFrame(false);
+    setCamUnplugged(true);
   };
 
   // 프레임이 안 오는 웹캠을 놓고 체험 카메라로 넘어간다 — getUserMedia 가 throw 했을 때
@@ -1269,6 +1286,7 @@ export default function CameraStationPage() {
     setCamPhase("idle");
     setVideoReady(false);
     setCamNoFrame(false);
+    setCamUnplugged(false);
     setMode("fallback");
     safeSet(camModeKey, "fallback");
     // 「체험 카메라로 이어서 하기」는 곧 체험 카메라를 연결하겠다는 뜻이다 —
@@ -1298,6 +1316,7 @@ export default function CameraStationPage() {
   // ━━━ ① 웹캠 연결 (실패 시 체험 모드로 전환) ━━━
   const connect = async () => {
     setCamPhase("connecting");
+    setCamUnplugged(false); // 새로 연결을 시도하는 순간부터는 "끊긴 채" 배너를 내린다
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 1280, height: 720 },
@@ -1793,6 +1812,37 @@ export default function CameraStationPage() {
                       </p>
                       <p className="mt-1 text-[13px] text-[#92400e] leading-relaxed">
                         {c.judge.noFrameBody}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          onClick={reconnectRealCam}
+                          className="bg-g1 text-white font-extrabold text-[13px] px-4 py-2 rounded-lg active:scale-[0.98] transition"
+                        >
+                          {c.judge.noFrameRetry}
+                        </button>
+                        <button
+                          onClick={giveUpRealCam}
+                          className="bg-bg-main border border-brd text-txt2 font-extrabold text-[13px] px-4 py-2 rounded-lg active:scale-[0.98] transition"
+                        >
+                          {c.judge.noFrameFallback}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {/* 촬영 중이던 웹캠이 USB 뽑힘 등으로 갑자기 끊긴 자리 — live 가 이미 false 라
+                      위 「노프레임」 배너(live 전제)는 뜨지 않는다. 최초 미연결과 같은
+                      "먼저 연결해 주세요"만 남지 않도록 여기서 원인·복구 버튼을 따로 보여준다. */}
+                  {!live && mode === "real" && camUnplugged && (
+                    <div
+                      role="alert"
+                      className="mb-3 rounded-xl bg-[#fffbeb] border border-[#fde68a] p-3.5"
+                    >
+                      <p className="text-sm font-extrabold text-[#B45309] flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                        {c.judge.unpluggedTitle}
+                      </p>
+                      <p className="mt-1 text-[13px] text-[#92400e] leading-relaxed">
+                        {c.judge.unpluggedBody}
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button

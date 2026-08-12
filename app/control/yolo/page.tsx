@@ -11,7 +11,7 @@
 //     잎끝마름·황화 박스 중 증상이 또렷한 것.
 //   ▸ 학습된 모델은 방 번호별 IndexedDB 저장 → STEP 4 웹캠 판정에서 재사용.
 //   ▸ 화면 구성: StepWizard(공용) — 세부 단계를 한 화면에 하나씩 크게 보여준다.
-//     ① 견본 데이터 → ② 웹캠 추가(선택) → ③ 시험 문제 고르기 → ④ 학습
+//     ① 견본 데이터 → ② 웹캠으로 내 사진 찍기(필수 · 클래스당 2장 게이트) → ③ 시험 문제 고르기 → ④ 학습
 //     → ⑤ 홀드아웃 평가 → ⑥ 데이터 품질 실험(양·라벨 오염 비교)
 //     → ⑦ 판단보류 기준 실험 → ⑧ 진단
 //   ▸ ③에서 학생이 직접 고른 홀드아웃(시험 문제)을 ④가 그대로 분할에 쓴다 — "공부한
@@ -38,6 +38,7 @@ import {
   addYoloQuality,
   clearYoloQuality,
   addYoloLossRun,
+  clearYoloLossRuns,
   setLastYoloLossRunHoldout,
   wizardKey,
 } from "@/lib/sim";
@@ -264,8 +265,17 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
     const w = word();
     if (w !== "epochs:") {
       const bare = w.split(":")[0];
-      if (bare === "epochs")
-        return m("epochs 다음에는 콜론(:)을 붙여 써요(빈칸 없이): epochs:", "Put a colon (:) right after epochs, no space before it: epochs:");
+      if (bare === "epochs") {
+        // config·threshold 검사와 같은 결 — "콜론 자체가 없음"과 "콜론은 있는데 그
+        // 뒤에 빈칸 없이 다음 글자가 붙음"(예: epochs:15)을 구분한다. 구분 안 하면
+        // 이미 콜론을 붙인 학생에게 "콜론을 붙여 써요"라는 자기모순 안내가 나간다.
+        if (w === bare)
+          return m("epochs 다음에는 콜론(:)을 붙여 써요(빈칸 없이): epochs:", "Put a colon (:) right after epochs, no space before it: epochs:");
+        return m(
+          `콜론(:) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${w}」`,
+          `Add one space after the colon (:). You typed: "${w}"`
+        );
+      }
       const [tk, te] = gotClause(w);
       return m(`epochs로 시작해야 해요. ${tk}`, `It should start with epochs. ${te}`);
     }
@@ -288,11 +298,14 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
     // 콤마 뒤에 공백 없이 다음 항목이 바로 붙은 경우(예: 15,learningRate:) — 숫자는 제대로
     // 썼는데 "정수로 써요"라고 하면 엉뚱한 데를 고치게 된다. sensor 의 SELECT 파서와
     // 같은 결로 진짜 원인(빈칸 누락)을 짚어준다.
+    // 인용은 epochsTok(콤마 하나를 이미 벗겨낸 값)이 아니라 epochsWord(원문 그대로)를
+    // 써야 한다 — 콤마를 두 번 찍은 오타(예: "15,,")에서 epochsTok만 보여주면 학생이
+    // 실제로 친 글자 수와 달라져("15,,"인데 "15,"로 보임) 자기가 친 걸 못 알아본다.
     const midComma = epochsTok.split(",");
     if (midComma.length > 1 && /^-?\d+$/.test(midComma[0]))
       return m(
-        `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${epochsTok}」`,
-        `Add one space after the comma (,). You typed: "${epochsTok}"`
+        `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${epochsWord}」`,
+        `Add one space after the comma (,). You typed: "${epochsWord}"`
       );
     const [tk, te] = gotClause(epochsTok);
     return m(`epochs는 정수로 써요 (예: 15). ${tk}`, `Write epochs as a whole number (e.g. 15). ${te}`);
@@ -320,8 +333,15 @@ function parseConfigCell(input: string, lang: Lang): ConfigParse {
     const w = word();
     if (w !== "learningRate:") {
       const bare = w.split(":")[0];
-      if (bare === "learningRate")
-        return m("learningRate 다음에는 콜론(:)을 붙여 써요(빈칸 없이): learningRate:", "Put a colon (:) right after learningRate, no space before it: learningRate:");
+      if (bare === "learningRate") {
+        // epochs: 검사와 같은 이유로 "콜론 없음"과 "콜론은 있는데 뒤에 빈칸이 없음"을 구분한다.
+        if (w === bare)
+          return m("learningRate 다음에는 콜론(:)을 붙여 써요(빈칸 없이): learningRate:", "Put a colon (:) right after learningRate, no space before it: learningRate:");
+        return m(
+          `콜론(:) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${w}」`,
+          `Add one space after the colon (:). You typed: "${w}"`
+        );
+      }
       const [tk, te] = gotClause(w);
       return m(`learningRate가 와야 해요. ${tk}`, `learningRate should come next. ${te}`);
     }
@@ -798,11 +818,16 @@ const CamPickerGrid = memo(function CamPickerGrid({
   selectedId,
   onSelect,
   lang,
+  disabled = false,
 }: {
   list: (Sample & { key: ClassKey })[];
   selectedId: number | null;
   onSelect: (id: number) => void;
   lang: Lang;
+  /** 히트맵 계산 중(camRunning)에는 다른 사진을 고르지 못하게 막는다 — 계산 도중 사진을
+   *  바꾸면 그리드는 새로 고른 사진을 가리키는데 결과 카드는 계산을 시작할 때 골랐던
+   *  (이미 안 보이는) 옛 사진 것으로 나와, 그리드와 결과가 서로 어긋난 채로 남는다. */
+  disabled?: boolean;
 }) {
   return (
     <div
@@ -820,13 +845,14 @@ const CamPickerGrid = memo(function CamPickerGrid({
             key={s.id}
             type="button"
             onClick={() => onSelect(s.id)}
+            disabled={disabled}
             aria-pressed={selected}
             aria-label={
               selected
                 ? pick(lang, `${name} 사진 — 지금 고른 사진`, `${name} photo — currently selected`)
                 : pick(lang, `${name} 사진 — 이 사진으로 히트맵 만들기`, `${name} photo — build a heatmap from this one`)
             }
-            className={`relative rounded-sm overflow-hidden border-2 aspect-square focus-visible:outline focus-visible:outline-2 focus-visible:outline-g1 ${
+            className={`relative rounded-sm overflow-hidden border-2 aspect-square focus-visible:outline focus-visible:outline-2 focus-visible:outline-g1 disabled:opacity-40 disabled:cursor-not-allowed ${
               selected ? "border-g1" : "border-brd"
             }`}
           >
@@ -856,6 +882,32 @@ function heatColor(v: number): [number, number, number] {
 // 히트맵을 그리는 캔버스의 내부 해상도 — trainer.ts 의 IMG_SIZE(224)와 같은 값을 여기 독립
 // 상수로 둔다(정적 import 로 trainer.ts/tfjs 를 이 페이지 초기 번들에 끌어들이지 않기 위해).
 const CAM_CANVAS_SIZE = 224;
+
+// 히트맵에서 주목도가 가장 높은 칸의 위치를 말로 바꾼다 — 캔버스는 색(초록→호박→빨강)
+// 으로만 정보를 담아 적록색약 학생은 구분이 어렵고, 스크린리더에는 아무 위치 정보도
+// 전달되지 않는다(role="img" aria-label이 예측 클래스·신뢰도만 말했다). 격자 해상도와
+// 무관하게 3×3 영역(위/가운데/아래 × 왼쪽/가운데/오른쪽)으로 설명한다.
+function hottestRegionLabel(grid: number[][], lang: Lang): string {
+  let best = { r: 0, c: 0, v: -Infinity };
+  grid.forEach((row, r) =>
+    row.forEach((v, c) => {
+      if (v > best.v) best = { r, c, v };
+    })
+  );
+  const rows = grid.length || 1;
+  const cols = grid[0]?.length || 1;
+  const vBand = best.r < rows / 3 ? 0 : best.r < (rows * 2) / 3 ? 1 : 2;
+  const hBand = best.c < cols / 3 ? 0 : best.c < (cols * 2) / 3 ? 1 : 2;
+  const V_KO = ["위쪽", "가운데", "아래쪽"];
+  const H_KO = ["왼쪽", "가운데", "오른쪽"];
+  const V_EN = ["top", "middle", "bottom"];
+  const H_EN = ["left", "center", "right"];
+  return pick(
+    lang,
+    vBand === 1 && hBand === 1 ? "사진 한가운데" : `사진 ${V_KO[vBand]} ${H_KO[hBand]}`,
+    vBand === 1 && hBand === 1 ? "the center of the photo" : `the ${V_EN[vBand]}-${H_EN[hBand]} of the photo`
+  );
+}
 
 /** 실험③ 결과 — 사진 위에 히트맵을 그린다. thumb/grid/opacity 가 바뀔 때마다 다시 그린다.
  *  캔버스는 시각 정보라 role="img"+aria-label 로 같은 내용을 글로도 전달한다. */
@@ -889,8 +941,13 @@ function HeatmapCanvas({
       const alpha = opacity / 100;
       for (let r = 0; r < gridSize; r++) {
         for (let c = 0; c < gridSize; c++) {
-          const [cr, cg, cb] = heatColor(grid[r]?.[c] ?? 0);
-          ctx.fillStyle = `rgba(${Math.round(cr)}, ${Math.round(cg)}, ${Math.round(cb)}, ${alpha})`;
+          const v = Math.min(1, Math.max(0, grid[r]?.[c] ?? 0));
+          const [cr, cg, cb] = heatColor(v);
+          // 색약 대응: 색조(초록↔빨강) 차이만으로는 적록색약에서 구분이 어려우므로,
+          // 칸의 불투명도도 주목도(v)에 비례해 바꾼다 — 주목도가 낮은 칸은 원본
+          // 사진이 더 비쳐 보이고, 높은 칸일수록 진하게 덮여 밝기 축으로도 구분된다.
+          const cellAlpha = alpha * (0.15 + 0.85 * v);
+          ctx.fillStyle = `rgba(${Math.round(cr)}, ${Math.round(cg)}, ${Math.round(cb)}, ${cellAlpha})`;
           ctx.fillRect(c * cell, r * cell, cell, cell);
         }
       }
@@ -1337,6 +1394,11 @@ export default function YoloStationPage() {
   // 로그의 "Epoch n/총횟수" 표기용 — 학습 시작 시점의 epoch 스냅샷 (렌더에서 ref를 읽지 않기 위한 상태)
   const [curveTotal, setCurveTotal] = useState(epochs);
   const headRef = useRef<Head | null>(null);
+  // headRef.current 가 saveHead() 로 lib/trainer.ts 의 lastHeadInMemory 에 이미 붙잡혔는가.
+  // 붙잡히기 전(학습만 하고 ⑤ 평가 없이 페이지를 떠나는 경우) 언마운트 시 이 헤드를
+  // dispose 해 주는 코드가 이 컴포넌트 안 어디에도 없었다 — 아래 마운트 effect의
+  // cleanup 에서 이 플래그로 "아직 안 붙잡힌" 헤드만 안전하게 정리한다.
+  const headSavedRef = useRef(false);
   const [holdout, setHoldout] = useState<Held[]>([]);
   const [trainCount, setTrainCount] = useState(0);
   const runId = useRef(0);
@@ -1453,6 +1515,22 @@ export default function YoloStationPage() {
     };
   }, [ensureTrainer, room, aiTry]);
 
+  // 진짜 언마운트(스테이션 이동 등)에서만 도는 정리 — 위 effect는 aiTry(재시도 클릭)
+  // 마다도 cleanup 이 도므로 여기 쓰면 학습 중간에 헤드가 지워질 수 있다. 빈 배열이라
+  // 이 effect 의 cleanup 은 오직 컴포넌트가 실제로 사라질 때만 실행된다.
+  //   ▸ 학습만 하고 ⑤ 평가(saveHead) 없이 떠나면 headRef.current 의 텐서(옵티마이저
+  //     변수 포함)를 해제할 코드가 이 컴포넌트 안에 이것뿐이었다 — 여기서 정리한다.
+  //   ▸ 이미 saveHead() 로 lib/trainer.ts 의 lastHeadInMemory 에 붙잡힌 헤드는 STEP 4
+  //     에서 다시 쓰므로 절대 dispose 하지 않는다(headSavedRef 로 구분).
+  useEffect(() => {
+    return () => {
+      if (headRef.current && !headSavedRef.current) {
+        trainerRef.current?.disposeHead(headRef.current);
+      }
+      headRef.current = null;
+    };
+  }, []);
+
   // 로딩이 AI_SLOW_MS 를 넘기면 "오래 걸린다"고 말해 준다 (로딩은 계속 돈다)
   useEffect(() => {
     if (aiStatus !== "loading") return;
@@ -1495,10 +1573,19 @@ export default function YoloStationPage() {
     expPhase !== null ||
     camRunning; // 실험③ 계산 중에도 "학습 시작"을 막는다 — 안 그러면 옛 head가 도중에 dispose된다
   const totalSamples = samples.healthy.length + samples.diseased.length;
+  // ③ 시험 문제 게이트와 같은 조건 — 클래스마다 시험 문제 ≥1장, 남는 학습용 ≥MIN_PER_CLASS-1(=3)장.
+  // ⑤ 칩을 furthest 로 건너뛰어 재방문한 뒤 ③으로 되돌아가 시험 문제를 전부 해제하고
+  // ④로 점프해도, 여기서 학습 자체를 막아 holdout=[] 로 "학습 완료"가 되는 경로를 원천 차단한다.
+  const holdoutReadyForTrain = CLASS_DEFS.every((c) => {
+    const list = samples[c.key];
+    const held = list.filter((s) => heldSel.has(s.id)).length;
+    return held >= 1 && list.length - held >= MIN_PER_CLASS - 1;
+  });
   const canTrain =
     aiStatus === "ready" &&
     !running &&
-    CLASS_DEFS.every((c) => samples[c.key].length >= MIN_PER_CLASS);
+    CLASS_DEFS.every((c) => samples[c.key].length >= MIN_PER_CLASS) &&
+    holdoutReadyForTrain;
 
   // ━━━ ① 견본 불러오기 (이미지 → 임베딩 추출까지) ━━━
   //   네트워크 순단으로 중간에 실패해도: 이미 로드된 파일은 스킵하고 이어받고,
@@ -1615,6 +1702,10 @@ export default function YoloStationPage() {
     setExpB(null);
     setScorePosted(false);
     clearYoloTests(room);
+    // 실험④ 기록표(yolo_loss_runs)도 "이번 시험 문제" 기준으로 쌓인 것이라 함께 지운다 —
+    // 안 지우면 서로 다른 홀드아웃으로 만든 회차가 같은 표에서 나란히 비교되며 최저/최고
+    // 배지·반전 문구가 이질적인 행들을 같은 실험처럼 취급해 버린다.
+    clearYoloLossRuns(room);
     setHoldoutNotice(
       pick(
         lang,
@@ -1846,6 +1937,7 @@ export default function YoloStationPage() {
       // dispose()만으로는 옵티마이저 변수(adam 모멘트)가 안 지워져 재학습마다 텐서가 샌다
       if (headRef.current) t.disposeHead(headRef.current);
       headRef.current = head;
+      headSavedRef.current = false; // 새 헤드는 아직 saveHead() 로 붙잡히지 않았다
       setHoldout(shuffle(held));
       setTrainCount(trainEmb.length);
       setPhase("done");
@@ -1925,6 +2017,10 @@ export default function YoloStationPage() {
       // 실험④ 기록표 — 방금 학습(④)이 남긴 마지막 행에 이번 홀드아웃 실측 정확도를 채운다
       setLastYoloLossRunHoldout(room, accuracy);
       let savedOk = false;
+      // lib/trainer.ts의 saveHead()는 IndexedDB 쓰기를 시도하기 전에 먼저 모듈 전역
+      // lastHeadInMemory 에 이 head 를 담아 둔다(성공·실패와 무관하게) — 그 순간부터
+      // 이 head 는 페이지 밖에서도 붙잡혀 있으므로, 아래 언마운트 정리가 dispose 하면 안 된다.
+      headSavedRef.current = true;
       try {
         // 방 번호별 IndexedDB 저장 — STEP 4(웹캠)에서 이 모델을 다시 불러 쓴다
         // (IndexedDB 가 막힌 PC 도 같은 탭이면 trainer 의 메모리 폴백으로 이어진다)
@@ -2063,9 +2159,16 @@ export default function YoloStationPage() {
         if (mode === "A") {
           const trainThumbs = picked.map((p) => ({ thumb: p.thumb, classIdx: p.label }));
           setExpA({ acc, trainThumbs, results });
+          // 학습 풀이 EXP_PER_CLASS 보다 적게 남아 있으면 실제로는 그보다 적게 학습된다
+          // (slice(0, EXP_PER_CLASS)는 있는 만큼만 반환) — 기록표는 상수가 아니라 이번에
+          // 실제로 학습에 쓴 장수(picked)를 그대로 적는다.
+          const perClassPicked = CLASS_DEFS.map((_, idx) => picked.filter((p) => p.label === idx).length);
+          const detailCount = perClassPicked.every((n) => n === perClassPicked[0])
+            ? String(perClassPicked[0])
+            : `${Math.min(...perClassPicked)}~${Math.max(...perClassPicked)}`;
           addYoloQuality(room, {
             kind: "양",
-            detail: `클래스당 ${EXP_PER_CLASS}장`,
+            detail: `클래스당 ${detailCount}장`,
             baseAcc: finalAcc,
             expAcc: acc,
             at: new Date().toISOString(),
@@ -2199,6 +2302,18 @@ export default function YoloStationPage() {
   const lastAcc = curve.length ? curve[curve.length - 1].acc : 0;
   // 대표 숫자는 검증(홀드아웃) 정확도 — 훈련 정확도는 외운 문제 점수라 부풀 수 있다
   const lastValAcc = curve.length ? curve[curve.length - 1].valAcc ?? null : null;
+  // 미션(심화)에서 learningRate 를 크게 올리면(예: 0.1) 검증 점수가 반반(50%, 2지선다
+  // 무작위 수준)에 붙어버린다 — 이 상태로 ⑤ 홀드아웃을 채점하면 그 결과가 그대로
+  // saveHead() 로 저장되어 STEP 4·캡스톤까지 그대로 이어진다. 다음 버튼은 막지 않고
+  // (진짜 어려운 데이터로 자연스럽게 낮게 나올 수도 있으므로) ⑤ 채점 버튼 앞에
+  // 안내만 띄운다.
+  const lastValAccNearChance = lastValAcc != null && lastValAcc <= 55;
+  // learningRate가 기본값(정규 트랙 정답, F3 코드 셀 템플릿에서 항상 0.001로 고정)보다
+  // 높을 때만 "learningRate를 너무 크게 준 판"이라고 안내한다 — 정규 트랙 학생은
+  // learningRate를 건드릴 방법이 없어 애초에 기본값 그대로이므로, 이 경우 점수가
+  // 낮은 진짜 이유는 다른 데 있다(어려운 시험 문제·홀드아웃 표본이 적어 생기는 우연
+  // 등). 원인이 아닌 것을 원인이라 단정하지 않기 위한 분기.
+  const lastValAccLrElevated = learningRate > LR_DEFAULT;
 
   // ━━━ 실험 ④ 「loss를 더 낮춰 보기」 — train()이 쌓아 둔 기록표 파생값 ━━━
   const lossRuns = state.yolo_loss_runs ?? [];
@@ -2248,11 +2363,34 @@ export default function YoloStationPage() {
     camBlocked || CLASS_DEFS.every((c) => camShots(c.key) >= MIN_CAM_PER_CLASS);
 
   // ③ 게이트 — 클래스마다 시험 문제 ≥1장, 남는 학습용 ≥MIN_PER_CLASS-1(=3)장
-  const holdoutReady = CLASS_DEFS.every((cls) => {
-    const list = samples[cls.key];
+  // (canTrain 위에서 계산한 holdoutReadyForTrain 과 동일 조건 — 하나로 유지)
+  const holdoutReady = holdoutReadyForTrain;
+
+  // ⑥ 실험 A(데이터 양) 미리 보기 — runQualityExp 의 slice(0, EXP_PER_CLASS)와 같은 계산.
+  //   견본 16장 같은 통상 경로에서는 항상 EXP_PER_CLASS 그대로지만, 학습 풀이 그보다
+  //   적게 남는 조합(최소 업로드 + 시험 문제를 많이 뺀 경우 등)에서는 실제로 남는
+  //   장수가 더 적다 — 화면 문구·기록표가 실제로 학습에 쓰일 장수와 어긋나지 않도록
+  //   버튼·안내문은 이 값을 쓴다(2050행 근처 runQualityExp 의 picked 계산과 동일 로직).
+  const expAPlannedPerClass = CLASS_DEFS.map((c) => {
+    const list = samples[c.key];
     const held = list.filter((s) => heldSel.has(s.id)).length;
-    return held >= 1 && list.length - held >= MIN_PER_CLASS - 1;
+    return Math.min(EXP_PER_CLASS, Math.max(0, list.length - held));
   });
+  const expAPlannedMin = Math.min(...expAPlannedPerClass);
+  const expAPlannedLabel =
+    expAPlannedPerClass.every((n) => n === expAPlannedPerClass[0])
+      ? String(expAPlannedMin)
+      : `${expAPlannedMin}~${Math.max(...expAPlannedPerClass)}`;
+  // 실행 뒤에는 실제로 학습에 쓰인 장수(expA.trainThumbs)를 그대로 센다 — 위 미리보기값과
+  // 달리 여기는 추정이 아니라 그 실행의 실측이라, 결과 카드는 항상 이 값을 보여준다.
+  const expAActualPerClass = expA
+    ? CLASS_DEFS.map((_, idx) => expA.trainThumbs.filter((t) => t.classIdx === idx).length)
+    : null;
+  const expAActualLabel = expAActualPerClass
+    ? expAActualPerClass.every((n) => n === expAActualPerClass[0])
+      ? String(expAActualPerClass[0])
+      : `${Math.min(...expAActualPerClass)}~${Math.max(...expAActualPerClass)}`
+    : null;
 
   // ⑥ 게이트 — 실험 A 를 한 번이라도 돌렸는가 (기록은 방별 스토어에 저장 → 새로고침에도 유지)
   const qualityRuns = state.yolo_quality ?? [];
@@ -2763,11 +2901,22 @@ export default function YoloStationPage() {
             />
             {!canTrain && phase === "idle" && aiStatus === "ready" && !running && (
               <p className="text-xs text-txt3 mt-2">
-                {pick(
-                  lang,
-                  `클래스마다 샘플을 ${MIN_PER_CLASS}장 이상 모으면 시작할 수 있어요. (견본 데이터 단계에서 불러올 수 있어요)`,
-                  `Collect ${MIN_PER_CLASS}+ samples per class to start. (You can load them in the Samples step.)`
-                )}
+                {/* canTrain은 샘플 수·홀드아웃 두 조건을 모두 봐서 막는다(1543행) — 안내도
+                    실제로 막고 있는 조건을 짚어야 한다. 샘플은 이미 충분한데 홀드아웃만
+                    비어 있는 상태(예: ③으로 돌아가 시험 문제를 전부 해제한 뒤 ④로 칩
+                    점프)에서 샘플 문구만 보이면, 그 안내를 따라도(사진을 더 모아도)
+                    버튼은 계속 잠겨 있어 학생이 스스로 원인을 못 찾는다. */}
+                {!samplesReady
+                  ? pick(
+                      lang,
+                      `클래스마다 샘플을 ${MIN_PER_CLASS}장 이상 모으면 시작할 수 있어요. (견본 데이터 단계에서 불러올 수 있어요)`,
+                      `Collect ${MIN_PER_CLASS}+ samples per class to start. (You can load them in the Samples step.)`
+                    )
+                  : pick(
+                      lang,
+                      "클래스마다 시험 문제 1장 이상, 학습용 3장 이상을 남겨야 시작할 수 있어요. (시험 문제 고르기 단계에서 다시 고를 수 있어요)",
+                      "Leave at least 1 test photo and 3 training photos per class to start. (You can re-pick them in the Test set step.)"
+                    )}
               </p>
             )}
 
@@ -3073,6 +3222,15 @@ export default function YoloStationPage() {
                 </>
               )}
             </p>
+            <button
+              onClick={() => {
+                if (confirm(pick(lang, "학습 시도 기록을 지울까요? 되돌릴 수 없어요.", "Clear the training attempt log? This can't be undone.")))
+                  clearYoloLossRuns(room);
+              }}
+              className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
+            >
+              {pick(lang, "기록 지우기", "Clear log")}
+            </button>
           </div>
         )}
         </div>
@@ -3120,9 +3278,59 @@ export default function YoloStationPage() {
                   </>
                 )}
               </p>
+              {/* 미션(심화)의 learningRate=0.1 발산을 겪은 채로 곧장 채점을 누르면 그 결과가
+                  그대로 저장된다 — 막지는 않고(정말 어려운 데이터일 수도 있으므로) 되돌아가
+                  다시 학습할 수 있다는 것만 알려준다. */}
+              {!evaluating && lastValAccNearChance && (
+                <div
+                  role="status"
+                  className="rounded-xl bg-[#fffbeb] border border-[#fde68a] px-4 py-3 mb-4 flex items-start gap-2"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
+                  <p className="text-sm font-bold text-[#B45309]">
+                    {lastValAccLrElevated
+                      ? pick(
+                          lang,
+                          <>
+                            방금 학습의 검증 점수가 {lastValAcc}%로 반반 수준이에요 —
+                            learningRate를 너무 크게 준 판(미션 심화처럼)일 수 있어요. 지금 채점하면
+                            이 결과가 그대로 저장돼요. 위 <b>학습</b> 단계로 돌아가 작은
+                            learningRate(예: 0.001)로 다시 학습한 뒤 채점하는 걸 추천해요.
+                          </>,
+                          <>
+                            This run&apos;s validation score is {lastValAcc}% — close to a coin flip.
+                            A learningRate set too high (like the advanced mission) can do this.
+                            Grading now saves this result as-is. We recommend going back to the{" "}
+                            <b>Training</b> step, retraining with a smaller learningRate (e.g. 0.001),
+                            then grading.
+                          </>
+                        )
+                      : pick(
+                          lang,
+                          <>
+                            방금 학습의 검증 점수가 {lastValAcc}%로 반반 수준이에요 —
+                            learningRate는 이미 기본값(0.001) 이하라 그게 원인은 아니에요. 시험
+                            문제가 유난히 어려웠거나 홀드아웃 장수가 적어 우연히 낮게 나왔을 수
+                            있어요. 지금 채점하면 이 결과가 그대로 저장돼요 — 궁금하면 위{" "}
+                            <b>시험 문제 고르기</b> 단계에서 다른 사진으로 바꾸거나, 견본을 더
+                            모아 다시 학습해 봐도 좋아요.
+                          </>,
+                          <>
+                            This run&apos;s validation score is {lastValAcc}% — close to a coin
+                            flip, but learningRate is already at or below the default (0.001), so
+                            that&apos;s not the cause. The test questions may have been unusually
+                            hard, or the holdout sample is small enough for this to happen by
+                            chance. Grading now saves this result as-is — if you&apos;re curious,
+                            try different test questions in the <b>Pick test questions</b> step, or
+                            gather more samples and retrain.
+                          </>
+                        )}
+                  </p>
+                </div>
+              )}
               <button
                 onClick={evaluate}
-                disabled={evaluating}
+                disabled={evaluating || holdout.length === 0}
                 className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 mb-4"
               >
                 <FlaskConical className="w-4 h-4 shrink-0" />
@@ -3574,12 +3782,13 @@ export default function YoloStationPage() {
                     lang,
                     <>
                       지금 모델은 <b>{trainCount}장</b>으로 학습했어요. 클래스당{" "}
-                      <b>{EXP_PER_CLASS}장</b>(총 {EXP_PER_CLASS * 2}장)만 무작위로 남기고
-                      같은 반복 횟수로 다시 학습하면, 같은 시험 문제에서 몇 점이 나올까요?
+                      <b>{expAPlannedLabel}장</b>(총 {expAPlannedPerClass.reduce((a, b) => a + b, 0)}장)만
+                      무작위로 남기고 같은 반복 횟수로 다시 학습하면, 같은 시험 문제에서 몇 점이 나올까요?
                     </>,
                     <>
                       The current model trained on <b>{trainCount}</b> photos. If we randomly
-                      keep only <b>{EXP_PER_CLASS}</b> per class ({EXP_PER_CLASS * 2} total) and
+                      keep only <b>{expAPlannedLabel}</b> per class (
+                      {expAPlannedPerClass.reduce((a, b) => a + b, 0)} total) and
                       retrain for the same number of epochs, what score comes out on the same
                       test questions?
                     </>
@@ -3595,14 +3804,14 @@ export default function YoloStationPage() {
                     ? pick(lang, `비교 학습 중… epoch ${expProgress[0]}/${expProgress[1]}`, `Comparison training… epoch ${expProgress[0]}/${expProgress[1]}`)
                     : expA
                     ? pick(lang, "실험 A 다시 돌리기", "Run experiment A again")
-                    : pick(lang, `실험 A 시작 — 클래스당 ${EXP_PER_CLASS}장으로 학습`, `Start experiment A — train on ${EXP_PER_CLASS} per class`)}
+                    : pick(lang, `실험 A 시작 — 클래스당 ${expAPlannedLabel}장으로 학습`, `Start experiment A — train on ${expAPlannedLabel} per class`)}
                 </button>
                 {expA && finalAcc != null && (
                   <>
                     <CompareStat
                       baseLabel={pick(lang, `전체 데이터 ${trainCount}장`, `Full data (${trainCount})`)}
                       baseAcc={finalAcc}
-                      expLabel={pick(lang, `클래스당 ${EXP_PER_CLASS}장`, `${EXP_PER_CLASS} per class`)}
+                      expLabel={pick(lang, `클래스당 ${expAActualLabel}장`, `${expAActualLabel} per class`)}
                       expAcc={expA.acc}
                       lang={lang}
                     />
@@ -3635,7 +3844,16 @@ export default function YoloStationPage() {
                         모순되고, 학생은 실험을 믿지 않게 된다. */}
                     <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                       <Eye className="w-4 h-4 shrink-0 mt-0.5" />
-                      {finalAcc - expA.acc > 0
+                      {expA.trainThumbs.length >= trainCount
+                        ? // 학습 풀이 이미 목표 장수보다 적어 picked 가 pool 전체를 그대로 반환한 경우
+                          // (slice(0, EXP_PER_CLASS)가 아무것도 못 줄임) — 두 모델이 사실상 같은
+                          // 사진으로 학습됐으므로 "데이터 양" 인과를 주장하면 안 된다.
+                          pick(
+                            lang,
+                            "이번엔 데이터가 실제로 줄지 않았어요 — 학습 풀이 이미 목표 장수보다 적어서 기준 모델과 똑같은 사진으로 다시 학습됐어요. 그러니 점수 차이는 데이터 양이 아니라 학습마다 조금씩 다르게 시작하는 우연일 뿐이에요.",
+                            "This time the data didn't actually shrink — the training pool was already smaller than the target, so this run retrained on the very same photos as the baseline. So any score gap here isn't about data amount — it's just the randomness between training runs."
+                          )
+                        : finalAcc - expA.acc > 0
                         ? pick(lang, "데이터가 적으면 모델이 배울 재료가 부족해요.", "With less data, the model has less material to learn from.")
                         : pick(
                             lang,
@@ -3778,8 +3996,8 @@ export default function YoloStationPage() {
     // ── ⑦ 판단보류 기준 실험 (⑤ 홀드아웃 결과를 기준만 바꿔 다시 채점) ──
     {
       key: "threshold",
-      label: pick(lang, "판단보류 실험", "Hold-judgment experiment"),
-      title: pick(lang, "판단보류 기준 실험", "Hold-judgment threshold experiment"),
+      label: pick(lang, "판단보류 실험", "Hold judgment experiment"),
+      title: pick(lang, "판단보류 기준 실험", "Hold judgment threshold experiment"),
       sub: pick(lang, "기준 신뢰도를 바꾸면 판정하는 장수와 정확도가 어떻게 달라지는지 봐요", "See how the judged count and accuracy change as you move the confidence threshold"),
       // 데이터가 있으면 슬라이더를 한 번 움직여야 다음으로 — 새로 고침 등으로 데이터가
       // 없으면 잠그지 않는다 (다시 하려면 어차피 학습부터 돌아가야 하므로)
@@ -3832,7 +4050,7 @@ export default function YoloStationPage() {
                     aria-label={pick(
                       lang,
                       `판단보류 기준 신뢰도 (${THRESH_MIN_PCT}~${THRESH_MAX_PCT}%)`,
-                      `Hold-judgment threshold confidence (${THRESH_MIN_PCT}-${THRESH_MAX_PCT}%)`
+                      `Hold judgment threshold confidence (${THRESH_MIN_PCT}-${THRESH_MAX_PCT}%)`
                     )}
                     onChange={(e) => {
                       setThreshold(+e.target.value);
@@ -3962,7 +4180,13 @@ export default function YoloStationPage() {
               </p>
             ) : (
               <>
-                <CamPickerGrid list={camPool} selectedId={camPickId} onSelect={setCamPickId} lang={lang} />
+                <CamPickerGrid
+                  list={camPool}
+                  selectedId={camPickId}
+                  onSelect={setCamPickId}
+                  lang={lang}
+                  disabled={camRunning}
+                />
                 <button
                   type="button"
                   onClick={runExplain}
@@ -3988,6 +4212,19 @@ export default function YoloStationPage() {
                     className="mt-4 grid sm:grid-cols-[224px_1fr] gap-5 items-start max-w-2xl"
                     data-cam-method={camResult.method}
                   >
+                    {/* 결과가 나타났을 때 스크린리더에 알린다 — 초점이 위 실행 버튼에 남아 있어
+                        새로 들어온 캔버스·수치를 지나칠 수 있다(실험④ 기록표의 role="status"와 같은 이유). */}
+                    <p role="status" className="sr-only">
+                      {pick(
+                        lang,
+                        `실험 ③ 결과 — ${
+                          camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
+                        }, 신뢰도 ${camResult.pred.confidence}%. 히트맵이 그려졌어요. AI가 가장 크게 본 자리는 ${hottestRegionLabel(camResult.grid, lang)}예요.`,
+                        `Experiment C result — ${
+                          camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
+                        }, confidence ${camResult.pred.confidence}%. Heatmap generated. The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}.`
+                      )}
+                    </p>
                     <HeatmapCanvas
                       thumb={camResult.thumb}
                       grid={camResult.grid}
@@ -3996,10 +4233,10 @@ export default function YoloStationPage() {
                         lang,
                         `히트맵이 그려진 사진 · ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
-                        }, 신뢰도 ${camResult.pred.confidence}%`,
+                        }, 신뢰도 ${camResult.pred.confidence}% · AI가 가장 크게 본 자리는 ${hottestRegionLabel(camResult.grid, lang)}예요`,
                         `Photo with heatmap overlay — ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
-                        }, confidence ${camResult.pred.confidence}%`
+                        }, confidence ${camResult.pred.confidence}% · The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}`
                       )}
                     />
                     <div className="min-w-0">
@@ -4037,7 +4274,7 @@ export default function YoloStationPage() {
                       <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                         <Eye className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
-                          {pick(lang, "빨간 곳일수록 이 판정에 크게 쓴 자리예요.", "The redder the spot, the more this judgment leaned on it.")}
+                          {pick(lang, "빨간 곳일수록(진하게 덮인 곳일수록) 이 판정에 크게 쓴 자리예요.", "The redder — and more opaquely covered — the spot, the more this judgment leaned on it.")}
                           {camResult.method === "occlusion" && (
                             <>
                               {" "}
@@ -4353,9 +4590,20 @@ export default function YoloStationPage() {
           </div>
         )}
         {aiStatus === "error" && (
-          <div className="rounded-xl bg-[#fef2f2] px-4 py-3 text-sm font-bold text-red flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />{" "}
-            {pick(lang, "AI 엔진을 불러오지 못했어요. 페이지를 새로고침 해보세요.", "Couldn't load the AI engine. Try refreshing the page.")}
+          <div className="rounded-xl bg-[#fef2f2] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-sm font-bold text-red flex items-center gap-2 flex-1 min-w-[240px]">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {pick(lang, "AI 엔진을 불러오지 못했어요. 아래를 눌러 다시 받아 보세요.", "Couldn't load the AI engine. Press below to fetch it again.")}
+            </p>
+            {/* retryAi 는 캐시된 로딩 프라미스를 버리고 즉시 재요청한다(위 aiSlow 배너와 같은
+                버튼) — 완전 실패에서도 전체 새로고침 대신 이 자리에서 바로 재시도할 수 있다. */}
+            <button
+              onClick={retryAi}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-txt2 border border-brd bg-bg-card rounded-lg px-3 py-1.5 hover:border-g3"
+            >
+              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+              {pick(lang, "AI 엔진 다시 받기", "Fetch the AI engine again")}
+            </button>
           </div>
         )}
 

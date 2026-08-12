@@ -62,6 +62,72 @@ export function createRateLimiter(opts: {
   };
 }
 
+// ━━━ 쿨다운 게이트(한 번 통과시키면 그 시각부터 정확히 windowMs 뒤에 풀림) ━━━
+//   createRateLimiter의 슬라이딩 윈도우는 "막힌 시도까지도 창을 늘리는" 동작이라
+//   남용 방지(PIN 무차별 대입·요청 폭주 차단)에는 맞지만, "물리 장치 하나가 실제로
+//   동작한 시각부터 정확히 N초 뒤에 다시 열리는" 쿨다운에는 맞지 않는다 — 막힌
+//   요청이 계속 들어오면(예: 학생이 실패 안내를 보고 바로 다시 누름) 창이 계속
+//   밀려 영원히 안 풀리는 라이브락이 된다. 이 게이트는 키마다 "마지막으로 동작을
+//   실제로 시작시킨 시각" 하나만 기억한다: remaining()은 그 시각을 절대 갱신하지
+//   않는 읽기 전용 조회이고, start()를 직접 부를 때만(=상류 동작이 실제로 성공했을
+//   때만) 그 시각이 새로 찍힌다. 그래서 ① 막힌 재시도를 아무리 반복해도 첫 통과
+//   시각+windowMs에 정확히 풀리고, ② 상류가 실패해 실제로는 동작이 안 나갔다면
+//   그 슬롯이 소비되지 않는다.
+export interface CooldownGate {
+  /** 지금 쿨다운 중이면 남은 ms(>0)를, 아니면 0을 돌려준다. 호출만으로는 기록을 남기지 않는다. */
+  remaining(key: string): number;
+  /** 쿨다운을 지금 이 시각부터 새로 시작한다 — 실제로 동작이 성공한 뒤에만 불러야 한다. */
+  start(key: string): void;
+}
+
+export function createCooldownGate(opts: { windowMs: number; maxKeys?: number }): CooldownGate {
+  const { windowMs, maxKeys = 1000 } = opts;
+  const startedAt = new Map<string, number>();
+  return {
+    remaining(key: string): number {
+      const at = startedAt.get(key);
+      if (at === undefined) return 0;
+      const left = windowMs - (Date.now() - at);
+      return left > 0 ? left : 0;
+    },
+    start(key: string): void {
+      startedAt.set(key, Date.now());
+      if (startedAt.size > maxKeys) {
+        const now = Date.now();
+        for (const [k, v] of startedAt) {
+          if (now - v >= windowMs) startedAt.delete(k);
+        }
+      }
+    },
+  };
+}
+
+// ━━━ 같은 출처인지(CSRF 최소 방어) ━━━
+//   /api/device·/api/score 는 인증이 없는 공개 POST 다. text/plain 으로 보내면
+//   브라우저가 프리플라이트(OPTIONS) 없이 곧바로 전송하는 "simple request"라,
+//   Origin/Referer 를 안 보면 doctor-green-edu 를 열어 본 적도 없는 임의의
+//   웹사이트 방문자의 브라우저에서 숨은 fetch 하나로 실제 보드를 조작하거나
+//   리더보드를 오염시킬 수 있다. 브라우저는 이 두 헤더를 스크립트가 지우거나
+//   위조하지 못하게 강제로 붙이므로(Fetch 표준), 여기서 검사하면 막을 수 있다.
+//   ▸ Origin 이 있으면 그 값만 본다(가장 신뢰도 높음).
+//   ▸ Origin 이 없으면(구형 브라우저 등) Referer 의 출처 부분으로 대신 본다.
+//   ▸ 둘 다 없으면 브라우저의 정상 요청이 아니라고 보고 거절한다 — 이 앱은
+//     이 라우트들을 오직 같은 페이지의 fetch() 로만 부른다.
+export function sameOrigin(req: Request): boolean {
+  const self = new URL(req.url).origin;
+  const origin = req.headers.get("origin");
+  if (origin) return origin === self;
+  const referer = req.headers.get("referer");
+  if (referer) {
+    try {
+      return new URL(referer).origin === self;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 // ━━━ 비밀번호 환경변수 읽기 ━━━
 //   `process.env.X ?? "기본값"` 은 값이 빈 문자열일 때를 놓친다. 배포판에서
 //   변수를 만들고 값을 비워 두면 비밀번호가 "" 가 되고, 그때는 빈 입력이

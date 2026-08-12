@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, createRateLimiter } from "@/lib/rateLimit";
+import { clientIp, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 리더보드 기록 쓰기 프록시 (STEP 2 홀드아웃 평가 결과)
@@ -62,6 +62,12 @@ const isMissingTable = (status: number) =>
 export async function POST(req: NextRequest) {
   if (!EDU_URL || !ANON_KEY) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
+  }
+
+  // 리더보드를 실제로 쓰는 라우트라 다른 사이트발 숨은 요청부터 막는다
+  // (자세한 이유는 lib/rateLimit.ts 의 sameOrigin 주석, /api/device 와 같다).
+  if (!sameOrigin(req)) {
+    return NextResponse.json({ error: "BAD_ORIGIN" }, { status: 403 });
   }
 
   let body: Record<string, unknown>;
@@ -134,14 +140,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "UPSTREAM_ERROR" }, { status: 502 });
     }
 
-    // ①과 ② 사이에 다른 탭이 더 좋은 기록을 올렸을 수 있다. migration-004 의
-    // keep-best 트리거가 그런 경우 기존 값을 지키므로, 돌아온 행이 우리가 보낸
-    // 값인지 확인해야 "새 기록" 안내가 사실이 된다.
+    // ①과 ② 사이에 다른 탭이 더 좋은(또는 같은) 기록을 올렸을 수 있다. migration-004의
+    // keep-best 트리거는 "new.val_acc <= old.val_acc" 면 갱신하지 않으므로, 동점(같은
+    // val_acc)으로 여러 요청이 동시에 처음 행을 만들려고 경합하면 승자를 뺀 나머지는
+    // 트리거가 val_acc·samples·updated_at을 전부 기존(=자기 자신과 값이 같은) 행으로
+    // 되돌린다. val_acc만 비교하면 이 경우 "값은 같다"는 이유로 실제로는 무시된
+    // 요청도 posted:true 로 잘못 응답한다 — samples 까지 함께 일치해야 "내가 보낸
+    // 기록이 실제로 저장됐다"고 말할 수 있다.
     // (val_acc 는 real 이라 왕복에 미세한 오차가 생긴다 → 허용 오차로 비교)
-    const saved = (await saveRes.json()) as { val_acc: number | null }[];
+    const saved = (await saveRes.json()) as { val_acc: number | null; samples: number | null }[];
     const stored = saved[0]?.val_acc;
+    const storedSamples = saved[0]?.samples;
     return NextResponse.json({
-      posted: stored != null && Math.abs(stored - valAcc) < 1e-4,
+      posted:
+        stored != null &&
+        Math.abs(stored - valAcc) < 1e-4 &&
+        storedSamples === samples,
     });
   } catch {
     return NextResponse.json({ error: "FETCH_FAILED" }, { status: 502 });

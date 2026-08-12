@@ -29,7 +29,7 @@ import {
   useRequireRoom,
   useAutoGrowTextarea,
 } from "../shared";
-import { parseRuleCell } from "./parseRuleCell";
+import { parseRuleCell, isDeadRulePair } from "./parseRuleCell";
 import { FARM_VARS, checkVarName } from "./farmVars";
 import { checkHysteresis } from "./checkHysteresis";
 import { Lang, pick, useLang } from "@/lib/lang";
@@ -41,6 +41,7 @@ import {
   setDeviceLed,
   setDeviceFan,
   startDevicePump,
+  DeviceApiError,
   EduReading,
 } from "@/lib/eduSupabase";
 import {
@@ -449,6 +450,8 @@ const RULE_BUILDER_COPY = {
     cond2Label: "그리고 (조건 2 · and)",
     cond2Placeholder: "안 써도 돼요",
     sameCond: "and 양쪽에 같은 조건을 두 번 쓰면 의미가 없어요 — 서로 다른 조건을 묶어요.",
+    deadRule:
+      "이 두 조건은 한 값이 동시에 만족할 수 없어요 — 이렇게 묶으면 규칙이 절대 발동하지 않아요. 서로 다른 변수를 묶어 보세요.",
     actionLabel: "그러면 (행동)",
     actionPlaceholder: "행동을 골라요",
     addBtn: "＋ 규칙 추가",
@@ -510,6 +513,8 @@ const RULE_BUILDER_COPY = {
     cond2Label: "And (condition 2 · and)",
     cond2Placeholder: "Optional",
     sameCond: "Joining the same condition twice with \"and\" changes nothing — join two different conditions.",
+    deadRule:
+      "A value can't satisfy both of these conditions at once — combined this way, the rule can never fire. Combine conditions on different variables instead.",
     actionLabel: "Then (action)",
     actionPlaceholder: "Pick an action",
     addBtn: "＋ Add rule",
@@ -679,6 +684,14 @@ function FarmDataCell({
   const [solved, setSolved] = useState<Record<string, boolean>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // 제출 성공 시 그 줄의 입력칸이 <span>으로 바뀌며 포커스가 body 로 떨어진다 —
+  // 다음 미완료 줄로, 다 끝났으면 완료 문구로 포커스를 직접 옮겨 준다.
+  //   ▸ submit() 안에서 곧바로 requestAnimationFrame으로 옮기면 안 된다 — setSolved는
+  //     React 이벤트 핸들러 안에서 호출돼도 커밋(=input이 실제로 span으로 바뀌는 시점)이
+  //     동기로 보장되지 않아, rAF가 먼저 실행되면 대상이 아직 DOM에 없어 포커스가 조용히
+  //     실패하고 body에 남는다(실측으로 확인). 커밋 이후 실행이 보장되는 useEffect에서 옮긴다.
+  const doneMsgRef = useRef<HTMLParagraphElement | null>(null);
+  const pendingFocusRef = useRef<string | null>(null); // farmvar id, 또는 완료 문구면 "__done__"
 
   // 방이 바뀌면 그 방의 진행을 다시 읽는다
   useEffect(() => {
@@ -708,6 +721,15 @@ function FarmDataCell({
     onDoneChange(allDone);
   }, [allDone, onDoneChange]);
 
+  // solved가 실제로 리렌더에 반영된 뒤(=input이 span으로 바뀐 뒤)에만 포커스를 옮긴다.
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (!target) return;
+    pendingFocusRef.current = null;
+    if (target === "__done__") doneMsgRef.current?.focus();
+    else document.getElementById(target)?.focus();
+  }, [solved]);
+
   const submit = (spec: (typeof FARM_VARS)[number]) => {
     const res = checkVarName(spec, drafts[spec.name] ?? "", lang);
     if (!res.ok) {
@@ -724,6 +746,12 @@ function FarmDataCell({
       safeSet(varsStorage(room), JSON.stringify(next));
       return next;
     });
+    // 다음 미완료 줄(순서상 아래쪽 우선, 없으면 처음부터)로 포커스를 옮긴다.
+    // 없으면(=이번이 마지막) 완료 문구로 옮긴다. 위 useEffect가 solved 커밋 이후에 실행한다.
+    const idx = FARM_VARS.findIndex((f) => f.name === spec.name);
+    const remaining = FARM_VARS.filter((f) => f.name !== spec.name && !solved[f.name]);
+    const next = remaining.find((f) => FARM_VARS.indexOf(f) > idx) ?? remaining[0];
+    pendingFocusRef.current = next ? `farmvar-${next.name}` : "__done__";
   };
 
   return (
@@ -810,7 +838,11 @@ function FarmDataCell({
       </div>
 
       <div className="px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
-        <p className={`text-[11px] font-mono ${allDone ? "text-[#7ee2b8]" : "text-[#94a3b8]"}`}>
+        <p
+          ref={doneMsgRef}
+          tabIndex={-1}
+          className={`text-[11px] font-mono focus:outline-none code-focus ${allDone ? "text-[#7ee2b8]" : "text-[#94a3b8]"}`}
+        >
           {allDone ? c.varDone : c.varRule}
         </p>
       </div>
@@ -851,7 +883,12 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
   const duplicate = draft !== null && rules.some((r) => ruleKey(r) === ruleKey(draft));
   // 같은 조건을 and 양쪽에 두면 조건 하나짜리와 같아진다 — 코드 셀 파서와 같은 규칙
   const sameCond = draft !== null && draft.condition2 === draft.condition;
-  const canAdd = draft !== null && !duplicate && !sameCond;
+  // 같은 변수의 서로 반대쪽 경계를 and로 묶으면(예: 토양수분<40 그리고 >60) 어떤 값도
+  // 두 조건을 동시에 만족할 수 없어 규칙이 절대 발동하지 않는다 — 코드 셀 파서(parseRuleCell)
+  // 와 같은 판정을 공유한다.
+  const deadRule =
+    draft !== null && draft.condition2 != null && isDeadRulePair(draft.condition, draft.condition2);
+  const canAdd = draft !== null && !duplicate && !sameCond && !deadRule;
   // 목표: 규칙 3개 이상 AND 서로 다른 데이터 3종 이상
   const goalMet = rules.length >= 3 && sources.length >= 3;
 
@@ -1031,6 +1068,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
         </div>
           {duplicate && <p className="text-xs font-bold text-[#B45309] mt-3">{c.duplicate}</p>}
           {sameCond && <p className="text-xs font-bold text-[#B45309] mt-3">{c.sameCond}</p>}
+          {deadRule && <p className="text-xs font-bold text-[#B45309] mt-3">{c.deadRule}</p>}
           <p className="text-xs text-txt3 leading-relaxed mt-3">{c.hint}</p>
         </div>
       </details>
@@ -1325,6 +1363,12 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   const [hystOff, setHystOff] = useState("");
   const [hystError, setHystError] = useState<string | null>(null);
   const [hyst, setHyst] = useState<{ on: number; off: number } | null>(null);
+  // 확인 성공 시 두 입력칸이 사라지며 포커스가 body 로 떨어진다 — 결과 카드의
+  // 유일한 컨트롤(「다시」)로 옮겨 준다. hyst 커밋 이후 실행이 보장되는 useEffect에서
+  // 옮기되, 방 전환 시 저장분을 복원할 때는(사용자가 방금 누른 게 아니므로) 건드리지
+  // 않도록 pending 플래그로 "방금 성공했다"만 구분한다.
+  const hystRedoRef = useRef<HTMLButtonElement | null>(null);
+  const pendingHystFocusRef = useRef(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
     setHyst(() => {
@@ -1342,6 +1386,13 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
     setHystOff("");
     setHystError(null);
   }, [hystKey]);
+  // hyst가 실제로 리렌더에 반영된 뒤(=입력칸이 결과 카드로 바뀐 뒤)에만, 그리고 방금
+  // 사용자가 확인을 눌러 성공했을 때만(방 전환 복원이 아니라) 포커스를 옮긴다.
+  useEffect(() => {
+    if (!pendingHystFocusRef.current || !hyst) return;
+    pendingHystFocusRef.current = false;
+    hystRedoRef.current?.focus();
+  }, [hyst]);
   const runHyst = () => {
     const res = checkHysteresis(hystOn, hystOff, lang);
     if (!res.ok) {
@@ -1349,6 +1400,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
       return;
     }
     setHystError(null);
+    pendingHystFocusRef.current = true;
     setHyst({ on: res.on, off: res.off });
     safeSet(hystKey, JSON.stringify({ on: res.on, off: res.off }));
   };
@@ -1600,6 +1652,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
               <span>{c.hystOk(hyst.on, hyst.off)}</span>
             </p>
             <button
+              ref={hystRedoRef}
               onClick={() => {
                 setHyst(null);
                 safeRemove(hystKey);
@@ -1672,6 +1725,13 @@ const PUMP_COOLDOWN_MS = 60_000;
 //     그래서 **연동 한 번당 급수 횟수**에도 상한을 둔다. 시연은 7분이라 5회면 넉넉하고,
 //     연동을 껐다 켜면 다시 시작한다(교사가 의도적으로 더 보여 줄 길은 남긴다).
 const PUMP_MAX_PER_LINK = 5;
+//   ⚠ LED·환기팬 채터링 방지: evalRule은 이전 평가를 기억하지 않는 단일 경계 비교라,
+//     센서값이 경계 근처(예: 토양수분 40%)에서 흔들리면 10초 평가마다 on/off가 뒤집힐 수
+//     있다. 펌프처럼 1회성 물리 동작은 아니라도, 실물 LED·팬이 몇 초마다 계속 깜빡이는
+//     것은 배선·릴레이 수명에도 나쁘고 학습 경험도 해친다. 값이 바뀐 뒤에도 이 시간 동안은
+//     같은 방향으로 다시 뒤집지 않는다(시간축 완충 — "얼마나 자주"만 막고, 진짜 값 기반
+//     히스테리시스(위 학습 위젯)는 여전히 학생이 직접 익힌다).
+const ACT_MIN_TOGGLE_MS = 30_000;
 
 const REAL_BRIDGE_COPY = {
   ko: {
@@ -1882,6 +1942,10 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
     led: null,
     fan: null,
   });
+  // 각 액추에이터를 마지막으로 "실제로 전송"한 시각 — ACT_MIN_TOGGLE_MS 안에는 값이
+  // 바뀌어도 재전송하지 않는다(채터링 방지). 0 이면 아직 한 번도 안 보낸 것이라
+  // 첫 발동은 지연 없이 바로 나간다.
+  const lastToggleAtRef = useRef<{ led: number; fan: number }>({ led: 0, fan: 0 });
 
   // 규칙 조건을 실제 최신 센서값으로 평가 → 발동 여부를 실물 액추에이터에 반영
   const evaluate = useCallback(async () => {
@@ -1921,29 +1985,39 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
       // LED·팬: 해당 규칙이 있을 때만, 그리고 "직전 전송값에서 바뀌었을 때만" PATCH
       // (변화 없는데 매번 전송하면 STEP 3 수동 조작을 강제로 되돌려 버린다)
       const ops: Promise<unknown>[] = [];
+      const now = Date.now();
       let ledOn: boolean | null = null;
       if (hasKind("led")) {
-        ledOn = firedOf("led").length > 0;
-        const want = ledOn;
-        if (lastSentRef.current.led !== want) {
+        const want = firedOf("led").length > 0;
+        if (
+          lastSentRef.current.led !== want &&
+          now - lastToggleAtRef.current.led >= ACT_MIN_TOGGLE_MS
+        ) {
           ops.push(
             setDeviceLed(deviceId, want).then(() => {
               lastSentRef.current.led = want; // 전송 성공 시에만 기억 (실패 시 다음 평가에서 재시도)
+              lastToggleAtRef.current.led = now;
             })
           );
         }
+        // 최소 간격 안이면 이번 사이클은 건너뛴다 — 화면엔 실제 장치 상태(마지막 전송값)를 보여준다
+        ledOn = lastSentRef.current.led ?? want;
       }
       let fanOn: boolean | null = null;
       if (hasKind("fan")) {
-        fanOn = firedOf("fan").length > 0;
-        const want = fanOn;
-        if (lastSentRef.current.fan !== want) {
+        const want = firedOf("fan").length > 0;
+        if (
+          lastSentRef.current.fan !== want &&
+          now - lastToggleAtRef.current.fan >= ACT_MIN_TOGGLE_MS
+        ) {
           ops.push(
             setDeviceFan(deviceId, want).then(() => {
               lastSentRef.current.fan = want;
+              lastToggleAtRef.current.fan = now;
             })
           );
         }
+        fanOn = lastSentRef.current.fan ?? want;
       }
       await Promise.all(ops);
 
@@ -1960,10 +2034,26 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
           if (pumpCountRef.current >= PUMP_MAX_PER_LINK) {
             pump = "capped";
           } else if (leftMs === 0) {
-            await startDevicePump(deviceId);
-            markPumpSent(room); // 전송 성공 시에만 쿨다운 시작 (STEP 3 가드도 이 값을 본다)
-            pumpCountRef.current += 1;
-            pump = "sent";
+            try {
+              await startDevicePump(deviceId);
+              markPumpSent(room); // 전송 성공 시에만 쿨다운 시작 (STEP 3 가드도 이 값을 본다)
+              pumpCountRef.current += 1;
+              pump = "sent";
+            } catch (e) {
+              // 서버가 펌프 쿨다운으로 거절한 경우(PUMP_COOLDOWN) — 다른 PC·STEP 3 화면에서
+              // 방금 눌러 이 화면의 로컬 쿨다운 기록(위 leftMs 가드)이 못 잡은 상황이다.
+              // sensor/page.tsx의 같은 처리와 같은 결로, "인터넷 확인"이라는 무관한 오류로
+              // 뭉개지 않고 서버가 알려준 남은 시간을 이번 사이클의 결과로 보여준다 — 그래야
+              // 아래 setResult가 이번 사이클에 이미 성공한 LED·팬 결과까지 함께 남긴다
+              // (여기서 바깥 catch로 던지면 그 결과까지 통째로 사라지고 setResult 자체가
+              // 건너뛰어진다).
+              if (e instanceof DeviceApiError && e.code === "PUMP_COOLDOWN") {
+                pump = "cooldown";
+                cooldownLeft = Math.ceil((e.waitMs ?? PUMP_COOLDOWN_MS) / 1000);
+              } else {
+                throw e;
+              }
+            }
           } else {
             pump = "cooldown";
             cooldownLeft = Math.ceil(leftMs / 1000);
@@ -1990,14 +2080,23 @@ function RealActuatorBridge({ room, state }: { room: string; state: RoomState })
     }
   }, [deviceId, room, c.fetchError]);
 
+  // 연동을 껐다 켜면(=linked 자체가 바뀌면) 규칙 상태를 재확립한다 — 급수 총량 상한도
+  // 이때만 다시 센다. board 는 여기 의존성에 넣지 않는다: 넣으면 "연동은 계속 켠 채로
+  // 와이파이 순단 등으로 board 가 잠깐 down 됐다가 다시 live 로 돌아오기만 해도" 이
+  // effect 가 재실행돼 pumpCountRef 가 조용히 0으로 리셋된다 — 학생이 연동 토글을 한
+  // 번도 안 건드렸는데(오히려 board!=="live" 인 동안은 토글 자체가 안 보인다) 급수
+  // 총량 상한이 무력화되는 경로가 생긴다.
+  useEffect(() => {
+    if (!linked) return;
+    lastSentRef.current = { led: null, fan: null };
+    pumpCountRef.current = 0; // 급수 총량 상한도 연동 단위로 다시 센다
+  }, [linked]);
+
   // 연동 ON이면 즉시 1회 + 10초마다 자동 평가.
   //   보드가 응답하지 않는 동안에는 돌리지 않는다 — 켜 둔 채 두면 10초마다 헛평가만 하고
   //   화면은 "발동! → LED ON"이라고 단정한다(아무도 그 명령을 가져가지 않는데도).
   useEffect(() => {
     if (!linked || board !== "live") return;
-    // 연동을 새로 켰을 때는 규칙 상태를 한 번 재확립한다 (그 사이 수동 조작이 있었을 수 있음)
-    lastSentRef.current = { led: null, fan: null };
-    pumpCountRef.current = 0; // 급수 총량 상한도 연동 단위로 다시 센다
     const first = setTimeout(evaluate, 0); // 즉시 1회 (effect 본문 밖에서 setState)
     const t = setInterval(evaluate, 10_000);
     return () => {

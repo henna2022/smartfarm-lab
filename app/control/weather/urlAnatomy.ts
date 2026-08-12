@@ -129,11 +129,17 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
         "마지막 조각 하나만 써요 — 마지막 슬래시(/) 뒤의 글자예요.",
         "Write only the last piece — what comes after the final slash (/)."
       );
-    if (lower === ans.toLowerCase())
+    if (lower === ans.toLowerCase()) {
+      if (s === ans.toLowerCase() || s === ans.toUpperCase())
+        return bad(
+          "이 조각은 앞의 프로토콜·호스트와 달리 대소문자를 구분해요 — 위 코드 뷰의 글자 그대로(대문자도 그대로) 옮겨 써요.",
+          "Unlike the protocol and host, this piece is case-sensitive — copy it exactly as shown in the code view, capital letters included."
+        );
       return bad(
-        "대문자와 소문자가 섞인 이름이에요 — 위 코드 뷰의 글자 그대로 옮겨 써요.",
-        "This name mixes upper and lower case — copy it exactly as it appears in the code view."
+        "대문자와 소문자 위치가 코드 뷰와 달라요 — 위 코드 뷰의 글자 그대로 옮겨 써요.",
+        "The upper/lower case doesn't match the code view — copy it exactly as it appears there."
       );
+    }
     return bad(
       "경로의 마지막 슬래시(/) 뒤 글자를 그대로 옮겨 써요.",
       "Copy exactly what comes after the final slash (/) in the path."

@@ -328,11 +328,39 @@ export async function deleteHead(room: string): Promise<void> {
 }
 
 // ━━━ 유틸: URL → HTMLImageElement ━━━
-export function loadImageEl(url: string): Promise<HTMLImageElement> {
+// 교실 와이파이가 "끊김"이 아니라 "응답만 하염없이 안 오는" 상태(높은 지연·
+// 패킷 손실)가 되면 <img> 의 onload/onerror 어느 쪽도 영원히 안 불릴 수 있다.
+// 이 시간을 넘기면 스스로 실패로 처리해 호출부의 catch/finally 가 로딩중
+// 플래그(loadingCls/uploadingCls/judging 등)를 반드시 원위치시킬 수 있게 한다.
+const IMAGE_LOAD_TIMEOUT_MS = 20_000;
+
+export function loadImageEl(
+  url: string,
+  timeoutMs: number = IMAGE_LOAD_TIMEOUT_MS
+): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new window.Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`이미지 로드 실패: ${url}`));
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      img.onload = null;
+      img.onerror = null;
+      img.src = ""; // 진행 중인 요청 취소 시도
+      reject(new Error(`이미지 로드 시간초과(${timeoutMs}ms): ${url}`));
+    }, timeoutMs);
+    img.onload = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error(`이미지 로드 실패: ${url}`));
+    };
     img.src = url;
   });
 }

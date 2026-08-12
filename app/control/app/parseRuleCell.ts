@@ -72,10 +72,33 @@ const LOWER_EN = "Python is written in lowercase.";
 
 type Matched = { source: Station; condition: string };
 
+// 어떤 조건이 NUMERIC_CONDS의 어느 변수·spec에 해당하는지 역으로 찾는다.
+function numericSpecOf(condition: string): { varName: string; spec: NumericSpec } | null {
+  for (const [varName, specs] of Object.entries(NUMERIC_CONDS)) {
+    const spec = specs.find((sp) => sp.condition === condition);
+    if (spec) return { varName, spec };
+  }
+  return null;
+}
+
+// 두 조건을 and로 묶으면 어떤 값도 동시에 만족할 수 없는("죽은 규칙") 조합인지 검사.
+// 같은 수치형 변수(soil·hum 등)의 서로 반대 방향(< / >) 경계를 묶으면 항상 이 경우다
+// (예: soil < 40 그리고 soil > 60 — 한 값이 40 미만이면서 60 초과일 수 없다).
+// 드롭다운 빌더(page.tsx)와 이 파일의 코드 셀 파서가 같은 판정을 쓰도록 여기서 export한다.
+export function isDeadRulePair(conditionA: string, conditionB: string): boolean {
+  const a = numericSpecOf(conditionA);
+  const b = numericSpecOf(conditionB);
+  return !!a && !!b && a.varName === b.varName && a.spec.op !== b.spec.op;
+}
+
 export function parseRuleCell(input: string, lang: Lang): RuleParse {
   const err = (error: string): RuleParse => ({ ok: false, error });
   const m = (ko: string, en: string) => err(pick(lang, ko, en));
-  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
+  // 탭(U+0009)도 다른 유니코드 공백들과 함께 일반 공백으로 정규화한다. 표·코드에디터·
+  // 엑셀에서 복사해 붙여넣을 때 and/or 앞뒤 구분자가 탭으로 들어오면, 이 정규화가 없을 때
+  // andTypo·hasAnd·or 감지 정규식(전부 리터럴 ASCII 공백만 매칭)이 전부 실패해 조건이
+  // 이미 있는데 하나 더 쓰라거나 콜론이 빠졌다는, 실제와 다른 안내로 샌다.
+  const s = input.replace(/[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
   if (!s)
     return m(
       "코드 셀에 규칙을 입력한 뒤 추가를 눌러요.",
@@ -353,6 +376,26 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
   //   `&&`·대문자 AND 도 and 자리로 받아 각각 맞는 안내를 준다 (여기서 못 받으면
   //   "콜론이 빠졌다" 같은 엉뚱한 곳을 짚게 된다).
   const rest = s.slice(iRef.i);
+  // 첫 조건 뒤 콜론을 and 앞에 빈칸 없이 바로 붙이면(예: "40:and", "disease:and") 아래
+  // colonAt 이 이 콜론을 "마지막 조건의 콜론"으로 오인해 hasAnd 를 false 로 잘못 판정한다.
+  // 그러면 이어지는 안내가 "콜론 뒤에 빈칸을 넣어라"(공백만 추가하라는 뜻)로 나가고,
+  // 시킨 대로 공백만 넣으면 이번엔 "and 앞엔 콜론을 붙이지 않는다"는 정반대 안내가
+  // 나가 두 메시지 사이를 무한히 오가게 된다. 콜론은 항상 마지막 조건 뒤 한 번뿐이라
+  // "콜론+and 가 붙어 있다"는 조합 자체가 늘 오류다 — 여기서 먼저 잡아 진짜 원인을 짚는다.
+  // (공백을 이미 넣은 변형 "60: and disease: notify()"는 아래 hasAnd 로직이 정상 처리한다.)
+  //
+  // 단, 이 검사는 "문장의 **첫** 콜론"이 and/&&에 바로 붙어 있을 때만 조건 오류로
+  // 본다. 조건이 이미 정상 콜론으로 끝난 뒤, 행동 호출부 안에(예: 두 번째 행동을
+  // 실수로 이어 붙이려다) 콜론+and 가 나오는 경우(예: "if disease: notify():and()")는
+  // 조건을 and 로 묶으려 한 게 아니라 행동 쪽 실수라 이 메시지가 원인과 맞지 않는다
+  // — 그런 경우는 걸러내고 아래 일반 파싱(행동 함수 검사)이 실제 원인을 짚게 둔다.
+  const firstColonIdx = rest.indexOf(":");
+  const colonAndMatch = /:(?:and|&&)\b/i.exec(rest);
+  if (colonAndMatch && colonAndMatch.index === firstColonIdx)
+    return m(
+      "콜론(:)은 조건을 다 쓴 뒤 맨 마지막에 한 번만 붙여요 — and로 이어 쓸 때는 첫 조건 뒤에 콜론을 넣지 않아요: if 조건 and 조건: 행동()",
+      'The colon (:) goes only once, after all the conditions are written — don\'t put one before joining with "and": if A and B: action()'
+    );
   // and 는 **콜론 앞(조건 자리)** 에서만 찾는다. 문장 전체를 훑으면
   // "if soil < 40: give_water() and led_on()"(행동 두 개) 같은 실수에서 결합 규칙으로
   // 오인해, 멀쩡한 콜론을 지우라고 엉뚱한 곳을 짚게 된다.
@@ -424,6 +467,12 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
       return m(
         "and 양쪽에 같은 조건을 두 번 쓰면 의미가 없어요 — 서로 다른 조건을 묶어요.",
         "Joining the same condition twice with \"and\" changes nothing — join two different conditions."
+      );
+
+    if (isDeadRulePair(matched.condition, matched2.condition))
+      return m(
+        `한 값이 「${matched.condition}」이면서 동시에 「${matched2.condition}」일 수는 없어요 — 이렇게 묶으면 규칙이 절대 발동하지 않아요. 서로 다른 변수를 묶어 보세요.`,
+        `A value can't be both "${matched.condition}" and "${matched2.condition}" at the same time — combined this way, the rule can never fire. Combine conditions on different variables instead.`
       );
   } else {
     const only = readCondition(":");

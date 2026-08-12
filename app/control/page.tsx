@@ -3,14 +3,7 @@
 // ━━━ 실습실 허브 (PC 레이아웃) ━━━
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import {
-  ROOMS,
-  Station,
-  useRoom,
-  useRoomState,
-  completedCount,
-  isStorageLimited,
-} from "@/lib/sim";
+import { ROOMS, Station, useRoom, useRoomState, completedCount } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
 import {
   LabShell,
@@ -90,7 +83,6 @@ const COPY = {
       </>
     ),
     roomAria: (r: string) => `${r}번 방`,
-    storageLimited: "⚠️ 이 PC는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요",
     hubTitle: "스마트팜 실습실",
     hubDesc: (
       <>아래 4단계를 직접 연결해서 <b className="text-g1">나만의 스마트팜 앱</b>을
@@ -130,7 +122,6 @@ const COPY = {
       add ?room=number to the address)</>
     ),
     roomAria: (r: string) => `Room ${r}`,
-    storageLimited: "⚠️ Saving is limited on this PC — your progress may disappear on refresh",
     hubTitle: "Smart Farm Lab",
     hubDesc: (
       <>Connect the 4 steps below yourself to build <b className="text-g1">your own smart farm app</b>.</>
@@ -203,13 +194,6 @@ export default function ControlHubPage() {
   const state = useRoomState(room);
   const done = completedCount(state);
 
-  // 학교 PC(키오스크·시크릿 모드 등)에서 localStorage 저장이 막힌 경우 안내
-  const [storageLimited, setStorageLimited] = useState(false);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- isStorageLimited()는 localStorage 쓰기 프로브라 렌더 중 호출 불가, SSR 불일치 방지 위해 마운트 후 1회만 반영(설계 의도)
-    setStorageLimited(isStorageLimited());
-  }, []);
-
   // SSR/하이드레이션 중에는 방 값이 아직 없어(NO_ROOM) 진입 화면이 잘못 스치듯 보일 수
   // 있다 → 마운트 후에 진입 화면/허브를 결정한다.
   const [mounted, setMounted] = useState(false);
@@ -262,12 +246,9 @@ export default function ControlHubPage() {
       }
       progress={<ProgressBadge room={room} stations={state.stations} />}
     >
-      {/* 학교 PC 저장 제한 안내 (localStorage 차단 시에만 표시) */}
-      {storageLimited && (
-        <p className="mb-4 text-xs text-txt3 bg-bg-card rounded-xl px-4 py-2.5 shadow-sm">
-          {c.storageLimited}
-        </p>
-      )}
+      {/* 학교 PC 저장 제한 안내는 LabShell의 StorageLimitedBanner가 모든 화면에서 보여준다 —
+          이 화면(허브)만 마운트 시 1회 프로브하던 예전 방식은 세션 도중 저장이 막혀도
+          다른 화면에는 안 뜨는 사각지대가 있었다. */}
 
       {/* 상단: 방 선택 + 진행도 */}
       <section className="bg-bg-card rounded-3xl p-6 lg:p-7 mb-7 shadow-sm">

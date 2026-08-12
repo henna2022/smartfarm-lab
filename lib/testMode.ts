@@ -31,10 +31,9 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-/** 서버에 "지금 테스트 모드인가"를 물어본다 (탭당 1회, 실패하면 다음 마운트에서 재시도) */
-function ensureAsked() {
-  if (state !== null || asking) return;
-  if (typeof window === "undefined") return;
+/** 서버에 "지금 테스트 모드인가"를 물어보고, 값이 바뀌었을 때만 반영한다 */
+function ask(onDone?: () => void) {
+  if (typeof window === "undefined" || asking) return;
   asking = true;
   fetch("/api/test-mode", { cache: "no-store" })
     .then(async (res) => {
@@ -42,16 +41,39 @@ function ensureAsked() {
       // 그 뒤로 다시 묻지 않아, 켜 둔 테스트 모드가 영영 안 돌아온다.
       if (!res.ok) return;
       const data = (await res.json()) as { on?: boolean };
-      state = data.on === true;
-      emit();
+      const next = data.on === true;
+      if (next !== state) {
+        state = next;
+        emit();
+      }
     })
     .catch(() => {
-      // 확인 실패는 "꺼짐"으로 둔다 — 잠금이 남는 쪽이 안전한 실패 방향이다.
-      // state 는 null 로 남겨 다음 마운트에서 다시 물어볼 수 있게 한다.
+      // 확인 실패는 지금 값을 그대로 둔다 — 다음 재확인에서 다시 시도한다.
     })
     .finally(() => {
       asking = false;
+      onDone?.();
     });
+}
+
+/** 서버에 "지금 테스트 모드인가"를 물어본다 (탭당 최초 1회, 실패하면 다음 마운트에서 재시도) */
+function ensureAsked() {
+  if (state !== null || asking) return;
+  ask();
+}
+
+// ━━━ 다른 탭·PC 가 테스트 모드를 켜거나 끄면 이 탭도 맞춘다 ━━━
+//   상태가 서버 서명 httpOnly 쿠키에만 있어(위 주석) localStorage 의 storage 이벤트로는
+//   못 따라간다. 대신 이 탭이 다시 눈에 보일 때(창을 다시 보거나 포커스가 돌아올 때)
+//   서버에 한 번 더 물어본다 — 이미 열려 있던 탭이 "껐다고 확인했는데 여전히 잠금이
+//   풀린 채"거나 "다른 PC 가 켰는데 이 탭만 모르는" 채로 남는 것을 막는다.
+if (typeof window !== "undefined") {
+  const recheck = () => {
+    if (document.visibilityState !== "visible") return;
+    ask();
+  };
+  document.addEventListener("visibilitychange", recheck);
+  window.addEventListener("focus", recheck);
 }
 
 function subscribe(cb: () => void) {

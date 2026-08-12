@@ -2032,8 +2032,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // ── 히트맵 캔버스가 그려짐 — 판정·신뢰도 표시 ──
     const canvas = page.getByRole("img", { name: /히트맵이 그려진 사진/ });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/신뢰도 \d+(\.\d+)?%/)).toBeVisible();
-    await expect(page.getByText("빨간 곳일수록 이 판정에 크게 쓴 자리예요.")).toBeVisible();
+    // 화면에 보이는 신뢰도 표시만 잡는다 — 같은 값이 sr-only 상태 문구
+    // ("실험 ③ 결과 — …, 신뢰도 74.5%. 히트맵이 그려졌어요.")에도 들어 있어,
+    // 텍스트만으로 고르면 낭독용 문단까지 함께 걸려 두 개가 매칭된다.
+    await expect(
+      page.getByText(/신뢰도 \d+(\.\d+)?%/).filter({ hasNotText: "히트맵이 그려졌어요" })
+    ).toBeVisible();
+    // 색 설명 뒤에 괄호 보충(진하게 덮인 곳일수록)이 붙을 수 있어 꼬리 문장으로 잡는다 —
+    // 색만으로 정보를 전달하지 않도록 문구가 보강되어도 이 검사는 그대로 유효해야 한다.
+    await expect(page.getByText(/이 판정에 크게 쓴 자리예요\./)).toBeVisible();
 
     // 1순위(CAM)가 됐는지 2순위(가림 실험) 폴백으로 떨어졌는지 — 알파채널 존재 여부만 보던
     // 예전 검사(캔버스가 원본 사진만으로도 항상 통과)와 달리, 실제로 판정 파이프라인(cam/

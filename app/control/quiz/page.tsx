@@ -228,6 +228,10 @@ const QUIZ_PAGE_COPY = {
     toHub: "허브로",
     doneBanner: (score: number, room: string) =>
       `수고했어요! 골든벨을 마쳤어요. (${score}/${TOTAL}점 · 방 ${room}번에 저장됨)`,
+    // safeSet이 실패를 알려줬을 때만 쓴다 — 성공 문구("저장됨")를 그대로 보여주면
+    // 학생·교사 둘 다 이 점수가 사라진 걸 새로고침 후에야 알게 된다.
+    doneBannerFailed: (score: number) =>
+      `수고했어요! 골든벨을 마쳤어요. (${score}/${TOTAL}점) — 이 PC에는 저장되지 않았어요. 새로고침하면 이 점수가 사라져요. 선생님께 알려주세요.`,
   },
   en: {
     section: "Wrap-up",
@@ -263,6 +267,8 @@ const QUIZ_PAGE_COPY = {
     toHub: "To hub",
     doneBanner: (score: number, room: string) =>
       `Nice work! You finished the Golden Bell. (${score}/${TOTAL} points · saved to room ${room})`,
+    doneBannerFailed: (score: number) =>
+      `Nice work! You finished the Golden Bell. (${score}/${TOTAL} points) — this wasn't saved on this PC. It will disappear on refresh. Please tell your teacher.`,
   },
 } as const;
 
@@ -302,6 +308,8 @@ export default function QuizPage() {
   // 문항별 선택(보기 문자열). null = 아직 안 고름
   const [picks, setPicks] = useState<(string | null)[]>(() => quizzes.map(() => null));
   const [graded, setGraded] = useState(false);
+  // setQuizResult가 실제로 이 PC에 저장했는지 — false면 "저장됨" 문구를 보여주면 안 된다.
+  const [savedOk, setSavedOk] = useState(true);
 
   // 언어를 퀴즈 도중 바꾸면 picks(선택한 문자열)가 다른 언어의 options 문자열과 더 이상
   // 일치하지 않는다 — 채점이 어긋나므로 lang이 바뀌면 선택·채점 상태를 초기화한다.
@@ -341,7 +349,7 @@ export default function QuizPage() {
     if (!answeredAll) return;
     moveFocus.current = "score";
     setGraded(true);
-    setQuizResult(room, score, TOTAL);
+    setSavedOk(setQuizResult(room, score, TOTAL));
   };
 
   const retry = () => {
@@ -532,8 +540,12 @@ export default function QuizPage() {
             )}
 
             {graded && (
-              <DoneBanner href="/control" cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />{c.toHub}</span>}>
-                {c.doneBanner(score, room)}
+              <DoneBanner
+                href="/control"
+                warn={!savedOk}
+                cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />{c.toHub}</span>}
+              >
+                {savedOk ? c.doneBanner(score, room) : c.doneBannerFailed(score)}
               </DoneBanner>
             )}
           </>

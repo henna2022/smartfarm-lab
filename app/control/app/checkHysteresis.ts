@@ -41,10 +41,17 @@ export function checkHysteresis(onRaw: string, offRaw: string, lang: Lang): Hyst
       "마른 흙에서 켜고 젖으면 꺼야 하니, 켜는 경계가 끄는 경계보다 낮아야 해요.",
       "You turn it on when the soil is dry and off once it's wet — so the on-threshold must be the lower of the two."
     );
-  if (off - on < HYST_MIN_GAP)
+  // 판정과 화면 표시가 서로 다른 정밀도를 쓰면(정확한 차이로 판정하고, 반올림한 값으로
+  // 보여 주면) 예를 들어 실제 폭 2.95%p가 반올림 때문에 "3%p로 너무 좁아요"로 뜨는데,
+  // 정확히 3%p를 넣으면 같은 화면이 "3%p가 완충 구간이에요"라며 통과시킨다 — 같은 숫자가
+  // 거절 사유와 통과 근거로 동시에 쓰여 학생·교사 모두 설명할 수 없다. 반올림한 값
+  // 하나로 판정과 표시를 통일해 이 모순을 없앤다(성공 문구도 같은 공식으로 반올림하므로
+  // 자동으로 맞아떨어진다 — app/control/app/page.tsx의 hystOk).
+  const gap = Math.round((off - on) * 10) / 10;
+  if (gap < HYST_MIN_GAP)
     return err(
-      `완충 구간이 ${Math.round((off - on) * 10) / 10}%p로 너무 좁아요 — 센서 값이 흔들리는 폭보다 넓어야 채터링이 멎어요.`,
-      `A ${Math.round((off - on) * 10) / 10}pp buffer is too narrow — it has to be wider than the sensor's own wobble to stop the chattering.`
+      `완충 구간이 ${gap}%p로 너무 좁아요 — 센서 값이 흔들리는 폭보다 넓어야 채터링이 멎어요.`,
+      `A ${gap}pp buffer is too narrow — it has to be wider than the sensor's own wobble to stop the chattering.`
     );
   return { ok: true, on, off };
 }

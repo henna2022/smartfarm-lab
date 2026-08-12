@@ -1,5 +1,5 @@
 <style>
-  /* 섹션 S1(도입) 전용 — 다른 섹션과 클래스 충돌을 피하려고 전부 s1- 접두 */
+  /* 섹션 S1(도입) 전용. 다른 섹션과 클래스 충돌을 피하려고 전부 s1- 접두 */
   .s1-techcard{transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease; cursor:pointer;}
   .s1-techcard:hover, .s1-techcard:focus-visible{transform:translateY(-4px); box-shadow:0 18px 36px rgba(15,70,54,0.16); border-color:#0F4636 !important;}
   .s1-techcard:focus-visible{outline:3px solid #C97B3D; outline-offset:3px;}
@@ -14,8 +14,8 @@
   .s1-lightbox-close:hover{background:#0F4636 !important; color:#FAFAF7 !important;}
 </style>
 
-<section data-label="01 표지 — 스마트팜 실물 실습실"
-  data-speaker-notes="⏱ 도입 6분(00:00~06:00) — 마감 06:00. 오늘 수업은 총 151분이다(예비 4분 포함). 인사 후 이 화면에서 시작. 책상 위 간이 스마트팜 보드는 아직 만지지 않게 안내.
+<section data-label="01 표지: 스마트팜 실물 실습실"
+  data-speaker-notes="⏱ 도입 6분(00:00~06:00), 마감 06:00. 인사 후 이 화면에서 시작. 책상 위 간이 스마트팜 보드는 아직 만지지 않게 안내.
 ▶ 멘트: “오늘 키보드로 하는 일은 다섯 가지예요. 앱이 쓸 비밀 값을 넣는 .env 파일 한 줄, AI 학습 설정 코드 한 줄, 데이터 창고에 말을 거는 SQL 문장들, 카메라 판정 코드 두 줄, 그리고 마지막에 내가 만든 데이터에 이름을 붙이고 자동화 규칙을 파이썬으로 쓰는 일. 지금은 이 말들이 낯설어도 괜찮아요. 끝날 때쯤엔 다섯 가지 모두 여러분이 직접 해 본 게 됩니다. 여러분이 친 문장이 보드 화면의 글자를 바꾸고, 여러분이 만든 규칙이 책상 위 펌프로 진짜 물을 주고 있을 거예요.”
 전환: 다음 슬라이드의 질문으로 동기 유발(2분)."
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
@@ -67,9 +67,9 @@
   </div>
 </section>
 
-<section data-label="02 동기부여 — 농장에 사람이 없어도"
+<section data-label="02 동기부여: 농장에 사람이 없어도"
   data-speaker-notes="동기 유발(2분): 스마트팜 사진/영상 1~2장을 이 슬라이드 전후에 보여줄 것.
-▶ 멘트: 슬라이드 문구를 그대로 읽고 잠깐 뜸 들이기 — “그 농장이 바로 스마트팜입니다.”
+▶ 멘트: 슬라이드 문구를 그대로 읽고 잠깐 뜸 들인 뒤 “그 농장이 바로 스마트팜입니다.”
 이어서 책상 위 간이 스마트팜 보드를 가리키며 예고: “오늘은 이 진짜 기계를 여러분이 직접 움직입니다. 긴 프로그램을 짜는 게 아니라, 버튼과 짧은 문장 몇 개면 돼요.” 부품(온습도 센서, 토양수분 센서, LED, 환기팬, 워터펌프, LCD)을 짧게 소개. 아직 만지지는 않게 하고, 펌프 호스와 물통 위치만 눈으로 확인시킨다.
 전환: “스마트팜은 어떤 기술로 이뤄질까요?” → 4가지 기술 슬라이드로."
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
@@ -99,10 +99,10 @@
   <div style="position:absolute;right:130px;bottom:64px;color:var(--ink);opacity:.35;font-size:30px;font-weight:800;">2</div>
 </section>
 
-<section data-deck-skip data-label="02-a 영상 — 사람이 없어도, 농사는 계속된다"
-  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함) — 「흙과 태양이 없어도 농사 지을 수 있다? 빌딩, 사막, 심지어 우주에서도 농사를 짓는 차세대 산업 ‘식물공장’」 KBS 2018.05.04. 링크: https://www.youtube.com/watch?v=MUIKJQD_sXE
+<section data-deck-skip data-label="02-a 영상: 사람이 없어도, 농사는 계속된다"
+  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함): 「흙과 태양이 없어도 농사 지을 수 있다? 빌딩, 사막, 심지어 우주에서도 농사를 짓는 차세대 산업 ‘식물공장’」 KBS 2018.05.04. 링크: https://www.youtube.com/watch?v=MUIKJQD_sXE
 백업 검색어: ‘무인 농장 다큐’ · ‘식물공장 KBS’ · ‘스마트팜 사람이 없어도’.
-재생 구간: 도입부 1~2분 발췌 권장 — 전체를 먼저 보고 슬라이드 2 정서(사람 없이도 돌아가는 농장)에 맞는 구간으로 직접 골라 둘 것.
+재생 구간: 도입부 1~2분 발췌 권장. 전체를 먼저 보고 슬라이드 2 정서(사람 없이도 돌아가는 농장)에 맞는 구간으로 직접 골라 둘 것.
 수업 전날 반드시 처음부터 끝까지 재생해 확인. 광고·부적절한 장면이 섞이면 백업 검색어로 대체."
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
   position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -130,9 +130,9 @@
   </div>
 </section>
 
-<section data-deck-skip data-label="02-b 통계 — 지금 농촌의 숫자"
+<section data-deck-skip data-label="02-b 통계: 지금 농촌의 숫자"
   data-speaker-notes="출처: 국가데이터처(옛 통계청), 「2025년 농림어업총조사」 결과(잠정), 2026년 4월 28일 발표(기준일 2025년 12월 1일). 농가인구 250만 7천 명(2020년 census 대비 +19만 3천 명) · 농가인구 중 65세 이상 51.3% · 39세 이하 12.9% · 농가경영주 60대 이상 78.8%·40세 미만 1.1%. 1차 출처: affcensus.go.kr(농림어업총조사 누리집)·kostat.go.kr(국가데이터처 새소식). 2차 확인: 농민신문 「농가인구, 5년 전보다 19만명 늘었지만 고령화 가속」(2026.4.29).
-참고(교사용 — 헷갈리지 않게): 5년마다 하는 총조사(위 수치)와 매년 하는 표본조사인 「농림어업조사」의 최근 값(2024년 기준, 2025.4.17 발표 — 농가인구 200.4만 명, 65세 이상 55.8%)은 조사 방식이 달라 수치가 다르다. 이 슬라이드는 가장 최근의 5년 주기 총조사(잠정치) 기준.
+참고(교사용, 헷갈리지 않게): 5년마다 하는 총조사(위 수치)와 매년 하는 표본조사인 「농림어업조사」의 최근 값(2024년 기준, 2025.4.17 발표: 농가인구 200.4만 명, 65세 이상 55.8%)은 조사 방식이 달라 수치가 다르다. 이 슬라이드는 가장 최근의 5년 주기 총조사(잠정치) 기준.
 ▶ 멘트 제안: “다섯 명 중 한 명이던 고령 인구가 이제 농촌에서는 두 명 중 한 명입니다. 오늘 우리가 만드는 앱은 이 빈자리를 기술로 채우는 연습이에요.”"
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
   position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -169,7 +169,7 @@
   </p>
 </section>
 
-<section data-deck-skip data-label="02-c 부품 — 책상 위 구성 살펴보기"
+<section data-deck-skip data-label="02-c 부품: 책상 위 구성 살펴보기"
   data-speaker-notes="원본 노트(슬라이드 2)에 있는 부품 목록을 그대로 카드로 확장: 온습도 센서, 토양수분 센서, LED, 환기팬, 워터펌프, LCD. 아직 만지지는 않게 하고 이름과 역할만 눈으로 확인시킨다.
 ▶ 멘트 제안: “이 여섯 개가 오늘 여러분이 코드로 직접 말을 걸 부품이에요. 이름만 먼저 눈에 익혀 두세요.”"
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
@@ -215,11 +215,11 @@
   </div>
 </section>
 
-<section data-s1-section="techcards" data-label="03 4가지 기술의 조합 — 인터랙티브"
+<section data-s1-section="techcards" data-label="03 4가지 기술의 조합: 인터랙티브"
   data-speaker-notes="▶ 멘트(수업 구조 안내, 2분): “스마트팜은 이 4가지 기술의 조합입니다. 오늘 이 4개를 하나씩 직접 연결합니다.”
 👀 짚기: 1~4 번호가 곧 오늘의 STEP 순서(날씨→AI 비전→센서→카메라). 날씨는 실제 기상청 호출, AI 비전은 브라우저 안에서 실제로 도는 전이학습, 센서는 실물 ESP32 보드, 카메라는 실물 USB 웹캠(NC-150)이다.
 전환: “이 4개를 연결하면 무엇이 될까요?” → 다음 슬라이드(앱 완성 구조)로. 이어서 화면 구성·셀프체크(2분)로 도입 총 6분을 마무리한다.
-(조립 참고) 카드를 클릭하면 실제 앱 STEP 화면 스크린샷이 열린다 — 발표 중 골라서 보여줘도 되고, 그냥 넘어가도 된다."
+(조립 참고) 카드를 클릭하면 실제 앱 STEP 화면 스크린샷이 열린다. 발표 중 골라서 보여줘도 되고, 그냥 넘어가도 된다."
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
   position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:0;padding:96px 170px 70px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
@@ -230,7 +230,7 @@
   <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:30px;width:1560px;">
 
     <div class="s1-techcard" tabindex="0" role="button"
-      data-s1-card="1" data-s1-img="assets/img/app-step1.png" data-s1-caption="STEP 1 · 공공데이터 날씨 — data.go.kr 인증키를 발급받아 지금 이 순간의 진짜 날씨를 받아옵니다"
+      data-s1-card="1" data-s1-img="assets/img/app-step1.png" data-s1-caption="STEP 1 · 공공데이터 날씨: data.go.kr 인증키를 발급받아 지금 이 순간의 진짜 날씨를 받아옵니다"
       style="border:2px solid rgba(15,70,54,0.14);border-radius:26px;background:#fff;padding:34px 38px;display:flex;gap:26px;align-items:flex-start;text-align:left;">
       <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:var(--ink);">1</div>
       <div style="flex:1;">
@@ -243,7 +243,7 @@
     </div>
 
     <div class="s1-techcard" tabindex="0" role="button"
-      data-s1-card="2" data-s1-img="assets/img/app-step2.png" data-s1-caption="STEP 2 · AI 비전(전이학습) — 내가 고른 잎 사진으로 이 컴퓨터 안에서 실제로 AI를 학습시킵니다"
+      data-s1-card="2" data-s1-img="assets/img/app-step2.png" data-s1-caption="STEP 2 · AI 비전(전이학습): 내가 고른 잎 사진으로 이 컴퓨터 안에서 실제로 AI를 학습시킵니다"
       style="border:2px solid rgba(15,70,54,0.14);border-radius:26px;background:#fff;padding:34px 38px;display:flex;gap:26px;align-items:flex-start;text-align:left;">
       <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:var(--ink);">2</div>
       <div style="flex:1;">
@@ -256,7 +256,7 @@
     </div>
 
     <div class="s1-techcard" tabindex="0" role="button"
-      data-s1-card="3" data-s1-img="assets/img/app-step3.png" data-s1-caption="STEP 3 · IoT 센서 — 실물 ESP32 보드가 온도·습도·토양수분을 재고, SQL로 실제 저장된 값을 조회합니다"
+      data-s1-card="3" data-s1-img="assets/img/app-step3.png" data-s1-caption="STEP 3 · IoT 센서: 실물 ESP32 보드가 온도·습도·토양수분을 재고, SQL로 실제 저장된 값을 조회합니다"
       style="border:2px solid rgba(15,70,54,0.14);border-radius:26px;background:#fff;padding:34px 38px;display:flex;gap:26px;align-items:flex-start;text-align:left;">
       <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:var(--ink);">3</div>
       <div style="flex:1;">
@@ -269,7 +269,7 @@
     </div>
 
     <div class="s1-techcard" tabindex="0" role="button"
-      data-s1-card="4" data-s1-img="assets/img/app-step4.png" data-s1-caption="STEP 4 · 카메라 영상 — 실물 USB 웹캠으로 잎을 찍어 STEP 2에서 학습시킨 내 모델이 판정합니다"
+      data-s1-card="4" data-s1-img="assets/img/app-step4.png" data-s1-caption="STEP 4 · 카메라 영상: 실물 USB 웹캠으로 잎을 찍어 STEP 2에서 학습시킨 내 모델이 판정합니다"
       style="border:2px solid rgba(15,70,54,0.14);border-radius:26px;background:#fff;padding:34px 38px;display:flex;gap:26px;align-items:flex-start;text-align:left;">
       <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:var(--ink);">4</div>
       <div style="flex:1;">
@@ -298,8 +298,8 @@
   </div>
 </section>
 
-<section data-deck-skip data-label="03-a 영상 — 현장에서는 이렇게 쓰인다"
-  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함) — 「2026 스마트팜 코리아 — 스마트농업으로 미래를 잇다」 생생TV투데이. 링크: https://www.youtube.com/watch?v=Z8CdtW_osEI
+<section data-deck-skip data-label="03-a 영상: 현장에서는 이렇게 쓰인다"
+  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함): 「2026 스마트팜 코리아: 스마트농업으로 미래를 잇다」 생생TV투데이. 링크: https://www.youtube.com/watch?v=Z8CdtW_osEI
 백업 검색어: ‘스마트팜 코리아 전시’ · ‘스마트농업 박람회 영상’ · ‘국내 스마트팜 사례 영상’.
 재생 구간: 4가지 기술(날씨·AI 비전·센서·카메라)이 실제로 등장하는 구간 위주로 1~2분 발췌 권장.
 수업 전날 반드시 처음부터 끝까지 재생해 확인. 광고·부적절한 장면이 섞이면 백업 검색어로 대체."
@@ -315,7 +315,7 @@
     방금 본 4가지 기술이 실제 농가에서 어떻게 쓰이는지 짧게 살펴봅니다.
   </p>
 
-  <div data-video-id="Z8CdtW_osEI" data-video-title="2026 스마트팜 코리아 — 스마트농업으로 미래를 잇다"
+  <div data-video-id="Z8CdtW_osEI" data-video-title="2026 스마트팜 코리아: 스마트농업으로 미래를 잇다"
     class="s1-videocard" tabindex="0" role="button"
     style="margin-top:14px;width:1040px;max-width:100%;border-radius:28px;background:var(--ink);color:var(--paper);
     display:flex;align-items:center;gap:34px;padding:40px 48px;">
@@ -329,8 +329,8 @@
   </div>
 </section>
 
-<section data-deck-skip data-label="03-b 영상 — 큰 농장만의 이야기가 아니다"
-  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함) — 「‘1천만 원대로 스마트팜을’…중소농에게 인기」 KBC뉴스. 링크: https://www.youtube.com/watch?v=xp8Gr8HNwzI
+<section data-deck-skip data-label="03-b 영상: 큰 농장만의 이야기가 아니다"
+  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함): 「‘1천만 원대로 스마트팜을’…중소농에게 인기」 KBC뉴스. 링크: https://www.youtube.com/watch?v=xp8Gr8HNwzI
 백업 검색어: ‘보급형 스마트팜 뉴스’ · ‘저비용 스마트팜 중소농’ · ‘스마트팜 보급 뉴스’.
 재생 구간: 도입부 위주 1분 내외 발췌 권장.
 수업 전날 반드시 처음부터 끝까지 재생해 확인. 광고·부적절한 장면이 섞이면 백업 검색어로 대체."
@@ -360,8 +360,8 @@
   </div>
 </section>
 
-<section data-deck-skip data-s1-section="techtimeline" data-label="03-c 기술 계보 — 스마트팜까지 오는 길"
-  data-speaker-notes="4단 타임라인(자체 구성 — 오늘 앱의 STEP 구조에 맞춰 배치): 비닐하우스(디지털 이전) → 온실 자동화(오늘 STEP 3, 센서·LED·환기팬·펌프 제어) → 데이터 농업(오늘 STEP 1, 공공데이터 날씨) → AI 자율재배(오늘 STEP 2·4, AI 비전 + 카메라 판정).
+<section data-deck-skip data-s1-section="techtimeline" data-label="03-c 기술 계보: 스마트팜까지 오는 길"
+  data-speaker-notes="4단 타임라인(자체 구성, 오늘 앱의 STEP 구조에 맞춰 배치): 비닐하우스(디지털 이전) → 온실 자동화(오늘 STEP 3, 센서·LED·환기팬·펌프 제어) → 데이터 농업(오늘 STEP 1, 공공데이터 날씨) → AI 자율재배(오늘 STEP 2·4, AI 비전 + 카메라 판정).
 ▶ 멘트 제안: “비닐하우스가 바람을 막아 줬다면, 오늘 우리가 만드는 앱은 그 안에서 데이터를 읽고 스스로 판단하는 단계까지 갑니다.”"
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
   position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -405,10 +405,10 @@
   </div>
 </section>
 
-<section data-label="04 앱 완성 구조 — 4개를 연결하면 내 앱이 완성됩니다"
+<section data-label="04 앱 완성 구조: 4개를 연결하면 내 앱이 완성됩니다"
   data-speaker-notes="▶ 멘트: “STEP을 하나 통과할 때마다 내 앱의 잠긴 기능이 하나씩 켜지고, 4/4가 되면 나만의 스마트팜 앱이 완성됩니다. 마지막 캡스톤에서는 내가 만든 자동화 규칙이 이 보드의 LED·환기팬·펌프를 실제로 움직입니다.”
-👀 방 번호(1~15)는 배정표대로 — 방 번호 = 책상 위 보드의 스티커 번호. 같은 방 번호를 두 PC가 고르면 같은 실물 보드가 겹친다(같은 보드의 값이 두 화면에 뜨고 LED·펌프 명령이 섞임). 반드시 배정표(보드 번호)대로 안내.
-(선택) 수업 효과 확인용: 활동지 맨 위 O/X 3문항 셀프체크 — 정답은 알려주지 말 것(같은 문항을 마무리 퀴즈가 다룬다).
+👀 방 번호(1~15)는 배정표대로. 방 번호 = 책상 위 보드의 스티커 번호. 같은 방 번호를 두 PC가 고르면 같은 실물 보드가 겹친다(같은 보드의 값이 두 화면에 뜨고 LED·펌프 명령이 섞임). 반드시 배정표(보드 번호)대로 안내.
+(선택) 수업 효과 확인용: 활동지 맨 위 O/X 3문항 셀프체크. 정답은 알려주지 말 것(같은 문항을 마무리 퀴즈가 다룬다).
 ⏱ 도입 마감 06:00. 전환: “그럼 접속해 봅시다” → 접속 안내 슬라이드."
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
   position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -421,7 +421,7 @@
       <div style="flex:0 0 auto;width:58px;height:58px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;">1</div>
       <div>
         <div style="font-size:30px;font-weight:700;color:var(--ink);word-break:keep-all;">방 번호(1~15)를 배정받습니다</div>
-        <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">— 방 번호 = 책상 위 보드의 스티커 번호</div>
+        <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">방 번호 = 책상 위 보드의 스티커 번호</div>
       </div>
     </div>
     <div style="display:flex;gap:30px;align-items:flex-start;padding:30px 36px;border-radius:22px;background:var(--mint);">
@@ -448,8 +448,8 @@
   <div style="position:absolute;right:130px;bottom:38px;color:var(--ink);opacity:.35;font-size:30px;font-weight:800;">4</div>
 </section>
 
-<section data-deck-skip data-label="04-a 영상 — 네 가지가 모이면, 이런 하루가 된다"
-  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함) — 「스마트팜과 함께해서 매일매일이 즐거운 사람들의 푸르른 이야기」 KBS 250116 방송. 링크: https://www.youtube.com/watch?v=2RjbgiG4Kz0
+<section data-deck-skip data-label="04-a 영상: 네 가지가 모이면, 이런 하루가 된다"
+  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함): 「스마트팜과 함께해서 매일매일이 즐거운 사람들의 푸르른 이야기」 KBS 250116 방송. 링크: https://www.youtube.com/watch?v=2RjbgiG4Kz0
 백업 검색어: ‘스마트팜 브이로그’ · ‘스마트팜 사람들 이야기 KBS’ · ‘스마트팜 완성 후 일상’.
 재생 구간: 도입부 1분 내외, 완성된 스마트팜이 일상에 가져오는 변화가 드러나는 구간 권장.
 수업 전날 반드시 처음부터 끝까지 재생해 확인. 광고·부적절한 장면이 섞이면 백업 검색어로 대체."
@@ -479,13 +479,13 @@
   </div>
 </section>
 
-<section data-label="05 접속 안내 — 이렇게 접속하세요"
-  data-speaker-notes="⏱ 접속·방 선택 4분(06:00~10:00) — 마감 10:00. 방 번호는 반드시 책상 위 보드의 스티커 번호와 같게 — 잘못 고르면 옆 친구의 보드를 원격 조종하게 된다. 첫 접속 진입 화면에서 한 번 누르면 그 PC에 고정되고 학생 화면에는 변경 버튼이 없다 — 잘못 고르면 교사가 허브 하단 “방 배정 다시 하기 (선생님용)” 또는 주소 뒤 ?room=번호로 재배정.
+<section data-label="05 접속 안내: 이렇게 접속하세요"
+  data-speaker-notes="⏱ 접속·방 선택 4분(06:00~10:00), 마감 10:00. 방 번호는 반드시 책상 위 보드의 스티커 번호와 같게 한다. 잘못 고르면 옆 친구의 보드를 원격 조종하게 된다. 첫 접속 진입 화면에서 한 번 누르면 그 PC에 고정되고 학생 화면에는 변경 버튼이 없다. 잘못 고르면 교사가 허브 하단 “방 배정 다시 하기 (선생님용)” 또는 주소 뒤 ?room=번호로 재배정한다.
 ▶ 멘트: “방 번호는 보드 스티커의 숫자와 같아요. 스티커에 esp32-07이라고 있으면 7번 방이에요. 한 번 누르면 여러분 화면에서는 못 바꾸니, 누르기 전에 짝꿍과 서로 스티커를 확인하고, 잘못 눌렀으면 바로 손 드세요.”
-초기화는 학생 각자 자기 PC에서 — 진행 데이터가 각 PC 브라우저(localStorage)에 저장되므로 교사 PC에서 눌러도 학생 PC는 초기화되지 않는다. 초기화하면 .env.local에 저장한 값과 캡스톤 변수 이름 진행도 함께 지워진다.
+초기화는 학생 각자 자기 PC에서 한다. 진행 데이터가 각 PC 브라우저(localStorage)에 저장되므로 교사 PC에서 눌러도 학생 PC는 초기화되지 않는다. 초기화하면 .env.local에 저장한 값과 캡스톤 변수 이름 진행도 함께 지워진다.
 ▶ 멘트: “초기화 버튼은 이 컴퓨터를 지난 시간에 쓴 친구의 기록을 지우는 버튼이에요. 여러분 것은 아직 아무것도 없으니 지워질 게 없어요. 안심하고 한 번씩 누르세요.”
-이때 학생들이 각자 발급받아 온 기상청 인증키(일반 인증키 Decoding)를 꺼내 두게 한다 — STEP 1에서 .env.local에 직접 써 넣는다. 사전 과제로 받아 오지 못한 학생이 있으면 STEP 1 ①단계에서 그 자리에서 발급받게 한다(즉시 발급된다).
-(선택) 영어 수업이 필요하면 화면 헤더의 언어 토글(또는 주소 뒤 ?lang=en)로 영어 UI로 진행할 수 있다 — PC별로 기억되고, 마무리 퀴즈 9문항·해설까지 영어로 나온다.
+이때 학생들이 각자 발급받아 온 기상청 인증키(일반 인증키 Decoding)를 꺼내 두게 한다. STEP 1에서 .env.local에 직접 써 넣는다. 사전 과제로 받아 오지 못한 학생이 있으면 STEP 1 ①단계에서 그 자리에서 발급받게 한다(즉시 발급된다).
+(선택) 영어 수업이 필요하면 화면 헤더의 언어 토글(또는 주소 뒤 ?lang=en)로 영어 UI로 진행할 수 있다. PC별로 기억되고, 마무리 퀴즈 9문항·해설까지 영어로 나온다.
 전환: 전원 접속·초기화 확인 후 STEP 1 표지로."
   style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
   position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;

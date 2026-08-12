@@ -168,6 +168,9 @@ export function checkVarName(spec: FarmVarSpec, raw: string, lang: Lang): VarNam
 
   // 이 줄의 이름에서 한 글자만 빠지거나 더해진 오타는 규칙 훈계가 아니라 오타로 짚는다
   //   (hum 줄에 um 을 치면 "뜻이 보이는 이름을 써요"가 뜨는 건 학생이 한 일과 다르다)
+  //   조건(길이차 ≤1 && 한쪽이 다른 쪽을 포함)은 수학적으로 삽입·삭제만 잡는다 — 진짜
+  //   치환 오타(soil→sail 같은)는 이 조건을 만족하지 못해 아래로 안 온다. 그래서 메시지도
+  //   "글자가 다르다"(치환)가 아니라 "글자가 빠지거나 남는다"(삽입·삭제)로 정확히 말한다.
   const near =
     Math.abs(s.length - spec.name.length) <= 1 &&
     (spec.name.includes(s) || s.includes(spec.name));
@@ -176,8 +179,8 @@ export function checkVarName(spec: FarmVarSpec, raw: string, lang: Lang): VarNam
       ok: false,
       error: pick(
         lang,
-        `한 글자가 다른 것 같아요 — 판서의 표에서 이 뜻에 붙은 이름을 글자 그대로 옮겨 써요. 지금 입력: 「${clip(s)}」`,
-        `One character looks off — copy the name for this meaning from the table exactly. You typed: "${clip(s)}"`
+        `글자가 하나 빠지거나 남은 것 같아요 — 판서의 표에서 이 뜻에 붙은 이름을 글자 그대로 옮겨 써요. 지금 입력: 「${clip(s)}」`,
+        `A character looks missing or extra — copy the name for this meaning from the table exactly. You typed: "${clip(s)}"`
       ),
     };
 

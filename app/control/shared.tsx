@@ -27,6 +27,7 @@ import {
 import {
   depthSummary,
   getLockedRoom,
+  isStorageLimited,
   NO_ROOM,
   RoomState,
   safeGet,
@@ -34,6 +35,8 @@ import {
   SimRow,
   Station,
   StationState,
+  useRoom,
+  useStorageLimited,
 } from "@/lib/sim";
 import { turnOffTestMode, unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
 import { Lang, pick, setLang, useLang } from "@/lib/lang";
@@ -133,6 +136,7 @@ export function LabShell({
             허브·캡스톤·퀴즈만 보는 자리에서는 켜진 줄도 몰랐다. 자료가 「학생 PC 에서는
             켜지 마세요」라고 경고하는데 정작 알아챌 자리가 없었던 셈이다. */}
         <TestModeBanner />
+        <StorageLimitedBanner />
         {/* 이름 있는 section = 랜드마크 — 헤더와 main 사이의 이 줄이 어느 랜드마크에도
             속하지 않으면 보조기술 사용자가 건너뛸 수 없다 (axe "region") */}
         {progress && (
@@ -211,11 +215,25 @@ export function RoomBadge({ room }: { room: string }) {
 }
 
 // ━━━ 방 배정 가드 — 아직 방이 잠기지 않은 채 STEP 화면에 오면 진입 화면(/control)으로 ━━━
+//   ▸ room은 useRoom()(useSyncExternalStore)으로 구독한다 — 마운트 시점 1회만 보면,
+//     이미 열려 있는 화면에서 다른 탭이 "방 배정 다시 하기"(clearRoom)를 눌러 room이
+//     나중에 NO_ROOM으로 바뀌어도 리다이렉트되지 않는다. 그 상태로 학생이 계속 활동하면
+//     저장이 방 이름표 없는 고아 키(dg_sim_state:)에 들어가 어떤 방 초기화로도 지워지지
+//     않는다. room을 의존성에 넣어 잠금 해제가 이 화면에도 곧바로 반영되게 한다.
+//   ▸ 주소창 직접 입력·새로고침·북마크 같은 "하드 로드"에서는 하이드레이션 첫 커밋이
+//     getServerSnapshot(){@link useRoom}이 강제하는 과도기 값 NO_ROOM을 그대로 담고
+//     있을 수 있다 — 그 시점에 이 effect가 먼저 돌면 room이 실제로는 정상 배정돼
+//     있는데도 클로저로 받은 과도기 값만 보고 잘못 리다이렉트해 버린다. 그래서 이
+//     effect 안에서는 클로저 room이 아니라 getLockedRoom()으로 그 순간의 실제 값을
+//     다시 확인한다 — 이 함수는 window.localStorage를 직접 읽으므로(캐시가 비어
+//     있어도) 하이드레이션 과도기의 영향을 받지 않는다. room을 의존성에는 그대로
+//     남겨 다른 탭의 방 해제(위 문단)에도 effect가 다시 돌게 한다.
 export function useRequireRoom() {
   const router = useRouter();
+  const [room] = useRoom();
   useEffect(() => {
     if (getLockedRoom() === NO_ROOM) router.replace("/control");
-  }, [router]);
+  }, [room, router]);
 }
 
 // ━━━ 세부 단계 위저드 — 한 화면에 한 단계씩 크고 직관적으로 ━━━
@@ -327,6 +345,36 @@ function TestModeToggle() {
 //   켜진 표시가 아예 없었고, 「선생님 확인」 전체화면은 그 표시를 흰 배경으로 덮기까지 했다.
 //   자료가 「학생 PC 에서는 켜지 마세요」라고 경고하는 만큼, 켜져 있으면 어느 화면에서든
 //   보이고 그 자리에서 끌 수 있어야 한다.
+// ━━━ 저장 제한 안내 띠 — 이 PC에서 localStorage 저장이 막혀 있을 때 ━━━
+//   ▸ 예전에는 허브 화면 마운트 시 1회만 프로브해서, 세션 도중(용량 소진 등) 저장이
+//     막히면 그 뒤로 이어지는 어떤 화면(STEP·센서·카메라·AI학습·캡스톤·퀴즈)에도 경고가
+//     뜨지 않았다. useStorageLimited()는 safeGet/safeSet/safeRemove가 실패를 감지한
+//     순간 곧바로 구독한 화면에 알리므로, LabShell을 쓰는 모든 화면에서 즉시 뜬다.
+export function StorageLimitedBanner() {
+  const lang = useLang();
+  const limited = useStorageLimited();
+  useEffect(() => {
+    // 이 화면에서 아직 한 번도 safeSet 등을 안 써서 storageBroken을 모르는 상태(진입 직후)도
+    // 능동 프로브로 미리 잡는다 — 실패하면 위 훅 구독이 곧바로 갱신된다.
+    if (!limited) isStorageLimited();
+  }, [limited]);
+  if (!limited) return null;
+  return (
+    <div
+      role="status"
+      className="border-b border-[#fde68a] bg-[#FFF8E7] px-4 sm:px-6 lg:px-8 py-2"
+    >
+      <p className="max-w-[1200px] mx-auto text-sm font-extrabold text-[#B45309]">
+        {pick(
+          lang,
+          "⚠️ 이 PC는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요",
+          "⚠️ Saving is limited on this PC — your progress may disappear on refresh"
+        )}
+      </p>
+    </div>
+  );
+}
+
 export function TestModeBanner() {
   const lang = useLang();
   const on = useTestMode();
@@ -451,7 +499,12 @@ export function StepWizard({
   return (
     <div>
       {/* 단계 표시줄 — 완료(✓)·현재(aria-current)·예정 칩 */}
-      <nav aria-label={pick(lang, "세부 단계", "Sub-steps")} className="mb-6 flex items-start gap-3">
+      {/* flex-wrap: 매우 좁은 폭(≈320~374px — 데스크톱 브라우저 300%+ 확대와 동등)에서
+          현재 단계 칩은 라벨을 강제로 펼쳐(whitespace-nowrap) 더 줄어들 수 없다. wrap이
+          없으면 ol이 min-w-0로 억지로 눌리면서 그 칩이 TestModeToggle과 같은 자리에
+          겹쳐 그려졌다 — wrap을 주면 안 맞을 때 토글이 통째로 다음 줄로 내려가 겹치지
+          않는다(오른쪽 정렬은 ml-auto가 새 줄에서도 그대로 지킨다). */}
+      <nav aria-label={pick(lang, "세부 단계", "Sub-steps")} className="mb-6 flex flex-wrap items-start gap-3">
         <ol className="flex flex-wrap gap-1.5 sm:gap-2 min-w-0">
           {steps.map((s, i) => {
             const isCur = i === nav.i;
@@ -1058,20 +1111,30 @@ export function DoneBanner({
   children,
   href,
   cta,
+  warn = false,
 }: {
   children: React.ReactNode;
   href: string;
   cta: React.ReactNode;
+  /** true면 이번 결과가 실제로는 이 PC에 저장되지 않았다 — 초록 체크로 성공을 확언하지
+   *  않고 경고 색으로 보여준다 (safeSet/save가 실패를 알려줬을 때 호출부에서 넘긴다) */
+  warn?: boolean;
 }) {
   return (
     <div
-      className="rounded-2xl bg-g1 text-white p-5 flex flex-wrap items-center gap-x-4 gap-y-3"
+      className={`rounded-2xl p-5 flex flex-wrap items-center gap-x-4 gap-y-3 ${
+        warn ? "bg-[#FFF8E7] border-2 border-[#fde68a] text-[#B45309]" : "bg-g1 text-white"
+      }`}
       style={{ animation: "fadeIn 0.4s" }}
     >
-      <p className="text-sm font-bold leading-relaxed flex-1 min-w-[200px]">✓ {children}</p>
+      <p className="text-sm font-bold leading-relaxed flex-1 min-w-[200px]">
+        {warn ? "⚠️" : "✓"} {children}
+      </p>
       <Link
         href={href}
-        className="inline-block bg-white text-g1 font-extrabold text-sm px-4 py-2.5 rounded-xl active:scale-[0.98] transition shrink-0"
+        className={`inline-block font-extrabold text-sm px-4 py-2.5 rounded-xl active:scale-[0.98] transition shrink-0 ${
+          warn ? "bg-white text-[#B45309] border border-[#fde68a]" : "bg-white text-g1"
+        }`}
       >
         {cta}
       </Link>

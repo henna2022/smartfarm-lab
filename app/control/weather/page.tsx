@@ -7,7 +7,7 @@
 // 실제 기상청 호출은 서버 프록시 /api/kma가 수행한다(CORS 우회).
 // ⚠ 학생 화면 문구 원칙: '연습이라', '진짜 값은 따로 있다' 류의 김 빼는 표현을 쓰지 않는다.
 //    교사가 질문을 받으면 사실대로 답하도록 교사용 자료(교안·강사 가이드)에만 적어 둔다.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CloudSun,
   Sun,
@@ -361,6 +361,13 @@ export default function WeatherStationPage() {
   const [editingKey, setEditingKey] = useState(false);
   const [keyChecking, setKeyChecking] = useState(false); // "인증키 확인 중…" 잠금 해제 연출
   const [keyError, setKeyError] = useState<string | null>(null); // 로컬 형식 검사 실패 안내
+  // 저장 성공 시 입력칸이 사라지며 포커스가 body 로 떨어지지 않도록, 저장 카드의
+  // 유일한 컨트롤(「다시 쓰기」)로 옮겨 준다. saveKey는 setTimeout 안에서 editingKey를
+  // 바꾸므로(React 이벤트 핸들러 밖) 그 setState의 커밋이 requestAnimationFrame보다
+  // 먼저 끝난다는 보장이 없다(실측으로 확인 — rAF가 먼저 돌면 버튼이 아직 없어 조용히
+  // 실패하고 포커스가 body에 남는다). 커밋 이후 실행이 보장되는 useEffect에서 옮긴다.
+  const rewriteBtnRef = useRef<HTMLButtonElement | null>(null);
+  const justSavedKeyRef = useRef(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMsg, setErrorMsg] = useState<ErrorInfo | null>(null);
   const [showRegions, setShowRegions] = useState(false);
@@ -409,6 +416,14 @@ export default function WeatherStationPage() {
   }, [simKey]);
   const keyMasked = apiKey ? `${apiKey.slice(0, 6)}…${apiKey.slice(-4)}` : null;
 
+  // editingKey가 실제로 false로 커밋된 뒤(=저장 카드가 렌더된 뒤)에만, 그리고 방금 저장이
+  // 성공했을 때만(다른 경로로 editingKey가 false가 될 때는 건드리지 않도록) 포커스를 옮긴다.
+  useEffect(() => {
+    if (!justSavedKeyRef.current || editingKey) return;
+    justSavedKeyRef.current = false;
+    rewriteBtnRef.current?.focus();
+  }, [editingKey]);
+
   // 🔑 .env.local 한 줄 저장 = 잠금 해제.
   //   ▸ checkEnvLine이 변수 이름(대문자·밑줄)·등호 양옆 공백·따옴표·세미콜론·값 길이를
   //     차례로 보고, 처음 어긋난 지점을 한국어로 짚는다. 학생이 스스로 고치는 루프.
@@ -426,6 +441,7 @@ export default function WeatherStationPage() {
       safeSet(keyStorage(room), res.value);
       setApiKey(res.value);
       setKeyDraft("");
+      justSavedKeyRef.current = true; // 입력칸이 disabled→언마운트되며 잃은 포커스를 위 useEffect가 되돌려준다
       setEditingKey(false);
       setKeyChecking(false);
       setErrorMsg(null);
@@ -859,6 +875,7 @@ export default function WeatherStationPage() {
                     </p>
                   </div>
                   <button
+                    ref={rewriteBtnRef}
                     onClick={() => {
                       setEditingKey(true);
                       setKeyDraft("");

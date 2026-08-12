@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, createRateLimiter } from "@/lib/rateLimit";
+import { clientIp, createCooldownGate, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 보드 제어 프록시 (STEP 3 원격 제어 · SQL 콘솔 · 캡스톤 실물 연동)
@@ -40,6 +40,24 @@ const ipLimit = createRateLimiter({ windowMs: 60_000, max: 240 });
 // 남의 방 펌프를 계속 눌러댈 수 있다. 실물 연동은 10초마다 평가하며 한 번에
 // 최대 2건(LED·팬)을 보내므로, 보드 하나당 분당 40이면 정상 사용에 넉넉하다.
 const deviceLimit = createRateLimiter({ windowMs: 60_000, max: 40, maxKeys: 100 });
+
+// 펌프 쿨다운 — 보드 자신이 지키는 침수 방지 쿨다운(firmware/src/main.cpp
+// PUMP_COOLDOWN_MS)과 같은 값. lib/pumpClock.ts 는 이 시각을 브라우저
+// localStorage 에만 적어 두는데, 그 기록은 그 PC의 그 브라우저에만 있다 —
+// 다른 PC·다른 브라우저·시크릿창으로 급수 버튼을 누르면 이 가드를 그냥
+// 지나쳐 명령이 그대로 나간다. 보드는 물리적으로 아직 쿨다운 중이면 그
+// 명령을 조용히 건너뛰고 pump_on 플래그만 되돌리므로(펌웨어), 화면은 물이
+// 한 방울도 안 나왔는데 "급수 완료"로 표시한다. 서버가 보드 하나당 이
+// 쿨다운 동안 pump_on:true 요청을 하나만 통과시키면, 그 사이 들어오는
+// 요청은 상류로 나가기 전에 걸러져 최소한 이 창(같은 서버리스 인스턴스)
+// 안에서는 그 오탐이 사라진다 — ipLimit·deviceLimit과 같은 최선 노력
+// 방어(서버리스라 인스턴스별)라는 한계는 동일하다.
+// createRateLimiter가 아니라 createCooldownGate를 쓴다: 슬라이딩 윈도우는 막힌
+// 재시도까지 창을 늘려 라이브락이 되고(재시도가 55초 창보다 촘촘하면 영원히 안
+// 풀림), 상류가 실패해도 판정 전에 이미 슬롯을 하나 태운다. 쿨다운 게이트는
+// start()를 상류 성공 뒤에만 불러 두 문제를 함께 막는다.
+const PUMP_COOLDOWN_MS = 55_000;
+const pumpCooldown = createCooldownGate({ windowMs: PUMP_COOLDOWN_MS, maxKeys: 100 });
 
 type Patch = Partial<{
   led_on: boolean;
@@ -96,6 +114,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
   }
 
+  // 실물 보드를 실제로 켜고 끄는 라우트라 다른 사이트발 숨은 요청부터 막는다
+  // (자세한 이유는 lib/rateLimit.ts 의 sameOrigin 주석).
+  if (!sameOrigin(req)) {
+    return NextResponse.json({ error: "BAD_ORIGIN" }, { status: 403 });
+  }
+
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -130,6 +154,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
+  // pump_on:true 요청만 쿨다운을 본다 — 끄는 요청(pump_on:false)·펌프와 무관한
+  // patch(LED·팬·LCD·핀)는 그대로 통과시킨다. 위 lib/pumpClock.ts 주석 참고.
+  // remaining()은 조회만 할 뿐 기록을 남기지 않는다 — 슬롯 소비는 상류 성공 뒤
+  // start()에서만 일어난다(아래).
+  const isPumpOn = checked.patch.pump_on === true;
+  if (isPumpOn) {
+    const leftMs = pumpCooldown.remaining(deviceId);
+    if (leftMs > 0) {
+      return NextResponse.json({ error: "PUMP_COOLDOWN", waitMs: leftMs }, { status: 429 });
+    }
+  }
+
   // 서비스 키가 있으면 그것으로 — anon 쓰기를 DB에서 잠근 뒤에도 이 경로만 살아 있다
   const key = SERVICE_KEY || ANON_KEY;
   const controller = new AbortController();
@@ -155,6 +191,10 @@ export async function POST(req: NextRequest) {
       console.error("device proxy: upstream status", res.status);
       return NextResponse.json({ error: "UPSTREAM_ERROR", status: res.status }, { status: 502 });
     }
+    // 실제로 물이 나가라는 명령이 상류까지 성공적으로 전달된 뒤에만 쿨다운을 시작한다 —
+    // 여기보다 앞에서 시작시키면 상류가 실패했을 때(네트워크 오류·5xx) 물은 안 나갔는데
+    // 슬롯만 소비되어, 곧바로 오는 정당한 재시도까지 PUMP_COOLDOWN 으로 거절하게 된다.
+    if (isPumpOn) pumpCooldown.start(deviceId);
     // PostgREST 는 배열로 돌려준다 — 클라이언트가 기대하는 형태 그대로 전달
     return NextResponse.json(await res.json());
   } catch {

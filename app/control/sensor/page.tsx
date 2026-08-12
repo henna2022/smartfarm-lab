@@ -46,6 +46,7 @@ import {
   secondsSince,
   serverNow,
   hasFreshReading,
+  DeviceApiError,
   EduReading,
   EduDevice,
 } from "@/lib/eduSupabase";
@@ -68,7 +69,7 @@ import {
   useAutoGrowTextarea,
 } from "../shared";
 import { useLang, pick, numJosa, type Lang } from "@/lib/lang";
-import { markPumpSent, pumpWaitLeftMs } from "@/lib/pumpClock";
+import { markPumpSent, pumpWaitLeftMs, BOARD_PUMP_COOLDOWN_MS } from "@/lib/pumpClock";
 import { GPIO_PINS, stablePinOrder } from "./stablePinOrder";
 import {
   Thermometer,
@@ -115,6 +116,11 @@ const STALE_SEC = 50;
 // 학생이 다음 핀을 덮어써서 앞 핀이 영영 펄스를 내지 않는다.
 const PROBE_COOLDOWN_MS = 4000;
 const PROBE_MAX_LOCK_MS = 30_000; // 보드가 끝내 응답하지 않아도 이만큼이면 푼다
+// pump_on 은 보드가 급수를 마치고 스스로 false 로 되돌리는 것 말고는 지우는 경로가
+// 없다(서버·DB에는 되돌리는 코드가 없다) — probe_pin 의 PROBE_MAX_LOCK_MS 와 같은
+// 이유로, 보드가 끝내 응답하지 않아도 이만큼이면 이 탭에서만 버튼을 다시 눌러 볼 수
+// 있게 푼다(실제 pump_on 값은 안 건드린다 — 보드가 나중에 응답하면 그때 정상 처리됨).
+const PUMP_MAX_LOCK_MS = 30_000;
 // 펌프(23번)는 급수 쿨다운 55초를 급수와 공유한다. 쿨다운 중이면 보드가 펄스를
 // 생략하고 플래그만 되돌리는데, 앱에서는 그것이 "정상 처리"와 똑같이 보인다 —
 // 학생은 23번을 "아무 일 없음"으로 확신하고 채점에서 틀린다. 그래서 앱이 마지막
@@ -177,6 +183,15 @@ const GUESS_OPTIONS: Record<Lang, { value: "" | GuessKey; label: string }[]> = {
 //     같은 내용의 REST PATCH 로 바꿔 보낸다. 그 외에는 요청 자체가 나가지 않는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 type SqlCheck = { ok: true; value: string | null } | { ok: false; error: string };
+
+// 값(또는 SELECT의 보드 id) 바로 뒤에 세미콜론이 있어도, 그 뒤로 공백·세미콜론을 건너뛴
+// 자리에 아직 내용이 남아 있으면 절(where/order by)을 빠뜨린 게 아니라 세미콜론을 하나
+// 더 찍었을 뿐이다 — checkEduSql·checkEduSelectSql 두 곳의 절 누락 검사가 공유한다.
+function hasMoreAfterSemicolon(s: string, i: number): boolean {
+  let j = i;
+  while (j < s.length && (s[j] === ";" || /\s/.test(s[j]))) j++;
+  return j < s.length;
+}
 
 function checkEduSql(
   input: string,
@@ -333,16 +348,24 @@ function checkEduSql(
       // 그대로 두면 "이름은 작은따옴표로 감싸요"가 되어 null 은 따옴표를 쓰지 않는다는
       // 이 단계의 가르침과 정면으로 어긋난다.
       const wBare = w.replace(/;+$/, "");
-      if (wBare === "null" && w !== "null") {
-        value = null;
-        i += wBare.length;
-      } else if (w === "null") {
+      if (w === "null") {
         value = null;
         i += w.length;
+      } else if (wBare === "null") {
+        value = null;
+        i += wBare.length;
       } else if (w.toLowerCase() === "null") {
         return m(
           `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
           `Write SQL keywords in lowercase. You typed: "${w}"`
+        );
+      } else if (/^null[^;\s]/.test(w)) {
+        // null 바로 뒤에 빈칸 없이 다음 글자(주로 where)가 붙은 경우 — "따옴표로 감싸라"고
+        // 안내하면, 학생이 그대로 따옴표를 씌워 358행의 "null은 따옴표를 쓰지 않아요"와
+        // 서로 반대로 안내하는 무한 루프가 된다. 실제 원인(빈칸 누락)을 짚는다.
+        return m(
+          `null 다음에는 빈칸을 한 칸 띄우고 써요. 지금 입력: 「${w}」`,
+          `Put a space after null. You typed: "${w}"`
         );
       } else {
         return m(
@@ -393,19 +416,37 @@ function checkEduSql(
     // where 절을 빠뜨리면 word()가 "18;" 을 통째로 잡아 "핀 번호는 숫자로 써요"가 뜬다 —
     // 학생은 분명히 18을 썼는데. 뒤딸린 세미콜론을 떼고 보고, 아래 where 가드로 넘긴다.
     const wNum = w.replace(/;+$/, "");
-    if (!/^\d+$/.test(wNum))
+    // 숫자 뒤에 빈칸 없이 다음 글자(주로 where)가 바로 붙으면(예: "18where") 아래 정규식이
+    // 통째로 탈락해 "숫자로 써요"라는, 이미 맞는 숫자를 다시 고치라는 오진이 나간다.
+    // 앞쪽이 숫자로 시작하는지 먼저 갈라 실제 원인(빈칸 누락)을 짚는다.
+    const numMatch = /^(\d+)([^\d;\s].*)?$/.exec(wNum);
+    if (!numMatch)
       return m(`핀 번호는 숫자로 써요. 지금 입력: 「${w}」`, `Write the pin number as digits. You typed: "${w}"`);
-    if (!GPIO_PINS.includes(Number(wNum) as (typeof GPIO_PINS)[number]))
+    if (numMatch[2])
       return m(
-        `이 실습에서는 ${[...GPIO_PINS].join("·")} 핀만 시험할 수 있어요. 지금 입력: 「${wNum}」`,
-        `In this activity you can only try pins ${[...GPIO_PINS].join("·")}. You typed: "${wNum}"`
+        `핀 번호 다음에는 빈칸을 한 칸 띄우고 써요. 지금 입력: 「${w}」`,
+        `Put a space after the pin number. You typed: "${w}"`
       );
-    value = wNum;
-    i += wNum.length;
+    const numStr = numMatch[1];
+    if (!GPIO_PINS.includes(Number(numStr) as (typeof GPIO_PINS)[number]))
+      return m(
+        `이 실습에서는 ${[...GPIO_PINS].join("·")} 핀만 시험할 수 있어요. 지금 입력: 「${numStr}」`,
+        `In this activity you can only try pins ${[...GPIO_PINS].join("·")}. You typed: "${numStr}"`
+      );
+    value = numStr;
+    i += numStr.length;
   }
   // 값 뒤에서 문장이 끝나 버렸다면 where 절을 통째로 빠뜨린 것이다. 그대로 spaceAfter 로
   // 넘기면 「값」 뒤에 빈칸을 띄우라는 반대 방향 안내가 나가고, 세미콜론을 지웠다 붙였다
   // 하는 사이를 오가게 된다.
+  // 다만 값 바로 뒤에 세미콜론을 하나 더 찍고 그 뒤로 where 절을 정상적으로 이어 쓴
+  // 경우("... = 'HANA'; where id = ...")는 where 절이 빠진 게 아니라 세미콜론이 하나
+  // 더 있는 것이다 — 뒤에 내용이 더 남아 있는지 먼저 확인해 진짜 원인을 짚는다.
+  if (i < s.length && s[i] === ";" && hasMoreAfterSemicolon(s, i))
+    return m(
+      "값 바로 뒤에 세미콜론(;)이 하나 더 있어요 — 세미콜론은 문장 맨 끝에 딱 한 번만 써요. 여기 세미콜론을 지우고 where로 바로 이어서 쓰세요.",
+      "There's an extra semicolon (;) right after the value — a statement has only one, at the very end. Remove this one and continue straight into where."
+    );
   if (i >= s.length || s[i] === ";")
     return m(
       "where 절이 빠졌어요 — 어느 보드를 바꿀지 정해 줘야 해요. (where 없이 실행하면 반 전체 보드가 바뀌어요)",
@@ -643,12 +684,20 @@ function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): 
             );
           // 마지막 컬럼 뒤에 콤마를 하나 더 붙이면 다음 낱말(from)이 컬럼 자리로 흘러온다 —
           // 그대로 두면 "from 은 쓸 수 없는 컬럼"이라며, 바로 다음 검사가 요구하는 낱말을
-          // 학생에게 되돌려 준다(시킨 대로 고치면 더 멀어진다).
-          if (["from", "where", "order", "limit"].includes(name.toLowerCase()))
+          // 학생에게 되돌려 준다(시킨 대로 고치면 더 멀어진다). 단, 이 예약어가 columns
+          // 없이(루프 첫 반복, 즉 "select from …"처럼 컬럼을 하나도 안 쓴 경우) 나타나면
+          // 콤마는 애초에 없다 — 그 경우는 "컬럼을 안 썼다"는 진짜 원인을 짚어준다.
+          if (["from", "where", "order", "limit"].includes(name.toLowerCase())) {
+            if (columns.length === 0)
+              return m(
+                `조회할 컬럼을 먼저 써야 해요 — 「${name}」 앞에 컬럼 이름이 없어요. temp·hum·soil·created_at 중에서 적어요.`,
+                `Write the columns before "${name}" — there's no column name in front of it. Choose from temp, hum, soil, created_at.`
+              );
             return m(
               `콤마(,)를 하나 더 썼어요 — 마지막 컬럼 뒤에는 콤마를 붙이지 않아요.`,
               `You wrote one comma too many — don't put a comma after the last column.`
             );
+          }
           return m(
             `조회할 수 있는 컬럼은 temp·hum·soil·created_at뿐이에요. 지금 입력: 「${name}」`,
             `The only columns you can select are temp, hum, soil, and created_at. You typed: "${name}"`
@@ -863,6 +912,13 @@ function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): 
   // 9) order by created_at desc limit N (컬럼 목록일 때만)
   //   여기서 문장이 세미콜론으로 끝나 버렸다면 order by 절을 통째로 빠뜨린 것이다.
   //   그대로 spaceAfter 로 넘기면 「'esp32-01'」 뒤에 빈칸을 띄우라는 엉뚱한 안내가 나간다.
+  //   다만 보드 id 바로 뒤에 세미콜론을 하나 더 찍고 order by를 정상적으로 이어 쓴
+  //   경우는 order by 절이 빠진 게 아니라 세미콜론이 하나 더 있는 것이다.
+  if (s[i] === ";" && hasMoreAfterSemicolon(s, i))
+    return m(
+      "보드 id 바로 뒤에 세미콜론(;)이 하나 더 있어요 — 세미콜론은 문장 맨 끝에 딱 한 번만 써요. 여기 세미콜론을 지우고 order by로 바로 이어서 쓰세요.",
+      "There's an extra semicolon (;) right after the board id — a statement has only one, at the very end. Remove this one and continue straight into order by."
+    );
   if (s[i] === ";")
     return m(
       "order by 절이 빠졌어요 — 최신 것부터 보려면 정렬과 개수를 함께 적어요.",
@@ -971,9 +1027,12 @@ function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): 
 
   let limit = 0;
   {
-    // word()는 공백에서만 끊기므로, 바로 붙는 세미콜론(limit 5;)은 떼어내고 검사한다
+    // word()는 공백에서만 끊기므로, 바로 붙는 세미콜론(limit 5;)은 떼어내고 검사한다.
+    // 세미콜론이 두 개 이상(limit 5;;)이어도 숫자 자체는 맞으므로 전부 떼어낸다 — 하나만
+    // 떼면 "5;"가 남아 숫자 검사에서 걸려 "limit은 숫자로 써요"라는 엉뚱한 오진이 나간다.
+    // 남은 세미콜론은 뒤 10)에서 정확히 "세미콜론 뒤에는 아무것도 쓰지 않아요"로 짚는다.
     const raw = word();
-    const w = raw.endsWith(";") ? raw.slice(0, -1) : raw;
+    const w = raw.replace(/;+$/, "");
     if (!/^\d+$/.test(w))
       return m(`limit은 숫자로 써요. 지금 입력: 「${w}」`, `Write limit as digits. You typed: "${w}"`);
     const n = Number(w);
@@ -1656,6 +1715,9 @@ function RealSensorLab({
   const [fanMsg, setFanMsg] = useState<string | null>(null);
   const [pumpPending, setPumpPending] = useState(false); // PATCH 전송 중 (연타 방지 1차)
   const [pumpMsg, setPumpMsg] = useState<string | null>(null);
+  // pump_on 이 PUMP_MAX_LOCK_MS 를 넘도록 true 인 채면(보드가 응답하지 않는다는 뜻) 이
+  // 탭에서만 버튼을 다시 눌러 볼 수 있게 푼다 — 아래 pumpOn 감시 효과가 관리한다.
+  const [pumpForceUnlocked, setPumpForceUnlocked] = useState(false);
 
   // ── ② LCD에 내 이름 (NEW — SQL 콘솔) ──
   const [lcdSql, setLcdSql] = useState("");
@@ -1700,6 +1762,7 @@ function RealSensorLab({
   const pollSeqRef = useRef(0); // 폴링 응답 순서 역전 가드 (늦게 도착한 옛 응답 무시)
   const activatedRef = useRef(active);
   const pumpRunningRef = useRef(false); // pump_on=true를 한 번이라도 봤는가 (완료 감지용)
+  const pumpTimer = useRef<ReturnType<typeof setTimeout> | null>(null); // PUMP_MAX_LOCK_MS 강제 해제용
 
   // 신선도 배지용 1초 시계
   useEffect(() => {
@@ -1707,10 +1770,11 @@ function RealSensorLab({
     return () => clearInterval(t);
   }, []);
 
-  // GPIO 재전송 잠금 타이머 정리 (언마운트 누수 방지)
+  // GPIO 재전송 잠금·펌프 강제 해제 타이머 정리 (언마운트 누수 방지)
   useEffect(
     () => () => {
       if (probeTimer.current) clearTimeout(probeTimer.current);
+      if (pumpTimer.current) clearTimeout(pumpTimer.current);
     },
     []
   );
@@ -1789,12 +1853,11 @@ function RealSensorLab({
         setDevice(updated);
         setLedMsg(
           want
-            ? pick(
-                lang,
+            ? withStaleNote(
                 "명령 전송 완료! 실제 보드의 LED가 켜집니다 (보드가 명령을 받아 가는 데 보통 10초쯤 걸려요)",
                 "Command sent! The real board's LED turns on (it usually takes about 10 seconds for the board to pick up the command)"
               )
-            : pick(lang, "명령 전송 완료! 실제 보드의 LED가 꺼집니다", "Command sent! The real board's LED turns off")
+            : withStaleNote("명령 전송 완료! 실제 보드의 LED가 꺼집니다", "Command sent! The real board's LED turns off")
         );
       } else {
         setLedMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
@@ -1820,12 +1883,11 @@ function RealSensorLab({
         setDevice(updated);
         setFanMsg(
           want
-            ? pick(
-                lang,
+            ? withStaleNote(
                 "명령 전송 완료! 실제 보드의 환기팬이 돌아가요 (보드가 명령을 받아 가는 데 보통 10초쯤 걸려요)",
                 "Command sent! The real board's vent fan starts spinning (it usually takes about 10 seconds for the board to pick up the command)"
               )
-            : pick(lang, "명령 전송 완료! 실제 보드의 환기팬이 멈춰요", "Command sent! The real board's vent fan stops")
+            : withStaleNote("명령 전송 완료! 실제 보드의 환기팬이 멈춰요", "Command sent! The real board's vent fan stops")
         );
       } else {
         setFanMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
@@ -1843,8 +1905,28 @@ function RealSensorLab({
   // 폴링으로 false 복귀를 감지해 "급수 완료"를 표시한다.
   const pumpOn = device?.pump_on ?? false;
   const pumpSupported = pumpColumnAvailable(); // false면 DB에 migration-002 미적용
+  // pump_on 을 false 로 되돌리는 주체는 보드뿐이다(앱·서버·DB 어디에도 되돌리는 경로가
+  // 없다) — 보드가 명령을 받아 간 뒤 응답을 멈추면(세션 중 몇 시간씩 조용해지는 사례가
+  // 실제로 있다) 이 값은 그 세션 내내 true 로 남아 "물 주기" 버튼이 영구히 잠긴다.
+  // PROBE_MAX_LOCK_MS 와 같은 이유로 PUMP_MAX_LOCK_MS 뒤에는 이 탭에서만 강제로 푼다.
+  const armPumpTimer = () => {
+    if (pumpTimer.current) clearTimeout(pumpTimer.current);
+    pumpTimer.current = setTimeout(() => {
+      pumpTimer.current = null;
+      setPumpForceUnlocked(true);
+      setPumpMsg(
+        pick(
+          lang,
+          `보드가 ${Math.round(PUMP_MAX_LOCK_MS / 1000)}초 넘게 응답하지 않아요 — 아래 버튼을 다시 눌러 볼 수 있어요. 보드가 나중에 연결되면 그때 급수될 수 있어요. 계속 이러면 선생님께 알려주세요.`,
+          `The board hasn't responded in over ${Math.round(PUMP_MAX_LOCK_MS / 1000)}s — you can try the button again. If the board reconnects later, it may still water then. Tell your teacher if this keeps happening.`
+        )
+      );
+    }, PUMP_MAX_LOCK_MS);
+  };
   const runPump = async () => {
-    if (pumpPending || pumpOn) return; // 연타·급수 중 재전송 방지
+    // pumpForceUnlocked 면 서버 값(pumpOn)이 아직 true(옛 명령이 안 풀렸어도) 다시
+    // 시도할 수 있게 한다 — 실제 물넘침 방지는 바로 아래 leftMs 쿨다운 검사가 맡는다.
+    if (pumpPending || (pumpOn && !pumpForceUnlocked)) return; // 연타·급수 중 재전송 방지
     // 보드 쿨다운(55초, 명령 지연 포함) 안에서 다시 누르면 보드는 급수를 건너뛰고 플래그만
     // 되돌린다 — 그러면 아래 "급수 완료" 효과가 물 한 방울 없이 발화한다. 23번 탐구 직후도
     // 같다(펌웨어가 탐구 펄스를 급수 이력으로 계산한다). 보내기 전에 막고 남은 초를 알려준다.
@@ -1867,20 +1949,37 @@ function RealSensorLab({
       if (updated) {
         setDevice(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
         markPumpSent(room); // 23번 탐구·캡스톤 연동이 같은 시각을 보고 쿨다운을 안내한다
+        setPumpForceUnlocked(false); // 새로 보낸 시도이니 강제 해제 상태는 다시 잠근다
+        armPumpTimer(); // 이번 시도도 PUMP_MAX_LOCK_MS 안에 안 풀리면 다시 강제로 푼다
         setPumpMsg(pick(lang, "급수 명령 전송! 보드가 4초 동안 물을 주고 스스로 멈춰요…", "Watering command sent! The board waters for 4 seconds, then stops on its own…"));
       } else {
         setPumpMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
-    } catch {
-      setPumpMsg(
-        pumpColumnAvailable()
-          ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
-          : pick(
-              lang,
-              "데이터베이스에 아직 펌프 준비가 안 됐어요. 선생님께 알려주세요. (migration-002 실행 필요)",
-              "The database isn't set up for the pump yet. Please tell your teacher. (Run migration-002.)"
-            )
-      );
+    } catch (e) {
+      // 서버가 펌프 쿨다운으로 거절한 경우(PUMP_COOLDOWN) — 다른 PC·브라우저에서
+      // 방금 눌러 이 화면의 localStorage 기록(위 leftMs 가드)이 못 잡은 상황이다.
+      // "인터넷을 확인하라"는 안내는 원인과 다르므로, 서버가 알려준 남은 시간 그대로
+      // 보여준다(급수가 안 됐다는 사실 자체는 정확하다 — 거절이라 아예 나가지 않았다).
+      if (e instanceof DeviceApiError && e.code === "PUMP_COOLDOWN") {
+        const leftSec = Math.ceil((e.waitMs ?? BOARD_PUMP_COOLDOWN_MS) / 1000);
+        setPumpMsg(
+          pick(
+            lang,
+            `보드가 물넘침을 막으려고 쉬는 중이에요(다른 화면에서 방금 눌렀을 수 있어요) — 지금 보내면 물이 안 나와요. ${leftSec}초 뒤에 다시 눌러 주세요.`,
+            `The board is resting to prevent overflow (another screen may have just triggered it) — sending now won't water. Try again in ${leftSec} seconds.`
+          )
+        );
+      } else {
+        setPumpMsg(
+          pumpColumnAvailable()
+            ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+            : pick(
+                lang,
+                "데이터베이스에 아직 펌프 준비가 안 됐어요. 선생님께 알려주세요. (migration-002 실행 필요)",
+                "The database isn't set up for the pump yet. Please tell your teacher. (Run migration-002.)"
+              )
+        );
+      }
     } finally {
       setPumpPending(false);
     }
@@ -1889,11 +1988,20 @@ function RealSensorLab({
   // 급수 완료 감지: pump_on true → (보드가 4초 뒤 스스로 끔) → 폴링에서 false로 복귀
   useEffect(() => {
     if (pumpOn) {
+      // 이 탭이 보낸 게 아니라(새로고침·다른 탭에서 이미 true였던 값을 지금 처음
+      // 보는 경우도) 타이머가 아직 없으면 여기서도 같은 최대 대기를 건다.
+      if (!pumpRunningRef.current && !pumpTimer.current) armPumpTimer();
       pumpRunningRef.current = true;
     } else if (pumpRunningRef.current) {
       pumpRunningRef.current = false;
+      if (pumpTimer.current) {
+        clearTimeout(pumpTimer.current);
+        pumpTimer.current = null;
+      }
+      setPumpForceUnlocked(false);
       setPumpMsg(pick(lang, "급수 완료! 보드가 4초 급수를 마치고 스스로 펌프를 껐어요.", "Watering done! The board finished the 4-second watering and turned the pump off by itself."));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- armPumpTimer는 이 렌더의 최신 lang을 이미 캡처한다(재실행 대상 아님)
   }, [pumpOn, lang]);
 
   // ━━━ ② LCD에 내 이름 — SQL 직접 타이핑 → 검사 통과 시 devices.lcd_name PATCH ━━━
@@ -1920,13 +2028,11 @@ function RealSensorLab({
         setLcdDone(true);
         setLcdMsg(
           res.value === null
-            ? pick(
-                lang,
+            ? withStaleNote(
                 "값을 null로 되돌렸어요 — 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
                 "Reset the value to null — the board returns to its default screen in about 10 seconds."
               )
-            : pick(
-                lang,
+            : withStaleNote(
                 "보드가 명령을 받아 갈 때까지 10초쯤 걸려요. 내 보드 화면을 지켜보세요.",
                 "It takes about 10 seconds for the board to pick up the command. Watch your board's screen."
               )
@@ -1961,8 +2067,7 @@ function RealSensorLab({
       if (updated) {
         setDevice(updated);
         setLcdMsg(
-          pick(
-            lang,
+          withStaleNote(
             "값을 null로 되돌렸어요 — 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
             "Reset the value to null — the board returns to its default screen in about 10 seconds."
           )
@@ -2012,6 +2117,7 @@ function RealSensorLab({
     // 보낸 시각은 잠그기 **전에** 찍는다 — 아래 해제 효과가 이 값으로 "아직 이른 해제"를
     // 걸러내는데, PATCH 응답을 기다린 뒤에 찍으면 그 사이에 효과가 먼저 돌아
     // (0 기준이라 경과가 무한대로 보여) 잠금이 그 자리에서 풀린다.
+    // eslint-disable-next-line react-hooks/purity -- runProbeSql 은 onRun 으로 넘기는 이벤트 핸들러라 렌더가 아니다; 시각은 PATCH 전에 찍어야 한다
     probeSentAt.current = Date.now();
     setProbeCooling(true);
     try {
@@ -2021,8 +2127,7 @@ function RealSensorLab({
         setTriedPins((s) => new Set(s).add(n));
         setProbeOk(pick(lang, "UPDATE 1 — 1개 행이 바뀌었어요", "UPDATE 1 — 1 row changed"));
         setProbeMsg(
-          pick(
-            lang,
+          withStaleNote(
             `GPIO ${n}에 신호를 보냈어요 — 보드에서 무슨 일이 생기는지 잘 지켜보세요. 보드가 처리한 뒤 probe_pin 값은 스스로 null로 돌아가요.`,
             `Sent a signal to GPIO ${n} — watch closely to see what happens on the board. After the board handles it, probe_pin resets to null by itself.`
           )
@@ -2073,6 +2178,23 @@ function RealSensorLab({
       ? Math.max(0, Math.round((now - lastArrivalAt) / 1000))
       : null;
   const stale = ageSec == null || ageSec > STALE_SEC;
+  // LED·환기팬·LCD·GPIO 조작은 DB PATCH가 성공하면 곧장 "명령 전송 완료!"처럼 확정적으로
+  // 말한다 — 그런데 이 mode="real" 판정은 페이지 진입 시 딱 1회만 보고 그 뒤로는 다시
+  // 안 본다. 보드가 세션 도중 조용해져도(오늘 esp32-01처럼 몇 시간씩 끊기는 사례가 실제로
+  // 있다) 화면은 계속 "성공"만 말하고 실물이 왜 안 움직이는지는 어디에도 안내가 없다.
+  // app/control/app/page.tsx의 RealActuatorBridge가 똑같은 실패 유형을 이미 겪고
+  // hasFreshReading 재검사로 고쳤다(그 파일 1898-1901행 주석) — 여기서는 위 stale(이미
+  // 매 폴링마다 다시 계산됨)을 그대로 재사용해, 막지는 않되(체험 모드로 강제 전환하면
+  // 이미 진행한 SQL·GPIO 기록이 흐트러진다) 명령을 보낼 때 보드가 조용하다는 사실만
+  // 덧붙인다.
+  const withStaleNote = (ko: string, en: string) =>
+    stale
+      ? pick(
+          lang,
+          `${ko} (보드가 ${STALE_SEC}초 넘게 조용해요 — 저장은 됐지만 실물은 아직 안 움직였을 수 있어요. 전원·WiFi를 확인해 보세요.)`,
+          `${en} (The board has been quiet for over ${STALE_SEC}s — this saved, but the real board may not have moved yet. Check its power and WiFi.)`
+        )
+      : pick(lang, ko, en);
   // 5회 = 폴링 2초 × 5 ≈ 10초. 타임아웃(5초)이 겹쳐 한 번에 두세 개가 함께 실패하므로
   //   실제로는 그보다 빨리 뜬다 — 상류가 죽은 자리에서 교사가 빨리 알아채는 편이 낫다.
   const troubled = failCount >= 5; // 연속 실패 → 네트워크 문제 안내
@@ -2846,22 +2968,28 @@ function RealSensorLab({
               <div className="mt-4 pt-4 border-t border-brd flex items-center gap-3 flex-wrap">
                 <button
                   onClick={runPump}
-                  disabled={pumpPending || pumpOn || !pumpSupported}
+                  disabled={pumpPending || (pumpOn && !pumpForceUnlocked) || !pumpSupported}
                   className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <Droplets className="w-4 h-4 shrink-0" />
-                  {pumpOn ? pick(lang, "급수 중… (4초)", "Watering… (4s)") : pick(lang, "물 주기 (펌프 4초)", "Water (pump 4s)")}
+                  {pumpOn && pumpForceUnlocked
+                    ? pick(lang, "다시 시도", "Try again")
+                    : pumpOn
+                      ? pick(lang, "급수 중… (4초)", "Watering… (4s)")
+                      : pick(lang, "물 주기 (펌프 4초)", "Water (pump 4s)")}
                 </button>
                 <span
                   className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                    pumpOn ? "bg-[#E9F2FC] text-[#2B6CB0]" : "bg-[#F2F2EE] text-txt3"
+                    pumpOn && !pumpForceUnlocked ? "bg-[#E9F2FC] text-[#2B6CB0]" : pumpOn ? "bg-[#FFF8E7] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
                   }`}
                 >
                   {pumpPending
                     ? pick(lang, "전송 중…", "Sending…")
-                    : pumpOn
-                      ? pick(lang, "● 급수 중 — 곧 스스로 멈춰요", "● Watering — will stop by itself soon")
-                      : pick(lang, "○ 펌프 대기", "○ Pump idle")}
+                    : pumpOn && pumpForceUnlocked
+                      ? pick(lang, "△ 보드 응답 없음", "△ No response from board")
+                      : pumpOn
+                        ? pick(lang, "● 급수 중 — 곧 스스로 멈춰요", "● Watering — will stop by itself soon")
+                        : pick(lang, "○ 펌프 대기", "○ Pump idle")}
                 </span>
               </div>
               {pumpMsg && (
