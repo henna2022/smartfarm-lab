@@ -7,6 +7,7 @@
 //   ▸ ConceptCard / StatusPill / StepTitle / StationTitle / FlowDiagram
 //   ▸ SupabasePanel — 실습용 Supabase 테이블(행 INSERT 연출) ★핵심
 //   ▸ CodeView    — 타이핑 없이 자동으로 값이 채워지는 읽기용 코드
+//   ▸ CodeCell    — VSCode풍 다크 코드 입력 셀 (카메라·YOLO·앱·센서 4개 스테이션 공용, memo)
 //   ▸ Term        — 어려운 용어에 붙이는 클릭형 설명 말풍선
 //
 //   세부 단계 위저드는 stepWizard.tsx, 교사확인 버튼·진행 배지는 teacherCheck.tsx,
@@ -16,8 +17,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
-import { Sprout, Database, FlaskConical, Languages } from "lucide-react";
+import { memo, useEffect, useId, useRef, useState } from "react";
+import { Sprout, Database, FlaskConical, Languages, Play } from "lucide-react";
 import {
   getLockedRoom,
   isStorageLimited,
@@ -441,6 +442,200 @@ export function CodeView({ parts }: { parts: CodePart[] }) {
     </pre>
   );
 }
+
+// ━━━ VSCode풍 다크 코드 입력 셀 — 카메라·YOLO·앱·센서 4개 스테이션 공용 ━━━
+//   ▸ 컨테이너·타이틀 바(점 3개)·오류/안내/성공 콘솔·실행 바 구조는 네 스테이션이 전부
+//     같았고, 스테이션마다 그 부분집합만 복붙해 썼다 — 여기서 하나로 합친다.
+//   ▸ gutterRows 를 주면 왼쪽에 줄 번호 열이 생긴다(카메라의 코드 셀·센서의 SQL 콘솔).
+//     생략하면 줄 번호 없이 좌우 패딩만 준다(YOLO·앱의 코드 셀 — prefixLines 읽기 전용
+//     안내 줄은 이쪽에서만 쓴다). taRows 는 textarea 자체의 rows(생략 시 gutterRows ?? 1).
+//   ▸ label 을 생략하면 filename 이 그대로 스크린리더용 이름이 된다(YOLO·앱의 기존 방식) —
+//     SQL 콘솔·카메라 코드 셀처럼 파일명과 다른 이름이 필요할 때만 label 을 넘긴다.
+//   ▸ 학생이 문장 전체를 직접 타이핑한다 — 빈칸 채우기 없음.
+//   ▸ memo — 학습 epoch 진행·방 상태 변경 등 부모의 잦은 리렌더에 안 흔들리도록.
+export const CodeCell = memo(function CodeCell({
+  id,
+  label,
+  filename,
+  value,
+  onChange,
+  onRun,
+  runLabel,
+  gutterRows,
+  taRows,
+  prefixLines,
+  enterRuns,
+  placeholder,
+  inputDisabled,
+  runDisabled,
+  error,
+  notice,
+  success,
+  statusText,
+  extraButtons,
+}: {
+  id: string;
+  /** sr-only 접근성 이름 — 생략하면 filename 을 그대로 쓴다 */
+  label?: string;
+  filename: string;
+  value: string;
+  onChange: (v: string) => void;
+  onRun: () => void;
+  runLabel: string;
+  /** 줄 번호 열의 줄 수 — 생략하면 줄 번호 없이 좌우 패딩만(YOLO·앱 형) */
+  gutterRows?: number;
+  /** textarea rows 속성 — 생략하면 gutterRows ?? 1 */
+  taRows?: number;
+  /** textarea 위 읽기 전용 안내 줄(들) — YOLO 의 실측값·목표 수식 힌트 등 */
+  prefixLines?: string[];
+  /** 한 줄 셀에서 Enter로 바로 실행 (여러 줄 셀은 Enter가 줄바꿈이어야 하므로 끔) */
+  enterRuns?: boolean;
+  placeholder?: string;
+  inputDisabled?: boolean;
+  runDisabled?: boolean;
+  error?: string | null;
+  notice?: string | null;
+  /** 실행 결과 줄(초록 콘솔) — SQL 실행 성공 등, 오류와 동시에 뜨지 않는다 */
+  success?: string | null;
+  /** 실행 바 오른쪽 끝 상태 문구(예: "문장을 다 쓰고 실행을 눌러요") */
+  statusText?: string;
+  /** 실행 버튼 옆 추가 버튼(예: 구제 버튼·지우기 버튼) */
+  extraButtons?: React.ReactNode;
+}) {
+  const taRef = useAutoGrowTextarea(value);
+  const srLabel = label ?? filename;
+  const onKeyDown = enterRuns
+    ? (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        // 한글 조합 중 Enter(조합 확정)에는 실행하지 않는다
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          onRun();
+        }
+      }
+    : undefined;
+  return (
+    <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
+      {/* 창 타이틀 바 */}
+      <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
+        <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
+          <span className="w-3 h-3 rounded-full bg-[#f87171]" />
+          <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
+          <span className="w-3 h-3 rounded-full bg-[#34d399]" />
+        </span>
+        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
+          {filename}
+        </span>
+      </div>
+      {/* 입력 영역 — gutterRows 가 있으면 줄 번호 열 + 자유 타이핑(카메라·센서),
+          없으면 줄 번호 없이 좌우 패딩 + prefixLines 안내 줄(YOLO·앱) */}
+      {gutterRows != null ? (
+        <div className="flex py-3">
+          <span
+            aria-hidden="true"
+            className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8] select-none font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed whitespace-pre"
+          >
+            {Array.from({ length: gutterRows }, (_, i) => i + 1).join("\n")}
+          </span>
+          <label htmlFor={id} className="sr-only">
+            {srLabel}
+          </label>
+          <textarea
+            id={id}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
+            ref={taRef}
+            disabled={inputDisabled}
+            rows={taRows ?? gutterRows}
+            placeholder={placeholder}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll"
+          />
+        </div>
+      ) : (
+        <div className="py-3 px-3.5">
+          {prefixLines?.map((line, idx) => (
+            <p
+              key={idx}
+              className="font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#7d97a6] select-none"
+            >
+              {line}
+            </p>
+          ))}
+          <label htmlFor={id} className="sr-only">
+            {srLabel}
+          </label>
+          <textarea
+            ref={taRef}
+            id={id}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
+            disabled={inputDisabled}
+            rows={taRows ?? 1}
+            placeholder={placeholder}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 thin-scroll"
+          />
+        </div>
+      )}
+      {/* 오류 콘솔 — 처음 어긋난 지점을 짚어 스스로 고치게 한다 */}
+      {error && (
+        <div
+          role="alert"
+          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] font-mono text-[11.5px] leading-relaxed text-[#fca5a5]"
+          style={{ animation: "fadeIn 0.2s ease-out" }}
+        >
+          ERROR: {error}
+        </div>
+      )}
+      {/* 안내 줄 — 오류는 아니지만 값이 조정된 경우(클램프) 등 */}
+      {!error && notice && (
+        <div
+          role="status"
+          className="px-3.5 py-2.5 bg-[#2a2411] border-t border-[#7f6a1d] font-mono text-[11.5px] leading-relaxed text-[#fde68a]"
+          style={{ animation: "fadeIn 0.2s ease-out" }}
+        >
+          {notice}
+        </div>
+      )}
+      {/* 실행 결과 줄(초록 콘솔) — SQL 실행 성공 등 */}
+      {!error && success && (
+        <div
+          role="status"
+          className="px-3.5 py-2.5 bg-[#0c2818] border-t border-[#14532d] font-mono text-[11.5px] leading-relaxed text-[#7ee2b8]"
+          style={{ animation: "fadeIn 0.2s ease-out" }}
+        >
+          {success}
+        </div>
+      )}
+      {/* 실행 바 */}
+      <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
+        <button
+          type="button"
+          onClick={onRun}
+          disabled={runDisabled}
+          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
+        >
+          <Play className="w-3.5 h-3.5 shrink-0" />
+          {runLabel}
+        </button>
+        {extraButtons}
+        {statusText && (
+          <span className="text-[11px] font-mono text-[#94a3b8]" role="status">
+            {statusText}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+});
 
 // ━━━ 실습용 Supabase 테이블 패널 ★수업의 핵심 시각화 ★ ━━━
 export type Column = { key: string; label: string };

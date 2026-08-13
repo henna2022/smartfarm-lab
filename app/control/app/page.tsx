@@ -2,7 +2,7 @@
 
 // ━━━ 내 스마트팜 앱 미리보기 (PC 화면 + 폰 사이즈 결과물) ━━━
 //   실습은 PC 와이드로 하지만, 결과물(완성 앱)은 실제 모바일 앱 크기로 보여준다.
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import {
@@ -18,7 +18,7 @@ import {
   Station,
   RoomState,
 } from "@/lib/sim";
-import { CodeView, useRequireRoom, useAutoGrowTextarea } from "../shared";
+import { CodeView, useRequireRoom, CodeCell } from "../shared";
 import { StationShell } from "../stationShell";
 import { REGION_EN, SKY_EN, SkyIcon, AI_LABEL_EN } from "../displayMaps";
 import { parseRuleCell, isDeadRulePair } from "./parseRuleCell";
@@ -55,7 +55,6 @@ import {
   Droplets,
   Bug,
   Leaf,
-  Play,
 } from "lucide-react";
 
 // 흰 글자 배지 배경으로 쓰이므로 4.5:1 이상 대비를 내는 진한 톤 (axe color-contrast)
@@ -284,93 +283,6 @@ const RULE_BUILDER_COPY = {
     then: "If",
   },
 } as const;
-
-// ━━━ farm_rules.py 코드 셀 — yolo/page.tsx 의 CodeCell 과 같은 시각 언어 ━━━
-//   (다크 창 + 타이틀 바 점 3개 + 오류/안내 배너 + 실행 바). 규칙을 파이썬 한 줄 if로
-//   직접 타이핑하는 캡스톤 기본 입력. props(에러/성공)로 갈아끼우는 순수 표시 컴포넌트라
-//   memo — 방 상태 변경에 따른 잦은 리렌더에 안 흔들린다.
-const RuleCodeCell = memo(function RuleCodeCell({
-  id,
-  filename,
-  value,
-  onChange,
-  onRun,
-  error,
-  notice,
-  runLabel,
-  placeholder,
-}: {
-  id: string;
-  filename: string;
-  value: string;
-  onChange: (v: string) => void;
-  onRun: () => void;
-  error?: string | null;
-  notice?: string | null;
-  runLabel: string;
-  placeholder?: string;
-}) {
-  const taRef = useAutoGrowTextarea(value);
-  return (
-    <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
-      <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
-        <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
-          <span className="w-3 h-3 rounded-full bg-[#f87171]" />
-          <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
-          <span className="w-3 h-3 rounded-full bg-[#34d399]" />
-        </span>
-        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
-          {filename}
-        </span>
-      </div>
-      <div className="py-3 px-3.5">
-        <label htmlFor={id} className="sr-only">
-          {filename}
-        </label>
-        <textarea
-          ref={taRef}
-          id={id}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          rows={1}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder={placeholder}
-          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#7d97a6] focus:outline-none code-focus thin-scroll"
-        />
-      </div>
-      {error && (
-        <div
-          role="alert"
-          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] font-mono text-[11.5px] leading-relaxed text-[#fca5a5]"
-          style={{ animation: "fadeIn 0.2s ease-out" }}
-        >
-          ERROR: {error}
-        </div>
-      )}
-      {!error && notice && (
-        <div
-          role="status"
-          className="px-3.5 py-2.5 bg-[#2a2411] border-t border-[#7f6a1d] font-mono text-[11.5px] leading-relaxed text-[#fde68a]"
-          style={{ animation: "fadeIn 0.2s ease-out" }}
-        >
-          {notice}
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
-        <button
-          type="button"
-          onClick={onRun}
-          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition shrink-0"
-        >
-          <Play className="w-3.5 h-3.5 shrink-0" /> {runLabel}
-        </button>
-      </div>
-    </div>
-  );
-});
 
 // ━━━ farm_data.py — 변수 이름 붙이기 셀 (캡스톤 ①) ━━━
 //   오늘 STEP 1~4에서 학생이 만든 값 아홉 개가 오른쪽에 이미 들어와 있고, 학생은 왼쪽
@@ -697,7 +609,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
           {varsDone ? c.cellGuide : c.ruleLocked}
         </p>
         {varsDone ? (
-          <RuleCodeCell
+          <CodeCell
             id="rule-code-cell"
             filename="farm_rules.py"
             value={ruleCode}

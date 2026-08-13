@@ -49,8 +49,8 @@ import {
   DoneBanner,
   Term,
   useRequireRoom,
-  useAutoGrowTextarea,
   CAM_FIRST_FRAME_MS,
+  CodeCell,
 } from "../shared";
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
@@ -90,7 +90,6 @@ import {
   Trash2,
   Database,
   Upload,
-  Play,
   Lightbulb,
 } from "lucide-react";
 
@@ -553,108 +552,6 @@ const DIAG_COLUMNS = [
   { key: "confidence", label: "conf" },
   { key: "created_at", label: "created_at" },
 ];
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// F3·F4·F5 코드 셀 — sensor/page.tsx 의 SqlConsole·weather/page.tsx 의 VSCode풍
-// 편집기와 같은 시각 언어(다크 창 + 타이틀 바 점 3개 + 오류/안내 배너 + 실행 바).
-// 학생이 문장 전체를 직접 타이핑한다(빈칸 채우기 없음). props(에러/성공)로 갈아끼우는
-// 순수 표시 컴포넌트라 memo — 이 페이지의 잦은 리렌더(epoch 진행 등)에 안 흔들린다.
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const CodeCell = memo(function CodeCell({
-  id,
-  filename,
-  prefixLines,
-  value,
-  onChange,
-  onRun,
-  inputDisabled,
-  runDisabled,
-  error,
-  notice,
-  runLabel,
-}: {
-  id: string;
-  filename: string;
-  prefixLines?: string[];
-  value: string;
-  onChange: (v: string) => void;
-  onRun: () => void;
-  inputDisabled?: boolean;
-  runDisabled?: boolean;
-  error?: string | null;
-  notice?: string | null;
-  runLabel: string;
-}) {
-  const taRef = useAutoGrowTextarea(value);
-  return (
-    <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
-      <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
-        <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
-          <span className="w-3 h-3 rounded-full bg-[#f87171]" />
-          <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
-          <span className="w-3 h-3 rounded-full bg-[#34d399]" />
-        </span>
-        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
-          {filename}
-        </span>
-      </div>
-      <div className="py-3 px-3.5">
-        {prefixLines?.map((line, idx) => (
-          <p
-            key={idx}
-            className="font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#7d97a6] select-none"
-          >
-            {line}
-          </p>
-        ))}
-        <label htmlFor={id} className="sr-only">
-          {filename}
-        </label>
-        <textarea
-          ref={taRef}
-          id={id}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          disabled={inputDisabled}
-          rows={1}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] focus:outline-none code-focus disabled:opacity-60 thin-scroll"
-        />
-      </div>
-      {error && (
-        <div
-          role="alert"
-          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] font-mono text-[11.5px] leading-relaxed text-[#fca5a5]"
-          style={{ animation: "fadeIn 0.2s ease-out" }}
-        >
-          ERROR: {error}
-        </div>
-      )}
-      {!error && notice && (
-        <div
-          role="status"
-          className="px-3.5 py-2.5 bg-[#2a2411] border-t border-[#7f6a1d] font-mono text-[11.5px] leading-relaxed text-[#fde68a]"
-          style={{ animation: "fadeIn 0.2s ease-out" }}
-        >
-          {notice}
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
-        <button
-          type="button"
-          onClick={onRun}
-          disabled={runDisabled}
-          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
-        >
-          <Play className="w-3.5 h-3.5 shrink-0" /> {runLabel}
-        </button>
-      </div>
-    </div>
-  );
-});
 
 export default function YoloStationPage() {
   const lang = useLang();

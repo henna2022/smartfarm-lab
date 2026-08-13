@@ -10,6 +10,7 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 import { pick, type Lang } from "@/lib/lang";
 import { GPIO_PINS } from "./stablePinOrder";
+import { normalizeSpaces, makeWord, makeSpaceAfter } from "@/lib/typedCode";
 
 export type SqlCheck = { ok: true; value: string | null } | { ok: false; error: string };
 
@@ -32,7 +33,7 @@ export function checkEduSql(
   // ko 메시지는 글자 그대로 보존 — en은 병렬로 추가한 안내문
   const m = (ko: string, en: string): SqlCheck => err(pick(lang, ko, en));
   // PPT에서 복사할 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)만 일반 공백으로 (검사 완화 아님)
-  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
+  const s = normalizeSpaces(input).trim();
   if (!s)
     return m(
       "선생님 화면의 SQL을 그대로 입력한 뒤 실행을 눌러요.",
@@ -44,27 +45,9 @@ export function checkEduSql(
       "Write the statement on one line, with no line breaks."
     );
 
-  let i = 0;
-  const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
-  // 다음 글자가 "정확히 한 칸"인지 — 문장이 끊겼으면 마저 쓰라고 안내
-  const spaceAfter = (label: string, labelEn: string = label): string | null => {
-    if (i >= s.length)
-      return pick(
-        lang,
-        "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
-        "The statement isn't finished yet — write all the way to the semicolon (;)."
-      );
-    if (s[i] !== " ")
-      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
-    i += 1;
-    if (s[i] === " ")
-      return pick(
-        lang,
-        `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
-        `Use just one space — there are two or more spaces after "${labelEn}".`
-      );
-    return null;
-  };
+  const iRef = { i: 0 };
+  const word = makeWord(s, iRef);
+  const spaceAfter = makeSpaceAfter(s, iRef, lang);
 
   // 1) update
   {
@@ -80,7 +63,7 @@ export function checkEduSql(
         `"${w}" isn't a command we know. It should start with update.`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("update");
@@ -106,7 +89,7 @@ export function checkEduSql(
         `That's not the devices table. You typed: "${w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("public.devices");
@@ -127,7 +110,7 @@ export function checkEduSql(
         `set should come after public.devices. You typed: "${w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("set");
@@ -149,7 +132,7 @@ export function checkEduSql(
         `In this activity you can only change ${column}. You typed: "${bare || w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter(column);
@@ -157,12 +140,12 @@ export function checkEduSql(
   }
 
   // 5) =
-  if (s[i] !== "=")
+  if (s[iRef.i] !== "=")
     return m(
       `${column} 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
       `An equals sign (=) should come after ${column}. You typed: "${word()}"`
     );
-  i += 1;
+  iRef.i += 1;
   {
     const e = spaceAfter("=");
     if (e) return err(e);
@@ -171,7 +154,7 @@ export function checkEduSql(
   // 6) 값 — lcd_name은 'NAME' 외에 따옴표 없는 null(U3-2)도 정답으로 허용
   let value: string | null = "";
   if (column === "lcd_name") {
-    if (s[i] !== "'") {
+    if (s[iRef.i] !== "'") {
       const w = word();
       // word()는 빈칸에서만 끊기므로, where 절을 빠뜨린 줄에서는 "null;" 이 통째로 잡힌다.
       // 그대로 두면 "이름은 작은따옴표로 감싸요"가 되어 null 은 따옴표를 쓰지 않는다는
@@ -179,10 +162,10 @@ export function checkEduSql(
       const wBare = w.replace(/;+$/, "");
       if (w === "null") {
         value = null;
-        i += w.length;
+        iRef.i += w.length;
       } else if (wBare === "null") {
         value = null;
-        i += wBare.length;
+        iRef.i += wBare.length;
       } else if (w.toLowerCase() === "null") {
         return m(
           `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
@@ -203,10 +186,10 @@ export function checkEduSql(
         );
       }
     } else {
-      i += 1;
-      const close = s.indexOf("'", i);
+      iRef.i += 1;
+      const close = s.indexOf("'", iRef.i);
       if (close < 0) return m("작은따옴표(')를 닫아야 해요.", "Close the single quote (').");
-      const raw = s.slice(i, close);
+      const raw = s.slice(iRef.i, close);
       if (raw === "null")
         return m(
           "null은 값이 없다는 뜻이라 따옴표를 쓰지 않아요.",
@@ -233,10 +216,10 @@ export function checkEduSql(
           `Names can be up to 16 characters. Yours is ${raw.length} characters.`
         );
       value = raw;
-      i = close + 1;
+      iRef.i = close + 1;
     }
   } else {
-    if (s[i] === "'")
+    if (s[iRef.i] === "'")
       return m(
         "핀 번호는 숫자라서 따옴표 없이 써요. 예: probe_pin = 18",
         "Pin numbers are numbers, so write them without quotes. Example: probe_pin = 18"
@@ -263,7 +246,7 @@ export function checkEduSql(
         `In this activity you can only try pins ${[...GPIO_PINS].join("·")}. You typed: "${numStr}"`
       );
     value = numStr;
-    i += numStr.length;
+    iRef.i += numStr.length;
   }
   // 값 뒤에서 문장이 끝나 버렸다면 where 절을 통째로 빠뜨린 것이다. 그대로 spaceAfter 로
   // 넘기면 「값」 뒤에 빈칸을 띄우라는 반대 방향 안내가 나가고, 세미콜론을 지웠다 붙였다
@@ -271,12 +254,12 @@ export function checkEduSql(
   // 다만 값 바로 뒤에 세미콜론을 하나 더 찍고 그 뒤로 where 절을 정상적으로 이어 쓴
   // 경우("... = 'HANA'; where id = ...")는 where 절이 빠진 게 아니라 세미콜론이 하나
   // 더 있는 것이다 — 뒤에 내용이 더 남아 있는지 먼저 확인해 진짜 원인을 짚는다.
-  if (i < s.length && s[i] === ";" && hasMoreAfterSemicolon(s, i))
+  if (iRef.i < s.length && s[iRef.i] === ";" && hasMoreAfterSemicolon(s, iRef.i))
     return m(
       "값 바로 뒤에 세미콜론(;)이 하나 더 있어요 — 세미콜론은 문장 맨 끝에 딱 한 번만 써요. 여기 세미콜론을 지우고 where로 바로 이어서 쓰세요.",
       "There's an extra semicolon (;) right after the value — a statement has only one, at the very end. Remove this one and continue straight into where."
     );
-  if (i >= s.length || s[i] === ";")
+  if (iRef.i >= s.length || s[iRef.i] === ";")
     return m(
       "where 절이 빠졌어요 — 어느 보드를 바꿀지 정해 줘야 해요. (where 없이 실행하면 반 전체 보드가 바뀌어요)",
       "The where clause is missing — you have to say which board to change. (Without where it would change every board in the class.)"
@@ -302,7 +285,7 @@ export function checkEduSql(
         `where should come after the value. You typed: "${w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("where");
@@ -332,7 +315,7 @@ export function checkEduSql(
         `id should come after where. You typed: "${bare || w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("id");
@@ -340,12 +323,12 @@ export function checkEduSql(
   }
 
   // 9) =
-  if (s[i] !== "=")
+  if (s[iRef.i] !== "=")
     return m(
       `id 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
       `An equals sign (=) should come after id. You typed: "${word()}"`
     );
-  i += 1;
+  iRef.i += 1;
   {
     const e = spaceAfter("=");
     if (e) return err(e);
@@ -353,42 +336,42 @@ export function checkEduSql(
 
   // 10) '내 보드 id'
   {
-    if (s[i] !== "'")
+    if (s[iRef.i] !== "'")
       return m(
         `보드 이름은 작은따옴표로 감싸요: '${deviceId}'. 지금 입력: 「${word()}」`,
         `Wrap the board name in single quotes: '${deviceId}'. You typed: "${word()}"`
       );
-    i += 1;
-    const close = s.indexOf("'", i);
+    iRef.i += 1;
+    const close = s.indexOf("'", iRef.i);
     if (close < 0) return m("작은따옴표(')를 닫아야 해요.", "Close the single quote (').");
-    const idv = s.slice(i, close);
+    const idv = s.slice(iRef.i, close);
     if (idv !== deviceId)
       return m(
         `내 보드(${deviceId})만 바꿀 수 있어요. 지금 입력: 「${idv}」 — 다른 방 보드를 건드리면 안 되니까요.`,
         `You can only change your own board (${deviceId}). You typed: "${idv}" — you shouldn't touch another room's board.`
       );
-    i = close + 1;
+    iRef.i = close + 1;
   }
 
   // 11) 세미콜론으로 끝
-  if (i >= s.length)
+  if (iRef.i >= s.length)
     return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
-  if (s[i] !== ";") {
-    if (s[i] === " ")
+  if (s[iRef.i] !== ";") {
+    if (s[iRef.i] === " ")
       return m(
         "세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
         "Don't add a space before the semicolon (;) — put it right after the quote."
       );
     return m(
-      `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
-      `The statement must end with a semicolon (;). You typed: "${s.slice(i, i + 8)}"`
+      `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
+      `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`
     );
   }
-  i += 1;
-  if (i < s.length)
+  iRef.i += 1;
+  if (iRef.i < s.length)
     return m(
-      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
-      `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
+      `Don't write anything after the semicolon. You typed: "${s.slice(iRef.i).trim()}"`
     );
 
   return { ok: true, value };
@@ -414,7 +397,7 @@ export type SelectCheck =
 export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): SelectCheck {
   const err = (error: string): SelectCheck => ({ ok: false, error });
   const m = (ko: string, en: string): SelectCheck => err(pick(lang, ko, en));
-  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
+  const s = normalizeSpaces(input).trim();
   if (!s)
     return m(
       "선생님 화면의 SQL을 그대로 입력한 뒤 실행을 눌러요.",
@@ -426,26 +409,9 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       "Write the statement on one line, with no line breaks."
     );
 
-  let i = 0;
-  const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
-  const spaceAfter = (label: string, labelEn: string = label): string | null => {
-    if (i >= s.length)
-      return pick(
-        lang,
-        "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
-        "The statement isn't finished yet — write all the way to the semicolon (;)."
-      );
-    if (s[i] !== " ")
-      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
-    i += 1;
-    if (s[i] === " ")
-      return pick(
-        lang,
-        `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
-        `Use just one space — there are two or more spaces after "${labelEn}".`
-      );
-    return null;
-  };
+  const iRef = { i: 0 };
+  const word = makeWord(s, iRef);
+  const spaceAfter = makeSpaceAfter(s, iRef, lang);
 
   // 1) select
   {
@@ -461,7 +427,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         `"${w}" isn't a command we know. It should start with select.`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("select");
@@ -480,7 +446,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           `Write SQL keywords in lowercase. You typed: "${w0}"`
         );
       kind = "count";
-      i += w0.length;
+      iRef.i += w0.length;
     } else if (w0.toLowerCase().startsWith("count")) {
       return m(
         `개수를 셀 때는 count(*) 형태로 써요. 지금 입력: 「${w0}」`,
@@ -538,7 +504,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
             `You don't need to write the same column twice: "${name}"`
           );
         columns.push(name);
-        i += raw.length;
+        iRef.i += raw.length;
         if (hasComma) {
           const e = spaceAfter(",", ",");
           if (e) return err(e);
@@ -584,7 +550,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         `from should come after ${kind === "count" ? "count(*)" : "the columns"}. You typed: "${w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("from");
@@ -617,7 +583,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         `That's not the sensor_readings table. You typed: "${w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("public.sensor_readings");
@@ -638,7 +604,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         `where should come after public.sensor_readings. You typed: "${w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("where");
@@ -660,7 +626,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         `device_id should come after where. You typed: "${bare || w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("device_id");
@@ -668,12 +634,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   }
 
   // 7) =
-  if (s[i] !== "=")
+  if (s[iRef.i] !== "=")
     return m(
       `device_id 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
       `An equals sign (=) should come after device_id. You typed: "${word()}"`
     );
-  i += 1;
+  iRef.i += 1;
   {
     const e = spaceAfter("=");
     if (e) return err(e);
@@ -681,30 +647,30 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
 
   // 8) '내 보드 id'
   {
-    if (s[i] !== "'")
+    if (s[iRef.i] !== "'")
       return m(
         `보드 이름은 작은따옴표로 감싸요: '${deviceId}'. 지금 입력: 「${word()}」`,
         `Wrap the board name in single quotes: '${deviceId}'. You typed: "${word()}"`
       );
-    i += 1;
-    const close = s.indexOf("'", i);
+    iRef.i += 1;
+    const close = s.indexOf("'", iRef.i);
     if (close < 0) return m("작은따옴표(')를 닫아야 해요.", "Close the single quote (').");
-    const idv = s.slice(i, close);
+    const idv = s.slice(iRef.i, close);
     if (idv !== deviceId)
       return m(
         `내 보드(${deviceId})만 조회할 수 있어요. 지금 입력: 「${idv}」 — 다른 방 보드는 조회하면 안 되니까요.`,
         `You can only query your own board (${deviceId}). You typed: "${idv}" — you shouldn't query another room's board.`
       );
-    i = close + 1;
+    iRef.i = close + 1;
   }
 
   if (kind === "count") {
     // count(*) — 따옴표 바로 뒤 세미콜론으로 끝 (컬럼 목록의 order by/limit 없음)
-    if (i >= s.length)
+    if (iRef.i >= s.length)
       return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
-    if (s[i] !== ";") {
-      if (s[i] === " ") {
-        const tail = s.slice(i).trim().toLowerCase();
+    if (s[iRef.i] !== ";") {
+      if (s[iRef.i] === " ") {
+        const tail = s.slice(iRef.i).trim().toLowerCase();
         if (tail.startsWith("order") || tail.startsWith("limit"))
           return m(
             "세는 문장에는 order by·limit 을 쓰지 않아요 — 개수는 한 줄로 나오니 정렬할 것도, 자를 것도 없어요.",
@@ -716,23 +682,23 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         );
       }
       return m(
-        `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
-        `The statement must end with a semicolon (;). You typed: "${s.slice(i, i + 8)}"`
+        `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
+        `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`
       );
     }
-    i += 1;
-    if (i < s.length) {
+    iRef.i += 1;
+    if (iRef.i < s.length) {
       // 컬럼 목록 문장의 습관대로 order by·limit 을 붙이는 실수 — 세는 문장에는 필요 없다.
       // 그냥 두면 "세미콜론 뒤에는 아무것도" 로 위치만 짚어 진짜 이유가 안 보인다.
-      const tail = s.slice(i).trim().toLowerCase();
+      const tail = s.slice(iRef.i).trim().toLowerCase();
       if (tail.startsWith("order") || tail.startsWith("limit"))
         return m(
           "세는 문장에는 order by·limit 을 쓰지 않아요 — 개수는 한 줄로 나오니 정렬할 것도, 자를 것도 없어요.",
           "A counting query doesn't take order by or limit — the count comes back as a single row, so there's nothing to sort or cut."
         );
       return m(
-        `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
-        `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+        `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
+        `Don't write anything after the semicolon. You typed: "${s.slice(iRef.i).trim()}"`
       );
     }
     return { ok: true, kind: "count" };
@@ -743,12 +709,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   //   그대로 spaceAfter 로 넘기면 「'esp32-01'」 뒤에 빈칸을 띄우라는 엉뚱한 안내가 나간다.
   //   다만 보드 id 바로 뒤에 세미콜론을 하나 더 찍고 order by를 정상적으로 이어 쓴
   //   경우는 order by 절이 빠진 게 아니라 세미콜론이 하나 더 있는 것이다.
-  if (s[i] === ";" && hasMoreAfterSemicolon(s, i))
+  if (s[iRef.i] === ";" && hasMoreAfterSemicolon(s, iRef.i))
     return m(
       "보드 id 바로 뒤에 세미콜론(;)이 하나 더 있어요 — 세미콜론은 문장 맨 끝에 딱 한 번만 써요. 여기 세미콜론을 지우고 order by로 바로 이어서 쓰세요.",
       "There's an extra semicolon (;) right after the board id — a statement has only one, at the very end. Remove this one and continue straight into order by."
     );
-  if (s[i] === ";")
+  if (s[iRef.i] === ";")
     return m(
       "order by 절이 빠졌어요 — 최신 것부터 보려면 정렬과 개수를 함께 적어요.",
       "The order by clause is missing — to see the newest rows first, add the sort and the row count."
@@ -770,7 +736,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         `order by should come after '${deviceId}'. You typed: "${w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("order");
@@ -786,7 +752,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         );
       return m(`order 다음에는 by가 와야 해요. 지금 입력: 「${w}」`, `by should come after order. You typed: "${w}"`);
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("order by");
@@ -805,7 +771,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         `created_at should come after order by. You typed: "${w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("created_at");
@@ -831,7 +797,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         `desc should come after created_at (newest first). You typed: "${w}"`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("desc");
@@ -847,7 +813,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         );
       return m(`desc 다음에는 limit이 와야 해요. 지금 입력: 「${w}」`, `limit should come after desc. You typed: "${w}"`);
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("limit");
@@ -871,28 +837,28 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         `Write limit as a number from 1 to 20. You typed: "${w}"`
       );
     limit = n;
-    i += w.length;
+    iRef.i += w.length;
   }
 
   // 10) 세미콜론으로 끝
-  if (i >= s.length)
+  if (iRef.i >= s.length)
     return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
-  if (s[i] !== ";") {
-    if (s[i] === " ")
+  if (s[iRef.i] !== ";") {
+    if (s[iRef.i] === " ")
       return m(
         "세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.",
         "Don't add a space before the semicolon (;) — put it right after the number."
       );
     return m(
-      `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
-      `The statement must end with a semicolon (;). You typed: "${s.slice(i, i + 8)}"`
+      `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
+      `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`
     );
   }
-  i += 1;
-  if (i < s.length)
+  iRef.i += 1;
+  if (iRef.i < s.length)
     return m(
-      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
-      `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
+      `Don't write anything after the semicolon. You typed: "${s.slice(iRef.i).trim()}"`
     );
 
   return { ok: true, kind: "select", columns: columns as SelectColumn[], limit };

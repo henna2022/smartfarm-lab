@@ -3,6 +3,7 @@
 //   켜는 경계 < 끄는 경계로 두면 그 사이가 완충 구간이 된다 — 보일러 온도조절기와 같은 방법.
 //   수치는 자유다. 정답을 알려주지 않고, 설계가 성립하지 않는 지점 하나만 짚는다.
 import { type Lang, pick } from "@/lib/lang";
+import { normalizeSpaces } from "@/lib/typedCode";
 
 /** 완충 구간 최소 폭(%p) — 센서 값이 흔들리는 폭보다 넓어야 채터링이 실제로 멎는다 */
 const HYST_MIN_GAP = 3;
@@ -14,7 +15,7 @@ export type HysteresisCheck =
 export function checkHysteresis(onRaw: string, offRaw: string, lang: Lang): HysteresisCheck {
   const err = (ko: string, en: string): HysteresisCheck => ({ ok: false, error: pick(lang, ko, en) });
   const num = (raw: string): number | null => {
-    const s = raw.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").replace(/\s*%\s*$/, "").trim();
+    const s = normalizeSpaces(raw).replace(/\s*%\s*$/, "").trim();
     if (!s || !/^\d+(\.\d+)?$/.test(s)) return null;
     return Number(s);
   };

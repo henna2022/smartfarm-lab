@@ -13,6 +13,7 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 import type { Station } from "@/lib/sim";
 import { type Lang, pick } from "@/lib/lang";
+import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter } from "@/lib/typedCode";
 
 export type RuleParse =
   | {
@@ -98,7 +99,7 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
   // 엑셀에서 복사해 붙여넣을 때 and/or 앞뒤 구분자가 탭으로 들어오면, 이 정규화가 없을 때
   // andTypo·hasAnd·or 감지 정규식(전부 리터럴 ASCII 공백만 매칭)이 전부 실패해 조건이
   // 이미 있는데 하나 더 쓰라거나 콜론이 빠졌다는, 실제와 다른 안내로 샌다.
-  const s = input.replace(/[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
+  const s = normalizeSpaces(input, { tabs: true }).trim();
   if (!s)
     return m(
       "코드 셀에 규칙을 입력한 뒤 추가를 눌러요.",
@@ -108,32 +109,14 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
     return m("규칙은 줄바꿈 없이 한 줄로 이어 써요.", "Write the rule on one line, with no line breaks.");
 
   const iRef = { i: 0 };
-  const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
+  const word = makeWord(s, iRef);
   // 다음 글자가 "정확히 한 칸"인지 — 문장이 끊겼으면 마저 쓰라고 안내 (여긴 세미콜론이 아니라 행동 함수가 끝이다)
-  const spaceAfter = (label: string, labelEn: string = label): string | null => {
-    if (iRef.i >= s.length)
-      return pick(
-        lang,
-        "문장이 아직 끝나지 않았어요 — 행동 함수까지 마저 써요 (예: if soil < 40: give_water()).",
-        "The statement isn't finished yet — write all the way to the action function (e.g. if soil < 40: give_water())."
-      );
-    if (s[iRef.i] !== " ")
-      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
-    iRef.i += 1;
-    if (s[iRef.i] === " ")
-      return pick(
-        lang,
-        `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
-        `Use just one space — there are two or more spaces after "${labelEn}".`
-      );
-    return null;
-  };
-  // 문장이 예상보다 일찍 끝나 캡처한 토큰이 빈 문자열이면 "지금 입력: 「」"(빈 따옴표)로
-  // 보이는 대신, 뭐가 빠졌는지 알려준다 (yolo parseConfigCell의 gotClause 패턴)
-  const gotClause = (w: string): [string, string] =>
-    w.length > 0
-      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
-      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
+  const spaceAfter = makeSpaceAfter(s, iRef, lang, {
+    unfinished: {
+      ko: "문장이 아직 끝나지 않았어요 — 행동 함수까지 마저 써요 (예: if soil < 40: give_water()).",
+      en: "The statement isn't finished yet — write all the way to the action function (e.g. if soil < 40: give_water()).",
+    },
+  });
 
   /**
    * 조건 하나를 읽는다.

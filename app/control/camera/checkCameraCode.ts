@@ -1,4 +1,5 @@
 import { pick, type Lang } from "@/lib/lang";
+import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter } from "@/lib/typedCode";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // F10 — 판정 코드 2줄 게이트: 학생이 직접 타이핑한 두 줄을 엄격하게 검사한다
@@ -20,32 +21,14 @@ function checkCodeLine(
   const err = (error: string): CodeCheck => ({ ok: false, error });
   const m = (ko: string, en: string): CodeCheck => err(pick(lang, ko, en));
   const s = raw;
-  let i = 0;
-  const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
-  // 문장이 예상보다 일찍 끝나 캡처한 토큰이 빈 문자열이면 "지금 입력: 「」"(빈 따옴표)로
-  // 보이는 대신, 뭐가 빠졌는지 알려준다 (yolo parseConfigCell의 gotClause 패턴)
-  const gotClause = (w: string): [string, string] =>
-    w.length > 0
-      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
-      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
-  const spaceAfter = (label: string, labelEn: string = label): string | null => {
-    if (i >= s.length)
-      return pick(
-        lang,
-        `${lineNo}번째 줄이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.`,
-        `Line ${lineNo} isn't finished yet — write all the way to the semicolon (;).`
-      );
-    if (s[i] !== " ")
-      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
-    i += 1;
-    if (s[i] === " ")
-      return pick(
-        lang,
-        `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
-        `Use just one space — there are two or more spaces after "${labelEn}".`
-      );
-    return null;
-  };
+  const iRef = { i: 0 };
+  const word = makeWord(s, iRef);
+  const spaceAfter = makeSpaceAfter(s, iRef, lang, {
+    unfinished: {
+      ko: `${lineNo}번째 줄이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.`,
+      en: `Line ${lineNo} isn't finished yet — write all the way to the semicolon (;).`,
+    },
+  });
 
   // 1) const
   {
@@ -62,7 +45,7 @@ function checkCodeLine(
         `Line ${lineNo} should start with const. ${te}`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("const");
@@ -85,7 +68,7 @@ function checkCodeLine(
         `The variable name should be ${varName}. ${te}`
       );
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter(varName);
@@ -93,14 +76,14 @@ function checkCodeLine(
   }
 
   // 3) =
-  if (s[i] !== "=") {
+  if (s[iRef.i] !== "=") {
     const [tk, te] = gotClause(word());
     return m(
       `${varName} 다음에는 등호(=)가 와야 해요. ${tk}`,
       `An equals sign (=) should come after ${varName}. ${te}`
     );
   }
-  i += 1;
+  iRef.i += 1;
   {
     const e = spaceAfter("=");
     if (e) return err(e);
@@ -118,7 +101,7 @@ function checkCodeLine(
         );
       // 괄호 안에 빈칸을 넣으면 word()가 그 앞에서 끊겨 「model.predict(」 처럼 잘린 인용이
       // 나가고, 무엇이 잘못됐는지 안 보인다. 괄호 안 빈칸을 따로 짚어 준다.
-      const restOfLine = s.slice(i).split("\n")[0];
+      const restOfLine = s.slice(iRef.i).split("\n")[0];
       // 괄호 앞이든 안이든 빈칸이 들어가면 word()가 그 앞에서 끊겨 「webcam.capture」 처럼
       // 잘린 인용이 나가고 무엇이 잘못됐는지 안 보인다. 빈칸만 지우면 정답이 되는 경우를 짚는다.
       // 실제로 호출식 안에 빈칸이 있을 때만 — `webcam.capture();;` 처럼 빈칸이 하나도
@@ -138,32 +121,32 @@ function checkCodeLine(
         `Line ${lineNo} should be ${callExpr};. ${te}`
       );
     }
-    i += bareCall.length;
+    iRef.i += bareCall.length;
   }
 
   // 5) 세미콜론 — 앞에 공백 없이 바로 붙여야 한다
-  if (i >= s.length)
+  if (iRef.i >= s.length)
     return m(
       `문장은 세미콜론(;)으로 끝나야 해요.`,
       `The statement must end with a semicolon (;).`
     );
-  if (s[i] !== ";") {
-    if (s[i] === " ")
+  if (s[iRef.i] !== ";") {
+    if (s[iRef.i] === " ")
       return m(
         "세미콜론(;)은 띄지 않고 바로 앞 글자 뒤에 붙여 써요.",
         "Don't add a space before the semicolon (;) — put it right after."
       );
     return m(
-      `${lineNo}번째 줄은 세미콜론(;)으로 끝나야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
-      `Line ${lineNo} must end with a semicolon (;). You typed: "${s.slice(i, i + 8)}"`
+      `${lineNo}번째 줄은 세미콜론(;)으로 끝나야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
+      `Line ${lineNo} must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`
     );
   }
-  i += 1;
+  iRef.i += 1;
 
-  if (i < s.length)
+  if (iRef.i < s.length)
     return m(
-      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
-      `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
+      `Don't write anything after the semicolon. You typed: "${s.slice(iRef.i).trim()}"`
     );
 
   return { ok: true };
@@ -173,7 +156,7 @@ export function checkCameraCode(input: string, lang: Lang = "ko"): CodeCheck {
   const err = (error: string): CodeCheck => ({ ok: false, error });
   const m = (ko: string, en: string): CodeCheck => err(pick(lang, ko, en));
   // PPT·판서를 옮길 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)만 일반 공백으로 (검사 완화 아님)
-  const raw = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ");
+  const raw = normalizeSpaces(input);
   if (!raw.trim())
     return m(
       "화면(또는 판서)의 코드 두 줄을 그대로 입력한 뒤 실행을 눌러요.",
@@ -218,30 +201,14 @@ export type HoldCheck =
 export function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
   const err = (error: string): HoldCheck => ({ ok: false, error });
   const m = (ko: string, en: string): HoldCheck => err(pick(lang, ko, en));
-  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
+  const s = normalizeSpaces(input).trim();
   if (!s) return m("코드를 입력한 뒤 실행을 눌러요.", "Type the code, then press Run.");
   if (s.includes("\n")) return m("한 줄로 이어 써요.", "Write it on a single line.");
-  let i = 0;
-  const word = () => (/^[^\s]+/.exec(s.slice(i)) ?? [""])[0];
-  // 캡처한 토큰이 빈 문자열이면 "지금 입력: 「」" 대신 빠진 내용을 알려준다
-  //   (yolo parseConfigCell의 gotClause 패턴)
-  const gotClause = (w: string): [string, string] =>
-    w.length > 0
-      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
-      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
-  const spaceAfter = (label: string, labelEn: string = label): string | null => {
-    if (i >= s.length)
-      return pick(
-        lang,
-        "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
-        "The statement isn't finished yet — write all the way to the semicolon (;)."
-      );
-    if (s[i] !== " ")
-      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
-    i += 1;
-    if (s[i] === " ") return pick(lang, "띄어쓰기는 한 칸만 써요.", "Use just one space.");
-    return null;
-  };
+  const iRef = { i: 0 };
+  const word = makeWord(s, iRef);
+  const spaceAfter = makeSpaceAfter(s, iRef, lang, {
+    doubleSpace: { ko: "띄어쓰기는 한 칸만 써요.", en: "Use just one space." },
+  });
 
   {
     const w = word();
@@ -251,7 +218,7 @@ export function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
       const [tk, te] = gotClause(w);
       return m(`const로 시작해야 해요. ${tk}`, `It should start with const. ${te}`);
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("const");
@@ -270,21 +237,21 @@ export function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
       const [tk, te] = gotClause(w);
       return m(`상수 이름은 HOLD여야 해요. ${tk}`, `The constant name should be HOLD. ${te}`);
     }
-    i += w.length;
+    iRef.i += w.length;
   }
   {
     const e = spaceAfter("HOLD");
     if (e) return err(e);
   }
 
-  if (s[i] !== "=") {
+  if (s[iRef.i] !== "=") {
     const [tk, te] = gotClause(word());
     return m(
       `HOLD 다음에는 등호(=)가 와야 해요. ${tk}`,
       `An equals sign (=) should come after HOLD. ${te}`
     );
   }
-  i += 1;
+  iRef.i += 1;
   {
     const e = spaceAfter("=");
     if (e) return err(e);
@@ -303,26 +270,26 @@ export function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
       "세미콜론(;)은 문장 끝에 하나만 붙여요.",
       "Use just one semicolon (;) at the end of the statement."
     );
-  i += numStr.length;
+  iRef.i += numStr.length;
 
-  if (i >= s.length)
+  if (iRef.i >= s.length)
     return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
-  if (s[i] !== ";") {
-    if (s[i] === " ")
+  if (s[iRef.i] !== ";") {
+    if (s[iRef.i] === " ")
       return m(
         "세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.",
         "Don't add a space before the semicolon (;) — put it right after the number."
       );
     return m(
-      `숫자 다음은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(i, i + 8)}」`,
-      `A semicolon (;) should come right after the number. You typed: "${s.slice(i, i + 8)}"`
+      `숫자 다음은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
+      `A semicolon (;) should come right after the number. You typed: "${s.slice(iRef.i, iRef.i + 8)}"`
     );
   }
-  i += 1;
-  if (i < s.length)
+  iRef.i += 1;
+  if (iRef.i < s.length)
     return m(
-      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(i).trim()}」`,
-      `Don't write anything after the semicolon. You typed: "${s.slice(i).trim()}"`
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
+      `Don't write anything after the semicolon. You typed: "${s.slice(iRef.i).trim()}"`
     );
 
   let num = Number(numStr);

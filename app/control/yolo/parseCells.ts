@@ -1,4 +1,5 @@
 import { pick, numJosa, type Lang } from "@/lib/lang";
+import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter } from "@/lib/typedCode";
 
 export const MIN_PER_CLASS = 4; // 클래스당 최소 샘플 수 (이보다 적으면 학습 버튼 잠금)
 
@@ -16,28 +17,6 @@ export const THRESH_MAX_PCT = 95;
 // (소문자·한 칸 띄어쓰기·세미콜론까지 정확해야 통과, 처음 어긋난 지점을 짚는다)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-/** 다음 글자가 "정확히 한 칸" 공백인지 검사하는 공용 헬퍼 — 세 파서가 함께 쓴다 */
-function makeSpaceAfter(s: string, iRef: { i: number }, lang: Lang) {
-  return (label: string, labelEn: string = label): string | null => {
-    if (iRef.i >= s.length)
-      return pick(
-        lang,
-        "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
-        "The statement isn't finished yet — write all the way to the semicolon (;)."
-      );
-    if (s[iRef.i] !== " ")
-      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
-    iRef.i += 1;
-    if (s[iRef.i] === " ")
-      return pick(
-        lang,
-        `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
-        `Use just one space — there are two or more spaces after "${labelEn}".`
-      );
-    return null;
-  };
-}
-
 // F3 — 학습 설정 코드 셀: const config = { epochs: 15, learningRate: 0.001 };
 type ConfigParse =
   | { ok: true; epochs: number; learningRate: number; notice: string | null }
@@ -46,21 +25,15 @@ type ConfigParse =
 export function parseConfigCell(input: string, lang: Lang): ConfigParse {
   const err = (error: string): ConfigParse => ({ ok: false, error });
   const m = (ko: string, en: string) => err(pick(lang, ko, en));
-  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
+  const s = normalizeSpaces(input).trim();
   if (!s)
     return m("코드 셀에 config를 입력한 뒤 실행을 눌러요.", "Type the config into the code cell, then press Run.");
   if (s.includes("\n"))
     return m("문장은 줄바꿈 없이 한 줄로 이어 써요.", "Write it on one line, with no line breaks.");
 
   const iRef = { i: 0 };
-  const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
+  const word = makeWord(s, iRef);
   const spaceAfter = makeSpaceAfter(s, iRef, lang);
-  // 문장이 예상보다 일찍 끝나 캡처한 토큰이 빈 문자열이면 "지금 입력: 「」"(빈 따옴표)로
-  // 보이는 대신, 뭐가 빠졌는지 알려준다 (실기 검증에서 발견된 오류)
-  const gotClause = (w: string): [string, string] =>
-    w.length > 0
-      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
-      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
 
   // 1) const
   {
@@ -335,7 +308,7 @@ export function parseMetricCell(
 ): PrecisionParse {
   const err = (error: string): PrecisionParse => ({ ok: false, error });
   const m = (ko: string, en: string) => err(pick(lang, ko, en));
-  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
+  const s = normalizeSpaces(input).trim();
   if (!s)
     return m(
       `${varName} 식을 입력한 뒤 실행을 눌러요.`,
@@ -346,12 +319,7 @@ export function parseMetricCell(
 
   const toks = metricTokens(varName, expr);
   const iRef = { i: 0 };
-  const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
-  // parseConfigCell 과 같은 패턴 — 빈 토큰이면 「」(빈 따옴표) 대신 뭐가 빠졌는지 알려준다
-  const gotClause = (w: string): [string, string] =>
-    w.length > 0
-      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
-      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
+  const word = makeWord(s, iRef);
 
   for (let k = 0; k < toks.length; k++) {
     const { t, gap } = toks[k];
@@ -440,20 +408,15 @@ type ThresholdParse =
 export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   const err = (error: string): ThresholdParse => ({ ok: false, error });
   const m = (ko: string, en: string) => err(pick(lang, ko, en));
-  const s = input.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
+  const s = normalizeSpaces(input).trim();
   if (!s)
     return m("threshold 값을 입력한 뒤 실행을 눌러요.", "Type a threshold value, then press Run.");
   if (s.includes("\n"))
     return m("문장은 줄바꿈 없이 한 줄로 이어 써요.", "Write it on one line, with no line breaks.");
 
   const iRef = { i: 0 };
-  const word = () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
+  const word = makeWord(s, iRef);
   const spaceAfter = makeSpaceAfter(s, iRef, lang);
-  // parseConfigCell 과 같은 패턴 — 빈 토큰이면 「」(빈 따옴표) 대신 뭐가 빠졌는지 알려준다
-  const gotClause = (w: string): [string, string] =>
-    w.length > 0
-      ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
-      : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
 
   // 1) const
   {

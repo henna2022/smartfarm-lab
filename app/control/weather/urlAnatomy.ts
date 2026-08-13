@@ -6,6 +6,7 @@
 //   https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=…&nx=…&ny=…
 //   └프로토콜┘  └────호스트────┘└──────────────경로──────────────┘└─쿼리스트링─
 import { type Lang, pick } from "@/lib/lang";
+import { normalizeSpaces } from "@/lib/typedCode";
 
 export type UrlPartKey = "protocol" | "host" | "path" | "query";
 
@@ -57,7 +58,7 @@ export type UrlPartCheck = { ok: true } | { ok: false; ko: string; en: string };
 
 export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartCheck {
   const bad = (ko: string, en: string): UrlPartCheck => ({ ok: false, ko: pick(lang, ko, en), en });
-  const s = raw.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").trim();
+  const s = normalizeSpaces(raw).trim();
   const spec = URL_PARTS.find((p) => p.key === key);
   if (!spec) return bad("알 수 없는 부위예요.", "Unknown part.");
   if (!s)

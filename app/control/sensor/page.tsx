@@ -62,7 +62,7 @@ import {
   DoneBanner,
   Term,
   useRequireRoom,
-  useAutoGrowTextarea,
+  CodeCell,
 } from "../shared";
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
@@ -92,7 +92,6 @@ import {
   Database,
   FlaskConical,
   Cpu,
-  Play,
   Zap,
   Lock,
   Check,
@@ -170,115 +169,6 @@ const GUESS_OPTIONS: Record<Lang, { value: "" | GuessKey; label: string }[]> = {
   ],
 };
 
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// SQL 콘솔 연출 (STEP 1 의 VSCode풍 편집기와 같은 시각 언어, SQL 자유 입력판)
-//   ▸ 학생이 문장 전체를 직접 타이핑한다 — 빈칸 채우기 없음.
-//   ▸ 오류는 DB 오류 콘솔 느낌의 빨간 패널로, 성공은 초록 결과 줄로 보여준다.
-//   ▸ 다크 배경 위 텍스트 색은 전부 대비 4.5:1 이상 (STEP 1 편집기와 동일 팔레트).
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-function SqlConsole({
-  inputId,
-  label,
-  value,
-  onChange,
-  onRun,
-  disabled,
-  error,
-  success,
-  statusText,
-  extraButtons,
-}: {
-  inputId: string;
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  onRun: () => void;
-  disabled?: boolean;
-  error: string | null;
-  success: string | null;
-  statusText: string;
-  extraButtons?: React.ReactNode;
-}) {
-  const lang = useLang();
-  const taRef = useAutoGrowTextarea(value);
-  return (
-    <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
-      {/* 창 타이틀 바 */}
-      <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
-        <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
-          <span className="w-3 h-3 rounded-full bg-[#f87171]" />
-          <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
-          <span className="w-3 h-3 rounded-full bg-[#34d399]" />
-        </span>
-        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
-          farm.sql
-        </span>
-      </div>
-      {/* 입력 영역 — 문장 전체를 직접 타이핑 (시각적으로만 줄바꿈, 문장은 한 줄) */}
-      <div className="flex py-3">
-        <span
-          aria-hidden="true"
-          className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8] select-none font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed"
-        >
-          1
-        </span>
-        <label htmlFor={inputId} className="sr-only">
-          {label}
-        </label>
-        <textarea
-          ref={taRef}
-          id={inputId}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          disabled={disabled}
-          rows={3}
-          placeholder={pick(lang, "선생님 화면의 SQL을 그대로 입력해요", "Type the SQL from the teacher's screen")}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll"
-        />
-      </div>
-      {/* 오류 콘솔 — 처음 어긋난 지점을 짚어 스스로 고치게 한다 */}
-      {error && (
-        <div
-          role="alert"
-          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] font-mono text-[11.5px] leading-relaxed text-[#fca5a5]"
-          style={{ animation: "fadeIn 0.2s ease-out" }}
-        >
-          ERROR: {error}
-        </div>
-      )}
-      {/* 실행 결과 줄 */}
-      {success && !error && (
-        <div
-          role="status"
-          className="px-3.5 py-2.5 bg-[#0c2818] border-t border-[#14532d] font-mono text-[11.5px] leading-relaxed text-[#7ee2b8]"
-          style={{ animation: "fadeIn 0.2s ease-out" }}
-        >
-          {success}
-        </div>
-      )}
-      {/* 실행 바 */}
-      <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
-        <button
-          onClick={onRun}
-          disabled={disabled}
-          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
-        >
-          <Play className="w-3.5 h-3.5 shrink-0" />
-          {pick(lang, "실행", "Run")}
-        </button>
-        {extraButtons}
-        <span className="text-[11px] font-mono text-[#94a3b8]" role="status">
-          {statusText}
-        </span>
-      </div>
-    </div>
-  );
-}
 
 // ━━━ migration-003 미적용 DB 안내 — 새 활동 2종 공용 (조용한 폴백) ━━━
 function ExploreLockedNotice() {
@@ -501,18 +391,24 @@ function SqlSelectStep({
           )}
         </p>
 
-        <SqlConsole
-          inputId="select-sql-input"
+        <CodeCell
+          id="select-sql-input"
           label={pick(lang, "SELECT 조회 SQL 입력", "SELECT query SQL input")}
+          filename="farm.sql"
           value={sql}
           onChange={(v) => {
             setSql(v);
             setError(null);
           }}
           onRun={run}
-          disabled={pending}
+          gutterRows={1}
+          taRows={3}
+          placeholder={pick(lang, "선생님 화면의 SQL을 그대로 입력해요", "Type the SQL from the teacher's screen")}
+          inputDisabled={pending}
+          runDisabled={pending}
           error={error}
           success={okMsg}
+          runLabel={pick(lang, "실행", "Run")}
           statusText={pick(
             lang,
             pending ? "실행 중…" : "문장을 다 쓰고 실행을 눌러요",
@@ -1579,18 +1475,24 @@ function RealSensorLab({
                 )}
               </p>
 
-              <SqlConsole
-                inputId="lcd-sql-input"
+              <CodeCell
+                id="lcd-sql-input"
                 label={pick(lang, "LCD 이름 변경 SQL 입력", "LCD name-change SQL input")}
+                filename="farm.sql"
                 value={lcdSql}
                 onChange={(v) => {
                   setLcdSql(v);
                   setLcdErr(null);
                 }}
                 onRun={runLcd}
-                disabled={lcdPending}
+                gutterRows={1}
+                taRows={3}
+                placeholder={pick(lang, "선생님 화면의 SQL을 그대로 입력해요", "Type the SQL from the teacher's screen")}
+                inputDisabled={lcdPending}
+                runDisabled={lcdPending}
                 error={lcdErr}
                 success={lcdOk}
+                runLabel={pick(lang, "실행", "Run")}
                 statusText={pick(lang, lcdPending ? "실행 중…" : "문장을 다 쓰고 실행을 눌러요", lcdPending ? "Running…" : "Finish the statement, then press Run")}
                 extraButtons={
                   <button
@@ -1726,18 +1628,24 @@ function RealSensorLab({
                   ))}
                 </div>
 
-                <SqlConsole
-                  inputId="probe-sql-input"
+                <CodeCell
+                  id="probe-sql-input"
                   label={pick(lang, "GPIO 신호 보내기 SQL 입력", "GPIO signal SQL input")}
+                  filename="farm.sql"
                   value={probeSql}
                   onChange={(v) => {
                     setProbeSql(v);
                     setProbeErr(null);
                   }}
                   onRun={runProbeSql}
-                  disabled={probeCooling}
+                  gutterRows={1}
+                  taRows={3}
+                  placeholder={pick(lang, "선생님 화면의 SQL을 그대로 입력해요", "Type the SQL from the teacher's screen")}
+                  inputDisabled={probeCooling}
+                  runDisabled={probeCooling}
                   error={probeErr}
                   success={probeOk}
+                  runLabel={pick(lang, "실행", "Run")}
                   statusText={pick(
                     lang,
                     probeCooling
