@@ -5,16 +5,9 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { ROOMS, Station, useRoom, useRoomState, completedCount } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
-import {
-  LabShell,
-  SupabasePanel,
-  RoomBadge,
-  ProgressBadge,
-  TeacherCheckButton,
-  LangToggle,
-  fmtTime,
-} from "./shared";
-import { getLang, useLang } from "@/lib/lang";
+import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
+import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
+import { getLang, useLang, fmtTime } from "@/lib/lang";
 import {
   CloudSun,
   Search,

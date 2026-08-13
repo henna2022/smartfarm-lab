@@ -141,6 +141,43 @@ export async function fetchRecentReadings(
   return rows.reverse();
 }
 
+/**
+ * SELECT 콘솔 심화(F7, count(*)) 전용 — 실물 모드의 진짜 개수 조회.
+ * 폴링 캐시(fetchRecentReadings)는 최근 60개로 잘려 있어(limit), 그걸로 세면 실제
+ * 총 행 수보다 작게 나올 수 있다 — count(*)의 취지(2초마다 쌓이는 증거)를 지키려면
+ * 진짜 총 개수를 다시 물어봐야 한다. rest()와 같은 anon-key REST 방식(같은 두
+ * NEXT_PUBLIC_* 환경변수)을 그대로 따른다 — 쓰기가 아니라 읽기라 서버를 거칠 필요가 없다.
+ * rest()를 쓰지 않는 이유: 이 함수는 응답 본문이 아니라 content-range 헤더(총 개수)를
+ * 읽어야 하는데 rest()는 JSON 본문만 돌려준다.
+ */
+export async function fetchDeviceReadingCount(deviceId: string): Promise<number> {
+  if (!EDU_URL || !EDU_KEY) {
+    throw new Error("교육용 Supabase 환경변수가 설정되지 않았어요.");
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(
+      `${EDU_URL}/rest/v1/sensor_readings?device_id=eq.${encodeURIComponent(deviceId)}` +
+        `&select=id&limit=1`,
+      {
+        signal: controller.signal,
+        headers: {
+          apikey: EDU_KEY,
+          Authorization: `Bearer ${EDU_KEY}`,
+          Prefer: "count=exact",
+        },
+      }
+    );
+    if (!res.ok) throw new Error(`교육용 Supabase 응답 오류: HTTP ${res.status}`);
+    const range = res.headers.get("content-range"); // 형식: "0-0/137"
+    const total = range ? Number(range.split("/")[1]) : NaN;
+    return Number.isFinite(total) ? total : 0;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** 없는 컬럼을 select 했을 때 PostgREST 가 주는 응답인가 (4xx).
  *  네트워크 끊김·타임아웃·5xx 는 스키마와 무관하므로 "migration 미적용"으로 확정하면 안 된다 —
  *  한 번의 일시 오류로 latch 가 박히면 멀쩡한 DB 에서도 STEP 3 ②③ 이 수업 내내 잠긴다. */

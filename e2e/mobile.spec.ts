@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openVirtualSensorLab, lockRoom } from "./helpers";
+import { openVirtualSensorLab, lockRoom, STATE_KEY, blockWrites } from "./helpers";
 
 // ━━━ 모바일(375px) 가로 오버플로 회귀 테스트 ━━━
 //   ▸ 수업 준비물: 학생 폰으로 QR 접속 시 모든 화면이 375px 뷰포트 안에 들어와야 한다.
@@ -13,16 +13,13 @@ const RUN_MOBILE = !!process.env.MOBILE;
 // 운영 데이터 보호 — a11y.spec.ts 와 같은 이유로 쓰기 경로를 통째로 끊는다.
 // 이 스위트는 가로 오버플로만 재므로 밖으로 쓸 일이 없다. 지금은 위저드 칩만
 // 눌러 순회하지만, 제어 버튼을 누르는 테스트가 하나만 늘어도 실물 보드로 나간다.
-const WRITE_PATHS = ["**/api/score", "**/api/device", "**/api/reset"];
-
 test.beforeEach(async ({ page }) => {
-  for (const p of WRITE_PATHS) await page.route(p, (route) => route.abort());
+  await blockWrites(page);
 });
 
-const ROOM = "1";
-const STATE_KEY = `dg_sim_state:${ROOM}`;
-
-/** 4 STEP 완료 시드 상태 (a11y.spec.ts와 동일 취지 — 데이터가 채워진 최악 폭 상태로 측정) */
+/** 4 STEP 완료 시드 상태 (a11y.spec.ts와 동일 취지 — 데이터가 채워진 최악 폭 상태로 측정).
+ *  helpers.ts의 seededState()보다 필드(센서 12행·품질 실험·자동화 규칙)가 많은
+ *  의도적 확장판이다 — 공용 헬퍼로 합치지 않는다. */
 function seededState() {
   const now = new Date().toISOString();
   return {

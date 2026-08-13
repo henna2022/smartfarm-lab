@@ -7,7 +7,7 @@
 
 export const ENV_VAR_NAME = "KMA_SERVICE_KEY";
 /** 인증키로 인정하는 최소 길이 (공백 제거 후) */
-export const ENV_MIN_VALUE_LEN = 16;
+const ENV_MIN_VALUE_LEN = 16;
 
 export type EnvCheck =
   | { ok: true; value: string }

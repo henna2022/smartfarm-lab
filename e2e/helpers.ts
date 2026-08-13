@@ -5,6 +5,7 @@ import { expect, type Page } from "@playwright/test";
 //   테스트는 페이지 로드 전에 잠금을 미리 심어(addInitScript) 진입 화면을 건너뛰고
 //   결정적으로 실습 화면에서 시작한다.
 export const ROOM = "1";
+export const STATE_KEY = `dg_sim_state:${ROOM}`;
 
 export async function lockRoom(page: Page, room: string = ROOM) {
   await page.addInitScript((r) => {
@@ -48,4 +49,67 @@ export async function openVirtualSensorLab(page: Page) {
   }
 
   await expect(powerOnBtn).toBeVisible();
+}
+
+/** 4 STEP 완료 + 각 테이블 1행씩 채운 시드 상태 (캡스톤·초기화 테스트용) */
+export function seededState() {
+  const now = new Date().toISOString();
+  return {
+    stations: {
+      weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
+      yolo: { active: true, payload: { accuracy: 92, images: 100 } },
+      sensor: { active: true, payload: { device_id: "esp32-01" } },
+      camera: { active: true, payload: { url: "https://cam.smartfarm.app/live" } },
+    },
+    weather_cache: [{ id: 1, created_at: now, region: "서울", temp: 25, sky: "맑음" }],
+    diagnoses: [{ id: 2, created_at: now, crop: "딸기", label: "건강한 잎", confidence: 88 }],
+    sensor_readings: [
+      { id: 3, created_at: now, device_id: "esp32-01", temp: 24, hum: 60, soil: 55 },
+    ],
+    camera_frames: [{ id: 4, created_at: now, file: "frame_0001.jpg", note: "딸기 잎 감지" }],
+    yolo_runs: [{ epoch: 15, accuracy: 92 }],
+    yolo_tests: [],
+    camera_summary: "",
+    automation_rules: [],
+    quiz: null,
+  };
+}
+
+/**
+ * STEP 2 ② — 내 사진 찍기(필수) 단계를 실제로 통과한다.
+ * 웹캠 샘플이 클래스마다 MIN_CAM_PER_CLASS(2)장 모여야 다음 버튼이 열린다
+ * (playwright 는 --use-fake-device-for-media-stream 으로 가짜 카메라를 쓴다).
+ */
+export async function passWebcamStep(page: Page) {
+  await expect(
+    page.getByRole("heading", { name: "웹캠으로 내 데이터 만들기" })
+  ).toBeVisible();
+  await page.getByRole("button", { name: "웹캠 켜기" }).click();
+  const shots = page.getByRole("button", { name: /으로 캡처$/ });
+  await expect(shots.first()).toBeEnabled({ timeout: 30_000 });
+  const n = await shots.count();
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < n; i++) {
+      await shots.nth(i).click();
+      // 임베딩 추출이 끝나야 배지 숫자가 오른다
+      await expect(shots.nth(i)).toBeEnabled({ timeout: 30_000 });
+    }
+  }
+}
+
+export const WRITE_PATHS = ["**/api/score", "**/api/device", "**/api/reset"];
+
+// ━━━ 운영 데이터 보호 (a11y·mobile 스위트 공통) ━━━
+//   a11y·mobile 두 스위트가 함께 쓰는 가드다 — 화면을 실제로 조작해 접근성을
+//   스캔하거나(a11y) 가로 폭을 재는데(mobile), 둘 다 밖으로 무언가를 쓸 일이
+//   없어야 한다. 그런데 조작이 실제 조작이다 보니, 막지 않으면 쓰기가 그대로
+//   운영 DB·실물 보드로 나간다. 실제로 한 번 새 나갔다: STEP 2 를 학습·평가까지
+//   돌린 끝의 리더보드 upsert 가 1번 방 기록을 덮어썼다. 그때 걸어 둔 목은
+//   **/rest/v1/room_scores** 였는데, 쓰기가 서버 경유로 바뀌면서 아무것도
+//   잡지 못하는 상태였다. 그래서 개별 목에 기대지 않고 쓰기 경로 전부를
+//   여기서 끊는다.
+//   (읽기 목은 각 테스트에 그대로 둔다. Playwright 는 나중에 등록한 라우트가
+//    이기므로, 개별 테스트가 자기 목을 더 얹는 것도 그대로 동작한다.)
+export async function blockWrites(page: Page) {
+  for (const p of WRITE_PATHS) await page.route(p, (route) => route.abort());
 }

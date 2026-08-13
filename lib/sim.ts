@@ -497,8 +497,7 @@ export function setQuizResult(room: string, score: number, total: number): boole
 //   STEP 3 이 그렇다 — 실물 6단계(board·lcd·gpio·measure·control·sql)와 체험 4단계
 //   (power·measure·detective·sql)가 키를 공유하면, 실물 ⑥에서 체험으로 넘어갈 때
 //   위치가 마지막 단계로 잘려 전원도 안 켠 채 엉뚱한 단계에 떨어진다.
-export const WIZARD_VARIANTS = ["real", "virtual"] as const;
-export type WizardVariant = (typeof WIZARD_VARIANTS)[number];
+export type WizardVariant = "real" | "virtual";
 
 //   방이 아직 안 정해진 순간(하이드레이션 첫 렌더는 useRoom 의 서버 스냅샷 NO_ROOM 으로
 //   그려진다)에는 **빈 문자열**을 돌려준다. 그대로 `dg_wizard:yolo:` 같은 방 없는 키를

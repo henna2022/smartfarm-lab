@@ -64,7 +64,7 @@ type Patch = Partial<{
   fan_on: boolean;
   pump_on: boolean;
   lcd_name: string | null;
-  probe_pin: number | null;
+  probe_pin: number;
 }>;
 
 /** 허용된 컬럼·값만 남긴다. 하나라도 규격을 벗어나면 통째로 거절. */
@@ -94,9 +94,7 @@ function validatePatch(raw: unknown): { ok: true; patch: Patch } | { ok: false; 
         }
         break;
       case "probe_pin":
-        if (value === null) {
-          patch.probe_pin = null;
-        } else if (typeof value === "number" && PROBE_PINS.includes(value)) {
+        if (typeof value === "number" && PROBE_PINS.includes(value)) {
           patch.probe_pin = value;
         } else {
           return { ok: false, why: `probe_pin 은 ${PROBE_PINS.join("·")} 중 하나예요.` };

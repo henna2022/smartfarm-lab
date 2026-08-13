@@ -10,11 +10,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CloudSun,
-  Sun,
-  Cloud,
-  CloudRain,
-  Snowflake,
-  Thermometer,
   Landmark,
   KeyRound,
   Link2,
@@ -28,7 +23,6 @@ import {
   Smartphone,
   ChevronDown,
   ChevronUp,
-  type LucideIcon,
 } from "lucide-react";
 import {
   useRoom,
@@ -42,23 +36,19 @@ import {
   wizardKey,
 } from "@/lib/sim";
 import {
-  LabShell,
-  RoomBadge,
-  ProgressBadge,
-  TeacherCheckButton,
   StationTitle,
   ConceptCard,
   StepTitle,
   CodeView,
-  StepWizard,
   SupabasePanel,
   DoneBanner,
-  fmtTime,
   Term,
   useRequireRoom,
-  type WizardSubStep,
 } from "../shared";
-import { type Lang, pick, useLang } from "@/lib/lang";
+import { StepWizard, type WizardSubStep } from "../stepWizard";
+import { StationShell } from "../stationShell";
+import { REGION_EN, SKY_EN, SkyIcon } from "../displayMaps";
+import { type Lang, pick, useLang, fmtTime } from "@/lib/lang";
 import { checkEnvLine, ENV_VAR_NAME } from "./checkEnvLine";
 import { URL_PARTS, checkUrlPart, type UrlPartKey } from "./urlAnatomy";
 
@@ -78,35 +68,6 @@ const REGIONS = [
 const MONTH_BASE_TEMP = [1, 3, 8, 15, 20, 24, 27, 28, 24, 17, 10, 3];
 const simBaseTemp = (region: (typeof REGIONS)[number]) =>
   MONTH_BASE_TEMP[new Date().getMonth()] + region.offset;
-// 하늘 상태 → lucide 아이콘 (맑음/구름/비/눈, 그 외엔 온도계로 대체)
-const SKY_ICON: Record<string, LucideIcon> = {
-  맑음: Sun,
-  구름: Cloud,
-  비: CloudRain,
-  눈: Snowflake,
-};
-
-// 저장값(region/sky)은 데이터라서 그대로 두고, 화면 표시에만 쓰는 en 라벨 맵
-//   ▸ region: 지역 선택 버튼의 표시에만 적용 (테이블·요약 카드의 region은 원문 그대로)
-//   ▸ sky: SkyIcon 옆 텍스트·테이블 sky 칸 등 화면 표시 전반에 적용
-const REGION_EN: Record<string, string> = {
-  서울: "Seoul",
-  양평: "Yangpyeong",
-  광주: "Gwangju",
-  부산: "Busan",
-  제주: "Jeju",
-};
-const SKY_EN: Record<string, string> = {
-  맑음: "Sunny",
-  구름: "Cloudy",
-  비: "Rain",
-  눈: "Snow",
-};
-
-function SkyIcon({ sky, className }: { sky: string; className?: string }) {
-  const Icon = SKY_ICON[sky] ?? Thermometer;
-  return <Icon className={className} />;
-}
 
 const keyStorage = (room: string) => `dg_kma_key:${room}`;
 const DATA_GO_KR_URL = "https://www.data.go.kr/data/15084084/openapi.do";
@@ -1343,17 +1304,7 @@ export default function WeatherStationPage() {
   ];
 
   return (
-    <LabShell
-      backHref="/control"
-      backLabel={pick(lang, "뒤로", "Back")}
-      right={
-        <>
-          <RoomBadge room={room} />
-          <TeacherCheckButton room={room} state={state} />
-        </>
-      }
-      progress={<ProgressBadge room={room} stations={state.stations} />}
-    >
+    <StationShell room={room} state={state}>
       <StationTitle
         step={1}
         emoji={<CloudSun className="w-8 h-8 text-g1" />}
@@ -1370,6 +1321,6 @@ export default function WeatherStationPage() {
       <div className="mt-5">
         <StepWizard storageKey={wizardKey("weather", room)} steps={steps} />
       </div>
-    </LabShell>
+    </StationShell>
   );
 }

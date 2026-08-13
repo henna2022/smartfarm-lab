@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openVirtualSensorLab, lockRoom, ROOM } from "./helpers";
+import { openVirtualSensorLab, lockRoom, ROOM, STATE_KEY, seededState, passWebcamStep } from "./helpers";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -9,7 +9,6 @@ import { join } from "node:path";
 //   ▸ 방 번호는 진입 화면에서 잠기므로, 진입 흐름 자체를 검증하는 테스트(1·1b) 외에는
 //     lockRoom()으로 잠금을 미리 심고 시작한다.
 //   ▸ 실제 KMA(기상청) 네트워크 호출은 하지 않는다 — STEP 1은 키 검증·잠금 해제까지만.
-const STATE_KEY = `dg_sim_state:${ROOM}`;
 const KMA_KEY = `dg_kma_key:${ROOM}`;
 
 // STEP 2 실제 학습 모델의 진단 라벨 (2클래스 + 판단보류)
@@ -27,52 +26,6 @@ async function readState(page: Page): Promise<any> {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : null;
   }, STATE_KEY);
-}
-
-/** 4 STEP 완료 + 각 테이블 1행씩 채운 시드 상태 (캡스톤·초기화 테스트용) */
-function seededState() {
-  const now = new Date().toISOString();
-  return {
-    stations: {
-      weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
-      yolo: { active: true, payload: { accuracy: 92, images: 100 } },
-      sensor: { active: true, payload: { device_id: "esp32-01" } },
-      camera: { active: true, payload: { url: "https://cam.smartfarm.app/live" } },
-    },
-    weather_cache: [{ id: 1, created_at: now, region: "서울", temp: 25, sky: "맑음" }],
-    diagnoses: [{ id: 2, created_at: now, crop: "딸기", label: "건강한 잎", confidence: 88 }],
-    sensor_readings: [
-      { id: 3, created_at: now, device_id: "esp32-01", temp: 24, hum: 60, soil: 55 },
-    ],
-    camera_frames: [{ id: 4, created_at: now, file: "frame_0001.jpg", note: "딸기 잎 감지" }],
-    yolo_runs: [{ epoch: 15, accuracy: 92 }],
-    yolo_tests: [],
-    camera_summary: "",
-    automation_rules: [],
-    quiz: null,
-  };
-}
-
-/**
- * STEP 2 ② — 내 사진 찍기(필수) 단계를 실제로 통과한다.
- * 웹캠 샘플이 클래스마다 MIN_CAM_PER_CLASS(2)장 모여야 다음 버튼이 열린다
- * (playwright 는 --use-fake-device-for-media-stream 으로 가짜 카메라를 쓴다).
- */
-async function passWebcamStep(page: Page) {
-  await expect(
-    page.getByRole("heading", { name: "웹캠으로 내 데이터 만들기" })
-  ).toBeVisible();
-  await page.getByRole("button", { name: "웹캠 켜기" }).click();
-  const shots = page.getByRole("button", { name: /으로 캡처$/ });
-  await expect(shots.first()).toBeEnabled({ timeout: 30_000 });
-  const n = await shots.count();
-  for (let round = 0; round < 2; round++) {
-    for (let i = 0; i < n; i++) {
-      await shots.nth(i).click();
-      // 임베딩 추출이 끝나야 배지 숫자가 오른다
-      await expect(shots.nth(i)).toBeEnabled({ timeout: 30_000 });
-    }
-  }
 }
 
 /**

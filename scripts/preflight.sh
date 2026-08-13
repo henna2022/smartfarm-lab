@@ -16,7 +16,7 @@ step "2/5 build"
 npm run build --silent >/dev/null && ok "빌드 통과" || bad "빌드 실패"
 
 step "3/5 서버 기상청 키 (KMA_SERVICE_KEY) — 실제 날씨 응답 확인"
-RESP=$(curl -s -m 15 -X POST "$PROD_URL/api/kma" -H 'Content-Type: application/json' -d '{"region":"서울","nx":60,"ny":127}')
+RESP=$(curl -s -m 15 -X POST "$PROD_URL/api/kma" -H 'Content-Type: application/json' -d '{"nx":60,"ny":127}')  # 서울 격자
 if echo "$RESP" | grep -q '"source":"KMA"'; then
   ok "실제 기상청 응답 수신: $(echo "$RESP" | head -c 80)…"
 else

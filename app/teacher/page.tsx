@@ -25,13 +25,13 @@ import {
 } from "@/lib/eduSupabase";
 import { resetAllRoomsFully } from "@/lib/resetLocal";
 import { ROOMS, clearRoom } from "@/lib/sim";
-import { fmtTime, LangToggle, TestModeBanner } from "../control/shared";
-import { getLang, useLang, type Lang } from "@/lib/lang";
+import { LangToggle, TestModeBanner } from "../control/shared";
+import { fmtTime, getLang, useLang, type Lang } from "@/lib/lang";
 import { Sprout, Trophy, RotateCcw, TriangleAlert, Eraser, Laptop } from "lucide-react";
 
 const POLL_MS = 10_000;
 
-import type { ResetTarget, ResetCode } from "@/app/api/reset/route";
+import type { ResetTarget, ResetCode } from "@/app/api/reset/types";
 type ResetResult = {
   target: ResetTarget;
   ok: boolean;

@@ -134,17 +134,40 @@ export function pick<T>(lang: Lang, ko: T, en: T): T {
   return lang === "en" ? en : ko;
 }
 
-// ━━━ 숫자 뒤 조사 — 마지막 자릿수의 한국어 발음으로 받침을 판정한다 ━━━
-//   0 영 · 1 일 · 2 이 · 3 삼 · 4 사 · 5 오 · 6 육 · 7 칠 · 8 팔 · 9 구.
-//   받침 있음(0·1·3·6·7·8) → 이에요, 없음(2·4·5·9) → 예요.
-//   으로/로는 ㄹ받침(1·7·8)이 예외 — 받침이 있어도 '로'가 붙는다.
-//   예: numJosa(11325, "예요") → "11325예요", numJosa(30, "으로") → "30으로",
-//       numJosa(0.001, "으로") → "0.001로".
-//   shared.tsx 의 josa()(한글 앞말용)와 같은 결의 한국어 전용 문법 유틸 —
+// ━━━ 한국어 조사 자동 선택 — 마지막 글자의 받침 유무로 조사를 고른다 ━━━
+//   앞말이 변수일 때("STEP 2"/"STEP 3", "날씨"/"AI 진단") 조사를 글자로 박아두면
+//   둘 중 하나는 반드시 틀린다. 앞말의 받침 유무를 보고 조사를 고른다.
+//   ▸ 한글은 유니코드 종성으로, 숫자는 한국어 읽기(0 영 · 1 일 · 2 이 · 3 삼 · 4 사 ·
+//     5 오 · 6 육 · 7 칠 · 8 팔 · 9 구)로 판정한다 — 그 받침 유무가 아래 NUM_BATCHIM 표.
+//   ▸ 그 밖의 글자는 받침 없음으로 본다 — 이 앱이 넘기는 값은 위 두 가지뿐이다.
 //   화면 표시 문구에만 쓰고, en 문장에는 쓰지 않는다.
 const NUM_BATCHIM = [true, true, false, true, false, false, true, true, true, false] as const; // 0~9
 const NUM_RIEUL = [false, true, false, false, false, false, false, true, true, false] as const; // 1·7·8
 
+function hasFinalConsonant(word: string): boolean {
+  const last = word.trim().slice(-1);
+  if (!last) return false;
+  if (/^[0-9]$/.test(last)) return NUM_BATCHIM[Number(last)];
+  const code = last.charCodeAt(0);
+  // 한글 음절(가~힣): (코드 − 가) % 28 이 0이면 받침 없음
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0;
+  return false;
+}
+
+/**
+ * 앞말에 맞는 조사 하나를 고른다. 예: josa("STEP 2", "을/를") → "를"
+ * 짝은 "받침 있을 때/없을 때" 순서로만 받는다(와/과는 순서가 뒤집혀 있어 넣지 않는다).
+ */
+export function josa(word: string, pair: "을/를" | "이/가" | "은/는"): string {
+  const [withFinal, withoutFinal] = pair.split("/");
+  return hasFinalConsonant(word) ? withFinal : withoutFinal;
+}
+
+// ━━━ 숫자 뒤 조사(이에요/예요/으로/로) — 마지막 자릿수 발음 기준 ━━━
+//   받침 있음(0·1·3·6·7·8) → 이에요, 없음(2·4·5·9) → 예요.
+//   으로/로는 ㄹ받침(1·7·8)이 예외 — 받침이 있어도 '로'가 붙는다.
+//   예: numJosa(11325, "예요") → "11325예요", numJosa(30, "으로") → "30으로",
+//       numJosa(0.001, "으로") → "0.001로".
 export function numJosa(
   n: number | string,
   pair: "이에요" | "예요" | "으로" | "로"
@@ -153,7 +176,7 @@ export function numJosa(
   const lastDigit = /(\d)\D*$/.exec(str)?.[1];
   if (lastDigit == null) return `${str}${pair}`; // 숫자가 아예 없으면 받은 조사 그대로
   const d = Number(lastDigit);
-  const josa =
+  const chosen =
     pair === "이에요" || pair === "예요"
       ? NUM_BATCHIM[d]
         ? "이에요"
@@ -161,5 +184,14 @@ export function numJosa(
       : NUM_BATCHIM[d] && !NUM_RIEUL[d]
       ? "으로"
       : "로";
-  return `${str}${josa}`;
+  return `${str}${chosen}`;
+}
+
+// lang 은 선택 인자다(기본 ko) — 기존 호출부(각 화면, 다음 단계에서 번역)를 깨지 않으면서
+// 화면이 준비되면 자기 lang 을 넘겨 로케일만 맞출 수 있게 한다.
+export function fmtTime(v: unknown, lang: Lang = "ko"): string {
+  if (typeof v !== "string") return "—";
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString(lang === "en" ? "en-US" : "ko-KR", { hour12: false });
 }

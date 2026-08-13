@@ -147,11 +147,6 @@ const inGrid = (nx: number, ny: number) =>
 const IN_KOREA = (lat: number, lon: number) =>
   lat >= 32 && lat <= 40 && lon >= 123 && lon <= 133;
 
-const PTY_TEXT: Record<string, string> = {
-  "0": "없음", "1": "비", "2": "비/눈", "3": "눈",
-  "5": "빗방울", "6": "빗방울눈날림", "7": "눈날림",
-};
-
 interface NcstItem { category: string; obsrValue: string; }
 interface FcstItem { category: string; fcstTime: string; fcstValue: string; }
 interface KmaEnvelope {
@@ -322,9 +317,6 @@ export async function POST(req: NextRequest) {
     const rawItems = items.map((it) => ({ category: it.category, obsrValue: it.obsrValue }));
 
     const temp = obs.T1H != null ? parseFloat(obs.T1H) : NaN;
-    const hum = obs.REH != null ? parseFloat(obs.REH) : null;
-    const wind = obs.WSD != null ? parseFloat(obs.WSD) : null;
-    const rain1h = obs.RN1 != null ? parseFloat(obs.RN1) || 0 : 0;
     const pty = obs.PTY != null ? parseInt(obs.PTY, 10) || 0 : 0;
 
     if (Number.isNaN(temp)) {
@@ -359,14 +351,7 @@ export async function POST(req: NextRequest) {
       source: "KMA",
       nx,
       ny,
-      baseDate: t.base_date,
-      baseTime: t.base_time,
       temp,
-      hum,
-      wind,
-      rain1h,
-      pty,
-      ptyText: PTY_TEXT[String(pty)] ?? "없음",
       sky,
       skyEstimated, // true = 예보를 못 받아 「비 안 옴」만 아는 상태
       items: rawItems,

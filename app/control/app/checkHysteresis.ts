@@ -5,7 +5,7 @@
 import { type Lang, pick } from "@/lib/lang";
 
 /** 완충 구간 최소 폭(%p) — 센서 값이 흔들리는 폭보다 넓어야 채터링이 실제로 멎는다 */
-export const HYST_MIN_GAP = 3;
+const HYST_MIN_GAP = 3;
 
 export type HysteresisCheck =
   | { ok: true; on: number; off: number }

@@ -1,0 +1,62 @@
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 저장값(한국어 고정) → en 표시 전용 맵 모음 (i18n 불변식 — 저장 데이터는 그대로,
+//   화면에 보여줄 문구만 언어에 맞춰 바꾼다)
+//   ▸ REGION_EN   — 지역명(날씨 API) 표시 전용 en 맵
+//   ▸ SKY_EN      — 기상청 하늘 상태(Sit.sky·weather.sky) 표시 전용 en 맵
+//   ▸ SkyIcon     — 하늘 상태 → lucide 아이콘
+//   ▸ AI_LABEL_EN · aiLabelText — AI 진단 라벨 표시 전용 en 맵 + 적용 헬퍼
+//   .ts 파일이라(.tsx 아님) SkyIcon은 JSX 대신 createElement로 만든다.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+import { createElement } from "react";
+import { Sun, Cloud, CloudRain, Snowflake, Thermometer } from "lucide-react";
+import type { Lang } from "@/lib/lang";
+
+// 지역명 표시 전용 en 맵 — 저장값은 한국어 고정 (app/control/app/page.tsx 판)
+export const REGION_EN: Record<string, string> = {
+  서울: "Seoul",
+  양평: "Yangpyeong",
+  광주: "Gwangju",
+  부산: "Busan",
+  제주: "Jeju",
+  "내 위치": "My location",
+};
+
+// 기상청 하늘 상태(Sit.sky·weather.sky) 표시 전용 en 맵 — 저장값은 한국어 고정
+export const SKY_EN: Record<string, string> = {
+  맑음: "Sunny",
+  구름: "Cloudy",
+  비: "Rain",
+  눈: "Snow",
+};
+
+// 하늘 상태 → lucide 아이콘
+export function SkyIcon({ sky, className }: { sky: string; className?: string }) {
+  switch (sky) {
+    case "맑음":
+      return createElement(Sun, { className });
+    case "구름":
+      return createElement(Cloud, { className });
+    case "비":
+      return createElement(CloudRain, { className });
+    case "눈":
+      return createElement(Snowflake, { className });
+    default:
+      return createElement(Thermometer, { className });
+  }
+}
+
+// AI 진단 라벨(diag.label·aiLabel) 표시 전용 en 맵 — 값 자체(데이터 키)는 그대로 두고
+// 화면 표시만 바꾼다. "병해 잎"은 카메라 STEP(내 모델 판정 결과)의 라벨, "병해 의심"은
+// 규칙 기반 AI STEP의 라벨 — 두 화면이 쓰는 라벨 집합이 서로 달라 함께 모아 둔다.
+export const AI_LABEL_EN: Record<string, string> = {
+  "건강한 잎": "Healthy leaf",
+  "병해 의심": "Possible disease",
+  "병해 잎": "Diseased leaf",
+  "해충 흔적": "Pest signs",
+  "판단보류": "Hold judgment",
+};
+
+export function aiLabelText(label: string, lang: Lang): string {
+  return lang === "en" ? AI_LABEL_EN[label] ?? label : label;
+}

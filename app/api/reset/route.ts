@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
+import type { ResetTarget, ResetCode } from "./types";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 실습 데이터 초기화 (선생님 화면 전용)
@@ -33,18 +34,6 @@ const RESET_PIN = pinFromEnv(process.env.EDU_RESET_PIN, "4300");
 //     헤더 칸을 세면 이 제한이 있으나 마나가 된다.
 const pinLimit = createRateLimiter({ windowMs: 60_000, max: 8, maxKeys: 500 });
 
-// 표시 문자열이 아니라 **코드**를 돌려준다 — 화면(app/teacher)이 ko/en 문구를 고른다.
-//   예전에는 한국어 문장을 그대로 넣어, en 으로 수업하는 교사가 되돌릴 수 없는 조작의
-//   결과(무엇이 지워졌고 무엇이 남았는지)를 읽을 수 없었다.
-export type ResetTarget = "leaderboard" | "readings" | "devices";
-export type ResetCode =
-  | "CLEARED"          // 지웠다
-  | "SCORES_CLEARED"   // 점수만 비웠다(행은 남는다)
-  | "NOTHING_TO_CLEAR" // 지울 것이 애초에 없었다
-  | "UNREACHABLE"      // 서버에 닿지 못했다
-  | "VERIFY_FAILED"    // 비운 뒤 확인 실패
-  | "LEFT"             // 아직 남아 있다 (left 개)
-  | "HTTP_ERROR";      // HTTP 실패 (status)
 type TargetResult = {
   target: ResetTarget;
   ok: boolean;
@@ -156,7 +145,7 @@ export async function POST(req: NextRequest) {
   // 비밀번호만 확인하고 끝낸다 — 화면이 "정말 지울까요?"를 묻기 전에 쓴다.
   // 틀린 비밀번호로도 되돌릴 수 없다는 경고를 먼저 보게 되면, 그 경고가 무뎌진다.
   if (body.verify === true) {
-    return NextResponse.json({ ok: true, verified: true });
+    return NextResponse.json({ ok: true });
   }
 
   const results: TargetResult[] = [];
@@ -251,7 +240,6 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({
-    ok: results.every((r) => r.ok),
     usingServiceKey: !!SERVICE_KEY,
     results,
   });

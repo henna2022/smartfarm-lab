@@ -12,16 +12,13 @@ import {
   setQuizResult,
 } from "@/lib/sim";
 import {
-  LabShell,
   LabColumns,
-  RoomBadge,
-  ProgressBadge,
-  TeacherCheckButton,
   ConceptCard,
   StepTitle,
   DoneBanner,
   useRequireRoom,
 } from "../shared";
+import { StationShell } from "../stationShell";
 import { useLang } from "@/lib/lang";
 import {
   Flag,
@@ -359,16 +356,7 @@ export default function QuizPage() {
   };
 
   return (
-    <LabShell
-      backHref="/control"
-      right={
-        <>
-          <RoomBadge room={room} />
-          <TeacherCheckButton room={room} state={state} />
-        </>
-      }
-      progress={<ProgressBadge room={room} stations={state.stations} />}
-    >
+    <StationShell room={room} state={state}>
       {/* 헤더 (스테이션 톤과 통일) */}
       <div className="flex items-start justify-between gap-4 mb-1">
         <div className="flex items-center gap-3">
@@ -551,6 +539,6 @@ export default function QuizPage() {
           </>
         }
       />
-    </LabShell>
+    </StationShell>
   );
 }

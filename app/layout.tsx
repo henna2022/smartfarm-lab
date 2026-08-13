@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1B5E4B", // 브랜드 그린(--color-g1)
+  themeColor: "#1B5E4B", // 파비콘(app/icon.svg)·global-error 인라인 스타일과 맞춘 고정 브랜드색 — CSS 변수(--color-g1)와는 별개로 관리
 };
 
 export default function RootLayout({

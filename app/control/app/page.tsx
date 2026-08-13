@@ -2,7 +2,7 @@
 
 // ━━━ 내 스마트팜 앱 미리보기 (PC 화면 + 폰 사이즈 결과물) ━━━
 //   실습은 PC 와이드로 하지만, 결과물(완성 앱)은 실제 모바일 앱 크기로 보여준다.
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import {
@@ -18,37 +18,30 @@ import {
   Station,
   RoomState,
 } from "@/lib/sim";
-import {
-  LabShell,
-  RoomBadge,
-  ProgressBadge,
-  TeacherCheckButton,
-  CodeView,
-  fmtTime,
-  josa,
-  useRequireRoom,
-  useAutoGrowTextarea,
-} from "../shared";
+import { CodeView, useRequireRoom, useAutoGrowTextarea } from "../shared";
+import { StationShell } from "../stationShell";
+import { REGION_EN, SKY_EN, SkyIcon, AI_LABEL_EN } from "../displayMaps";
 import { parseRuleCell, isDeadRulePair } from "./parseRuleCell";
 import { FARM_VARS, checkVarName } from "./farmVars";
 import { checkHysteresis } from "./checkHysteresis";
-import { Lang, pick, useLang } from "@/lib/lang";
-import { markPumpSent, pumpWaitLeftMs } from "@/lib/pumpClock";
 import {
-  eduConfigured,
-  fetchRecentReadings,
-  hasFreshReading,
-  setDeviceLed,
-  setDeviceFan,
-  startDevicePump,
-  DeviceApiError,
-  EduReading,
-} from "@/lib/eduSupabase";
+  CONDITIONS,
+  ACTIONS,
+  condLabel,
+  actionLabel,
+  ruleToPython,
+  ruleCondText,
+  SKY_OPTIONS,
+  Sit,
+  evalRule,
+  initSit,
+} from "./ruleDefs";
+import { RealActuatorBridge } from "./RealActuatorBridge";
+import { Lang, pick, useLang, josa, fmtTime } from "@/lib/lang";
+import { eduConfigured } from "@/lib/eduSupabase";
 import {
   Sun,
-  Cloud,
   CloudRain,
-  Snowflake,
   Thermometer,
   Lock,
   Settings,
@@ -57,32 +50,14 @@ import {
   PartyPopper,
   Lightbulb,
   CheckCircle2,
-  Fan,
   Sprout,
   Droplet,
   Droplets,
   Bug,
   Leaf,
   Play,
-  AlertTriangle,
-  RefreshCw,
 } from "lucide-react";
 
-// 하늘 상태 → lucide 아이콘 (기존 SKY_EMOJI 맵 대체)
-function skyIcon(sky: string, className: string) {
-  switch (sky) {
-    case "맑음":
-      return <Sun className={className} />;
-    case "구름":
-      return <Cloud className={className} />;
-    case "비":
-      return <CloudRain className={className} />;
-    case "눈":
-      return <Snowflake className={className} />;
-    default:
-      return <Thermometer className={className} />;
-  }
-}
 // 흰 글자 배지 배경으로 쓰이므로 4.5:1 이상 대비를 내는 진한 톤 (axe color-contrast)
 const LABEL_COLOR: Record<string, string> = {
   "건강한 잎": "#2D7A5F",
@@ -91,32 +66,7 @@ const LABEL_COLOR: Record<string, string> = {
   판단보류: "#5F6B76", // 신뢰도 75% 미만 — 단정하지 않고 보류
 };
 
-// AI 진단 라벨(diag.label·aiLabel) 표시 전용 en 맵 — 값 자체(데이터 키)는 그대로 두고 화면 표시만 바꾼다
-const AI_LABEL_EN: Record<string, string> = {
-  "건강한 잎": "Healthy leaf",
-  "병해 의심": "Possible disease",
-  "해충 흔적": "Pest signs",
-  판단보류: "Hold judgment",
-};
-
-// 기상청 하늘 상태(Sit.sky·weather.sky) 표시 전용 en 맵
-// 지역명·작물명도 저장값은 한국어 고정이고 화면 표시만 바꾼다 (STEP 1 REGION_EN 과 같은 원리)
-const REGION_EN: Record<string, string> = {
-  서울: "Seoul",
-  양평: "Yangpyeong",
-  광주: "Gwangju",
-  부산: "Busan",
-  제주: "Jeju",
-  "내 위치": "My location",
-};
 const CROP_EN: Record<string, string> = { 딸기: "Strawberry" };
-
-const SKY_EN: Record<string, string> = {
-  맑음: "Sunny",
-  구름: "Cloudy",
-  비: "Rain",
-  눈: "Snow",
-};
 
 const STEP_LINKS: { key: Station; href: string; label: string; labelEn: string }[] = [
   {
@@ -144,220 +94,6 @@ const STEP_LINKS: { key: Station; href: string; label: string; labelEn: string }
     labelEn: "STEP 4 · Camera (video)",
   },
 ];
-
-// ━━━ 캡스톤: 자동화 규칙 빌더용 상수 ━━━
-// 각 조건은 어떤 데이터(source)에서 오는지 함께 저장한다 (데이터 조합 유도의 핵심).
-//   ▸ 온도 조건은 출처가 둘이라 이름으로 구분한다 — "바깥 기온"은 STEP 1 날씨,
-//     "센서 온도"는 STEP 3 내 보드. 예전에는 둘 다 센서 온도로 판정해 날씨 조건이
-//     날씨를 보지 않았다(구 라벨은 lib/sim 의 LEGACY_CONDITION_LABELS 가 치환한다).
-const CONDITIONS: { source: Station; label: string }[] = [
-  { source: "weather", label: "비가 온다는 예보면" },
-  { source: "weather", label: "바깥 기온이 30°C를 넘으면" },
-  { source: "yolo", label: "병해가 의심되면" },
-  { source: "yolo", label: "해충 흔적이 보이면" },
-  { source: "sensor", label: "습도가 40% 아래로 내려가면(건조)" },
-  { source: "sensor", label: "습도가 80%를 넘으면(과습)" },
-  { source: "sensor", label: "센서 온도가 30°C를 넘으면" },
-  // 40%는 실제 스마트팜 서비스 결합 진단의 딸기 마름 경계(적정범위 하한)와 같은 값
-  { source: "sensor", label: "토양수분이 40% 아래로 내려가면(마름)" },
-  // 60%는 그 위쪽 경계 — 결합 판정("젖은 흙 + 병해 의심 = 과습")을 학생이 직접 만들 수 있게 한다
-  { source: "sensor", label: "토양수분이 60%를 넘으면(젖음)" },
-  { source: "camera", label: "열매가 감지되면" },
-  { source: "camera", label: "잎이 시들어 보이면" },
-];
-
-const ACTIONS: string[] = [
-  "물을 준다",
-  "물 주기를 줄인다",
-  "조명(LED)을 켠다",
-  "환기팬을 켠다",
-  "농장주에게 알림을 보낸다",
-  "차광 커튼을 친다",
-  "기록을 남긴다",
-];
-
-// ━━━ CONDITIONS.label / ACTIONS 문자열은 저장 데이터이자 판정 키다(automation_rules에
-//     저장되고 CONDITION_EVAL·actuatorKind가 이 문자열로 분기한다) — 절대 값을 바꾸지
-//     않고, 표시 전용 en 맵만 따로 둔다. 맵에 없는 값은 원문(ko)으로 폴백한다. ━━━
-//   ▸ 값에 "If"를 붙이지 않는다. 화면은 언제나 앞에 c.then("만약"/"If")을 따로 두고
-//     결합 규칙은 "A and B"로 잇기 때문에, 값에 If가 있으면 "If If soil moisture …",
-//     "… and If leaves look wilted" 처럼 두 번 붙는다(한국어 라벨에는 '만약'이 없어
-//     같은 문제가 없었다). 드롭다운도 라벨이 "If (condition)"이라 조건절만 있으면 된다.
-const CONDITION_EN: Record<string, string> = {
-  "비가 온다는 예보면": "rain is forecast",
-  "바깥 기온이 30°C를 넘으면": "outdoor temp goes above 30°C",
-  "병해가 의심되면": "disease is suspected",
-  "해충 흔적이 보이면": "pest signs appear",
-  "습도가 40% 아래로 내려가면(건조)": "humidity drops below 40% (dry)",
-  "습도가 80%를 넘으면(과습)": "humidity goes above 80% (overwatered)",
-  "센서 온도가 30°C를 넘으면": "sensor temp goes above 30°C",
-  "토양수분이 40% 아래로 내려가면(마름)": "soil moisture drops below 40% (dry)",
-  "토양수분이 60%를 넘으면(젖음)": "soil moisture goes above 60% (wet)",
-  "열매가 감지되면": "fruit is detected",
-  "잎이 시들어 보이면": "leaves look wilted",
-};
-
-const ACTION_EN: Record<string, string> = {
-  "물을 준다": "Water the plants",
-  "물 주기를 줄인다": "Reduce watering",
-  "조명(LED)을 켠다": "Turn on the LED light",
-  "환기팬을 켠다": "Turn on the vent fan",
-  "농장주에게 알림을 보낸다": "Notify the farm owner",
-  "차광 커튼을 친다": "Close the shade curtain",
-  "기록을 남긴다": "Log the event",
-};
-
-function condLabel(label: string, lang: Lang): string {
-  return lang === "en" ? (CONDITION_EN[label] ?? label) : label;
-}
-function actionLabel(action: string, lang: Lang): string {
-  return lang === "en" ? (ACTION_EN[action] ?? action) : action;
-}
-
-// ━━━ 캡스톤 코드 뷰(U5-1): 규칙 → 파이썬 if문 번역 (표시 전용) ━━━
-//   automation_rules에 저장되는 condition·action 문자열(위 CONDITIONS.label· ACTIONS)은
-//   그대로 두고, 화면에서만 "파이썬으로 쓰면 이렇게" 두 줄을 보여준다. 변수·함수 이름은
-//   조건·행동 각각의 id(값)에 1:1로 묶어 항상 같은 이름을 쓴다 — 그래야 규칙이 여러 개라도
-//   같은 조건은 항상 같은 변수로 보인다. 변수 이름은 판서(슬라이드 27)·규칙 코드 셀
-//   파서(parseRuleCell)와 완전히 같다 — 학생이 코드 셀에 친 문장이 코드 뷰에 그대로
-//   다시 보여야(라운드트립) 헷갈리지 않는다. 불리언 변수는 비교 없이 그 자체로 조건.
-const CONDITION_PY: Record<string, string> = {
-  "비가 온다는 예보면": "rain_forecast",
-  "바깥 기온이 30°C를 넘으면": "outside_temp > 30", // 날씨(STEP 1)에서 온 기온
-  "병해가 의심되면": "disease",
-  "해충 흔적이 보이면": "pest",
-  "습도가 40% 아래로 내려가면(건조)": "hum < 40",
-  "습도가 80%를 넘으면(과습)": "hum > 80",
-  "센서 온도가 30°C를 넘으면": "temp > 30", // 내 보드(STEP 3)가 잰 온도
-  "토양수분이 40% 아래로 내려가면(마름)": "soil < 40",
-  "토양수분이 60%를 넘으면(젖음)": "soil > 60",
-  "열매가 감지되면": "fruit",
-  "잎이 시들어 보이면": "wilting",
-};
-
-// 함수 호출부는 언어와 무관(코드는 언어를 안 바꾼다) — 급수만 안전장치(4초)를 알려주는
-// 주석이 붙으므로 그 주석만 ko/en 병기한다.
-const ACTION_PY_CALL: Record<string, string> = {
-  "물을 준다": "give_water()",
-  "물 주기를 줄인다": "reduce_water()",
-  "조명(LED)을 켠다": "led_on()",
-  "환기팬을 켠다": "fan_on()",
-  "농장주에게 알림을 보낸다": "notify()",
-  "차광 커튼을 친다": "close_shade()",
-  "기록을 남긴다": "log_event()",
-};
-const ACTION_PY_COMMENT: Record<Lang, Record<string, string>> = {
-  ko: { "물을 준다": "# 펌프 4초" },
-  en: { "물을 준다": "# pump 4s" },
-};
-
-// 규칙 한 건(condition·action 문자열)을 파이썬 if문 2줄로 번역한다. 매핑에 없는 값은
-// (구 데이터 등) 조용히 자리표시자로 폴백 — 표시만 하는 기능이라 실패 경로가 없다.
-// 결합 규칙의 조건절도 `if A and B:` 그대로라 학생이 코드 셀에 친 조건·행동이 그대로 보인다
-// (다만 여기서는 파이썬 관례대로 행동을 들여쓴 둘째 줄에 두므로, 셀에 친 한 줄과 줄 수는 다르다).
-function ruleToPython(
-  r: { condition: string; condition2?: string; action: string },
-  lang: Lang
-): string {
-  const cond = CONDITION_PY[r.condition] ?? "condition";
-  const cond2 = r.condition2 ? (CONDITION_PY[r.condition2] ?? "condition") : null;
-  const call = ACTION_PY_CALL[r.action] ?? "do_action()";
-  const comment = ACTION_PY_COMMENT[lang][r.action];
-  return `if ${cond}${cond2 ? ` and ${cond2}` : ""}:\n    ${comment ? `${call}   ${comment}` : call}`;
-}
-
-// 규칙의 조건을 사람 말로 — 결합 규칙은 "A 그리고 B" 로 이어 붙인다.
-//   "그리고"는 코드의 and 와 같은 말이라는 것을 화면에서 눈으로 잇게 하는 장치다.
-function ruleCondText(
-  r: { condition: string; condition2?: string },
-  lang: Lang
-): string {
-  const a = condLabel(r.condition, lang);
-  if (!r.condition2) return a;
-  const b = condLabel(r.condition2, lang);
-  return lang === "en" ? `${a} and ${b}` : `${a} 그리고 ${b}`;
-}
-
-// ━━━ 실물 연동 대상 행동 분류 (ACTIONS의 실제 문자열 기준) ━━━
-//   ▸ 조명 계열   "조명(LED)을 켠다" → devices.led_on  (켜기/끄기 토글)
-//   ▸ 환기팬 계열 "환기팬을 켠다"    → devices.fan_on  (켜기/끄기 토글)
-//   ▸ 물 주기 계열 "물을 준다"       → devices.pump_on (1회 급수 — 보드가 4초 후 스스로 끔)
-//     ※ "물 주기를 줄인다"는 급수를 '줄이는' 행동이므로 실물 급수 대상이 아니다.
-//   그 외(알림·차광 커튼·기록)는 화면 안에서만 동작한다.
-type ActuatorKind = "led" | "fan" | "pump";
-const isLedAction = (action: string) => /LED|조명/i.test(action);
-const isFanAction = (action: string) => /환기|팬/.test(action);
-const isPumpAction = (action: string) => action === "물을 준다";
-function actuatorKind(action: string): ActuatorKind | null {
-  if (isLedAction(action)) return "led";
-  if (isFanAction(action)) return "fan";
-  if (isPumpAction(action)) return "pump";
-  return null;
-}
-
-// ━━━ 규칙 시뮬레이터: 시뮬레이션 상황(situation) 타입 ━━━
-//   학생이 만든 규칙이 "실제로 반응하는지" 확인하기 위한 가짜 현재 상태.
-// 기상청이 돌려주는 하늘 상태 4종 — 겨울에 "눈"이 오면 예전에는 맑음으로 떨어졌다
-const SKY_OPTIONS = ["맑음", "구름", "비", "눈"] as const;
-const isSkyOption = (v: string): v is (typeof SKY_OPTIONS)[number] =>
-  (SKY_OPTIONS as readonly string[]).includes(v);
-
-type Sit = {
-  sky: (typeof SKY_OPTIONS)[number];
-  airTemp: number; // 바깥 기온(°C) — STEP 1 공공데이터 날씨에서 온 값
-  temp: number; // 센서 온도(°C) — STEP 3 내 보드가 잰 값
-  hum: number;
-  soil: number; // 토양수분(%)
-  aiLabel: "건강한 잎" | "병해 의심" | "해충 흔적";
-  fruit: boolean; // 열매가 보임
-  wilt: boolean; // 잎이 시듦
-};
-
-// 조건 label → 불리언 판정 함수. 매핑에 없는 label은 조용히 false.
-const CONDITION_EVAL: Record<string, (s: Sit) => boolean> = {
-  "비가 온다는 예보면": (s) => s.sky === "비",
-  "바깥 기온이 30°C를 넘으면": (s) => s.airTemp > 30, // 날씨(STEP 1)에서 온 기온
-  "병해가 의심되면": (s) => s.aiLabel === "병해 의심",
-  "해충 흔적이 보이면": (s) => s.aiLabel === "해충 흔적",
-  "습도가 40% 아래로 내려가면(건조)": (s) => s.hum < 40,
-  "습도가 80%를 넘으면(과습)": (s) => s.hum > 80,
-  "센서 온도가 30°C를 넘으면": (s) => s.temp > 30, // 내 보드(STEP 3)가 잰 온도
-  "토양수분이 40% 아래로 내려가면(마름)": (s) => s.soil < 40, // 딸기 '마름' 경계 40%와 정합
-  "토양수분이 60%를 넘으면(젖음)": (s) => s.soil > 60, // 결합 판정의 '젖음' 쪽 경계
-  "열매가 감지되면": (s) => s.fruit === true,
-  "잎이 시들어 보이면": (s) => s.wilt === true,
-};
-
-function evalCondition(label: string, s: Sit): boolean {
-  const fn = CONDITION_EVAL[label];
-  return fn ? fn(s) : false;
-}
-
-// 규칙 한 건의 판정 — 결합 규칙(and)은 두 조건이 **모두** 참일 때만 발동한다.
-// condition2가 없으면 조건 하나짜리(기존 저장분 포함)와 똑같이 동작한다.
-function evalRule(r: { condition: string; condition2?: string }, s: Sit): boolean {
-  return evalCondition(r.condition, s) && (r.condition2 ? evalCondition(r.condition2, s) : true);
-}
-
-// 방의 최신 데이터에서 시뮬레이터 초기 상황을 채운다 (없으면 기본값).
-function initSit(state: RoomState): Sit {
-  const w = state.weather_cache[state.weather_cache.length - 1];
-  const sr = state.sensor_readings[state.sensor_readings.length - 1];
-  const dg = state.diagnoses[state.diagnoses.length - 1];
-  const sky: Sit["sky"] = w && isSkyOption(w.sky) ? w.sky : "맑음";
-  const aiLabel: Sit["aiLabel"] =
-    dg && (dg.label === "병해 의심" || dg.label === "해충 흔적") ? dg.label : "건강한 잎";
-  return {
-    sky,
-    airTemp: w ? w.temp : 24, // 아직 날씨를 안 받아왔으면 조건이 걸리지 않는 평범한 값
-    temp: sr ? sr.temp : 24,
-    hum: sr ? sr.hum : 60,
-    soil: sr?.soil ?? 55,
-    aiLabel,
-    fruit: false,
-    wilt: false,
-  };
-}
 
 // Station별 라벨 + 배지 색 (프로젝트 톤에 맞춘 부드러운 파스텔)
 const STATION_META: Record<Station, { label: Record<Lang, string>; bg: string; text: string }> = {
@@ -1706,587 +1442,6 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   );
 }
 
-// ━━━ 캡스톤 실물 연동: 규칙을 진짜 보드의 액추에이터에 적용하는 데모 ━━━
-//   교육용 Supabase 환경변수가 있을 때(실물 모드)만 렌더된다.
-//   행동이 조명(LED)·환기팬·물 주기 계열인 규칙을 골라, 조건을 "실제 최신 센서값"으로
-//   평가하고 발동 여부에 따라 devices.led_on/fan_on/pump_on을 진짜로 바꾼다.
-//   체험 모드(시뮬레이터) 동작은 그대로.
-//
-//   ⚠ 펌프 안전장치: 실물 급수는 보드당 최소 60초 간격(쿨다운)으로만 보낸다.
-//     10초 주기 자동 평가에서 조건이 계속 참이어도 연속 급수로 물이 넘치지 않게 하기
-//     위한 장치다. 보드 전체 쿨다운이므로 "같은 규칙 재급수 최소 60초"도 자연히 보장된다.
-//     이 60초는 **앱이 명령을 보낸 순간**부터 세는 값이고, 그 시각은 화면 밖(lib/pumpClock,
-//     `dg_pumpat:<방>`)에 둔다 — STEP 3 의 「물 주기」·23번 탐구와 같은 시계를 봐야
-//     새로고침·화면 이동 뒤에도 보드 쿨다운(55초) 안에 헛명령을 보내지 않는다.
-const PUMP_COOLDOWN_MS = 60_000;
-//   ⚠ 쿨다운은 **속도**만 막고 **총량**은 안 막는다. 토양수분이 계속 40% 아래면(프로브가
-//     흙에 덜 꽂힌 자리는 0% 로 들어온다) 연동을 켜 둔 채 두는 것만으로 60초마다 급수가
-//     무기한 나간다 — 심화 20분이면 18회다. 화분이 작으면 '조금씩 계속'이 진짜 물넘침이다.
-//     그래서 **연동 한 번당 급수 횟수**에도 상한을 둔다. 시연은 7분이라 5회면 넉넉하고,
-//     연동을 껐다 켜면 다시 시작한다(교사가 의도적으로 더 보여 줄 길은 남긴다).
-const PUMP_MAX_PER_LINK = 5;
-//   ⚠ LED·환기팬 채터링 방지: evalRule은 이전 평가를 기억하지 않는 단일 경계 비교라,
-//     센서값이 경계 근처(예: 토양수분 40%)에서 흔들리면 10초 평가마다 on/off가 뒤집힐 수
-//     있다. 펌프처럼 1회성 물리 동작은 아니라도, 실물 LED·팬이 몇 초마다 계속 깜빡이는
-//     것은 배선·릴레이 수명에도 나쁘고 학습 경험도 해친다. 값이 바뀐 뒤에도 이 시간 동안은
-//     같은 방향으로 다시 뒤집지 않는다(시간축 완충 — "얼마나 자주"만 막고, 진짜 값 기반
-//     히스테리시스(위 학습 위젯)는 여전히 학생이 직접 익힌다).
-const ACT_MIN_TOGGLE_MS = 30_000;
-
-const REAL_BRIDGE_COPY = {
-  ko: {
-    title: "실물 연동 — 내 규칙이 진짜 기계를 움직여요",
-    intro: (deviceId: string) => (
-      <>
-        행동이 <b className="text-g1">‘조명(LED)을 켠다’·‘환기팬을 켠다’·‘물을 준다’</b>인
-        규칙을 <b>내 보드의 실제 최신 센서값</b>으로 평가해서, 발동하면 내 자리 보드(
-        <span className="font-mono text-xs">{deviceId}</span>)의{" "}
-        <b>실물 LED·환기팬·워터펌프가 진짜로 움직여요</b>. 연동을 켜면 10초마다 자동으로
-        다시 평가해요. 온도·습도·토양수분은 보드가 방금 보낸 값으로, 날씨 조건은 STEP 1에서
-        받아온 날씨로, AI 조건은 STEP 2·4의 마지막 진단으로 평가해요. 다만{" "}
-        <b className="text-txt2">‘열매가 감지되면’·‘잎이 시들어 보이면’</b>은 실물로 재는
-        장치가 없어 여기서는 늘 거짓이에요 — 그 조건이 든 규칙은 위 <b>규칙 시뮬레이터</b>에서
-        확인해요.
-      </>
-    ),
-    noActRules: (
-      <>
-        아직 실물로 움직일 규칙이 없어요. 위 규칙 만들기에서 행동을{" "}
-        <b className="text-txt2">‘조명(LED)을 켠다’·‘환기팬을 켠다’·‘물을 준다’</b> 중
-        하나로 골라 규칙을 만들면 여기서 실물로 시험할 수 있어요.
-      </>
-    ),
-    linkOff: "실물 연동 끄기",
-    linkOn: "실물 연동 켜기 (10초마다 자동)",
-    evaluating: "평가 중…",
-    evaluateNow: "지금 바로 평가하기",
-    ledOn: "실물 LED 켜짐",
-    ledOff: "실물 LED 꺼짐",
-    fanOn: "환기팬 켜짐",
-    fanOff: "환기팬 꺼짐",
-    pumpSent: "급수 1회 (4초) 보냄",
-    pumpCooldown: (n: number) => `급수 대기 — 물넘침 방지 ${n}초 남음`,
-    pumpIdle: "펌프 대기 (조건 미충족)",
-    pumpCapped: (n: number) => `급수 ${n}회를 다 썼어요 — 연동을 껐다 켜면 다시 시작해요`,
-    evaluatedAt: (t: string) => `${t} 평가`,
-    liveReading: (r: { temp: number | null; hum: number | null; soil: number | null; at: string }) => (
-      <>
-        실제 최신 센서값 —{" "}
-        <span className="text-orange">온도 {r.temp ?? "—"}°C</span> ·{" "}
-        <span className="text-blue">습도 {r.hum ?? "—"}%</span> ·{" "}
-        <span className="text-g1">토양수분 {r.soil ?? "—"}%</span>{" "}
-        <span className="text-txt3">({r.at} 수신)</span>
-      </>
-    ),
-    noReading:
-      "내 보드의 측정값이 아직 없어요 — 보드 전원과 WiFi를 확인해 보세요. (센서 조건은 시뮬레이터 값으로 평가했어요)",
-    idle: "대기",
-    then: "만약",
-    firedLed: "발동! → LED ON",
-    firedFan: "발동! → 팬 ON",
-    firedPump: "발동! → 급수 1회",
-    firedPumpHeld: "발동 — 급수는 대기 중",
-    fetchError: "보드·데이터베이스와 통신하지 못했어요. 인터넷 확인 후 다시 시도해 보세요.",
-    // 보드가 응답하지 않는 방 — STEP 3 과 같은 신선도 판정(hasFreshReading)을 쓴다
-    introNoBoard: (deviceId: string) => (
-      <>
-        내 자리 보드(<span className="font-mono text-xs">{deviceId}</span>)가 지금{" "}
-        <b>응답하지 않아요</b> — 그래서 규칙이 실물을 움직이는 건 지금은 할 수 없어요. 만든
-        규칙은 그대로 살아 있으니 위 <b>규칙 시뮬레이터</b>에서 조건을 바꿔 가며 확인해요.
-        보드 전원과 WiFi를 확인한 뒤 아래 <b>보드 다시 찾기</b>를 누르면 여기서 이어서 할 수
-        있어요.
-      </>
-    ),
-    checkingBoard: "내 보드를 찾는 중…",
-    retryBoard: "보드 다시 찾기",
-    noBoardBadge: "보드 응답 없음",
-    footer: (
-      <>
-        연동 중에는 STEP 3 수동 스위치보다 <b>규칙이 우선</b>해요 — 규칙의 발동 상태가
-        바뀌면 그 상태로 LED·팬을 맞춰요.{" "}
-        보드는 명령을 받아 가는 데 보통 10초쯤 걸리니, 발동 후 기다리면 실물이 반응해요. <b>물 주기</b>는
-        물넘침 방지를 위해 <b>한 번에 4초씩, 최소 60초 간격</b>으로만 실물 급수를 하고,{" "}
-        <b>연동 한 번에 {PUMP_MAX_PER_LINK}회까지</b>만 보내요. 더 보여 줄 일이 있으면
-        연동을 껐다 켜면 횟수가 다시 시작돼요.
-        (&lsquo;물 주기를 줄인다&rsquo;는 급수를 줄이는 행동이라 실물 연동 대상이 아니에요.)
-        알림·차광 커튼·기록 같은 나머지 행동은 화면 안에서만 움직여요.
-      </>
-    ),
-  },
-  en: {
-    title: "Real hardware link — your rules move real machines",
-    intro: (deviceId: string) => (
-      <>
-        Rules whose action is{" "}
-        <b className="text-g1">
-          &lsquo;Turn on the LED light&rsquo;, &lsquo;Turn on the vent fan&rsquo;, or
-          &lsquo;Water the plants&rsquo;
-        </b>{" "}
-        get evaluated against <b>your board&apos;s real, latest sensor values</b>{" "}— when they
-        fire, your seat&apos;s board (<span className="font-mono text-xs">{deviceId}</span>)
-        makes the <b>real LED, vent fan, and water pump actually move</b>. While linked, it
-        re-evaluates automatically every 10 seconds. Temperature, humidity and soil come from the
-        board&apos;s latest reading, weather conditions from the forecast fetched in STEP 1, and AI
-        conditions from your last STEP 2/4 diagnosis. But{" "}
-        <b className="text-txt2">&lsquo;fruit is detected&rsquo; and &lsquo;leaves look wilted&rsquo;</b>{" "}
-        have no real sensor behind them, so here they are always false — check rules that use them
-        in the <b>rule simulator</b> above.
-      </>
-    ),
-    noActRules: (
-      <>
-        No rules to move real hardware yet. Go build a rule above with the action{" "}
-        <b className="text-txt2">
-          &lsquo;Turn on the LED light&rsquo;, &lsquo;Turn on the vent fan&rsquo;, or
-          &lsquo;Water the plants&rsquo;
-        </b>{" "}
-        to try it on real hardware here.
-      </>
-    ),
-    linkOff: "Turn off hardware link",
-    linkOn: "Turn on hardware link (auto every 10s)",
-    evaluating: "Evaluating…",
-    evaluateNow: "Evaluate now",
-    ledOn: "Real LED on",
-    ledOff: "Real LED off",
-    fanOn: "Vent fan on",
-    fanOff: "Vent fan off",
-    pumpSent: "Sent 1 watering (4s)",
-    pumpCooldown: (n: number) => `Watering on hold — anti-overflow cooldown, ${n}s left`,
-    pumpIdle: "Pump idle (condition not met)",
-    pumpCapped: (n: number) =>
-      `All ${n} waterings for this link are used — turn the link off and on to start over`,
-    evaluatedAt: (t: string) => `Evaluated ${t}`,
-    liveReading: (r: { temp: number | null; hum: number | null; soil: number | null; at: string }) => (
-      <>
-        Latest real sensor values —{" "}
-        <span className="text-orange">temp {r.temp ?? "—"}°C</span> ·{" "}
-        <span className="text-blue">humidity {r.hum ?? "—"}%</span> ·{" "}
-        <span className="text-g1">soil moisture {r.soil ?? "—"}%</span>{" "}
-        <span className="text-txt3">(received {r.at})</span>
-      </>
-    ),
-    noReading:
-      "No reading from your board yet — check its power and WiFi. (Sensor conditions were evaluated with the simulator values.)",
-    idle: "Idle",
-    then: "If",
-    firedLed: "Fired! → LED ON",
-    firedFan: "Fired! → Fan ON",
-    firedPump: "Fired! → 1 watering",
-    firedPumpHeld: "Fired — watering on hold",
-    fetchError: "Couldn't reach the board or database. Check your internet and try again.",
-    introNoBoard: (deviceId: string) => (
-      <>
-        Your seat&apos;s board (<span className="font-mono text-xs">{deviceId}</span>) is{" "}
-        <b>not responding</b>{" "}
-        right now, so rules can&apos;t move real hardware yet. The rules you made are still there
-        — try them in the <b>rule simulator</b>{" "}
-        above by changing the situation. Check the board&apos;s power and Wi-Fi, then press{" "}
-        <b>Look for the board again</b> below to carry on here.
-      </>
-    ),
-    checkingBoard: "Looking for your board…",
-    retryBoard: "Look for the board again",
-    noBoardBadge: "Board not responding",
-    footer: (
-      <>
-        While linked, <b>rules take priority</b>{" "}over the STEP 3 manual switches — when a
-        rule&apos;s fired state changes, the LED and fan follow it. The board usually takes about
-        10 seconds to pick up a command, so give it a moment after firing. <b>Watering</b> is
-        limited to <b>4 seconds at a time, at least 60 seconds apart</b>{" "}to prevent overflow,
-        and to <b>{PUMP_MAX_PER_LINK} waterings per link</b>. Turn the link off and on to start
-        that count over.
-        (&lsquo;Reduce watering&rsquo; reduces watering, so it isn&apos;t a real hardware
-        target.) The remaining actions — notify, shade curtain, log — only run on screen.
-      </>
-    ),
-  },
-} as const;
-
-function RealActuatorBridge({ room, state }: { room: string; state: RoomState }) {
-  const lang = useLang();
-  const c = REAL_BRIDGE_COPY[lang];
-  const deviceId = `esp32-${room.padStart(2, "0")}`;
-  const actRules = state.automation_rules.filter((r) => actuatorKind(r.action) !== null);
-
-  const [linked, setLinked] = useState(false); // "실물 연동" 토글 (10초 주기 자동 평가)
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // 내 보드가 살아 있는가 — STEP 3 과 **같은 판정**(hasFreshReading, 120초 창)을 쓴다.
-  //   이 검사가 없던 동안, 보드가 없는 방(체험 모드로 STEP 3 을 한 자리)에서도 이 카드가
-  //   "내 자리 보드의 실물 LED·환기팬·워터펌프가 진짜로 움직여요"라고 약속했다. 학생이
-  //   시킨 대로 눌러도 아무 일이 없고, 화면은 그 이유를 말하지 않았다.
-  const [board, setBoard] = useState<"checking" | "live" | "down">("checking");
-  const [result, setResult] = useState<{
-    at: string;
-    reading: EduReading | null;
-    firedIds: number[];
-    ledOn: boolean | null; // null = LED 규칙이 없어서 건드리지 않음
-    fanOn: boolean | null; // null = 환기팬 규칙이 없어서 건드리지 않음
-    pump: "sent" | "cooldown" | "capped" | "idle" | null; // null = 물 주기 규칙 없음
-    cooldownLeft: number; // pump가 "cooldown"일 때 남은 초
-  } | null>(null);
-
-  // state는 렌더마다 새 파생값(actRules 등)을 만들므로 ref로 최신값만 들고 간다
-  // — evaluate의 함수 정체성을 고정해 10초 인터벌이 렌더마다 리셋(연쇄 호출)되는 것을 막는다
-  const stateRef = useRef(state);
-  useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
-  const busyRef = useRef(false); // 평가 중복 실행 방지
-  const pumpCountRef = useRef(0); // 이번 연동에서 보낸 급수 횟수 (총량 상한)
-  // 직전에 "전송 성공한" LED·팬 값 — 변화가 있을 때만 PATCH 한다.
-  // (10초마다 무조건 전송하면, 발동 규칙이 없을 때 STEP 3에서 수동으로 켠 LED를
-  //  강제로 꺼버리는 문제가 있었다. null = 아직 전송한 적 없음)
-  const lastSentRef = useRef<{ led: boolean | null; fan: boolean | null }>({
-    led: null,
-    fan: null,
-  });
-  // 각 액추에이터를 마지막으로 "실제로 전송"한 시각 — ACT_MIN_TOGGLE_MS 안에는 값이
-  // 바뀌어도 재전송하지 않는다(채터링 방지). 0 이면 아직 한 번도 안 보낸 것이라
-  // 첫 발동은 지연 없이 바로 나간다.
-  const lastToggleAtRef = useRef<{ led: number; fan: number }>({ led: 0, fan: 0 });
-
-  // 규칙 조건을 실제 최신 센서값으로 평가 → 발동 여부를 실물 액추에이터에 반영
-  const evaluate = useCallback(async () => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const s = stateRef.current;
-      const rules = s.automation_rules.filter((r) => actuatorKind(r.action) !== null);
-      const rows = await fetchRecentReadings(deviceId, 1);
-      // 보드가 아직 살아 있는가 — 마운트 프로브(probeBoard)와 **같은 판정**을 매 평가마다 한다.
-      //   이 검사가 없던 동안, 연동을 켠 뒤 보드가 죽으면(전원·WiFi) 10초마다 헛평가가 계속됐다.
-      //   화면은 세 시간 전 값을 「실제 최신 센서값」으로 제시하고 「발동! → 급수 1회」를 단정하며
-      //   실제로 pump_on 을 계속 내보냈다 — 그 명령을 가져갈 보드가 없는데도.
-      //   여기서 board 를 내려 두면 아래 useEffect 의 board !== "live" 가드가 평가를 멈추고,
-      //   기존 「보드 응답 없음」 카드와 「보드 다시 찾기」가 그대로 살아난다.
-      if (!hasFreshReading(rows)) {
-        setBoard("down");
-        setResult(null);
-        return;
-      }
-      const reading = rows[rows.length - 1] ?? null;
-      // 시뮬레이터와 똑같은 판정 함수를 재사용하되, 센서 항목만 실제 값으로 덮어쓴다
-      const sit = initSit(s);
-      if (reading) {
-        if (reading.temp != null) sit.temp = reading.temp;
-        if (reading.hum != null) sit.hum = reading.hum;
-        if (reading.soil != null) sit.soil = reading.soil;
-      }
-      const fired = rules.filter((r) => evalRule(r, sit));
-      const firedOf = (kind: ActuatorKind) =>
-        fired.filter((r) => actuatorKind(r.action) === kind);
-      const hasKind = (kind: ActuatorKind) =>
-        rules.some((r) => actuatorKind(r.action) === kind);
-
-      // LED·팬: 해당 규칙이 있을 때만, 그리고 "직전 전송값에서 바뀌었을 때만" PATCH
-      // (변화 없는데 매번 전송하면 STEP 3 수동 조작을 강제로 되돌려 버린다)
-      const ops: Promise<unknown>[] = [];
-      const now = Date.now();
-      let ledOn: boolean | null = null;
-      if (hasKind("led")) {
-        const want = firedOf("led").length > 0;
-        if (
-          lastSentRef.current.led !== want &&
-          now - lastToggleAtRef.current.led >= ACT_MIN_TOGGLE_MS
-        ) {
-          ops.push(
-            setDeviceLed(deviceId, want).then(() => {
-              lastSentRef.current.led = want; // 전송 성공 시에만 기억 (실패 시 다음 평가에서 재시도)
-              lastToggleAtRef.current.led = now;
-            })
-          );
-        }
-        // 최소 간격 안이면 이번 사이클은 건너뛴다 — 화면엔 실제 장치 상태(마지막 전송값)를 보여준다
-        ledOn = lastSentRef.current.led ?? want;
-      }
-      let fanOn: boolean | null = null;
-      if (hasKind("fan")) {
-        const want = firedOf("fan").length > 0;
-        if (
-          lastSentRef.current.fan !== want &&
-          now - lastToggleAtRef.current.fan >= ACT_MIN_TOGGLE_MS
-        ) {
-          ops.push(
-            setDeviceFan(deviceId, want).then(() => {
-              lastSentRef.current.fan = want;
-              lastToggleAtRef.current.fan = now;
-            })
-          );
-        }
-        fanOn = lastSentRef.current.fan ?? want;
-      }
-      await Promise.all(ops);
-
-      // 펌프: 발동 시 1회 급수(보드가 4초 후 스스로 끔) — 단, 60초 쿨다운(물넘침 방지)
-      //   + 연동 한 번당 PUMP_MAX_PER_LINK 회까지만 (총량 상한 — 방치 급수 차단)
-      let pump: "sent" | "cooldown" | "capped" | "idle" | null = null;
-      let cooldownLeft = 0;
-      if (hasKind("pump")) {
-        if (firedOf("pump").length > 0) {
-          // 마지막 급수 시각은 화면 밖(방 스코프 저장소)에 둔다 — useRef 로 들고 있으면
-          //   새로고침·화면 이동으로 0 이 되고, STEP 3 에서 방금 준 물도 모른다.
-          //   그 상태로 보내면 보드는 쿨다운이라 조용히 건너뛰는데 화면은 「급수 1회 보냄」이다.
-          const leftMs = pumpWaitLeftMs(room, PUMP_COOLDOWN_MS);
-          if (pumpCountRef.current >= PUMP_MAX_PER_LINK) {
-            pump = "capped";
-          } else if (leftMs === 0) {
-            try {
-              await startDevicePump(deviceId);
-              markPumpSent(room); // 전송 성공 시에만 쿨다운 시작 (STEP 3 가드도 이 값을 본다)
-              pumpCountRef.current += 1;
-              pump = "sent";
-            } catch (e) {
-              // 서버가 펌프 쿨다운으로 거절한 경우(PUMP_COOLDOWN) — 다른 PC·STEP 3 화면에서
-              // 방금 눌러 이 화면의 로컬 쿨다운 기록(위 leftMs 가드)이 못 잡은 상황이다.
-              // sensor/page.tsx의 같은 처리와 같은 결로, "인터넷 확인"이라는 무관한 오류로
-              // 뭉개지 않고 서버가 알려준 남은 시간을 이번 사이클의 결과로 보여준다 — 그래야
-              // 아래 setResult가 이번 사이클에 이미 성공한 LED·팬 결과까지 함께 남긴다
-              // (여기서 바깥 catch로 던지면 그 결과까지 통째로 사라지고 setResult 자체가
-              // 건너뛰어진다).
-              if (e instanceof DeviceApiError && e.code === "PUMP_COOLDOWN") {
-                pump = "cooldown";
-                cooldownLeft = Math.ceil((e.waitMs ?? PUMP_COOLDOWN_MS) / 1000);
-              } else {
-                throw e;
-              }
-            }
-          } else {
-            pump = "cooldown";
-            cooldownLeft = Math.ceil(leftMs / 1000);
-          }
-        } else {
-          pump = "idle";
-        }
-      }
-
-      setResult({
-        at: new Date().toISOString(),
-        reading,
-        firedIds: fired.map((r) => r.id),
-        ledOn,
-        fanOn,
-        pump,
-        cooldownLeft,
-      });
-    } catch {
-      setError(c.fetchError);
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }, [deviceId, room, c.fetchError]);
-
-  // 연동을 껐다 켜면(=linked 자체가 바뀌면) 규칙 상태를 재확립한다 — 급수 총량 상한도
-  // 이때만 다시 센다. board 는 여기 의존성에 넣지 않는다: 넣으면 "연동은 계속 켠 채로
-  // 와이파이 순단 등으로 board 가 잠깐 down 됐다가 다시 live 로 돌아오기만 해도" 이
-  // effect 가 재실행돼 pumpCountRef 가 조용히 0으로 리셋된다 — 학생이 연동 토글을 한
-  // 번도 안 건드렸는데(오히려 board!=="live" 인 동안은 토글 자체가 안 보인다) 급수
-  // 총량 상한이 무력화되는 경로가 생긴다.
-  useEffect(() => {
-    if (!linked) return;
-    lastSentRef.current = { led: null, fan: null };
-    pumpCountRef.current = 0; // 급수 총량 상한도 연동 단위로 다시 센다
-  }, [linked]);
-
-  // 연동 ON이면 즉시 1회 + 10초마다 자동 평가.
-  //   보드가 응답하지 않는 동안에는 돌리지 않는다 — 켜 둔 채 두면 10초마다 헛평가만 하고
-  //   화면은 "발동! → LED ON"이라고 단정한다(아무도 그 명령을 가져가지 않는데도).
-  useEffect(() => {
-    if (!linked || board !== "live") return;
-    const first = setTimeout(evaluate, 0); // 즉시 1회 (effect 본문 밖에서 setState)
-    const t = setInterval(evaluate, 10_000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(t);
-    };
-  }, [linked, board, evaluate]);
-
-  // 보드 생존 프로브 — 진입 시 1회, 「보드 다시 찾기」로 재시도.
-  //   연동이 켜져 있는 동안은 evaluate 가 매번 신선도를 다시 보므로 여기서 폴링하지 않는다.
-  const probeBoard = useCallback(async () => {
-    setBoard("checking");
-    try {
-      const rows = await fetchRecentReadings(deviceId, 5);
-      setBoard(hasFreshReading(rows) ? "live" : "down");
-    } catch {
-      setBoard("down"); // 네트워크·설정 문제 — 실물을 약속하지 않는 쪽이 안전하다
-    }
-  }, [deviceId]);
-
-  useEffect(() => {
-    const t = setTimeout(probeBoard, 0); // effect 본문에서 직접 setState 하지 않기 위한 킥오프
-    return () => clearTimeout(t);
-  }, [probeBoard]);
-
-  // 규칙별 발동 배지 문구 (액추에이터 종류별)
-  //   펌프는 발동했다고 늘 물이 나가는 게 아니다 — 쿨다운(60초)이나 연동당 상한에 걸리면
-  //   명령을 보내지 않는다. 그때도 「발동! → 급수 1회」라고 하면 같은 카드 안에서
-  //   「급수 대기 — 58초 남음」과 정면으로 어긋나, 학생이 물이 나간 줄 안다.
-  const firedLabel = (kind: ActuatorKind | null) =>
-    kind === "led"
-      ? c.firedLed
-      : kind === "fan"
-        ? c.firedFan
-        : result?.pump === "cooldown" || result?.pump === "capped"
-          ? c.firedPumpHeld
-          : c.firedPump;
-
-  return (
-    <section className="mt-8 rounded-3xl bg-bg-card p-6 sm:p-8 shadow-sm">
-      <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
-        <Lightbulb className="w-5 h-5 text-g1" /> {c.title}
-      </h2>
-      <p className="text-sm text-txt2 leading-relaxed mb-5">
-        {board === "down" ? c.introNoBoard(deviceId) : c.intro(deviceId)}
-      </p>
-
-      {/* 보드가 응답하지 않는 방 — 실물을 약속하지 않고, 다시 찾을 길만 준다 */}
-      {board === "down" ? (
-        <div
-          role="alert"
-          className="rounded-2xl bg-[#fffbeb] border border-[#fde68a] p-4 flex flex-wrap items-center gap-x-3 gap-y-2"
-        >
-          <p className="text-sm font-extrabold text-[#B45309] flex items-center gap-2 flex-1 min-w-[200px]">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            {c.noBoardBadge}
-          </p>
-          <button
-            onClick={probeBoard}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-txt2 border border-brd bg-bg-card rounded-lg px-3 py-1.5 hover:border-g3"
-          >
-            <RefreshCw className="w-3.5 h-3.5 shrink-0" /> {c.retryBoard}
-          </button>
-        </div>
-      ) : board === "checking" ? (
-        <p className="text-sm text-txt3 text-center py-6 border border-dashed border-brd rounded-2xl">
-          {c.checkingBoard}
-        </p>
-      ) : actRules.length === 0 ? (
-        <p className="text-sm text-txt3 text-center py-6 border border-dashed border-brd rounded-2xl">
-          {c.noActRules}
-        </p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-3 mb-4">
-            <button
-              onClick={() => setLinked((v) => !v)}
-              aria-pressed={linked}
-              className={`text-sm font-extrabold rounded-xl px-5 py-2.5 transition active:scale-[0.98] ${
-                linked ? "bg-red text-white" : "bg-g1 text-white"
-              }`}
-            >
-              {linked ? c.linkOff : c.linkOn}
-            </button>
-            <button
-              onClick={evaluate}
-              disabled={busy}
-              className="text-sm font-extrabold rounded-xl px-5 py-2.5 bg-g3 text-g1 transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {busy ? c.evaluating : c.evaluateNow}
-            </button>
-          </div>
-
-          {result && (
-            <div className="flex flex-wrap items-center gap-2 mb-4">
-              {result.ledOn !== null && (
-                <span
-                  className={`inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                    result.ledOn ? "bg-[#FFF3C4] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
-                  }`}
-                >
-                  <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-                  {result.ledOn ? c.ledOn : c.ledOff}
-                </span>
-              )}
-              {result.fanOn !== null && (
-                <span
-                  className={`inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                    result.fanOn ? "bg-[#E9F2FC] text-[#2B6CB0]" : "bg-[#F2F2EE] text-txt3"
-                  }`}
-                >
-                  <Fan className="w-3.5 h-3.5 shrink-0" />
-                  {result.fanOn ? c.fanOn : c.fanOff}
-                </span>
-              )}
-              {result.pump !== null && (
-                <span
-                  className={`inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                    result.pump === "sent"
-                      ? "bg-[#E9F2FC] text-[#2B6CB0]"
-                      : result.pump === "cooldown" || result.pump === "capped"
-                        ? "bg-[#FFF8E7] text-[#B45309]"
-                        : "bg-[#F2F2EE] text-txt3"
-                  }`}
-                >
-                  <Droplets className="w-3.5 h-3.5 shrink-0" />
-                  {result.pump === "sent"
-                    ? c.pumpSent
-                    : result.pump === "cooldown"
-                      ? c.pumpCooldown(result.cooldownLeft)
-                      : result.pump === "capped"
-                        ? c.pumpCapped(PUMP_MAX_PER_LINK)
-                        : c.pumpIdle}
-                </span>
-              )}
-              <span className="text-xs font-bold text-txt3">{c.evaluatedAt(fmtTime(result.at, lang))}</span>
-            </div>
-          )}
-
-          {result?.reading ? (
-            <p className="text-xs font-bold text-txt2 mb-3">
-              {c.liveReading({
-                temp: result.reading.temp,
-                hum: result.reading.hum,
-                soil: result.reading.soil,
-                at: fmtTime(result.reading.created_at, lang),
-              })}
-            </p>
-          ) : result ? (
-            <p className="text-xs font-bold text-[#B45309] mb-3">{c.noReading}</p>
-          ) : null}
-
-          <div className="space-y-2.5">
-            {actRules.map((r) => {
-              const fired = result?.firedIds.includes(r.id) ?? false;
-              return (
-                <div
-                  key={r.id}
-                  className={`flex items-center gap-3 rounded-2xl px-4 py-3 border transition ${
-                    fired ? "bg-g5 border-g3" : "bg-bg-card border-brd"
-                  }`}
-                >
-                  <span
-                    className={`text-xs font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap ${
-                      fired ? "bg-g1 text-white" : "bg-[#F2F2EE] text-txt3"
-                    }`}
-                  >
-                    {fired ? firedLabel(actuatorKind(r.action)) : c.idle}
-                  </span>
-                  <p className="text-sm text-txt2 flex-1 min-w-0 leading-normal">
-                    {c.then} <b className={fired ? "text-g1" : "text-txt"}>{ruleCondText(r, lang)}</b> →{" "}
-                    <b className={fired ? "text-g1" : "text-txt2"}>{actionLabel(r.action, lang)}</b>
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {error && <p className="text-xs font-bold text-red mt-3">{error}</p>}
-
-      {/* 실물 동작 설명 — 보드가 응답하지 않는 방에서는 지킬 수 없는 약속이라 감춘다 */}
-      {board === "live" && (
-        <p className="text-xs text-txt3 leading-relaxed mt-4">{c.footer}</p>
-      )}
-    </section>
-  );
-}
-
 // ━━━ 실제 앱 미리보기(다리): 실습 구조가 실제 서비스의 뼈대임을 연결 ━━━
 const REAL_APP_BRIDGE_COPY = {
   ko: {
@@ -2426,16 +1581,7 @@ export default function AppPreviewPage() {
   }));
 
   return (
-    <LabShell
-      backHref="/control"
-      right={
-        <>
-          <RoomBadge room={room} />
-          <TeacherCheckButton room={room} state={state} />
-        </>
-      }
-      progress={<ProgressBadge room={room} stations={state.stations} />}
-    >
+    <StationShell room={room} state={state}>
       {/* 기본 1열은 minmax(0,1fr) — 자동 트랙이면 폰 목업(390px)이 트랙을 밀어 좁은
           화면에서 가로 스크롤이 생긴다 */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_minmax(0,420px)] gap-10 items-start">
@@ -2503,7 +1649,7 @@ export default function AppPreviewPage() {
               <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">{c.homeWeather}</p>
               {weather ? (
                 <div className="flex items-center gap-3 bg-bg-card rounded-2xl p-4 shadow-sm">
-                  {skyIcon(weather.sky, "w-8 h-8 text-g1 shrink-0")}
+                  <SkyIcon sky={weather.sky} className="w-8 h-8 text-g1 shrink-0" />
                   <div>
                     <p className="text-base font-extrabold">
                       {pick(lang, weather.region, REGION_EN[weather.region] ?? weather.region)}{" "}
@@ -2619,6 +1765,6 @@ export default function AppPreviewPage() {
 
       {/* 다리: 실습 구조가 실제 서비스의 뼈대임을 연결 */}
       <RealAppBridge />
-    </LabShell>
+    </StationShell>
   );
 }
