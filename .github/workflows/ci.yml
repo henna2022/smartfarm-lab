@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # real-lab 이 실제 작업·배포 브랜치(main 은 뒤처진 상태)라 둘 다 검증한다
+    branches: [main, real-lab]
   pull_request:
     branches: [main]
+  # Actions 탭에서 손으로도 돌릴 수 있게 (푸시를 기다리지 않고 현재 상태 점검)
+  workflow_dispatch:
 
 jobs:
   verify:

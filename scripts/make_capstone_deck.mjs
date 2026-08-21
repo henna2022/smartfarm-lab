@@ -1,9 +1,16 @@
 // 캡스톤 발표용 슬라이드 생성기 (scripts/make_capstone_deck.mjs)
 //
-//   실행: npx --yes pptxgenjs >/dev/null 2>&1 이 아니라, 임시 폴더에 pptxgenjs 를 받아 쓴다.
-//     mkdir -p /tmp/pptxbuild && cd /tmp/pptxbuild && npm i pptxgenjs
-//     node <저장소>/scripts/make_capstone_deck.mjs <저장소>/docs/스마트팜실습실_캡스톤_발표.pptx
 //   pptxgenjs 는 앱 런타임과 무관해 package.json 에 넣지 않는다 (문서 파이프라인 전용).
+//   실행법은 둘 중 하나:
+//     ① 저장소 루트에서 — package.json·package-lock.json 을 건드리지 않고 node_modules 에만 받는다
+//        (다음 `npm ci` 때 사라진다):
+//          npm i --no-save pptxgenjs
+//          node scripts/make_capstone_deck.mjs docs/스마트팜실습실_캡스톤_발표.pptx
+//     ② 저장소 밖 임시 폴더에 받아 그 폴더에서 실행:
+//          mkdir -p /tmp/pptxbuild && cd /tmp/pptxbuild && npm i pptxgenjs
+//          node <저장소>/scripts/make_capstone_deck.mjs <저장소>/docs/스마트팜실습실_캡스톤_발표.pptx
+//   ESM `import "pptxgenjs"` 는 이 파일 위치 기준으로만 모듈을 찾아 ②가 통하지 않으므로,
+//   아래 loadPptxgen() 이 실행한 폴더(cwd)의 node_modules 를 먼저 보고 저장소 쪽을 그다음에 본다.
 //
 //   ▸ 디자인 정본: docs/스마트팜실습실_수업_슬라이드.pptx (강사 배부본)에서 추출한 토큰을 그대로 쓴다.
 //     팔레트 1B5E20 · 2E7D32 · 1E2B22 · 5B6B60 · F1F8F2 · D8E8DC · 66BB6A, 폰트 Paperlogy,
@@ -11,7 +18,26 @@
 //   ▸ 카피 규칙: 한국어 문장에 하이픈 금지, 이모지 금지, 담백한 설명체, 브랜드는 「스마트팜 실습실」,
 //     총 수업 시간 주장 금지, 폴백은 「체험 모드」.
 //   ▸ 각 장에 발표자 노트(addNotes)가 들어 있다. 15분 발표 기준 24장.
-import pptxgen from "pptxgenjs";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+function loadPptxgen() {
+  const bases = [path.join(process.cwd(), "package.json"), import.meta.url];
+  for (const base of bases) {
+    try {
+      const mod = createRequire(base)("pptxgenjs");
+      return mod.default ?? mod;
+    } catch (err) {
+      if (err?.code !== "MODULE_NOT_FOUND") throw err;
+    }
+  }
+  console.error(
+    "pptxgenjs 를 찾을 수 없습니다. 저장소 루트에서 `npm i --no-save pptxgenjs` 하거나,",
+    "임시 폴더에서 `npm i pptxgenjs` 한 뒤 그 폴더에서 실행하세요 (파일 상단 실행법 참고).",
+  );
+  process.exit(1);
+}
+const pptxgen = loadPptxgen();
 
 const OUT = process.argv[2] || "capstone.pptx";
 

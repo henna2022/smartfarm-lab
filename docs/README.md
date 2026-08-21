@@ -14,7 +14,7 @@
 | `스마트팜실습실_수업_슬라이드.pptx` | 슬라이드 폴백 | 정본은 `deck/slides.dc.html` |
 | `스마트팜실습실_수업대본.md` | 읽고 진행하는 줄글 대본 | `scripts/make_daebon_docx.py`로 docx 변환 |
 | `스마트팜실습실_QR.png` / `_인쇄용.pdf` | 접속 주소 QR | |
-| `스마트팜실습실_캡스톤_발표.pptx` | 교내 캡스톤 발표 덱 | `scripts/make_capstone_deck.mjs` |
+| `스마트팜실습실_캡스톤_발표.pptx` | 교내 캡스톤 발표 덱 | `npm i --no-save pptxgenjs` 후 `node scripts/make_capstone_deck.mjs docs/스마트팜실습실_캡스톤_발표.pptx` |
 | `instructor-guide.md` | 강사용 운영 가이드(앱 운영 관점 요약) | |
 | `quick-troubleshooting.md` | 수업 중 1분 문제해결 카드(교사용) | |
 | `student-help.md` | 막혔을 때 5줄 가이드(학생용) | |

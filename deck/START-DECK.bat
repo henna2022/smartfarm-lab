@@ -15,7 +15,7 @@ set PORT=8800
 echo.
 echo   ====================================
 echo    Smart Farm Lab Deck
-echo    Slide Deck  (58 slides, 46 required)
+echo    Slide Deck  (59 slides, 46 required)
 echo   ====================================
 echo.
 echo    Opening browser in a moment...
