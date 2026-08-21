@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     //   그대로 쓰면, 이 호출이 느린 동안 STEP 1 화면이 통째로 잠긴 채(busy) 남는다 —
     //   기상청 호출은 이미 끝났는데도. 3초에 끊고 「내 위치」로 이어 간다.
     const res = await fetchUpstream(url, {
-      headers: { "User-Agent": "doctor-green-edu/1.0" },
+      headers: { "User-Agent": "smartfarm-lab/1.0" },
       next: { revalidate: 3600 },
       timeoutMs: 3000,
       retries: 0,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""수업 대본 마크다운(`docs/닥터그린_수업대본.md`)을 선생님이 워드에서 고칠 .docx 로 바꾼다.
+"""수업 대본 마크다운(`docs/스마트팜실습실_수업대본.md`)을 선생님이 워드에서 고칠 .docx 로 바꾼다.
 
   python3 scripts/make_daebon_docx.py                  # 기본 경로에 docx 를 쓴다
   python3 scripts/make_daebon_docx.py --out 어디.docx   # 다른 곳에 쓴다
@@ -46,7 +46,7 @@ from docx.shared import Cm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-SRC = DOCS / "닥터그린_수업대본.md"
+SRC = DOCS / "스마트팜실습실_수업대본.md"
 BUNDLE = Path.home() / "Desktop" / "경기공유학교_스마트팜"
 OUT = (BUNDLE if BUNDLE.is_dir() else DOCS) / "07_수업대본.docx"
 

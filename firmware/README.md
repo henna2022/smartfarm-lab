@@ -12,7 +12,7 @@ device_id는 빌드 환경(`edu00`~`edu16`)에 따라 `esp32-00`~`esp32-16`으�
 ## 빠른 시작
 
 ```bash
-cd /Users/henna/Desktop/doctor-green-edu/firmware
+cd /Users/henna/Desktop/smartfarm-lab/firmware
 
 # 1) 설정 파일 생성 (자격증명은 커밋되지 않음 — .gitignore 대상)
 cp include/config_edu.example.h include/config_edu.h

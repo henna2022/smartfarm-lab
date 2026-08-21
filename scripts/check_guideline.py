@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """교안 조판을 고친 뒤 「글자는 그대로인가」를 기계로 확인한다.
 
-  python3 scripts/check_guideline.py docs/닥터그린_수업_가이드라인.backup-XXXX.docx
+  python3 scripts/check_guideline.py docs/backup/스마트팜실습실_수업_가이드라인.backup-XXXX.docx
 
   ① 글자 대조 — 개편 전 docx 와 지금 docx 의 본문 글자가 같은지.
      표를 정의 목록·질답으로 풀면 「용어 + 설명」이 한 문단으로 합쳐지고 순서도
@@ -30,8 +30,8 @@ from docx import Document
 from docx.oxml.ns import qn
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCX = ROOT / "docs" / "닥터그린_수업_가이드라인.docx"
-PDF = ROOT / "docs" / "닥터그린_수업_가이드라인.pdf"
+DOCX = ROOT / "docs" / "스마트팜실습실_수업_가이드라인.docx"
+PDF = ROOT / "docs" / "스마트팜실습실_수업_가이드라인.pdf"
 MARK = 14
 
 

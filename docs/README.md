@@ -1,0 +1,37 @@
+# docs 폴더 안내
+
+수업 배부 정본과 운영 문서는 이 폴더 바로 아래에 두고, 이력·설계·백업은 하위 폴더에 둔다.
+
+## 바로 아래: 배부 정본과 운영 문서
+
+| 파일 | 용도 | 원본·생성 방법 |
+|---|---|---|
+| `스마트팜실습실_수업_가이드라인.docx` / `.pdf` | 교안(교사용 운영 매뉴얼) | `python3 scripts/make_guideline.py --pdf` |
+| `스마트팜실습실_활동지.docx` / `.pdf` | 학생 활동지 | `python3 scripts/make_worksheet.py --pdf` (답지와 한 소스) |
+| `스마트팜실습실_활동지_답지.docx` / `.pdf` | 교사용 답지 | 위와 같음 |
+| `스마트팜실습실_사용설명서.pdf` | 강사용 수업 진행·사용 설명서 | `manual/사용설명서.html` → `node scripts/make_manual.mjs` |
+| `스마트팜실습실_방배정표_인쇄용.pdf` | 좌석·방(보드) 배정표 | 교안 PDF에서 부록 D 쪽을 pypdf로 추출 |
+| `스마트팜실습실_수업_슬라이드.pptx` | 슬라이드 폴백 | 정본은 `deck/slides.dc.html` |
+| `스마트팜실습실_수업대본.md` | 읽고 진행하는 줄글 대본 | `scripts/make_daebon_docx.py`로 docx 변환 |
+| `스마트팜실습실_QR.png` / `_인쇄용.pdf` | 접속 주소 QR | |
+| `스마트팜실습실_캡스톤_발표.pptx` | 교내 캡스톤 발표 덱 | `scripts/make_capstone_deck.mjs` |
+| `instructor-guide.md` | 강사용 운영 가이드(앱 운영 관점 요약) | |
+| `quick-troubleshooting.md` | 수업 중 1분 문제해결 카드(교사용) | |
+| `student-help.md` | 막혔을 때 5줄 가이드(학생용) | |
+| `beta-test-checklist.md` | 수업 전 점검 체크리스트 | |
+
+## 하위 폴더
+
+| 폴더 | 내용 |
+|---|---|
+| `manual/` | 사용설명서 HTML 원본과 화면 캡처(`img/`) |
+| `delivery/` | 배포 꾸러미(경기공유학교)용 안내문과 문제해결 카드 |
+| `design/` | 설계·결정 문서: ADR, 작성형 프로필 확정 스펙, 심화 사다리 설계 |
+| `reports/` | 베타테스트 회차 리포트와 인수인계, 교차검증·클린코드·보안 점검 리포트, 수업 개선안 |
+| `backup/` | 배부 정본의 직전 세대 백업. 문서별 최신 1개만 `이름.backup-YYYYMMDD.확장자`로 두고, 그 이전은 git 이력으로 복구한다 |
+
+## 규칙
+
+- 배부 정본(docx·pdf·pptx)은 직접 고치지 않는다. 생성 스크립트나 HTML 원본을 고쳐 다시 만든다.
+- 정본을 다시 만들기 전에 기존 파일을 `backup/`으로 옮기고, 같은 문서의 이전 백업은 지운다.
+- 설계 문서와 리포트는 작성 시점의 기록이라 고치지 않고, 바뀐 사실은 새 문서나 `instructor-guide.md`에 적는다.

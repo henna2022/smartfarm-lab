@@ -11,7 +11,7 @@
 //   3. 각 .page-inner 의 scrollHeight vs clientHeight 를 비교해 A4 한 장을 넘치는
 //      페이지가 있으면 콘솔에 경고로 나열한다 (PDF 생성은 계속 진행).
 //   4. printBackground: true, margin 0 (여백은 CSS 안에서 처리) 로 A4 PDF를 저장한다.
-//      출력: docs/닥터그린_사용설명서.pdf
+//      출력: docs/스마트팜실습실_사용설명서.pdf
 //
 // 의존성: 저장소 node_modules 의 playwright 패키지를 그대로 사용한다.
 // (playwright 브라우저 바이너리가 설치되어 있지 않다면 `npx playwright install chromium` 필요)
@@ -24,7 +24,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 
 const htmlPath = path.join(repoRoot, "docs", "manual", "사용설명서.html");
-const pdfPath = path.join(repoRoot, "docs", "닥터그린_사용설명서.pdf");
+const pdfPath = path.join(repoRoot, "docs", "스마트팜실습실_사용설명서.pdf");
 
 async function main() {
   const browser = await chromium.launch();

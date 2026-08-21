@@ -1,4 +1,4 @@
-# 스마트팜 실습실 (doctor-green-edu)
+# 스마트팜 실습실 (smartfarm-lab)
 
 서울로봇인공지능과학관 고등학생 대상 수업용 **스마트팜 실습실**.
 학생이 날씨·AI 비전·IoT 센서·카메라를 한 단계씩 "연결"해 나만의 스마트팜 앱을 완성하는 체험형 웹앱입니다.
@@ -78,8 +78,8 @@ vercel --prod     # 배포
 - 수업 중 1분 문제해결 카드(교사용): [`docs/quick-troubleshooting.md`](docs/quick-troubleshooting.md)
 - 막혔을 때 5줄 가이드(학생용): [`docs/student-help.md`](docs/student-help.md)
 - 슬라이드(정본): [`deck/slides.dc.html`](deck/slides.dc.html)(실행·안내는 [`deck/README.md`](deck/README.md), 폴백 pptx는 `docs/`)
-- 상세 교안·활동지·인수인계: 이 저장소의 `docs/` (닥터그린_수업_가이드라인.docx, HANDOVER-real-lab.md 등, 2026-07-23 `doctor_green`에서 이전)
+- 상세 교안·활동지·설명서 등 배부 정본은 `docs/` 바로 아래, 베타테스트·검증 리포트와 인수인계는 `docs/reports/`, 설계 문서는 `docs/design/`. 폴더 안내는 [`docs/README.md`](docs/README.md)
 
 ## 관련 문서
 
-- [`docs/ADR-001-교사-모니터링.md`](docs/ADR-001-교사-모니터링.md): 교사 모니터링 방식 결정 (A안: 무서버 진행 코드)
+- [`docs/design/ADR-001-교사-모니터링.md`](docs/design/ADR-001-교사-모니터링.md): 교사 모니터링 방식 결정 (A안: 무서버 진행 코드)

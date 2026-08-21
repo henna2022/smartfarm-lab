@@ -2,7 +2,7 @@
 # ─────────────────────────────────────────────────────────────
 # flash_edu.sh — 수업용 간이 스마트팜 키트 16대 일괄 플래시 (macOS)
 #
-# 사용법 (doctor-green-edu/firmware 에서 실행):
+# 사용법 (smartfarm-lab/firmware 에서 실행):
 #   ./scripts/flash_edu.sh          # 1번부터 시작
 #   ./scripts/flash_edu.sh 7        # 7번부터 시작 (중간 재개)
 #   ./scripts/flash_edu.sh 7 12     # 7번~12번만

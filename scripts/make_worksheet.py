@@ -4,7 +4,7 @@
   python3 scripts/make_worksheet.py            # docx 두 개를 docs/ 에 씀
   python3 scripts/make_worksheet.py --pdf      # LibreOffice 로 PDF 까지
 
-교안(닥터그린_수업_가이드라인.docx)의 부록에서 떼어 내 독립 문서로 만든 이유
+교안(스마트팜실습실_수업_가이드라인.docx)의 부록에서 떼어 내 독립 문서로 만든 이유
   · 학생에게 그대로 나가는 인쇄물이라 '부록 B' 같은 내부 명칭이 보이면 안 된다.
   · 쪽 번호가 1부터 시작해야 하고(교안 쪽수를 이어받으면 안 된다), 하단 중앙에는
     과학관 시그니처(img_sig02), 오른쪽 아래에는 쪽 번호가 와야 한다.
@@ -568,8 +568,8 @@ def main() -> int:
         print(f"경고: 로고가 없어 글자로 대체합니다({LOGO})", file=sys.stderr)
 
     made = [
-        emit(False, DOCS / "닥터그린_활동지.docx"),
-        emit(True, DOCS / "닥터그린_활동지_답지.docx"),
+        emit(False, DOCS / "스마트팜실습실_활동지.docx"),
+        emit(True, DOCS / "스마트팜실습실_활동지_답지.docx"),
     ]
     if args.pdf:
         to_pdf(made)

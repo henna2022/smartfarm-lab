@@ -105,7 +105,7 @@ export function createCooldownGate(opts: { windowMs: number; maxKeys?: number })
 // ━━━ 같은 출처인지(CSRF 최소 방어) ━━━
 //   /api/device·/api/score 는 인증이 없는 공개 POST 다. text/plain 으로 보내면
 //   브라우저가 프리플라이트(OPTIONS) 없이 곧바로 전송하는 "simple request"라,
-//   Origin/Referer 를 안 보면 doctor-green-edu 를 열어 본 적도 없는 임의의
+//   Origin/Referer 를 안 보면 스마트팜 실습실을 열어 본 적도 없는 임의의
 //   웹사이트 방문자의 브라우저에서 숨은 fetch 하나로 실제 보드를 조작하거나
 //   리더보드를 오염시킬 수 있다. 브라우저는 이 두 헤더를 스크립트가 지우거나
 //   위조하지 못하게 강제로 붙이므로(Fetch 표준), 여기서 검사하면 막을 수 있다.
