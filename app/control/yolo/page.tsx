@@ -2108,127 +2108,127 @@ export default function YoloStationPage() {
       content: (
         <div className="space-y-5">
         <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-          <div className="max-w-xl">
-            <p className="text-sm text-txt3 mb-4">
+          {/* 학습 설정 코드 셀(51자)이 max-w-xl(576px) 캡 안에서 좁은 창일 때 가로 스크롤을
+              강요했다 — 카드 폭을 그대로 쓴다. */}
+          <p className="text-sm text-txt3 mb-4">
+            {pick(
+              lang,
+              <>
+                앞에서 고른 <b>시험 문제(홀드아웃)</b>는 빼고 나머지로만 학습해요. 숨긴
+                문제로는 epoch마다 <b>검증(val) 점수</b>만 매겨요. 많이 반복할수록
+                좋아지지만 <b>어느 순간부터 거의 안 올라요(수확체감)</b>.
+              </>,
+              <>
+                We train on everything except the <b>test questions (holdout)</b> you picked
+                earlier. Each epoch, those hidden photos get only a{" "}
+                <b>validation (val) score</b>. More repetitions help, but{" "}
+                <b>gains flatten out past a point (diminishing returns)</b>.
+              </>
+            )}
+          </p>
+
+          {/* F3 — epochs·learningRate를 코드 셀로 직접 써서 학습을 시작한다 */}
+          <CodeCell
+            id="yolo-config-cell"
+            filename="train_config.js"
+            value={configCode}
+            onChange={setConfigCode}
+            onRun={runConfigCell}
+            inputDisabled={running}
+            runDisabled={!canTrain}
+            error={configError}
+            notice={configNotice}
+            runLabel={
+              phase === "train"
+                ? pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
+                : phase === "done"
+                ? pick(lang, "다시 실행", "Run again")
+                : pick(lang, "실행", "Run")
+            }
+          />
+          {!canTrain && phase === "idle" && aiStatus === "ready" && !running && (
+            <p className="text-xs text-txt3 mt-2">
+              {/* canTrain은 샘플 수·홀드아웃 두 조건을 모두 봐서 막는다(1543행) — 안내도
+                  실제로 막고 있는 조건을 짚어야 한다. 샘플은 이미 충분한데 홀드아웃만
+                  비어 있는 상태(예: ③으로 돌아가 시험 문제를 전부 해제한 뒤 ④로 칩
+                  점프)에서 샘플 문구만 보이면, 그 안내를 따라도(사진을 더 모아도)
+                  버튼은 계속 잠겨 있어 학생이 스스로 원인을 못 찾는다. */}
+              {!samplesReady
+                ? pick(
+                    lang,
+                    `클래스마다 샘플을 ${MIN_PER_CLASS}장 이상 모으면 시작할 수 있어요. (견본 데이터 단계에서 불러올 수 있어요)`,
+                    `Collect ${MIN_PER_CLASS}+ samples per class to start. (You can load them in the Samples step.)`
+                  )
+                : pick(
+                    lang,
+                    "클래스마다 시험 문제 1장 이상, 학습용 3장 이상을 남겨야 시작할 수 있어요. (시험 문제 고르기 단계에서 다시 고를 수 있어요)",
+                    "Leave at least 1 test photo and 3 training photos per class to start. (You can re-pick them in the Test set step.)"
+                  )}
+            </p>
+          )}
+
+          {/* 심화 미션 — 정상 곡선을 한 번 본 뒤에만 띄운다. 첫 학습부터 0.1 로 돌리면
+              비교할 정상 판이 없어 "망가진 판"을 정상으로 오해한다. */}
+          {curve.length > 0 && (
+          <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
+            <Target className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
               {pick(
                 lang,
                 <>
-                  앞에서 고른 <b>시험 문제(홀드아웃)</b>는 빼고 나머지로만 학습해요. 숨긴
-                  문제로는 epoch마다 <b>검증(val) 점수</b>만 매겨요. 많이 반복할수록
-                  좋아지지만 <b>어느 순간부터 거의 안 올라요(수확체감)</b>.
+                  미션(심화): 학습을 한 번 돌려 정상 곡선을 본 다음, <b>learningRate</b>를{" "}
+                  <b>0.1</b>로 올려 다시 학습해 보세요. loss가 큰 값에서 <b>더 안 내려가고</b>{" "}
+                  검증 점수가 <b>50%에 붙어</b> 버려요{" "}— 보폭이 너무 커서 최저점을 계속
+                  건너뛴 거예요. 망가진 게 아니라 &lsquo;보폭이 크면 이렇게 된다&rsquo;를 눈으로 본
+                  거예요. 실력은 늘 검증 점수로 봐요.
                 </>,
                 <>
-                  We train on everything except the <b>test questions (holdout)</b> you picked
-                  earlier. Each epoch, those hidden photos get only a{" "}
-                  <b>validation (val) score</b>. More repetitions help, but{" "}
-                  <b>gains flatten out past a point (diminishing returns)</b>.
+                  Mission (advanced): train once and look at a healthy curve, then raise{" "}
+                  <b>learningRate</b> to <b>0.1</b> and train again. The loss <b>stops coming
+                  down</b> and the validation score <b>sticks at 50%</b>{" "}— the steps are so
+                  big that it keeps stepping over the bottom. Nothing is broken: you just watched
+                  what &ldquo;too big a step&rdquo; looks like. Judge skill by the validation
+                  score, always.
                 </>
               )}
-            </p>
+            </span>
+          </p>
+          )}
 
-            {/* F3 — epochs·learningRate를 코드 셀로 직접 써서 학습을 시작한다 */}
-            <CodeCell
-              id="yolo-config-cell"
-              filename="train_config.js"
-              value={configCode}
-              onChange={setConfigCode}
-              onRun={runConfigCell}
-              inputDisabled={running}
-              runDisabled={!canTrain}
-              error={configError}
-              notice={configNotice}
-              runLabel={
-                phase === "train"
-                  ? pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
-                  : phase === "done"
-                  ? pick(lang, "다시 실행", "Run again")
-                  : pick(lang, "실행", "Run")
-              }
-            />
-            {!canTrain && phase === "idle" && aiStatus === "ready" && !running && (
-              <p className="text-xs text-txt3 mt-2">
-                {/* canTrain은 샘플 수·홀드아웃 두 조건을 모두 봐서 막는다(1543행) — 안내도
-                    실제로 막고 있는 조건을 짚어야 한다. 샘플은 이미 충분한데 홀드아웃만
-                    비어 있는 상태(예: ③으로 돌아가 시험 문제를 전부 해제한 뒤 ④로 칩
-                    점프)에서 샘플 문구만 보이면, 그 안내를 따라도(사진을 더 모아도)
-                    버튼은 계속 잠겨 있어 학생이 스스로 원인을 못 찾는다. */}
-                {!samplesReady
-                  ? pick(
-                      lang,
-                      `클래스마다 샘플을 ${MIN_PER_CLASS}장 이상 모으면 시작할 수 있어요. (견본 데이터 단계에서 불러올 수 있어요)`,
-                      `Collect ${MIN_PER_CLASS}+ samples per class to start. (You can load them in the Samples step.)`
-                    )
-                  : pick(
-                      lang,
-                      "클래스마다 시험 문제 1장 이상, 학습용 3장 이상을 남겨야 시작할 수 있어요. (시험 문제 고르기 단계에서 다시 고를 수 있어요)",
-                      "Leave at least 1 test photo and 3 training photos per class to start. (You can re-pick them in the Test set step.)"
-                    )}
-              </p>
-            )}
-
-            {/* 심화 미션 — 정상 곡선을 한 번 본 뒤에만 띄운다. 첫 학습부터 0.1 로 돌리면
-                비교할 정상 판이 없어 "망가진 판"을 정상으로 오해한다. */}
-            {curve.length > 0 && (
-            <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
-              <Target className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                {pick(
-                  lang,
+          {/* 코드가 어려운 학생을 위한 접힘 폴백 — 슬라이더로도 같은 학습을 시작할 수 있다 */}
+          <details className="mt-5 rounded-xl border border-brd">
+            <summary className="cursor-pointer select-none text-sm font-bold text-txt2 px-4 py-3">
+              {pick(lang, "코드가 어려우면 슬라이더로", "If code is hard, use the slider instead")}
+            </summary>
+            <div className="px-4 pb-4 pt-1">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-sm sm:text-base font-bold">{pick(lang, "반복 횟수 (epoch)", "Repetitions (epochs)")}</span>
+                <span className="text-xl font-extrabold text-g1">{epochs}</span>
+              </div>
+              <input
+                type="range" min={EPOCHS_MIN} max={EPOCHS_MAX} value={epochs}
+                disabled={running}
+                aria-label={pick(lang, `반복 횟수 epoch (${EPOCHS_MIN}~${EPOCHS_MAX}회)`, `Epochs (${EPOCHS_MIN}-${EPOCHS_MAX})`)}
+                onChange={(e) => setEpochs(+e.target.value)}
+                className="w-full accent-g1 mb-4"
+              />
+              <button
+                onClick={() => train()}
+                disabled={!canTrain}
+                className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+              >
+                {phase === "train" ? (
+                  pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
+                ) : phase === "done" ? (
+                  pick(lang, "다시 학습", "Train again")
+                ) : (
                   <>
-                    미션(심화): 학습을 한 번 돌려 정상 곡선을 본 다음, <b>learningRate</b>를{" "}
-                    <b>0.1</b>로 올려 다시 학습해 보세요. loss가 큰 값에서 <b>더 안 내려가고</b>{" "}
-                    검증 점수가 <b>50%에 붙어</b> 버려요{" "}— 보폭이 너무 커서 최저점을 계속
-                    건너뛴 거예요. 망가진 게 아니라 &lsquo;보폭이 크면 이렇게 된다&rsquo;를 눈으로 본
-                    거예요. 실력은 늘 검증 점수로 봐요.
-                  </>,
-                  <>
-                    Mission (advanced): train once and look at a healthy curve, then raise{" "}
-                    <b>learningRate</b> to <b>0.1</b> and train again. The loss <b>stops coming
-                    down</b> and the validation score <b>sticks at 50%</b>{" "}— the steps are so
-                    big that it keeps stepping over the bottom. Nothing is broken: you just watched
-                    what &ldquo;too big a step&rdquo; looks like. Judge skill by the validation
-                    score, always.
+                    <Rocket className="w-4 h-4 shrink-0" /> {pick(lang, "학습 시작", "Start training")}
                   </>
                 )}
-              </span>
-            </p>
-            )}
-
-            {/* 코드가 어려운 학생을 위한 접힘 폴백 — 슬라이더로도 같은 학습을 시작할 수 있다 */}
-            <details className="mt-5 rounded-xl border border-brd">
-              <summary className="cursor-pointer select-none text-sm font-bold text-txt2 px-4 py-3">
-                {pick(lang, "코드가 어려우면 슬라이더로", "If code is hard, use the slider instead")}
-              </summary>
-              <div className="px-4 pb-4 pt-1">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-sm sm:text-base font-bold">{pick(lang, "반복 횟수 (epoch)", "Repetitions (epochs)")}</span>
-                  <span className="text-xl font-extrabold text-g1">{epochs}</span>
-                </div>
-                <input
-                  type="range" min={EPOCHS_MIN} max={EPOCHS_MAX} value={epochs}
-                  disabled={running}
-                  aria-label={pick(lang, `반복 횟수 epoch (${EPOCHS_MIN}~${EPOCHS_MAX}회)`, `Epochs (${EPOCHS_MIN}-${EPOCHS_MAX})`)}
-                  onChange={(e) => setEpochs(+e.target.value)}
-                  className="w-full accent-g1 mb-4"
-                />
-                <button
-                  onClick={() => train()}
-                  disabled={!canTrain}
-                  className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
-                >
-                  {phase === "train" ? (
-                    pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
-                  ) : phase === "done" ? (
-                    pick(lang, "다시 학습", "Train again")
-                  ) : (
-                    <>
-                      <Rocket className="w-4 h-4 shrink-0" /> {pick(lang, "학습 시작", "Start training")}
-                    </>
-                  )}
-                </button>
-              </div>
-            </details>
-          </div>
+              </button>
+            </div>
+          </details>
 
           {/* 진행 그래프·로그 — 전부 model.fit() 콜백의 진짜 loss/accuracy */}
           {curve.length > 0 && (
@@ -3281,7 +3281,8 @@ export default function YoloStationPage() {
               </p>
             </div>
           ) : (
-            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm max-w-2xl">
+            // threshold 코드 셀이 든 카드만 형제 카드들과 달리 max-w-2xl(672px)로 좁았다 — 카드 폭을 그대로 쓴다.
+            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
               <div className="grid sm:grid-cols-2 gap-5 items-start mb-4">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">

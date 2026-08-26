@@ -657,7 +657,9 @@ export default function WeatherStationPage() {
         "Finish the line in .env.local and save it to move on."
       ),
       content: (
-        <div className="space-y-5 max-w-3xl">
+        // 이 스텝의 .env 입력칸(아래 88ch)이 max-w-3xl(768px) 카드 안에서는 데스크톱에서도
+        // 가로 스크롤부터 보였다 — 다른 코드 스텝처럼 컨테이너 폭을 그대로 쓴다.
+        <div className="space-y-5">
           {/* ── 먼저 읽기: weather.js가 어떤 이름을 찾는지 코드에서 확인한다 ── */}
           <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
             <StepTitle n={1}>
@@ -898,7 +900,9 @@ export default function WeatherStationPage() {
                           placeholder={pick(lang, "이름=값", "NAME=value")}
                           autoComplete="off"
                           spellCheck={false}
-                          className="w-[46ch] max-sm:w-[26ch] bg-transparent font-mono text-[12.5px] max-sm:text-[11px] text-[#fde68a] placeholder:text-[#94a3b8] border-b border-dashed border-[#94a3b8] focus:border-[#7ee2b8] focus:outline-none disabled:opacity-60 px-1"
+                          // 공공데이터 서비스 키가 보통 85자 안팎이라 46ch로는 절반도 안 보였다 —
+                          // 데스크톱은 위 overflow-x-auto 컨테이너가 넘침을 받아 준다.
+                          className="w-[88ch] max-sm:w-[26ch] bg-transparent font-mono text-[12.5px] max-sm:text-[11px] text-[#fde68a] placeholder:text-[#94a3b8] border-b border-dashed border-[#94a3b8] focus:border-[#7ee2b8] focus:outline-none disabled:opacity-60 px-1"
                         />
                       </EditorLine>
                     </div>

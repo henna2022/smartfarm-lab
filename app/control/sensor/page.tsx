@@ -340,7 +340,9 @@ function SqlSelectStep({
   };
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    // 118자 SELECT 가 max-w-3xl(768px) 안에서는 넓은 화면에서도 항상 칸 폭에 접혀 보였다 —
+    // 다른 스테이션 카드처럼 컨테이너(1200px) 폭을 그대로 쓴다.
+    <div className="space-y-5">
       <ConceptCard
         emoji={<Database className="w-5 h-5 text-g1" />}
         title={pick(lang, "이번엔 바꾸지 않고 읽기만 해요", "This time, only read — nothing changes")}
@@ -1448,7 +1450,8 @@ function RealSensorLab({
       ready: !exploreSupported || lcdDone || device?.lcd_name != null,
       readyHint: pick(lang, "SQL을 실행해 LCD에 이름을 한 번 띄우면 다음으로 갈 수 있어요.", "Run the SQL to show your name on the LCD once, and you can move on."),
       content: (
-        <div className="space-y-5 max-w-3xl">
+        // 코드 칸이 있는 스텝은 SELECT 스텝(위 SqlSelectStep)과 같은 결정으로 컨테이너 폭을 그대로 쓴다.
+        <div className="space-y-5">
           {!exploreSupported ? (
             <ExploreLockedNotice />
           ) : (
@@ -1559,7 +1562,8 @@ function RealSensorLab({
       ready: !exploreSupported || graded,
       readyHint: pick(lang, "다섯 핀을 기록하고 채점하면 다음으로 갈 수 있어요.", "Record all five pins and grade them, and you can move on."),
       content: (
-        <div className="space-y-5 max-w-3xl">
+        // 코드 칸이 있는 스텝은 SELECT 스텝(위 SqlSelectStep)과 같은 결정으로 컨테이너 폭을 그대로 쓴다.
+        <div className="space-y-5">
           {!exploreSupported ? (
             <ExploreLockedNotice />
           ) : (

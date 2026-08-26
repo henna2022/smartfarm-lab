@@ -155,6 +155,13 @@ export function LabShell({
 //   한 줄이 41자뿐이라 학생이 방금 친 앞부분이 위로 밀려 **안 보인다**(resize-none 이라
 //   손으로 늘릴 수도 없다). SELECT 118자·학습 설정 51자·결합 규칙 38자가 전부 그 자리다.
 //   rows 는 최소 높이로 남기고, 내용이 길어지면 그만큼만 커진다.
+//   ▸ 자동 줄바꿈(soft wrap)은 껐다(wrap="off") — 긴 한 줄이 칸 폭에서 접히면 두 줄처럼
+//     보여 줄 번호 열과 어긋났고, 접힌 자리에서 학생이 Enter 를 누르면 진짜 줄바꿈이
+//     들어가 검사기가 "한 줄로 이어 써요" 오류를 내는데, 학생 눈에는 자동 접힘과 그
+//     Enter 줄바꿈이 구분되지 않았다(2026-08-25 수업 관찰: 센서 스테이션 118자 SELECT).
+//     꺼두면 보이는 줄 수 = 실제 줄 수가 항상 성립하고, 긴 줄은 가로 스크롤로 본다
+//     (타이핑 중엔 캐럿을 브라우저가 따라가므로 방금 친 부분은 항상 보인다). auto-grow
+//     는 진짜 여러 줄(카메라 판정 코드 2줄)을 위해 그대로 둔다.
 export function useAutoGrowTextarea(value: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -162,6 +169,10 @@ export function useAutoGrowTextarea(value: string) {
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
+    // wrap="off" 로 생긴 가로 스크롤바가 마지막 줄을 가리지 않게, 스크롤바 높이만큼
+    // (offsetHeight - clientHeight — 이 textarea 는 border 가 없어 이 차가 곧 스크롤바 높이)
+    // 더 늘려준다.
+    el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`;
   }, [value]);
   return ref;
 }
@@ -548,11 +559,12 @@ export const CodeCell = memo(function CodeCell({
             disabled={inputDisabled}
             rows={taRows ?? gutterRows}
             placeholder={placeholder}
+            wrap="off"
             autoComplete="off"
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll"
+            className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
           />
         </div>
       ) : (
@@ -577,11 +589,12 @@ export const CodeCell = memo(function CodeCell({
             disabled={inputDisabled}
             rows={taRows ?? 1}
             placeholder={placeholder}
+            wrap="off"
             autoComplete="off"
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 thin-scroll"
+            className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
           />
         </div>
       )}
