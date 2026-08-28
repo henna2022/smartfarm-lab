@@ -5,12 +5,12 @@
 #include <DHT.h>
 #include <Adafruit_NeoPixel.h>
 #include <Wire.h>
-#include <LiquidCrystal_I2C.h>
+#include <LiquidCrystal_PCF8574.h>
 #include "config_edu.h"     // 수업용 16+1대: platformio.ini edu00~edu16 환경 (DEVICE_NUM → "esp32-NN")
 
 DHT dht(DHT_PIN, DHT_TYPE);                                       // DHT11 DATA (DHT_PIN=25 실측)
 Adafruit_NeoPixel led(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);  // 네오픽셀 스트립 (LED_PIN=4)
-LiquidCrystal_I2C lcd(LCD_ADDR, 16, 2);                          // 1602 LCD (I2C 0x27)
+LiquidCrystal_PCF8574 lcd(LCD_ADDR);                              // 1602 LCD (I2C 0x27)
 
 bool g_ledOn = false;
 bool g_fanOn = false;
@@ -432,8 +432,8 @@ void setup() {
 
   // LCD 초기화
   Wire.begin(LCD_SDA, LCD_SCL);
-  lcd.init();
-  lcd.backlight();
+  lcd.begin(16, 2);
+  lcd.setBacklight(255);
   lcd.clear();
 
 #ifdef EDU_BUILD

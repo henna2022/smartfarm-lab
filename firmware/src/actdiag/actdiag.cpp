@@ -29,12 +29,12 @@
 
 #include <Arduino.h>
 #include <Wire.h>
-#include <LiquidCrystal_I2C.h>
+#include <LiquidCrystal_PCF8574.h>
 
 // LCD (확정 배선: SDA=21, SCL=22, 주소 0x27)
 static const int LCD_SDA = 21;
 static const int LCD_SCL = 22;
-static LiquidCrystal_I2C lcd(0x27, 16, 2);
+static LiquidCrystal_PCF8574 lcd(0x27);
 
 // 후보 핀 (입력전용 34/35/36/39, 확정 핀 4/21/22/25 제외)
 static const int CANDIDATE_PINS[] = {5, 12, 13, 14, 16, 17, 18, 19, 23, 26, 27, 32, 33};
@@ -83,8 +83,8 @@ void setup() {
   delay(500);
 
   Wire.begin(LCD_SDA, LCD_SCL);
-  lcd.init();
-  lcd.backlight();
+  lcd.begin(16, 2);
+  lcd.setBacklight(255);
   lcd.clear();
   lcdLine1("ACT PIN SWEEP");
   lcdLine2("fan/pump finder");
