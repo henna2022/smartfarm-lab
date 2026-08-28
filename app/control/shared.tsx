@@ -29,6 +29,7 @@ import {
 } from "@/lib/sim";
 import { turnOffTestMode, useTestMode } from "@/lib/testMode";
 import { pick, setLang, useLang } from "@/lib/lang";
+import { appLogo, institutionName } from "@/lib/branding";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
@@ -117,14 +118,14 @@ export function LabShell({
             <div className="ml-auto flex items-center gap-2.5 max-sm:order-4 max-sm:ml-0 max-sm:basis-full max-sm:flex-wrap max-sm:justify-end max-sm:gap-1.5">
               {right}
             </div>
-            {/* 오른쪽 로고(서울로봇인공지능과학관) 바로 옆 — 좁은 화면에서도 Image와 같은 order로 묶여 이동.
+            {/* 오른쪽 로고(기관 로고 — branding.config.json) 바로 옆 — 좁은 화면에서도 Image와 같은 order로 묶여 이동.
                 compact: 헤더에 배지·버튼이 많아 sm~lg 구간(예: 768px)에서 한 줄이 넘치므로 아이콘만 */}
             <LangToggle compact className="max-sm:order-3" />
             <Image
-              src="/seoulraim_logo.png"
-              alt="서울로봇인공지능과학관"
-              width={903}
-              height={526}
+              src={appLogo.src}
+              alt={institutionName}
+              width={appLogo.width}
+              height={appLogo.height}
               className="shrink-0 ml-2 h-6 w-auto max-sm:order-3 max-sm:ml-auto max-sm:h-5"
             />
           </div>
@@ -716,7 +717,9 @@ export function SupabasePanel({
         <span className="text-xs font-mono text-[#9aa5b1] truncate max-sm:overflow-visible max-sm:whitespace-normal max-sm:break-all">
           public.{table}
         </span>
-        <span className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
+        {/* 장식이 아니라 수업 장치다: 이 표가 2초 폴링으로 실제 갱신 중임을 학생에게
+            알린다 — anti-slop(live-clock-eyebrow)에는 의도된 예외로 표시해 둔다 */}
+        <span data-slop-allow="live-clock-eyebrow" className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
           <span className="w-1.5 h-1.5 rounded-full bg-g3 inline-block" /> live
         </span>
       </div>
