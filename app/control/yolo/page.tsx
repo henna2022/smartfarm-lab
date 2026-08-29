@@ -1681,7 +1681,7 @@ export default function YoloStationPage() {
       key: "samples",
       label: pick(lang, "견본 데이터", "Samples"),
       title: pick(lang, "견본 데이터 불러오기", "Load sample data"),
-      sub: pick(lang, "사진을 클래스 상자에 넣어 정답을 붙여요 — 이게 라벨링이에요", "Put photos into class boxes to tag the answer — that's labeling"),
+      sub: pick(lang, "사진을 클래스 상자에 넣어 정답을 붙여요. 이게 라벨링이에요", "Put photos into class boxes to tag the answer. That's labeling"),
       ready: samplesReady,
       readyHint: pick(
         lang,
@@ -1692,7 +1692,7 @@ export default function YoloStationPage() {
         <div className="space-y-5">
           <ConceptCard
             emoji={<Brain className="w-5 h-5 text-g1" />}
-            title={pick(lang, "이번엔 진짜 학습이에요 — 전이학습", "This time it's real training — transfer learning")}
+            title={pick(lang, "이번엔 진짜 학습이에요: 전이학습", "This time it's real training: transfer learning")}
           >
             {pick(
               lang,
@@ -1707,7 +1707,7 @@ export default function YoloStationPage() {
                   word="epoch"
                   desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 30여 장으로도 학습이 돼요 —{" "}
+                 만큼 반복 학습시켜요. 그래서 견본 30여 장으로도 학습이 돼요.{" "}
                 <b>전이학습(transfer learning)</b>, Teachable Machine 과 같은 원리예요. 학습은
                 전부 <b>이 컴퓨터 안</b>에서 돌고, 사진은 어디로도 전송되지 않아요.
               </>,
@@ -1724,7 +1724,7 @@ export default function YoloStationPage() {
                   word="epochs"
                   desc="The number of times AI is shown the labeled photos, over and over."
                 />
-                . That&apos;s why training works with just 30-ish samples —{" "}
+                . That&apos;s why training works with just 30-ish samples:{" "}
                 <b>transfer learning</b>, the same idea behind Teachable Machine. Training runs
                 entirely <b>on this computer</b>; photos are never sent anywhere.
               </>
@@ -2745,8 +2745,8 @@ export default function YoloStationPage() {
                   <Lightbulb className="w-4 h-4 text-g1 shrink-0" />
                   {pick(
                     lang,
-                    "한 걸음 더 — 성적 지표 코드 셀 3개 (심화 · 전원)",
-                    "One step further — three score-metric code cells (advanced · everyone)"
+                    "한 걸음 더: 성적 지표 코드 셀 3개 (심화 · 전원)",
+                    "One step further: three score-metric code cells (advanced · everyone)"
                   )}
                 </h3>
                 <p className="text-sm text-txt2 mb-3">
@@ -3824,7 +3824,7 @@ export default function YoloStationPage() {
         {aiStatus === "ready" && (
           <div className="rounded-xl bg-g5 px-4 py-3 text-sm font-bold text-g1 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />{" "}
-            {pick(lang, "AI 준비 완료 — 특징 추출기가 이 컴퓨터에 로드됐어요", "AI ready — the feature extractor is loaded on this computer")}
+            {pick(lang, "AI 준비 완료: 특징 추출기가 이 컴퓨터에 로드됐어요", "AI ready: the feature extractor is loaded on this computer")}
           </div>
         )}
         {aiStatus === "error" && (
