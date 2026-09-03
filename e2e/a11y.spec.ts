@@ -1,6 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { openVirtualSensorLab, lockRoom, STATE_KEY, seededState, passWebcamStep, blockWrites } from "./helpers";
+import {
+  openVirtualSensorLab, lockRoom, STATE_KEY, seededState, passWebcamStep, blockWrites,
+  REAL_DEVICE_ID, deviceRow, freshReadings,
+} from "./helpers";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -221,25 +224,7 @@ test.describe("axe-core 접근성 감사", () => {
     // 교육용 Supabase REST를 라우트 목으로 대체해 실물 모드를 결정적으로 재현
     // (환경변수 없는 빌드는 요청이 없어 체험 모드 → skip)
     await lockRoom(page);
-    const deviceId = "esp32-01";
-    const deviceRow = () => ({
-      id: deviceId,
-      led_on: false,
-      fan_on: false,
-      pump_on: false,
-      lcd_name: null,
-      probe_pin: null,
-      updated_at: new Date().toISOString(),
-    });
-    const freshReadings = () =>
-      Array.from({ length: 5 }, (_, i) => ({
-        id: 100 - i,
-        device_id: deviceId,
-        temp: 24,
-        hum: 60,
-        soil: 55,
-        created_at: new Date(Date.now() - i * 2000).toISOString(),
-      }));
+    const deviceId = REAL_DEVICE_ID;
     await page.route("**/rest/v1/sensor_readings**", (route) =>
       route.fulfill({ json: freshReadings() })
     );

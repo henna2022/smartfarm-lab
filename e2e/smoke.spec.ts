@@ -1,5 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openVirtualSensorLab, lockRoom, ROOM, STATE_KEY, seededState, passWebcamStep } from "./helpers";
+import {
+  openVirtualSensorLab, lockRoom, ROOM, STATE_KEY, seededState, passWebcamStep,
+  REAL_DEVICE_ID, deviceRow, freshReadings,
+} from "./helpers";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -927,27 +930,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 교육용 Supabase REST를 라우트 목으로 대체해 실물 모드를 결정적으로 재현한다.
     //   (환경변수가 없는 빌드에서는 요청 자체가 없어 체험 모드가 되므로 skip)
     await lockRoom(page);
-    const deviceId = "esp32-01";
+    const deviceId = REAL_DEVICE_ID;
     const patches: Record<string, unknown>[] = [];
-    const deviceRow = () => ({
-      id: deviceId,
-      led_on: false,
-      fan_on: false,
-      pump_on: false,
-      lcd_name: null,
-      probe_pin: null,
-      updated_at: new Date().toISOString(),
-    });
-    // PostgREST 규약대로 최신순(desc) 배열 — 최근 60초 이내 값이라 실물 모드로 판정된다
-    const freshReadings = () =>
-      Array.from({ length: 5 }, (_, i) => ({
-        id: 100 - i,
-        device_id: deviceId,
-        temp: 24,
-        hum: 60,
-        soil: 55,
-        created_at: new Date(Date.now() - i * 2000).toISOString(),
-      }));
     await page.route("**/rest/v1/sensor_readings**", (route) =>
       route.fulfill({ json: freshReadings() })
     );
@@ -1040,18 +1024,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   }) => {
     // lcd_name·probe_pin 컬럼이 없는 구 DB를 재현 — 확장 셀렉트에는 400, pump 셀렉트에는 정상 응답
     await lockRoom(page);
-    const deviceId = "esp32-01";
+    const deviceId = REAL_DEVICE_ID;
     await page.route("**/rest/v1/sensor_readings**", (route) =>
-      route.fulfill({
-        json: Array.from({ length: 5 }, (_, i) => ({
-          id: 100 - i,
-          device_id: deviceId,
-          temp: 24,
-          hum: 60,
-          soil: 55,
-          created_at: new Date(Date.now() - i * 2000).toISOString(),
-        })),
-      })
+      route.fulfill({ json: freshReadings() })
     );
     // migration-003 미적용 DB: lcd_name·probe_pin 을 건드리는 요청은 400.
     // 읽기는 Supabase 직접(select 폴백 확인), 쓰기는 /api/device 경유.

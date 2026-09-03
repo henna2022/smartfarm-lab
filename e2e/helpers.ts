@@ -51,6 +51,39 @@ export async function openVirtualSensorLab(page: Page) {
   await expect(powerOnBtn).toBeVisible();
 }
 
+// ━━━ 실물 보드 목(mock) 픽스처 ━━━
+//   교육용 Supabase REST 를 라우트 목으로 대체해 "실물 모드"를 결정적으로 재현할 때
+//   a11y·mobile·smoke 세 스위트가 똑같이 필요로 하는 두 조각이다. 각자 복사해 두면
+//   앱의 실물 판정 기준(아래 freshReadings 주석)이 바뀔 때 한 곳만 고치고 나머지가
+//   조용히 어긋난다 — 실제로 스위트마다 조금씩 다른 사본이 돌아다니고 있었다.
+export const REAL_DEVICE_ID = "esp32-01";
+
+/** devices 테이블 한 행. over 로 필요한 칸만 덮어쓴다. */
+export function deviceRow(over: Record<string, unknown> = {}) {
+  return {
+    id: REAL_DEVICE_ID,
+    led_on: false,
+    fan_on: false,
+    pump_on: false,
+    lcd_name: null,
+    probe_pin: null,
+    updated_at: new Date().toISOString(),
+    ...over,
+  };
+}
+
+/** PostgREST 규약대로 최신순(desc) 5행. 전부 최근 10초 안이라 앱이 실물 모드로 판정한다. */
+export function freshReadings(deviceId: string = REAL_DEVICE_ID) {
+  return Array.from({ length: 5 }, (_, i) => ({
+    id: 100 - i,
+    device_id: deviceId,
+    temp: 24,
+    hum: 60,
+    soil: 55,
+    created_at: new Date(Date.now() - i * 2000).toISOString(),
+  }));
+}
+
 /** 4 STEP 완료 + 각 테이블 1행씩 채운 시드 상태 (캡스톤·초기화 테스트용) */
 export function seededState() {
   const now = new Date().toISOString();

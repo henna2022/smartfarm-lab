@@ -1,5 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openVirtualSensorLab, lockRoom, STATE_KEY, blockWrites } from "./helpers";
+import {
+  openVirtualSensorLab, lockRoom, STATE_KEY, blockWrites,
+  deviceRow, freshReadings,
+} from "./helpers";
 
 // ━━━ 모바일(375px) 가로 오버플로 회귀 테스트 ━━━
 //   ▸ 수업 준비물: 학생 폰으로 QR 접속 시 모든 화면이 375px 뷰포트 안에 들어와야 한다.
@@ -223,7 +226,6 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
   test("STEP 3 /control/sensor — 실물 모드(목) 위저드 6개 화면 전부", async ({ page }) => {
     // 교육용 Supabase REST 라우트 목으로 실물 모드 재현 (env 미설정 빌드는 skip)
     await lockRoom(page);
-    const deviceId = "esp32-01";
     await page.addInitScript(() => {
       localStorage.setItem(
         "dg_wizard:sensor:1:real",
@@ -231,31 +233,10 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
       );
     });
     await page.route("**/rest/v1/sensor_readings**", (route) =>
-      route.fulfill({
-        json: Array.from({ length: 5 }, (_, i) => ({
-          id: 100 - i,
-          device_id: deviceId,
-          temp: 24,
-          hum: 60,
-          soil: 55,
-          created_at: new Date(Date.now() - i * 2000).toISOString(),
-        })),
-      })
+      route.fulfill({ json: freshReadings() })
     );
     await page.route("**/rest/v1/devices**", (route) =>
-      route.fulfill({
-        json: [
-          {
-            id: deviceId,
-            led_on: false,
-            fan_on: false,
-            pump_on: false,
-            lcd_name: null,
-            probe_pin: null,
-            updated_at: new Date().toISOString(),
-          },
-        ],
-      })
+      route.fulfill({ json: [deviceRow()] })
     );
     await page.goto("/control/sensor");
 
