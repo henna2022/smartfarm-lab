@@ -52,7 +52,7 @@ const ACT_MIN_TOGGLE_MS = 30_000;
 
 const REAL_BRIDGE_COPY = {
   ko: {
-    title: "실물 연동 — 내 규칙이 진짜 기계를 움직여요",
+    title: "실물 연동: 내 규칙이 진짜 기계를 움직여요",
     intro: (deviceId: string) => (
       <>
         행동이 <b className="text-g1">‘조명(LED)을 켠다’·‘환기팬을 켠다’·‘물을 준다’</b>인
@@ -62,7 +62,7 @@ const REAL_BRIDGE_COPY = {
         다시 평가해요. 온도·습도·토양수분은 보드가 방금 보낸 값으로, 날씨 조건은 STEP 1에서
         받아온 날씨로, AI 조건은 STEP 2·4의 마지막 진단으로 평가해요. 다만{" "}
         <b className="text-txt2">‘열매가 감지되면’·‘잎이 시들어 보이면’</b>은 실물로 재는
-        장치가 없어 여기서는 늘 거짓이에요 — 그 조건이 든 규칙은 위 <b>규칙 시뮬레이터</b>에서
+        장치가 없어 여기서는 늘 거짓이에요. 그 조건이 든 규칙은 위 <b>규칙 시뮬레이터</b>에서
         확인해요.
       </>
     ),
@@ -82,13 +82,13 @@ const REAL_BRIDGE_COPY = {
     fanOn: "환기팬 켜짐",
     fanOff: "환기팬 꺼짐",
     pumpSent: "급수 1회 (4초) 보냄",
-    pumpCooldown: (n: number) => `급수 대기 — 물넘침 방지 ${n}초 남음`,
+    pumpCooldown: (n: number) => `급수 대기 · 물넘침 방지 ${n}초 남음`,
     pumpIdle: "펌프 대기 (조건 미충족)",
-    pumpCapped: (n: number) => `급수 ${n}회를 다 썼어요 — 연동을 껐다 켜면 다시 시작해요`,
+    pumpCapped: (n: number) => `급수 ${n}회를 다 썼어요. 연동을 껐다 켜면 다시 시작해요`,
     evaluatedAt: (t: string) => `${t} 평가`,
     liveReading: (r: { temp: number | null; hum: number | null; soil: number | null; at: string }) => (
       <>
-        실제 최신 센서값 —{" "}
+        실제 최신 센서값:{" "}
         <span className="text-orange">온도 {r.temp ?? "—"}°C</span> ·{" "}
         <span className="text-blue">습도 {r.hum ?? "—"}%</span> ·{" "}
         <span className="text-g1">토양수분 {r.soil ?? "—"}%</span>{" "}
@@ -96,19 +96,19 @@ const REAL_BRIDGE_COPY = {
       </>
     ),
     noReading:
-      "내 보드의 측정값이 아직 없어요 — 보드 전원과 WiFi를 확인해 보세요. (센서 조건은 시뮬레이터 값으로 평가했어요)",
+      "내 보드의 측정값이 아직 없어요. 보드 전원과 WiFi를 확인해 보세요. (센서 조건은 시뮬레이터 값으로 평가했어요)",
     idle: "대기",
     then: "만약",
     firedLed: "발동! → LED ON",
     firedFan: "발동! → 팬 ON",
     firedPump: "발동! → 급수 1회",
-    firedPumpHeld: "발동 — 급수는 대기 중",
+    firedPumpHeld: "발동 · 급수는 대기 중",
     fetchError: "보드·데이터베이스와 통신하지 못했어요. 인터넷 확인 후 다시 시도해 보세요.",
     // 보드가 응답하지 않는 방 — STEP 3 과 같은 신선도 판정(hasFreshReading)을 쓴다
     introNoBoard: (deviceId: string) => (
       <>
         내 자리 보드(<span className="font-mono text-xs">{deviceId}</span>)가 지금{" "}
-        <b>응답하지 않아요</b> — 그래서 규칙이 실물을 움직이는 건 지금은 할 수 없어요. 만든
+        <b>응답하지 않아요</b>. 그래서 규칙이 실물을 움직이는 건 지금은 할 수 없어요. 만든
         규칙은 그대로 살아 있으니 위 <b>규칙 시뮬레이터</b>에서 조건을 바꿔 가며 확인해요.
         보드 전원과 WiFi를 확인한 뒤 아래 <b>보드 다시 찾기</b>를 누르면 여기서 이어서 할 수
         있어요.
@@ -119,7 +119,7 @@ const REAL_BRIDGE_COPY = {
     noBoardBadge: "보드 응답 없음",
     footer: (
       <>
-        연동 중에는 STEP 3 수동 스위치보다 <b>규칙이 우선</b>해요 — 규칙의 발동 상태가
+        연동 중에는 STEP 3 수동 스위치보다 <b>규칙이 우선</b>해요. 규칙의 발동 상태가
         바뀌면 그 상태로 LED·팬을 맞춰요.{" "}
         보드는 명령을 받아 가는 데 보통 10초쯤 걸리니, 발동 후 기다리면 실물이 반응해요. <b>물 주기</b>는
         물넘침 방지를 위해 <b>한 번에 4초씩, 최소 60초 간격</b>으로만 실물 급수를 하고,{" "}
@@ -131,7 +131,7 @@ const REAL_BRIDGE_COPY = {
     ),
   },
   en: {
-    title: "Real hardware link — your rules move real machines",
+    title: "Real hardware link: your rules move real machines",
     intro: (deviceId: string) => (
       <>
         Rules whose action is{" "}
@@ -139,14 +139,14 @@ const REAL_BRIDGE_COPY = {
           &lsquo;Turn on the LED light&rsquo;, &lsquo;Turn on the vent fan&rsquo;, or
           &lsquo;Water the plants&rsquo;
         </b>{" "}
-        get evaluated against <b>your board&apos;s real, latest sensor values</b>{" "}— when they
+        get evaluated against <b>your board&apos;s real, latest sensor values</b>. When they
         fire, your seat&apos;s board (<span className="font-mono text-xs">{deviceId}</span>)
         makes the <b>real LED, vent fan, and water pump actually move</b>. While linked, it
         re-evaluates automatically every 10 seconds. Temperature, humidity and soil come from the
         board&apos;s latest reading, weather conditions from the forecast fetched in STEP 1, and AI
         conditions from your last STEP 2/4 diagnosis. But{" "}
         <b className="text-txt2">&lsquo;fruit is detected&rsquo; and &lsquo;leaves look wilted&rsquo;</b>{" "}
-        have no real sensor behind them, so here they are always false — check rules that use them
+        have no real sensor behind them, so here they are always false; check rules that use them
         in the <b>rule simulator</b> above.
       </>
     ),
@@ -169,14 +169,14 @@ const REAL_BRIDGE_COPY = {
     fanOn: "Vent fan on",
     fanOff: "Vent fan off",
     pumpSent: "Sent 1 watering (4s)",
-    pumpCooldown: (n: number) => `Watering on hold — anti-overflow cooldown, ${n}s left`,
+    pumpCooldown: (n: number) => `Watering on hold · anti-overflow cooldown, ${n}s left`,
     pumpIdle: "Pump idle (condition not met)",
     pumpCapped: (n: number) =>
-      `All ${n} waterings for this link are used — turn the link off and on to start over`,
+      `All ${n} waterings for this link are used. Turn the link off and on to start over`,
     evaluatedAt: (t: string) => `Evaluated ${t}`,
     liveReading: (r: { temp: number | null; hum: number | null; soil: number | null; at: string }) => (
       <>
-        Latest real sensor values —{" "}
+        Latest real sensor values:{" "}
         <span className="text-orange">temp {r.temp ?? "—"}°C</span> ·{" "}
         <span className="text-blue">humidity {r.hum ?? "—"}%</span> ·{" "}
         <span className="text-g1">soil moisture {r.soil ?? "—"}%</span>{" "}
@@ -184,20 +184,20 @@ const REAL_BRIDGE_COPY = {
       </>
     ),
     noReading:
-      "No reading from your board yet — check its power and WiFi. (Sensor conditions were evaluated with the simulator values.)",
+      "No reading from your board yet. Check its power and WiFi. (Sensor conditions were evaluated with the simulator values.)",
     idle: "Idle",
     then: "If",
     firedLed: "Fired! → LED ON",
     firedFan: "Fired! → Fan ON",
     firedPump: "Fired! → 1 watering",
-    firedPumpHeld: "Fired — watering on hold",
+    firedPumpHeld: "Fired · watering on hold",
     fetchError: "Couldn't reach the board or database. Check your internet and try again.",
     introNoBoard: (deviceId: string) => (
       <>
         Your seat&apos;s board (<span className="font-mono text-xs">{deviceId}</span>) is{" "}
         <b>not responding</b>{" "}
-        right now, so rules can&apos;t move real hardware yet. The rules you made are still there
-        — try them in the <b>rule simulator</b>{" "}
+        right now, so rules can&apos;t move real hardware yet. The rules you made are still there;
+        try them in the <b>rule simulator</b>{" "}
         above by changing the situation. Check the board&apos;s power and Wi-Fi, then press{" "}
         <b>Look for the board again</b> below to carry on here.
       </>
@@ -207,14 +207,14 @@ const REAL_BRIDGE_COPY = {
     noBoardBadge: "Board not responding",
     footer: (
       <>
-        While linked, <b>rules take priority</b>{" "}over the STEP 3 manual switches — when a
+        While linked, <b>rules take priority</b>{" "}over the STEP 3 manual switches. When a
         rule&apos;s fired state changes, the LED and fan follow it. The board usually takes about
         10 seconds to pick up a command, so give it a moment after firing. <b>Watering</b> is
         limited to <b>4 seconds at a time, at least 60 seconds apart</b>{" "}to prevent overflow,
         and to <b>{PUMP_MAX_PER_LINK} waterings per link</b>. Turn the link off and on to start
         that count over.
         (&lsquo;Reduce watering&rsquo; reduces watering, so it isn&apos;t a real hardware
-        target.) The remaining actions — notify, shade curtain, log — only run on screen.
+        target.) The remaining actions (notify, shade curtain, log) only run on screen.
       </>
     ),
   },

@@ -918,7 +918,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       "select hum, soil, created_at from public.sensor_readings where device_id = 'esp32-01' order by created_at desc limit 5;"
     );
     await runSqlBtn.click();
-    await expect(page.getByText(/SELECT \d+ — \d+개 행을 찾았어요/)).toBeVisible();
+    await expect(page.getByText(/SELECT \d+: \d+개 행을 찾았어요/)).toBeVisible();
   });
 
   test("4b. STEP 3 실물 모드 — SQL 콘솔 엄격 검사(대문자·세미콜론·컬럼·남의 보드 거부)와 정상 실행·GPIO 채점", async ({
@@ -1002,7 +1002,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 정상 실행 → 성공 줄 + lcd_name PATCH 1건
     await lcdInput.fill(`update public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
     await runBtn.click();
-    await expect(page.getByText("UPDATE 1 — 1개 행이 바뀌었어요")).toBeVisible();
+    await expect(page.getByText("UPDATE 1: 1개 행이 바뀌었어요")).toBeVisible();
     expect(patches.filter((p) => p.lcd_name === "HANA")).toHaveLength(1);
     await nextBtn.click();
 
@@ -1016,7 +1016,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("핀만 시험할 수 있어요")).toBeVisible();
     await probeInput.fill(`update public.devices set probe_pin = 26 where id = '${deviceId}';`);
     await runBtn.click();
-    await expect(page.getByText("UPDATE 1 — 1개 행이 바뀌었어요")).toBeVisible();
+    await expect(page.getByText("UPDATE 1: 1개 행이 바뀌었어요")).toBeVisible();
     expect(patches.filter((p) => p.probe_pin === 26)).toHaveLength(1);
 
     // 다섯 핀 관찰 결과를 기록하고 채점 → 정답 매핑(18 LED·19 팬·23 펌프·26/27 없음)이면 5/5
@@ -1392,7 +1392,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.goto("/control/app");
     await expect(page.getByText("내 스마트팜 앱 완성!")).toBeVisible();
 
-    const bridge = page.getByRole("heading", { name: "실물 연동 — 내 규칙이 진짜 기계를 움직여요" });
+    const bridge = page.getByRole("heading", { name: "실물 연동: 내 규칙이 진짜 기계를 움직여요" });
     if (!(await bridge.isVisible())) {
       test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — 실물 연동 카드는 env 설정 시 검증");
     }
@@ -1456,7 +1456,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.goto("/control/app");
     await expect(page.getByText("내 스마트팜 앱 완성!")).toBeVisible();
     const bridge = page.getByRole("heading", {
-      name: "실물 연동 — 내 규칙이 진짜 기계를 움직여요",
+      name: "실물 연동: 내 규칙이 진짜 기계를 움직여요",
     });
     if (!(await bridge.isVisible())) {
       test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — 실물 연동 카드는 env 설정 시 검증");

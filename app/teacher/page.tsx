@@ -190,7 +190,7 @@ const COPY = {
     samplesLabel: (n: number) => `${n}장`,
     lastUpdated: (t: string) => `마지막 갱신 ${t}`,
     heatWarning:
-      "경쟁이 과열되면 이렇게 안내해 주세요 — 리더보드 숫자는 등수가 아니라 실험 기록이에요. 홀드아웃 문제가 방마다 달라서 점수만으로 비교할 수 없어요.",
+      "경쟁이 과열되면 이렇게 안내해 주세요. 리더보드 숫자는 등수가 아니라 실험 기록이에요. 홀드아웃 문제가 방마다 달라서 점수만으로 비교할 수 없어요.",
   },
   en: {
     wrongPin: "That password isn't right.",
@@ -264,7 +264,7 @@ const COPY = {
     samplesLabel: (n: number) => `${n}`,
     lastUpdated: (t: string) => `Last updated ${t}`,
     heatWarning:
-      "If competition heats up, remind students — leaderboard numbers are experiment records, not rankings. Each room's holdout set is different, so scores alone aren't a fair comparison.",
+      "If competition heats up, remind students: leaderboard numbers are experiment records, not rankings. Each room's holdout set is different, so scores alone aren't a fair comparison.",
   },
 } as const;
 

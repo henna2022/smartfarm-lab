@@ -716,7 +716,9 @@ export function SupabasePanel({
         <span className="text-xs font-mono text-[#9aa5b1] truncate max-sm:overflow-visible max-sm:whitespace-normal max-sm:break-all">
           public.{table}
         </span>
-        <span className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
+        {/* 장식이 아니라 수업 장치다: 이 표가 2초 폴링으로 실제 갱신 중임을 학생에게
+            알린다 — anti-slop(live-clock-eyebrow)에는 의도된 예외로 표시해 둔다 */}
+        <span data-slop-allow="live-clock-eyebrow" className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
           <span className="w-1.5 h-1.5 rounded-full bg-g3 inline-block" /> live
         </span>
       </div>

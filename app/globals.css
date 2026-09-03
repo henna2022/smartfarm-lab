@@ -29,6 +29,18 @@
   --color-red: #C0392B;
   --color-orange: #B45309;
   --color-blue: #2E6EC4;
+
+  /* 캡스톤 데이터 출처 배지 4색 — 각 text는 짝 bg 위에서 4.5:1 이상.
+     카메라는 브랜드 그린과 겹치지 않게 로즈, AI는 Tailwind violet 기본값을
+     피한 플럼 (blue 4.68, plum 6.24, amber 4.51, rose 4.99) */
+  --color-cat-weather-bg: #E3F0FB;
+  --color-cat-weather-text: #2B6CB0;
+  --color-cat-ai-bg: #F0E9FA;
+  --color-cat-ai-text: #6B3FA0;
+  --color-cat-sensor-bg: #FEF3C7;
+  --color-cat-sensor-text: #B45309;
+  --color-cat-camera-bg: #FCE7F0;
+  --color-cat-camera-text: #C2185B;
 }
 
 * {

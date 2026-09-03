@@ -94,12 +94,13 @@ const STEP_LINKS: { key: Station; href: string; label: string; labelEn: string }
   },
 ];
 
-// Station별 라벨 + 배지 색 (프로젝트 톤에 맞춘 부드러운 파스텔)
+// Station별 라벨 + 배지 색. 색 값은 globals.css의 --color-cat-* 토큰이 원본이다
+// (카메라를 브랜드 그린과 겹치지 않는 로즈로 두는 이유도 거기 적혀 있다).
 const STATION_META: Record<Station, { label: Record<Lang, string>; bg: string; text: string }> = {
-  weather: { label: { ko: "날씨", en: "Weather" }, bg: "#E3F0FB", text: "#2B6CB0" },
-  yolo: { label: { ko: "AI", en: "AI" }, bg: "#EEE6FB", text: "#7C3AED" },
-  sensor: { label: { ko: "센서", en: "Sensor" }, bg: "#FEF3C7", text: "#B45309" },
-  camera: { label: { ko: "카메라", en: "Camera" }, bg: "#DCFCE7", text: "#15803D" },
+  weather: { label: { ko: "날씨", en: "Weather" }, bg: "var(--color-cat-weather-bg)", text: "var(--color-cat-weather-text)" },
+  yolo: { label: { ko: "AI", en: "AI" }, bg: "var(--color-cat-ai-bg)", text: "var(--color-cat-ai-text)" },
+  sensor: { label: { ko: "센서", en: "Sensor" }, bg: "var(--color-cat-sensor-bg)", text: "var(--color-cat-sensor-text)" },
+  camera: { label: { ko: "카메라", en: "Camera" }, bg: "var(--color-cat-camera-bg)", text: "var(--color-cat-camera-text)" },
 };
 
 // 4개 데이터 사용 현황 체크리스트의 표시 순서
@@ -166,35 +167,35 @@ const RULE_BUILDER_COPY = {
       </>
     ),
     cellGuide:
-      "변수와 행동 함수 이름은 판서의 표를 보고 그대로 써요. 조건 두 개를 and 로 묶으면 둘 다 참일 때만 움직여요 — 판서의 예: if hum > 80 and temp > 30: fan_on()",
+      "변수와 행동 함수 이름은 판서의 표를 보고 그대로 써요. 조건 두 개를 and 로 묶으면 둘 다 참일 때만 움직여요. 판서의 예: if hum > 80 and temp > 30: fan_on()",
     cellRun: "추가",
-    cellAdded: "규칙을 추가했어요 — 아래 목록에서 확인해요.",
+    cellAdded: "규칙을 추가했어요. 아래 목록에서 확인해요.",
     builderToggle: "코드가 어려우면 버튼으로 만들기",
     varTitle: "① 오늘 만든 데이터에 이름 붙이기",
     varGuide:
-      "규칙을 쓰기 전에, 오늘 여러분이 만든 값 아홉 개에 이름을 붙여요. 값은 이미 들어와 있어요 — 왼쪽 빈칸에 이름만 직접 써요. 이름은 스스로 짓는 게 아니라, 판서의 변수 표에서 이 뜻에 붙은 이름을 찾아 그대로 옮겨 써요.",
-    varRule: "판서의 변수 표에서 찾아 그대로 — 전부 소문자, 뜻이 보이게(s 말고 soil), 두 단어는 _로 이어요.",
+      "규칙을 쓰기 전에, 오늘 여러분이 만든 값 아홉 개에 이름을 붙여요. 값은 이미 들어와 있어요. 왼쪽 빈칸에 이름만 직접 써요. 이름은 스스로 짓는 게 아니라, 판서의 변수 표에서 이 뜻에 붙은 이름을 찾아 그대로 옮겨 써요.",
+    varRule: "판서의 변수 표에서 찾아 그대로: 전부 소문자, 뜻이 보이게(s 말고 soil), 두 단어는 _로 이어요.",
     varProgress: (n: number, total: number) => `이름 붙인 값 ${n}/${total}`,
     varDone: "아홉 개 모두 이름을 붙였어요. 이제 이 이름들로 규칙을 씁니다.",
     ruleTitle: "② 내 규칙 쓰기",
     ruleLocked:
-      "아홉 개 이름을 모두 붙이면 이 코드 셀이 열려요 — 그 이름이 규칙의 조건이 돼요. (아래 버튼으로 만들기는 지금도 쓸 수 있어요)",
+      "아홉 개 이름을 모두 붙이면 이 코드 셀이 열려요. 그 이름이 규칙의 조건이 돼요. (아래 버튼으로 만들기는 지금도 쓸 수 있어요)",
     ruleLockedShort: "이름 아홉 개를 붙이면 열려요",
     condLabel: "만약 (조건)",
     condPlaceholder: "조건을 골라요",
     cond2Label: "그리고 (조건 2 · and)",
     cond2Placeholder: "안 써도 돼요",
-    sameCond: "and 양쪽에 같은 조건을 두 번 쓰면 의미가 없어요 — 서로 다른 조건을 묶어요.",
+    sameCond: "and 양쪽에 같은 조건을 두 번 쓰면 의미가 없어요. 서로 다른 조건을 묶어요.",
     deadRule:
-      "이 두 조건은 한 값이 동시에 만족할 수 없어요 — 이렇게 묶으면 규칙이 절대 발동하지 않아요. 서로 다른 변수를 묶어 보세요.",
+      "이 두 조건은 한 값이 동시에 만족할 수 없어요. 이렇게 묶으면 규칙이 절대 발동하지 않아요. 서로 다른 변수를 묶어 보세요.",
     actionLabel: "그러면 (행동)",
     actionPlaceholder: "행동을 골라요",
     addBtn: "＋ 규칙 추가",
-    duplicate: "이미 같은 규칙을 만들었어요 — 조건이나 행동을 바꿔 보세요.",
+    duplicate: "이미 같은 규칙을 만들었어요. 조건이나 행동을 바꿔 보세요.",
     hint: (
       <>
         물 주기는 공기 습도가 아니라 흙(토양수분)으로 판단해요. 온도 조건은 두
-        가지예요 — <b className="text-txt2">바깥 기온</b>은 STEP 1 날씨에서,{" "}
+        가지예요: <b className="text-txt2">바깥 기온</b>은 STEP 1 날씨에서,{" "}
         <b className="text-txt2">센서 온도</b>는 STEP 3 내 보드에서 와요.
       </>
     ),
@@ -229,40 +230,40 @@ const RULE_BUILDER_COPY = {
       </>
     ),
     cellGuide:
-      "Write variable and action function names exactly as shown on the board. Join two conditions with and, and the rule fires only when both are true — the board example: if hum > 80 and temp > 30: fan_on()",
+      "Write variable and action function names exactly as shown on the board. Join two conditions with and, and the rule fires only when both are true. The board example: if hum > 80 and temp > 30: fan_on()",
     cellRun: "Add",
-    cellAdded: "Rule added — check the list below.",
+    cellAdded: "Rule added. Check the list below.",
     builderToggle: "If the code feels hard, build with buttons",
     varTitle: "① Name the data you made today",
     varGuide:
-      "Before writing rules, name the nine values you produced today. The values are already here — you just type the names on the left. Don't invent the names: find each meaning in the variable table on the board and copy the name exactly.",
-    varRule: "Copy the names from the variable table on the board — all lowercase, meaning visible (soil, not s), words joined with _.",
+      "Before writing rules, name the nine values you produced today. The values are already here; you just type the names on the left. Don't invent the names: find each meaning in the variable table on the board and copy the name exactly.",
+    varRule: "Copy the names from the variable table on the board: all lowercase, meaning visible (soil, not s), words joined with _.",
     varProgress: (n: number, total: number) => `Named ${n}/${total}`,
     varDone: "All nine are named. Now you'll write rules with those names.",
     ruleTitle: "② Write your rule",
     ruleLocked:
-      "Name all nine values above and this code cell opens — those names become your rule conditions. (The button builder below already works.)",
+      "Name all nine values above and this code cell opens; those names become your rule conditions. (The button builder below already works.)",
     ruleLockedShort: "opens once all nine names are in",
     condLabel: "If (condition)",
     condPlaceholder: "Pick a condition",
     cond2Label: "And (condition 2 · and)",
     cond2Placeholder: "Optional",
-    sameCond: "Joining the same condition twice with \"and\" changes nothing — join two different conditions.",
+    sameCond: "Joining the same condition twice with \"and\" changes nothing; join two different conditions.",
     deadRule:
-      "A value can't satisfy both of these conditions at once — combined this way, the rule can never fire. Combine conditions on different variables instead.",
+      "A value can't satisfy both of these conditions at once; combined this way, the rule can never fire. Combine conditions on different variables instead.",
     actionLabel: "Then (action)",
     actionPlaceholder: "Pick an action",
     addBtn: "＋ Add rule",
-    duplicate: "You already made this exact rule — try a different condition or action.",
+    duplicate: "You already made this exact rule. Try a different condition or action.",
     hint: (
       <>
         Watering is decided by soil moisture, not air humidity. There are two temperature
-        conditions — <b className="text-txt2">outdoor temp</b> comes from STEP 1 weather, and{" "}
+        conditions: <b className="text-txt2">outdoor temp</b> comes from STEP 1 weather, and{" "}
         <b className="text-txt2">sensor temp</b> comes from your STEP 3 board.
       </>
     ),
     noRules: "No rules yet. Type your first rule in the code cell above.",
-    codeIntro: "Here's the rule you just made, written as code — the if-statement you learned in Python class.",
+    codeIntro: "Here's the rule you just made, written as code: the if-statement you learned in Python class.",
     deleteRule: "Delete rule",
     dataStatus: "Data combination status",
     dataUsing: (n: number) => (
@@ -279,7 +280,7 @@ const RULE_BUILDER_COPY = {
       </>
     ),
     goalMet:
-      "You combined data sources to design a farm that judges for itself — that's the heart of a real smart farm!",
+      "You combined data sources to design a farm that judges for itself. That's the heart of a real smart farm!",
     then: "If",
   },
 } as const;
@@ -875,10 +876,10 @@ const RULE_SIM_COPY = {
     deepDive: "심화",
     deepDiveBody: (
       <>
-        <b className="text-g1">심화 — 결합 진단</b>
+        <b className="text-g1">심화: 결합 진단</b>
         {" · "}잎 사진 한 장으로는 &lsquo;노랗다&rsquo;까지만
         알아요. 흙 상태를 <b className="text-g1">함께</b>{" "}봐야 &lsquo;왜&rsquo;가 나옵니다. 위 코드
-        셀에서 조건 두 개를 <b className="text-g1">and</b>로 묶어 아래 두 규칙을 직접 만들어요 —
+        셀에서 조건 두 개를 <b className="text-g1">and</b>로 묶어 아래 두 규칙을 직접 만들어요.
         행동은 스스로 골라요.
       </>
     ),
@@ -887,11 +888,11 @@ const RULE_SIM_COPY = {
     comboMissionLabel: "미션",
     comboMade: "완성",
     comboTodo: "아직",
-    hystTitle: "한 걸음 더 — 채터링과 이중 경계 (심화 · 전원)",
+    hystTitle: "한 걸음 더: 채터링과 이중 경계 (심화 · 전원)",
     hystBody: (
       <>
         토양수분이 <b className="text-txt2">40% 근처</b>에서 오르내리면 규칙이 켜졌다 꺼졌다를
-        반복해요 — 이걸 <b className="text-g1">채터링</b>이라고 해요. 펌프에는 좋지 않죠. 켜는
+        반복해요. 이걸 <b className="text-g1">채터링</b>이라고 해요. 펌프에는 좋지 않죠. 켜는
         경계와 끄는 경계를 <b className="text-g1">다르게</b> 두면 그 사이가 완충 구간이 돼요.
         내 경계 두 개를 직접 정해 봐요.
       </>
@@ -902,7 +903,7 @@ const RULE_SIM_COPY = {
     hystRedo: "다시 정하기",
     hystOk: (on: number, off: number) =>
       // 소수를 그대로 빼면 39.5/45.2 에서 5.700000000000003 이 나온다 — 검사기 문구와 같이 반올림한다
-      `${on}%에 켜고 ${off}%에 꺼요 — 그 사이 ${Math.round((off - on) * 10) / 10}%p가 완충 구간이에요. 보일러 온도조절기가 쓰는 방법이에요.`,
+      `${on}%에 켜고 ${off}%에 꺼요. 그 사이 ${Math.round((off - on) * 10) / 10}%p가 완충 구간이에요. 보일러 온도조절기가 쓰는 방법이에요.`,
   },
   en: {
     title: "Rule simulator",
@@ -938,10 +939,10 @@ const RULE_SIM_COPY = {
     deepDive: "Deeper look",
     deepDiveBody: (
       <>
-        <b className="text-g1">Deeper look — combined diagnosis</b> · A leaf photo alone only tells
+        <b className="text-g1">Deeper look: combined diagnosis</b> · A leaf photo alone only tells
         you it looks yellow. You need the soil <b className="text-g1">together with</b>{" "}it to get
         the &lsquo;why&rsquo;. In the code cell above, join two conditions with{" "}
-        <b className="text-g1">and</b> to build the two rules below — pick the action yourself.
+        <b className="text-g1">and</b> to build the two rules below. Pick the action yourself.
       </>
     ),
     comboProgress: (n: number, total: number) => `Combined rules ${n}/${total}`,
@@ -950,11 +951,11 @@ const RULE_SIM_COPY = {
     comboMissionLabel: "Mission",
     comboMade: "Done",
     comboTodo: "Not yet",
-    hystTitle: "One step further — chattering and two thresholds (advanced · everyone)",
+    hystTitle: "One step further: chattering and two thresholds (advanced · everyone)",
     hystBody: (
       <>
         When soil moisture wobbles <b className="text-txt2">around 40%</b>, the rule switches on and
-        off over and over — that&apos;s called <b className="text-g1">chattering</b>, and pumps
+        off over and over. That&apos;s called <b className="text-g1">chattering</b>, and pumps
         don&apos;t like it. Set the on-threshold and the off-threshold{" "}
         <b className="text-g1">differently</b> and the gap between them becomes a buffer. Choose
         your own two thresholds.
@@ -965,7 +966,7 @@ const RULE_SIM_COPY = {
     hystCheck: "Check",
     hystRedo: "Choose again",
     hystOk: (on: number, off: number) =>
-      `On at ${on}%, off at ${off}% — the ${Math.round((off - on) * 10) / 10}pp in between is your buffer. It's what a boiler thermostat does.`,
+      `On at ${on}%, off at ${off}%. The ${Math.round((off - on) * 10) / 10}pp in between is your buffer. It's what a boiler thermostat does.`,
   },
 } as const;
 
@@ -1274,7 +1275,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
                   comboDone[i] ? "text-white font-bold" : "text-txt2"
                 }`}
               >
-                {c.comboMissionLabel} {i + 1} — {mi.text[lang]}
+                {c.comboMissionLabel} {i + 1} · {mi.text[lang]}
               </p>
             </li>
           ))}

@@ -313,8 +313,8 @@ function SqlSelectStep({
       setOkMsg(
         pick(
           lang,
-          `SELECT ${outRows.length} — ${outRows.length}개 행을 찾았어요`,
-          `SELECT ${outRows.length} — found ${outRows.length} row(s)`
+          `SELECT ${outRows.length}: ${outRows.length}개 행을 찾았어요`,
+          `SELECT ${outRows.length}: found ${outRows.length} row(s)`
         )
       );
       onSuccess?.();
@@ -608,15 +608,15 @@ export default function SensorStationPage() {
               {lang === "en" ? (
                 probeFailed ? (
                   <>
-                    <b className="text-[#B45309]">Running in virtual mode</b>{" "}
-                    — we couldn&apos;t reach the practice database, so we can&apos;t tell whether
+                    <b className="text-[#B45309]">Running in virtual mode</b>:{" "}
+                    we couldn&apos;t reach the practice database, so we can&apos;t tell whether
                     your board (
                     <span className="font-mono">{deviceId}</span>) is alive. Check the internet
                     first, then look again. Meanwhile the activity continues as a simulation.
                   </>
                 ) : (
                   <>
-                    <b className="text-[#B45309]">Running in virtual mode</b> — your board (
+                    <b className="text-[#B45309]">Running in virtual mode</b>: your board (
                     <span className="font-mono">{deviceId}</span>) has no recent data. Check the
                     board’s power and WiFi, then look again. Meanwhile the activity continues as a
                     simulation.
@@ -624,14 +624,14 @@ export default function SensorStationPage() {
                 )
               ) : probeFailed ? (
                 <>
-                  <b className="text-[#B45309]">체험 모드로 진행 중</b> — 교육용 데이터베이스에
+                  <b className="text-[#B45309]">체험 모드로 진행 중</b>: 교육용 데이터베이스에
                   닿지 못해서 내 보드(<span className="font-mono">{deviceId}</span>)가 살아 있는지
                   확인할 수 없어요. 인터넷을 먼저 확인하고 다시 찾아보세요. 그동안 실습은
                   시뮬레이션으로 계속돼요.
                 </>
               ) : (
                 <>
-                  <b className="text-[#B45309]">체험 모드로 진행 중</b> — 내 보드(
+                  <b className="text-[#B45309]">체험 모드로 진행 중</b>: 내 보드(
                   <span className="font-mono">{deviceId}</span>)의 최근 데이터가 없어요. 보드
                   전원과 WiFi를 확인하고 다시 찾아보세요. 그동안 실습은 시뮬레이션으로 계속돼요.
                 </>
@@ -1074,7 +1074,7 @@ function RealSensorLab({
       const updated = await setDeviceLcdName(deviceId, res.value);
       if (updated) {
         setDevice(updated);
-        setLcdOk(pick(lang, "UPDATE 1 — 1개 행이 바뀌었어요", "UPDATE 1 — 1 row changed"));
+        setLcdOk(pick(lang, "UPDATE 1: 1개 행이 바뀌었어요", "UPDATE 1: 1 row changed"));
         setLcdDone(true);
         setLcdMsg(
           res.value === null
@@ -1175,7 +1175,7 @@ function RealSensorLab({
       if (updated) {
         setDevice(updated);
         setTriedPins((s) => new Set(s).add(n));
-        setProbeOk(pick(lang, "UPDATE 1 — 1개 행이 바뀌었어요", "UPDATE 1 — 1 row changed"));
+        setProbeOk(pick(lang, "UPDATE 1: 1개 행이 바뀌었어요", "UPDATE 1: 1 row changed"));
         setProbeMsg(
           withStaleNote(
             `GPIO ${n}에 신호를 보냈어요 — 보드에서 무슨 일이 생기는지 잘 지켜보세요. 보드가 처리한 뒤 probe_pin 값은 스스로 null로 돌아가요.`,
