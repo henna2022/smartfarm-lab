@@ -6,7 +6,7 @@
   python3 scripts/make_daebon_docx.py --pdf            # LibreOffice 로 PDF 까지 (검수용)
   python3 scripts/make_daebon_docx.py --check          # 원문 낱말 전수 대조만 다시 돌린다
 
-기본 산출 경로는 배포 꾸러미 폴더(`~/Desktop/경기공유학교_스마트팜/07_수업대본.docx`)다.
+기본 산출 경로는 배포 꾸러미 폴더(`~/Desktop/과학관업무/교육프로그램/경기공유학교_스마트팜/07_수업대본.docx`)다.
 그 폴더가 없으면 저장소의 `docs/` 로 떨어진다. 같은 폴더의 `07_수업대본.md`·`07_수업대본.pdf`
 는 이 스크립트가 건드리지 않는다 — 여기서 만드는 것은 docx 하나뿐이다.
 

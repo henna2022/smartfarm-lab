@@ -20,7 +20,7 @@ from pathlib import Path
 
 from PIL import Image
 
-SRC = Path("/Users/henna/Desktop/doctor_green/training/dataset_sample")
+SRC = Path("/Users/henna/Desktop/개발/개인/doctor_green/training/dataset_sample")
 DST = Path(__file__).resolve().parent.parent / "public" / "train-samples"
 
 MIN_BOX_PX = 70      # 너무 작은 박스(잎 조각)는 제외
