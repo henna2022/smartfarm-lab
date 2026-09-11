@@ -60,3 +60,7 @@ firmware/include/config_edu.h
 # 자료 생성 스크립트(python) 부산물
 __pycache__/
 *.pyc
+
+# film render output
+/film/out/
+/film/clips/webcam.mjpeg
