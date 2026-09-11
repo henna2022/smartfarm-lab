@@ -83,7 +83,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 상단 버튼/링크
     await expect(page.getByRole("link", { name: "마무리 퀴즈" })).toBeVisible();
     await expect(page.getByRole("button", { name: "선생님 확인" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "내 앱" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "캡스톤 시작 →" })).toHaveCount(0); // 0/4 — 캡스톤 입구는 4/4 에 열린다
 
     // localStorage에 잠금 저장 + 새로고침해도 진입 화면 없이 허브 유지
     expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("3");
@@ -1240,7 +1240,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     );
     await page.goto("/control/app");
 
-    await expect(page.getByRole("heading", { name: "내 스마트팜 앱", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
 
     // ━━━ ① 변수 이름 붙이기 — 아홉 개를 다 붙여야 규칙 셀이 열린다 ━━━
     await nameFarmVars(page);
@@ -1360,7 +1360,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       })
     );
     await page.goto("/control/app");
-    await expect(page.getByRole("heading", { name: "내 스마트팜 앱", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
 
     const bridge = page.getByRole("heading", { name: "실물 연동: 내 규칙이 진짜 기계를 움직여요" });
     if (!(await bridge.isVisible())) {
@@ -1424,7 +1424,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     );
 
     await page.goto("/control/app");
-    await expect(page.getByRole("heading", { name: "내 스마트팜 앱", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
     const bridge = page.getByRole("heading", {
       name: "실물 연동: 내 규칙이 진짜 기계를 움직여요",
     });
@@ -1741,11 +1741,45 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled();
     await expect(step2Chip).toBeEnabled();
 
+    // 캡스톤 게이트도 같은 규칙으로 풀린다 — 0/4 인데도 허브에 입구가 생기고 화면이 열린다
+    await page.goto("/control");
+    await page.getByRole("link", { name: "캡스톤 시작 →" }).click();
+    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
+    await page.goto("/control/sensor");
+
     // 끄면 잠금이 그대로 돌아온다
     await page.getByRole("button", { name: /테스트 모드 켜짐/ }).click();
     await expect(nextBtn).toBeDisabled();
     await expect(step2Chip).toBeDisabled();
   });
+  test("12b. 캡스톤 게이트 — 4/4 전에는 허브에 입구가 없고 직접 들어가도 잠기며, 4/4 면 열린다", async ({
+    page,
+  }) => {
+    await lockRoom(page);
+    await page.goto("/control");
+    await expect(page.getByText("0 / 4")).toBeVisible();
+    await expect(page.getByRole("link", { name: "캡스톤 시작 →" })).toHaveCount(0);
+
+    // 주소로 직접 들어가도 잠김 카드만 보인다 (규칙 만들기 섹션은 렌더되지 않는다)
+    await page.goto("/control/app");
+    await expect(page.getByRole("heading", { name: "캡스톤은 4단계를 모두 연결하면 열려요" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "스마트팜 자동화 규칙 만들기" })).toHaveCount(0);
+    await page.getByRole("link", { name: "허브로 돌아가기 →" }).click();
+    await expect(page).toHaveURL(/\/control$/);
+
+    // 4/4 시드 → 입구가 생기고 캡스톤이 열린다
+    await page.addInitScript(
+      ([key, state]) => {
+        localStorage.setItem(key as string, JSON.stringify(state));
+      },
+      [STATE_KEY, seededState()] as const
+    );
+    await page.goto("/control");
+    await expect(page.getByText("4 / 4")).toBeVisible();
+    await page.getByRole("link", { name: "캡스톤 시작 →" }).click();
+    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
+  });
+
   test("13. STEP 2 ① — 학생이 올린 사진이 학습 데이터로 들어간다", async ({ page }) => {
     test.setTimeout(180_000);
     await lockRoom(page);
@@ -2042,7 +2076,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // ② en 상태로 방 선택 → 허브도 영어. 저장 데이터(하늘 상태 등)는 값이 한국어인 채
     //    표시만 바뀌는 원칙이므로, 여기서는 UI 크롬만 확인한다
     await page.getByRole("button", { name: "Room 1", exact: true }).click();
-    await expect(page.getByRole("link", { name: "My app" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Final quiz" })).toBeVisible();
     await expect(page.getByText("마무리 퀴즈")).toHaveCount(0);
 
     // ③ 다시 한국어로 — 토글 라벨은 "누르면 바뀔 언어"를 보여준다
@@ -2052,7 +2086,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // ④ ?lang=en 파라미터 — 1회 소비 후 주소에서 사라지고 언어만 남는다
     await page.goto("/control?lang=en");
-    await expect(page.getByRole("link", { name: "My app" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Final quiz" })).toBeVisible();
     await expect(page).not.toHaveURL(/lang=/);
     expect(await page.evaluate(() => localStorage.getItem("dg_lang"))).toBe("en");
   });

@@ -1,12 +1,15 @@
 "use client";
 
-// ━━━ 내 스마트팜 앱 — 캡스톤 ━━━
+// ━━━ 캡스톤 — 스마트팜 자동화 규칙 ━━━
 //   STEP 1~4에서 연결한 네 가지 데이터를 "만약 ~이면 → ~한다" 규칙으로 조합한다.
+//   4/4 가 되어야 열린다(테스트 모드 예외) — 허브의 「캡스톤 시작」 버튼과 같은 규칙.
 //   예전의 폰 목업·연결 현황 블록은 뺐다 — 연결 현황은 허브(/control)가 그대로 보여준다.
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   useRoom,
   useRoomState,
+  completedCount,
   addRule,
   removeRule,
   automationSourcesUsed,
@@ -37,6 +40,7 @@ import {
 import { RealActuatorBridge } from "./RealActuatorBridge";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { eduConfigured } from "@/lib/eduSupabase";
+import { useTestMode } from "@/lib/testMode";
 import {
   Sun,
   CloudRain,
@@ -1341,23 +1345,39 @@ function RealAppBridge() {
 
 const APP_PAGE_COPY = {
   ko: {
-    title: "내 스마트팜 앱",
+    title: "캡스톤 · 스마트팜 자동화",
     sub: (
       <>
-        오늘 연결한 <b className="text-g1">날씨·AI·센서·카메라</b>, 네 가지 데이터가 이 앱의
-        재료예요. 이제 규칙을 써서 앱이 사람 없이도 스스로 판단하게 만들어요.
+        오늘 연결한 <b className="text-g1">날씨·AI·센서·카메라</b>, 네 가지 데이터가 재료예요.
+        이제 규칙을 써서 스마트팜이 사람 없이도 스스로 판단하게 만들어요.
       </>
     ),
+    lockedTitle: "캡스톤은 4단계를 모두 연결하면 열려요",
+    lockedBody: (done: number) => (
+      <>
+        지금 <b className="text-g1">{done} / 4</b>. 허브로 돌아가 남은 STEP을 마저 연결하면 「캡스톤
+        시작」 버튼이 나타나요.
+      </>
+    ),
+    lockedLink: "허브로 돌아가기 →",
   },
   en: {
-    title: "My smart farm app",
+    title: "Capstone · Smart farm automation",
     sub: (
       <>
         The four kinds of data you connected today, <b className="text-g1">weather, AI, sensor and
-        camera</b>, are the ingredients of this app. Now write rules so the app makes its own
-        decisions with no one watching.
+        camera</b>, are the ingredients. Now write rules so the farm makes its own decisions with no
+        one watching.
       </>
     ),
+    lockedTitle: "The capstone opens once all 4 steps are connected",
+    lockedBody: (done: number) => (
+      <>
+        Right now <b className="text-g1">{done} / 4</b>. Go back to the hub and connect the remaining
+        steps, and the “Start the capstone” button appears.
+      </>
+    ),
+    lockedLink: "Back to the hub →",
   },
 } as const;
 
@@ -1367,25 +1387,48 @@ export default function AppPreviewPage() {
   const [room] = useRoom();
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
+  const done = completedCount(state);
+  const testMode = useTestMode();
+  // 주소 직접 입력·새로고침의 하이드레이션 첫 커밋은 저장된 진행 상태 대신 빈 상태(0/4)를
+  // 들고 있을 수 있다 — 마운트 뒤에만 잠금을 판단한다 (리다이렉트 대신 잠김 카드라 헛돌지 않는다)
+  const [mounted, setMounted] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 하이드레이션 완료 후에만 저장된 진행 상태를 신뢰할 수 있어 마운트 1회 게이트가 설계 의도
+  useEffect(() => setMounted(true), []);
+  const locked = mounted && !testMode && done < 4;
 
   return (
     <StationShell room={room} state={state}>
-      <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
-        <h1 className="text-2xl font-extrabold mb-1.5">{c.title}</h1>
-        <p className="text-sm text-txt2 leading-relaxed">{c.sub}</p>
-      </div>
+      {locked ? (
+        <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
+          <h1 className="text-2xl font-extrabold mb-1.5">{c.lockedTitle}</h1>
+          <p className="text-sm text-txt2 leading-relaxed mb-4">{c.lockedBody(done)}</p>
+          <Link
+            href="/control"
+            className="inline-flex items-center text-sm font-extrabold text-white bg-g1 px-4 py-2 rounded-xl"
+          >
+            {c.lockedLink}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
+            <h1 className="text-2xl font-extrabold mb-1.5">{c.title}</h1>
+            <p className="text-sm text-txt2 leading-relaxed">{c.sub}</p>
+          </div>
 
-      {/* 캡스톤 종합 활동: 4개 데이터를 규칙으로 조합하기 */}
-      <RuleBuilder room={room} state={state} />
+          {/* 캡스톤 종합 활동: 4개 데이터를 규칙으로 조합하기 */}
+          <RuleBuilder room={room} state={state} />
 
-      {/* 검증: 만든 규칙이 시뮬레이션 상황에 반응하는지 확인 */}
-      <RuleSimulator room={room} state={state} />
+          {/* 검증: 만든 규칙이 시뮬레이션 상황에 반응하는지 확인 */}
+          <RuleSimulator room={room} state={state} />
 
-      {/* 실물 모드일 때만: 규칙을 진짜 보드의 액추에이터에 적용하는 데모 (체험 모드 동작은 그대로) */}
-      {eduConfigured() && <RealActuatorBridge room={room} state={state} />}
+          {/* 실물 모드일 때만: 규칙을 진짜 보드의 액추에이터에 적용하는 데모 (체험 모드 동작은 그대로) */}
+          {eduConfigured() && <RealActuatorBridge room={room} state={state} />}
 
-      {/* 다리: 실습 구조가 실제 서비스의 뼈대임을 연결 */}
-      <RealAppBridge />
+          {/* 다리: 실습 구조가 실제 서비스의 뼈대임을 연결 */}
+          <RealAppBridge />
+        </>
+      )}
     </StationShell>
   );
 }

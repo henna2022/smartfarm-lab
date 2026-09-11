@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { ROOMS, Station, useRoom, useRoomState, completedCount } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
+import { useTestMode } from "@/lib/testMode";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
 import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
 import { getLang, useLang, fmtTime } from "@/lib/lang";
@@ -13,7 +14,6 @@ import {
   Search,
   Thermometer,
   Camera,
-  Smartphone,
   Database,
   Flag,
   Sprout,
@@ -78,11 +78,12 @@ const COPY = {
     roomAria: (r: string) => `${r}번 방`,
     hubTitle: "스마트팜 실습실",
     hubDesc: (
-      <>아래 4단계를 직접 연결해서 <b className="text-g1">나만의 스마트팜 앱</b>을
-      완성해요.</>
+      <>아래 4단계를 직접 연결해 데이터를 모으고, <b className="text-g1">캡스톤</b>에서 규칙을
+      써서 스마트팜이 스스로 판단하게 만들어요.</>
     ),
     credit: "본 교육 프로그램 제작 · 이주원",
-    completion: "내 앱 완성도",
+    completion: "캡스톤까지",
+    capstoneBtn: "캡스톤 시작 →",
     roomLine: (room: string) => `${room}번 방`,
     boardLine: (room: string) => `보드 esp32-${room.padStart(2, "0")}`,
     roomFixedHint: "방 번호는 고정이에요. 바꿔야 하면 선생님께 말해요.",
@@ -90,7 +91,6 @@ const COPY = {
     notConnected: "미연결",
     open: "열기 →",
     quiz: "마무리 퀴즈",
-    myApp: "내 앱",
     dbTitle: "실습용 데이터베이스",
     dbHint: "버튼을 누르면 데이터가 이 테이블들로 전송돼요",
     emptyWeather: "STEP 1에서 날씨를 받아오면 채워져요.",
@@ -117,10 +117,12 @@ const COPY = {
     roomAria: (r: string) => `Room ${r}`,
     hubTitle: "Smart Farm Lab",
     hubDesc: (
-      <>Connect the 4 steps below yourself to build <b className="text-g1">your own smart farm app</b>.</>
+      <>Connect the 4 steps below to gather data, then write rules in the{" "}
+      <b className="text-g1">capstone</b> so the farm decides for itself.</>
     ),
     credit: "Program created by Lee Juwon",
-    completion: "App completion",
+    completion: "To the capstone",
+    capstoneBtn: "Start the capstone →",
     roomLine: (room: string) => `Room ${room}`,
     boardLine: (room: string) => `Board esp32-${room.padStart(2, "0")}`,
     roomFixedHint: "Your room number is fixed. Ask your teacher if it needs to change.",
@@ -128,7 +130,6 @@ const COPY = {
     notConnected: "Not connected",
     open: "Open →",
     quiz: "Final quiz",
-    myApp: "My app",
     dbTitle: "Practice database",
     dbHint: "Pressing a button sends data to these tables",
     emptyWeather: "This fills up once you fetch weather in STEP 1.",
@@ -186,6 +187,7 @@ export default function ControlHubPage() {
   const [room, setRoom] = useRoom();
   const state = useRoomState(room);
   const done = completedCount(state);
+  const testMode = useTestMode();
 
   // SSR/하이드레이션 중에는 방 값이 아직 없어(NO_ROOM) 진입 화면이 잘못 스치듯 보일 수
   // 있다 → 마운트 후에 진입 화면/허브를 결정한다.
@@ -229,12 +231,6 @@ export default function ControlHubPage() {
           >
             <Flag className="w-4 h-4" /> {c.quiz}
           </Link>
-          <Link
-            href="/control/app"
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-white bg-g1 px-3.5 py-1.5 rounded-full"
-          >
-            <Smartphone className="w-4 h-4" /> {c.myApp}
-          </Link>
         </>
       }
       progress={<ProgressBadge room={room} stations={state.stations} />}
@@ -268,6 +264,15 @@ export default function ControlHubPage() {
                 style={{ width: `${(done / 4) * 100}%` }}
               />
             </div>
+            {/* 캡스톤 입구 — 4/4 가 되어야 열린다. 테스트 모드는 STEP 잠금과 같은 규칙으로 예외. */}
+            {(done === 4 || testMode) && (
+              <Link
+                href="/control/app"
+                className="mt-3 inline-flex items-center text-sm font-extrabold text-white bg-g1 px-4 py-2 rounded-xl active:scale-[0.98] transition"
+              >
+                {c.capstoneBtn}
+              </Link>
+            )}
           </div>
         </div>
 
