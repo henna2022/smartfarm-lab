@@ -93,7 +93,7 @@ async function scrollBy(p, dy, ms = 900) {
     (function step() {
       const k = Math.min(1, (performance.now() - t0) / ms), e = 1 - Math.pow(1 - k, 3);
       window.scrollTo(0, Math.round(y0 + dy * e));
-      k < 1 ? requestAnimationFrame(step) : res();
+      if (k < 1) requestAnimationFrame(step); else res();
     })();
   }), [dy, ms]);
   await sleep(p, 100);
