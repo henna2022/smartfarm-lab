@@ -781,7 +781,7 @@ export default function WeatherStationPage() {
                 lang,
                 <>
                   인증키는 코드가 아니라 <b>.env.local</b> 파일에 둬요 — 개발자들이 실제로 쓰는
-                  방식이에요. 공공데이터포털(
+                  방식이에요. <span className="whitespace-nowrap">공공데이터포털(
                   <a
                     href={DATA_GO_KR_URL}
                     target="_blank"
@@ -790,7 +790,7 @@ export default function WeatherStationPage() {
                   >
                     data.go.kr ↗
                   </a>
-                  )에서 받은{" "}
+                  )</span>에서 받은{" "}
                   <b>
                     일반 인증키(
                     <Term
@@ -801,7 +801,7 @@ export default function WeatherStationPage() {
                   </b>
                   를 값으로 넣고, <b>이름은 직접 타이핑</b>해요.
                   {" "}아직 키를 못 받았으면 <b>선생님이 알려주는 견본 키</b>를 넣고 계속해요 — 오늘
-                  수업은 그대로 이어지고, 내 키를 받으면 「다시 쓰기」로 바꿔 넣으면 돼요.
+                  수업은 그대로 이어지고, 내 키를 받으면 <span className="whitespace-nowrap">「다시 쓰기」로</span> 바꿔 넣으면 돼요.
                 </>,
                 <>
                   API keys live in a <b>.env.local</b>{" "}file, not in the code — that&apos;s how
@@ -872,11 +872,11 @@ export default function WeatherStationPage() {
                     {/* < sm: 글자를 한 단계 줄여 가로 스크롤 거리를 줄인다 (컨테이너 안에서만 스크롤) */}
                     <div className="font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed py-3 overflow-x-auto thin-scroll">
                       <EditorLine n={1}>
-                        <span className="text-[#94a3b8]">
+                        <span className="whitespace-nowrap text-[#94a3b8]">
                           {pick(
                             lang,
-                            "# 이 파일은 나만 가지고 있어요 — 코드와 함께 올리지 않아요",
-                            "# This file stays with me — it's never uploaded with the code"
+                            "# 이 파일은 나만 가지고 있어요. 코드와 함께 올리지 않아요",
+                            "# This file stays with me. It's never uploaded with the code"
                           )}
                         </span>
                       </EditorLine>

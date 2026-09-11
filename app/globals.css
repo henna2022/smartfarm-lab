@@ -68,6 +68,12 @@ h1, h2, h3, h4 {
   text-wrap: balance;
 }
 
+/* 본문은 마지막 줄에 짧은 꼬리(한두 어절)가 남지 않게 (미지원 브라우저는 무시).
+   @layer base 안에 두어야 whitespace-nowrap·truncate 같은 유틸리티가 이긴다 */
+@layer base {
+  p, li, dd { text-wrap: pretty; }
+}
+
 /* 코드·표 등 고정폭 영역은 자간 보정 제외 */
 pre, code, .font-mono {
   letter-spacing: 0;

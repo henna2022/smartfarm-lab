@@ -1708,7 +1708,7 @@ export default function YoloStationPage() {
                   desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
                 />
                  만큼 반복 학습시켜요. 그래서 견본 30여 장으로도 학습이 돼요.{" "}
-                <b>전이학습(transfer learning)</b>, Teachable Machine 과 같은 원리예요. 학습은
+                <b className="whitespace-nowrap">전이학습(transfer learning)</b>, Teachable Machine 과 같은 원리예요. 학습은
                 전부 <b>이 컴퓨터 안</b>에서 돌고, 사진은 어디로도 전송되지 않아요.
               </>,
               <>
@@ -3212,7 +3212,7 @@ export default function YoloStationPage() {
                         <td className="px-3 py-2 font-bold text-txt2">
                           {qualityKindText(q.kind, lang)}
                         </td>
-                        <td className="px-3 py-2 text-txt2">{qualityDetailText(q.detail, lang)}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-txt2">{qualityDetailText(q.detail, lang)}</td>
                         <td className="px-3 py-2 font-mono font-bold text-g1">
                           {q.baseAcc}%
                         </td>

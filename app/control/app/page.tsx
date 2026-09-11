@@ -162,7 +162,7 @@ const RULE_BUILDER_COPY = {
     intro: (
       <>
         센서·AI·날씨·카메라 하나하나는 단순하지만,{" "}
-        <b className="text-g1">‘만약 ~이면 → ~한다’ 규칙으로 조합</b>하면 사람 없이도 똑똑하게
+        <b className="text-g1"><span className="whitespace-nowrap">‘만약 ~이면 → ~한다’</span> 규칙으로 조합</b>하면 사람 없이도 똑똑하게
         움직여요.
       </>
     ),
@@ -877,8 +877,8 @@ const RULE_SIM_COPY = {
     deepDiveBody: (
       <>
         <b className="text-g1">심화: 결합 진단</b>
-        {" · "}잎 사진 한 장으로는 &lsquo;노랗다&rsquo;까지만
-        알아요. 흙 상태를 <b className="text-g1">함께</b>{" "}봐야 &lsquo;왜&rsquo;가 나옵니다. 위 코드
+        {" · "}잎 사진 한 장으로는 <span className="whitespace-nowrap">&lsquo;노랗다&rsquo;까지만</span>
+        알아요. 흙 상태를 <b className="text-g1">함께</b>{" "}봐야 <span className="whitespace-nowrap">&lsquo;왜&rsquo;가</span> 나옵니다. 위 코드
         셀에서 조건 두 개를 <b className="text-g1">and</b>로 묶어 아래 두 규칙을 직접 만들어요.
         행동은 스스로 골라요.
       </>
