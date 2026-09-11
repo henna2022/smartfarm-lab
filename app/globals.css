@@ -116,20 +116,7 @@ pre, code, .font-mono {
     var(--color-bg-main);
 }
 
-/* 결과물(완성 앱) — 폰 사이즈 목업 */
-.app-mock {
-  /* 390px 고정폭이면 좁은 화면에서 그리드 트랙(min-content)까지 밀어 가로 스크롤이
-     생긴다 — min()으로 화면 폭에 맞춰 줄어들게 한다 */
-  width: min(390px, 100%);
-  max-width: 100%;
-  border-radius: 36px;
-  border: 10px solid #1f2933;
-  background: var(--color-bg-main);
-  overflow: hidden;
-  box-shadow: 0 30px 60px -20px rgba(27, 94, 75, 0.35);
-}
-
-/* 커스텀 스크롤바 (실습용 DB/목업) */
+/* 커스텀 스크롤바 (실습용 DB·코드 셀) */
 .thin-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
 .thin-scroll::-webkit-scrollbar-thumb { background: #d8d8d2; border-radius: 8px; }
 /* 어두운 코드 셀·SQL 콘솔 위의 입력칸 — 디자인상 outline 을 지웠는데 대체 표시가 없어,

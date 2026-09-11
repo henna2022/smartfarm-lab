@@ -312,7 +312,7 @@ test.describe("axe-core 접근성 감사", () => {
       [STATE_KEY, seededState()] as const
     );
     await page.goto("/control/app");
-    await expect(page.getByText("내 스마트팜 앱 완성!")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "내 스마트팜 앱", exact: true })).toBeVisible();
     await scan(page, "09-app-seeded");
   });
 
@@ -352,7 +352,7 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "11-en-hub");
 
     await page.goto("/control/app");
-    await expect(page.getByText("My smart farm app is complete!")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My smart farm app", exact: true })).toBeVisible();
     await scan(page, "12-en-app");
 
     await page.goto("/control/quiz");

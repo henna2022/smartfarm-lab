@@ -1227,7 +1227,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled();
   });
 
-  test("6. 캡스톤 — 4 STEP 완료 시드 후 목업 4종·규칙 코드 셀(정답·세미콜론 오답)·드롭다운 폴백·soil<40 프리셋에서 작동", async ({
+  test("6. 캡스톤 — 4 STEP 완료 시드 후 규칙 코드 셀(정답·세미콜론 오답)·드롭다운 폴백·soil<40 프리셋에서 작동", async ({
     page,
   }) => {
     // 4 STEP 완료 상태를 localStorage에 시드 (페이지 스크립트 실행 전 주입)
@@ -1240,12 +1240,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     );
     await page.goto("/control/app");
 
-    // 4개 기능 목업이 모두 살아 있음 (잠금 카드 없음)
-    await expect(page.getByText("내 스마트팜 앱 완성!")).toBeVisible();
-    await expect(page.getByText("서울 25°C")).toBeVisible(); // 날씨
-    await expect(page.getByText("최근 진단 1건")).toBeVisible(); // AI 진단
-    await expect(page.getByText("LIVE", { exact: true })).toBeVisible(); // 카메라
-    await expect(page.getByText("먼저 연결하면")).toHaveCount(0); // 잠금 카드 없음
+    await expect(page.getByRole("heading", { name: "내 스마트팜 앱", exact: true })).toBeVisible();
 
     // ━━━ ① 변수 이름 붙이기 — 아홉 개를 다 붙여야 규칙 셀이 열린다 ━━━
     await nameFarmVars(page);
@@ -1365,7 +1360,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       })
     );
     await page.goto("/control/app");
-    await expect(page.getByText("내 스마트팜 앱 완성!")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "내 스마트팜 앱", exact: true })).toBeVisible();
 
     const bridge = page.getByRole("heading", { name: "실물 연동: 내 규칙이 진짜 기계를 움직여요" });
     if (!(await bridge.isVisible())) {
@@ -1429,7 +1424,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     );
 
     await page.goto("/control/app");
-    await expect(page.getByText("내 스마트팜 앱 완성!")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "내 스마트팜 앱", exact: true })).toBeVisible();
     const bridge = page.getByRole("heading", {
       name: "실물 연동: 내 규칙이 진짜 기계를 움직여요",
     });

@@ -58,7 +58,6 @@ import {
   type LucideIcon,
   RadioTower,
   Link2,
-  Smartphone,
   AlertTriangle,
   Brain,
   RefreshCw,
@@ -323,8 +322,8 @@ const COPY = {
           판정으로 <b>자동화 규칙</b>을 만들 거예요.
         </>
       ),
-      doneBanner: "실시간 화면의 카메라가 켜졌어요!",
-      doneCta: "내 앱에서 확인",
+      doneBanner: "카메라가 연결됐어요!",
+      doneCta: "실습실로 돌아가기",
       disconnect: "연결 해제",
     },
     summary: {
@@ -528,8 +527,8 @@ const COPY = {
           this judgment into an <b>automation rule</b>.
         </>
       ),
-      doneBanner: "The camera in the live screen is on!",
-      doneCta: "Check my app",
+      doneBanner: "The camera is connected!",
+      doneCta: "Back to the lab",
       disconnect: "Disconnect",
     },
     summary: {
@@ -1629,7 +1628,7 @@ export default function CameraStationPage() {
 
             {active && (
               <>
-                <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />{c.record.doneCta}</span>}>
+                <DoneBanner href="/control" cta={<span className="inline-flex items-center gap-1.5"><Sprout className="w-4 h-4" />{c.record.doneCta}</span>}>
                   {c.record.doneBanner}
                 </DoneBanner>
                 <button

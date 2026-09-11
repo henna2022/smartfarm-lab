@@ -289,7 +289,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await lockRoom(page);
     await seedState(page);
     await page.goto("/control/app");
-    await expect(page.getByText("내 스마트팜 앱 완성!")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "내 스마트팜 앱", exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page, "app");
   });
 

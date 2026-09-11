@@ -1,14 +1,12 @@
 "use client";
 
-// ━━━ 내 스마트팜 앱 미리보기 (PC 화면 + 폰 사이즈 결과물) ━━━
-//   실습은 PC 와이드로 하지만, 결과물(완성 앱)은 실제 모바일 앱 크기로 보여준다.
+// ━━━ 내 스마트팜 앱 — 캡스톤 ━━━
+//   STEP 1~4에서 연결한 네 가지 데이터를 "만약 ~이면 → ~한다" 규칙으로 조합한다.
+//   예전의 폰 목업·연결 현황 블록은 뺐다 — 연결 현황은 허브(/control)가 그대로 보여준다.
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { LineChart, Line, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import {
   useRoom,
   useRoomState,
-  completedCount,
   addRule,
   removeRule,
   automationSourcesUsed,
@@ -20,7 +18,7 @@ import {
 } from "@/lib/sim";
 import { CodeView, useRequireRoom, CodeCell } from "../shared";
 import { StationShell } from "../stationShell";
-import { REGION_EN, SKY_EN, SkyIcon, AI_LABEL_EN } from "../displayMaps";
+import { SKY_EN, AI_LABEL_EN } from "../displayMaps";
 import { parseRuleCell, isDeadRulePair } from "./parseRuleCell";
 import { FARM_VARS, checkVarName } from "./farmVars";
 import { checkHysteresis } from "./checkHysteresis";
@@ -37,12 +35,11 @@ import {
   initSit,
 } from "./ruleDefs";
 import { RealActuatorBridge } from "./RealActuatorBridge";
-import { Lang, pick, useLang, josa, fmtTime } from "@/lib/lang";
+import { Lang, pick, useLang } from "@/lib/lang";
 import { eduConfigured } from "@/lib/eduSupabase";
 import {
   Sun,
   CloudRain,
-  Thermometer,
   Lock,
   Settings,
   X,
@@ -51,48 +48,9 @@ import {
   Lightbulb,
   CheckCircle2,
   Sprout,
-  Droplet,
-  Droplets,
   Bug,
   Leaf,
 } from "lucide-react";
-
-// 흰 글자 배지 배경으로 쓰이므로 4.5:1 이상 대비를 내는 진한 톤 (axe color-contrast)
-const LABEL_COLOR: Record<string, string> = {
-  "건강한 잎": "#2D7A5F",
-  "병해 의심": "#C0392B",
-  "해충 흔적": "#B45309",
-  판단보류: "#5F6B76", // 신뢰도 75% 미만 — 단정하지 않고 보류
-};
-
-const CROP_EN: Record<string, string> = { 딸기: "Strawberry" };
-
-const STEP_LINKS: { key: Station; href: string; label: string; labelEn: string }[] = [
-  {
-    key: "weather",
-    href: "/control/weather",
-    label: "STEP 1 · 공공데이터 날씨",
-    labelEn: "STEP 1 · Public data weather",
-  },
-  {
-    key: "yolo",
-    href: "/control/yolo",
-    label: "STEP 2 · AI 비전 학습",
-    labelEn: "STEP 2 · AI vision training",
-  },
-  {
-    key: "sensor",
-    href: "/control/sensor",
-    label: "STEP 3 · IoT 센서",
-    labelEn: "STEP 3 · IoT sensor",
-  },
-  {
-    key: "camera",
-    href: "/control/camera",
-    label: "STEP 4 · 카메라(영상)",
-    labelEn: "STEP 4 · Camera (video)",
-  },
-];
 
 // Station별 라벨 + 배지 색. 색 값은 globals.css의 --color-cat-* 토큰이 원본이다
 // (카메라를 브랜드 그린과 겹치지 않는 로즈로 두는 이유도 거기 적혀 있다).
@@ -116,40 +74,6 @@ function SourceBadge({ source }: { source: Station }) {
     >
       {m.label[lang]}
     </span>
-  );
-}
-
-// Locked의 label prop(예: "날씨"·"AI 진단")은 화면 표시 전용 문구라 en 템플릿에 쓸 말을
-// 따로 둔다 — josa()는 한국어 전용이라 en 문장은 자체 템플릿으로 조립한다.
-const LOCK_LABEL_EN: Record<string, string> = {
-  날씨: "weather",
-  "AI 진단": "AI diagnosis",
-  "실시간 그래프": "the live graph",
-  "실시간 카메라": "the live camera",
-};
-
-function Locked({ step, href, label }: { step: string; href: string; label: string }) {
-  const lang = useLang();
-  return (
-    <Link
-      href={href}
-      className="flex items-center gap-2 bg-[#F4F4F1] border border-dashed border-brd rounded-2xl p-4 text-txt3"
-    >
-      <Lock className="w-5 h-5 shrink-0" />
-      {lang === "en" ? (
-        <p className="text-[12px] leading-normal">
-          Connect <b className="text-txt2">{step}</b> first to unlock{" "}
-          {LOCK_LABEL_EN[label] ?? label} ›
-        </p>
-      ) : (
-        // 조사는 앞말에 따라 달라진다 — "STEP 2를"/"STEP 3을", "날씨가"/"AI 진단이"
-        <p className="text-[12px] leading-normal">
-          <b className="text-txt2">{step}</b>
-          {josa(step, "을/를")} 먼저 연결하면 {label}
-          {josa(label, "이/가")} 켜져요 ›
-        </p>
-      )}
-    </Link>
   );
 }
 
@@ -799,7 +723,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
         <p className="text-xs text-txt3 leading-relaxed">{c.goal(rules.length, sources.length)}</p>
       </div>
 
-      {/* 규칙 완성 축하 배너 (완성도 done===4 배너와는 별개) */}
+      {/* 규칙 완성 축하 배너 */}
       {goalMet && (
         <div
           className="mt-5 rounded-2xl bg-g1 text-white p-5"
@@ -1417,60 +1341,23 @@ function RealAppBridge() {
 
 const APP_PAGE_COPY = {
   ko: {
-    doneTitle: "내 스마트팜 앱 완성!",
-    doneSub: "4개 기능을 모두 직접 연결했어요.",
     title: "내 스마트팜 앱",
-    sub: (done: number) => (
+    sub: (
       <>
-        연결한 기능만 살아나요. 지금 <b className="text-g1">{done}/4</b> 완성! 남은
-        단계를 연결해 앱을 완성해 보세요.
+        오늘 연결한 <b className="text-g1">날씨·AI·센서·카메라</b>, 네 가지 데이터가 이 앱의
+        재료예요. 이제 규칙을 써서 앱이 사람 없이도 스스로 판단하게 만들어요.
       </>
     ),
-    completion: "완성도",
-    connected: "연결됨",
-    notConnected: "미연결",
-    mobileNote: (
-      <>
-        오른쪽 화면이 실제 <b>모바일 앱</b>에서 보이는 모습이에요. 실습은 넓은 PC
-        화면에서, 결과물은 앱 크기로 확인해요.
-      </>
-    ),
-    mockHeader: "내 스마트팜",
-    homeWeather: "홈 · 오늘 날씨",
-    aiDiagnosis: "AI 진단",
-    liveAnalysis: "실시간 분석",
-    liveCamera: "실시간 카메라",
-    recentDiag: (n: number) => `최근 진단 ${n}건`,
-    // STEP 2 는 끝냈는데(⑤ 홀드아웃 평가) ⑧ 진단을 아직 안 한 자리 —
-    //   예전에는 데이터 유무로만 갈라 "STEP 2를 먼저 연결하면"이라고 했다(이미 연결했는데).
-    diagPending: "STEP 2 ⑧에서 진단을 한 번 하면 최근 결과가 여기에 떠요",
   },
   en: {
-    doneTitle: "My smart farm app is complete!",
-    doneSub: "You connected all 4 features yourself.",
     title: "My smart farm app",
-    sub: (done: number) => (
+    sub: (
       <>
-        Only connected features come alive. Right now <b className="text-g1">{done}/4</b> done!
-        Connect the rest to finish the app.
+        The four kinds of data you connected today, <b className="text-g1">weather, AI, sensor and
+        camera</b>, are the ingredients of this app. Now write rules so the app makes its own
+        decisions with no one watching.
       </>
     ),
-    completion: "Completion",
-    connected: "Connected",
-    notConnected: "Not connected",
-    mobileNote: (
-      <>
-        The screen on the right shows what the real <b>mobile app</b> looks like. You practice on
-        a wide PC screen, but the result is shown at app size.
-      </>
-    ),
-    mockHeader: "My smart farm",
-    homeWeather: "Home · Today's weather",
-    aiDiagnosis: "AI diagnosis",
-    liveAnalysis: "Live analysis",
-    liveCamera: "Live camera",
-    recentDiag: (n: number) => `${n} recent diagnoses`,
-    diagPending: "Run one diagnosis in STEP 2 ⑧ and the latest result shows up here",
   },
 } as const;
 
@@ -1480,191 +1367,12 @@ export default function AppPreviewPage() {
   const [room] = useRoom();
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
-  const done = completedCount(state);
-
-  const weather = state.weather_cache[state.weather_cache.length - 1];
-  const diag = state.diagnoses[state.diagnoses.length - 1];
-  const sensor = state.sensor_readings[state.sensor_readings.length - 1];
-  const camOn = state.stations.camera.active;
-  const chart = state.sensor_readings.slice(-30).map((r) => ({
-    time: fmtTime(r.created_at, lang),
-    온도: r.temp,
-    습도: r.hum,
-    토양수분: r.soil, // 예전 저장분(soil 없음)은 undefined → 그래프에서 자연히 빠짐
-  }));
 
   return (
     <StationShell room={room} state={state}>
-      {/* 기본 1열은 minmax(0,1fr) — 자동 트랙이면 폰 목업(390px)이 트랙을 밀어 좁은
-          화면에서 가로 스크롤이 생긴다 */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_minmax(0,420px)] gap-10 items-start">
-        {/* 왼쪽: 성취 + 안내 */}
-        <div>
-          {done === 4 ? (
-            <div className="rounded-3xl bg-g1 text-white p-7 mb-6" style={{ animation: "fadeIn 0.4s" }}>
-              <PartyPopper className="w-9 h-9 mb-2" />
-              <h1 className="text-2xl font-extrabold mb-1">{c.doneTitle}</h1>
-              <p className="text-sm text-g4">{c.doneSub}</p>
-            </div>
-          ) : (
-            <div className="rounded-3xl bg-bg-card p-7 mb-6 shadow-sm">
-              <h1 className="text-2xl font-extrabold mb-1.5">{c.title}</h1>
-              <p className="text-sm text-txt2 leading-relaxed">{c.sub(done)}</p>
-            </div>
-          )}
-
-          <div className="mb-6">
-            <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-              <span className="text-g1">{c.completion}</span>
-              <span className="text-txt2">{done} / 4</span>
-            </div>
-            <div className="h-2.5 rounded-full bg-g5 overflow-hidden">
-              <div
-                className="h-full bg-g3 transition-all duration-500"
-                style={{ width: `${(done / 4) * 100}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            {STEP_LINKS.map((s) => {
-              const on = state.stations[s.key].active;
-              return (
-                <Link
-                  key={s.key}
-                  href={s.href}
-                  className="flex items-center justify-between bg-bg-card rounded-2xl px-4 py-3 shadow-sm hover:shadow-md transition"
-                >
-                  <span className="text-sm font-bold">{pick(lang, s.label, s.labelEn)}</span>
-                  <span
-                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                      on ? "bg-g3 text-g1" : "bg-[#F2F2EE] text-txt3"
-                    }`}
-                  >
-                    {on ? c.connected : c.notConnected}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-
-          <p className="text-xs text-txt3 mt-6 leading-relaxed">{c.mobileNote}</p>
-        </div>
-
-        {/* 오른쪽: 폰 사이즈 결과물 */}
-        <div className="app-mock mx-auto lg:mx-0">
-          <div className="flex items-center justify-center gap-1 bg-[#1f2933] text-white text-center text-[11px] py-1.5 font-bold">
-            <Sprout className="w-3.5 h-3.5" /> {c.mockHeader}
-          </div>
-          <div className="p-3 space-y-3 max-h-[640px] overflow-y-auto thin-scroll">
-            {/* 홈 · 날씨 */}
-            <div>
-              <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">{c.homeWeather}</p>
-              {weather ? (
-                <div className="flex items-center gap-3 bg-bg-card rounded-2xl p-4 shadow-sm">
-                  <SkyIcon sky={weather.sky} className="w-8 h-8 text-g1 shrink-0" />
-                  <div>
-                    <p className="text-base font-extrabold">
-                      {pick(lang, weather.region, REGION_EN[weather.region] ?? weather.region)}{" "}
-                      {weather.temp}°C
-                    </p>
-                    <p className="text-[12px] text-txt3">{pick(lang, weather.sky, SKY_EN[weather.sky] ?? weather.sky)}</p>
-                  </div>
-                </div>
-              ) : (
-                <Locked step="STEP 1" href="/control/weather" label="날씨" />
-              )}
-            </div>
-
-            {/* AI 진단 */}
-            <div>
-              <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">{c.aiDiagnosis}</p>
-              {diag ? (
-                <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
-                  <div className="flex items-center justify-between mb-1">
-                    <span
-                      className="text-[12px] font-extrabold px-2 py-0.5 rounded-full text-white"
-                      style={{ background: LABEL_COLOR[diag.label] ?? "#999" }}
-                    >
-                      {pick(lang, diag.label, AI_LABEL_EN[diag.label] ?? diag.label)}
-                    </span>
-                    {/* 판단보류일 때는 신뢰도를 저채도로 — STEP 2 결과 카드와 톤 일치 */}
-                    <span
-                      className={`text-sm font-extrabold ${
-                        diag.label === "판단보류" ? "text-txt3" : "text-g1"
-                      }`}
-                    >
-                      {diag.confidence}%
-                    </span>
-                  </div>
-                  <p className="text-[12px] text-txt2">
-                    {pick(lang, diag.crop, CROP_EN[diag.crop] ?? diag.crop)} ·{" "}
-                    {c.recentDiag(state.diagnoses.length)}
-                  </p>
-                </div>
-              ) : state.stations.yolo.active ? (
-                /* 연결은 됐고 진단만 아직 — 잠금이 아니라 안내다 */
-                <Link
-                  href="/control/yolo"
-                  className="flex items-center gap-2 bg-[#F4F4F1] border border-dashed border-brd rounded-2xl p-4 text-txt3"
-                >
-                  <Lock className="w-5 h-5 shrink-0" />
-                  <p className="text-[12px] leading-normal">{c.diagPending} ›</p>
-                </Link>
-              ) : (
-                <Locked step="STEP 2" href="/control/yolo" label="AI 진단" />
-              )}
-            </div>
-
-            {/* 실시간 분석 */}
-            <div>
-              <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">{c.liveAnalysis}</p>
-              {sensor && chart.length > 0 ? (
-                <div className="bg-bg-card rounded-2xl p-3 shadow-sm">
-                  <div className="flex gap-2 mb-2">
-                    <span className="inline-flex items-center gap-1 text-[12px] font-bold text-orange">
-                      <Thermometer className="w-3.5 h-3.5" /> {sensor.temp}°C
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[12px] font-bold text-blue">
-                      <Droplet className="w-3.5 h-3.5" /> {sensor.hum}%
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[12px] font-bold text-g1">
-                      <Droplets className="w-3.5 h-3.5" /> {sensor.soil != null ? `${sensor.soil}%` : "—"}
-                    </span>
-                  </div>
-                  <ResponsiveContainer width="100%" height={90}>
-                    <LineChart data={chart}>
-                      <XAxis dataKey="time" hide />
-                      <YAxis hide domain={[0, 100]} />
-                      <Line type="monotone" dataKey="온도" stroke="#FFA500" strokeWidth={2} dot={false} isAnimationActive={false} />
-                      <Line type="monotone" dataKey="습도" stroke="#4A90E2" strokeWidth={2} dot={false} isAnimationActive={false} />
-                      {/* 색약 대응: 토양수분은 점선 — soil 없는 구 데이터 구간은 자동 생략 */}
-                      <Line type="monotone" dataKey="토양수분" stroke="#8B5A2B" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : (
-                <Locked step="STEP 3" href="/control/sensor" label="실시간 그래프" />
-              )}
-            </div>
-
-            {/* 실시간 카메라 */}
-            <div>
-              <p className="text-[11px] font-bold text-txt3 mb-1.5 px-1">{c.liveCamera}</p>
-              {camOn ? (
-                <div className="rounded-2xl overflow-hidden bg-[#10241c] aspect-video relative flex items-center justify-center">
-                  <Sprout className="w-9 h-9 text-g3" style={{ animation: "simPulse 2s infinite" }} />
-                  <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/60 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" style={{ animation: "simPulse 1.2s infinite" }} />
-                    LIVE
-                  </div>
-                </div>
-              ) : (
-                <Locked step="STEP 4" href="/control/camera" label="실시간 카메라" />
-              )}
-            </div>
-          </div>
-        </div>
+      <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
+        <h1 className="text-2xl font-extrabold mb-1.5">{c.title}</h1>
+        <p className="text-sm text-txt2 leading-relaxed">{c.sub}</p>
       </div>
 
       {/* 캡스톤 종합 활동: 4개 데이터를 규칙으로 조합하기 */}

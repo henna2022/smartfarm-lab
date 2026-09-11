@@ -83,7 +83,7 @@ import {
   Power,
   PowerOff,
   RadioTower,
-  Smartphone,
+  Sprout,
   Lightbulb,
   LightbulbOff,
   Fan,
@@ -862,8 +862,8 @@ function RealSensorLab({
             activatedRef.current = true;
             activateStation(room, "sensor", { device_id: deviceId, mode: "real" });
           }
-          // 최신 실물 값을 실습용 스토어에도 한 줄 미러링 — 캡스톤 내 앱 미리보기와
-          // 규칙 시뮬레이터 초기값이 실제 값으로 자연스럽게 채워진다
+          // 최신 실물 값을 실습용 스토어에도 한 줄 미러링 — 캡스톤 규칙 시뮬레이터
+          // 초기값이 실제 값으로 자연스럽게 채워진다
           if (newest.temp != null && newest.hum != null) {
             insertSensor(room, {
               device_id: newest.device_id,
@@ -2074,15 +2074,15 @@ function RealSensorLab({
             {active && (
               <>
                 <DoneBanner
-                  href="/control/app"
+                  href="/control"
                   cta={
                     <span className="inline-flex items-center gap-1.5">
-                      <Smartphone className="w-4 h-4" />
-                      {pick(lang, "내 앱에서 확인", "Check in my app")}
+                      <Sprout className="w-4 h-4" />
+                      {pick(lang, "실습실로 돌아가기", "Back to the lab")}
                     </span>
                   }
                 >
-                  {pick(lang, "실물 보드가 연결됐어요! 실시간 분석 기능이 켜졌어요.", "Your real board is connected! Live analysis is now on.")}
+                  {pick(lang, "실물 보드가 연결됐어요! 센서 데이터가 들어와요.", "Your real board is connected! Sensor data is coming in.")}
                 </DoneBanner>
                 {/* 실물 모드에는 "연결 해제" 버튼이 없다 — 폴링이 곧바로 다시 연결해
                     버튼이 무의미하고 학생을 혼란스럽게 하기 때문 (체험 모드는 그대로) */}
@@ -2650,15 +2650,15 @@ function VirtualSensorLab({
             />
             {active && (
               <DoneBanner
-                href="/control/app"
+                href="/control"
                 cta={
                   <span className="inline-flex items-center gap-1.5">
-                    <Smartphone className="w-4 h-4" />
-                    {pick(lang, "내 앱에서 확인", "Check in my app")}
+                    <Sprout className="w-4 h-4" />
+                    {pick(lang, "실습실로 돌아가기", "Back to the lab")}
                   </span>
                 }
               >
-                {pick(lang, `실시간 분석 기능이 켜졌어요! (${rows.length}개 측정값 전송됨)`, `Live analysis is now on! (${rows.length} readings sent)`)}
+                {pick(lang, `센서 데이터가 연결됐어요! (${rows.length}개 측정값 전송됨)`, `Sensor data is connected! (${rows.length} readings sent)`)}
               </DoneBanner>
             )}
           </aside>

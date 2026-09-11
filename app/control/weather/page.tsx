@@ -20,7 +20,7 @@ import {
   MapPin,
   FlaskConical,
   Play,
-  Smartphone,
+  Sprout,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -1279,19 +1279,15 @@ export default function WeatherStationPage() {
             {active && (
               <>
                 <DoneBanner
-                  href="/control/app"
+                  href="/control"
                   cta={
                     <span className="inline-flex items-center gap-1.5">
-                      <Smartphone className="w-4 h-4" />
-                      {pick(lang, "내 앱에서 확인", "Check in my app")}
+                      <Sprout className="w-4 h-4" />
+                      {pick(lang, "실습실로 돌아가기", "Back to the lab")}
                     </span>
                   }
                 >
-                  {pick(
-                    lang,
-                    "홈 화면의 날씨 기능이 켜졌어요!",
-                    "The weather feature is now live on the home screen!"
-                  )}
+                  {pick(lang, "날씨 데이터가 연결됐어요!", "Weather data is connected!")}
                 </DoneBanner>
                 <button
                   onClick={() => deactivateStation(room, "weather")}

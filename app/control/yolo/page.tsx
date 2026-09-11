@@ -84,7 +84,6 @@ import {
   FlaskConical,
   Search,
   Brain,
-  Smartphone,
   Video,
   VideoOff,
   Trash2,
@@ -3763,9 +3762,6 @@ export default function YoloStationPage() {
                     <>AI 진단 기능이 켜졌어요! (홀드아웃 정확도{" "}{String(state.stations.yolo.payload.accuracy ?? "")}%)</>,
                     <>AI diagnosis is on! (Holdout accuracy {String(state.stations.yolo.payload.accuracy ?? "")}%)</>
                   )}
-                </DoneBanner>
-                <DoneBanner href="/control/app" cta={<span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4" />{pick(lang, "내 앱에서 확인", "Check my app")}</span>}>
-                  {pick(lang, "내 스마트팜 앱에도 진단 결과가 연결돼요.", "Diagnosis results connect to your smart farm app too.")}
                 </DoneBanner>
                 <button
                   onClick={() => deactivateStation(room, "yolo")}
