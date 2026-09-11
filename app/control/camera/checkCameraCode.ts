@@ -1,5 +1,5 @@
 import { pick, type Lang } from "@/lib/lang";
-import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter } from "@/lib/typedCode";
+import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter, fullwidthHint } from "@/lib/typedCode";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // F10 — 판정 코드 2줄 게이트: 학생이 직접 타이핑한 두 줄을 엄격하게 검사한다
@@ -162,6 +162,7 @@ export function checkCameraCode(input: string, lang: Lang = "ko"): CodeCheck {
       "화면(또는 판서)의 코드 두 줄을 그대로 입력한 뒤 실행을 눌러요.",
       "Type the two lines of code from the screen (or board) exactly, then press Run."
     );
+  { const fw = fullwidthHint(raw); if (fw) return m(fw[0], fw[1]); }
   const body = raw.replace(/[\r\n]+$/, ""); // 끝의 빈 줄(마지막 Enter)만 허용
   const lines = body.split("\n").map((l) => l.trim());
   if (lines.length < 2)
@@ -204,6 +205,7 @@ export function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
   const s = normalizeSpaces(input).trim();
   if (!s) return m("코드를 입력한 뒤 실행을 눌러요.", "Type the code, then press Run.");
   if (s.includes("\n")) return m("한 줄로 이어 써요.", "Write it on a single line.");
+  { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);
   const spaceAfter = makeSpaceAfter(s, iRef, lang, {

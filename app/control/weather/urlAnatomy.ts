@@ -6,7 +6,7 @@
 //   https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=…&nx=…&ny=…
 //   └프로토콜┘  └────호스트────┘└──────────────경로──────────────┘└─쿼리스트링─
 import { type Lang, pick } from "@/lib/lang";
-import { normalizeSpaces } from "@/lib/typedCode";
+import { normalizeSpaces, fullwidthHint } from "@/lib/typedCode";
 
 export type UrlPartKey = "protocol" | "host" | "path" | "query";
 
@@ -63,6 +63,7 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
   if (!spec) return bad("알 수 없는 부위예요.", "Unknown part.");
   if (!s)
     return bad("위 코드 뷰의 주소를 보고 이 칸을 채워요.", "Look at the URL in the code view above and fill this in.");
+  { const fw = fullwidthHint(s); if (fw) return bad(fw[0], fw[1]); }
   if (s === spec.answer) return { ok: true };
 
   // 코드 뷰에는 주소가 문자열 리터럴로 떠 있어(따옴표 포함) 그대로 옮겨 적는 학생이 많다.

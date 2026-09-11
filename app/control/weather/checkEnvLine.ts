@@ -1,3 +1,4 @@
+import { fullwidthHint } from "@/lib/typedCode";
 // ━━━ STEP 1 — .env.local 한 줄 검사기 ━━━
 //   학생이 변수 이름과 값을 모두 직접 타이핑한다. 정답 형태는 딱 하나:
 //       KMA_SERVICE_KEY=<인증키>
@@ -24,13 +25,15 @@ const clip = (s: string, n = 24) => (s.length > n ? `${s.slice(0, n)}…` : s);
  */
 export function checkEnvLine(raw: string): EnvCheck {
   // 줄 끝 공백·개행만 정리한다. 줄 안쪽 공백은 오류로 짚어야 하므로 건드리지 않는다.
-  const line = raw.replace(/^[\r\n]+|[\r\n]+$/g, "").trim();
+  // 화면에 안 그려지는 제로폭 문자만 지운다(normalizeSpaces와 같은 이유, 값 원문은 그대로).
+  const line = raw.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").replace(/^[\r\n]+|[\r\n]+$/g, "").trim();
 
   if (!line)
     return m(
       `아직 비어 있어요. 변수 이름부터 써요 — ${ENV_VAR_NAME}`,
       `It's still empty. Start with the variable name — ${ENV_VAR_NAME}`
     );
+  { const fw = fullwidthHint(line); if (fw) return m(fw[0], fw[1]); }
 
   if (line.startsWith("#"))
     return m(

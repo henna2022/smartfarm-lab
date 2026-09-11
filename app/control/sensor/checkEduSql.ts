@@ -10,7 +10,7 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 import { pick, type Lang } from "@/lib/lang";
 import { GPIO_PINS } from "./stablePinOrder";
-import { normalizeSpaces, makeWord, makeSpaceAfter } from "@/lib/typedCode";
+import { normalizeSpaces, makeWord, makeSpaceAfter, fullwidthHint } from "@/lib/typedCode";
 
 export type SqlCheck = { ok: true; value: string | null } | { ok: false; error: string };
 
@@ -44,6 +44,7 @@ export function checkEduSql(
       "문장은 줄바꿈 없이 한 줄로 이어 써요.",
       "Write the statement on one line, with no line breaks."
     );
+  { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);
@@ -408,6 +409,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       "문장은 줄바꿈 없이 한 줄로 이어 써요.",
       "Write the statement on one line, with no line breaks."
     );
+  { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);

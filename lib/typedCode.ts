@@ -15,9 +15,31 @@ const SPACE_CHARS = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g;
 // hasAnd 감지 정규식(전부 리터럴 ASCII 공백만 매칭)이 실패해 엉뚱한 안내로 샌다. 다른
 // 검사기에서 탭까지 정규화하면 엄격 검사가 그만큼 완화되므로, opts.tabs로 켤 때만 적용한다.
 const SPACE_CHARS_WITH_TABS = /[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g;
+// 화면에 아무것도 그려지지 않는 제로폭 문자는 지운다(검사 완화 아님, 눈에 안 보이는 문자만).
+const ZERO_WIDTH_CHARS = /[\u200B-\u200D\u2060\uFEFF]/g;
 
 export function normalizeSpaces(s: string, opts?: { tabs?: boolean }): string {
-  return s.replace(opts?.tabs ? SPACE_CHARS_WITH_TABS : SPACE_CHARS, " ");
+  return s.replace(ZERO_WIDTH_CHARS, "").replace(opts?.tabs ? SPACE_CHARS_WITH_TABS : SPACE_CHARS, " ");
+}
+
+/** 코드 글자와 눈으로 구분되지 않는 문자(전각 ASCII U+FF01~FF5E, 스마트 따옴표, 줄표류)가 섞여 있으면
+ *  첫 글자를 짚어 키보드의 반각 글자로 바꾸라는 안내 [ko, en]. 없으면 null.
+ *  한글 IME 전각 모드·문서 복사(자동 교정 따옴표·줄표)에서 섞이는 부류다. 통과 여부는 바꾸지 않고
+ *  원인만 짚는다(검사 완화 아님). */
+const LOOKALIKES: Record<string, string> = {
+  "\u2018": "'", "\u2019": "'", "\u201A": "'", "\u201B": "'",
+  "\u201C": '"', "\u201D": '"', "\u201E": '"', "\u201F": '"',
+  "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2015": "-", "\u2212": "-",
+};
+export function fullwidthHint(s: string): [string, string] | null {
+  const m = /[\uFF01-\uFF5E\u2018-\u201F\u2010-\u2015\u2212]/.exec(s);
+  if (!m) return null;
+  const fw = m[0];
+  const half = LOOKALIKES[fw] ?? String.fromCharCode(fw.charCodeAt(0) - 0xfee0);
+  return [
+    `「${fw}」는 코드에서 쓰는 「${half}」와 다른 글자예요(전각 입력이나 문서 복사에서 섞여요). 영문 입력 상태에서 「${half}」를 직접 쳐요.`,
+    `"${fw}" isn't the "${half}" that code uses (it sneaks in from full-width input or copied documents). Switch to English input and type "${half}" yourself.`,
+  ];
 }
 
 /** 공백에서 끊기는 다음 토큰을 읽는다 — iRef.i부터 다음 빈칸(또는 문자열 끝) 전까지 */

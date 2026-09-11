@@ -1,5 +1,5 @@
 import { pick, numJosa, type Lang } from "@/lib/lang";
-import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter } from "@/lib/typedCode";
+import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter, fullwidthHint } from "@/lib/typedCode";
 
 export const MIN_PER_CLASS = 4; // 클래스당 최소 샘플 수 (이보다 적으면 학습 버튼 잠금)
 
@@ -30,6 +30,7 @@ export function parseConfigCell(input: string, lang: Lang): ConfigParse {
     return m("코드 셀에 config를 입력한 뒤 실행을 눌러요.", "Type the config into the code cell, then press Run.");
   if (s.includes("\n"))
     return m("문장은 줄바꿈 없이 한 줄로 이어 써요.", "Write it on one line, with no line breaks.");
+  { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);
@@ -170,6 +171,12 @@ export function parseConfigCell(input: string, lang: Lang): ConfigParse {
   if (!/^-?\d*\.?\d+$/.test(lrTok)) {
     // 값 뒤에 공백 없이 닫는 중괄호가 바로 붙은 경우(예: 0.001};) — 숫자는 제대로
     // 썼는데 "숫자로 써요"라고 하면 엉뚱한 데를 고치게 된다. 진짜 원인(빈칸 누락)을 짚어준다.
+    // 끝 콤마(0.001,) — 값은 맞으므로 "숫자로 써요"가 아니라 콤마를 짚어준다
+    if (/^-?\d*\.?\d+,$/.test(lrTok))
+      return m(
+        `learningRate 값 뒤에는 콤마(,)를 찍지 않아요. 마지막 항목이라 빈칸 한 칸 뒤에 닫는 중괄호(})가 와요. 지금 입력: 「${lrTok}」`,
+        `Don't put a comma after the learningRate value. It's the last item, so a space and the closing brace (}) come next. You typed: "${lrTok}"`
+      );
     if (/^-?\d*\.?\d+\}/.test(lrTok))
       return m(
         `닫는 중괄호(}) 앞에 빈칸 한 칸이 필요해요. 지금 입력: 「${lrTok}」`,
@@ -316,6 +323,7 @@ export function parseMetricCell(
     );
   if (s.includes("\n"))
     return m("문장은 줄바꿈 없이 한 줄로 이어 써요.", "Write it on one line, with no line breaks.");
+  { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
 
   const toks = metricTokens(varName, expr);
   const iRef = { i: 0 };
@@ -413,6 +421,7 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
     return m("threshold 값을 입력한 뒤 실행을 눌러요.", "Type a threshold value, then press Run.");
   if (s.includes("\n"))
     return m("문장은 줄바꿈 없이 한 줄로 이어 써요.", "Write it on one line, with no line breaks.");
+  { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);

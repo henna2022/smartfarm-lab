@@ -13,7 +13,7 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 import type { Station } from "@/lib/sim";
 import { type Lang, pick } from "@/lib/lang";
-import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter } from "@/lib/typedCode";
+import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter, fullwidthHint } from "@/lib/typedCode";
 
 export type RuleParse =
   | {
@@ -105,6 +105,7 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
       "코드 셀에 규칙을 입력한 뒤 추가를 눌러요.",
       "Type the rule into the code cell, then press Add."
     );
+  { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
   if (s.includes("\n"))
     return m("규칙은 줄바꿈 없이 한 줄로 이어 써요.", "Write the rule on one line, with no line breaks.");
 
