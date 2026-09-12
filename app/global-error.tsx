@@ -16,7 +16,7 @@ const COPY = {
   en: {
     title: "Oops, something went wrong",
     line1: "Pressing the button below or refreshing (F5) usually fixes it.",
-    line2: "Don't worry — your progress is saved.",
+    line2: "Don't worry: your progress is saved.",
     retry: "Try again",
     back: "Back to the lab (/control)",
   },

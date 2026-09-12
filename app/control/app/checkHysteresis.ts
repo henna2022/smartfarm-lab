@@ -35,13 +35,13 @@ export function checkHysteresis(onRaw: string, offRaw: string, lang: Lang): Hyst
     );
   if (on === off)
     return err(
-      "두 경계가 같으면 완충 구간이 없어요 — 그 상태가 바로 채터링이에요.",
-      "With both thresholds the same there's no buffer at all — that's exactly the chattering case."
+      "두 경계가 같으면 완충 구간이 없어요. 그 상태가 바로 채터링이에요.",
+      "With both thresholds the same there's no buffer at all. That's exactly the chattering case."
     );
   if (on > off)
     return err(
       "마른 흙에서 켜고 젖으면 꺼야 하니, 켜는 경계가 끄는 경계보다 낮아야 해요.",
-      "You turn it on when the soil is dry and off once it's wet — so the on-threshold must be the lower of the two."
+      "You turn it on when the soil is dry and off once it's wet. So the on-threshold must be the lower of the two."
     );
   // 판정과 화면 표시가 서로 다른 정밀도를 쓰면(정확한 차이로 판정하고, 반올림한 값으로
   // 보여 주면) 예를 들어 실제 폭 2.95%p가 반올림 때문에 "3%p로 너무 좁아요"로 뜨는데,
@@ -52,8 +52,8 @@ export function checkHysteresis(onRaw: string, offRaw: string, lang: Lang): Hyst
   const gap = Math.round((off - on) * 10) / 10;
   if (gap < HYST_MIN_GAP)
     return err(
-      `완충 구간이 ${gap}%p로 너무 좁아요 — 센서 값이 흔들리는 폭보다 넓어야 채터링이 멎어요.`,
-      `A ${gap}pp buffer is too narrow — it has to be wider than the sensor's own wobble to stop the chattering.`
+      `완충 구간이 ${gap}%p로 너무 좁아요. 센서 값이 흔들리는 폭보다 넓어야 채터링이 멎어요.`,
+      `A ${gap}pp buffer is too narrow. It has to be wider than the sensor's own wobble to stop the chattering.`
     );
   return { ok: true, on, off };
 }

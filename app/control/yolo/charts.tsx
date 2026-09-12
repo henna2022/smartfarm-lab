@@ -105,9 +105,9 @@ export const EpochLogPanel = memo(function EpochLogPanel({
     >
       {curve.map((p) => (
         <div key={p.epoch}>
-          {`Epoch ${p.epoch}/${total} — loss ${p.loss.toFixed(3)} — acc ${p.acc.toFixed(1)}%` +
+          {`Epoch ${p.epoch}/${total} · loss ${p.loss.toFixed(3)} · acc ${p.acc.toFixed(1)}%` +
             (p.valLoss != null && p.valAcc != null
-              ? ` — val_loss ${p.valLoss.toFixed(3)} — val_acc ${p.valAcc.toFixed(1)}%`
+              ? ` · val_loss ${p.valLoss.toFixed(3)} · val_acc ${p.valAcc.toFixed(1)}%`
               : "")}
         </div>
       ))}

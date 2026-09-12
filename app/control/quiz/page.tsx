@@ -88,7 +88,7 @@ const QUIZZES_KO: Quiz[] = [
     options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
     answer: "UPDATE",
     explain:
-      "UPDATE는 이미 있는 줄의 값을 바꾸고, INSERT는 새 줄을 넣어요. 보드에 LCD 이름을 띄우고 GPIO 핀을 시험한 반은 update ... set ... where ... 를 직접 쳐 봤어요. 체험 모드로 한 자리는 그 문장을 판서에서 읽었고요 — 측정값이 쌓이는 건 INSERT, 상태 한 줄을 바꾸는 건 UPDATE예요.",
+      "UPDATE는 이미 있는 줄의 값을 바꾸고, INSERT는 새 줄을 넣어요. 보드에 LCD 이름을 띄우고 GPIO 핀을 시험한 반은 update ... set ... where ... 를 직접 쳐 봤어요. 체험 모드로 한 자리는 그 문장을 판서에서 읽었고요. 측정값이 쌓이는 건 INSERT, 상태 한 줄을 바꾸는 건 UPDATE예요.",
   },
   {
     type: "ox",
@@ -96,7 +96,7 @@ const QUIZZES_KO: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "18번이 LED, 19번이 팬, 23번이 펌프인 건 그렇게 배선했기 때문이에요. 26번과 27번처럼 아무것도 연결하지 않은 핀은 신호를 보내도 아무 일이 없어요. 배선도 없이 핀 번호만 보면 알 수 없어요 — 그래서 실물 보드가 있는 자리는 신호를 보내고 관찰해서 알아냈어요.",
+      "18번이 LED, 19번이 팬, 23번이 펌프인 건 그렇게 배선했기 때문이에요. 26번과 27번처럼 아무것도 연결하지 않은 핀은 신호를 보내도 아무 일이 없어요. 배선도 없이 핀 번호만 보면 알 수 없어요. 그래서 실물 보드가 있는 자리는 신호를 보내고 관찰해서 알아냈어요.",
   },
   {
     type: "ox",
@@ -120,7 +120,7 @@ const QUIZZES_EN: Quiz[] = [
     q: "It's safe to share your public-data API key with anyone else.",
     options: OX,
     answer: "X",
-    explain: "An API key is like an ID badge. Never share it with anyone — only you should use it.",
+    explain: "An API key is like an ID badge. Never share it with anyone. Only you should use it.",
   },
   {
     type: "mc",
@@ -135,14 +135,14 @@ const QUIZZES_EN: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "Past a certain point, more epochs barely raise accuracy (diminishing returns) — and can even lead to overfitting.",
+      "Past a certain point, more epochs barely raise accuracy (diminishing returns): and can even lead to overfitting.",
   },
   {
     type: "mc",
     q: "What do we call it when the AI wrongly predicts a healthy leaf as diseased?",
     options: ["true positive", "false positive", "miss", "accuracy"],
     answer: "false positive",
-    explain: "It's a false positive (FP) — flagging something as diseased when it actually isn't.",
+    explain: "It's a false positive (FP). Flagging something as diseased when it actually isn't.",
   },
   {
     type: "mc",
@@ -166,7 +166,7 @@ const QUIZZES_EN: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "Pin 18 was the LED, 19 the fan, and 23 the pump only because that's how they were wired. Pins like 26 and 27, which aren't connected to anything, do nothing even if you send a signal. You can't tell just from the pin number without seeing the wiring — that's why we sent signals and watched what happened.",
+      "Pin 18 was the LED, 19 the fan, and 23 the pump only because that's how they were wired. Pins like 26 and 27, which aren't connected to anything, do nothing even if you send a signal. You can't tell just from the pin number without seeing the wiring. That's why we sent signals and watched what happened.",
   },
   {
     type: "ox",
@@ -209,7 +209,7 @@ const QUIZ_PAGE_COPY = {
     correctAnswer: "✓ 정답",
     myAnswer: "✕ 내 답",
     correctBanner: "정답이에요!",
-    wrongBanner: (answer: string) => `아쉬워요 — 정답은 '${answer}'`,
+    wrongBanner: (answer: string) => `아쉬워요. 정답은 '${answer}'`,
     grade: "채점하기",
     retry: "다시 풀기",
     answeredCount: (n: number, total: number) => `${n}/${total} 문제 선택됨`,
@@ -228,7 +228,7 @@ const QUIZ_PAGE_COPY = {
     // safeSet이 실패를 알려줬을 때만 쓴다 — 성공 문구("저장됨")를 그대로 보여주면
     // 학생·교사 둘 다 이 점수가 사라진 걸 새로고침 후에야 알게 된다.
     doneBannerFailed: (score: number) =>
-      `수고했어요! 골든벨을 마쳤어요. (${score}/${TOTAL}점) — 이 PC에는 저장되지 않았어요. 새로고침하면 이 점수가 사라져요. 선생님께 알려주세요.`,
+      `수고했어요! 골든벨을 마쳤어요. (${score}/${TOTAL}점): 이 PC에는 저장되지 않았어요. 새로고침하면 이 점수가 사라져요. 선생님께 알려주세요.`,
   },
   en: {
     section: "Wrap-up",
@@ -248,7 +248,7 @@ const QUIZ_PAGE_COPY = {
     correctAnswer: "✓ Correct",
     myAnswer: "✕ My answer",
     correctBanner: "Correct!",
-    wrongBanner: (answer: string) => `Not quite — the answer is '${answer}'`,
+    wrongBanner: (answer: string) => `Not quite: the answer is '${answer}'`,
     grade: "Grade it",
     retry: "Try again",
     answeredCount: (n: number, total: number) => `${n}/${total} answered`,
@@ -265,7 +265,7 @@ const QUIZ_PAGE_COPY = {
     doneBanner: (score: number, room: string) =>
       `Nice work! You finished the Golden Bell. (${score}/${TOTAL} points · saved to room ${room})`,
     doneBannerFailed: (score: number) =>
-      `Nice work! You finished the Golden Bell. (${score}/${TOTAL} points) — this wasn't saved on this PC. It will disappear on refresh. Please tell your teacher.`,
+      `Nice work! You finished the Golden Bell. (${score}/${TOTAL} points). This wasn't saved on this PC. It will disappear on refresh. Please tell your teacher.`,
   },
 } as const;
 
@@ -288,7 +288,7 @@ function comment(score: number, lang: "ko" | "en"): ReactNode {
     <span className="inline-flex items-center justify-center gap-1.5">
       <BookOpen className="w-4 h-4 shrink-0" />{" "}
       {lang === "en"
-        ? "Time to review — revisit the stations and it'll click quickly."
+        ? "Time to review. Revisit the stations and it'll click quickly."
         : "복습해봐요. 스테이션을 다시 둘러보면 금방 익힐 수 있어요."}
     </span>
   );

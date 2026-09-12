@@ -66,8 +66,8 @@ const ACTION_FNS: Record<string, string> = {
   log_event: "기록을 남긴다",
 };
 
-const SEMI_KO = "파이썬은 세미콜론을 붙이지 않아요 — 자바스크립트와 달라요.";
-const SEMI_EN = "Python doesn't use semicolons — unlike JavaScript.";
+const SEMI_KO = "파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요.";
+const SEMI_EN = "Python doesn't use semicolons. Unlike JavaScript.";
 const LOWER_KO = "파이썬은 소문자로 써요.";
 const LOWER_EN = "Python is written in lowercase.";
 
@@ -114,8 +114,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
   // 다음 글자가 "정확히 한 칸"인지 — 문장이 끊겼으면 마저 쓰라고 안내 (여긴 세미콜론이 아니라 행동 함수가 끝이다)
   const spaceAfter = makeSpaceAfter(s, iRef, lang, {
     unfinished: {
-      ko: "문장이 아직 끝나지 않았어요 — 행동 함수까지 마저 써요 (예: if soil < 40: give_water()).",
-      en: "The statement isn't finished yet — write all the way to the action function (e.g. if soil < 40: give_water()).",
+      ko: "문장이 아직 끝나지 않았어요. 행동 함수까지 마저 써요 (예: if soil < 40: give_water()).",
+      en: "The statement isn't finished yet. Write all the way to the action function (e.g. if soil < 40: give_water()).",
     },
   });
 
@@ -182,26 +182,26 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
           if (/^\s*:/.test(rest))
             return pick(
               lang,
-              `콜론(:)은 기준값에 붙여 써요 — 앞을 띄우지 않아요: ${spec.value}:`,
+              `콜론(:)은 기준값에 붙여 써요. 앞을 띄우지 않아요: ${spec.value}:`,
               `Put a colon (:) right after ${spec.value}, no space before it: ${spec.value}:`
             );
           if (/^\s*and\b/.test(rest))
             return pick(
               lang,
-              "and 로 조건을 이으려면 뒤에 조건을 하나 더 써요 — 콜론(:)은 마지막 조건 뒤에 한 번만 붙여요: if 조건 and 조건: 행동()",
-              "To join with and, write one more condition after it — the colon (:) goes once, after the last condition: if cond and cond: action()"
+              "and 로 조건을 이으려면 뒤에 조건을 하나 더 써요. 콜론(:)은 마지막 조건 뒤에 한 번만 붙여요: if 조건 and 조건: 행동()",
+              "To join with and, write one more condition after it. The colon (:) goes once, after the last condition: if cond and cond: action()"
             );
           return pick(
             lang,
-            `조건 뒤에 콜론(:)이 빠졌어요 — 기준값에 붙여 써요: ${spec.value}:`,
-            `The colon (:) after the condition is missing — put it right after ${spec.value}: ${spec.value}:`
+            `조건 뒤에 콜론(:)이 빠졌어요. 기준값에 붙여 써요: ${spec.value}:`,
+            `The colon (:) after the condition is missing. Put it right after ${spec.value}: ${spec.value}:`
           );
         }
         if (tail === "" && valTok === `${spec.value}:`)
           return pick(
             lang,
-            `조건이 아직 안 끝났어요 — and 앞의 조건에는 콜론(:)을 붙이지 않아요. 지금 입력: 「${valTok}」`,
-            `The condition isn't over yet — don't put a colon (:) before "and". You typed: "${valTok}"`
+            `조건이 아직 안 끝났어요. and 앞의 조건에는 콜론(:)을 붙이지 않아요. 지금 입력: 「${valTok}」`,
+            `The condition isn't over yet. Don't put a colon (:) before "and". You typed: "${valTok}"`
           );
         if (valTok.startsWith(expected))
           return pick(
@@ -247,7 +247,7 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         return pick(
           lang,
           `${condTok}는 참/거짓 값이라 비교하지 않고 그대로 조건이 돼요: if ${condTok} and …`,
-          `${condTok} is a true/false value — use it as the condition by itself: if ${condTok} and …`
+          `${condTok} is a true/false value. Use it as the condition by itself: if ${condTok} and …`
         );
       const def = BOOL_CONDS[condTok];
       iRef.i += condTok.length;
@@ -273,26 +273,26 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         return pick(
           lang,
           `${condBare}는 참/거짓 값이라 비교하지 않고 그대로 조건이 돼요: if ${condBare}: 지금 입력: 「${condTok}」`,
-          `${condBare} is a true/false value — use it as the condition by itself, with no comparison: if ${condBare}: You typed: "${condTok}"`
+          `${condBare} is a true/false value. Use it as the condition by itself, with no comparison: if ${condBare}: You typed: "${condTok}"`
         );
       if (condTok === condBare) {
         const rest = s.slice(iRef.i + condTok.length);
         if (/^\s*:/.test(rest))
           return pick(
             lang,
-            `콜론(:)은 조건에 붙여 써요 — 앞을 띄우지 않아요: ${condBare}:`,
+            `콜론(:)은 조건에 붙여 써요. 앞을 띄우지 않아요: ${condBare}:`,
             `Put a colon (:) right after ${condBare}, no space before it: ${condBare}:`
           );
         if (/^\s*and\b/.test(rest))
           return pick(
             lang,
-            "and 로 조건을 이으려면 뒤에 조건을 하나 더 써요 — 콜론(:)은 마지막 조건 뒤에 한 번만 붙여요: if 조건 and 조건: 행동()",
-            "To join with and, write one more condition after it — the colon (:) goes once, after the last condition: if cond and cond: action()"
+            "and 로 조건을 이으려면 뒤에 조건을 하나 더 써요. 콜론(:)은 마지막 조건 뒤에 한 번만 붙여요: if 조건 and 조건: 행동()",
+            "To join with and, write one more condition after it. The colon (:) goes once, after the last condition: if cond and cond: action()"
           );
         return pick(
           lang,
-          `조건 뒤에 콜론(:)이 빠졌어요 — 조건에 붙여 써요: ${condBare}:`,
-          `The colon (:) after the condition is missing — put it right after ${condBare}: ${condBare}:`
+          `조건 뒤에 콜론(:)이 빠졌어요. 조건에 붙여 써요: ${condBare}:`,
+          `The colon (:) after the condition is missing. Put it right after ${condBare}: ${condBare}:`
         );
       }
       if (condTok.startsWith(`${condBare}:`))
@@ -305,7 +305,7 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         lang,
         // 수업 자료는 "불리언"이 아니라 "참/거짓"으로 가르친다 — 화면도 같은 말을 쓴다
         `${condBare}는 참/거짓 값이라 비교 없이 그대로 조건이 돼요: if ${condBare}: 지금 입력: 「${condTok}」`,
-        `${condBare} is a true/false value — use it as the condition by itself: if ${condBare}: You typed: "${condTok}"`
+        `${condBare} is a true/false value. Use it as the condition by itself: if ${condBare}: You typed: "${condTok}"`
       );
     }
 
@@ -319,8 +319,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         );
       return pick(
         lang,
-        `${condBare}는 숫자 변수라 비교해서 써요 — 판서: ${condBare} ${ex.op} ${ex.value}. 지금 입력: 「${condTok}」`,
-        `${condBare} is a number variable, so compare it — board: ${condBare} ${ex.op} ${ex.value}. You typed: "${condTok}"`
+        `${condBare}는 숫자 변수라 비교해서 써요. 판서: ${condBare} ${ex.op} ${ex.value}. 지금 입력: 「${condTok}」`,
+        `${condBare} is a number variable, so compare it. Board: ${condBare} ${ex.op} ${ex.value}. You typed: "${condTok}"`
       );
     }
 
@@ -329,8 +329,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
       return pick(lang, `${LOWER_KO} 지금 입력: 「${condTok}」`, `${LOWER_EN} You typed: "${condTok}"`);
     return pick(
       lang,
-      `「${condBare || condTok}」는 오늘 배운 변수가 아니에요 — 판서의 변수 표에서 골라요.`,
-      `"${condBare || condTok}" isn't one of today's variables — pick one from the board.`
+      `「${condBare || condTok}」는 오늘 배운 변수가 아니에요. 판서의 변수 표에서 골라요.`,
+      `"${condBare || condTok}" isn't one of today's variables. Pick one from the board.`
     );
   };
 
@@ -342,8 +342,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         return m(`${LOWER_KO} 지금 입력: 「${w}」`, `${LOWER_EN} You typed: "${w}"`);
       if (/^if[^A-Za-z0-9_]/.test(w))
         return m(
-          "파이썬은 if 뒤에 괄호를 쓰지 않아요 — 빈칸 한 칸을 띄고 조건을 바로 써요: if soil < 40: …",
-          "Python doesn't put parentheses after if — leave one space and write the condition: if soil < 40: …"
+          "파이썬은 if 뒤에 괄호를 쓰지 않아요. 빈칸 한 칸을 띄고 조건을 바로 써요: if soil < 40: …",
+          "Python doesn't put parentheses after if. Leave one space and write the condition: if soil < 40: …"
         );
       const [tk, te] = gotClause(w);
       return m(`if로 시작해요. ${tk}`, `Start with if. ${te}`);
@@ -377,8 +377,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
   const colonAndMatch = /:(?:and|&&)\b/i.exec(rest);
   if (colonAndMatch && colonAndMatch.index === firstColonIdx)
     return m(
-      "콜론(:)은 조건을 다 쓴 뒤 맨 마지막에 한 번만 붙여요 — and로 이어 쓸 때는 첫 조건 뒤에 콜론을 넣지 않아요: if 조건 and 조건: 행동()",
-      'The colon (:) goes only once, after all the conditions are written — don\'t put one before joining with "and": if A and B: action()'
+      "콜론(:)은 조건을 다 쓴 뒤 맨 마지막에 한 번만 붙여요. and로 이어 쓸 때는 첫 조건 뒤에 콜론을 넣지 않아요: if 조건 and 조건: 행동()",
+      'The colon (:) goes only once, after all the conditions are written. Don\'t put one before joining with "and": if A and B: action()'
     );
   // and 는 **콜론 앞(조건 자리)** 에서만 찾는다. 문장 전체를 훑으면
   // "if soil < 40: give_water() and led_on()"(행동 두 개) 같은 실수에서 결합 규칙으로
@@ -397,21 +397,21 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
     !BOOL_CONDS[andTypo[1]]
   )
     return m(
-      `조건 두 개는 and 로 묶어요 — 철자를 확인해요. 지금 입력: 「${andTypo[1]}」`,
-      `Join two conditions with "and" — check the spelling. You typed: "${andTypo[1]}"`
+      `조건 두 개는 and 로 묶어요. 철자를 확인해요. 지금 입력: 「${andTypo[1]}」`,
+      `Join two conditions with "and". Check the spelling. You typed: "${andTypo[1]}"`
     );
   const andHits = condPart.match(/ (?:and|&&) /gi) ?? [];
   const hasAnd = andHits.length > 0;
   if (andHits.length > 1)
     return m(
-      "조건은 두 개까지 묶어요 — and 는 한 번만 써요.",
-      'Join at most two conditions — use "and" only once.'
+      "조건은 두 개까지 묶어요. and 는 한 번만 써요.",
+      'Join at most two conditions. Use "and" only once.'
     );
   // or 는 오늘 범위 밖이다. 여기서 안 받으면 "콜론을 붙여 써요" 같은 엉뚱한 안내가 나간다.
   if (/ (?:or|\|\|) /i.test(condPart))
     return m(
-      "오늘은 and 만 써요 — and 는 둘 다 참일 때만 발동해요. (or 는 둘 중 하나만 참이어도 발동하는 말이에요)",
-      'Today we only use "and" — it fires only when both are true. ("or" fires when either one is true.)'
+      "오늘은 and 만 써요. and 는 둘 다 참일 때만 발동해요. (or 는 둘 중 하나만 참이어도 발동하는 말이에요)",
+      'Today we only use "and". It fires only when both are true. ("or" fires when either one is true.)'
     );
 
   let matched: Matched;
@@ -428,13 +428,13 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         return m(`${LOWER_KO} 지금 입력: 「${andTok}」`, `${LOWER_EN} You typed: "${andTok}"`);
       if (andTok === "&&")
         return m(
-          "파이썬에서는 and 라고 써요 — && 는 자바스크립트예요.",
-          'In Python you write "and" — "&&" is JavaScript.'
+          "파이썬에서는 and 라고 써요. && 는 자바스크립트예요.",
+          'In Python you write "and": "&&" is JavaScript.'
         );
       const [tk, te] = gotClause(andTok);
       return m(
-        `조건 두 개는 and 로 묶어요 — if 조건 and 조건: 행동(). ${tk}`,
-        `Join two conditions with "and" — if A and B: action(). ${te}`
+        `조건 두 개는 and 로 묶어요. if 조건 and 조건: 행동(). ${tk}`,
+        `Join two conditions with "and": if A and B: action(). ${te}`
       );
     }
     iRef.i += andTok.length;
@@ -449,14 +449,14 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
 
     if (matched.condition === matched2.condition)
       return m(
-        "and 양쪽에 같은 조건을 두 번 쓰면 의미가 없어요 — 서로 다른 조건을 묶어요.",
-        "Joining the same condition twice with \"and\" changes nothing — join two different conditions."
+        "and 양쪽에 같은 조건을 두 번 쓰면 의미가 없어요. 서로 다른 조건을 묶어요.",
+        "Joining the same condition twice with \"and\" changes nothing. Join two different conditions."
       );
 
     if (isDeadRulePair(matched.condition, matched2.condition))
       return m(
-        `한 값이 「${matched.condition}」이면서 동시에 「${matched2.condition}」일 수는 없어요 — 이렇게 묶으면 규칙이 절대 발동하지 않아요. 서로 다른 변수를 묶어 보세요.`,
-        `A value can't be both "${matched.condition}" and "${matched2.condition}" at the same time — combined this way, the rule can never fire. Combine conditions on different variables instead.`
+        `한 값이 「${matched.condition}」이면서 동시에 「${matched2.condition}」일 수는 없어요. 이렇게 묶으면 규칙이 절대 발동하지 않아요. 서로 다른 변수를 묶어 보세요.`,
+        `A value can't be both "${matched.condition}" and "${matched2.condition}" at the same time. Combined this way, the rule can never fire. Combine conditions on different variables instead.`
       );
   } else {
     const only = readCondition(":");
@@ -474,14 +474,14 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
     // 곳을 짚는다(정작 이 실수를 위한 문구는 콜론 때문에 도달하지 못한다).
     if (/^(and|&&)$/i.test(actBare))
       return m(
-        "and 앞의 조건에는 콜론(:)을 붙이지 않아요 — 콜론은 조건을 다 쓴 뒤 한 번만 써요: if 조건 and 조건: 행동()",
-        'Don\'t put a colon (:) before "and" — the colon comes once, after both conditions: if A and B: action()'
+        "and 앞의 조건에는 콜론(:)을 붙이지 않아요. 콜론은 조건을 다 쓴 뒤 한 번만 써요: if 조건 and 조건: 행동()",
+        'Don\'t put a colon (:) before "and". The colon comes once, after both conditions: if A and B: action()'
       );
     if (ACTION_FNS[actBare.toLowerCase()] !== undefined)
       return m(`${LOWER_KO} 지금 입력: 「${actTok}」`, `${LOWER_EN} You typed: "${actTok}"`);
     return m(
-      `「${actBare || actTok}」는 오늘 배운 행동 함수가 아니에요 — 판서의 행동 표에서 골라요.`,
-      `"${actBare || actTok}" isn't one of today's action functions — pick one from the board.`
+      `「${actBare || actTok}」는 오늘 배운 행동 함수가 아니에요. 판서의 행동 표에서 골라요.`,
+      `"${actBare || actTok}" isn't one of today's action functions. Pick one from the board.`
     );
   }
   if (actTok !== `${actBare}()`) {
@@ -497,8 +497,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
       // 멀쩡히 보이는데 "빠졌다"고 하면 학생이 고칠 곳을 못 찾는다. 괄호 안 빈칸을 따로 짚는다.
       if (/^\s+\)/.test(s.slice(iRef.i + actTok.length)))
         return m(
-          `괄호 안에는 빈칸도 넣지 않아요 — 붙여 써요: ${actBare}()`,
-          `Don't put a space inside the parentheses either — write ${actBare}()`
+          `괄호 안에는 빈칸도 넣지 않아요. 붙여 써요: ${actBare}()`,
+          `Don't put a space inside the parentheses either. Write ${actBare}()`
         );
       return m(`닫는 괄호())가 빠졌어요: ${actBare}()`, `The closing parenthesis ()) is missing: ${actBare}()`);
     }
@@ -521,8 +521,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
     // 행동을 and 로 이어 붙이는 실수 — 조건은 묶을 수 있어도 행동은 규칙당 하나다
     if (/^(and|&&)\b/i.test(rest2))
       return m(
-        "and 로 묶는 건 조건이에요 — 행동은 규칙 하나에 하나씩이에요. 규칙을 두 개로 나눠 만들어요.",
-        '"and" joins conditions, not actions — one action per rule. Make it two separate rules.'
+        "and 로 묶는 건 조건이에요. 행동은 규칙 하나에 하나씩이에요. 규칙을 두 개로 나눠 만들어요.",
+        '"and" joins conditions, not actions. One action per rule. Make it two separate rules.'
       );
     return m(
       `행동 함수 뒤에는 아무것도 더 쓰지 않아요. 지금 입력: 「${rest2.slice(0, 20)}」`,

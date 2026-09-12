@@ -298,8 +298,8 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
           <span className="ml-2 font-normal text-g1">
             {pick(
               lang,
-              "주소 하나가 이렇게 네 부위로 나뉘어요 — 어디에, 무엇을, 어떤 조건으로.",
-              "One address splits into four parts — where, what, and with which conditions."
+              "주소 하나가 이렇게 네 부위로 나뉘어요. 어디에, 무엇을, 어떤 조건으로.",
+              "One address splits into four parts: where, what, and with which conditions."
             )}
           </span>
         )}
@@ -596,7 +596,7 @@ export default function WeatherStationPage() {
                   word="API key"
                   desc="Like an ID card that confirms who's using the public data."
                 />{" "}
-                (an ID card). This screen isn&apos;t a simulation — it asks the{" "}
+                (an ID card). This screen isn&apos;t a simulation. It asks the{" "}
                 <b>real KMA server</b> for the weather right now, this very moment.
               </>
             )}
@@ -763,11 +763,11 @@ export default function WeatherStationPage() {
               {pick(
                 lang,
                 <>
-                  이름 짓는 규칙 — <b>전부 대문자</b>, 두 단어는 <b>밑줄(_)</b>로 이어요.
+                  이름 짓는 규칙: <b>전부 대문자</b>, 두 단어는 <b>밑줄(_)</b>로 이어요.
                   KMA(기상청) · SERVICE(서비스) · KEY(열쇠)를 이어 붙인 이름이에요.
                 </>,
                 <>
-                  Naming rules — <b>all caps</b>, words joined with an <b>underscore (_)</b>. This
+                  Naming rules: <b>all caps</b>, words joined with an <b>underscore (_)</b>. This
                   one joins KMA · SERVICE · KEY.
                 </>
               )}
@@ -783,7 +783,7 @@ export default function WeatherStationPage() {
               {pick(
                 lang,
                 <>
-                  인증키는 코드가 아니라 <b>.env.local</b> 파일에 둬요 — 개발자들이 실제로 쓰는
+                  인증키는 코드가 아니라 <b>.env.local</b> 파일에 둬요. 개발자들이 실제로 쓰는
                   방식이에요. <span className="whitespace-nowrap">공공데이터포털(
                   <a
                     href={DATA_GO_KR_URL}
@@ -803,23 +803,23 @@ export default function WeatherStationPage() {
                     )
                   </b>
                   를 값으로 넣고, <b>이름은 직접 타이핑</b>해요.
-                  {" "}아직 키를 못 받았으면 <b>선생님이 알려주는 견본 키</b>를 넣고 계속해요 — 오늘
+                  {" "}아직 키를 못 받았으면 <b>선생님이 알려주는 견본 키</b>를 넣고 계속해요. 오늘
                   수업은 그대로 이어지고, 내 키를 받으면 <span className="whitespace-nowrap">「다시 쓰기」로</span> 바꿔 넣으면 돼요.
                 </>,
                 <>
-                  API keys live in a <b>.env.local</b>{" "}file, not in the code — that&apos;s how
+                  API keys live in a <b>.env.local</b>{" "}file, not in the code. That&apos;s how
                   developers actually do it. Put the{" "}
                   <b>
                     general API key (
                     <Term
                       word="Decoding"
-                      desc="The key page shows two versions — Encoding and Decoding. Use the Decoding one here."
+                      desc="The key page shows two versions. Encoding and Decoding. Use the Decoding one here."
                     />
                     )
                   </b>{" "}
                   from data.go.kr as the value, and <b>type the name yourself</b>.
                   {" "}If your key hasn&apos;t arrived yet, use the <b>sample key your teacher gives
-                  you</b>{" "}and carry on — today&apos;s lesson runs the same, and you can swap in your
+                  you</b>{" "}and carry on. Today&apos;s lesson runs the same, and you can swap in your
                   own key later with &ldquo;Rewrite&rdquo;.
                 </>
               )}
@@ -887,8 +887,8 @@ export default function WeatherStationPage() {
                         <label htmlFor="kma-key-input" className="sr-only">
                           {pick(
                             lang,
-                            ".env.local 한 줄 — 변수 이름과 값",
-                            ".env.local line — variable name and value"
+                            ".env.local 한 줄: 변수 이름과 값",
+                            ".env.local line: variable name and value"
                           )}
                         </label>
                         <input
@@ -984,8 +984,8 @@ export default function WeatherStationPage() {
                 {pick(
                   lang,
                   // KMA_SERVICE_KEY 는 '…키'로 읽혀 받침이 없다 — "이라는"이 아니라 "라는"
-                  `코드에는 여전히 인증키가 적혀 있지 않아요. ${ENV_VAR_NAME}라는 이름만 있고, 값은 방금 내가 만든 .env.local에서 찾아 와요. 이름과 값을 떼어 두는 것 — 이게 개발 현장의 열쇠 보관법이에요.`,
-                  `The code still has no key written in it. It only has the name ${ENV_VAR_NAME}, and the value comes from the .env.local you just wrote. Keeping the name and the value apart — that's how keys are stored in real development.`
+                  `코드에는 여전히 인증키가 적혀 있지 않아요. ${ENV_VAR_NAME}라는 이름만 있고, 값은 방금 내가 만든 .env.local에서 찾아 와요. 이름과 값을 떼어 두는 것: 이게 개발 현장의 열쇠 보관법이에요.`,
+                  `The code still has no key written in it. It only has the name ${ENV_VAR_NAME}, and the value comes from the .env.local you just wrote. Keeping the name and the value apart. That's how keys are stored in real development.`
                 )}
               </p>
               <CodeView
@@ -1197,14 +1197,14 @@ export default function WeatherStationPage() {
                     {usedSim
                       ? pick(
                           lang,
-                          "체험 데이터예요 — 기상청 호출이 안 돼서 만든 값이라 창밖과 다를 수 있어요",
-                          "Practice data — generated because the KMA call failed, so it may differ from outside"
+                          "체험 데이터예요. 기상청 호출이 안 돼서 만든 값이라 창밖과 다를 수 있어요",
+                          "Practice data: generated because the KMA call failed, so it may differ from outside"
                         )
                       : skyEstimated
                         ? pick(
                             lang,
-                            "하늘 상태는 예보를 못 받아 비가 안 온다는 것만 확인했어요 — 창밖과 다를 수 있어요",
-                            "The sky reading is a guess — the forecast call failed, so we only know it isn't raining"
+                            "하늘 상태는 예보를 못 받아 비가 안 온다는 것만 확인했어요. 창밖과 다를 수 있어요",
+                            "The sky reading is a guess. The forecast call failed, so we only know it isn't raining"
                           )
                         : pick(lang, "가장 최근에 받아온 날씨", "Most recently fetched weather")}
                   </p>

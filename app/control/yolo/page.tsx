@@ -157,8 +157,8 @@ function shuffle<T>(arr: readonly T[]): T[] {
 const qualityKindText = (kind: "양" | "라벨", lang: Lang) =>
   lang === "en"
     ? kind === "양"
-      ? "A — data volume"
-      : "B — label noise"
+      ? "A: data volume"
+      : "B: label noise"
     : kind === "양"
     ? "A 데이터 양"
     : "B 라벨 오염";
@@ -243,8 +243,8 @@ const HoldoutPickerGrid = memo(function HoldoutPickerGrid({
             aria-pressed={held}
             aria-label={
               held
-                ? pick(lang, `${name} 샘플 — 시험 문제에서 빼고 학습용으로 쓰기`, `${name} sample — remove from test set, use for training`)
-                : pick(lang, `${name} 샘플 — 시험 문제로 숨기기`, `${name} sample — hide as a test question`)
+                ? pick(lang, `${name} 샘플: 시험 문제에서 빼고 학습용으로 쓰기`, `${name} sample: remove from test set, use for training`)
+                : pick(lang, `${name} 샘플: 시험 문제로 숨기기`, `${name} sample: hide as a test question`)
             }
             className={`relative rounded-sm overflow-hidden border-2 aspect-square focus-visible:outline focus-visible:outline-2 focus-visible:outline-g1 ${
               held ? "border-[#B45309]" : "border-brd"
@@ -303,8 +303,8 @@ const CamPickerGrid = memo(function CamPickerGrid({
             aria-pressed={selected}
             aria-label={
               selected
-                ? pick(lang, `${name} 사진 — 지금 고른 사진`, `${name} photo — currently selected`)
-                : pick(lang, `${name} 사진 — 이 사진으로 히트맵 만들기`, `${name} photo — build a heatmap from this one`)
+                ? pick(lang, `${name} 사진: 지금 고른 사진`, `${name} photo: currently selected`)
+                : pick(lang, `${name} 사진: 이 사진으로 히트맵 만들기`, `${name} photo: build a heatmap from this one`)
             }
             className={`relative rounded-sm overflow-hidden border-2 aspect-square focus-visible:outline focus-visible:outline-2 focus-visible:outline-g1 disabled:opacity-40 disabled:cursor-not-allowed ${
               selected ? "border-g1" : "border-brd"
@@ -520,10 +520,10 @@ function CompareStat({
           : delta < 0
           ? pick(
               lang,
-              `이번 실험에서는 오히려 ${Math.abs(delta)}%p 올랐어요 — 무작위로 뽑다 보면 이런 판도 나와요. 다시 돌려 보세요.`,
-              `This time it actually rose ${Math.abs(delta)} points — random sampling can turn out this way. Try running it again.`
+              `이번 실험에서는 오히려 ${Math.abs(delta)}%p 올랐어요. 무작위로 뽑다 보면 이런 판도 나와요. 다시 돌려 보세요.`,
+              `This time it actually rose ${Math.abs(delta)} points. Random sampling can turn out this way. Try running it again.`
             )
-          : pick(lang, "이번 실험에서는 점수가 같았어요 — 다시 돌리면 달라질 수 있어요.", "The score came out the same this time — running it again may change it.")}
+          : pick(lang, "이번 실험에서는 점수가 같았어요. 다시 돌리면 달라질 수 있어요.", "The score came out the same this time: running it again may change it.")}
       </p>
     </div>
   );
@@ -891,7 +891,7 @@ export default function YoloStationPage() {
     } else if (loaded > 0) {
       setBundled((b) => ({ ...b, [key]: "partial" }));
     } else {
-      setOpError(pick(lang, "견본을 불러오지 못했어요 — 네트워크를 확인하고 다시 눌러보세요.", "Couldn't load the samples — check your network and try again."));
+      setOpError(pick(lang, "견본을 불러오지 못했어요. 네트워크를 확인하고 다시 눌러보세요.", "Couldn't load the samples: check your network and try again."));
     }
     setLoadingCls(null);
   };
@@ -971,8 +971,8 @@ export default function YoloStationPage() {
     setHoldoutNotice(
       pick(
         lang,
-        "시험 문제를 바꿔서 이전 학습·평가 결과를 지웠어요 — 다시 학습해요.",
-        "The test questions changed, so the previous training/evaluation results were cleared — let's train again."
+        "시험 문제를 바꿔서 이전 학습·평가 결과를 지웠어요. 다시 학습해요.",
+        "The test questions changed, so the previous training/evaluation results were cleared. Let's train again."
       )
     );
   }, [room, lang]);
@@ -1059,7 +1059,7 @@ export default function YoloStationPage() {
         [key]: [...s[key], { id: ++idSeq.current, thumb, emb, source: "웹캠" }],
       }));
     } catch {
-      setOpError(pick(lang, "웹캠 캡처에 실패했어요 — 다시 눌러보세요.", "Webcam capture failed — try again."));
+      setOpError(pick(lang, "웹캠 캡처에 실패했어요. 다시 눌러보세요.", "Webcam capture failed: try again."));
     }
     setCapturing(false);
   };
@@ -1101,13 +1101,13 @@ export default function YoloStationPage() {
         await t.nextFrame();
       }
     } catch {
-      setOpError(pick(lang, "사진을 불러오지 못했어요 — 다시 시도해 보세요.", "Couldn't load the photos — try again."));
+      setOpError(pick(lang, "사진을 불러오지 못했어요. 다시 시도해 보세요.", "Couldn't load the photos: try again."));
     }
     if (failed > 0) {
       setOpError(
         added > 0
           ? pick(lang, `${added}장을 넣었어요. ${failed}장은 열지 못해 건너뛰었어요.`, `Added ${added}. Skipped ${failed} that couldn't be opened.`)
-          : pick(lang, "고른 사진을 열지 못했어요 — 다른 파일로 시도해 보세요.", "Couldn't open the photos you picked — try different files.")
+          : pick(lang, "고른 사진을 열지 못했어요. 다른 파일로 시도해 보세요.", "Couldn't open the photos you picked: try different files.")
       );
     }
     setUploadingCls(null);
@@ -1216,7 +1216,7 @@ export default function YoloStationPage() {
     } catch {
       if (alive()) {
         setPhase("idle");
-        setOpError(pick(lang, "학습이 중단됐어요 — 다시 시도해 보세요.", "Training was interrupted — try again."));
+        setOpError(pick(lang, "학습이 중단됐어요. 다시 시도해 보세요.", "Training was interrupted: try again."));
       }
     }
   };
@@ -1259,7 +1259,7 @@ export default function YoloStationPage() {
           // 그대로 두면 O/X 그리드는 반쯤 찬 채 '다음'이 잠겨 있고 이유는 어디에도 없다.
           setEvalResults([]);
           setOpError(
-            pick(lang, "채점이 중단됐어요 — 다시 눌러 주세요.", "Grading was interrupted — press the button again.")
+            pick(lang, "채점이 중단됐어요. 다시 눌러 주세요.", "Grading was interrupted: press the button again.")
           );
           return;
         }
@@ -1314,7 +1314,7 @@ export default function YoloStationPage() {
       );
       if (posted && alive()) setScorePosted(true);
     } catch {
-      if (alive()) setOpError(pick(lang, "채점 중 문제가 생겼어요 — 다시 시도해 보세요.", "A problem occurred while grading — try again."));
+      if (alive()) setOpError(pick(lang, "채점 중 문제가 생겼어요. 다시 시도해 보세요.", "A problem occurred while grading: try again."));
     } finally {
       setEvaluating(false);
     }
@@ -1447,7 +1447,7 @@ export default function YoloStationPage() {
         }
       }
     } catch {
-      if (alive()) setOpError(pick(lang, "비교 학습이 중단됐어요 — 다시 시도해 보세요.", "The comparison training was interrupted — try again."));
+      if (alive()) setOpError(pick(lang, "비교 학습이 중단됐어요. 다시 시도해 보세요.", "The comparison training was interrupted: try again."));
     } finally {
       // 임시 헤드는 옵티마이저 변수까지 즉시 해제 — ⑤에서 저장한 headRef 는 그대로
       t.disposeHead(head);
@@ -1459,8 +1459,8 @@ export default function YoloStationPage() {
           setOpError(
             pick(
               lang,
-              "비교 학습이 중단됐어요 — 다시 눌러 주세요.",
-              "The comparison training was interrupted — press it again."
+              "비교 학습이 중단됐어요. 다시 눌러 주세요.",
+              "The comparison training was interrupted. Press it again."
             )
           );
       }
@@ -1485,7 +1485,7 @@ export default function YoloStationPage() {
       insertDiagnosis(room, { crop: "딸기", label, confidence: pred.confidence });
       setLastDiagThumb(sample.thumb);
     } catch {
-      setOpError(pick(lang, "판정에 실패했어요 — 다시 눌러보세요.", "Diagnosis failed — try again."));
+      setOpError(pick(lang, "판정에 실패했어요. 다시 눌러보세요.", "Diagnosis failed: try again."));
     }
     setJudging(false);
   };
@@ -1516,7 +1516,7 @@ export default function YoloStationPage() {
       insertDiagnosis(room, { crop: "딸기", label, confidence: pred.confidence });
       setLastDiagThumb(canvas.toDataURL("image/jpeg", 0.85));
     } catch {
-      setOpError(pick(lang, "판정에 실패했어요 — 다른 사진으로 다시 시도해 보세요.", "Diagnosis failed — try a different photo."));
+      setOpError(pick(lang, "판정에 실패했어요. 다른 사진으로 다시 시도해 보세요.", "Diagnosis failed: try a different photo."));
     } finally {
       URL.revokeObjectURL(url);
       setJudging(false);
@@ -1553,7 +1553,7 @@ export default function YoloStationPage() {
       );
       setCamResult({ grid, method, pred, thumb: chosen.thumb });
     } catch {
-      setOpError(pick(lang, "히트맵을 만들지 못했어요 — 다시 눌러보세요.", "Couldn't build the heatmap — try again."));
+      setOpError(pick(lang, "히트맵을 만들지 못했어요. 다시 눌러보세요.", "Couldn't build the heatmap: try again."));
     } finally {
       setCamRunning(false);
     }
@@ -1816,7 +1816,7 @@ export default function YoloStationPage() {
                       : bundledState === "done"
                       ? pick(lang, "견본 불러오기 완료", "Samples loaded")
                       : bundledState === "partial"
-                      ? pick(lang, "일부만 불러왔어요 — 다시 눌러 이어받기", "Only some loaded — tap again to resume")
+                      ? pick(lang, "일부만 불러왔어요. 다시 눌러 이어받기", "Only some loaded: tap again to resume")
                       : pick(lang, "견본 불러오기 (딸기 잎 16장)", "Load samples (16 strawberry leaves)")}
                   </button>
 
@@ -1940,8 +1940,8 @@ export default function YoloStationPage() {
               <p className="text-sm text-red font-bold">
                 {pick(
                   lang,
-                  "웹캠을 열 수 없어요 — 주소창 왼쪽 자물쇠에서 카메라 권한을 허용하고 다시 눌러요.",
-                  "Couldn't open the webcam — allow camera access from the padlock in the address bar, then try again."
+                  "웹캠을 열 수 없어요. 주소창 왼쪽 자물쇠에서 카메라 권한을 허용하고 다시 눌러요.",
+                  "Couldn't open the webcam. Allow camera access from the padlock in the address bar, then try again."
                 )}
               </p>
               <button
@@ -1957,8 +1957,8 @@ export default function YoloStationPage() {
               <p className="text-xs text-txt3">
                 {pick(
                   lang,
-                  "카메라가 없는 자리여도 괜찮아요 — 다음으로 넘어갈 수 있게 열어 뒀어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
-                  "It's fine if this seat has no camera — we've unlocked the next step for you. Continue with the sample photos, and let your teacher know."
+                  "카메라가 없는 자리여도 괜찮아요. 다음으로 넘어갈 수 있게 열어 뒀어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
+                  "It's fine if this seat has no camera. We've unlocked the next step for you. Continue with the sample photos, and let your teacher know."
                 )}
               </p>
             </div>
@@ -1968,8 +1968,8 @@ export default function YoloStationPage() {
             <p className="text-xs text-txt3 mb-3">
               {pick(
                 lang,
-                "카메라가 켜졌는데 화면이 안 들어와요. 다른 프로그램이 카메라를 쓰고 있을 수 있어요 — 다음으로 넘어갈 수 있게 열어 뒀으니 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
-                "The camera turned on but no picture is coming through — another app may be using it. We've unlocked the next step, so continue with the sample photos and let your teacher know."
+                "카메라가 켜졌는데 화면이 안 들어와요. 다른 프로그램이 카메라를 쓰고 있을 수 있어요. 다음으로 넘어갈 수 있게 열어 뒀으니 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
+                "The camera turned on but no picture is coming through. Another app may be using it. We've unlocked the next step, so continue with the sample photos and let your teacher know."
               )}
             </p>
           )}
@@ -2036,14 +2036,14 @@ export default function YoloStationPage() {
               <>
                 시험 문제(홀드아웃)는 <b>학습을 시작하기 전에</b> 정해야 해요. 학습이 끝난
                 뒤에 고르면 모델이 이미 그 사진을 외웠을 수도 있으니까요. 클릭한 사진마다{" "}
-                <b>시험</b> 배지가 붙고, 그 사진은 학습에서 빠져요 — 남은 사진으로만
+                <b>시험</b> 배지가 붙고, 그 사진은 학습에서 빠져요. 남은 사진으로만
                 학습하고, 이 사진들로만 실력을 확인해요.
               </>,
               <>
                 Test questions (the holdout set) must be decided{" "}
                 <b>before training starts</b>. Choosing them afterward risks the model having
                 already memorized those photos. Each photo you click gets a <b>test</b>{" "}badge
-                and is excluded from training — we train on what&apos;s left, and check the
+                and is excluded from training. We train on what&apos;s left, and check the
                 model&apos;s skill only on these.
               </>
             )}
@@ -2085,7 +2085,7 @@ export default function YoloStationPage() {
 
                   {list.length === 0 ? (
                     <p className="text-sm text-txt3">
-                      {pick(lang, "아직 샘플이 없어요 — ① 견본 데이터 단계에서 먼저 모아주세요.", "No samples yet — collect some in step 1 (Samples) first.")}
+                      {pick(lang, "아직 샘플이 없어요. ① 견본 데이터 단계에서 먼저 모아주세요.", "No samples yet: collect some in step 1 (Samples) first.")}
                     </p>
                   ) : (
                     <>
@@ -2194,14 +2194,14 @@ export default function YoloStationPage() {
                 <>
                   미션(심화): 학습을 한 번 돌려 정상 곡선을 본 다음, <b>learningRate</b>를{" "}
                   <b>0.1</b>로 올려 다시 학습해 보세요. loss가 큰 값에서 <b>더 안 내려가고</b>{" "}
-                  검증 점수가 <b>50%에 붙어</b> 버려요{" "}— 보폭이 너무 커서 최저점을 계속
+                  검증 점수가 <b>50%에 붙어</b> 버려요{" "}: 보폭이 너무 커서 최저점을 계속
                   건너뛴 거예요. 망가진 게 아니라 &lsquo;보폭이 크면 이렇게 된다&rsquo;를 눈으로 본
                   거예요. 실력은 늘 검증 점수로 봐요.
                 </>,
                 <>
                   Mission (advanced): train once and look at a healthy curve, then raise{" "}
                   <b>learningRate</b> to <b>0.1</b> and train again. The loss <b>stops coming
-                  down</b> and the validation score <b>sticks at 50%</b>{" "}— the steps are so
+                  down</b> and the validation score <b>sticks at 50%</b>{" "}: the steps are so
                   big that it keeps stepping over the bottom. Nothing is broken: you just watched
                   what &ldquo;too big a step&rdquo; looks like. Judge skill by the validation
                   score, always.
@@ -2324,7 +2324,7 @@ export default function YoloStationPage() {
         {lossRuns.length > 0 && (
           <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
             <h3 className="text-base font-extrabold mb-1.5">
-              {pick(lang, "실험 ④ · loss를 더 낮춰 보기", "Experiment D — Push the loss lower")}
+              {pick(lang, "실험 ④ · loss를 더 낮춰 보기", "Experiment D: Push the loss lower")}
             </h3>
             <p className="text-sm text-txt2 mb-3">
               {pick(
@@ -2335,7 +2335,7 @@ export default function YoloStationPage() {
                 </>,
                 <>
                   Every time you retrain above with a different <b>epochs</b> or{" "}
-                  <b>learningRate</b>, this run&apos;s result is added as a new row below —
+                  <b>learningRate</b>, this run&apos;s result is added as a new row below,
                   automatically.
                 </>
               )}
@@ -2364,8 +2364,8 @@ export default function YoloStationPage() {
                 <caption className="sr-only">
                   {pick(
                     lang,
-                    "학습 시도 기록 — 회차별 epochs, learningRate, 훈련 loss, 검증 정확도, 홀드아웃 정확도",
-                    "Training attempt log — epochs, learning rate, train loss, validation accuracy, and holdout accuracy per run"
+                    "학습 시도 기록: 회차별 epochs, learningRate, 훈련 loss, 검증 정확도, 홀드아웃 정확도",
+                    "Training attempt log: epochs, learning rate, train loss, validation accuracy, and holdout accuracy per run"
                   )}
                 </caption>
                 <thead>
@@ -2424,8 +2424,8 @@ export default function YoloStationPage() {
                 const last = lossRuns[lossRuns.length - 1];
                 return pick(
                   lang,
-                  `${lossRuns.length}번째 시도가 기록에 추가됐어요 — epochs ${last.epochs}, learningRate ${last.learningRate}, 훈련 loss ${last.trainLoss}, 검증 정확도 ${last.valAcc}%.`,
-                  `Attempt ${lossRuns.length} added to the log — epochs ${last.epochs}, learning rate ${last.learningRate}, train loss ${last.trainLoss}, validation accuracy ${last.valAcc}%.`
+                  `${lossRuns.length}번째 시도가 기록에 추가됐어요. epochs ${last.epochs}, learningRate ${last.learningRate}, 훈련 loss ${last.trainLoss}, 검증 정확도 ${last.valAcc}%.`,
+                  `Attempt ${lossRuns.length} added to the log: epochs ${last.epochs}, learning rate ${last.learningRate}, train loss ${last.trainLoss}, validation accuracy ${last.valAcc}%.`
                 );
               })()}
             </p>
@@ -2460,12 +2460,12 @@ export default function YoloStationPage() {
                     ? pick(
                         lang,
                         "아직 한 판뿐이라 비교할 수 없어요. 값을 바꿔 한 번 더 학습해 보세요.",
-                        "There's only one run so far — nothing to compare yet. Train again with a different value."
+                        "There's only one run so far. Nothing to compare yet. Train again with a different value."
                       )
                     : pick(
                         lang,
-                        "아직 갈리지 않았어요 — epochs나 learningRate를 다른 값으로 바꿔 몇 번 더 학습해 보세요.",
-                        "They haven't diverged yet — try a few more runs with different epochs or learningRate values."
+                        "아직 갈리지 않았어요. epochs나 learningRate를 다른 값으로 바꿔 몇 번 더 학습해 보세요.",
+                        "They haven't diverged yet. Try a few more runs with different epochs or learningRate values."
                       )}
                 </span>
               </p>
@@ -2475,11 +2475,11 @@ export default function YoloStationPage() {
               {pick(
                 lang,
                 <>
-                  지금 설정 — epochs <b className="text-txt2 font-bold">{epochs}</b> ·
+                  지금 설정: epochs <b className="text-txt2 font-bold">{epochs}</b> ·
                   learningRate <b className="text-txt2 font-bold">{learningRate}</b>
                 </>,
                 <>
-                  Current setting — epochs <b className="text-txt2 font-bold">{epochs}</b> ·
+                  Current setting: epochs <b className="text-txt2 font-bold">{epochs}</b> ·
                   learningRate <b className="text-txt2 font-bold">{learningRate}</b>
                 </>
               )}
@@ -2554,13 +2554,13 @@ export default function YoloStationPage() {
                       ? pick(
                           lang,
                           <>
-                            방금 학습의 검증 점수가 {lastValAcc}%로 반반 수준이에요 —
+                            방금 학습의 검증 점수가 {lastValAcc}%로 반반 수준이에요.
                             learningRate를 너무 크게 준 판(미션 심화처럼)일 수 있어요. 지금 채점하면
                             이 결과가 그대로 저장돼요. 위 <b>학습</b> 단계로 돌아가 작은
                             learningRate(예: 0.001)로 다시 학습한 뒤 채점하는 걸 추천해요.
                           </>,
                           <>
-                            This run&apos;s validation score is {lastValAcc}% — close to a coin flip.
+                            This run&apos;s validation score is {lastValAcc}%: close to a coin flip.
                             A learningRate set too high (like the advanced mission) can do this.
                             Grading now saves this result as-is. We recommend going back to the{" "}
                             <b>Training</b> step, retraining with a smaller learningRate (e.g. 0.001),
@@ -2570,19 +2570,19 @@ export default function YoloStationPage() {
                       : pick(
                           lang,
                           <>
-                            방금 학습의 검증 점수가 {lastValAcc}%로 반반 수준이에요 —
+                            방금 학습의 검증 점수가 {lastValAcc}%로 반반 수준이에요.
                             learningRate는 이미 기본값(0.001) 이하라 그게 원인은 아니에요. 시험
                             문제가 유난히 어려웠거나 홀드아웃 장수가 적어 우연히 낮게 나왔을 수
-                            있어요. 지금 채점하면 이 결과가 그대로 저장돼요 — 궁금하면 위{" "}
+                            있어요. 지금 채점하면 이 결과가 그대로 저장돼요. 궁금하면 위{" "}
                             <b>시험 문제 고르기</b> 단계에서 다른 사진으로 바꾸거나, 견본을 더
                             모아 다시 학습해 봐도 좋아요.
                           </>,
                           <>
-                            This run&apos;s validation score is {lastValAcc}% — close to a coin
+                            This run&apos;s validation score is {lastValAcc}%: close to a coin
                             flip, but learningRate is already at or below the default (0.001), so
                             that&apos;s not the cause. The test questions may have been unusually
                             hard, or the holdout sample is small enough for this to happen by
-                            chance. Grading now saves this result as-is — if you&apos;re curious,
+                            chance. Grading now saves this result as-is: if you&apos;re curious,
                             try different test questions in the <b>Pick test questions</b> step, or
                             gather more samples and retrain.
                           </>
@@ -2638,8 +2638,8 @@ export default function YoloStationPage() {
                         <p className="text-xs text-txt3 mt-1">
                           {pick(
                             lang,
-                            `${holdout.length}장 중 ${gradedCorrect}장을 맞혀서 ${finalAcc}%예요. 한 장 차이는 ${(100 / holdout.length).toFixed(1)}%p — 시험이 ${holdout.length}장뿐이라 점수가 큰 단위로 움직여요.`,
-                            `${gradedCorrect} out of ${holdout.length} correct, so ${finalAcc}%. One photo is worth ${(100 / holdout.length).toFixed(1)} points — with only ${holdout.length} test questions, the score moves in big steps.`
+                            `${holdout.length}장 중 ${gradedCorrect}장을 맞혀서 ${finalAcc}%예요. 한 장 차이는 ${(100 / holdout.length).toFixed(1)}%p: 시험이 ${holdout.length}장뿐이라 점수가 큰 단위로 움직여요.`,
+                            `${gradedCorrect} out of ${holdout.length} correct, so ${finalAcc}%. One photo is worth ${(100 / holdout.length).toFixed(1)} points. With only ${holdout.length} test questions, the score moves in big steps.`
                           )}
                         </p>
                       )}
@@ -2739,12 +2739,12 @@ export default function YoloStationPage() {
                     {pick(
                       lang,
                       <>
-                        그래서 신뢰도 <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)}{" "}—
+                        그래서 신뢰도 <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)}예요.
                         좋은 AI는 모를 때 &lsquo;모른다&rsquo;고 말해요.
                       </>,
                       <>
                         That&apos;s why below <b>{HOLD_THRESHOLD}% confidence</b> the model says{" "}
-                        {holdLabelText(lang)}{" "}— good AI says &lsquo;I don&apos;t know&rsquo; when
+                        {holdLabelText(lang)}. Good AI says &lsquo;I don&apos;t know&rsquo; when
                         it doesn&apos;t.
                       </>
                     )}
@@ -2806,13 +2806,13 @@ export default function YoloStationPage() {
                     {TP + FP > 0
                       ? pick(
                           lang,
-                          `precision = ${Math.round((TP / (TP + FP)) * 100)}% — 위 화면의 정밀도와 일치해요.`,
-                          `precision = ${Math.round((TP / (TP + FP)) * 100)}% — matches the precision shown above.`
+                          `precision = ${Math.round((TP / (TP + FP)) * 100)}%: 위 화면의 정밀도와 일치해요.`,
+                          `precision = ${Math.round((TP / (TP + FP)) * 100)}%. Matches the precision shown above.`
                         )
                       : pick(
                           lang,
-                          "이번 시험에서는 '병'이라고 판정한 사진이 없어서 0으로 나누게 돼요 — 값을 매길 수 없어요.",
-                          "No photo was judged 'disease' this time, so this divides by zero — there's no value to report."
+                          "이번 시험에서는 '병'이라고 판정한 사진이 없어서 0으로 나누게 돼요. 값을 매길 수 없어요.",
+                          "No photo was judged 'disease' this time, so this divides by zero. There's no value to report."
                         )}
                   </p>
                 )}
@@ -2848,13 +2848,13 @@ export default function YoloStationPage() {
                         {TP + FN > 0
                           ? pick(
                               lang,
-                              `recall = ${Math.round((TP / (TP + FN)) * 100)}% — 진짜 병 ${TP + FN}장 중 ${TP}장을 찾아냈어요.`,
-                              `recall = ${Math.round((TP / (TP + FN)) * 100)}% — you found ${TP} of the ${TP + FN} truly diseased photos.`
+                              `recall = ${Math.round((TP / (TP + FN)) * 100)}%: 진짜 병 ${TP + FN}장 중 ${TP}장을 찾아냈어요.`,
+                              `recall = ${Math.round((TP / (TP + FN)) * 100)}%. You found ${TP} of the ${TP + FN} truly diseased photos.`
                             )
                           : pick(
                               lang,
-                              "이번 시험에는 진짜 '병' 사진이 없어서 0으로 나누게 돼요 — 값을 매길 수 없어요.",
-                              "There were no truly diseased photos this time, so this divides by zero — there's no value to report."
+                              "이번 시험에는 진짜 '병' 사진이 없어서 0으로 나누게 돼요. 값을 매길 수 없어요.",
+                              "There were no truly diseased photos this time, so this divides by zero. There's no value to report."
                             )}
                       </p>
                     )}
@@ -2893,13 +2893,13 @@ export default function YoloStationPage() {
                           {TP + FP > 0 && TP + FN > 0
                             ? pick(
                                 lang,
-                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}% — 한쪽만 높아서는 F1이 올라가지 않아요. 그래서 평균이 아니라 이 식을 써요.`,
-                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}% — F1 doesn't rise unless both are good. That's why it isn't a plain average.`
+                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}%: 한쪽만 높아서는 F1이 올라가지 않아요. 그래서 평균이 아니라 이 식을 써요.`,
+                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}%: F1 doesn't rise unless both are good. That's why it isn't a plain average.`
                               )
                             : pick(
                                 lang,
-                                "정밀도나 재현율 중 하나를 매길 수 없어서 F1도 나오지 않아요 — 식의 뜻만 확인해요.",
-                                "One of precision/recall has no value, so F1 has none either — just check what the formula means."
+                                "정밀도나 재현율 중 하나를 매길 수 없어서 F1도 나오지 않아요. 식의 뜻만 확인해요.",
+                                "One of precision/recall has no value, so F1 has none either. Just check what the formula means."
                               )}
                         </span>
                       </p>
@@ -2913,7 +2913,7 @@ export default function YoloStationPage() {
             {state.yolo_runs.length > 0 && (
               <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                 <h3 className="text-base font-extrabold mb-2">
-                  {pick(lang, "실험 기록 — epoch별 정확도 비교", "Experiment log — accuracy by epoch")}
+                  {pick(lang, "실험 기록: epoch별 정확도 비교", "Experiment log: accuracy by epoch")}
                 </h3>
                 <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
                   <Target className="w-4 h-4 shrink-0 mt-0.5" />
@@ -2970,8 +2970,8 @@ export default function YoloStationPage() {
                     <span>
                       {pick(
                         lang,
-                        "샘플 구성이 그대로면 시험 문제(홀드아웃)도 그대로 유지돼요 — epoch만 바꿔 다시 학습하면 같은 문제로 공정하게 비교할 수 있어요. (샘플을 추가하거나 비우면 문제를 새로 뽑아요)",
-                        "As long as the sample set stays the same, the test questions (holdout) stay the same too — retraining with only the epoch changed compares fairly on the same questions. (Adding or clearing samples re-picks the questions.)"
+                        "샘플 구성이 그대로면 시험 문제(홀드아웃)도 그대로 유지돼요. epoch만 바꿔 다시 학습하면 같은 문제로 공정하게 비교할 수 있어요. (샘플을 추가하거나 비우면 문제를 새로 뽑아요)",
+                        "As long as the sample set stays the same, the test questions (holdout) stay the same too. Retraining with only the epoch changed compares fairly on the same questions. (Adding or clearing samples re-picks the questions.)"
                       )}
                     </span>
                   </p>
@@ -3028,8 +3028,8 @@ export default function YoloStationPage() {
               <p className="text-sm sm:text-base text-txt3">
                 {pick(
                   lang,
-                  "학습과 홀드아웃 평가를 마치면 비교 실험을 할 수 있어요. (새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요 — 사진은 이 화면 안에만 있어요)",
-                  "Finish training and holdout evaluation to run comparison experiments. (If you refreshed, start again from step ① Sample data — the photos live only on this screen.)"
+                  "학습과 홀드아웃 평가를 마치면 비교 실험을 할 수 있어요. (새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요. 사진은 이 화면 안에만 있어요)",
+                  "Finish training and holdout evaluation to run comparison experiments. (If you refreshed, start again from step ① Sample data. The photos live only on this screen.)"
                 )}
               </p>
             </div>
@@ -3038,7 +3038,7 @@ export default function YoloStationPage() {
               {/* 실험 A — 데이터 양 */}
               <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                 <h3 className="text-base font-extrabold mb-1.5">
-                  {pick(lang, "실험 A — 데이터가 적으면 어떻게 될까?", "Experiment A — what if there's less data?")}
+                  {pick(lang, "실험 A: 데이터가 적으면 어떻게 될까?", "Experiment A: what if there's less data?")}
                 </h3>
                 <p className="text-sm text-txt2 mb-3">
                   {pick(
@@ -3067,7 +3067,7 @@ export default function YoloStationPage() {
                     ? pick(lang, `비교 학습 중… epoch ${expProgress[0]}/${expProgress[1]}`, `Comparison training… epoch ${expProgress[0]}/${expProgress[1]}`)
                     : expA
                     ? pick(lang, "실험 A 다시 돌리기", "Run experiment A again")
-                    : pick(lang, `실험 A 시작 — 클래스당 ${expAPlannedLabel}장으로 학습`, `Start experiment A — train on ${expAPlannedLabel} per class`)}
+                    : pick(lang, `실험 A 시작: 클래스당 ${expAPlannedLabel}장으로 학습`, `Start experiment A: train on ${expAPlannedLabel} per class`)}
                 </button>
                 {expA && finalAcc != null && (
                   <>
@@ -3113,15 +3113,15 @@ export default function YoloStationPage() {
                           // 사진으로 학습됐으므로 "데이터 양" 인과를 주장하면 안 된다.
                           pick(
                             lang,
-                            "이번엔 데이터가 실제로 줄지 않았어요 — 학습 풀이 이미 목표 장수보다 적어서 기준 모델과 똑같은 사진으로 다시 학습됐어요. 그러니 점수 차이는 데이터 양이 아니라 학습마다 조금씩 다르게 시작하는 우연일 뿐이에요.",
-                            "This time the data didn't actually shrink — the training pool was already smaller than the target, so this run retrained on the very same photos as the baseline. So any score gap here isn't about data amount — it's just the randomness between training runs."
+                            "이번엔 데이터가 실제로 줄지 않았어요. 학습 풀이 이미 목표 장수보다 적어서 기준 모델과 똑같은 사진으로 다시 학습됐어요. 그러니 점수 차이는 데이터 양이 아니라 학습마다 조금씩 다르게 시작하는 우연일 뿐이에요.",
+                            "This time the data didn't actually shrink. The training pool was already smaller than the target, so this run retrained on the very same photos as the baseline. So any score gap here isn't about data amount. It's just the randomness between training runs."
                           )
                         : finalAcc - expA.acc > 0
                         ? pick(lang, "데이터가 적으면 모델이 배울 재료가 부족해요.", "With less data, the model has less material to learn from.")
                         : pick(
                             lang,
-                            `이번 판은 적은 데이터가 더 나았네요 — 시험 문제가 ${holdout.length}장뿐이라 한 장만 달라져도 ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10}%p가 움직여요. 여러 번 돌려 보면 대체로 데이터가 많은 쪽이 유리해요.`,
-                            `This time less data actually did better — with only ${holdout.length} test questions, one photo swings the score by ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10} points. Run it several times and more data usually wins out.`
+                            `이번 판은 적은 데이터가 더 나았네요. 시험 문제가 ${holdout.length}장뿐이라 한 장만 달라져도 ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10}%p가 움직여요. 여러 번 돌려 보면 대체로 데이터가 많은 쪽이 유리해요.`,
+                            `This time less data actually did better. With only ${holdout.length} test questions, one photo swings the score by ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10} points. Run it several times and more data usually wins out.`
                           )}
                     </p>
                   </>
@@ -3131,20 +3131,20 @@ export default function YoloStationPage() {
               {/* 실험 B — 라벨 오염 */}
               <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                 <h3 className="text-base font-extrabold mb-1.5">
-                  {pick(lang, "실험 B — 라벨이 틀리면 어떻게 될까?", "Experiment B — what if labels are wrong?")}
+                  {pick(lang, "실험 B: 라벨이 틀리면 어떻게 될까?", "Experiment B: what if labels are wrong?")}
                 </h3>
                 <p className="text-sm text-txt2 mb-3">
                   {pick(
                     lang,
                     <>
                       학습 사진 몇 장의 라벨(정답표)을 <b>일부러 반대로</b> 붙이고 다시
-                      학습해 봐요. 라벨은 이 실험 안에서만 뒤집어요 — 진짜 데이터와 저장된
+                      학습해 봐요. 라벨은 이 실험 안에서만 뒤집어요. 진짜 데이터와 저장된
                       모델은 그대로예요.
                     </>,
                     <>
                       Let&apos;s flip the label (answer) on a few training photos{" "}
                       <b>on purpose</b>{" "}
-                      and retrain. The flip only happens inside this experiment — the real data
+                      and retrain. The flip only happens inside this experiment. The real data
                       and saved model stay untouched.
                     </>
                   )}
@@ -3212,7 +3212,7 @@ export default function YoloStationPage() {
           {/* 실험 기록 — 방별 스토어에 저장돼 새로고침에도 남는다 */}
           {qualityRuns.length > 0 && (
             <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-              <h3 className="text-base font-extrabold mb-2">{pick(lang, "실험 기록 — 데이터 품질", "Experiment log — data quality")}</h3>
+              <h3 className="text-base font-extrabold mb-2">{pick(lang, "실험 기록: 데이터 품질", "Experiment log: data quality")}</h3>
               <div className="overflow-hidden rounded-xl border border-brd max-w-xl">
                 <table className="w-full text-sm">
                   <thead>
@@ -3275,12 +3275,12 @@ export default function YoloStationPage() {
             {pick(
               lang,
               <>
-                신뢰도가 기준보다 낮으면 {holdLabelText(lang)} — 판정 자체를 안 해요. 아래
+                신뢰도가 기준보다 낮으면 {holdLabelText(lang)}예요. 판정 자체를 안 해요. 아래
                 숫자는 ⑤ 홀드아웃 평가에서 내 모델이 장마다 실제로 낸 신뢰도를, 기준만
                 바꿔 다시 채점한 값이에요.
               </>,
               <>
-                Below the threshold confidence, the model says {holdLabelText(lang)}{" "}— it
+                Below the threshold confidence, the model says {holdLabelText(lang)}{" "}: it
                 doesn&apos;t judge at all. The numbers below are the confidence your model actually
                 gave each photo in step 5, re-graded with only the threshold changed.
               </>
@@ -3292,8 +3292,8 @@ export default function YoloStationPage() {
               <p className="text-sm sm:text-base text-txt3">
                 {pick(
                   lang,
-                  "홀드아웃 평가를 마치면 이 실험을 할 수 있어요. (새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요 — 사진은 이 화면 안에만 있어요)",
-                  "Finish the holdout evaluation to run this experiment. (If you refreshed, start again from step ① Sample data — the photos live only on this screen.)"
+                  "홀드아웃 평가를 마치면 이 실험을 할 수 있어요. (새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요. 사진은 이 화면 안에만 있어요)",
+                  "Finish the holdout evaluation to run this experiment. (If you refreshed, start again from step ① Sample data. The photos live only on this screen.)"
                 )}
               </p>
             </div>
@@ -3384,7 +3384,7 @@ export default function YoloStationPage() {
                   {pick(
                     lang,
                     "기준을 높일수록(깐깐할수록) 판정하는 장수는 줄고, 판정한 것의 정확도는 대체로 올라요. 확실할 때만 말하게 되는 거예요.",
-                    "The stricter (higher) the threshold, the fewer photos get judged, and accuracy on the judged ones generally rises — it only speaks up when it's sure."
+                    "The stricter (higher) the threshold, the fewer photos get judged, and accuracy on the judged ones generally rises. It only speaks up when it's sure."
                   )}
                 </span>
               </p>
@@ -3410,7 +3410,7 @@ export default function YoloStationPage() {
               조건(thresholdMoved)에는 영향이 없다. */}
           <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
             <h3 className="text-base font-extrabold mb-1.5">
-              {pick(lang, "실험 ③ · AI는 어디를 봤을까", "Experiment C — Where did the AI look?")}
+              {pick(lang, "실험 ③ · AI는 어디를 봤을까", "Experiment C: Where did the AI look?")}
             </h3>
             <p className="text-sm text-txt2 mb-3">
               {pick(
@@ -3420,7 +3420,7 @@ export default function YoloStationPage() {
                   때 사진의 어느 자리를 크게 봤는지 색으로 보여줘요.
                 </>,
                 <>
-                  Pick one of your own photos and run it — it shows, in color on the photo,
+                  Pick one of your own photos and run it. It shows, in color on the photo,
                   which spot <b>your model</b> leaned on most to make that call.
                 </>
               )}
@@ -3431,7 +3431,7 @@ export default function YoloStationPage() {
                 {pick(
                   lang,
                   "학습·평가를 마치면 이 실험도 할 수 있어요. (새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요. 사진은 이 화면 안에만 있어요)",
-                  "Finish training and evaluation to run this experiment too. (If you refreshed, start again from step ① Sample data — the photos live only on this screen.)"
+                  "Finish training and evaluation to run this experiment too. (If you refreshed, start again from step ① Sample data. The photos live only on this screen.)"
                 )}
               </p>
             ) : camPool.length === 0 ? (
@@ -3439,7 +3439,7 @@ export default function YoloStationPage() {
                 {pick(
                   lang,
                   "고를 사진이 없어요. 새로 고침으로 이번 화면의 사진이 사라졌어요.",
-                  "There are no photos to pick from — they were lost on refresh."
+                  "There are no photos to pick from. They were lost on refresh."
                 )}
               </p>
             ) : (
@@ -3468,7 +3468,7 @@ export default function YoloStationPage() {
                       : pick(lang, "히트맵 만드는 중…", "Building the heatmap…")
                     : camResult
                     ? pick(lang, "실험 ③ 다시 실행", "Run experiment C again")
-                    : pick(lang, "실험 ③ 실행 · 고른 사진으로 히트맵 만들기", "Run experiment C — build a heatmap from the photo")}
+                    : pick(lang, "실험 ③ 실행 · 고른 사진으로 히트맵 만들기", "Run experiment C: build a heatmap from the photo")}
                 </button>
 
                 {camResult && (
@@ -3481,10 +3481,10 @@ export default function YoloStationPage() {
                     <p role="status" className="sr-only">
                       {pick(
                         lang,
-                        `실험 ③ 결과 — ${
+                        `실험 ③ 결과: ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
                         }, 신뢰도 ${camResult.pred.confidence}%. 히트맵이 그려졌어요. AI가 가장 크게 본 자리는 ${hottestRegionLabel(camResult.grid, lang)}예요.`,
-                        `Experiment C result — ${
+                        `Experiment C result: ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
                         }, confidence ${camResult.pred.confidence}%. Heatmap generated. The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}.`
                       )}
@@ -3498,7 +3498,7 @@ export default function YoloStationPage() {
                         `히트맵이 그려진 사진 · ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
                         }, 신뢰도 ${camResult.pred.confidence}% · AI가 가장 크게 본 자리는 ${hottestRegionLabel(camResult.grid, lang)}예요`,
-                        `Photo with heatmap overlay — ${
+                        `Photo with heatmap overlay: ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
                         }, confidence ${camResult.pred.confidence}% · The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}`
                       )}
@@ -3538,7 +3538,7 @@ export default function YoloStationPage() {
                       <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                         <Eye className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
-                          {pick(lang, "빨간 곳일수록(진하게 덮인 곳일수록) 이 판정에 크게 쓴 자리예요.", "The redder — and more opaquely covered — the spot, the more this judgment leaned on it.")}
+                          {pick(lang, "빨간 곳일수록(진하게 덮인 곳일수록) 이 판정에 크게 쓴 자리예요.", "The redder: and more opaquely covered: the spot, the more this judgment leaned on it.")}
                           {camResult.method === "occlusion" && (
                             <>
                               {" "}
@@ -3551,7 +3551,7 @@ export default function YoloStationPage() {
                         {pick(
                           lang,
                           "잎이 아닌 배경이 빨갛게 나오면, 그 판정은 의심해 보세요. 판단보류를 두는 이유와 같아요.",
-                          "If the background, not the leaf, comes out red, be suspicious of that judgment — the same reason we hold judgment at low confidence."
+                          "If the background, not the leaf, comes out red, be suspicious of that judgment. The same reason we hold judgment at low confidence."
                         )}
                       </p>
                     </div>
@@ -3580,12 +3580,12 @@ export default function YoloStationPage() {
                     lang,
                     <>
                       방금 학습한 <b>내 모델</b>에 시험 문제 한 장을 무작위로 넣어봐요. 신뢰도가{" "}
-                      <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)} — 결과는 DB에
+                      <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)}결과는 DB에
                       저장돼요.
                     </>,
                     <>
                       Feed <b>your model</b>, just trained, a random test question. Below{" "}
-                      <b>{HOLD_THRESHOLD}% confidence</b> it says {holdLabelText(lang)} — the
+                      <b>{HOLD_THRESHOLD}% confidence</b> it says {holdLabelText(lang)}. The
                       result is saved to the DB.
                     </>
                   )}
@@ -3644,8 +3644,8 @@ export default function YoloStationPage() {
                           <p className="text-sm text-txt2 mt-1.5">
                             {pick(
                               lang,
-                              `신뢰도 ${lastDiag.confidence}% — ${HOLD_THRESHOLD}% 미만이라 판정을 보류했어요.`,
-                              `Confidence ${lastDiag.confidence}% — below ${HOLD_THRESHOLD}%, so the judgment was held.`
+                              `신뢰도 ${lastDiag.confidence}%: ${HOLD_THRESHOLD}% 미만이라 판정을 보류했어요.`,
+                              `Confidence ${lastDiag.confidence}%: below ${HOLD_THRESHOLD}%, so the judgment was held.`
                             )}
                           </p>
                         </>
@@ -3682,13 +3682,13 @@ export default function YoloStationPage() {
                     <>
                       새로 고쳐서 이 화면의 견본과 학습 상태는 사라졌어요. 하지만{" "}
                       <b>학습해 둔 모델은 이 PC에 저장돼 있어요</b> (홀드아웃 정확도{" "}
-                      {savedMeta.accuracy}%) — <b>STEP 4</b>에서 웹캠으로 찍은
+                      {savedMeta.accuracy}%): <b>STEP 4</b>에서 웹캠으로 찍은
                       잎을 판정하는 데 그대로 쓸 수 있어요.
                     </>,
                     <>
                       This screen&apos;s samples and training state were lost on refresh. But{" "}
                       <b>the trained model is still saved on this PC</b> (holdout accuracy{" "}
-                      {savedMeta.accuracy}%) — <b>STEP 4</b> can still use it to judge leaves
+                      {savedMeta.accuracy}%): <b>STEP 4</b> can still use it to judge leaves
                       shot with the webcam.
                     </>
                   )}
@@ -3747,13 +3747,13 @@ export default function YoloStationPage() {
                           lang,
                           <>
                             이 PC 는 브라우저 저장(IndexedDB)이 막혀 있어 모델을{" "}
-                            <b>이 탭 안에만</b> 들고 있어요. <b>이 탭을 닫지 마세요</b> — 닫으면
+                            <b>이 탭 안에만</b> 들고 있어요. <b>이 탭을 닫지 마세요</b>. 닫으면
                             모델이 사라져 STEP 4 에서 다시 학습해야 해요. 이대로{" "}
                             <b>STEP 4</b>로 가면 그대로 판정할 수 있어요.
                           </>,
                           <>
                             This PC blocks browser storage (IndexedDB), so the model is kept{" "}
-                            <b>in this tab only</b>. <b>Don&apos;t close this tab</b> — closing it
+                            <b>in this tab only</b>. <b>Don&apos;t close this tab</b>. Closing it
                             loses the model and you would have to train again. Go to{" "}
                             <b>STEP 4</b> in this tab and it will judge fine.
                           </>
@@ -3762,13 +3762,13 @@ export default function YoloStationPage() {
                           lang,
                           <>
                             학습된 모델은 <b>이 PC 브라우저(IndexedDB)</b>에 방 번호별로
-                            저장됐어요. <b>STEP 4</b>에서 이 모델로 잎을 판정해요 — 웹캠이 있으면
+                            저장됐어요. <b>STEP 4</b>에서 이 모델로 잎을 판정해요. 웹캠이 있으면
                             직접 찍은 잎으로, 없으면 체험 카메라의 견본 잎으로 해요.
                           </>,
                           <>
                             The trained model is saved per room in{" "}
                             <b>this PC&apos;s browser (IndexedDB)</b>. <b>STEP 4</b> judges leaves
-                            with this model — ones you shoot yourself if a webcam is available, or
+                            with this model. Ones you shoot yourself if a webcam is available, or
                             sample leaves from the practice camera if not.
                           </>
                         )}
@@ -3822,8 +3822,8 @@ export default function YoloStationPage() {
               <AlertTriangle className="w-4 h-4 shrink-0" />
               {pick(
                 lang,
-                "AI 엔진 받아오기가 오래 걸리고 있어요 — 교실에서 여러 대가 한꺼번에 받으면 그럴 수 있어요. 그대로 두면 곧 열리고, 너무 오래면 아래를 눌러 다시 받아요. 계속 안 되면 선생님께 알려 주세요.",
-                "The AI engine is taking a while — that happens when many PCs download it at once. It should open shortly; if it takes too long, press below to fetch it again. Tell your teacher if it keeps failing."
+                "AI 엔진 받아오기가 오래 걸리고 있어요. 교실에서 여러 대가 한꺼번에 받으면 그럴 수 있어요. 그대로 두면 곧 열리고, 너무 오래면 아래를 눌러 다시 받아요. 계속 안 되면 선생님께 알려 주세요.",
+                "The AI engine is taking a while. That happens when many PCs download it at once. It should open shortly; if it takes too long, press below to fetch it again. Tell your teacher if it keeps failing."
               )}
             </p>
             <button

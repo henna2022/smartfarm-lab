@@ -52,7 +52,7 @@ export function makeWord(s: string, iRef: { i: number }) {
 export function gotClause(w: string): [string, string] {
   return w.length > 0
     ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
-    : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here — something is missing."];
+    : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here: something is missing."];
 }
 
 /** 다음 글자가 "정확히 한 칸" 공백인지 검사하는 공용 헬퍼.
@@ -75,8 +75,8 @@ export function makeSpaceAfter(
         ? pick(lang, u.ko, u.en)
         : pick(
             lang,
-            "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
-            "The statement isn't finished yet — write all the way to the semicolon (;)."
+            "문장이 아직 끝나지 않았어요. 세미콜론(;)까지 마저 써요.",
+            "The statement isn't finished yet. Write all the way to the semicolon (;)."
           );
     }
     if (s[iRef.i] !== " ")
@@ -88,8 +88,8 @@ export function makeSpaceAfter(
         ? pick(lang, d.ko, d.en)
         : pick(
             lang,
-            `띄어쓰기는 한 칸만 써요 — 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
-            `Use just one space — there are two or more spaces after "${labelEn}".`
+            `띄어쓰기는 한 칸만 써요. 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
+            `Use just one space. There are two or more spaces after "${labelEn}".`
           );
     }
     return null;

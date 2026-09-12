@@ -25,8 +25,8 @@ function checkCodeLine(
   const word = makeWord(s, iRef);
   const spaceAfter = makeSpaceAfter(s, iRef, lang, {
     unfinished: {
-      ko: `${lineNo}번째 줄이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.`,
-      en: `Line ${lineNo} isn't finished yet — write all the way to the semicolon (;).`,
+      ko: `${lineNo}번째 줄이 아직 끝나지 않았어요. 세미콜론(;)까지 마저 써요.`,
+      en: `Line ${lineNo} isn't finished yet. Write all the way to the semicolon (;).`,
     },
   });
 
@@ -134,7 +134,7 @@ function checkCodeLine(
     if (s[iRef.i] === " ")
       return m(
         "세미콜론(;)은 띄지 않고 바로 앞 글자 뒤에 붙여 써요.",
-        "Don't add a space before the semicolon (;) — put it right after."
+        "Don't add a space before the semicolon (;). Put it right after."
       );
     return m(
       `${lineNo}번째 줄은 세미콜론(;)으로 끝나야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
@@ -172,8 +172,8 @@ export function checkCameraCode(input: string, lang: Lang = "ko"): CodeCheck {
     );
   if (lines.length > 2)
     return m(
-      "정확히 두 줄만 입력해요 — 지금은 줄이 그보다 많아요.",
-      "Type exactly two lines — you currently have more than that."
+      "정확히 두 줄만 입력해요. 지금은 줄이 그보다 많아요.",
+      "Type exactly two lines. You currently have more than that."
     );
 
   const r1 = checkCodeLine(lines[0], 1, "shot", "webcam.capture()", lang);
@@ -280,7 +280,7 @@ export function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
     if (s[iRef.i] === " ")
       return m(
         "세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.",
-        "Don't add a space before the semicolon (;) — put it right after the number."
+        "Don't add a space before the semicolon (;). Put it right after the number."
       );
     return m(
       `숫자 다음은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
@@ -301,8 +301,8 @@ export function checkHoldCell(input: string, lang: Lang = "ko"): HoldCheck {
   //   STEP 2 ⑦ threshold 는 같은 실수를 오류로 돌려세운다. 여기도 같은 말을 한다.
   if (num > 1)
     return m(
-      `기준은 0~1 사이 비율로 써요 — ${numStr}%는 ${(num / 100).toFixed(2)}예요.`,
-      `Write HOLD as a 0-1 ratio — ${numStr}% is ${(num / 100).toFixed(2)}.`
+      `기준은 0~1 사이 비율로 써요. ${numStr}%는 ${(num / 100).toFixed(2)}예요.`,
+      `Write HOLD as a 0-1 ratio: ${numStr}% is ${(num / 100).toFixed(2)}.`
     );
   let clamped = false;
   if (num < HOLD_CELL_MIN) {

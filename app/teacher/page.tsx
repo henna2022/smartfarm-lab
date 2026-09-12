@@ -79,13 +79,13 @@ function resetDetail(r: ResetResult, lang: Lang): string {
         ? "Scores cleared (rows remain but disappear from the table)"
         : "점수를 비웠어요 (행은 남지만 표에서 사라져요)";
     case "NOTHING_TO_CLEAR":
-      return lang === "en" ? "Nothing to clear — it was already empty" : "지울 점수가 없었어요 — 이미 비어 있었어요";
+      return lang === "en" ? "Nothing to clear. It was already empty" : "지울 점수가 없었어요. 이미 비어 있었어요";
     case "UNREACHABLE":
       return lang === "en" ? "Couldn't reach the server" : "서버에 닿지 못했어요";
     case "VERIFY_FAILED":
       return lang === "en"
-        ? "Couldn't confirm after clearing — refresh and check for yourself"
-        : "비운 뒤 확인에 실패했어요 — 화면을 새로 고쳐 직접 확인해 주세요";
+        ? "Couldn't confirm after clearing. Refresh and check for yourself"
+        : "비운 뒤 확인에 실패했어요. 화면을 새로 고쳐 직접 확인해 주세요";
     case "LEFT": {
       // 실행할 문장을 그대로 준다 — 「서비스 키를 넣으세요」는 재배포가 필요해
       //   수업 중에는 따를 수 없는 조치다. 키는 다음 수업 준비로 남긴다.
@@ -99,19 +99,19 @@ function resetDetail(r: ResetResult, lang: Lang): string {
             ? `${r.left} room(s) still have scores`
             : `${r.left}개 방의 점수가 남아 있어요`;
       return lang === "en"
-        ? `${head} — run "${sql}" in the Supabase SQL Editor now, and set EDU_SUPABASE_SERVICE_KEY before the next class`
-        : `${head} — 지금은 Supabase SQL Editor 에서 ${sql} 를 실행하면 되고, 다음 수업 전에 서비스 키(EDU_SUPABASE_SERVICE_KEY)를 넣어 주세요`;
+        ? `${head}: run "${sql}" in the Supabase SQL Editor now, and set EDU_SUPABASE_SERVICE_KEY before the next class`
+        : `${head}: 지금은 Supabase SQL Editor 에서 ${sql} 를 실행하면 되고, 다음 수업 전에 서비스 키(EDU_SUPABASE_SERVICE_KEY)를 넣어 주세요`;
     }
     default:
       // 서비스 키 조언은 서버가 「권한 문제」라고 표시했을 때만 — 5xx 는 상류 장애라
       //   키를 넣어도 그대로다(교사를 헛돌게 한다).
       return r.needsServiceKey
         ? lang === "en"
-          ? `Failed (HTTP ${r.status}) — ${needs}`
-          : `실패 (HTTP ${r.status}) — ${needs}`
+          ? `Failed (HTTP ${r.status}): ${needs}`
+          : `실패 (HTTP ${r.status}): ${needs}`
         : lang === "en"
-          ? `Failed (HTTP ${r.status}) — the database didn't accept it. Try again in a moment.`
-          : `실패 (HTTP ${r.status}) — 데이터베이스가 받아 주지 않았어요. 잠시 뒤 다시 해 보세요.`;
+          ? `Failed (HTTP ${r.status}). The database didn't accept it. Try again in a moment.`
+          : `실패 (HTTP ${r.status}): 데이터베이스가 받아 주지 않았어요. 잠시 뒤 다시 해 보세요.`;
   }
 }
 
@@ -168,15 +168,15 @@ const COPY = {
     ),
     notConfigured: "교육용 데이터베이스가 설정되지 않은 빌드예요. 리더보드는 실물 모드에서만 동작합니다.",
     noScores: "아직 올라온 기록이 없어요. 방에서 홀드아웃 평가를 마치면 최고 기록이 여기에 올라와요.",
-    cancelled: "취소했어요 — 아무것도 지우지 않았습니다.",
+    cancelled: "취소했어요. 아무것도 지우지 않았습니다.",
     readFailed:
-      "리더보드를 읽지 못하고 있어요 — 인터넷이나 교육용 데이터베이스 상태를 확인해 주세요. 방들이 이미 기록을 올렸어도 여기에는 안 보입니다(학생 실습은 그대로 진행돼요).",
+      "리더보드를 읽지 못하고 있어요. 인터넷이나 교육용 데이터베이스 상태를 확인해 주세요. 방들이 이미 기록을 올렸어도 여기에는 안 보입니다(학생 실습은 그대로 진행돼요).",
     tableMissing:
-      "리더보드 표(room_scores)가 데이터베이스에 아직 없어요 — migration-003-explore.sql 을 실행하면 그때부터 기록이 올라옵니다. 학생 실습은 그대로 진행돼요(리더보드만 비어 있습니다).",
+      "리더보드 표(room_scores)가 데이터베이스에 아직 없어요. migration-003-explore.sql 을 실행하면 그때부터 기록이 올라옵니다. 학생 실습은 그대로 진행돼요(리더보드만 비어 있습니다).",
     // 표가 이미 떠 있는 채로 갱신만 멈춘 자리 — 예전에는 아무 말도 없어서, 교사에게
     //   남는 단서가 「마지막 갱신」이 안 움직인다는 것뿐이었다.
     staleTable:
-      "리더보드 갱신이 멈췄어요 — 아래 표는 마지막으로 받아 둔 값이라 지금 상태와 다를 수 있어요. 인터넷과 교육용 데이터베이스를 확인해 주세요. 학생 실습은 그대로 진행돼요.",
+      "리더보드 갱신이 멈췄어요. 아래 표는 마지막으로 받아 둔 값이라 지금 상태와 다를 수 있어요. 인터넷과 교육용 데이터베이스를 확인해 주세요. 학생 실습은 그대로 진행돼요.",
     roomsPosted: (n: number, total: number) => `${total}개 방 중 ${n}개 방이 기록을 올렸어요`,
     roomsMissing: (rooms: string) => ` · 아직 없는 방 ${rooms}번`,
     notConfiguredReset:
@@ -231,7 +231,7 @@ const COPY = {
       "This wipes the records of all 15 rooms stored on this PC (other PCs and the server are untouched). It can't be undone. Continue?",
     reassignBtn: "Reassign room (for teachers)",
     reassignConfirm1: "Reassign this PC's room? You'll return to the room selection screen.",
-    reassignConfirm2: "Only the room lock is released — room data stays. Continue?",
+    reassignConfirm2: "Only the room lock is released. Room data stays. Continue?",
     reassignDone: "This PC's room assignment is unlocked. Press ‘To the lab’ to see the room selection screen.",
     labName: "Smart Farm Lab",
     teacherBadge: "Teacher view",
@@ -244,13 +244,13 @@ const COPY = {
     ),
     notConfigured: "This build has no education database configured. The leaderboard only works in live mode.",
     noScores: "No results yet. Once a room finishes its holdout evaluation, its best score will show up here.",
-    cancelled: "Cancelled — nothing was cleared.",
+    cancelled: "Cancelled: nothing was cleared.",
     readFailed:
-      "Can't read the leaderboard right now — check your internet or the practice database. Rooms may already have posted scores that just aren't showing here (student activities are unaffected).",
+      "Can't read the leaderboard right now. Check your internet or the practice database. Rooms may already have posted scores that just aren't showing here (student activities are unaffected).",
     tableMissing:
-      "The leaderboard table (room_scores) isn't in the database yet — run migration-003-explore.sql and scores will start appearing. Student activities are unaffected; only the leaderboard stays empty.",
+      "The leaderboard table (room_scores) isn't in the database yet. Run migration-003-explore.sql and scores will start appearing. Student activities are unaffected; only the leaderboard stays empty.",
     staleTable:
-      "The leaderboard stopped refreshing — the table below is the last snapshot we received, so it may be out of date. Check your connection and the practice database. Student activities are unaffected.",
+      "The leaderboard stopped refreshing. The table below is the last snapshot we received, so it may be out of date. Check your connection and the practice database. Student activities are unaffected.",
     roomsPosted: (n: number, total: number) => `${n} of ${total} rooms have posted a score`,
     roomsMissing: (rooms: string) => ` · still missing: ${rooms}`,
     notConfiguredReset:
@@ -425,12 +425,12 @@ function ResetPanel() {
               key={r.target}
               className={`text-sm font-bold ${r.ok ? "text-g1" : "text-red"}`}
             >
-              {r.ok ? "✓" : "✕"} {resetTargetLabel(r.target, lang)} — {resetDetail(r, lang)}
+              {r.ok ? "✓" : "✕"} {resetTargetLabel(r.target, lang)}. {resetDetail(r, lang)}
             </li>
           ))}
           {localDone && (
             <li className="text-sm font-bold text-g1">
-              ✓ {c.localTarget} — {c.localCleared}
+              ✓ {c.localTarget}{c.localCleared}
             </li>
           )}
         </ul>

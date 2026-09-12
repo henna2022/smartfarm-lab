@@ -165,7 +165,7 @@ const COPY = {
       conceptTitle: "웹캠은 어떻게 AI의 눈이 될까요?",
       conceptBody: (
         <>
-          USB 웹캠은 <b>혼자선 아무것도 몰라요</b> — 그냥 영상만 보내죠. 브라우저가{" "}
+          USB 웹캠은 <b>혼자선 아무것도 몰라요</b>. 그냥 영상만 보내죠. 브라우저가{" "}
           <code className="bg-bg-main px-1 rounded">
             <Term
               word="getUserMedia"
@@ -174,7 +174,7 @@ const COPY = {
           </code>
           로 웹캠을 열고, 찍은{" "}
           <Term word="스냅샷" desc="카메라가 지금 이 순간을 찍은 사진 한 장이에요." />을{" "}
-          <b>STEP 2에서 내가 학습시킨 모델</b>에 넣으면 — 카메라가 병해를 감시하는{" "}
+          <b>STEP 2에서 내가 학습시킨 모델</b>에 넣으면: 카메라가 병해를 감시하는{" "}
           <b>AI의 눈</b>이 돼요.
         </>
       ),
@@ -191,7 +191,7 @@ const COPY = {
       selectLabel: "카메라 선택 (여러 대일 때)",
       cameraOption: (i: number) => `카메라 ${i + 1}`,
       usbFallbackLabel: "USB 웹캠",
-      switchFailed: "그 카메라로 바꾸지 못했어요 — 다른 프로그램이 쓰고 있거나 케이블이 빠졌을 수 있어요. 지금 카메라 그대로 이어서 해도 돼요.",
+      switchFailed: "그 카메라로 바꾸지 못했어요. 다른 프로그램이 쓰고 있거나 케이블이 빠졌을 수 있어요. 지금 카메라 그대로 이어서 해도 돼요.",
       stepTitleFallback: "체험용 카메라 열기",
       stepBodyFallback: "실제 웹캠 대신, 버튼 한 번으로 연결되는 체험용 카메라로 같은 흐름을 익혀요.",
       connectBtnFallback: "카메라 연결하기",
@@ -215,14 +215,14 @@ const COPY = {
       blockedTitle: (
         <>
           <AlertTriangle className="w-4 h-4 shrink-0" /> 이 PC는 브라우저 저장(IndexedDB)이
-          제한돼 있어요 — 같은 탭에서 STEP 2를 마치고 오면 돼요.
+          제한돼 있어요. 같은 탭에서 STEP 2를 마치고 오면 돼요.
         </>
       ),
       blockedBody: "STEP 2 학습 기록은 있지만 모델을 다시 불러올 수 없었어요. 이 탭 그대로 STEP 2에서 학습·평가를 마친 뒤 돌아오면 AI 판정을 쓸 수 있어요.",
       blockedCta: "STEP 2로 가서 평가까지 마치기",
       noneTitle: (
         <>
-          <AlertTriangle className="w-4 h-4 shrink-0" /> 저장된 모델이 없어요 — STEP 2의
+          <AlertTriangle className="w-4 h-4 shrink-0" /> 저장된 모델이 없어요. STEP 2의
           홀드아웃 평가까지 마쳐야 모델이 저장돼요.
         </>
       ),
@@ -253,9 +253,9 @@ const COPY = {
       btnJudging: "판정 중…",
       btnCaptureJudge: "촬영 · AI 판정",
       btnCaptureOnly: "촬영 (스냅샷 저장)",
-      shotError: "촬영·판정에 실패했어요 — 다시 눌러보세요.",
+      shotError: "촬영·판정에 실패했어요. 다시 눌러보세요.",
       shotAlt: "방금 촬영한 스냅샷",
-      noPredBody: "스냅샷 저장 완료 — STEP 2에서 모델을 학습하면 AI 판정도 볼 수 있어요.",
+      noPredBody: "스냅샷 저장 완료: STEP 2에서 모델을 학습하면 AI 판정도 볼 수 있어요.",
       stepTitleFallback: "라이브 켜기 · 스냅샷 찍기 (체험 모드)",
       fallbackBody: "라이브를 켜면 체험용 카메라가 스냅샷(프레임)을 보내요. 보낼 때마다 실습용 DB에 쌓여요.",
       btnNeedCamera: "먼저 카메라를 연결해 주세요",
@@ -277,7 +277,7 @@ const COPY = {
       codeSlotLabel: "판정 결과",
       // F10 — 첫 판정 전 게이트: 학생이 이 두 줄을 직접 타이핑해야 촬영 버튼이 열린다
       codeGateBody:
-        "촬영 · AI 판정 버튼은 이 코드 두 줄을 직접 입력하고 실행해야 켜져요. 판서의 코드 두 줄을 그대로 옮겨 써요 — 세미콜론(;)까지 그대로예요.",
+        "촬영 · AI 판정 버튼은 이 코드 두 줄을 직접 입력하고 실행해야 켜져요. 판서의 코드 두 줄을 그대로 옮겨 써요. 세미콜론(;)까지 그대로예요.",
       codeGatePlaceholder: "판서의 코드 두 줄을 그대로 입력해요",
       codeRescueLabel: "붙여넣어 실행",
       codeGateDoneNote: "코드를 실행했어요! 이제부터는 버튼만 눌러도 같은 코드가 실행돼요.",
@@ -319,7 +319,7 @@ const COPY = {
       conceptBody: (
         <>
           방금 한 일이 바로 <b>자동 병해 감시</b>의 원리예요. 카메라가 주기적으로 찍고,
-          STEP 2에서 학습한 AI가 판정하면 — 사람이 계속 안 봐도 돼요. 다음 캡스톤에서 이
+          STEP 2에서 학습한 AI가 판정하면: 사람이 계속 안 봐도 돼요. 다음 캡스톤에서 이
           판정으로 <b>자동화 규칙</b>을 만들 거예요.
         </>
       ),
@@ -371,7 +371,7 @@ const COPY = {
       conceptTitle: "How does a webcam become an AI's eyes?",
       conceptBody: (
         <>
-          A USB webcam <b>knows nothing on its own</b> — it just sends video. The browser
+          A USB webcam <b>knows nothing on its own</b>. It just sends video. The browser
           opens the webcam with{" "}
           <code className="bg-bg-main px-1 rounded">
             <Term
@@ -398,7 +398,7 @@ const COPY = {
       selectLabel: "Choose a camera (if there are several)",
       cameraOption: (i: number) => `Camera ${i + 1}`,
       usbFallbackLabel: "USB webcam",
-      switchFailed: "Couldn't switch to that camera — another program may be using it, or the cable came out. You can carry on with the current one.",
+      switchFailed: "Couldn't switch to that camera. Another program may be using it, or the cable came out. You can carry on with the current one.",
       stepTitleFallback: "Open the practice camera",
       stepBodyFallback: "Instead of a real webcam, learn the same flow with a one-click practice camera.",
       connectBtnFallback: "Connect the camera",
@@ -422,20 +422,20 @@ const COPY = {
       blockedTitle: (
         <>
           <AlertTriangle className="w-4 h-4 shrink-0" /> This PC restricts browser storage
-          (IndexedDB) — finish STEP 2 in this same tab to fix it.
+          (IndexedDB): finish STEP 2 in this same tab to fix it.
         </>
       ),
       blockedBody: "There's a training record from STEP 2, but the model couldn't be reloaded. Finish training and evaluation in STEP 2 in this same tab, then come back to use AI judgment.",
       blockedCta: "Go finish evaluation in STEP 2",
       noneTitle: (
         <>
-          <AlertTriangle className="w-4 h-4 shrink-0" />{" "}No saved model yet — finish STEP
+          <AlertTriangle className="w-4 h-4 shrink-0" />{" "}No saved model yet. Finish STEP
           2&apos;s holdout evaluation to save one.
         </>
       ),
       noneBody: (
         <>
-          You can still <b>shoot (save a snapshot)</b>{" "}without a model — you&apos;ll just
+          You can still <b>shoot (save a snapshot)</b>{" "}without a model. You&apos;ll just
           miss AI judgment.
         </>
       ),
@@ -461,9 +461,9 @@ const COPY = {
       btnJudging: "Judging…",
       btnCaptureJudge: "Shoot · AI judgment",
       btnCaptureOnly: "Shoot (save snapshot)",
-      shotError: "Shooting or judging failed — try again.",
+      shotError: "Shooting or judging failed. Try again.",
       shotAlt: "The snapshot you just took",
-      noPredBody: "Snapshot saved — train a model in STEP 2 to see AI judgment too.",
+      noPredBody: "Snapshot saved: train a model in STEP 2 to see AI judgment too.",
       stepTitleFallback: "Go live · take a snapshot (practice mode)",
       fallbackBody: "Once live is on, the practice camera sends snapshots (frames). Each one piles up in the practice DB.",
       btnNeedCamera: "Connect the camera first",
@@ -484,7 +484,7 @@ const COPY = {
       ],
       codeSlotLabel: "judgment result",
       codeGateBody:
-        "The Shoot · AI judgment button turns on only after you type these two lines yourself and run them. Copy the two lines from the board exactly — semicolons (;) included.",
+        "The Shoot · AI judgment button turns on only after you type these two lines yourself and run them. Copy the two lines from the board exactly. Semicolons (;) included.",
       codeGatePlaceholder: "Type the two lines of code from the board exactly",
       codeRescueLabel: "Paste & run",
       codeGateDoneNote: "You ran the code! From now on, the button alone runs this same code.",
@@ -493,16 +493,16 @@ const COPY = {
       btnNeedCode: "Run the code above first",
       noFrameTitle: "The camera turned on, but no picture is coming through",
       noFrameBody:
-        "This happens when another program is using the webcam. Replug the USB or close the other program, then press “Reconnect webcam”. You don't have to wait — you can carry on with the practice camera. Let your teacher know.",
+        "This happens when another program is using the webcam. Replug the USB or close the other program, then press “Reconnect webcam”. You don't have to wait. You can carry on with the practice camera. Let your teacher know.",
       noFrameRetry: "Reconnect webcam",
       noFrameFallback: "Carry on with the practice camera",
       unpluggedTitle: "The webcam disconnected",
       unpluggedBody:
-        "Looks like the USB came unplugged, or another program grabbed the webcam. Replug it or close that program, then press “Reconnect webcam”. You don't have to wait — you can carry on with the practice camera.",
+        "Looks like the USB came unplugged, or another program grabbed the webcam. Replug it or close that program, then press “Reconnect webcam”. You don't have to wait. You can carry on with the practice camera.",
     },
     deepDive: {
       title: "If you finish early",
-      body: "Change the hold-judgment threshold yourself, in code. Edit HOLD and run it — the shot you just took is re-judged on the spot (and so is the next one). The value that actually gets saved still uses 75%. It is the same threshold you moved as `threshold` in STEP 2 ⑦ — here it is called HOLD and changes this screen only.",
+      body: "Change the hold-judgment threshold yourself, in code. Edit HOLD and run it. The shot you just took is re-judged on the spot (and so is the next one). The value that actually gets saved still uses 75%. It is the same threshold you moved as `threshold` in STEP 2 ⑦. Here it is called HOLD and changes this screen only.",
       badge: (pct: number) => `Active on this screen only: ${pct}%`,
     },
     record: {
@@ -523,7 +523,7 @@ const COPY = {
       conceptBody: (
         <>
           What you just did is exactly how <b>automatic disease monitoring</b>{" "}works. The
-          camera shoots on a schedule, and the AI you trained in STEP 2 judges it — so a
+          camera shoots on a schedule, and the AI you trained in STEP 2 judges it. So a
           person doesn&apos;t have to watch all the time. In the capstone, you&apos;ll turn
           this judgment into an <b>automation rule</b>.
         </>
@@ -1426,13 +1426,13 @@ export default function CameraStationPage() {
                               <p className="text-sm text-txt2 mt-1.5">
                                 {lang === "en" ? (
                                   <>
-                                    Confidence {lastShot.pred.confidence}% — below{" "}
+                                    Confidence {lastShot.pred.confidence}%: below{" "}
                                     <b>{holdPct}%</b>, so judgment was put on hold. Try
                                     shooting the leaf closer and brighter.
                                   </>
                                 ) : (
                                   <>
-                                    신뢰도 {lastShot.pred.confidence}% —{" "}
+                                    신뢰도 {lastShot.pred.confidence}%: {" "}
                                     <b>{holdPct}% 미만</b>이라 판정을 보류했어요. 잎을
                                     더 가까이, 밝게 찍어보세요.
                                   </>

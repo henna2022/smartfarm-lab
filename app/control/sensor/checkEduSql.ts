@@ -202,8 +202,8 @@ export function checkEduSql(
       // 따옴표를 짚어야 학생이 고칠 곳을 찾는다.
       if (/\bwhere\b|=/.test(raw))
         return m(
-          "이름을 닫는 작은따옴표(')가 빠진 것 같아요 — 이름 양쪽을 따옴표로 감싸야 뒤 문장이 이름 안으로 들어가지 않아요.",
-          "The closing single quote (') after the name looks missing — wrap the name on both sides so the rest of the statement doesn't fall inside it."
+          "이름을 닫는 작은따옴표(')가 빠진 것 같아요. 이름 양쪽을 따옴표로 감싸야 뒤 문장이 이름 안으로 들어가지 않아요.",
+          "The closing single quote (') after the name looks missing. Wrap the name on both sides so the rest of the statement doesn't fall inside it."
         );
       const bad = /[^A-Za-z0-9 ]/.exec(raw);
       if (bad)
@@ -257,13 +257,13 @@ export function checkEduSql(
   // 더 있는 것이다 — 뒤에 내용이 더 남아 있는지 먼저 확인해 진짜 원인을 짚는다.
   if (iRef.i < s.length && s[iRef.i] === ";" && hasMoreAfterSemicolon(s, iRef.i))
     return m(
-      "값 바로 뒤에 세미콜론(;)이 하나 더 있어요 — 세미콜론은 문장 맨 끝에 딱 한 번만 써요. 여기 세미콜론을 지우고 where로 바로 이어서 쓰세요.",
-      "There's an extra semicolon (;) right after the value — a statement has only one, at the very end. Remove this one and continue straight into where."
+      "값 바로 뒤에 세미콜론(;)이 하나 더 있어요. 세미콜론은 문장 맨 끝에 딱 한 번만 써요. 여기 세미콜론을 지우고 where로 바로 이어서 쓰세요.",
+      "There's an extra semicolon (;) right after the value. A statement has only one, at the very end. Remove this one and continue straight into where."
     );
   if (iRef.i >= s.length || s[iRef.i] === ";")
     return m(
-      "where 절이 빠졌어요 — 어느 보드를 바꿀지 정해 줘야 해요. (where 없이 실행하면 반 전체 보드가 바뀌어요)",
-      "The where clause is missing — you have to say which board to change. (Without where it would change every board in the class.)"
+      "where 절이 빠졌어요. 어느 보드를 바꿀지 정해 줘야 해요. (where 없이 실행하면 반 전체 보드가 바뀌어요)",
+      "The where clause is missing. You have to say which board to change. (Without where it would change every board in the class.)"
     );
   {
     const e = spaceAfter("값", "value");
@@ -308,8 +308,8 @@ export function checkEduSql(
       // 같은 말을 화면도 해 준다.
       if (bare === "device_id")
         return m(
-          "이 표(devices)에서 보드를 가리키는 칸은 id예요 — device_id는 측정값 표(sensor_readings)의 칸 이름이에요. 표가 다르면 칸 이름도 달라요.",
-          "In this table (devices) the board column is id — device_id is the column in the readings table (sensor_readings). Different tables, different column names."
+          "이 표(devices)에서 보드를 가리키는 칸은 id예요. device_id는 측정값 표(sensor_readings)의 칸 이름이에요. 표가 다르면 칸 이름도 달라요.",
+          "In this table (devices) the board column is id: device_id is the column in the readings table (sensor_readings). Different tables, different column names."
         );
       return m(
         `where 다음에는 id가 와야 해요. 지금 입력: 「${bare || w}」`,
@@ -348,8 +348,8 @@ export function checkEduSql(
     const idv = s.slice(iRef.i, close);
     if (idv !== deviceId)
       return m(
-        `내 보드(${deviceId})만 바꿀 수 있어요. 지금 입력: 「${idv}」 — 다른 방 보드를 건드리면 안 되니까요.`,
-        `You can only change your own board (${deviceId}). You typed: "${idv}" — you shouldn't touch another room's board.`
+        `내 보드(${deviceId})만 바꿀 수 있어요. 지금 입력: 「${idv}」: 다른 방 보드를 건드리면 안 되니까요.`,
+        `You can only change your own board (${deviceId}). You typed: "${idv}". You shouldn't touch another room's board.`
       );
     iRef.i = close + 1;
   }
@@ -361,7 +361,7 @@ export function checkEduSql(
     if (s[iRef.i] === " ")
       return m(
         "세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
-        "Don't add a space before the semicolon (;) — put it right after the quote."
+        "Don't add a space before the semicolon (;). Put it right after the quote."
       );
     return m(
       `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
@@ -487,12 +487,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           if (["from", "where", "order", "limit"].includes(name.toLowerCase())) {
             if (columns.length === 0)
               return m(
-                `조회할 컬럼을 먼저 써야 해요 — 「${name}」 앞에 컬럼 이름이 없어요. temp·hum·soil·created_at 중에서 적어요.`,
-                `Write the columns before "${name}" — there's no column name in front of it. Choose from temp, hum, soil, created_at.`
+                `조회할 컬럼을 먼저 써야 해요. 「${name}」 앞에 컬럼 이름이 없어요. temp·hum·soil·created_at 중에서 적어요.`,
+                `Write the columns before "${name}". There's no column name in front of it. Choose from temp, hum, soil, created_at.`
               );
             return m(
-              `콤마(,)를 하나 더 썼어요 — 마지막 컬럼 뒤에는 콤마를 붙이지 않아요.`,
-              `You wrote one comma too many — don't put a comma after the last column.`
+              `콤마(,)를 하나 더 썼어요. 마지막 컬럼 뒤에는 콤마를 붙이지 않아요.`,
+              `You wrote one comma too many. Don't put a comma after the last column.`
             );
           }
           return m(
@@ -544,8 +544,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       const bareCol = w.endsWith(",") ? w.slice(0, -1) : w;
       if (kind !== "count" && (SELECT_COLUMNS as readonly string[]).includes(bareCol))
         return m(
-          `컬럼 사이는 콤마(,)로 이어요 — 「${columns[columns.length - 1]}」 뒤에 콤마가 빠졌어요.`,
-          `Join columns with a comma (,) — the comma after "${columns[columns.length - 1]}" is missing.`
+          `컬럼 사이는 콤마(,)로 이어요. 「${columns[columns.length - 1]}」 뒤에 콤마가 빠졌어요.`,
+          `Join columns with a comma (,). The comma after "${columns[columns.length - 1]}" is missing.`
         );
       return m(
         `${kind === "count" ? "count(*)" : "컬럼"} 다음에는 from이 와야 해요. 지금 입력: 「${w}」`,
@@ -566,8 +566,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     // 세미콜론까지 삼켜 "테이블 이름이 틀렸다"로 오진한다 — 진짜 문제는 where 누락이다.
     if (w === "public.sensor_readings;")
       return m(
-        "where 절이 빠졌어요 — 내 보드만 골라야 해요. 세미콜론(;)은 문장 맨 끝에만 붙여요.",
-        "The where clause is missing — you must select only your own board. The semicolon (;) goes at the very end of the statement."
+        "where 절이 빠졌어요. 내 보드만 골라야 해요. 세미콜론(;)은 문장 맨 끝에만 붙여요.",
+        "The where clause is missing. You must select only your own board. The semicolon (;) goes at the very end of the statement."
       );
     if (w !== "public.sensor_readings") {
       if (w.toLowerCase() === "public.sensor_readings")
@@ -660,8 +660,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const idv = s.slice(iRef.i, close);
     if (idv !== deviceId)
       return m(
-        `내 보드(${deviceId})만 조회할 수 있어요. 지금 입력: 「${idv}」 — 다른 방 보드는 조회하면 안 되니까요.`,
-        `You can only query your own board (${deviceId}). You typed: "${idv}" — you shouldn't query another room's board.`
+        `내 보드(${deviceId})만 조회할 수 있어요. 지금 입력: 「${idv}」: 다른 방 보드는 조회하면 안 되니까요.`,
+        `You can only query your own board (${deviceId}). You typed: "${idv}". You shouldn't query another room's board.`
       );
     iRef.i = close + 1;
   }
@@ -675,12 +675,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         const tail = s.slice(iRef.i).trim().toLowerCase();
         if (tail.startsWith("order") || tail.startsWith("limit"))
           return m(
-            "세는 문장에는 order by·limit 을 쓰지 않아요 — 개수는 한 줄로 나오니 정렬할 것도, 자를 것도 없어요.",
-            "A counting query doesn't take order by or limit — the count comes back as a single row, so there's nothing to sort or cut."
+            "세는 문장에는 order by·limit 을 쓰지 않아요. 개수는 한 줄로 나오니 정렬할 것도, 자를 것도 없어요.",
+            "A counting query doesn't take order by or limit. The count comes back as a single row, so there's nothing to sort or cut."
           );
         return m(
           "세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
-          "Don't add a space before the semicolon (;) — put it right after the quote."
+          "Don't add a space before the semicolon (;). Put it right after the quote."
         );
       }
       return m(
@@ -695,8 +695,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       const tail = s.slice(iRef.i).trim().toLowerCase();
       if (tail.startsWith("order") || tail.startsWith("limit"))
         return m(
-          "세는 문장에는 order by·limit 을 쓰지 않아요 — 개수는 한 줄로 나오니 정렬할 것도, 자를 것도 없어요.",
-          "A counting query doesn't take order by or limit — the count comes back as a single row, so there's nothing to sort or cut."
+          "세는 문장에는 order by·limit 을 쓰지 않아요. 개수는 한 줄로 나오니 정렬할 것도, 자를 것도 없어요.",
+          "A counting query doesn't take order by or limit. The count comes back as a single row, so there's nothing to sort or cut."
         );
       return m(
         `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
@@ -713,13 +713,13 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   //   경우는 order by 절이 빠진 게 아니라 세미콜론이 하나 더 있는 것이다.
   if (s[iRef.i] === ";" && hasMoreAfterSemicolon(s, iRef.i))
     return m(
-      "보드 id 바로 뒤에 세미콜론(;)이 하나 더 있어요 — 세미콜론은 문장 맨 끝에 딱 한 번만 써요. 여기 세미콜론을 지우고 order by로 바로 이어서 쓰세요.",
-      "There's an extra semicolon (;) right after the board id — a statement has only one, at the very end. Remove this one and continue straight into order by."
+      "보드 id 바로 뒤에 세미콜론(;)이 하나 더 있어요. 세미콜론은 문장 맨 끝에 딱 한 번만 써요. 여기 세미콜론을 지우고 order by로 바로 이어서 쓰세요.",
+      "There's an extra semicolon (;) right after the board id. A statement has only one, at the very end. Remove this one and continue straight into order by."
     );
   if (s[iRef.i] === ";")
     return m(
-      "order by 절이 빠졌어요 — 최신 것부터 보려면 정렬과 개수를 함께 적어요.",
-      "The order by clause is missing — to see the newest rows first, add the sort and the row count."
+      "order by 절이 빠졌어요. 최신 것부터 보려면 정렬과 개수를 함께 적어요.",
+      "The order by clause is missing. To see the newest rows first, add the sort and the row count."
     );
   {
     const e = spaceAfter(deviceId, deviceId);
@@ -786,8 +786,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       // 되돌려 준다 — 진짜 빠진 것은 limit 이다.
       if (w === "desc;")
         return m(
-          "limit 절이 빠졌어요 — 몇 행까지 가져올지 적어요 (1~20).",
-          "The limit clause is missing — say how many rows to fetch (1-20)."
+          "limit 절이 빠졌어요. 몇 행까지 가져올지 적어요 (1~20).",
+          "The limit clause is missing. Say how many rows to fetch (1-20)."
         );
       if (w.toLowerCase() === "desc")
         return m(
@@ -849,7 +849,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (s[iRef.i] === " ")
       return m(
         "세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.",
-        "Don't add a space before the semicolon (;) — put it right after the number."
+        "Don't add a space before the semicolon (;). Put it right after the number."
       );
     return m(
       `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,

@@ -324,7 +324,7 @@ function SqlSelectStep({
       try {
         const total = await getCount();
         setResult({ kind: "count", value: total });
-        setOkMsg(pick(lang, `SELECT 1 — count는 ${numJosa(total, "이에요")}`, `SELECT 1 — count is ${total}`));
+        setOkMsg(pick(lang, `SELECT 1: count는 ${numJosa(total, "이에요")}`, `SELECT 1: count is ${total}`));
         onSuccess?.();
       } catch {
         setNote(
@@ -346,18 +346,18 @@ function SqlSelectStep({
     <div className="space-y-5">
       <ConceptCard
         emoji={<Database className="w-5 h-5 text-g1" />}
-        title={pick(lang, "이번엔 바꾸지 않고 읽기만 해요", "This time, only read — nothing changes")}
+        title={pick(lang, "이번엔 바꾸지 않고 읽기만 해요", "This time, only read: nothing changes")}
       >
         {lang === "en" ? (
           <>
             {real ? (
               <>
                 So far <b>UPDATE</b> changed a value. <b>SELECT</b> only <b>reads</b>{" "}rows already
-                in the database — nothing changes.
+                in the database. Nothing changes.
               </>
             ) : (
               <>
-                <b>SELECT</b> only <b>reads</b>{" "}rows already in the database — nothing changes.
+                <b>SELECT</b> only <b>reads</b>{" "}rows already in the database. Nothing changes.
               </>
             )}{" "}Look at the SQL on the teacher&apos;s screen and type
             it completely yourself, from start to finish: pick columns from{" "}
@@ -372,9 +372,9 @@ function SqlSelectStep({
                 지금까지는 <b>UPDATE</b>로 값을 바꿨다면, 이번엔{" "}
               </>
             ) : null}
-            <b>SELECT</b>는 데이터베이스에 이미 있는 값을 <b>읽기만</b> 해요 — 아무것도 바뀌지
+            <b>SELECT</b>는 데이터베이스에 이미 있는 값을 <b>읽기만</b> 해요. 아무것도 바뀌지
             않아요. 선생님 화면의 SQL을 보고{" "}
-            <b>처음부터 끝까지 직접</b> 입력해요 — 컬럼은{" "}
+            <b>처음부터 끝까지 직접</b> 입력해요. 컬럼은{" "}
             <span className="font-mono text-xs">temp · hum · soil · created_at</span> 중에서 골라
             콤마 뒤 한 칸으로 잇고, <span className="font-mono text-xs">limit</span>은 1~20 사이
             숫자로 써요.
@@ -458,27 +458,27 @@ function SqlSelectStep({
             {lang === "en" ? (
               real ? (
                 <>
-                  Try <span className="font-mono">{countExample}</span> — it counts rows instead of
-                  listing them. Run it again in 30 seconds and count how many more rows appeared —
-                  proof that an INSERT lands every few seconds. It is set to every 2 seconds but
+                  Try <span className="font-mono">{countExample}</span>: it counts rows instead of
+                  listing them. Run it again in 30 seconds and count how many more rows appeared.
+                  Proof that an INSERT lands every few seconds. It is set to every 2 seconds but
                   measures slower, because the board does{" "}
-                  <b className="text-txt2">one thing at a time (blocking)</b> — while it measures and
+                  <b className="text-txt2">one thing at a time (blocking)</b>. While it measures and
                   sends, the next turn waits. Real products do this in parallel.
                 </>
               ) : (
                 <>
-                  Try <span className="font-mono">{countExample}</span> — it counts rows instead of
+                  Try <span className="font-mono">{countExample}</span>: it counts rows instead of
                   listing them. Run it, then go back to <b>② Measurement</b>, send a few more
-                  readings, and count again — it grows by exactly what you sent. A real board does
+                  readings, and count again. It grows by exactly what you sent. A real board does
                   this <b>by itself</b> every 2 seconds, so the number climbs on its own. Even then
                   the measured rate is slower than the setting, because the board does{" "}
-                  <b className="text-txt2">one thing at a time (blocking)</b> — while it measures and
+                  <b className="text-txt2">one thing at a time (blocking)</b>. While it measures and
                   sends, the next turn waits.
                 </>
               )
             ) : real ? (
               <>
-                <span className="font-mono">{countExample}</span> 도 써 보세요 — 행을 나열하는
+                <span className="font-mono">{countExample}</span> 도 써 보세요. 행을 나열하는
                 대신 개수만 세요. 30초 뒤 다시 실행해 행이 몇 개 늘었는지 세어 보세요. 몇 초마다 한 줄씩
                 INSERT되고 있다는 증거예요. 설정은 2초에 한 번인데 실측은 그보다 느린데,{" "}
                 <b className="text-txt2">보드가 한 번에 한 가지 일만 하는 단순 반복(블로킹) 구조</b>라
@@ -486,9 +486,9 @@ function SqlSelectStep({
               </>
             ) : (
               <>
-                <span className="font-mono">{countExample}</span> 도 써 보세요 — 행을 나열하는
+                <span className="font-mono">{countExample}</span> 도 써 보세요. 행을 나열하는
                 대신 개수만 세요. 한 번 실행한 뒤 <b>② 측정 실험</b>으로 돌아가 몇 번 더 보내고
-                다시 세어 보세요 — 보낸 만큼 정확히 늘어요. 실물 보드는 이걸{" "}
+                다시 세어 보세요. 보낸 만큼 정확히 늘어요. 실물 보드는 이걸{" "}
                 <b className="text-txt2">2초마다 스스로</b> 해서 숫자가 저절로 올라가요. 그런데도
                 실측은 설정보다 느린데,{" "}
                 <b className="text-txt2">보드가 한 번에 한 가지 일만 하는 단순 반복(블로킹) 구조</b>라
@@ -969,8 +969,8 @@ function RealSensorLab({
       setPumpMsg(
         pick(
           lang,
-          `보드가 ${Math.round(PUMP_MAX_LOCK_MS / 1000)}초 넘게 응답하지 않아요 — 아래 버튼을 다시 눌러 볼 수 있어요. 보드가 나중에 연결되면 그때 급수될 수 있어요. 계속 이러면 선생님께 알려주세요.`,
-          `The board hasn't responded in over ${Math.round(PUMP_MAX_LOCK_MS / 1000)}s — you can try the button again. If the board reconnects later, it may still water then. Tell your teacher if this keeps happening.`
+          `보드가 ${Math.round(PUMP_MAX_LOCK_MS / 1000)}초 넘게 응답하지 않아요. 아래 버튼을 다시 눌러 볼 수 있어요. 보드가 나중에 연결되면 그때 급수될 수 있어요. 계속 이러면 선생님께 알려주세요.`,
+          `The board hasn't responded in over ${Math.round(PUMP_MAX_LOCK_MS / 1000)}s. You can try the button again. If the board reconnects later, it may still water then. Tell your teacher if this keeps happening.`
         )
       );
     }, PUMP_MAX_LOCK_MS);
@@ -988,8 +988,8 @@ function RealSensorLab({
       setPumpMsg(
         pick(
           lang,
-          `보드가 물넘침을 막으려고 쉬는 중이에요 — 지금 보내면 물이 안 나와요. ${leftSec}초 뒤에 다시 눌러 주세요.`,
-          `The board is resting to prevent overflow — sending now won't water. Try again in ${leftSec} seconds.`
+          `보드가 물넘침을 막으려고 쉬는 중이에요. 지금 보내면 물이 안 나와요. ${leftSec}초 뒤에 다시 눌러 주세요.`,
+          `The board is resting to prevent overflow. Sending now won't water. Try again in ${leftSec} seconds.`
         )
       );
       return;
@@ -1017,8 +1017,8 @@ function RealSensorLab({
         setPumpMsg(
           pick(
             lang,
-            `보드가 물넘침을 막으려고 쉬는 중이에요(다른 화면에서 방금 눌렀을 수 있어요) — 지금 보내면 물이 안 나와요. ${leftSec}초 뒤에 다시 눌러 주세요.`,
-            `The board is resting to prevent overflow (another screen may have just triggered it) — sending now won't water. Try again in ${leftSec} seconds.`
+            `보드가 물넘침을 막으려고 쉬는 중이에요(다른 화면에서 방금 눌렀을 수 있어요): 지금 보내면 물이 안 나와요. ${leftSec}초 뒤에 다시 눌러 주세요.`,
+            `The board is resting to prevent overflow (another screen may have just triggered it). Sending now won't water. Try again in ${leftSec} seconds.`
           )
         );
       } else {
@@ -1081,8 +1081,8 @@ function RealSensorLab({
         setLcdMsg(
           res.value === null
             ? withStaleNote(
-                "값을 null로 되돌렸어요 — 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
-                "Reset the value to null — the board returns to its default screen in about 10 seconds."
+                "값을 null로 되돌렸어요. 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
+                "Reset the value to null. The board returns to its default screen in about 10 seconds."
               )
             : withStaleNote(
                 "보드가 명령을 받아 갈 때까지 10초쯤 걸려요. 내 보드 화면을 지켜보세요.",
@@ -1120,8 +1120,8 @@ function RealSensorLab({
         setDevice(updated);
         setLcdMsg(
           withStaleNote(
-            "값을 null로 되돌렸어요 — 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
-            "Reset the value to null — the board returns to its default screen in about 10 seconds."
+            "값을 null로 되돌렸어요. 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
+            "Reset the value to null. The board returns to its default screen in about 10 seconds."
           )
         );
       } else {
@@ -1158,8 +1158,8 @@ function RealSensorLab({
         setProbeMsg(
           pick(
             lang,
-            `23번은 방금 물이 나온 뒤라 보드가 쉬는 중이에요 — 지금 보내면 아무 일도 일어나지 않아요. ${leftSec}초 뒤에 다시 시험해 주세요.`,
-            `Pin 23 just watered, so the board is resting — sending now won't do anything. Try again in ${leftSec} seconds.`
+            `23번은 방금 물이 나온 뒤라 보드가 쉬는 중이에요. 지금 보내면 아무 일도 일어나지 않아요. ${leftSec}초 뒤에 다시 시험해 주세요.`,
+            `Pin 23 just watered, so the board is resting. Sending now won't do anything. Try again in ${leftSec} seconds.`
           )
         );
         return;
@@ -1180,8 +1180,8 @@ function RealSensorLab({
         setProbeOk(pick(lang, "UPDATE 1: 1개 행이 바뀌었어요", "UPDATE 1: 1 row changed"));
         setProbeMsg(
           withStaleNote(
-            `GPIO ${n}에 신호를 보냈어요 — 보드에서 무슨 일이 생기는지 잘 지켜보세요. 보드가 처리한 뒤 probe_pin 값은 스스로 null로 돌아가요.`,
-            `Sent a signal to GPIO ${n} — watch closely to see what happens on the board. After the board handles it, probe_pin resets to null by itself.`
+            `GPIO ${n}에 신호를 보냈어요. 보드에서 무슨 일이 생기는지 잘 지켜보세요. 보드가 처리한 뒤 probe_pin 값은 스스로 null로 돌아가요.`,
+            `Sent a signal to GPIO ${n}. Watch closely to see what happens on the board. After the board handles it, probe_pin resets to null by itself.`
           )
         );
         // 실패 안전장치 — 보드가 끝내 리셋하지 않아도 이만큼 지나면 잠금을 푼다.
@@ -1243,8 +1243,8 @@ function RealSensorLab({
     stale
       ? pick(
           lang,
-          `${ko} (보드가 ${STALE_SEC}초 넘게 조용해요 — 저장은 됐지만 실물은 아직 안 움직였을 수 있어요. 전원·WiFi를 확인해 보세요.)`,
-          `${en} (The board has been quiet for over ${STALE_SEC}s — this saved, but the real board may not have moved yet. Check its power and WiFi.)`
+          `${ko} (보드가 ${STALE_SEC}초 넘게 조용해요. 저장은 됐지만 실물은 아직 안 움직였을 수 있어요. 전원·WiFi를 확인해 보세요.)`,
+          `${en} (The board has been quiet for over ${STALE_SEC}s. This saved, but the real board may not have moved yet. Check its power and WiFi.)`
         )
       : pick(lang, ko, en);
   // 5회 = 폴링 2초 × 5 ≈ 10초. 타임아웃(5초)이 겹쳐 한 번에 두세 개가 함께 실패하므로
@@ -1386,8 +1386,8 @@ function RealSensorLab({
                 <p className="mt-2 text-[11px] text-[#B45309] font-bold leading-relaxed">
                   {pick(
                     lang,
-                    `${STALE_SEC}초 넘게 새 값이 없어요 — 보드가 꺼졌거나 WiFi가 끊겼을 수 있어요. 보드의 전원과 화면(LCD)을 확인해 보세요.`,
-                    `There's been no new value for over ${STALE_SEC} seconds — the board may be off or its WiFi may have dropped. Check the board's power and screen (LCD).`
+                    `${STALE_SEC}초 넘게 새 값이 없어요. 보드가 꺼졌거나 WiFi가 끊겼을 수 있어요. 보드의 전원과 화면(LCD)을 확인해 보세요.`,
+                    `There's been no new value for over ${STALE_SEC} seconds. The board may be off or its WiFi may have dropped. Check the board's power and screen (LCD).`
                   )}
                 </p>
               )}
@@ -1465,7 +1465,7 @@ function RealSensorLab({
                     Change the database’s <span className="font-mono text-xs">devices.lcd_name</span>{" "}
                     value, and your board reads it and <b>shows it on LCD line 1</b>. Look at the SQL
                     on the teacher’s screen and type it <b>completely yourself, from start to
-                    finish</b> — for the name, write your name within <b>16 letters/digits</b>. If
+                    finish</b>. For the name, write your name within <b>16 letters/digits</b>. If
                     you get it wrong, the error message tells you exactly where.
                   </>
                 ) : (
@@ -1473,7 +1473,7 @@ function RealSensorLab({
                     데이터베이스의{" "}
                     <span className="font-mono text-xs">devices.lcd_name</span> 값을 바꾸면, 내
                     보드가 그 값을 읽어 <b>LCD 1행에 표시</b>해요. 선생님 화면의 SQL을 보고{" "}
-                    <b>처음부터 끝까지 직접</b> 입력해요 — 이름 자리에는 내 이름을{" "}
+                    <b>처음부터 끝까지 직접</b> 입력해요. 이름 자리에는 내 이름을{" "}
                     <b>영문·숫자 16자</b> 안으로 적어요. 틀리면 오류 메시지가 어디가
                     틀렸는지 알려줘요.
                   </>
@@ -1534,15 +1534,15 @@ function RealSensorLab({
               <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
                 {lang === "en" ? (
                   <>
-                    It usually takes about 10 seconds for the board to pick up the command — run it
+                    It usually takes about 10 seconds for the board to pick up the command. Run it
                     and wait, and your board’s LCD will change. &lsquo;Clear the name (button)&rsquo;
-                    resets the value to null and returns the default screen — it stands in for the
+                    resets the value to null and returns the default screen. It stands in for the
                     second statement only. To move on you still have to run the name statement once
                     yourself.
                   </>
                 ) : (
                   <>
-                    보드는 명령을 받아 가는 데 보통 10초쯤 걸려요 — 실행하고 기다리면 내 보드의 LCD가
+                    보드는 명령을 받아 가는 데 보통 10초쯤 걸려요. 실행하고 기다리면 내 보드의 LCD가
                     바뀌어요. &lsquo;이름 지우기 (버튼)&rsquo;는 두 번째 문장(null)만 대신해 주는
                     버튼이라, 값을 null로 되돌릴 뿐이에요. 다음으로 가려면 이름 문장은 직접 한 번
                     실행해야 해요.
@@ -1603,15 +1603,15 @@ function RealSensorLab({
                     <>
                       Try each of the five pins below, one by one. Look at the SQL on the teacher’s
                       screen, change only the pin number, type it <b>completely yourself, from
-                      start to finish</b>, and run it — the board gives that pin{" "}
-                      <b>a brief signal</b>. Depending on the pin, a little water may come out —
-                      keep an eye on the pot too.
+                      start to finish</b>, and run it. The board gives that pin{" "}
+                      <b>a brief signal</b>. Depending on the pin, a little water may come out.
+                      Keep an eye on the pot too.
                     </>
                   ) : (
                     <>
                       아래 다섯 핀을 하나씩 시험해요. 선생님 화면의 SQL을 보고 핀 번호만 바꿔
                       <b> 처음부터 끝까지 직접</b> 입력하고 실행하면, 보드가 그 핀에{" "}
-                      <b>잠깐 신호를 줘요</b>. 핀에 따라 물이 살짝 나올 수 있어요 — 화분
+                      <b>잠깐 신호를 줘요</b>. 핀에 따라 물이 살짝 나올 수 있어요. 화분
                       쪽도 함께 지켜보세요.
                     </>
                   )}
@@ -1658,7 +1658,7 @@ function RealSensorLab({
                       ? "보드가 신호를 처리하는 중… 보드를 지켜보세요 (다 되면 잠금이 풀려요). 신호는 이 표시가 사라지기 전에 나타나요. 보드에서 눈을 떼지 마세요."
                       : "문장을 다 쓰고 실행을 눌러요",
                     probeCooling
-                      ? "The board is handling the signal… watch the board (unlocks when it's done). The signal appears before this message disappears — don't take your eyes off the board."
+                      ? "The board is handling the signal… watch the board (unlocks when it's done). The signal appears before this message disappears. Don't take your eyes off the board."
                       : "Finish the statement, then press Run"
                   )}
                 />
@@ -1669,14 +1669,14 @@ function RealSensorLab({
                       Press Run and this SQL actually runs on the database. (The app sends a
                       Supabase REST request, and the server runs the same UPDATE.) After the board
                       handles it, <span className="font-mono">probe_pin</span> resets to null by
-                      itself — so you can try the same pin again.
+                      itself: so you can try the same pin again.
                     </>
                   ) : (
                     <>
                       실행을 누르면 이 SQL이 데이터베이스에서 실제로 실행돼요. (앱이 Supabase
                       REST로 요청을 보내면, 서버가 같은 내용의 UPDATE를 실행해요) 보드가
                       처리하고 나면 <span className="font-mono">probe_pin</span> 값은 스스로
-                      null로 돌아가요 — 그래서 같은 핀도 다시 시험할 수 있어요.
+                      null로 돌아가요. 그래서 같은 핀도 다시 시험할 수 있어요.
                     </>
                   )}
                 </p>
@@ -1794,7 +1794,7 @@ function RealSensorLab({
                           Answer: <b>pin 18 LED light · pin 19 vent fan · pin 23 water pump</b>, and{" "}
                           <b>pins 26 and 27 have nothing connected</b>. What a pin does isn’t decided
                           by its number, but by <b>how the board was wired</b>. So without a wiring
-                          diagram, nobody can tell just by looking at the pins — sending a signal and
+                          diagram, nobody can tell just by looking at the pins. Sending a signal and
                           observing, like we just did, is exploration.
                         </>
                       ) : (
@@ -1802,7 +1802,7 @@ function RealSensorLab({
                           정답: <b>18번 LED 조명 · 19번 환기팬 · 23번 물 펌프</b>, 그리고{" "}
                           <b>26번과 27번에는 아무 것도 연결돼 있지 않아요</b>. 핀이 무슨 일을
                           하는지는 번호가 정하는 게 아니라, 보드를 <b>어떻게 배선했는지</b>가
-                          정해요. 그래서 배선도 없이 핀만 보면 아무도 몰라요 — 방금 우리가 한
+                          정해요. 그래서 배선도 없이 핀만 보면 아무도 몰라요. 방금 우리가 한
                           것처럼 신호를 보내 관찰하는 게 탐구예요.
                         </>
                       )}
@@ -2030,7 +2030,7 @@ function RealSensorLab({
                     : pumpOn && pumpForceUnlocked
                       ? pick(lang, "△ 보드 응답 없음", "△ No response from board")
                       : pumpOn
-                        ? pick(lang, "● 급수 중 — 곧 스스로 멈춰요", "● Watering — will stop by itself soon")
+                        ? pick(lang, "● 급수 중: 곧 스스로 멈춰요", "● Watering: will stop by itself soon")
                         : pick(lang, "○ 펌프 대기", "○ Pump idle")}
                 </span>
               </div>
@@ -2047,8 +2047,8 @@ function RealSensorLab({
                 <p className="mt-2 text-[11px] font-bold text-[#B45309] leading-relaxed">
                   {pick(
                     lang,
-                    "펌프는 데이터베이스 준비(migration-002) 후에 쓸 수 있어요 — 선생님께 알려주세요.",
-                    "The pump becomes usable once the database is set up (migration-002) — please tell your teacher."
+                    "펌프는 데이터베이스 준비(migration-002) 후에 쓸 수 있어요. 선생님께 알려주세요.",
+                    "The pump becomes usable once the database is set up (migration-002). Please tell your teacher."
                   )}
                 </p>
               )}
@@ -2056,14 +2056,14 @@ function RealSensorLab({
               <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
                 {lang === "en" ? (
                   <>
-                    It usually takes about 10 seconds for the board to pick up the command —
-                    press it and wait, and the real thing responds. The pump is a safe design
+                    It usually takes about 10 seconds for the board to pick up the command.
+                    Press it and wait, and the real thing responds. The pump is a safe design
                     that waters for <b>only 4 seconds at a time</b> then stops on its own, so the
                     button locks while watering.
                   </>
                 ) : (
                   <>
-                    보드는 명령을 받아 가는 데 보통 10초쯤 걸려요 — 누르고 기다리면 실물이 반응해요.
+                    보드는 명령을 받아 가는 데 보통 10초쯤 걸려요. 누르고 기다리면 실물이 반응해요.
                     펌프는 <b>한 번에 4초만</b> 물을 주고 스스로 멈추는 안전 방식이라, 급수 중에는
                     버튼이 잠겨요.
                   </>
@@ -2091,8 +2091,8 @@ function RealSensorLab({
                 <p className="text-xs text-txt3 leading-relaxed">
                   {pick(
                     lang,
-                    "실물 모드에서는 연결을 끊을 필요가 없어요 — 보드가 살아있는 동안 자동으로 연결돼요.",
-                    "In real mode you don't need to disconnect — it connects automatically as long as the board is alive."
+                    "실물 모드에서는 연결을 끊을 필요가 없어요. 보드가 살아있는 동안 자동으로 연결돼요.",
+                    "In real mode you don't need to disconnect. It connects automatically as long as the board is alive."
                   )}
                 </p>
               </>
@@ -2134,7 +2134,7 @@ function RealSensorLab({
       <StationTitle
         step={3}
         emoji={<Thermometer className="w-8 h-8 text-g1" />}
-        title={pick(lang, "IoT 센서 연결 — 실물 보드", "Connect an IoT sensor — real board")}
+        title={pick(lang, "IoT 센서 연결: 실물 보드", "Connect an IoT sensor: real board")}
         sub={
           sqlDone
             ? pick(lang, "내 자리의 진짜 스마트팜 보드가 보내는 값이에요", "Readings sent by the real smart farm board at your seat")
@@ -2361,7 +2361,7 @@ function VirtualSensorLab({
                 A small{" "}
                 <Term
                   word="IoT"
-                  desc="Short for Internet of Things — a small device that measures its surroundings and reports them over the internet."
+                  desc="Short for Internet of Things. A small device that measures its surroundings and reports them over the internet."
                 />{" "}
                 device measures temperature and humidity and reports them online. The small
                 computer{" "}
@@ -2454,12 +2454,12 @@ function VirtualSensorLab({
                 lang === "en" ? (
                   <>
                     You already did <b>LCD name</b> and <b>GPIO explore</b>{" "}
-                    on the real board — that work is kept. The board isn&apos;t responding right
+                    on the real board. That work is kept. The board isn&apos;t responding right
                     now, so carry on here as a simulation.
                   </>
                 ) : (
                   <>
-                    <b>LCD에 내 이름 띄우기</b>와 <b>GPIO 탐구</b>는 이미 실물 보드로 했어요 — 그
+                    <b>LCD에 내 이름 띄우기</b>와 <b>GPIO 탐구</b>는 이미 실물 보드로 했어요. 그
                     기록은 그대로 있어요. 지금은 보드가 응답하지 않아 시뮬레이션으로 이어가요.
                   </>
                 )
@@ -2776,8 +2776,8 @@ function VirtualSensorLab({
                           <PartyPopper className="w-4 h-4 shrink-0" />
                           {pick(
                             lang,
-                            `거의 정답! 실제로 튄 건 ${spikeSeq}번째예요 — 한 칸 차이는 맞은 것으로 봐요`,
-                            `Almost! It actually spiked on #${spikeSeq} — being off by one counts as correct`
+                            `거의 정답! 실제로 튄 건 ${spikeSeq}번째예요. 한 칸 차이는 맞은 것으로 봐요`,
+                            `Almost! It actually spiked on #${spikeSeq}. Being off by one counts as correct`
                           )}
                         </>
                       ) : (
@@ -2802,7 +2802,7 @@ function VirtualSensorLab({
                 {lang === "en" ? (
                   <>
                     On real farms too, quickly spotting &lsquo;a value that’s different from
-                    usual&rsquo; matters — it’s a sign of a malfunction or something abnormal.
+                    usual&rsquo; matters: it’s a sign of a malfunction or something abnormal.
                   </>
                 ) : (
                   <>

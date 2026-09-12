@@ -289,7 +289,7 @@ function StorageLimitedBanner() {
         {pick(
           lang,
           "⚠️ 이 PC는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요",
-          "⚠️ Saving is limited on this PC — your progress may disappear on refresh"
+          "⚠️ Saving is limited on this PC. Your progress may disappear on refresh"
         )}
       </p>
     </div>
@@ -311,8 +311,8 @@ export function TestModeBanner() {
           <FlaskConical className="w-4 h-4 shrink-0" />
           {pick(
             lang,
-            "이 PC 는 테스트 모드예요 — 단계 잠금이 풀려 있어요",
-            "This PC is in test mode — step locks are off"
+            "이 PC 는 테스트 모드예요. 단계 잠금이 풀려 있어요",
+            "This PC is in test mode. Step locks are off"
           )}
         </span>
         <button

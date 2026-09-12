@@ -106,7 +106,7 @@ test.describe("axe-core 접근성 감사", () => {
 
     // .env.local 한 줄을 저장한 뒤 (저장 카드)
     await page
-      .getByLabel(".env.local 한 줄 — 변수 이름과 값")
+      .getByLabel(".env.local 한 줄: 변수 이름과 값")
       .fill("KMA_SERVICE_KEY=TESTKEY1234567890ABCDEF");
     await page.getByRole("button", { name: "저장" }).click();
     await expect(page.getByText(".env.local 저장됨")).toBeVisible();

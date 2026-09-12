@@ -25,7 +25,7 @@ const COPY = {
       <>
         Pressing the button below or refreshing (F5) usually fixes it.
         <br />
-        Don&apos;t worry — your progress is saved.
+        Don&apos;t worry: your progress is saved.
       </>
     ),
     retry: "Try again",

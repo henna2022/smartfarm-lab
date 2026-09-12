@@ -109,8 +109,8 @@ export function checkVarName(spec: FarmVarSpec, raw: string, lang: Lang): VarNam
       ok: false,
       error: pick(
         lang,
-        "이름 안에는 빈칸을 넣지 않아요 — 두 단어는 밑줄(_)로 이어요.",
-        "No spaces inside a name — join two words with an underscore (_)."
+        "이름 안에는 빈칸을 넣지 않아요. 두 단어는 밑줄(_)로 이어요.",
+        "No spaces inside a name. Join two words with an underscore (_)."
       ),
     };
 
@@ -179,8 +179,8 @@ export function checkVarName(spec: FarmVarSpec, raw: string, lang: Lang): VarNam
       ok: false,
       error: pick(
         lang,
-        `글자가 하나 빠지거나 남은 것 같아요 — 판서의 표에서 이 뜻에 붙은 이름을 글자 그대로 옮겨 써요. 지금 입력: 「${clip(s)}」`,
-        `A character looks missing or extra — copy the name for this meaning from the table exactly. You typed: "${clip(s)}"`
+        `글자가 하나 빠지거나 남은 것 같아요. 판서의 표에서 이 뜻에 붙은 이름을 글자 그대로 옮겨 써요. 지금 입력: 「${clip(s)}」`,
+        `A character looks missing or extra. Copy the name for this meaning from the table exactly. You typed: "${clip(s)}"`
       ),
     };
 
@@ -190,8 +190,8 @@ export function checkVarName(spec: FarmVarSpec, raw: string, lang: Lang): VarNam
       ok: false,
       error: pick(
         lang,
-        `뜻이 보이는 이름을 써요 — s가 아니라 soil처럼요. 지금 입력: 「${clip(s)}」`,
-        `Use a name that shows its meaning — soil, not s. You typed: "${clip(s)}"`
+        `뜻이 보이는 이름을 써요. s가 아니라 soil처럼요. 지금 입력: 「${clip(s)}」`,
+        `Use a name that shows its meaning: soil, not s. You typed: "${clip(s)}"`
       ),
     };
 

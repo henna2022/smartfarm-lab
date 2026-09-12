@@ -136,8 +136,8 @@ export function parseConfigCell(input: string, lang: Lang): ConfigParse {
     // "여기에 와야 할 내용이 빠져 있어요"가 된다. 화면에는 콤마가 멀쩡히 보이는데.
     if (/^\s+,/.test(s.slice(iRef.i)))
       return m(
-        "콤마(,)는 숫자 바로 뒤에 붙여 써요 — 앞은 띄지 않아요.",
-        "Put the comma (,) right after the number — no space before it."
+        "콤마(,)는 숫자 바로 뒤에 붙여 써요. 앞은 띄지 않아요.",
+        "Put the comma (,) right after the number. No space before it."
       );
     const [tk, te] = gotClause(word());
     return m(`epochs 값 다음에는 콤마(,)가 와야 해요. ${tk}`, `A comma (,) should come after the epochs value. ${te}`);
@@ -201,7 +201,7 @@ export function parseConfigCell(input: string, lang: Lang): ConfigParse {
     return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
   if (s[iRef.i] !== ";") {
     if (s[iRef.i] === " ")
-      return m("세미콜론(;)은 띄지 않고 중괄호 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;) — put it right after the brace.");
+      return m("세미콜론(;)은 띄지 않고 중괄호 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;): put it right after the brace.");
     return m(`마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`);
   }
   iRef.i += 1;
@@ -294,8 +294,8 @@ const josaGa = (t: string) => METRIC_TOK_GA[t] ?? `${t}가`;
 // 표시-검사 불일치). 정답을 알려주지 않으면서 그 간극만 메우는 한 줄 — 판서 ②(슬라이드 14)에서
 // 이미 배운 규칙을 다시 짚어 준다.
 export const METRIC_JS_HINT: Record<Lang, string> = {
-  ko: "// 자바스크립트 문장으로 옮겨 써요 — const 로 시작하고 세미콜론(;)으로 끝내요 (판서 ②와 같은 규칙)",
-  en: "// write it as a JavaScript statement — start with const, end with a semicolon (;)",
+  ko: "// 자바스크립트 문장으로 옮겨 써요. const 로 시작하고 세미콜론(;)으로 끝내요 (판서 ②와 같은 규칙)",
+  en: "// write it as a JavaScript statement. Start with const, end with a semicolon (;)",
 };
 
 const METRIC_TOK_EN: Record<string, string> = {
@@ -337,8 +337,8 @@ export function parseMetricCell(
     if (gap) {
       if (iRef.i >= s.length)
         return m(
-          "문장이 아직 끝나지 않았어요 — 세미콜론(;)까지 마저 써요.",
-          "The statement isn't finished yet — write it through to the semicolon (;)."
+          "문장이 아직 끝나지 않았어요. 세미콜론(;)까지 마저 써요.",
+          "The statement isn't finished yet. Write it through to the semicolon (;)."
         );
       if (s[iRef.i] !== " ") {
         // 변수 이름에 등호가 붙어 버린 흔한 실수를 따로 짚는다
@@ -356,18 +356,18 @@ export function parseMetricCell(
       iRef.i += 1;
       if (s[iRef.i] === " ")
         return m(
-          `띄어쓰기는 한 칸만 써요 — 「${prev}」 뒤에 빈칸이 두 개 이상이에요.`,
-          `Use just one space — there are two or more spaces after "${prev}".`
+          `띄어쓰기는 한 칸만 써요. 「${prev}」 뒤에 빈칸이 두 개 이상이에요.`,
+          `Use just one space. There are two or more spaces after "${prev}".`
         );
     } else if (s[iRef.i] === " " && t === ";") {
       return m(
         "세미콜론(;)은 띄지 않고 괄호 바로 뒤에 붙여 써요.",
-        "Don't add a space before the semicolon (;) — put it right after the parenthesis."
+        "Don't add a space before the semicolon (;). Put it right after the parenthesis."
       );
     } else if (s[iRef.i] === " ") {
       return m(
-        `「${prev}」 뒤에는 붙여 써요 — 빈칸을 넣지 않아요.`,
-        `Write it right after "${prev}" — no space there.`
+        `「${prev}」 뒤에는 붙여 써요. 빈칸을 넣지 않아요.`,
+        `Write it right after "${prev}". No space there.`
       );
     }
 
@@ -473,8 +473,8 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   // 조용히 0.95 로 클램프돼, 활동지 「75 %」 줄에 95% 기준의 숫자를 적게 된다.
   if (raw > 1)
     return m(
-      `기준은 0~1 사이 비율로 써요 — ${tok}%는 ${(raw / 100).toFixed(2)}예요.`,
-      `Write the threshold as a 0-1 ratio — ${tok}% is ${(raw / 100).toFixed(2)}.`
+      `기준은 0~1 사이 비율로 써요. ${tok}%는 ${(raw / 100).toFixed(2)}예요.`,
+      `Write the threshold as a 0-1 ratio: ${tok}% is ${(raw / 100).toFixed(2)}.`
     );
 
   // 5) 세미콜론으로 끝
@@ -482,7 +482,7 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
     return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
   if (s[iRef.i] !== ";") {
     if (s[iRef.i] === " ")
-      return m("세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;) — put it right after the number.");
+      return m("세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;): put it right after the number.");
     return m(`마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`);
   }
   iRef.i += 1;

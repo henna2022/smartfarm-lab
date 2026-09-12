@@ -30,8 +30,8 @@ export const URL_PARTS: {
     answer: "apis.data.go.kr",
     label: { ko: "② 호스트", en: "② Host" },
     hint: {
-      ko: ":// 다음부터 첫 / 앞까지 — 어느 컴퓨터에 묻는지",
-      en: "From :// up to the first / — which computer you're asking",
+      ko: ":// 다음부터 첫 / 앞까지: 어느 컴퓨터에 묻는지",
+      en: "From :// up to the first /. Which computer you're asking",
     },
   },
   {
@@ -48,8 +48,8 @@ export const URL_PARTS: {
     answer: "?",
     label: { ko: "④ 쿼리스트링을 여는 글자", en: "④ The character that opens the query string" },
     hint: {
-      ko: "여기서부터가 주문서 — 값과 값은 & 로 잇는다",
-      en: "The order form starts here — values are joined with &",
+      ko: "여기서부터가 주문서: 값과 값은 & 로 잇는다",
+      en: "The order form starts here. Values are joined with &",
     },
   },
 ];
@@ -71,8 +71,8 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
   const unquoted = s.replace(/^["'`]+/, "").replace(/["'`]+$/, "");
   if (unquoted !== s && unquoted === spec.answer)
     return bad(
-      "따옴표는 코드가 글자를 감싸는 표시예요 — 주소에는 들어가지 않아요. 따옴표를 빼고 안쪽만 써요.",
-      "The quotes are how code wraps text — they aren't part of the address. Drop them and write just what's inside."
+      "따옴표는 코드가 글자를 감싸는 표시예요. 주소에는 들어가지 않아요. 따옴표를 빼고 안쪽만 써요.",
+      "The quotes are how code wraps text. They aren't part of the address. Drop them and write just what's inside."
     );
 
   const lower = s.toLowerCase();
@@ -81,16 +81,16 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
   if (key === "protocol") {
     if (lower === "http")
       return bad(
-        "s 한 글자가 빠졌어요 — 이 주소는 암호화된 쪽이에요.",
-        "One letter is missing — this address is the encrypted one."
+        "s 한 글자가 빠졌어요. 이 주소는 암호화된 쪽이에요.",
+        "One letter is missing. This address is the encrypted one."
       );
     if (lower.startsWith("http") && s.includes("/"))
       return bad(
-        "이름만 써요 — :// 는 프로토콜 이름에 들어가지 않아요.",
-        "Write just the name — :// isn't part of the protocol name."
+        "이름만 써요. :// 는 프로토콜 이름에 들어가지 않아요.",
+        "Write just the name. :// isn't part of the protocol name."
       );
     if (s.endsWith(":"))
-      return bad("콜론(:)은 빼고 이름만 써요.", "Leave out the colon (:) — just the name.");
+      return bad("콜론(:)은 빼고 이름만 써요.", "Leave out the colon (:): just the name.");
     if (lower === ans)
       return bad("주소는 전부 소문자로 써요.", "Web addresses are written all in lowercase.");
     return bad(
@@ -102,13 +102,13 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
   if (key === "host") {
     if (s.includes("://"))
       return bad(
-        "호스트는 :// 다음부터예요 — 프로토콜은 빼고 써요.",
-        "The host starts after :// — leave the protocol out."
+        "호스트는 :// 다음부터예요. 프로토콜은 빼고 써요.",
+        "The host starts after ://. Leave the protocol out."
       );
     if (s.includes("/"))
       return bad(
-        "호스트는 첫 슬래시(/) 앞까지예요 — 그 뒤는 경로예요.",
-        "The host ends at the first slash (/) — what follows is the path."
+        "호스트는 첫 슬래시(/) 앞까지예요. 그 뒤는 경로예요.",
+        "The host ends at the first slash (/). What follows is the path."
       );
     if (lower === ans)
       return bad("주소는 전부 소문자로 써요.", "Web addresses are written all in lowercase.");
@@ -123,23 +123,23 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
   if (key === "path") {
     if (s.includes("?"))
       return bad(
-        "물음표(?)부터는 쿼리스트링이에요 — 경로가 아니에요.",
-        "Everything from the question mark (?) is the query string — not the path."
+        "물음표(?)부터는 쿼리스트링이에요. 경로가 아니에요.",
+        "Everything from the question mark (?) is the query string. Not the path."
       );
     if (s.includes("/"))
       return bad(
-        "마지막 조각 하나만 써요 — 마지막 슬래시(/) 뒤의 글자예요.",
-        "Write only the last piece — what comes after the final slash (/)."
+        "마지막 조각 하나만 써요. 마지막 슬래시(/) 뒤의 글자예요.",
+        "Write only the last piece. What comes after the final slash (/)."
       );
     if (lower === ans.toLowerCase()) {
       if (s === ans.toLowerCase() || s === ans.toUpperCase())
         return bad(
-          "이 조각은 앞의 프로토콜·호스트와 달리 대소문자를 구분해요 — 위 코드 뷰의 글자 그대로(대문자도 그대로) 옮겨 써요.",
-          "Unlike the protocol and host, this piece is case-sensitive — copy it exactly as shown in the code view, capital letters included."
+          "이 조각은 앞의 프로토콜·호스트와 달리 대소문자를 구분해요. 위 코드 뷰의 글자 그대로(대문자도 그대로) 옮겨 써요.",
+          "Unlike the protocol and host, this piece is case-sensitive. Copy it exactly as shown in the code view, capital letters included."
         );
       return bad(
-        "대문자와 소문자 위치가 코드 뷰와 달라요 — 위 코드 뷰의 글자 그대로 옮겨 써요.",
-        "The upper/lower case doesn't match the code view — copy it exactly as it appears there."
+        "대문자와 소문자 위치가 코드 뷰와 달라요. 위 코드 뷰의 글자 그대로 옮겨 써요.",
+        "The upper/lower case doesn't match the code view. Copy it exactly as it appears there."
       );
     }
     return bad(
@@ -151,8 +151,8 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
   // query
   if (s === "&")
     return bad(
-      "&는 값과 값을 잇는 글자예요 — 쿼리스트링을 여는 글자는 따로 있어요.",
-      "& joins one value to the next — a different character opens the query string."
+      "&는 값과 값을 잇는 글자예요. 쿼리스트링을 여는 글자는 따로 있어요.",
+      "& joins one value to the next. A different character opens the query string."
     );
   if (s.startsWith("?"))
     return bad(

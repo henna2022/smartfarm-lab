@@ -157,7 +157,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("weather.js", { exact: true })).toBeVisible(); // 읽기 전용 코드 창
     await expect(page.getByText("새 파일")).toBeVisible(); // 학생이 쓰는 .env.local 파일 창
     await expect(nextBtn).toBeDisabled();
-    const input = page.getByLabel(".env.local 한 줄 — 변수 이름과 값");
+    const input = page.getByLabel(".env.local 한 줄: 변수 이름과 값");
     const runBtn = page.getByRole("button", { name: "저장" });
 
     // 변수 이름이 소문자 → 거부 (이름 규칙을 짚어 준다)

@@ -30,8 +30,8 @@ export function checkEnvLine(raw: string): EnvCheck {
 
   if (!line)
     return m(
-      `아직 비어 있어요. 변수 이름부터 써요 — ${ENV_VAR_NAME}`,
-      `It's still empty. Start with the variable name — ${ENV_VAR_NAME}`
+      `아직 비어 있어요. 변수 이름부터 써요. ${ENV_VAR_NAME}`,
+      `It's still empty. Start with the variable name: ${ENV_VAR_NAME}`
     );
   { const fw = fullwidthHint(line); if (fw) return m(fw[0], fw[1]); }
 
@@ -44,7 +44,7 @@ export function checkEnvLine(raw: string): EnvCheck {
   if (line.includes("\n"))
     return m(
       "오늘은 한 줄만 써요. 줄바꿈 없이 이어서 써 주세요.",
-      "Write just one line today — no line breaks."
+      "Write just one line today. No line breaks."
     );
 
   // ── 1) 등호(=) ──
@@ -61,8 +61,8 @@ export function checkEnvLine(raw: string): EnvCheck {
     const tail = line.slice(ENV_VAR_NAME.length).split("=")[0];
     if (!/^[A-Z0-9_]*$/.test(tail))
       return m(
-        `이름과 값 사이에 등호(=)가 빠졌어요 — ${ENV_VAR_NAME}=여기에인증키`,
-        `The equals sign (=) between the name and the value is missing — ${ENV_VAR_NAME}=yourkeyhere`
+        `이름과 값 사이에 등호(=)가 빠졌어요. ${ENV_VAR_NAME}=여기에인증키`,
+        `The equals sign (=) between the name and the value is missing: ${ENV_VAR_NAME}=yourkeyhere`
       );
   }
   const eq = line.indexOf("=");
@@ -78,36 +78,36 @@ export function checkEnvLine(raw: string): EnvCheck {
   // ── 2) 변수 이름 ──
   if (!name)
     return m(
-      `등호(=) 앞에 변수 이름을 써요 — ${ENV_VAR_NAME}`,
-      `Write the variable name before the equals sign (=) — ${ENV_VAR_NAME}`
+      `등호(=) 앞에 변수 이름을 써요. ${ENV_VAR_NAME}`,
+      `Write the variable name before the equals sign (=): ${ENV_VAR_NAME}`
     );
 
   if (/\s$/.test(name))
     return m(
       "변수 이름과 등호(=) 사이는 붙여 써요. .env 파일은 등호 양옆에 빈칸을 두지 않아요.",
-      "Don't put a space between the variable name and the equals sign — .env files have no spaces around =."
+      "Don't put a space between the variable name and the equals sign. .env files have no spaces around =."
     );
 
   // 셸 습관대로 export 를 붙이는 학생이 있다 — 그냥 두면 이름 안 빈칸/대소문자로 잡혀
   // "이름에 빈칸을 넣지 마세요" 같은 엉뚱한 곳을 짚는다.
   if (/^export\s/i.test(name))
     return m(
-      ".env 파일에는 export 를 붙이지 않아요 — 이름부터 바로 써요.",
-      ".env files don't use export — start right at the variable name."
+      ".env 파일에는 export 를 붙이지 않아요. 이름부터 바로 써요.",
+      ".env files don't use export. Start right at the variable name."
     );
 
   // (줄 맨 앞 들여쓰기는 위 trim() 이 이미 걷어낸다 — 실제 .env 파서도 같으므로
   //  통과시키는 게 맞다. 여기서 다시 짚으면 도달할 수 없는 죽은 가지가 된다.)
   if (/\s/.test(name))
     return m(
-      `변수 이름 안에는 빈칸을 넣지 않아요. 두 단어는 밑줄(_)로 이어요 — ${ENV_VAR_NAME}`,
-      `No spaces inside a variable name. Join words with an underscore (_) — ${ENV_VAR_NAME}`
+      `변수 이름 안에는 빈칸을 넣지 않아요. 두 단어는 밑줄(_)로 이어요. ${ENV_VAR_NAME}`,
+      `No spaces inside a variable name. Join words with an underscore (_): ${ENV_VAR_NAME}`
     );
 
   if (name.includes("-"))
     return m(
-      `단어는 붙임표(-)가 아니라 밑줄(_)로 이어요 — ${ENV_VAR_NAME}`,
-      `Join words with an underscore (_), not a hyphen (-) — ${ENV_VAR_NAME}`
+      `단어는 붙임표(-)가 아니라 밑줄(_)로 이어요. ${ENV_VAR_NAME}`,
+      `Join words with an underscore (_), not a hyphen (-): ${ENV_VAR_NAME}`
     );
 
   // 이름 없이 **인증키만** 붙여넣은 줄 — base64 키 안의 '=' 패딩이 구분자로 잡히는 바람에
@@ -126,8 +126,8 @@ export function checkEnvLine(raw: string): EnvCheck {
     /[A-Z]/.test(name)
   )
     return m(
-      `이름이 빠졌어요 — 인증키 앞에 ${ENV_VAR_NAME}= 를 먼저 써요.`,
-      `The name is missing — put ${ENV_VAR_NAME}= in front of the key.`
+      `이름이 빠졌어요. 인증키 앞에 ${ENV_VAR_NAME}= 를 먼저 써요.`,
+      `The name is missing. Put ${ENV_VAR_NAME}= in front of the key.`
     );
 
   // 대소문자만 다른 줄(kma_service_key)은 "전부 대문자로" 가 맞는 안내다.
@@ -156,7 +156,7 @@ export function checkEnvLine(raw: string): EnvCheck {
   if (/^\s/.test(value))
     return m(
       "등호(=) 뒤도 붙여 써요. .env 파일은 등호 양옆에 빈칸을 두지 않아요.",
-      "No space after the equals sign either — .env files have no spaces around =."
+      "No space after the equals sign either. .env files have no spaces around =."
     );
 
   const v = value.trim();
@@ -172,8 +172,8 @@ export function checkEnvLine(raw: string): EnvCheck {
   //   규칙과 정반대인 줄이 저장 카드에 남는다. 인증키(base64)에는 둘 다 들어가지 않는다.
   if (v.includes(";"))
     return m(
-      ".env 파일에는 세미콜론(;)을 붙이지 않아요 — 한 줄이 곧 한 값이라 문장 끝 표시가 필요 없어요.",
-      ".env files don't use a semicolon (;) — one line is one value, so there's no end-of-statement mark."
+      ".env 파일에는 세미콜론(;)을 붙이지 않아요. 한 줄이 곧 한 값이라 문장 끝 표시가 필요 없어요.",
+      ".env files don't use a semicolon (;). One line is one value, so there's no end-of-statement mark."
     );
 
   if (/["']/.test(v))
@@ -212,18 +212,18 @@ export function checkEnvLine(raw: string): EnvCheck {
       (head.includes("_") || head.toUpperCase() === ENV_VAR_NAME.replace(/_/g, ""));
     if (looksLikeDuplicateName)
       return m(
-        `값 자리에 이름이 한 번 더 들어갔어요 — 등호(=) 뒤에는 인증키만 남겨요. 지금 입력: 「${clip(head)}=…」`,
-        `The name appears again in the value — leave only the key after the equals sign (=). You typed: "${clip(head)}=…"`
+        `값 자리에 이름이 한 번 더 들어갔어요. 등호(=) 뒤에는 인증키만 남겨요. 지금 입력: 「${clip(head)}=…」`,
+        `The name appears again in the value. Leave only the key after the equals sign (=). You typed: "${clip(head)}=…"`
       );
     const nearPadding = v.length - eqAt <= 4;
     if (nearPadding)
       return m(
-        `인증키 끝(패딩 =) 자리에 낯선 글자가 있어요 — data.go.kr 인증키는 보통 '=='로 끝나요. 지금 입력 끝부분: 「…${clip(v.slice(Math.max(0, v.length - 12)), 12)}」`,
-        `There's an unexpected character where the padding (=) should be — data.go.kr keys usually end in '=='. End of what you typed: "…${clip(v.slice(Math.max(0, v.length - 12)), 12)}"`
+        `인증키 끝(패딩 =) 자리에 낯선 글자가 있어요. data.go.kr 인증키는 보통 '=='로 끝나요. 지금 입력 끝부분: 「…${clip(v.slice(Math.max(0, v.length - 12)), 12)}」`,
+        `There's an unexpected character where the padding (=) should be. Data.go.kr keys usually end in '=='. End of what you typed: "…${clip(v.slice(Math.max(0, v.length - 12)), 12)}"`
       );
     return m(
-      "인증키 안에 등호(=)가 들어갔어요 — 등호는 이름과 값을 가르는 자리에 하나만 써요. 복사할 때 앞뒤가 섞였는지 확인해요.",
-      "There's an equals sign (=) inside the key — the only = belongs between the name and the value. Check that the copy didn't get mixed up."
+      "인증키 안에 등호(=)가 들어갔어요. 등호는 이름과 값을 가르는 자리에 하나만 써요. 복사할 때 앞뒤가 섞였는지 확인해요.",
+      "There's an equals sign (=) inside the key. The only = belongs between the name and the value. Check that the copy didn't get mixed up."
     );
   }
 
