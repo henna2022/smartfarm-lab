@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>발표자 화면 · 스마트팜 실습실 수업덱</title>
+<!--
+  presenter.html — 발표자 전용 보조 화면 (리허설 · 확장 모니터용).
+
+  한계:
+  - 이 파일은 slides-0912.dc.html 을 iframe 두 개로 띄워 옆에 노트·타이머를 붙인
+    보조 도구일 뿐이다. 청중에게는 이 화면이 아니라 slides-0912.dc.html 을 그대로
+    띄운다(듀얼 모니터: 프로젝터엔 slides-0912.dc.html, 노트북엔 이 파일).
+  - 발표자 노트북 화면을 그대로 미러링(확장이 아니라 복제)하는 발표 환경에서는
+    이 화면도 청중에게 같이 보이므로 쓸 수 없다 — 그런 환경에서는 그냥
+    slides-0912.dc.html 을 띄우고 강사 수첩(교안 인쇄본)으로 노트를 확인한다.
+  - 로컬 서버(START-DECK 스크립트, http://localhost:8800)로 열 때만 동작한다.
+    iframe.contentDocument 접근과 두 창 동기화(BroadcastChannel)가 모두 동일
+    출처를 요구하기 때문에 file:// 로 이중 클릭해 열면 노트·미리보기·동기화가
+    전부 비어 있다.
+  - 두 창 동기화는 이 화면 → 프로젝터 창 방향뿐이다. 프로젝터 창을 손으로
+    넘겨도 이 화면은 갱신되지 않는다(확정 사항).
+  - deck-stage.js / support.js / image-slot.js / slides-0912.dc.html 은 이 파일에서
+    전혀 수정하지 않는다(읽기 전용 iframe 임베드). 그 파일들의 postMessage
+    계약이 바뀌면 이 화면도 같이 손봐야 한다.
+
+  postMessage 계약 (deck-stage.js _applyIndex, "Legacy: host-window postMessage
+  for speaker-notes renderers" 주석 지점에서 확인):
+    window.postMessage(
+      { slideIndexChanged: <0-based 전체 슬라이드 인덱스>,
+        deckTotal: <전체 슬라이드 수(스킵 포함)>,
+        deckSkipped: <스킵 처리된 슬라이드의 0-based 인덱스 배열> },
+      '*'
+    )
+  덱 iframe 이 슬라이드를 이동할 때마다(키보드/레일 클릭/goTo/스킵 토글) 매번
+  보낸다. 이 화면은 window 의 'message' 리스너에서 event.source 로 발신 iframe
+  을 구분해 처리한다(본 덱 iframe 과 미리보기 iframe 이 각자 따로 이 메시지를
+  보내므로 섞이면 안 된다).
+
+  다음 슬라이드 미리보기는 "선택 슬라이드는 건너뛴다"는 덱의 실제 동작
+  (deck-stage.js _advance())을 반영해 구현했다 — curr+1부터 deckSkipped 에
+  들어있는 인덱스를 건너뛰며 처음 걸리는 비-스킵 인덱스를 다음 장으로 계산한다.
+  단순 +1 이 아니다.
+
+  두 창 동기화(노트북의 이 화면 → 프로젝터의 독립 slides-0912.dc.html 창):
+  BroadcastChannel('dg-deck-sync') 로 { goTo: <0-based 인덱스> } 를 방송한다.
+  받는 쪽 로직은 slides-0912.dc.html 자체의 <script data-dc-script> Component 안에
+  있다(componentDidMount) — 이 파일이 아니라 그쪽에 추가했다. 한 방향만
+  구현했다: 프로젝터 창을 직접 조작해도 이 화면은 갱신되지 않는다(확정 사항).
+
+  이 화면 자체를 다시 열 때(재접속·새로고침): mainIframe 은 항상 슬라이드
+  1부터 새로 뜨는 deck-stage.js 인데, 그 자리를 그대로 위 BroadcastChannel 로
+  방송하면 이미 진행 중이던 프로젝터가 청중 앞에서 표지로 되돌아간다. 그래서
+  이 화면이 마지막으로 알던 위치를 localStorage(POS_KEY)에 적어 두고, 다시 열
+  때 그 값을 deck-stage.js 의 ?slide= → #<n> 해시 계약으로 mainIframe.src 에
+  실어 보내 처음부터 그 위치에서 시작시킨다(아래 스크립트 restoreHash).
+-->
+<link rel="stylesheet" href="./fonts.css">
+<style>
+  :root {
+    --bg: #111315;
+    --panel: #1a1d1f;
+    --panel-2: #202428;
+    --border: #2c3236;
+    --ink: #F2F3F1;
+    --ink-dim: #9BA3A6;
+    --accent: #4ECAA0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Paperlogy', 'Pretendard', -apple-system, sans-serif;
+    word-break: keep-all;
+  }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  .topbar {
+    flex: 0 0 auto;
+    padding: 10px 20px;
+    font-size: 14px;
+    color: var(--ink-dim);
+    background: #0c0d0e;
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar strong { color: var(--ink); font-weight: 600; }
+
+  .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+  }
+
+  .main-pane {
+    flex: 0 0 70%;
+    min-width: 0;
+    background: #000;
+    padding: 14px;
+    display: flex;
+  }
+  #deck-main {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 6px;
+    background: #FAFAF7;
+  }
+
+  .side-pane {
+    flex: 1 1 30%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    border-left: 1px solid var(--border);
+  }
+
+  .panel {
+    flex: 0 0 auto;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 18px;
+  }
+  .panel-title {
+    font-size: 11px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    margin: 0 0 8px;
+  }
+
+  /* ① 현재 장 번호 + 라벨 */
+  .pos-row { display: flex; align-items: baseline; gap: 6px; }
+  .pos-num { font-size: 40px; font-weight: 800; color: var(--accent); line-height: 1; }
+  .pos-sep { font-size: 20px; color: var(--ink-dim); }
+  .pos-total { font-size: 20px; color: var(--ink-dim); }
+  .pos-label { margin-top: 8px; font-size: 16px; font-weight: 600; color: var(--ink); }
+
+  /* ② 다음 장 미리보기 — 노트에 세로 공간을 더 주려고 작게 축소, 패널
+     상단에 작은 썸네일로만 둔다(실측 확인 완료 항목). */
+  .panel-preview { padding-bottom: 10px; }
+  .preview-frame-wrap {
+    position: relative;
+    width: 46%;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  #deck-preview {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #FAFAF7;
+    /* 미리보기는 읽기 전용 — 클릭·포커스가 여기로 새지 않도록 막는다. */
+    pointer-events: none;
+  }
+  .preview-empty {
+    display: none;
+    width: 46%;
+    aspect-ratio: 16 / 9;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-dim);
+    font-size: 11px;
+    background: var(--panel-2);
+    border-radius: 4px;
+    border: 1px dashed var(--border);
+  }
+  .next-label { margin-top: 6px; font-size: 13px; color: var(--ink-dim); }
+
+  /* ③ 발표자 노트 — 옆 패널의 주된 공간. 폰트를 작게 잡아 한 화면에
+     더 많은 노트가 보이게 한다(사용자 지시로 20px대에서 축소). */
+  .panel-notes {
+    flex: 1 1 auto;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .notes-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    font-size: 16px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    color: var(--ink);
+  }
+  .notes-body:empty::before,
+  .notes-body[data-empty]::before {
+    content: '(등록된 발표자 노트 없음)';
+    color: var(--ink-dim);
+    font-size: 14px;
+  }
+
+  /* ④ 경과 시간 타이머 */
+  .timer-display {
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .timer-controls { display: flex; gap: 8px; margin-top: 10px; }
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 16px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.accent { background: var(--accent); color: #0F4636; border-color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div class="topbar">발표자 화면 · 청중에게는 slides-0912.dc.html 을 띄우세요.</div>
+
+<div class="stage">
+  <div class="main-pane">
+    <!-- src is set from the script below (cache-busted) rather than here. -->
+    <iframe id="deck-main" title="본 덱"></iframe>
+  </div>
+
+  <aside class="side-pane">
+    <section class="panel">
+      <p class="panel-title">현재 장</p>
+      <div class="pos-row">
+        <span class="pos-num" id="pos-num">–</span>
+        <span class="pos-sep">/</span>
+        <span class="pos-total" id="pos-total">–</span>
+      </div>
+      <p class="pos-label" id="pos-label">불러오는 중…</p>
+    </section>
+
+    <section class="panel panel-preview">
+      <p class="panel-title">다음 장 미리보기</p>
+      <div class="preview-frame-wrap" id="preview-wrap">
+        <!-- _snthumb 모드: 레일 없이 슬라이드만 보여준다(706~709행 참고).
+             src는 아래 스크립트에서 설정한다(캐시 무력화). -->
+        <iframe id="deck-preview" title="다음 장 미리보기" tabindex="-1"></iframe>
+      </div>
+      <div class="preview-empty" id="preview-empty">마지막 슬라이드입니다</div>
+      <p class="next-label" id="next-label"></p>
+    </section>
+
+    <section class="panel panel-notes">
+      <p class="panel-title">발표자 노트</p>
+      <div class="notes-body" id="notes-body" data-empty></div>
+    </section>
+
+    <section class="panel">
+      <p class="panel-title">경과 시간</p>
+      <div class="timer-display" id="timer-display">00:00</div>
+      <div class="timer-controls">
+        <button type="button" class="accent" id="timer-toggle">시작</button>
+        <button type="button" id="timer-reset">리셋</button>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var mainIframe = document.getElementById('deck-main');
+  var previewIframe = document.getElementById('deck-preview');
+
+  // 마지막으로 알려진 슬라이드 위치 — localStorage 에 적어 둔다. 이 페이지를
+  // (재접속·새로고침·절전 복귀로) 다시 열 때마다 mainIframe 은 항상 슬라이드
+  // 1부터 새로 시작하는데, 그 초기 위치가 그대로 BroadcastChannel 로 방송돼
+  // 청중이 보는 프로젝터 창을 표지로 되돌려 버렸다. deck-stage.js 는 애초에
+  // "host app 이 ?slide= 를 #<n> 해시로 iframe에 넘기면 그 위치에서 시작한다"는
+  // 계약을 갖고 있으므로(deck-stage.js 상단 주석, _restoreIndex()), 저장해 둔
+  // 위치를 그 해시로 넘기면 mainIframe 이 처음부터 올바른 위치로 뜬다.
+  var POS_KEY = 'dg_deck_pos';
+  var savedIndex = null;
+  try {
+    var savedRaw = localStorage.getItem(POS_KEY);
+    if (savedRaw !== null) {
+      var savedN = parseInt(savedRaw, 10);
+      if (Number.isFinite(savedN) && savedN >= 0) savedIndex = savedN;
+    }
+  } catch (e) { /* localStorage 접근 불가 — 예전처럼 슬라이드 1부터 시작 */ }
+
+  // Cache-bust both loads: python's http.server sends no Cache-Control, so
+  // browsers fall back to heuristic freshness off Last-Modified — a teacher
+  // who edits slides-0912.dc.html and reloads this page shortly after can get a
+  // silently stale iframe otherwise (confirmed while testing this file).
+  // src is set here (not in the markup) so every load of this page gets a
+  // fresh fetch.
+  var CACHE_BUST = String(Date.now());
+  var restoreHash = savedIndex != null ? ('#' + (savedIndex + 1)) : '';
+  mainIframe.src = './slides-0912.dc.html?_t=' + CACHE_BUST + restoreHash;
+  previewIframe.src = './slides-0912.dc.html?_snthumb=1&_t=' + CACHE_BUST;
+
+  var els = {
+    posNum: document.getElementById('pos-num'),
+    posTotal: document.getElementById('pos-total'),
+    posLabel: document.getElementById('pos-label'),
+    notes: document.getElementById('notes-body'),
+    nextLabel: document.getElementById('next-label'),
+    previewWrap: document.getElementById('preview-wrap'),
+    previewEmpty: document.getElementById('preview-empty'),
+    timerDisplay: document.getElementById('timer-display'),
+    timerToggle: document.getElementById('timer-toggle'),
+    timerReset: document.getElementById('timer-reset'),
+  };
+
+  // ── Deck sync (postMessage contract — see header comment) ────────────────
+
+  var previewReady = false;
+  var desiredNextIndex = null; // null while unknown, and also once current == last slide
+
+  // Two-window sync (projector): presenter.html only ever broadcasts here —
+  // it never subscribes. The matching subscriber lives in slides-0912.dc.html's
+  // own <script data-dc-script> Component (componentDidMount), guarded to
+  // only listen on a standalone top-level window (not the iframes below).
+  // One-way by design: a projector window navigated by hand doesn't need to
+  // report back here — see README's 발표자 화면 section.
+  var syncChannel = (typeof BroadcastChannel === 'function') ? new BroadcastChannel('dg-deck-sync') : null;
+  // mainIframe 을 이미 savedIndex 위치로 띄웠으므로(위) 최초 보고도 그 값으로 온다.
+  // 프로젝터가 그 사이 그대로였다면 받는 쪽의 "같은 값이면 무시" 가드(slides-0912.dc.html
+  // _onSyncMessage)가 조용히 넘어가 화면은 안 바뀐다 — 예전처럼 무조건 0을 보내
+  // 표지로 되돌리던 것과 달리, 여기서는 최소한 이 화면이 마지막으로 알던 위치를 보낸다.
+  var lastBroadcastIndex = null;
+
+  // Mirrors deck-stage.js _collectSlides()'s filter: slides are the direct
+  // (light-DOM) children of <deck-stage>, minus template/script/style nodes.
+  function getSlides(doc) {
+    var stage = doc && doc.querySelector('deck-stage');
+    if (!stage) return [];
+    var out = [];
+    for (var i = 0; i < stage.children.length; i++) {
+      var el = stage.children[i];
+      var tag = el.tagName;
+      if (tag !== 'TEMPLATE' && tag !== 'SCRIPT' && tag !== 'STYLE') out.push(el);
+    }
+    return out;
+  }
+
+  // Mirrors deck-stage.js _loadNotes(): per-slide data-speaker-notes wins;
+  // falls back to the legacy #speaker-notes JSON array by index.
+  function getNotes(doc, slide, index) {
+    if (slide) {
+      var a = slide.getAttribute('data-speaker-notes');
+      if (a !== null) return a;
+    }
+    try {
+      var tag = doc.getElementById('speaker-notes');
+      if (tag) {
+        var json = JSON.parse(tag.textContent || '[]');
+        if (Array.isArray(json) && typeof json[index] === 'string') return json[index];
+      }
+    } catch (e) { /* ignore malformed legacy notes */ }
+    return '';
+  }
+
+  // Mirrors deck-stage.js _advance(1, …)'s skip-walk: first non-skipped
+  // index after curr, or null if curr is the last (non-)skipped slide.
+  function computeNextIndex(curr, total, skipSet) {
+    var i = curr + 1;
+    while (i < total && skipSet.has(i)) i++;
+    return i < total ? i : null;
+  }
+
+  function pushPreview() {
+    if (!previewReady) return;
+    var doc = previewIframe.contentDocument;
+    var stage = doc && doc.querySelector('deck-stage');
+    if (stage && typeof stage.goTo === 'function' && desiredNextIndex != null) {
+      stage.goTo(desiredNextIndex);
+    }
+  }
+
+  function renderPreviewPanel(mainDoc) {
+    if (desiredNextIndex == null) {
+      els.previewWrap.style.display = 'none';
+      els.previewEmpty.style.display = 'flex';
+      els.nextLabel.textContent = '';
+      return;
+    }
+    els.previewWrap.style.display = '';
+    els.previewEmpty.style.display = 'none';
+    var slides = getSlides(mainDoc);
+    var nextSlide = slides[desiredNextIndex];
+    els.nextLabel.textContent = nextSlide ? (nextSlide.getAttribute('data-label') || '') : '';
+    pushPreview();
+  }
+
+  function handleMainMessage(data) {
+    var curr = data.slideIndexChanged;
+    var total = typeof data.deckTotal === 'number' ? data.deckTotal : 0;
+    var skipArr = Array.isArray(data.deckSkipped) ? data.deckSkipped : [];
+    var skipSet = new Set(skipArr);
+
+    var mainDoc = mainIframe.contentDocument;
+    var slides = getSlides(mainDoc);
+    var slide = slides[curr];
+
+    // Skip-aware position/total — same arithmetic as deck-stage.js's own
+    // on-screen overlay counter (_syncCount()), so the presenter sees the
+    // same number the audience does.
+    var pos = 0, nonSkipTotal = 0;
+    for (var i = 0; i < total; i++) {
+      if (!skipSet.has(i)) {
+        nonSkipTotal++;
+        if (i <= curr) pos = nonSkipTotal;
+      }
+    }
+    var curSkipped = skipSet.has(curr);
+    els.posNum.textContent = curSkipped ? '–' : String(pos);
+    els.posTotal.textContent = String(nonSkipTotal);
+    els.posLabel.textContent = slide ? (slide.getAttribute('data-label') || '') : '';
+
+    var noteText = getNotes(mainDoc, slide, curr);
+    els.notes.textContent = noteText;
+    if (noteText) els.notes.removeAttribute('data-empty');
+    else els.notes.setAttribute('data-empty', '');
+
+    desiredNextIndex = computeNextIndex(curr, total, skipSet);
+    renderPreviewPanel(mainDoc);
+
+    // 이 화면이 다음에 (재접속 등으로) 다시 열릴 때 mainIframe 을 여기서 시작시키려고
+    // 매번 적어 둔다 — 위 POS_KEY 복원과 짝을 이룬다.
+    try { localStorage.setItem(POS_KEY, String(curr)); } catch (e) { /* 접근 불가면 그냥 넘어간다 */ }
+
+    if (syncChannel && curr !== lastBroadcastIndex) {
+      lastBroadcastIndex = curr;
+      syncChannel.postMessage({ goTo: curr });
+    }
+  }
+
+  // IMPORTANT — where the postMessage actually lands: deck-stage.js's
+  // _applyIndex() calls `window.postMessage(...)` (deck-stage.js:1522), and
+  // that code runs *inside the iframe*, so `window` there is the iframe's
+  // own global — the message is delivered to that same window, not to a
+  // "parent"/host window in the cross-frame sense. A page that embeds the
+  // deck in an iframe (like this one) must listen on
+  // `iframe.contentWindow`, not on its own top-level `window` — confirmed
+  // empirically (a listener on the top window here never fires).
+  function onMainMessage(event) {
+    var data = event.data;
+    if (!data || typeof data.slideIndexChanged !== 'number') return;
+    handleMainMessage(data);
+  }
+
+  // deck-stage.js isn't guaranteed present by the iframe's 'load' event: the
+  // x-dc/x-import runtime (support.js) injects <script src="./deck-stage.js">
+  // dynamically, and a dynamically-created <script> does not block 'load' —
+  // confirmed empirically (a 'load'-time check found no <deck-stage> element
+  // yet, in either iframe). So instead of trusting 'load', poll briefly for
+  // the element to exist *and* have collected its slides (stage.length > 0,
+  // i.e. past deck-stage.js's own _collectSlides()). This also covers the
+  // deck's very first broadcast (reason:'init'), which fires during that
+  // same early boot and would otherwise race a listener attached later:
+  // once the poll succeeds we read state directly off the live instance
+  // rather than depending on having caught that first message.
+  function waitForStage(getDoc, onReady, attemptsLeft) {
+    attemptsLeft = attemptsLeft == null ? 200 : attemptsLeft; // ~10s at 50ms
+    var doc = getDoc();
+    var stage = doc && doc.querySelector('deck-stage');
+    if (stage && typeof stage.goTo === 'function' && stage.length > 0) {
+      onReady(doc, stage);
+      return;
+    }
+    if (attemptsLeft <= 0) return; // give up quietly — panels keep their "불러오는 중" state
+    setTimeout(function () { waitForStage(getDoc, onReady, attemptsLeft - 1); }, 50);
+  }
+
+  waitForStage(function () { return mainIframe.contentDocument; }, function (doc, stage) {
+    var win = mainIframe.contentWindow;
+    try { win.addEventListener('message', onMainMessage); } catch (e) { /* ignore */ }
+    var slides = getSlides(doc);
+    var skipped = [];
+    slides.forEach(function (s, i) { if (s.hasAttribute('data-deck-skip')) skipped.push(i); });
+    handleMainMessage({ slideIndexChanged: stage.index, deckTotal: stage.length, deckSkipped: skipped });
+    try { win.focus(); } catch (e) { /* ignore */ }
+  });
+
+  // The preview iframe is driven one-way (we call .goTo() on it) — no
+  // postMessage listening needed, just the same readiness poll.
+  waitForStage(function () { return previewIframe.contentDocument; }, function () {
+    previewReady = true;
+    pushPreview();
+  });
+
+  // ── Keyboard delegation ───────────────────────────────────────────────────
+  //
+  // With focus inside #deck-main, arrow keys etc. reach deck-stage.js's own
+  // window-level keydown listener natively — nothing to do. The moment focus
+  // leaves the iframe (e.g. a click in the notes panel), keydown events land
+  // on *this* document instead. This top-level listener catches the deck's
+  // own key set there and re-dispatches an equivalent keydown into the deck
+  // iframe's document (bubbles up from document to window per the DOM spec,
+  // so it reaches every window-level listener the deck has — nav, and any
+  // ESC-closes-video handling) — then hands real focus back to the iframe so
+  // subsequent presses go natively again.
+  var NAV_KEYS = new Set([
+    'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown',
+    'Home', 'End', ' ', 'Spacebar', 'Escape', 'r', 'R',
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+  ]);
+  function isTypingTarget(t) {
+    return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!NAV_KEYS.has(e.key)) return;
+    if (isTypingTarget(e.target)) return;
+    var doc = mainIframe.contentDocument;
+    if (!doc) return;
+    e.preventDefault();
+    var forwarded = new KeyboardEvent('keydown', {
+      key: e.key, code: e.code,
+      shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey,
+      bubbles: true, cancelable: true,
+    });
+    doc.dispatchEvent(forwarded);
+    try { mainIframe.contentWindow.focus(); } catch (e2) { /* ignore */ }
+  });
+
+  // ── Elapsed-time timer ────────────────────────────────────────────────────
+
+  var timerStart = null;   // Date.now() at last resume, or null while paused
+  var timerElapsed = 0;    // accumulated ms while paused
+  var timerInterval = null;
+
+  function formatElapsed(ms) {
+    var totalSec = Math.floor(ms / 1000);
+    var h = Math.floor(totalSec / 3600);
+    var m = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    var mm = (m < 10 ? '0' : '') + m;
+    var ss = (s < 10 ? '0' : '') + s;
+    return h > 0 ? (h + ':' + mm + ':' + ss) : (mm + ':' + ss);
+  }
+  function tick() {
+    var ms = timerElapsed + (timerStart ? Date.now() - timerStart : 0);
+    els.timerDisplay.textContent = formatElapsed(ms);
+  }
+  els.timerToggle.addEventListener('click', function () {
+    if (timerStart) {
+      timerElapsed += Date.now() - timerStart;
+      timerStart = null;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      els.timerToggle.textContent = '시작';
+    } else {
+      timerStart = Date.now();
+      timerInterval = setInterval(tick, 250);
+      els.timerToggle.textContent = '일시정지';
+    }
+  });
+  els.timerReset.addEventListener('click', function () {
+    timerElapsed = 0;
+    timerStart = null;
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    els.timerToggle.textContent = '시작';
+    tick();
+  });
+  tick();
+})();
+</script>
+</body>
+</html>
