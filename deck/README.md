@@ -59,6 +59,7 @@
 - 열기: 서버 켠 뒤 `http://localhost:8800/slides-0912.dc.html`, 발표자 화면은 `http://localhost:8800/presenter-0912.html`
 - 달라진 것: CTA pill이 밝은 초록(#4ECAA0) 채움에 잉크 글자, 포커스 링은 #2D7A5F, 회색 본문은 잉크·#5C776B 두 단계, 숫자 tnum, 제목 자간 -0.02em. 4장 양옆 통계 축소, 16장 3열 설명에 라벨 추가, 12·18·35장 긴 줄글 나눔.
 - 색 규칙과 원칙(안정감·시각적 피라미드·줄글 끊기)은 볼트 `기록/디자인 규칙.md`에 있다.
+- 온라인: https://doctor-green-edu.vercel.app/deck/slides-0912.dc.html (발표자 화면은 같은 경로의 `presenter-0912.html`). 빌드 때 `npm run prebuild`가 `deck/`를 `public/deck/`로 복사한다. `public/deck/`는 git에 넣지 않으니 덱은 항상 `deck/`에서 고친다.
 
 ## 7. 수정 이력
 
