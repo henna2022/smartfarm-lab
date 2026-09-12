@@ -63,7 +63,9 @@ function unlockMsg(fail: UnlockFail | null, lang: Lang): string | null {
 //   ▸ 켜면 앞 단계를 끝내지 않아도 다음 버튼·단계 칩이 열린다. 리허설·화면 점검용.
 //   ▸ 켤 때만 비밀번호를 묻고, 검사는 서버(/api/test-mode)가 한다.
 //   ▸ 이 PC 전체에 적용되고 방을 바꿔도 유지된다 — 끄는 것은 같은 버튼을 다시 누르기.
-function TestModeToggle() {
+//   ▸ 허브 진행률 아래에도 같은 버튼을 둔다 — 캡스톤 게이트(4/4)를 풀어 바로 열어 볼 때
+//     STEP 화면을 거치지 않아도 되게 ('26-09-12 교사 요청).
+export function TestModeToggle() {
   const lang = useLang();
   const on = useTestMode();
   const [msg, setMsg] = useState<string | null>(null);

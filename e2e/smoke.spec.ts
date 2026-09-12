@@ -1743,6 +1743,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 캡스톤 게이트도 같은 규칙으로 풀린다 — 0/4 인데도 허브에 입구가 생기고 화면이 열린다
     await page.goto("/control");
+    // 허브에도 같은 토글이 있고, 켜진 상태를 그대로 보여준다
+    await expect(page.getByRole("button", { name: /테스트 모드 켜짐/ })).toBeVisible();
     await page.getByRole("link", { name: "캡스톤 시작 →" }).click();
     await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
     await page.goto("/control/sensor");
@@ -1759,6 +1761,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.goto("/control");
     await expect(page.getByText("0 / 4")).toBeVisible();
     await expect(page.getByRole("link", { name: "캡스톤 시작 →" })).toHaveCount(0);
+    // 입구는 없어도 허브에서 바로 테스트 모드를 켤 수 있다 (STEP 화면을 거치지 않아도 된다)
+    await expect(page.getByRole("button", { name: "테스트 모드", exact: true })).toBeVisible();
 
     // 주소로 직접 들어가도 잠김 카드만 보인다 (규칙 만들기 섹션은 렌더되지 않는다)
     await page.goto("/control/app");
@@ -2179,6 +2183,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       "[aria-label] 한국어로 전환",
       "[alt] 서울로봇인공지능과학관", // 기관 고유명사
     ]);
+    // 한국 사이트에 그대로 쳐 넣어야 하는 고유명사 — 번역하면 검색이 안 된다 (STEP 1 인증키 발급 절차)
+    const ALLOWED_PATTERNS = [/기상청_단기예보 조회서비스/];
 
     await page.addInitScript(() => {
       localStorage.setItem("dg_sim_room", "1");
@@ -2209,7 +2215,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         });
         return [...out];
       });
-      hits.filter((h) => !ALLOWED.has(h)).forEach((h) => offenders.push(`${path} — ${h}`));
+      hits
+        .filter((h) => !ALLOWED.has(h) && !ALLOWED_PATTERNS.some((re) => re.test(h)))
+        .forEach((h) => offenders.push(`${path} — ${h}`));
     }
 
     expect(offenders, `영어 모드에 한국어가 남아 있어요:\n${offenders.join("\n")}`).toEqual([]);

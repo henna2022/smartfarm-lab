@@ -63,6 +63,7 @@ import {
   Term,
   useRequireRoom,
   CodeCell,
+  SkipNote,
 } from "../shared";
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
@@ -449,6 +450,7 @@ function SqlSelectStep({
           <p className="text-sm font-extrabold text-[#B45309]">
             {pick(lang, "한 걸음 더 (심화 · 전원)", "One step further (advanced · everyone)")}
           </p>
+          <SkipNote />
           {/* 체험 모드에는 스스로 보내는 보드가 없다 — 30초를 기다려도 행이 늘지 않으므로
               「30초 뒤 다시 세어 보라」를 그대로 시키면 학생은 아무 변화도 못 보고 실패로 읽는다.
               같은 개념(쌓이는 표)을 학생이 직접 만들 수 있는 방식으로 바꿔 준다. */}

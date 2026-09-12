@@ -44,6 +44,7 @@ import {
   DoneBanner,
   Term,
   useRequireRoom,
+  SkipNote,
 } from "../shared";
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
@@ -72,46 +73,47 @@ const simBaseTemp = (region: (typeof REGIONS)[number]) =>
 const keyStorage = (room: string) => `dg_kma_key:${room}`;
 const DATA_GO_KR_URL = "https://www.data.go.kr/data/15084084/openapi.do";
 
-// 🪪 data.go.kr 인증키 발급 실제 절차 (승인이 즉시 나므로 간소화하지 않고 그대로 안내)
+// 🪪 data.go.kr 인증키 발급 실제 절차 ('26-09 개편 화면 기준. 승인이 즉시 나므로 간소화하지 않고 그대로 안내)
+//   같은 순서의 화면 캡처는 덱 보강 슬라이드 7-a(deck/assets/img/datago-*.png)에 있다.
 const KEY_STEPS: { title: Record<Lang, string>; desc: Record<Lang, string> }[] = [
   {
     title: {
-      ko: "data.go.kr 접속 → 회원가입 / 로그인",
-      en: "Go to data.go.kr → sign up / log in",
+      ko: "data.go.kr 접속 → 오른쪽 위 [로그인] (계정이 없으면 [회원가입])",
+      en: "Go to data.go.kr → [Log in] at the top right (or [Sign up] first)",
     },
     desc: {
-      ko: "공공데이터포털에 들어가 로그인해요. 계정이 없으면 회원가입부터 (이미 있으면 로그인만).",
-      en: "Log in to the Public Data Portal. If you don't have an account, sign up first (otherwise just log in).",
+      ko: "로그인 방식은 간편인증(네이버·카카오 등)이 가장 빨라요. 회원가입 때 쓴 방식으로 들어가요.",
+      en: "Simple auth (Naver, Kakao, etc.) is the fastest way in. Use whatever method you signed up with.",
     },
   },
   {
     title: {
-      ko: "‘기상청_단기예보 조회서비스’ 검색",
-      en: "Search for “KMA_Short-term Forecast Lookup Service”",
+      ko: "첫 화면 검색창에 ‘기상청_단기예보 조회서비스’ 붙여넣기",
+      en: "Paste “기상청_단기예보 조회서비스” into the search box on the home page",
     },
     desc: {
-      ko: "상단 검색창에 그대로 붙여넣어 검색하면 목록 맨 위에 나와요.",
-      en: "Paste that exact name into the search bar at the top — it shows up at the top of the results.",
+      ko: "결과 화면에서 [오픈 API] 탭을 보면 맨 위에 「기상청_단기예보 조회서비스」가 있어요.",
+      en: "On the results page, open the [Open API] tab. “기상청_단기예보 조회서비스” is the first item.",
     },
   },
   {
     title: {
-      ko: "해당 오픈API 클릭 → [활용신청] 버튼",
-      en: "Click the open API → the [Apply to use] button",
+      ko: "[활용신청] → 활용목적 고르고 라이선스 동의 → 신청",
+      en: "[Apply to use] → pick a purpose, agree to the license → apply",
     },
     desc: {
-      ko: "목록에서 오픈API를 눌러 들어간 뒤 [활용신청]을 눌러요. 신청하면 즉시 자동 승인돼요.",
-      en: "Open the API from the list, then click [Apply to use]. Approval is automatic and instant.",
+      ko: "목록의 [활용신청] 버튼이나, 이름을 눌러 들어간 상세 화면 아래 [활용신청]을 눌러요. 활용목적은 ‘웹 사이트 개발’이면 돼요. 신청하면 즉시 자동 승인이에요.",
+      en: "Use the [Apply to use] button in the list, or the one under the summary on the detail page. “Website development” is fine as the purpose. Approval is automatic and instant.",
     },
   },
   {
     title: {
-      ko: "마이페이지 → 오픈API → 개발계정 → 일반 인증키",
-      en: "My Page → Open API → Dev account → General API key",
+      ko: "마이페이지 → 데이터활용 → Open API → 활용신청 현황 → 일반 인증키(Decoding) 복사",
+      en: "My Page → Data Use → Open API → My applications → copy the general key (Decoding)",
     },
     desc: {
-      ko: "활용신청 후 몇 초~1분이면 마이페이지에 키가 보여요. 두 종류 중 Decoding 키를 복사해요.",
-      en: "A few seconds to a minute after applying, the key shows up on My Page. Copy the Decoding key (not the Encoding one).",
+      ko: "신청 뒤 몇 초~1분이면 보여요. 방금 신청한 서비스를 누르면 일반 인증키가 Encoding·Decoding 두 줄로 나와요. Decoding 줄을 복사해요.",
+      en: "It shows up a few seconds to a minute after applying. Open the service you just applied for: the general key has two lines, Encoding and Decoding. Copy the Decoding one.",
     },
   },
   {
@@ -231,6 +233,7 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
         <FlaskConical className="w-4 h-4 text-g1 shrink-0" />
         {pick(lang, "한 걸음 더 — 요청 URL 해부 (심화 · 전원)", "One step further — dissect the request URL (advanced · everyone)")}
       </h3>
+      <SkipNote />
       <p className="text-sm text-txt2 mb-3 leading-relaxed">
         {pick(
           lang,

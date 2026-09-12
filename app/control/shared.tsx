@@ -244,6 +244,23 @@ export function useRequireRoom() {
   }, [room, router]);
 }
 
+// ━━━ 「한 걸음 더」 건너뛰기 안내 ━━━
+//   심화 칸 다섯 곳(STEP 1 URL 해부·STEP 2 성적 지표·STEP 3 count·STEP 4 HOLD·캡스톤 이중 경계)은
+//   어느 것도 다음 단계를 잠그지 않는다. 그 사실을 칸마다 같은 문장으로 알려, 시간이 모자란
+//   반이 여기서 멈추지 않게 한다 ('26-09-12 교사 요청).
+export function SkipNote() {
+  const lang = useLang();
+  return (
+    <p className="text-xs font-bold text-txt3 mb-2">
+      {pick(
+        lang,
+        "시간이 없으면 건너뛰어도 돼요. 이 칸을 채우지 않아도 다음 단계는 잠기지 않아요.",
+        "Short on time? Skip this. Leaving it blank never locks the next step."
+      )}
+    </p>
+  );
+}
+
 // ━━━ 테스트 모드 알림 띠 (켜졌을 때만) ━━━
 //   위 토글은 STEP 1~4 의 단계 표시줄 안에만 있다. 허브·캡스톤·퀴즈에는 위저드가 없어
 //   켜진 표시가 아예 없었고, 「선생님 확인」 전체화면은 그 표시를 흰 배경으로 덮기까지 했다.

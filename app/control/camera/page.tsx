@@ -36,6 +36,7 @@ import {
   Term,
   useRequireRoom,
   CAM_FIRST_FRAME_MS,
+  SkipNote,
 } from "../shared";
 import { aiLabelText, AI_LABEL_EN } from "../displayMaps";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
@@ -260,7 +261,7 @@ const COPY = {
       btnNeedCamera: "먼저 카메라를 연결해 주세요",
       btnGoLive: "라이브 켜기",
       btnMoreShot: "스냅샷 한 장 더 찍기",
-      stepTitleCode: "이게 실제 코드예요",
+      stepTitleCode: "촬영 버튼이 실행하는 코드: 찍고(capture) → 내 모델로 판정(predict)",
       codeBody: (
         <>
           방금 누른 버튼이 실행한 코드예요. <b>결과 자리</b>는 판정할 때마다 자동으로
@@ -468,7 +469,7 @@ const COPY = {
       btnNeedCamera: "Connect the camera first",
       btnGoLive: "Go live",
       btnMoreShot: "Take one more snapshot",
-      stepTitleCode: "Here's the actual code",
+      stepTitleCode: "The code behind the shoot button: capture, then predict with your model",
       codeBody: (
         <>
           This is the code the button you just clicked ran. The <b>result slot</b> fills in
@@ -1518,6 +1519,7 @@ export default function CameraStationPage() {
                       <Sparkles className="w-5 h-5 text-g1 shrink-0" />
                       <h3 className="text-sm font-extrabold text-g1">{c.deepDive.title}</h3>
                     </div>
+                    <SkipNote />
                     <p className="text-sm text-txt2 leading-relaxed mb-3">{c.deepDive.body}</p>
                     <CodeCell
                       id="camera-hold-code-cell"

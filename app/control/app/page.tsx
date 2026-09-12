@@ -19,7 +19,7 @@ import {
   Station,
   RoomState,
 } from "@/lib/sim";
-import { CodeView, useRequireRoom, CodeCell } from "../shared";
+import { CodeView, useRequireRoom, CodeCell, SkipNote } from "../shared";
 import { StationShell } from "../stationShell";
 import { SKY_EN, AI_LABEL_EN } from "../displayMaps";
 import { parseRuleCell, isDeadRulePair } from "./parseRuleCell";
@@ -1221,6 +1221,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
         <h3 className="text-sm font-extrabold mb-1.5 flex items-center gap-1.5">
           <Lightbulb className="w-4 h-4 text-g1 shrink-0" /> {c.hystTitle}
         </h3>
+        <SkipNote />
         <p className="text-sm text-txt2 leading-relaxed mb-3">{c.hystBody}</p>
         {hyst ? (
           <div className="flex flex-wrap items-center gap-3">

@@ -8,6 +8,7 @@ import { resetRoomFully } from "@/lib/resetLocal";
 import { useTestMode } from "@/lib/testMode";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
 import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
+import { TestModeToggle } from "./stepWizard";
 import { getLang, useLang, fmtTime } from "@/lib/lang";
 import {
   CloudSun,
@@ -273,6 +274,11 @@ export default function ControlHubPage() {
                 {c.capstoneBtn}
               </Link>
             )}
+            {/* 테스트 모드 토글 — STEP 화면의 것과 같은 버튼. 4 STEP 을 연결하지 않고 캡스톤을
+                바로 열어 볼 때(리허설·화면 점검) 허브에서 켜고 위 「캡스톤 시작 →」을 누른다. */}
+            <div className="mt-3 flex">
+              <TestModeToggle />
+            </div>
           </div>
         </div>
 

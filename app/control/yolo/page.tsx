@@ -52,6 +52,7 @@ import {
   useRequireRoom,
   CAM_FIRST_FRAME_MS,
   CodeCell,
+  SkipNote,
 } from "../shared";
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
@@ -2764,6 +2765,7 @@ export default function YoloStationPage() {
                     "One step further: three score-metric code cells (advanced · everyone)"
                   )}
                 </h3>
+                <SkipNote />
                 <p className="text-sm text-txt2 mb-3">
                   {pick(
                     lang,
