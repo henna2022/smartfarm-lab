@@ -105,7 +105,7 @@
 - [ ] 방 배정표: `docs/스마트팜실습실_방배정표_인쇄용.pdf` (참가자 이름 채워 넣기)
 - [ ] 접속 QR: `docs/스마트팜실습실_QR_인쇄용.pdf` (책상마다 배치)
 - [ ] 슬라이드(정본): `deck/slides.dc.html`(HTML 덱, `START-DECK.bat`/`.command`로 실행, 필수 46+보강 15=61장) 정상 실행·영상 6편 재생 확인
-- [ ] 슬라이드(오프라인 폴백): `docs/스마트팜실습실_수업_슬라이드.pptx` (46장)
+- [ ] 슬라이드(오프라인): `deck/index.html` 더블클릭(`file://`)으로도 61장이 넘어가는지. 영상은 새 탭으로 열림. 폴백 pptx는 없음
 - [ ] 교사용 1분 문제해결 카드: `docs/quick-troubleshooting.md` (폰으로 볼 수 있게 준비)
 - [ ] 학생용 5줄 가이드: `docs/student-help.md`
 - [ ] 강사용 운영 가이드: `docs/instructor-guide.md`
