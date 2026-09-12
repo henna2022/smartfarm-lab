@@ -9,6 +9,7 @@
 | `스마트팜실습실_수업_가이드라인.docx` / `.pdf` | 교안(교사용 운영 매뉴얼) | `python3 scripts/make_guideline.py --pdf` |
 | `스마트팜실습실_활동지.docx` / `.pdf` | 학생 활동지 | `python3 scripts/make_worksheet.py --pdf` (답지와 한 소스) |
 | `스마트팜실습실_활동지_답지.docx` / `.pdf` | 교사용 답지 | 위와 같음 |
+| `worksheet-img/` | 활동지에 실리는 그림(오늘의 지도 · URL 해부 · 순환도 · 잎/흙 아이콘). 덱과 같은 Paperlogy 서체 | `node scripts/make_worksheet_figs.mjs` (활동지를 다시 만들기 전에) |
 | `스마트팜실습실_사용설명서.pdf` | 강사용 수업 진행·사용 설명서 | `manual/사용설명서.html` → `node scripts/make_manual.mjs` |
 | `스마트팜실습실_방배정표_인쇄용.pdf` | 좌석·방(보드) 배정표 | 교안 PDF에서 부록 D 쪽을 pypdf로 추출 |
 | `스마트팜실습실_수업대본.md` | 읽고 진행하는 줄글 대본 | `scripts/make_daebon_docx.py`로 docx 변환 |

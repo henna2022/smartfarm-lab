@@ -31,8 +31,10 @@ from docx.shared import Cm, Pt, RGBColor
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 LOGO = ROOT / "public" / "img_sig02.png"
+IMG = ROOT / "docs" / "worksheet-img"   # scripts/make_worksheet_figs.mjs 가 만든다
+TINT = "E8F3EC"                          # 한 걸음 더 띠·맞힌 칸
 
-FONT = "Apple SD Gothic Neo"
+FONT = "Paperlogy"   # 덱과 같은 서체. ~/Library/Fonts 에 설치돼 있어야 LibreOffice PDF 에 그대로 실린다
 GREEN = RGBColor(0x2C, 0x5F, 0x2D)
 GREY = RGBColor(0x66, 0x66, 0x66)
 RED = RGBColor(0xB0, 0x30, 0x20)
@@ -147,10 +149,62 @@ def section(doc, text, note=None):
     return p
 
 
+def shade(p, hex_fill):
+    """문단 배경색 (w:shd)"""
+    pr = p._p.get_or_add_pPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear"); shd.set(qn("w:color"), "auto"); shd.set(qn("w:fill"), hex_fill)
+    pr.append(shd)
+    return p
+
+
+def cell_shade(cell, hex_fill):
+    tcpr = cell._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear"); shd.set(qn("w:color"), "auto"); shd.set(qn("w:fill"), hex_fill)
+    tcpr.append(shd)
+
+
 def deeper(doc, text):
-    """활동 안의 '한 걸음 더' 소제목. 부록이 아니라 그 활동의 마지막 칸이다"""
-    return para(doc, f"한 걸음 더: {text}", size=10.5, bold=True,
-                color=GREEN, before=6, after=2, indent=0.0)
+    """활동 안의 '한 걸음 더' 소제목. 부록이 아니라 그 활동의 마지막 칸이다.
+    옅은 띠로 본문과 구분하고, 앱과 같은 문장으로 '건너뛰어도 된다'를 알린다."""
+    p = para(doc, f"한 걸음 더: {text}", size=10.5, bold=True, color=GREEN, before=8, after=0, indent=0.0)
+    shade(p, TINT)
+    n = para(doc, "심화 · 전원이 같이 하지만 시간이 없으면 건너뛰어도 돼요. 이 칸을 채우지 않아도 다음 단계는 잠기지 않아요.",
+             size=8.5, color=GREY, after=3)
+    shade(n, TINT)
+    # 띠 두 줄이 쪽 끝에 홀로 남지 않게 다음 문단과 붙여 둔다
+    p.paragraph_format.keep_with_next = True
+    n.paragraph_format.keep_with_next = True
+    return p
+
+
+def write_box(doc, prompt, height_cm=1.3, indent=0.35):
+    """서술형 답: 물음 한 줄 + 두세 줄 쓸 수 있는 상자 (밑줄 한 줄로는 문장이 안 들어간다)"""
+    p = para(doc, prompt, size=9.5, before=3, after=2, indent=indent)
+    p.paragraph_format.keep_with_next = True
+    return draw_box(doc, height_cm=height_cm, label="")
+
+
+def figure(doc, name, width_cm, after=4):
+    """docs/worksheet-img 의 그림 한 장"""
+    p = doc.add_paragraph()
+    p.paragraph_format.space_after = Pt(after)
+    p.paragraph_format.keep_with_next = False
+    p.add_run().add_picture(str(IMG / name), width=Cm(width_cm))
+    return p
+
+
+def cell_icon(cell, name, height_cm=0.55):
+    """표 칸의 글 앞에 작은 그림을 붙인다"""
+    p = cell.paragraphs[0]
+    pic = p.add_run()
+    pic.add_picture(str(IMG / name), height=Cm(height_cm))
+    gap = p.add_run("  ")
+    if len(p.runs) > 2:
+        first = p.runs[0]._r
+        first.addprevious(pic._r)
+        first.addprevious(gap._r)
 
 
 def bullet(doc, text, size=9.5, indent=0.35):
@@ -243,6 +297,15 @@ def build(doc: Document, *, key: bool):
     A("① O  ② X (수확체감·과적합)  ③ X (판단보류가 있어야 좋은 AI). "
       "수업 전에는 정답을 공개하지 않고, 마무리 퀴즈 채점 뒤 1분간 스스로 비교하게 한다.")
 
+    # ── 오늘의 지도 (슬라이드 3·4) ──────────────────────
+    #   도입 이론(4가지 기술의 조합 → 캡스톤)이 활동지에 한 칸도 없었다. 이 그림이 오늘 한 일의 뼈대다.
+    section(doc, "오늘의 지도: 네 가지 기술을 연결해요",
+            "슬라이드 3·4를 보고 상자 안에 기술 이름을 적어요. 수업이 끝나면 이 그림이 오늘 한 일 전체예요.")
+    figure(doc, "map.png", 17.6)
+    bullet(doc, f"농장에 사람 대신 데이터가 필요한 이유 한 가지 (슬라이드 2에서 들은 것): {BLANK*8}")
+    A("공공데이터 날씨 · AI 비전 · IoT 센서 · 카메라(영상) → 캡스톤(자동화 규칙). "
+      "이유는 고령화·일손 부족·기후 변화 중 하나를 자기 말로 쓰면 정답.")
+
     # ── 활동 1 ─────────────────────────────────────────
     section(doc, "활동 1. STEP 1: 공공데이터 날씨 연결")
     bullet(doc, f"내가 .env.local 에 쓴 한 줄:  {BLANK*3} = {BLANK*4}")
@@ -257,34 +320,42 @@ def build(doc: Document, *, key: bool):
          ["지역", "기온(°C)", "내 위치(권한이 없으면 서울)와의 차이"],
          [[r, "", ""] for r in ("서울", "양평", "광주", "부산", "제주")],
          widths=[2.6, 3.0, 12.0])
-    bullet(doc, f"가장 따뜻한 지역과 그렇게 생각한 이유: {BLANK*8}")
+    write_box(doc, "가장 따뜻한 지역과 그렇게 생각한 이유", indent=0.0)
     A("보통 남쪽(광주·부산·제주)이 높지만 그날 날씨에 따라 뒤집힌다. 서울과 양평은 40km밖에 안 떨어졌는데도 값이 다르다. 격자 칸이 다르기 때문이다. "
       "‘위도가 낮아서’·‘바다 가까워서’처럼 이유를 붙였으면 정답으로 인정.")
 
     deeper(doc, "공공데이터를 해부하기")
-    para(doc, "① 답장의 나머지 여섯 칸을 “응답 원문 보기”에서 찾아 적고, 아래에서 뜻을 골라 적어요",
+    para(doc, "㉠ 답장의 나머지 여섯 칸을 “응답 원문 보기”에서 찾아 적고, 아래에서 뜻을 골라 적어요",
          size=9.5, after=2, indent=0.35)
-    para(doc, "뜻 고르기: 강수형태 · 1시간 강수량 · 동서 바람 성분 · 남북 바람 성분 · 풍향 · 풍속",
+    para(doc, "뜻 고르기: 강수형태 · 1시간 강수량 · 동서 바람 성분 · 남북 바람 성분 · 풍향 · 풍속  (힌트 열의 영어 약자에서 찾아요)",
          size=8.5, color=GREY, after=3, indent=0.35)
-    grid(doc, ["원문 이름", "오늘 값", "무슨 뜻일까"],
-         [[n, "", ""] for n in ("PTY", "RN1", "UUU", "VVV", "VEC", "WSD")],
-         widths=[3.0, 3.4, 11.2])
+    # 여섯 칸의 뜻은 수업 어디에서도 가르치지 않는다. 약자 힌트가 없으면 고등학생이 UUU·VVV·VEC 를 가를 수 없다.
+    grid(doc, ["원문 이름", "힌트 (영어 약자)", "오늘 값", "무슨 뜻일까"],
+         [["PTY", "Precipitation TYpe", "", ""],
+          ["RN1", "RaiN, 1 hour", "", ""],
+          ["UUU", "wind U = east-west 성분", "", ""],
+          ["VVV", "wind V = north-south 성분", "", ""],
+          ["VEC", "VECtor = 방향", "", ""],
+          ["WSD", "Wind SpeeD", "", ""]],
+         widths=[2.4, 5.6, 2.8, 6.8])
     A("PTY=강수형태(0이면 없음) · RN1=1시간 강수량(mm) · UUU=동서 바람 성분(m/s) · "
       "VVV=남북 바람 성분(m/s) · VEC=풍향(도, 270=서풍) · WSD=풍속(m/s). "
       "기상청은 여덟 칸을 한꺼번에 보내고 앱은 T1H·REH 두 개만 골라 쓴다. 필요한 것만 골라 쓰는 게 API 사용의 기본이다.")
-    para(doc, "② 요청 주소를 네 부위로 잘라 적어요. 화면의 “한 걸음 더 — 요청 URL 해부”에 직접 넣고 옮겨 적어요",
+    para(doc, "㉡ 요청 주소를 네 부위로 잘라 적어요. 아래 그림의 색 밑줄 네 개가 그 부위예요. "
+              "화면의 “한 걸음 더: 요청 URL 해부” 셀에 직접 넣고, 통과한 값을 여기에 옮겨 적어요",
          size=9.5, after=2, indent=0.35)
+    figure(doc, "url.png", 17.6, after=2)
     bullet(doc, f"① 프로토콜 {BLANK*2}   ·   ② 호스트 {BLANK*5}")
     bullet(doc, f"③ 경로의 마지막 조각 {BLANK*5}   ·   ④ 쿼리스트링을 여는 글자 {BLANK}")
     bullet(doc, "화면에 「찾은 부위 4/4」가 떴나?  ( O / X )")
     A("https / apis.data.go.kr / getUltraSrtNcst / ? (대학에서는 이 형식을 REST API 라고 부른다.) "
       "앱 셀은 정답을 알려주지 않고 어디가 어긋났는지만 짚는다(호스트에 경로를 붙이면 ‘첫 슬래시 앞까지’라고 되돌려 준다).")
-    para(doc, "③ 서버가 답장에 붙이는 상태 번호를 “응답 원문 보기” 맨 위에서 찾아, 오늘 번호를 적어요",
+    para(doc, "㉢ 서버가 답장에 붙이는 상태 번호를 “응답 원문 보기” 맨 위에서 찾아, 오늘 번호를 적어요",
          size=9.5, after=2, indent=0.35)
     bullet(doc, f"오늘 내 화면의 응답 상태 번호 = {BLANK*2}")
     bullet(doc, f"200 = {BLANK*3}    ·    401 = {BLANK*3}    ·    404 = {BLANK*3}")
     A("오늘 화면에 뜨는 것은 200. 200 = 성공 · 401 = “누구세요?”(인증키 문제) · 404 = “그런 주소 없음”.")
-    bullet(doc, f"④ 열쇠를 코드가 아니라 .env.local 에 둔 이유: {BLANK*8}")
+    write_box(doc, "㉣ 열쇠를 코드가 아니라 .env.local 에 둔 이유")
     A("키가 코드에 있으면 코드를 보는 사람 모두가 키를 갖게 된다. 코드를 공개 저장소에 올리는 순간이 곧 유출이다. "
       "이름은 코드에, 값은 코드 바깥 파일에. ‘비밀을 코드에서 떼어 놓는다’는 뜻이 들어가면 정답.")
 
@@ -296,6 +367,9 @@ def build(doc: Document, *, key: bool):
     bullet(doc, f"내가 고른 시험 문제(홀드아웃):  건강 {BLANK} 장 · 병해 {BLANK} 장")
     A("클래스마다 1장 이상, 학습용은 3장 이상 남아야 다음이 열린다. "
       "'공부한 문제로 시험 보면 반칙'이라 학습 전에 고른다는 것이 핵심.")
+    bullet(doc, f"사진 서른 몇 장으로도 되는 이유(슬라이드 12): 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델(MobileNet) 위에 "
+                f"내 {BLANK*2}만 얹어 배워요. 이 방식의 이름: {BLANK*2}")
+    A("특징 / 판별기 / 전이학습. 슬라이드 12의 두 상자 그대로. ‘처음부터 다 배우지 않는다’가 들어가면 정답.")
 
     para(doc, "실험 ④ · loss를 더 낮춰 보기 (전원 필수). 학습 셀의 epochs·learningRate를 "
                "바꿔 세 번 이상 다시 학습하고, 화면 표에 새로 쌓인 값을 그대로 옮겨 적어요",
@@ -309,17 +383,21 @@ def build(doc: Document, *, key: bool):
     A("정해진 답은 없다. 화면 표에서 최저 loss 배지와 최고 검증 정확도 배지가 다른 줄에 있으면 "
       "‘아니요’(반전을 발견한 것, 곧 과적합), 같은 줄이면 ‘예’다. 세 번으로 안 갈렸다면 "
       "epochs나 learningRate를 더 다르게 바꿔 몇 번 더 학습해 본다.")
-    bullet(doc, f"이 실험에서 알게 된 것 한 줄: {BLANK*8}")
+    write_box(doc, "이 실험에서 알게 된 것 한 줄", height_cm=1.2)
     A("‘훈련 loss가 낮다고 실력(검증 정확도)이 항상 좋은 건 아니다’, ‘epochs를 늘려도 "
       "어느 지점부터는 검증 점수가 따라 오르지 않는다(과적합)’, ‘learningRate를 너무 크게 "
       "잡으면 학습 자체가 무너진다’ 중 하나라도 자기 말로 쓰면 정답.")
 
     para(doc, "홀드아웃 테스트 혼동행렬: 화면의 표를 그대로 옮겨 적어요", size=9.5, before=4, after=3)
-    grid(doc,
-         ["구분", "AI: 건강 판정", "AI: 병해 판정"],
+    t_cm = grid(doc,
+         ["실제 ↓   AI가 말한 것 →", "AI: 건강 판정", "AI: 병해 판정"],
          [["실제 건강", "TN(정상을 정상이라 함): ______", "FP(오탐): ______"],
           ["실제 병해", "FN(놓침): ______", "TP(정탐): ______"]],
-         widths=[3.2, 7.2, 7.2])
+         widths=[4.2, 6.7, 6.7])
+    cell_shade(t_cm.rows[1].cells[1], TINT); cell_shade(t_cm.rows[2].cells[2], TINT)        # 맞힌 두 칸
+    cell_shade(t_cm.rows[1].cells[2], "FBE9E7"); cell_shade(t_cm.rows[2].cells[1], "FBE9E7")  # 틀린 두 칸
+    para(doc, "초록 칸 = 맞힘, 붉은 칸 = 틀림. 붉은 칸 둘 중 어느 쪽이 농장에 더 비싼 실수인지는 아래 ‘한 걸음 더 ②’에서 생각해요",
+         size=8.5, color=GREY, after=3, indent=0.35)
     bullet(doc, f"검증(홀드아웃) 정확도 {BLANK} %  ·  정밀도 = TP ÷ (TP + FP) = {BLANK} %  "
                 f"·  판단보류가 나온 장수 {BLANK} 장")
     A("정확도 = (TP+TN) ÷ 전체 시험 장수, 정밀도 = TP ÷ (TP+FP). 세는 범위가 다르다는 것을 "
@@ -334,7 +412,7 @@ def build(doc: Document, *, key: bool):
                 f"판정한 것 중 정확도 {BLANK} %")
     A("기준을 올릴수록 판정한 비율은 줄고 판정한 것 중 정확도는 대체로 오른다(트레이드오프). "
       "끝까지 올리면 '전부 보류라 매길 점수가 없어요'가 뜬다. 아무 말도 못 하는 AI는 쓸모가 없다.")
-    bullet(doc, f"(빨리 끝냈다면) 실험 ③ · AI가 가장 크게 본 자리 {BLANK}(잎 안 / 배경)  ·  "
+    bullet(doc, f"(시간 되면) 실험 ③ · AI가 가장 크게 본 자리 {BLANK}(잎 안 / 배경)  ·  "
                 f"배경이었다면 이 판정을 믿어도 될까? ( O / X )")
     A("잎 안이면 O, 배경이면 X가 자연스러운 답이다. 배경이 빨갛게 나온다는 것은 판정 근거가 "
       "어긋났다는 뜻으로, 판단보류를 두는 이유와 같은 태도로 그 판정을 의심하면 된다. 히트맵은 "
@@ -342,7 +420,7 @@ def build(doc: Document, *, key: bool):
       "쓴 자리라는 뜻이다.")
     bullet(doc, f"진단한 사진의 판정 {BLANK*2}  ·  신뢰도 {BLANK} %")
     A("건강한 잎 / 병해 의심 / 판단보류 중 하나. 신뢰도 75% 미만이면 판단보류가 뜬다.")
-    bullet(doc, f"실험에서 알게 된 것 한 줄: {BLANK*8}")
+    write_box(doc, "실험에서 알게 된 것 한 줄", height_cm=1.2)
     A("‘데이터가 적으면·정답표가 틀리면 실력이 떨어진다’, ‘기준을 높이면 말을 덜 한다’ 중 "
       "하나라도 자기 말로 쓰면 정답.")
 
@@ -358,10 +436,10 @@ def build(doc: Document, *, key: bool):
     A("const precision = tp / (tp + fp); · const recall = tp / (tp + fn); · const f1 = 2 * precision * recall / (precision + recall); "
       "정밀도는 ‘병해라고 말한 것 중’, 재현율은 ‘실제 병해 중’이다. 세는 바닥이 다르다. "
       "셀은 값이 아니라 식의 형태를 보고, 통과하면 내 실측값으로 계산한 %가 뜬다.")
-    bullet(doc, f"② 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까? {BLANK*6}")
+    write_box(doc, "② 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까? 이유도 한 줄", height_cm=1.2)
     A("어느 쪽이든 근거가 성립하면 정답이다. 오탐 = 농약·물 낭비, 놓침 = 병이 번진다. "
       "재현율 셀이 알려 준 ‘진짜 병 N장 중 M장을 찾아냈어요’를 근거로 쓰면 더 좋다.")
-    bullet(doc, f"③ F1을 그냥 평균으로 바꾸면 무엇이 달라질까? {BLANK*7}")
+    write_box(doc, "③ F1을 그냥 평균으로 바꾸면 무엇이 달라질까?", height_cm=1.2)
     A("둘 중 하나가 0이면 F1도 0이 된다. 산술평균은 한쪽이 0이어도 높게 나올 수 있다. "
       "‘한쪽만 좋은 모델에 속지 않기 위한 식’이라는 요지가 나오면 정답.")
     para(doc, "④ 기준을 옮기며 점 다섯 개를 찍어요. 이어 보면 곡선이 됩니다",
@@ -403,22 +481,24 @@ def build(doc: Document, *, key: bool):
     A("select hum, soil, created_at from public.sensor_readings "
       "where device_id = 'esp32-NN' order by created_at desc limit 5; "
       "행 수는 limit 에 쓴 숫자와 같다. 맨 윗줄이 방금 입김을 분 그 값인지 확인시킬 것.")
-    bullet(doc, f"버튼을 누르고 실물이 반응할 때까지 {BLANK} 초. 왜 바로가 아닐까? {BLANK*6}")
+    bullet(doc, f"버튼을 누르고 실물이 반응할 때까지 {BLANK} 초")
+    write_box(doc, "왜 바로가 아닐까? (명령이 어디를 거쳐서 가는지)", height_cm=1.2)
     A("보통 10초 안팎. 명령이 기계로 직접 가지 않고 데이터베이스를 거치며, "
       "보드가 주기적으로 그 값을 읽어 가기 때문(폴링). 이 구조가 실제 IoT 와 같다.")
 
     deeper(doc, "보드와 데이터베이스의 속사정")
     bullet(doc, f"① count(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄 "
                 f"→ 늘어난 수 ÷ 30 = 초당 {BLANK} 개")
-    bullet(doc, f"   설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유: {BLANK*6}")
+    write_box(doc, "설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유", height_cm=1.2, indent=0.7)
     A("예) 11,300 → 11,310이면 (11310−11300)÷30 ≈ 0.33/초. 0.5/초보다 느린 것이 정상이고, "
       "이유에 ‘보드가 한 번에 한 가지 일만 한다(블로킹)’가 들어가면 정답.")
     bullet(doc, f"② 표가 두 개인 이유: sensor_readings 는 {BLANK*3}, devices 는 {BLANK*3}")
     A("측정값은 역사라서 쌓고(sensor_readings), 상태는 현재라서 덮어쓴다(devices). "
       "성격이 다른 데이터를 다른 표에 두는 것이 데이터베이스 설계(정규화)의 출발점이다. 용어 암기는 요구하지 않는다.")
-    bullet(doc, f"③ 폴링 vs 푸시: 서버가 먼저 알려주면 좋은 점 {BLANK*4} / 복잡해지는 점 {BLANK*4}")
-    A("좋은 점 = 즉시 알림·헛질문이 없다. 복잡해지는 점 = 연결을 계속 유지해야 하고 "
-      "서버가 ‘누가 듣고 있는지’를 관리해야 한다.")
+    bullet(doc, f"③ 앱이 2초마다 ‘새 거 있어요?’ 하고 묻는 방식의 이름 {BLANK*2}  ·  서버가 먼저 알려주는 방식의 이름 {BLANK*2}")
+    bullet(doc, f"   먼저 알려주는 쪽이 좋은 점 하나: {BLANK*6}", indent=0.7)
+    A("폴링 / 푸시. 좋은 점 = 즉시 알 수 있다·헛질문이 없다 중 하나. "
+      "(대신 연결을 계속 붙들어야 해서 서버가 복잡해진다. 오늘은 단순한 폴링을 썼다. 대본 슬라이드 24 멘트에 있다.)")
     bullet(doc, f"④ 같은 핀, 다른 신호. 켜고 끄기를 1초에 수백 번 반복해 밝기를 만드는 신호의 이름: {BLANK*2}")
     A("PWM. 개념만 다룬다. 오늘 보드 펌웨어는 PWM을 쓰지 않는다. 임베디드 수업의 단골 첫 실습이다.")
 
@@ -434,7 +514,7 @@ def build(doc: Document, *, key: bool):
     A("HOLD = 0.75 가 기본이다. 숫자만 고쳐 실행하면(예: 0.6) 기준이 낮아져 보류였던 사진이 판정되고, "
       "높이면(예: 0.9) 판정되던 사진이 보류로 넘어간다. 다시 학습하는 게 아니라 같은 답안을 채점 기준만 "
       "바꿔 매기는 것이다. STEP 2 ⑦의 threshold 와 같은 원리이고, 저장·채점에 쓰이는 실제 기준 75%는 그대로다.")
-    bullet(doc, f"오늘 우리 농장은 {BLANK*10} 했다. (오늘 농장 요약 한 문장)")
+    write_box(doc, "오늘 우리 농장은 …… 했다. (판정 로그 타임라인을 시간순으로 읽고 한 문장으로)", indent=0.0)
     A("판정 로그 타임라인을 시간순으로 읽고 한 문장으로 정리했으면 정답. "
       "숫자(신뢰도·정확도)나 사건(급수·판단보류)이 들어가면 더 좋다.")
 
@@ -458,6 +538,9 @@ def build(doc: Document, *, key: bool):
          [["", ""], ["", ""], ["", ""]],
          widths=[9.0, 8.6])
     bullet(doc, "예) if soil < 40: give_water()   ·   if hum > 80: fan_on()")
+    bullet(doc, f"오늘 친 세 언어의 끝맺음 (슬라이드 32): 자바스크립트는 {BLANK*2} · SQL은 {BLANK*3} · 파이썬은 {BLANK*3}")
+    A("자바스크립트 = 문장 끝 세미콜론 · SQL = 완성된 문장에 세미콜론 · 파이썬 = 콜론과 들여쓰기(세미콜론 없음). "
+      "‘끝맺음만 다르고 컴퓨터에게 정확히 말하기는 같다’가 슬라이드 32의 요지.")
     A("if 조건: 행동() 형태이고 조건·행동 이름이 판서와 같으면 정답. 파이썬이라 세미콜론을 "
       "붙이지 않는다. 물 주기는 공기 습도(hum)가 아니라 토양수분(soil)으로 판단하는 것이 "
       "실제 농업 기준이다. 근거 칸에서 이걸 짚어 주면 좋다.")
@@ -466,8 +549,8 @@ def build(doc: Document, *, key: bool):
       "규칙은 화면 시뮬레이터에서 확인한다. 고장이 아니다.")
 
     deeper(doc, "시스템으로 보기")
-    bullet(doc, f"① 같은 잎, 다른 조건: 가까이·밝게 {BLANK} % vs 멀리·어둡게 {BLANK} % "
-                f"(활동 4에서 적은 값). 왜 달라질까? {BLANK*5}")
+    bullet(doc, f"① 같은 잎, 다른 조건: 가까이·밝게 {BLANK} % vs 멀리·어둡게 {BLANK} % (활동 4에서 적은 값)")
+    write_box(doc, "왜 달라질까?", height_cm=1.2, indent=0.7)
     A("대체로 가까이·밝게가 높다(견본 촬영 조건과 비슷해서). 반대가 나와도 "
       "‘조건이 달라지면 성능이 달라진다’를 확인했으면 성공. 학습 데이터와 운영 데이터가 다를 때 "
       "성능이 떨어지는 것을 대학에서는 도메인 시프트라고 부른다.")
@@ -476,21 +559,22 @@ def build(doc: Document, *, key: bool):
     bullet(doc, f"   이렇게 경계를 두 개 두는 설계의 이름: {BLANK*2}")
     A("히스테리시스. 켜는 경계 < 끄는 경계면 통과(수치는 자유), 완충 구간이 3%p 미만이면 앱이 좁다고 되돌려 준다. "
       "두 경계 사이가 완충 구간이라는 설명이 나오면 충분하다. 보일러 온도 조절기가 쓰는 그 방법.")
-    bullet(doc, f"③ 펌프는 왜 앱이 아니라 보드가 스스로 멈출까? {BLANK*6}")
+    write_box(doc, "③ 펌프는 왜 앱이 아니라 보드가 스스로 멈출까?", height_cm=1.2)
     bullet(doc, f"   이 설계의 이름: {BLANK*2}")
     A("fail-safe. ‘앱·인터넷이 죽어도 보드가 스스로 멈춘다’가 요점이다. 4초 급수·60초 쿨다운·연동당 5회 상한·자가 리셋이 그 장치다.")
     para(doc, "④ “습도도 높고 그리고 온도도 높으면”처럼 조건 두 개를 and 로 묶어 직접 만들어 적어요",
          size=9.5, after=2, indent=0.35)
     bullet(doc, f"if {BLANK*4} and {BLANK*4}: {BLANK*3}")
-    bullet(doc, f"   같은 내용을 규칙 두 개로 나눠 만들면 {BLANK} 가 돼요. 무엇이 달라지나요? {BLANK*5}")
+    bullet(doc, f"   같은 내용을 규칙 두 개로 나눠 만들면 {BLANK} 가 돼요")
+    write_box(doc, "무엇이 달라지나요?", height_cm=1.2, indent=0.7)
     A("예) if hum > 80 and temp > 30: fan_on(). 조건 두 개를 한 규칙 안에 묶으면 둘 다 참일 때만 발동한다(AND). "
       "규칙 두 개로 나누면 어느 한쪽만 참이어도 발동하므로 OR 이 된다. 이 차이를 설명할 수 있으면 합격.")
-    _p_loop_diagram = para(doc, "⑤ 오늘의 순환도를 그려요: 보드 → 데이터베이스 → 앱 → 모델 → 규칙 → 보드",
+    _p_loop_diagram = para(doc, "⑤ 오늘의 순환도: 화살표마다 무엇이 흐르는지 점선 칸에 적어요 (측정값? 조회? 사진? 판정? 명령?)",
          size=9.5, after=3, indent=0.35)
     _p_loop_diagram.paragraph_format.keep_with_next = True
-    draw_box(doc, height_cm=3.4)
-    A("여섯 칸이 한 바퀴로 이어지면 정답. 규칙이 보드를 움직이고, 그 결과를 센서가 다시 재서 "
-      "조건이 거짓이 되는 ‘닫힌 루프’까지 말하면 완전 정답.")
+    figure(doc, "loop.png", 15.0)
+    A("보드→DB: 측정값(INSERT) · DB→앱: 조회한 값(SELECT) · 앱→모델: 사진 · 모델→규칙: 판정(disease 등) · 규칙→보드: 명령(pump_on 등). "
+      "낱말이 달라도 흐름의 종류가 맞으면 정답. 규칙이 보드를 움직이고 그 결과를 센서가 다시 재서 조건이 거짓이 되는 ‘닫힌 루프’까지 말하면 완전 정답.")
 
     # ── 활동 6: 심화 모듈(학생 실습) ────────────────────
     #   활동 5 의 순환도 상자 바로 뒤에 이어 붙인다. 예전에는 새 쪽에서 시작했지만,
@@ -504,14 +588,17 @@ def build(doc: Document, *, key: bool):
       "각각은 절반의 정보라는 것이 이 장의 요지다.")
     _p_leaf_matrix = para(doc, "② 같은 노란 잎인데 흙 상태만 바뀌면 결론이 달라져요", size=9.5, before=4, after=3, indent=0.35)
     _p_leaf_matrix.paragraph_format.keep_with_next = True
-    grid(doc, ["잎 판정", "흙 상태", "결론은?"],
+    t6 = grid(doc, ["잎 판정", "흙 상태", "결론은?"],
          [["노란 잎(황화)", "젖어 있음", ""],
           ["노란 잎(황화)", "적정", ""],
           ["노란 잎(황화)", "말라 있음", ""]],
          widths=[5.0, 4.6, 8.0])
+    for i, soil_img in enumerate(("soil-wet.png", "soil-ok.png", "soil-dry.png"), start=1):
+        cell_icon(t6.rows[i].cells[0], "leaf.png")
+        cell_icon(t6.rows[i].cells[1], soil_img)
     A("젖음 → 과습 · 적정 → 영양·기타 의심 · 마름 → 판단보류(신호가 엇갈려 단정하지 않음). "
       "사진은 하나도 안 바뀌었는데 결론이 셋으로 갈린다는 것이 핵심. 세 번째 줄은 STEP 2의 판단보류와 같은 원칙이다.")
-    para(doc, "③ 이제 캡스톤 화면의 “심화 — 결합 진단” 미션 두 개를 직접 만들어요",
+    para(doc, "③ 이제 캡스톤 화면의 “심화: 결합 진단” 미션 두 개를 직접 만들어요",
          size=9.5, before=4, after=2, indent=0.35)
     para(doc, "조건 두 개를 and 로 묶어요. 변수 이름은 판서의 표에서 찾아 써요.",
          size=8.5, color=GREY, after=3, indent=0.35)
@@ -539,9 +626,8 @@ def build(doc: Document, *, key: bool):
     # ── 활동 7: 마지막 장(덱 46-a)의 열린 질문 ──────────────
     #   과학관 모티브 「이야기가 시작되는 곳」으로 여는 정답 없는 질문 두 개. 수업 마지막
     #   3분(예비 시간)에 혼자 1분 → 짝과 1분 → 발표. 답지에는 정답 대신 채점 포인트만 둔다.
-    #   수업 맨 끝에 따로 펴는 쪽이라 새 쪽에서 시작한다 — 앞 활동 꼬리에 붙으면 Q1·Q2 가
-    #   쪽 경계에서 갈라진다(실측: 활동지 4쪽 끝에 Q1 만 남고 Q2 는 5쪽으로).
-    doc.add_page_break()
+    #   제목·안내·Q1 물음을 keep_with_next 로 묶어 두므로 상자가 쪽 경계에서 갈라져도 물음과는
+    #   떨어지지 않는다. (예전엔 강제 쪽나눔을 뒀는데 그 앞 쪽이 3분의 2가 비어 버렸다.)
     _p_q = section(doc, "활동 7. 이야기가 시작되는 곳: AI가 틀리면 누구 책임일까",
                    "정답은 없어요. 내 생각을 두세 줄로 적고, 짝과 이야기해 봐요.")
     _p_q.paragraph_format.keep_with_next = True
@@ -550,14 +636,14 @@ def build(doc: Document, *, key: bool):
                  "(사진을 찍고 가르친 사람 · 규칙을 쓴 사람 · 그 판정을 믿고 약을 안 친 농부)",
                  size=9.5, before=2, after=2, indent=0.35)
     _p_q1.paragraph_format.keep_with_next = True
-    draw_box(doc, height_cm=4.5, label="내 생각 (누구에게, 왜)")
+    draw_box(doc, height_cm=4.0, label="내 생각 (누구에게, 왜)")
     A("정답 없음. 누구를 골랐든 ‘왜’가 한 줄이라도 있으면 통과. 생각의 방향: 책임은 만든 사람·쓰는 사람·데이터 사이에 나뉜다. "
       "놓친 병(재현율)과 멀쩡한 잎을 병이라 한 것(정밀도) 중 어느 실수가 더 나쁜지는 계산이 아니라 가치 판단이었다(활동 2 한 걸음 더).")
     _p_q2 = para(doc, "Q2. 신뢰도 75% 아래면 ‘판단보류’. 기계가 ‘모르겠어요’라고 말하게 만든 건 잘한 일일까요? "
                  "그 순간 결정은 다시 사람에게 돌아오는데, 사람 없는 농장을 만든 건 오늘 우리예요.",
                  size=9.5, before=6, after=2, indent=0.35)
     _p_q2.paragraph_format.keep_with_next = True
-    draw_box(doc, height_cm=4.5, label="내 생각 (잘한 일인지, 그러면 누가 결정하는지)")
+    draw_box(doc, height_cm=4.0, label="내 생각 (잘한 일인지, 그러면 누가 결정하는지)")
     A("정답 없음. ‘모르겠다고 말하게 한 것’과 ‘그 뒤 결정을 누가 하는지’ 둘 다 건드렸으면 통과. "
       "판단보류(STEP 2 ⑦·STEP 4 HOLD)는 학생이 직접 만든 장치라는 점, 슬라이드 2의 ‘사람 없는 농장’으로 되돌아온다는 점을 짚는다. "
       "마무리 한 문장: “오늘 여러분이 쓴 규칙 한 줄이 누군가의 밭에서 일하게 되는 날, 이 질문을 다시 꺼내 보세요.”")
