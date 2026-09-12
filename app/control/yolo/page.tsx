@@ -38,6 +38,7 @@ import {
   clearYoloLossRuns,
   setLastYoloLossRunHoldout,
   wizardKey,
+  safeGet,
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
@@ -818,6 +819,21 @@ export default function YoloStationPage() {
     expPhase !== null ||
     camRunning; // 실험③ 계산 중에도 "학습 시작"을 막는다 — 안 그러면 옛 head가 도중에 dispose된다
   const totalSamples = samples.healthy.length + samples.diseased.length;
+  // 새로고침 뒤 샘플 유실 안내 — 샘플(견본·웹캠 사진)은 메모리에만 있어 새로고침에 지워지는데,
+  //   위저드는 저장된 단계로 돌아오므로 ②~④에서 「전체 샘플 0장」인 채 ① 칩만 ✓로 남았다(베타 12회차).
+  //   저장된 단계가 ② 이상이고 샘플이 0장이면 그 사실과 갈 곳(①)을 한 줄로 말한다.
+  const [wizardResumed, setWizardResumed] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = safeGet(wizardKey("yolo", room));
+      const i = raw ? ((JSON.parse(raw) as { i?: number }).i ?? 0) : 0;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트·방 전환 시 저장된 위저드 단계를 한 번 읽는 의도된 동기화
+      setWizardResumed(i >= 1);
+    } catch {
+      setWizardResumed(false);
+    }
+  }, [room]);
+  const refreshLostSamples = wizardResumed && totalSamples === 0;
   // ③ 시험 문제 게이트와 같은 조건 — 클래스마다 시험 문제 ≥1장, 남는 학습용 ≥MIN_PER_CLASS-1(=3)장.
   // ⑤ 칩을 furthest 로 건너뛰어 재방문한 뒤 ③으로 되돌아가 시험 문제를 전부 해제하고
   // ④로 점프해도, 여기서 학습 자체를 막아 holdout=[] 로 "학습 완료"가 되는 경로를 원천 차단한다.
@@ -3821,6 +3837,16 @@ export default function YoloStationPage() {
           <div className="rounded-xl bg-g5 px-4 py-3 text-sm font-bold text-g1 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />{" "}
             {pick(lang, "AI 준비 완료: 특징 추출기가 이 컴퓨터에 로드됐어요", "AI ready: the feature extractor is loaded on this computer")}
+          </div>
+        )}
+        {refreshLostSamples && (
+          <div className="rounded-xl bg-[#fffbeb] px-4 py-3 text-sm font-bold text-[#B45309] flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            {pick(
+              lang,
+              "새로고침하면 불러온 사진은 지워져요. ① 견본 데이터로 돌아가 다시 불러오고, ② 내 사진도 다시 찍어요.",
+              "Refreshing clears the loaded photos. Go back to step 1 (Samples), load them again, and reshoot step 2 (My photos)."
+            )}
           </div>
         )}
         {aiStatus === "error" && (
