@@ -500,7 +500,9 @@
 </section>
 
 <section data-label="05 접속 안내 · 이렇게 접속하세요"
-  data-speaker-notes="⏱ 접속·방 선택 4분(06:00~10:00), 마감 10:00. 방 번호는 반드시 책상 위 보드의 스티커 번호와 같게 고른다. 잘못 고르면 옆 친구의 보드를 원격 조종하게 된다. 첫 접속 진입 화면에서 한 번 누르면 그 PC에 고정되고 학생 화면에는 변경 버튼이 없다. 잘못 고르면 교사가 허브 하단 “방 배정 다시 하기 (선생님용)” 또는 주소 뒤 ?room=번호로 재배정.
+  data-speaker-notes="⏱ 접속·방 선택 4분(06:00~10:00), 마감 10:00. 앱은 바탕화면의 「스마트팜 실습실」 아이콘을 두 번 눌러 연다. 설치해 둔 바로가기라 주소창 없는 창으로 뜨는 것이 정상이다. 아이콘이 안 보이는 PC 가 있으면 그 자리만 크롬에서 doctor-green-edu.vercel.app 으로 연다(내용은 같다).
+▶ 멘트: “바탕화면에 초록색 새싹 아이콘 있죠. 그걸 두 번 누르면 돼요. 주소 칠 필요 없어요. 아이콘이 안 보이는 사람은 손 들어 주세요.”
+방 번호는 반드시 책상 위 보드의 스티커 번호와 같게 고른다. 잘못 고르면 옆 친구의 보드를 원격 조종하게 된다. 첫 접속 진입 화면에서 한 번 누르면 그 PC에 고정되고 학생 화면에는 변경 버튼이 없다. 잘못 고르면 교사가 허브 하단 “방 배정 다시 하기 (선생님용)” 또는 주소 뒤 ?room=번호로 재배정.
 ▶ 멘트: “방 번호는 보드 스티커의 숫자와 같아요. 스티커에 esp32-07이라고 있으면 7번 방이에요. 한 번 누르면 여러분 화면에서는 못 바꾸니, 누르기 전에 짝꿍과 서로 스티커를 확인하고, 잘못 눌렀으면 바로 손 드세요.”
 초기화는 학생 각자 자기 PC에서 한다. 진행 데이터가 각 PC 브라우저(localStorage)에 저장되므로 교사 PC에서 눌러도 학생 PC는 초기화되지 않는다. 초기화하면 .env.local에 저장한 값과 캡스톤 변수 이름 진행도 함께 지워진다.
 ▶ 멘트: “초기화 버튼은 이 컴퓨터를 지난 시간에 쓴 친구의 기록을 지우는 버튼이에요. 여러분 것은 아직 아무것도 없으니 지워질 게 없어요. 안심하고 한 번씩 누르세요.”
@@ -517,8 +519,13 @@
     <div style="flex:1;padding:36px 32px;border-radius:24px;background:var(--mint);text-align:left;">
       <div style="width:54px;height:54px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;">1</div>
       <div style="font-size:30px;font-weight:700;color:var(--ink);margin-top:20px;">접속</div>
-      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.75;margin-top:10px;word-break:keep-all;">크롬에서</div>
-      <div style="margin-top:14px;padding:14px 18px;border-radius:14px;background:var(--ink);color:var(--paper);font-family:monospace;font-size:22px;font-weight:700;text-align:center;letter-spacing:-.01em;">doctor-green-edu.vercel.app</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.75;margin-top:10px;word-break:keep-all;">바탕화면에서</div>
+      <div style="margin-top:14px;padding:12px 16px;border-radius:14px;background:var(--paper);display:flex;align-items:center;gap:13px;">
+        <img src="assets/img/app-icon.png" alt="" style="width:44px;height:44px;border-radius:10px;flex:0 0 auto;">
+        <div style="font-size:22px;font-weight:700;color:var(--ink);word-break:keep-all;">스마트팜 실습실</div>
+      </div>
+      <div style="font-size:18px;font-weight:400;color:var(--ink);opacity:.6;margin-top:10px;word-break:keep-all;">아이콘이 없으면 크롬 주소창에</div>
+      <div style="font-size:18px;font-weight:600;color:var(--ink);opacity:.6;font-family:monospace;letter-spacing:-.01em;word-break:keep-all;">doctor-green-edu.vercel.app</div>
     </div>
     <div style="flex:1;padding:36px 32px;border-radius:24px;background:var(--mint);text-align:left;">
       <div style="width:54px;height:54px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;">2</div>
