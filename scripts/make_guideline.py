@@ -56,8 +56,8 @@ G1_HEX = "0F4636"
 G2_HEX = "2D7A5F"
 G3_HEX = "4ECAA0"       # --g3  소제목 왼쪽 세로 막대
 G5_HEX = "E8F8F0"       # --g5  표 머리글 틴트·팁 상자·목차 번호 칩
-WARN_BG = "FFF8E7"      # --warn-bg
-WARN_HEX = "B45309"
+WARN_BG = "F2DEAC"      # --warn-bg  흑백 휘도 222.3 — 팁 상자(E8F8F0, 244.0)와 21.7 차이로 복사기에서 갈린다
+WARN_HEX = "8A3D06"     # 새 배경에서 5.66:1 (옛 B45309 은 3.72:1 로 본문 기준 미달)
 BORDER = "E5E5E5"       # --border  머리글 아래 선·표 머리글 아래 선
 ROW_RULE = "EFEFEF"     # td border-bottom  행 사이 옅은 가로선
 BAND_BG = "F7FAF8"      # 매트릭스 줄무늬·표 안 구분줄 (G5 를 절반 농도로)
@@ -401,6 +401,30 @@ def setup_styles(doc):
 
 
 # ───────────────────────────────────────────────── 머리글·바닥글
+def _styleref_field(p, style_name, size_pt):
+    """머리글에 STYLEREF 필드를 넣는다. 그 쪽에 있는 style_name 문단의 글자를 따온다.
+    LibreOffice 가 PDF 로 뽑을 때 필드를 못 풀면 빈칸이 되므로, 생성 뒤 PDF 에서 확인할 것."""
+    from docx.oxml.ns import qn
+    from docx.oxml import OxmlElement
+    r = p.add_run("")
+    r.font.size, r.font.color.rgb = Pt(size_pt), INK3
+    _run_font(r)
+    fld = OxmlElement("w:fldSimple")
+    fld.set(qn("w:instr"), ' STYLEREF "%s" \\* MERGEFORMAT ' % style_name)
+    inner = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    sz = OxmlElement("w:sz"); sz.set(qn("w:val"), str(int(size_pt * 2))); rPr.append(sz)
+    col = OxmlElement("w:color"); col.set(qn("w:val"), "666666"); rPr.append(col)
+    rf = OxmlElement("w:rFonts")
+    for a in ("w:ascii", "w:eastAsia", "w:hAnsi", "w:cs"): rf.set(qn(a), FONT)
+    rPr.append(rf)
+    inner.append(rPr)
+    t = OxmlElement("w:t"); t.text = ""
+    inner.append(t)
+    fld.append(inner)
+    p._p.append(fld)
+
+
 def build_header(doc: Document):
     sec = doc.sections[0]
     p = sec.header.paragraphs[0]
@@ -408,6 +432,14 @@ def build_header(doc: Document):
     r = p.add_run("스마트팜 실습실 · 수업 가이드라인")
     r.font.size, r.font.color.rgb = Pt(META_PT), INK3
     _run_font(r)
+    # 지금 몇 절인지 쪽마다 알려준다 — 상호참조가 § 번호라 이게 없으면 목차를 왕복해야 한다.
+    # STYLEREF 는 Heading 1 문단(h1 이 쓰는 스타일)의 글자를 그 쪽 기준으로 따온다.
+    tabr = p.add_run("\t")
+    _run_font(tabr)
+    _styleref_field(p, "Heading 1", META_PT)
+    dr = p.add_run("\t" + DOC_DATE)      # 판 날짜 — 낱장만 남아도 어느 판인지 판별된다
+    dr.font.size, dr.font.color.rgb = Pt(META_PT), INK3
+    _run_font(dr)
     _bottom_rule(p._p.get_or_add_pPr(), BORDER, sz="4")
 
 
@@ -543,6 +575,7 @@ def callout(doc, label, text, *, color=None, kind=None):
 # ───────────────────────────────────────────────── 표 대신 쓰는 조판
 def deflist(doc, rows, *, tint=False, term_max=12, mono=()):
     """[[용어, 설명], ...] 을 표 대신 정의 목록으로 편다. 글자는 그대로 둔다."""
+    block = []
     for term, body in rows:
         if _disp(term) <= term_max * 2:
             p = doc.add_paragraph(style="카드 본문" if tint else "정의 항목")
@@ -565,6 +598,16 @@ def deflist(doc, rows, *, tint=False, term_max=12, mono=()):
                 bp.paragraph_format.first_line_indent = Cm(0)
                 bp.paragraph_format.left_indent = Cm(0.9)
             _run_font(bp.add_run(body))
+        if tint:
+            # 카드형 블록은 표가 아니라 문단 묶음이라 cantSplit 보호를 못 받는다.
+            # 그래서 STEP 요약 블록(시간·목표·세부 단계·완료 조건)이 18/19·23/24쪽에서
+            # 반으로 잘려 나왔다. 문단끼리 붙여 두면 통째로 다음 쪽으로 넘어간다.
+            block.append(p if _disp(term) <= term_max * 2 else tp)
+            if _disp(term) > term_max * 2:
+                block.append(bp)
+    if tint:
+        for q in block[:-1]:
+            q.paragraph_format.keep_with_next = True
     para(doc, "", after=5)
 
 
@@ -1529,7 +1572,7 @@ def sec8(doc):
     bullet(doc, "⑥ 미션: 「방금 내 입김과 급수가 만든 행을 SQL 로 직접 찾아보세요.」 입김 → 10초 뒤 실행 → 결과 표 맨 윗줄의 습도 확인.")
     bullet(doc, "한 걸음 더 한 줄: 「측정값은 쌓는 표, 상태는 덮어쓰는 표예요. 표를 나누는 게 데이터베이스 설계의 시작이에요.」")
 
-    callout(doc, "안전: 물과 전기",
+    callout(doc, "주의 · 안전: 물과 전기",
             "급수 중 보드 기판에 물이 튀지 않도록 호스 방향을 미리 고정한다. 학생에게는 「물은 앱으로만 준다(컵으로 붓지 않기), "
             "젖은 손으로 보드를 만지지 않기」를 안내한다. GPIO 23번을 시험할 때도 물이 나오므로 같은 규칙이 적용된다. "
             "급수량은 1회 4초·보드당 60초 간격·연동 한 번에 5회로 제한되어 있어 물넘침 위험이 낮다. 연동 중에 보드가 죽으면 화면이 「보드 응답 없음」으로 바뀌고 평가를 멈춘다. "
@@ -1845,6 +1888,12 @@ def sec12(doc):
                 "혼자 1분(활동지 활동 7 에 두세 줄) → 짝과 1분 → 두세 명 발표 1분. 정답은 없고 교사는 「왜?」만 되묻는다. "
                 "시간이 없으면 질문만 읽고 「집에 가서 생각해 보세요」로 30초.")
 
+    # 수업 후 정리 목록은 정리하는 시점의 절에 둔다. 부록 D(방배정표) 뒤에 있을 때는
+    # 41쪽 상단 1/7 만 쓰고 나머지가 백지였고, 정리 시점에 아무도 그 쪽을 펴지 않았다.
+    unfold(doc,
+           "수업 후 체크    □ 각 PC 에서 /teacher 의 「모든 방 초기화」 실행    □ Supabase 테이블 정리(truncate)·devices 초기화    "
+           "□ 보드 전원 차단·물통 회수    □ 활동지 수합    □ (선택) 사전·사후 변화 확인",
+           sep="    ", check=True)
 
 def sec13(doc):
     h1(doc, 13, "트러블슈팅: 증상으로 찾기")
@@ -2115,11 +2164,6 @@ def sec17_room_sheet(doc):
         ["교사 테스트 보드", "esp32-00 (수업 직전 리허설용). 학생 배정 금지."],
         ["견본 인증키 (칠판 게시용)", "________________________________  (공백 없이 16자 이상 아무 문자열)"],
     ], [4.4, 13.4], bold_first=True)
-    # 한 문단에 눌려 있던 □ 다섯 개를 줄바꿈으로 편다 — 구분자(공백)만 지우고 글자는 그대로다
-    unfold(doc,
-           "수업 후 체크    □ 각 PC 에서 /teacher 의 「모든 방 초기화」 실행    □ Supabase 테이블 정리(truncate)·devices 초기화    "
-           "□ 보드 전원 차단·물통 회수    □ 활동지 수합    □ (선택) 사전·사후 변화 확인",
-           sep="    ", check=True)
     page_break(doc)
 
 
