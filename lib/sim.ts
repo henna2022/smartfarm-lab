@@ -641,7 +641,8 @@ export function setRoom(r: string) {
   roomListeners.forEach((fn) => fn());
 }
 
-/** 선생님용: 방 배정 잠금 해제 — 진입 화면으로 돌아간다 (방별 데이터는 그대로 유지) */
+/** 방 배정 잠금 해제 — 진입 화면으로 돌아간다 (방별 데이터는 건드리지 않는다).
+ *  /teacher 「방 배정 다시 하기」와 허브 「이 방 초기화」(resetRoomFully 뒤)가 부른다 */
 export function clearRoom() {
   currentRoom = NO_ROOM;
   safeRemove(ROOM_KEY);

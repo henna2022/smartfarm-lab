@@ -3,7 +3,7 @@
 // ━━━ 실습실 허브 (PC 레이아웃) ━━━
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import { ROOMS, Station, useRoom, useRoomState, completedCount } from "@/lib/sim";
+import { ROOMS, Station, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
 import { useTestMode } from "@/lib/testMode";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
@@ -102,7 +102,7 @@ const COPY = {
     // 화면에 안 보이는 것(인증키·변수 이름·학습한 모델)까지 지우므로 무엇이 사라지는지 적는다 —
     // 되돌릴 수 없는 조작이고, 확인은 한 번뿐이다.
     resetRoomConfirm: (room: string) =>
-      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다. 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 모델, STEP 3 SQL·GPIO 기록, STEP 4 판정 코드 통과, 캡스톤 변수 이름 아홉 개와 만든 규칙 전부, 위저드 진행 위치.\n\n되돌릴 수 없어요. 방 번호와 언어 설정은 그대로예요.`,
+      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다. 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 모델, STEP 3 SQL·GPIO 기록, STEP 4 판정 코드 통과, 캡스톤 변수 이름 아홉 개와 만든 규칙 전부, 위저드 진행 위치.\n\n되돌릴 수 없어요. 지운 뒤에는 방 선택 화면으로 돌아가요. 언어 설정은 그대로예요.`,
     leaderboardLink: "방별 리더보드 (선생님용) ↗",
   },
   en: {
@@ -139,7 +139,7 @@ const COPY = {
     emptyCamera: "This fills up once you turn on live view in STEP 4.",
     resetRoomBtn: "↺ Reset this room (start over)",
     resetRoomConfirm: (room: string) =>
-      `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the model trained in STEP 2, STEP 3 SQL/GPIO records, the STEP 4 code gate, the nine capstone variable names and every rule you made, and your wizard position.\n\nIt can't be undone. Your room number and language stay.`,
+      `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the model trained in STEP 2, STEP 3 SQL/GPIO records, the STEP 4 code gate, the nine capstone variable names and every rule you made, and your wizard position.\n\nIt can't be undone. Afterwards you return to the room selection screen. Your language stays.`,
     leaderboardLink: "Room leaderboard (for teachers) ↗",
   },
 } as const;
@@ -393,7 +393,11 @@ export default function ControlHubPage() {
             onClick={() => {
               const cc = COPY[getLang()];
               if (confirm(cc.resetRoomConfirm(room))) {
+                // 데이터를 지운 뒤 방 잠금도 푼다 — 다음 반이 앉는 PC 는 방 선택 화면부터
+                //   다시 시작해야 하는데, 잠금이 남으면 지난 반의 방 번호로 곧장 허브가 떴다.
+                //   (resetRoom 의 localStorage 정리는 첫 await 앞이라 clearRoom 보다 먼저 끝난다)
                 void resetRoomFully(room);
+                clearRoom();
               }
             }}
             className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2.5 hover:border-g3"

@@ -839,11 +839,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
     await expect(page.getByRole("table", { name: /학습 시도 기록/ }).locator("tbody tr")).toHaveCount(2);
 
-    // 「이 방 초기화」 후에는 사라진다
+    // 「이 방 초기화」 후에는 사라진다 (초기화는 방 선택 화면으로 돌아간다)
     await page.goto("/control");
     page.on("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "이 방 초기화 (처음부터 다시)" }).click();
-    await expect(page.getByText("0 / 4")).toBeVisible();
+    await expect(page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")).toBeVisible();
     state = await readState(page);
     expect(state.yolo_loss_runs).toEqual([]);
   });
@@ -1475,7 +1475,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.quiz.score).toBeLessThanOrEqual(QUIZ_COUNT);
   });
 
-  test("8. 초기화 — 키·상태 시드 후 '이 방 초기화'로 모두 삭제 (방 잠금은 유지)", async ({
+  test("8. 초기화 — 키·상태 시드 후 '이 방 초기화'로 모두 삭제, 방 잠금도 풀려 방 선택 화면으로", async ({
     page,
   }) => {
     // 방 잠금 + 진행 상태 + STEP 1 인증키 시드
@@ -1496,8 +1496,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     page.on("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "이 방 초기화 (처음부터 다시)" }).click();
 
-    // UI가 0/4로 되돌아옴
-    await expect(page.getByText("0 / 4")).toBeVisible();
+    // 방 잠금이 풀려 방 선택 화면으로 돌아온다 — 다음 반은 방 번호부터 다시 고른다
+    await expect(page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBeNull();
 
     // dg_kma_key는 삭제, dg_sim_state는 빈 상태로 리셋
     //   (resetRoom은 상태 키를 지우는 대신 emptyState를 다시 쓴다 — 내용이 완전히 비었는지 검증)
@@ -1516,11 +1517,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.automation_rules).toEqual([]);
     expect(state.quiz).toBeNull();
 
-    // '이 방 초기화'는 데이터만 지운다 — 방 배정 잠금은 풀리지 않는다
+    // 같은 방을 다시 고르면 빈 허브(0/4)로 시작한다
+    await page.getByRole("button", { name: `${ROOM}번 방`, exact: true }).click();
+    await expect(page.getByText("0 / 4")).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe(ROOM);
-    await expect(
-      page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
-    ).toHaveCount(0);
   });
 
   // 초기화가 놓치던 것들 — 지울 키를 손으로 나열하던 시절에 새 활동이 추가될 때마다
@@ -1556,7 +1556,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     page.on("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "이 방 초기화 (처음부터 다시)" }).click();
-    await expect(page.getByText("0 / 4")).toBeVisible();
+    await expect(page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")).toBeVisible();
 
     const left = await page.evaluate(
       (room) =>
