@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts";
+import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   useRoom,
   useRoomState,
@@ -277,6 +278,8 @@ function SqlSelectStep({
 }) {
   const lang = useLang();
   const [sql, setSql] = useState("");
+  const ta = useTestAnswers();
+  useTestFill(sql, setSql, ta?.["sensor.selectSql"]?.replace("{device}", deviceId));
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -771,6 +774,8 @@ function RealSensorLab({
   // 탭에서만 버튼을 다시 눌러 볼 수 있게 푼다 — 아래 pumpOn 감시 효과가 관리한다.
   const [pumpForceUnlocked, setPumpForceUnlocked] = useState(false);
 
+  const ta = useTestAnswers();
+
   // ── ② LCD에 내 이름 (NEW — SQL 콘솔) ──
   const [lcdSql, setLcdSql] = useState("");
   const [lcdErr, setLcdErr] = useState<string | null>(null);
@@ -778,9 +783,11 @@ function RealSensorLab({
   const [lcdDone, setLcdDone] = useState(false); // 한 번이라도 이름을 넣었는가 (다음 단계 조건)
   const [lcdPending, setLcdPending] = useState(false);
   const [lcdMsg, setLcdMsg] = useState<string | null>(null);
+  useTestFill(lcdSql, setLcdSql, ta?.["sensor.lcdSql"]?.replace("{device}", deviceId));
 
   // ── ③ GPIO 탐구 (NEW — SQL 콘솔) ──
   const [probeSql, setProbeSql] = useState("");
+  useTestFill(probeSql, setProbeSql, ta?.["sensor.gpioSql"]?.replace("{device}", deviceId));
   const [probeErr, setProbeErr] = useState<string | null>(null);
   const [probeOk, setProbeOk] = useState<string | null>(null); // 실행 결과 줄
   const [probeMsg, setProbeMsg] = useState<string | null>(null);

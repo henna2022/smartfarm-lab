@@ -41,6 +41,7 @@ import {
 import { aiLabelText, AI_LABEL_EN } from "../displayMaps";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
 import { HOLD_THRESHOLD, HOLD_LABEL } from "@/lib/leafModelConstants";
+import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   checkCameraCode,
   CAMERA_CODE_ANSWER,
@@ -615,6 +616,7 @@ export default function CameraStationPage() {
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
   const active = state.stations.camera.active;
+  const ta = useTestAnswers();
 
   // ── 실물 웹캠 ──
   const [mode, setMode] = useState<Mode>("real");
@@ -657,6 +659,7 @@ export default function CameraStationPage() {
 
   // ── F10: 판정 코드 2줄 게이트 (실물 모드, 첫 판정 전에만) ──
   const [codeInput, setCodeInput] = useState("");
+  useTestFill(codeInput, setCodeInput, ta?.["camera.judgeCode"]);
   const [codeErr, setCodeErr] = useState<string | null>(null);
   const [codeErrCount, setCodeErrCount] = useState(0); // 2회부터 "붙여넣어 실행" 구제 버튼 노출
   const [codeGatePassed, setCodeGatePassed] = useState(false);
@@ -680,6 +683,7 @@ export default function CameraStationPage() {
 
   // ── F11(심화): HOLD 상수 셀 — 이 화면 한정 판단보류 기준 (저장 기준 75%는 불변) ──
   const [holdInput, setHoldInput] = useState("const HOLD = 0.75;");
+  useTestFill(holdInput, setHoldInput, ta?.["camera.holdCell"], "const HOLD = 0.75;");
   const [holdErr, setHoldErr] = useState<string | null>(null);
   const [holdNotice, setHoldNotice] = useState<string | null>(null);
   const [holdPct, setHoldPct] = useState<number>(HOLD_THRESHOLD);

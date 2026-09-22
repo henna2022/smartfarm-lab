@@ -52,6 +52,7 @@ import { REGION_EN, SKY_EN, SkyIcon } from "../displayMaps";
 import { type Lang, pick, useLang, fmtTime } from "@/lib/lang";
 import { checkEnvLine, ENV_VAR_NAME } from "./checkEnvLine";
 import { URL_PARTS, checkUrlPart, type UrlPartKey } from "./urlAnatomy";
+import { useTestAnswers, useTestFill } from "@/lib/testMode";
 
 // 위치 권한이 없을 때 쓰는 대표 지역의 기상청 격자(nx, ny) + 체험 모드용 지역 편차
 //   기준 기온을 여름값으로 박아두면 겨울에 이 수업을 다시 열었을 때 체험 모드가
@@ -195,6 +196,7 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
   const [done, setDone] = useState<UrlPartKey[]>([]);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [err, setErr] = useState<Record<string, string | null>>({});
+  const ta = useTestAnswers();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
@@ -210,6 +212,21 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
     setDraft({});
     setErr({});
   }, [storeKey]);
+
+  // 테스트 모드 정답 채우기 — 네 칸을 한 번에 채운다. 위 방 전환 효과 뒤에 두어야
+  // 한다(먼저면 방 전환 효과가 setDraft({})로 방금 채운 값을 지워 버린다).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 정답이 채워지거나 지워질 때만 반응한다(타이핑 중에는 발동하지 않는다)
+    setDraft((d) =>
+      Object.fromEntries(
+        URL_PARTS.map((p) => {
+          const a = ta?.[`weather.url.${p.key}`];
+          const cur = d[p.key] ?? "";
+          return [p.key, a !== undefined ? cur || a : cur === p.answer ? "" : cur];
+        })
+      )
+    );
+  }, [ta, storeKey]);
 
   const check = (key: UrlPartKey) => {
     const res = checkUrlPart(key, draft[key] ?? "", lang);
@@ -320,6 +337,7 @@ export default function WeatherStationPage() {
   const state = useRoomState(room);
   const active = state.stations.weather.active;
 
+  const ta = useTestAnswers();
   const [apiKey, setApiKey] = useState(""); // 저장된 인증키 (방별 localStorage, 네트워크 전송 안 함)
   const [keyDraft, setKeyDraft] = useState("");
   const [editingKey, setEditingKey] = useState(false);
@@ -356,6 +374,20 @@ export default function WeatherStationPage() {
     setKeyError(null);
     setErrorMsg(null);
   }, [room]);
+
+  // 테스트 모드 정답 채우기 — 반드시 위 방 전환 효과 뒤에 둔다. 허브에서 테스트 모드를
+  // 켠 뒤 Link로 이 화면에 들어오면(page.goto가 아니다) 정답이 이미 있는 채로 마운트되므로
+  // 순서가 뒤바뀌면 방 전환 효과의 setKeyDraft("")가 방금 채운 값을 지워 버린다.
+  useTestFill(keyDraft, setKeyDraft, ta?.["weather.envLine"]);
+
+  // saveKey의 setTimeout은 클릭 시점 클로저의 ta를 그대로 쓰면 안 된다 — 그 1초 사이
+  // 「채운 정답 지우기」・「테스트 모드 끄기」가 눌려 ta가 null이 돼도(useTestFill이
+  // keyDraft를 이미 비웠어도) 타임아웃이 옛 ta로 답을 다시 채워 넣는다. ref로 항상
+  // 지금 값을 읽는다.
+  const taRef = useRef(ta);
+  useEffect(() => {
+    taRef.current = ta;
+  }, [ta]);
 
   // 다른 탭에서 이 방의 키가 삭제/변경되면(예: 허브의 "이 방 초기화") 즉시 다시 읽어 잠금 상태로 복귀
   useEffect(() => {
@@ -404,7 +436,7 @@ export default function WeatherStationPage() {
     setTimeout(() => {
       safeSet(keyStorage(room), res.value);
       setApiKey(res.value);
-      setKeyDraft("");
+      setKeyDraft(taRef.current?.["weather.envLine"] ?? "");
       justSavedKeyRef.current = true; // 입력칸이 disabled→언마운트되며 잃은 포커스를 위 useEffect가 되돌려준다
       setEditingKey(false);
       setKeyChecking(false);
@@ -844,7 +876,7 @@ export default function WeatherStationPage() {
                     ref={rewriteBtnRef}
                     onClick={() => {
                       setEditingKey(true);
-                      setKeyDraft("");
+                      setKeyDraft(ta?.["weather.envLine"] ?? "");
                       setKeyError(null);
                     }}
                     className="text-xs font-bold text-txt3 border border-brd rounded-lg px-3 py-1.5 hover:border-g3 shrink-0"
@@ -925,7 +957,7 @@ export default function WeatherStationPage() {
                         <button
                           onClick={() => {
                             setEditingKey(false);
-                            setKeyDraft("");
+                            setKeyDraft(ta?.["weather.envLine"] ?? "");
                             setKeyError(null);
                           }}
                           disabled={keyChecking}

@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "crypto";
 import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
+import { TEST_ANSWERS } from "./answers";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 테스트 모드 잠금 해제 (세부 단계 잠금 우회 — 교사·검수자용)
+// 테스트 모드 잠금 해제 (세부 단계 잠금 우회 + 「정답 채우기」 — 교사·검수자용)
 //
 //   ▸ 비밀번호는 서버에서 검사한다. 클라이언트 번들에 넣으면 학생이 그대로 읽고,
 //     그러면 앞 단계를 건너뛰는 것이 반 전체에 퍼진다.
 //   ▸ /api/reset 과 같은 성격의 잠금이다 — 실수·장난을 막는 장치이지 보안이 아니다.
 //     그래서 같은 방식으로 시도 횟수를 제한한다.
+//   ▸ 다만 정답표(TEST_ANSWERS)만큼은 다르다 — 켜져 있다는 사실만으로는 나가지 않고,
+//     이 쿠키가 유효한 상태에서 교사가 「정답 채우기」를 눌러 POST {fill:true} 를
+//     보낼 때만 실어 보낸다(GET 에는 절대 싣지 않는다). 아래 answers.ts 헤더 참고.
 //
 // ━━━ 왜 켜짐 상태를 서버가 서명해서 들고 있나 ━━━
 //   예전에는 통과 뒤 브라우저가 localStorage 에 dg_test_mode="1" 을 적는 것으로
@@ -65,12 +69,19 @@ function validToken(raw: string | undefined): boolean {
   return timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
 }
 
-/** 현재 요청이 테스트 모드인지 — 화면이 마운트될 때마다 이걸로 확인한다 */
+// 정답표가 실리는 응답을 포함해 이 라우트의 모든 JSON 응답에 붙인다 — 교실 프록시나
+// 공유 캐시가 정답이 담긴 응답을 다른 학생에게 그대로 돌려주는 일이 없게 한다.
+function noStore(res: NextResponse): NextResponse {
+  res.headers.set("Cache-Control", "private, no-store");
+  return res;
+}
+
+/** 현재 요청이 테스트 모드인지 — 화면이 마운트될 때마다 이걸로 확인한다. 정답은 싣지 않는다 */
 export async function GET(req: NextRequest) {
   if (checkLimit.over(clientIp(req))) {
-    return NextResponse.json({ on: false }, { status: 429 });
+    return noStore(NextResponse.json({ on: false }, { status: 429 }));
   }
-  return NextResponse.json({ on: validToken(req.cookies.get(COOKIE)?.value) });
+  return noStore(NextResponse.json({ on: validToken(req.cookies.get(COOKIE)?.value) }));
 }
 
 export async function POST(req: NextRequest) {
@@ -86,7 +97,17 @@ export async function POST(req: NextRequest) {
   if (body.off === true) {
     const res = NextResponse.json({ ok: true, on: false });
     res.cookies.set(COOKIE, "", { ...COOKIE_OPTS, maxAge: 0 });
-    return res;
+    return noStore(res);
+  }
+
+  // ── 정답 채우기 ── 비밀번호를 다시 묻지 않는다: 이 쿠키가 유효하다는 것 자체가
+  // 근거다. 교사가 이 버튼을 누르는 그 순간에만 정답표를 실어 보낸다 — 켜져 있다는
+  // 사실만으로는(GET) 절대 나가지 않는다.
+  if (body.fill === true) {
+    if (!validToken(req.cookies.get(COOKIE)?.value)) {
+      return noStore(NextResponse.json({ ok: false }, { status: 403 }));
+    }
+    return noStore(NextResponse.json({ ok: true, answers: TEST_ANSWERS }));
   }
 
   // 세는 것은 **틀린 시도만**이다 — /api/reset 과 같은 이유다. 교실이 하나의 공인
@@ -94,19 +115,21 @@ export async function POST(req: NextRequest) {
   // 던지는 것만으로 선생님이 리허설 중에 테스트 모드를 못 켜게 만들 수 있다.
   if (typeof body.pin !== "string" || !body.pin || body.pin !== TEST_PIN) {
     if (tryLimit.over(clientIp(req))) {
-      return NextResponse.json(
-        {
-          error: "RATE_LIMITED",
-          friendly: "시도가 너무 잦아요. 1분 뒤에 다시 해주세요.",
-        },
-        { status: 429 }
+      return noStore(
+        NextResponse.json(
+          {
+            error: "RATE_LIMITED",
+            friendly: "시도가 너무 잦아요. 1분 뒤에 다시 해주세요.",
+          },
+          { status: 429 }
+        )
       );
     }
-    return NextResponse.json({ error: "BAD_PIN" }, { status: 403 });
+    return noStore(NextResponse.json({ error: "BAD_PIN" }, { status: 403 }));
   }
 
   const exp = String(Date.now() + MAX_AGE_S * 1000);
   const res = NextResponse.json({ ok: true, on: true });
   res.cookies.set(COOKIE, `${exp}.${sign(exp)}`, { ...COOKIE_OPTS, maxAge: MAX_AGE_S });
-  return res;
+  return noStore(res);
 }

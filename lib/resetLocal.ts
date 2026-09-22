@@ -11,8 +11,8 @@
 import { ROOMS, resetRoom } from "@/lib/sim";
 import { turnOffTestMode } from "@/lib/testMode";
 
-/** 방 하나 — 진행 상태(localStorage) + 학습 모델(IndexedDB) */
-export async function resetRoomFully(room: string): Promise<void> {
+/** 방 하나 — 진행 상태(localStorage) + 학습 모델(IndexedDB). 테스트 모드는 건드리지 않는다 */
+async function resetRoomData(room: string): Promise<void> {
   resetRoom(room);
   try {
     const trainer = await import("@/lib/trainer");
@@ -22,13 +22,23 @@ export async function resetRoomFully(room: string): Promise<void> {
   }
 }
 
-/** 이 PC 의 모든 방 (1~15) + 테스트 모드 해제 */
+/** 방 하나 + 테스트 모드 해제. 「이 방 초기화」가 부른다.
+ *   ▸ 테스트 모드는 이 PC 전체에 적용되는데(방별이 아니다), 그 정답이 코드 칸마다
+ *     그대로 남은 채 "이 방을 초기화했다"고 안심하면 다음 학생이 정답을 그대로 본다.
+ *     그래서 방 하나만 지워도 테스트 모드까지 함께 끈다.
+ *   ▸ 둘을 동시에 시작한다 — resetRoomData는 tfjs 청크(@/lib/trainer)를 불러오느라
+ *     실제로 몇백ms 걸릴 수 있는데, turnOffTestMode를 그 뒤로 미루면 그 사이(탭을
+ *     닫아 버리면 영영) 테스트 모드 쿠키와 「정답 채우기」 버튼이 살아남는다.
+ *     turnOffTestMode 쪽 클라이언트 상태 반영은 동기라 먼저 끝나는 것과 다르지 않다. */
+export async function resetRoomFully(room: string): Promise<void> {
+  await Promise.all([resetRoomData(room), turnOffTestMode()]);
+}
+
+/** 이 PC 의 모든 방 (1~15) + 테스트 모드 해제 — resetRoomFully 를 15번 부르면 turnOffTestMode
+ *  도 15번 POST 하므로, 방 데이터만 지우는 내부 함수를 15번 돌리고 마지막에 한 번만 끈다. */
 export async function resetAllRoomsFully(): Promise<void> {
   for (const room of ROOMS) {
-    await resetRoomFully(room);
+    await resetRoomData(room);
   }
-  // 테스트 모드(단계 잠금 해제)도 이 PC 에 남는 흔적이다. 예전에는 두 초기화 어느 쪽도
-  //   끄지 못해, 학생 PC 에서 실수로 켠 것이 12시간 동안 살아남았다 — 교사는 "이 PC 를
-  //   초기화했다"고 알고 있는데 잠금만 풀린 채로 다음 반이 앉는다.
   await turnOffTestMode();
 }

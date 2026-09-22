@@ -40,7 +40,7 @@ import {
 import { RealActuatorBridge } from "./RealActuatorBridge";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { eduConfigured } from "@/lib/eduSupabase";
-import { useTestMode } from "@/lib/testMode";
+import { rememberFilledRule, useTestAnswers, useTestFill, useTestMode } from "@/lib/testMode";
 import {
   Sun,
   CloudRain,
@@ -269,6 +269,7 @@ function FarmDataCell({
   //     실패하고 body에 남는다(실측으로 확인). 커밋 이후 실행이 보장되는 useEffect에서 옮긴다.
   const doneMsgRef = useRef<HTMLParagraphElement | null>(null);
   const pendingFocusRef = useRef<string | null>(null); // farmvar id, 또는 완료 문구면 "__done__"
+  const ta = useTestAnswers();
 
   // 방이 바뀌면 그 방의 진행을 다시 읽는다
   useEffect(() => {
@@ -290,6 +291,21 @@ function FarmDataCell({
     setDrafts({});
     setErrors({});
   }, [room]);
+
+  // 테스트 모드 정답 채우기 — 아홉 줄을 한 번에 채운다. 위 방 전환 효과 뒤에 두어야
+  // 한다(먼저면 방 전환 효과의 setDrafts({})가 방금 채운 값을 지워 버린다).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 정답이 채워지거나 지워질 때만 반응한다(타이핑 중에는 발동하지 않는다)
+    setDrafts((d) =>
+      Object.fromEntries(
+        FARM_VARS.map((v) => {
+          const a = ta?.[`app.farmVar.${v.name}`];
+          const cur = d[v.name] ?? "";
+          return [v.name, a !== undefined ? cur || a : cur === v.name ? "" : cur];
+        })
+      )
+    );
+  }, [ta, room]);
 
   const doneCount = FARM_VARS.filter((v) => solved[v.name]).length;
   const allDone = doneCount === FARM_VARS.length;
@@ -427,9 +443,23 @@ function FarmDataCell({
   );
 }
 
+// 테스트 모드 정답 채우기 — farm_rules.py 코드 셀에 다음 채울 규칙을 고르는 순서.
+// 물 주기 규칙(soilWater·mission2) 둘을 맨 뒤로 둔다: 실물 연동을 켠 채로 도중에
+// 그만 눌러도(교사가 여기까지만 시연) 흙에 꽂히지 않은 수분 센서가 0%로 읽혀 바로
+// 물을 주는 규칙까지는 아직 추가되지 않은 상태로 남는다.
+const RULE_ORDER = [
+  "app.ruleCell.weatherLed",
+  "app.ruleCell.humFan",
+  "app.ruleCell.andExample",
+  "app.combo.mission1",
+  "app.ruleCell.soilWater",
+  "app.combo.mission2",
+] as const;
+
 function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
   const lang = useLang();
   const c = RULE_BUILDER_COPY[lang];
+  const ta = useTestAnswers();
   const [condIdx, setCondIdx] = useState<number | "">("");
   // 결합 규칙(and)의 둘째 조건 — 비워 두면 조건 하나짜리 규칙이 된다
   const [cond2Idx, setCond2Idx] = useState<number | "">("");
@@ -449,6 +479,15 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
   // 결합 규칙은 조건 두 개가 모두 같아야 같은 규칙 — 순서만 바꾼 것도 같은 규칙으로 본다
   const ruleKey = (r: { condition: string; condition2?: string; action: string }) =>
     `${[r.condition, r.condition2 ?? ""].sort().join("|")}→${r.action}`;
+  // 테스트 모드 정답 채우기 — RULE_ORDER 에서 아직 파싱되고, 아직 목록에 없는 첫 규칙을 채운다.
+  // 「추가」가 성공할 때마다 그 규칙이 목록에 들어가므로 다음 호출에서 자동으로 다음 규칙이 나온다.
+  const nextRule = ta
+    ? RULE_ORDER.map((k) => ta[k]).find((src) => {
+        const r = src ? parseRuleCell(src, lang) : null;
+        return !!r && r.ok && !rules.some((x) => ruleKey(x) === ruleKey(r));
+      })
+    : undefined;
+  useTestFill(ruleCode, setRuleCode, nextRule);
   const draft =
     condIdx === "" || action === ""
       ? null
@@ -502,7 +541,10 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
       setRuleNotice(null);
       return;
     }
-    addRule(room, {
+    // 테스트 모드에서 지금 친 것이 그 순간의 채운 정답 그대로였는가 — 선생님이 직접
+    // 쓴 규칙은 담지 않는다. 정답을 지울 때(clearTestAnswers) 이 규칙만 함께 지운다.
+    const wasFilledAnswer = ta !== null && ruleCode === nextRule;
+    const full = addRule(room, {
       source: res.source,
       condition: res.condition,
       action: res.action,
@@ -510,6 +552,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
         ? { condition2: res.condition2, source2: res.source2 }
         : {}),
     });
+    if (wasFilledAnswer) rememberFilledRule(room, full.id);
     setRuleError(null);
     setRuleNotice(c.cellAdded);
     setRuleCode("");
@@ -901,6 +944,7 @@ const RULE_SIM_COPY = {
 function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   const lang = useLang();
   const c = RULE_SIM_COPY[lang];
+  const ta = useTestAnswers();
   const [sit, setSit] = useState<Sit>(() => initSit(state));
   const set = <K extends keyof Sit>(k: K, v: Sit[K]) => setSit((s) => ({ ...s, [k]: v }));
 
@@ -963,6 +1007,9 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
     setHystOff("");
     setHystError(null);
   }, [hystKey]);
+  // 테스트 모드 정답 채우기 — 위 방 전환 효과 뒤에 둔다(먼저면 매번 되돌아간다)
+  useTestFill(hystOn, setHystOn, ta?.["app.hyst.on"]);
+  useTestFill(hystOff, setHystOff, ta?.["app.hyst.off"]);
   // hyst가 실제로 리렌더에 반영된 뒤(=입력칸이 결과 카드로 바뀐 뒤)에만, 그리고 방금
   // 사용자가 확인을 눌러 성공했을 때만(방 전환 복원이 아니라) 포커스를 옮긴다.
   useEffect(() => {
@@ -1178,7 +1225,8 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
       )}
 
       {/* 심화(결합 진단) 미션 — 슬라이드 35~39를 학생이 직접 만들어 보는 자리다.
-          정답 코드는 적어 두지 않는다: 판서의 변수 표를 보고 스스로 옮겨 써야 실습이 된다. */}
+          정답 코드는 적어 두지 않는다: 판서의 변수 표를 보고 스스로 옮겨 써야 실습이 된다.
+          테스트 모드에서 교사가 「정답 채우기」를 누를 때만 서버가 준 정답을 채운다. */}
       <div className="mt-6 rounded-2xl bg-g5 p-4 sm:p-5">
         <p className="text-sm text-txt2 leading-relaxed mb-3">
           <Lightbulb className="inline w-4 h-4 align-[-0.15em] text-g1" /> {c.deepDiveBody}

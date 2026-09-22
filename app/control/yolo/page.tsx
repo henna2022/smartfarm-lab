@@ -43,6 +43,7 @@ import {
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
 import { HOLD_THRESHOLD, HOLD_LABEL } from "@/lib/leafModelConstants";
+import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   StationTitle,
   ConceptCard,
@@ -123,6 +124,8 @@ const AI_SLOW_MS = 20_000;
 const EXP_PER_CLASS = 4; // 실험 A(데이터 양) — 클래스당 이만큼만 남기고 학습
 const EXP_EPOCH_MS = 150; // 비교 실험 페이싱 — 본 학습(500ms)보다 빠르게, 값은 실측치 그대로
 const LR_DEFAULT = 0.001; // F3 config 셀·슬라이더의 learningRate 초기값(허용 범위는 parseCells.ts)
+// F3 config 셀의 처음 뜨는 문구 — useState 초기값과 테스트 모드 채우기(blank 판정)가 같은 값을 본다
+const CONFIG_TEMPLATE = "const config = { epochs: ___, learningRate: 0.001 };";
 
 type Phase = "idle" | "train" | "done";
 // source — 이 사진이 어디서 왔는지. 썸네일 배지로 보여줘서 학생이 "내가 넣은 것"과
@@ -627,12 +630,12 @@ export default function YoloStationPage() {
   // F3 — 코드 셀에서 편집하는 학습률. trainer.ts의 createHead(numClasses, learningRate)로
   // 그대로 전달된다(고정값 tf.train.adam(0.001) 대신 파라미터화).
   const [learningRate, setLearningRate] = useState(LR_DEFAULT);
-  const [configCode, setConfigCode] = useState(
-    "const config = { epochs: ___, learningRate: 0.001 };"
-  );
+  const [configCode, setConfigCode] = useState(CONFIG_TEMPLATE);
   const [configError, setConfigError] = useState<string | null>(null);
   // 파싱은 통과했지만 범위를 벗어나 클램프했을 때만 뜨는 한 줄 안내(오류 아님)
   const [configNotice, setConfigNotice] = useState<string | null>(null);
+  const ta = useTestAnswers();
+  useTestFill(configCode, setConfigCode, ta?.["yolo.config"], CONFIG_TEMPLATE);
   // 이번 모델이 실제로 학습한 epoch — 학습 완료 후 슬라이더를 미리 움직여도(다음 실험
   // 준비) 실험 기록·저장 메타는 이 스냅샷 값으로 남는다
   const trainedEpochs = useRef(epochs);
@@ -659,6 +662,7 @@ export default function YoloStationPage() {
   // ── F4(심화 · 전원 공통) 지표 계산 코드 셀 3종 — 정밀도·재현율·F1 ──
   //   tp/fp/fn은 실측 혼동행렬 값을 주석으로 자동 주입한다.
   //   정답을 프리필하지 않는다: 주석의 실측값·목표 수식만 안내하고 식은 학생이 직접 친다.
+  //   테스트 모드에서 교사가 「정답 채우기」를 누를 때만 서버가 준 정답을 채운다.
   //   세 셀을 나란히 두는 이유 — 정밀도만으로는 '놓친 병'이 보이지 않는다는 것이
   //   재현율을 손으로 계산해 봐야 비로소 눈에 들어오기 때문이다(F1은 그 둘의 짝꿍).
   const [precisionCode, setPrecisionCode] = useState("");
@@ -670,6 +674,9 @@ export default function YoloStationPage() {
   const [f1Code, setF1Code] = useState("");
   const [f1Error, setF1Error] = useState<string | null>(null);
   const [f1Checked, setF1Checked] = useState(false);
+  useTestFill(precisionCode, setPrecisionCode, ta?.["yolo.precision"]);
+  useTestFill(recallCode, setRecallCode, ta?.["yolo.recall"]);
+  useTestFill(f1Code, setF1Code, ta?.["yolo.f1"]);
 
   // ── ⑥ 데이터 품질 실험 (임시 헤드로만 학습 — 저장 모델은 안 건드림) ──
   const [expPhase, setExpPhase] = useState<null | "A" | "B">(null);
@@ -694,6 +701,7 @@ export default function YoloStationPage() {
   const [thresholdCode, setThresholdCode] = useState("const threshold = 0.75;");
   const [thresholdCodeError, setThresholdCodeError] = useState<string | null>(null);
   const [thresholdCodeNotice, setThresholdCodeNotice] = useState<string | null>(null);
+  useTestFill(thresholdCode, setThresholdCode, ta?.["yolo.threshold"], "const threshold = 0.75;");
 
   // ── 실험 ③ 「AI는 어디를 봤을까」(순수 추가 — 실험①·②와 같은 카드 문법·게이트) ──
   //   ▸ 학생이 자기 학습 데이터(견본+내 사진) 중 한 장을 골라 실행 → lib/explain.ts 가

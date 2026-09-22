@@ -27,7 +27,7 @@ import {
   useRoom,
   useStorageLimited,
 } from "@/lib/sim";
-import { turnOffTestMode, useTestMode } from "@/lib/testMode";
+import { clearTestAnswers, fillTestAnswers, turnOffTestMode, useTestAnswers, useTestMode } from "@/lib/testMode";
 import { pick, setLang, useLang } from "@/lib/lang";
 
 const cell = (row: SimRow, key: string): unknown =>
@@ -297,10 +297,32 @@ function StorageLimitedBanner() {
 }
 
 export function TestModeBanner() {
-  const lang = useLang();
   const on = useTestMode();
+  // 얇은 래퍼 — busy·fillBusy·fillFailed는 몸통 컴포넌트를 마운트/언마운트해서
+  // 껐다 켤 때마다 초기화한다. 하나로 합쳐 두면 이 컴포넌트 자체는 계속 마운트된
+  // 채 null만 돌려주므로, 예전 fillFailed 오류 문구가 다음 번 켜짐까지 남는다.
+  return on ? <TestModeBannerBody /> : null;
+}
+
+function TestModeBannerBody() {
+  const lang = useLang();
+  const answers = useTestAnswers();
   const [busy, setBusy] = useState(false);
-  if (!on) return null;
+  const [fillBusy, setFillBusy] = useState(false);
+  const [fillFailed, setFillFailed] = useState(false);
+
+  const clickFill = async () => {
+    setFillFailed(false);
+    if (answers) {
+      clearTestAnswers();
+      return;
+    }
+    setFillBusy(true);
+    const ok = await fillTestAnswers();
+    setFillBusy(false);
+    setFillFailed(!ok);
+  };
+
   return (
     <div
       role="status"
@@ -317,6 +339,16 @@ export function TestModeBanner() {
         </span>
         <button
           type="button"
+          disabled={fillBusy}
+          onClick={clickFill}
+          className="text-xs font-extrabold text-txt2 bg-white border border-brd rounded-full px-3.5 py-1 hover:border-g3 disabled:opacity-40"
+        >
+          {answers
+            ? pick(lang, "채운 정답 지우기", "Clear filled answers")
+            : pick(lang, "정답 채우기", "Fill in answers")}
+        </button>
+        <button
+          type="button"
           disabled={busy}
           onClick={async () => {
             setBusy(true);
@@ -328,6 +360,15 @@ export function TestModeBanner() {
           {pick(lang, "테스트 모드 끄기", "Turn test mode off")}
         </button>
       </p>
+      {fillFailed && (
+        <p className="max-w-[1200px] mx-auto mt-1 text-xs font-bold text-[#C0392B]">
+          {pick(
+            lang,
+            "정답을 받지 못했어요. 테스트 모드를 다시 켜 주세요.",
+            "Couldn't get the answers. Turn test mode on again."
+          )}
+        </p>
+      )}
     </div>
   );
 }
