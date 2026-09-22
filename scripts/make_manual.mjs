@@ -39,31 +39,46 @@ async function main() {
     () => document.documentElement.getAttribute("data-manual-ready") === "true"
   );
   await page.evaluate(() => document.fonts && document.fonts.ready);
+  // 그림이 다 들어온 뒤에 잰다. 늦게 들어온 그림이 레이아웃을 바꾸면 잰 모양과 PDF 에 찍힌
+  // 모양이 달라져, 검사는 통과하는데 PDF 에서는 캡션이 잘리는 일이 생겼다(빌드마다 위치도 달랐다).
+  await page.evaluate(async () => {
+    const imgs = Array.from(document.images);
+    await Promise.all(imgs.map((img) => (img.complete ? null
+      : new Promise((res) => { img.onload = res; img.onerror = res; }))));
+  });
 
   // ---- 페이지별 넘침(overflow) 검사 ----
+  // .page-inner 는 flex + overflow:hidden 이라, 넘친 내용이 .page-inner 의 scrollHeight 로
+  // 드러나지 않고 안쪽 카드가 조용히 짜부라져 잘린다. 그래서 .page-inner 자신에 더해,
+  // 안쪽에서 자기 내용을 잘라 먹는(overflow:hidden 이면서 scrollHeight > clientHeight) 요소도 찾는다.
   const overflowReport = await page.evaluate(() => {
     const pages = Array.from(document.querySelectorAll(".page"));
     return pages.map((p, i) => {
       const inner = p.querySelector(".page-inner");
       const target = inner || p;
       const chapter = p.getAttribute("data-chapter") || "";
+      const clipped = [];
+      target.querySelectorAll("*").forEach((el) => {
+        const cs = getComputedStyle(el);
+        if ((cs.overflowY === "hidden" || cs.overflow === "hidden") && el.scrollHeight - el.clientHeight > 1) {
+          clipped.push(`${el.className || el.tagName}: "${el.textContent.trim().slice(0, 40)}" (+${el.scrollHeight - el.clientHeight}px)`);
+        }
+      });
       return {
         index: i + 1,
         chapter,
-        scrollHeight: target.scrollHeight,
-        clientHeight: target.clientHeight,
         overflow: target.scrollHeight - target.clientHeight,
+        clipped,
       };
     });
   });
 
-  const overflowing = overflowReport.filter((r) => r.overflow > 1);
+  const overflowing = overflowReport.filter((r) => r.overflow > 1 || r.clipped.length > 0);
   if (overflowing.length > 0) {
-    console.warn("[make_manual] 넘치는 페이지 발견 (scrollHeight > clientHeight):");
+    console.warn("[make_manual] 넘치거나 잘리는 페이지 발견:");
     for (const r of overflowing) {
-      console.warn(
-        `  - page ${r.index} (${r.chapter || "no-chapter-id"}): +${r.overflow}px 초과`
-      );
+      if (r.overflow > 1) console.warn(`  - page ${r.index} (${r.chapter || "no-chapter-id"}): +${r.overflow}px 초과`);
+      for (const c of r.clipped) console.warn(`  - page ${r.index} (${r.chapter || "no-chapter-id"}): 안쪽이 잘림 ${c}`);
     }
   } else {
     console.log("[make_manual] 넘침 검사 통과 — 모든 .page-inner 가 A4 한 장 안에 들어갑니다.");
