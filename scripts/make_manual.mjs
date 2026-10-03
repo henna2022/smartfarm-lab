@@ -47,6 +47,48 @@ async function main() {
       : new Promise((res) => { img.onload = res; img.onerror = res; }))));
   });
 
+  // ---- 꼬리 줄 끌어올리기 (교안·활동지와 같은 공통 조판 규칙) ----
+  // 문단 끝 서너 글자가 꽉 찬 앞 줄을 아주 조금 넘쳐 다음 줄에 혼자 떨어지면, 그 문단만 자간을
+  // 조금(최대 0.06em) 좁혀 앞 줄로 끌어올린다. 줄 수가 실제로 줄 때만 남기고, 안 줄면 되돌린다.
+  // 줄이 줄면 쪽 여유도 생기므로 넘침 검사보다 먼저 한다.
+  const tightened = await page.evaluate(({ maxTailEm, capEm, stepEm }) => {
+    const blockish = (el) => !/^(inline|contents|none)$/.test(getComputedStyle(el).display);
+    const rowsOf = (el) => {
+      const rg = document.createRange(); rg.selectNodeContents(el);
+      const rows = [];
+      for (const x of rg.getClientRects()) {
+        if (x.width < 0.5 || x.height < 0.5) continue;
+        const r = rows.find((w) => Math.abs(w.top - x.top) < x.height * 0.5);
+        if (r) { r.l = Math.min(r.l, x.left); r.r = Math.max(r.r, x.right); }
+        else rows.push({ top: x.top, l: x.left, r: x.right });
+      }
+      return rows.sort((a, b) => a.top - b.top);
+    };
+    let n = 0;
+    for (const el of document.querySelectorAll(".page-inner p, .page-inner li, .page-inner td, .page-inner div, .page-inner span")) {
+      if (el.closest("pre, code, .chip-code, svg")) continue;                       // 코드는 손대지 않는다
+      if (!blockish(el) || [...el.children].some(blockish)) continue;               // 안에 블록이 없는 문단 덩어리만
+      if (![...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+      const cs = getComputedStyle(el), fs = parseFloat(cs.fontSize);
+      const right = el.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+      const rows = rowsOf(el);
+      // 꼬리 = 짧은 줄인데, 그 앞 줄이 오른쪽 끝까지 차서 넘어온(=<br> 이 아닌) 줄
+      const hasTail = rows.some((r, i) => i > 0 && (r.r - r.l) <= maxTailEm * fs
+        && rows[i - 1].r >= right - (r.r - r.l) - fs * 0.6);
+      if (!hasTail) continue;
+      const before = el.style.letterSpacing;
+      const baseEm = (parseFloat(cs.letterSpacing) || 0) / fs;                     // 원래 자간(normal → 0)
+      let ok = false;
+      for (let e = stepEm; e <= capEm + 1e-9; e += stepEm) {
+        el.style.letterSpacing = `${(baseEm - e).toFixed(3)}em`;
+        if (rowsOf(el).length < rows.length) { ok = true; break; }
+      }
+      if (ok) n++; else el.style.letterSpacing = before;
+    }
+    return n;
+  }, { maxTailEm: 6, capEm: 0.06, stepEm: 0.01 });
+  console.log(`[make_manual] 꼬리 줄 끌어올림 ${tightened}곳`);
+
   // ---- 페이지별 넘침(overflow) 검사 ----
   // .page-inner 는 flex + overflow:hidden 이라, 넘친 내용이 .page-inner 의 scrollHeight 로
   // 드러나지 않고 안쪽 카드가 조용히 짜부라져 잘린다. 그래서 .page-inner 자신에 더해,
