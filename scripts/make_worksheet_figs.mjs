@@ -38,6 +38,7 @@ const fontCss = `
 @font-face{font-family:'Paperlogy';src:url('${pathToFileURL(path.join(FONTS, "Paperlogy-8ExtraBold.ttf")).href}') format('truetype');font-weight:800}
 *{box-sizing:border-box} body{margin:0;background:#fff;font-family:'Paperlogy',sans-serif;color:${INK}}
 #fig{display:inline-block;padding:6px}
+#fig div,#fig span,#fig li{text-wrap:balance}  /* 좁은 칸의 한두 글자 꼬리를 막는다(교안 그림과 같은 규칙) */
 `;
 
 // ── 아이콘(lucide 계열 단순 경로) ──
@@ -94,7 +95,7 @@ const urlHtml = `<div id="fig" style="width:1180px;padding:8px 8px 34px;">
 // ── 3. 오늘의 순환도 ──
 const nodes = [
   ["board", "보드", "센서 · LED · 펌프"],
-  ["db", "데이터베이스", "표에 쌓인다"],
+  ["db", "데이터베이스", "표에 쌓입니다"],
   ["app", "앱", "화면 · 시뮬레이터"],
   ["model", "모델", "내가 가르친 AI"],
   ["rule", "규칙", "if 조건: 행동()"],
@@ -132,7 +133,7 @@ for (let i = 0; i < nodes.length; i++) {
     <text x="${NODE_W / 2}" y="110" text-anchor="middle" font-size="15" fill="${GREY}">${s}</text></g>`;
 }
 loopSvg += `<text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="22" font-weight="700" fill="${G1}">닫힌 루프</text>
-<text x="${cx}" y="${cy + 22}" text-anchor="middle" font-size="17" fill="${GREY}">규칙이 보드를 움직이면, 센서가 그 결과를 다시 잰다</text></svg>`;
+<text x="${cx}" y="${cy + 22}" text-anchor="middle" font-size="17" fill="${GREY}">규칙이 보드를 움직이면, 센서가 그 결과를 다시 잽니다</text></svg>`;
 const loopHtml = `<div id="fig">${loopSvg}</div>`;
 
 // ── 3-1. 빈 좌표축(활동 2 한 걸음 더 ④) ──
@@ -157,7 +158,9 @@ const axesHtml = `<div id="fig">${axesSvg}</div>`;
 // ── 4. 활동 6 작은 그림 ──
 const leafHtml = `<div id="fig"><svg width="72" height="72" viewBox="0 0 24 24" fill="#F2D46B" stroke="#8A6D1F" stroke-width="1.4" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.3C15.5 5 17 4.5 20 3c-1 1.5-1.5 6.5-3 9.5A7 7 0 0 1 11 20Z"/><path d="M2 21c0-3 1.85-5.4 5.08-6" fill="none"/></svg></div>`;
 const soil = (drops) => `<div id="fig"><svg width="72" height="72" viewBox="0 0 24 24"><path d="M3 21h18M3 21c0-3 2-6 9-6s9 3 9 6" fill="#8B5A2B" stroke="#5C3A17" stroke-width="1.2"/>${
-  [0, 1, 2].slice(0, drops).map((i) => `<path transform="translate(${4 + i * 6.2},3) scale(.55)" d="M12 2s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11Z" fill="#4A90E2" stroke="#2B5FA8" stroke-width="1.4"/>`).join("")
+  // 방울 중심을 흙 가운데(12)에 맞춰 간격 7로 늘어놓는다. 경로 중심이 12*.55=6.6 이라 translate = 중심-6.6.
+  // (예전 4+i*6.2 는 셋째 방울이 x 26.3 까지 가 viewBox 24 밖으로 잘렸고, 한 방울짜리도 왼쪽으로 치우쳤다)
+  [...Array(drops).keys()].map((k) => `<path transform="translate(${(12 + (k - (drops - 1) / 2) * 7 - 6.6).toFixed(2)},3) scale(.55)" d="M12 2s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11Z" fill="#4A90E2" stroke="#2B5FA8" stroke-width="1.4"/>`).join("")
 }</svg></div>`;
 
 // ── 5. 활동 첫머리용 작은 아이콘(활동 1~5) ──
@@ -172,9 +175,19 @@ const jobs = [
 ];
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, deviceScaleFactor: 2 });
-for (const [name, html] of jobs) {
+for (const [name, raw] of jobs) {
+  const html = raw.replace(/ · /g, "\u00A0· ");   // 가운뎃점이 줄 맨 앞에 오지 않게
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}</style></head><body>${html}</body></html>`);
   await page.evaluate(() => document.fonts.ready);
+  // 그림 상자 밖으로 삐져나간 요소(잘림)가 있으면 멈춘다 — soil-wet 셋째 방울 잘림이 이 검사가 없어 그대로 나갔다
+  const out = await page.evaluate(() => {
+    const b = document.querySelector("#fig").getBoundingClientRect();
+    return [...document.querySelectorAll("#fig *")].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width && r.height && (r.left < b.left - 0.5 || r.top < b.top - 0.5 || r.right > b.right + 0.5 || r.bottom > b.bottom + 0.5);
+    }).map((el) => el.tagName + " " + (el.textContent || "").trim().slice(0, 40));
+  });
+  if (out.length) throw new Error(`${name}: 그림 밖으로 나간 요소 ${out.length}개 — ${out.slice(0, 3).join(" | ")}`);
   await page.locator("#fig").screenshot({ path: path.join(OUT, name), omitBackground: false });
   console.log("wrote", path.relative(ROOT, path.join(OUT, name)));
 }

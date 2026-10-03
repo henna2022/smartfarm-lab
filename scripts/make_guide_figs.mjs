@@ -40,6 +40,7 @@ const fontCss = `
 @font-face{font-family:'Paperlogy';src:url('${pathToFileURL(path.join(FONTS, "Paperlogy-8ExtraBold.ttf")).href}') format('truetype');font-weight:800}
 *{box-sizing:border-box} body{margin:0;background:#fff;font-family:'Paperlogy',sans-serif;color:${INK}}
 #fig{display:inline-block;padding:10px;background:#fff}
+#fig div,#fig span,#fig li{text-wrap:balance}  /* 좁은 카드 제목이 「두기」「학습」 같은 한두 글자 꼬리를 남기지 않게 줄 길이를 고르게 */
 .mono{font-family:'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;}
 `;
 
@@ -148,7 +149,7 @@ function journeyHtml() {
 function dataflowHtml() {
   const W = 1200, LABEL = 27, SMALL = 26, ICONSZ = 34, BADGE = 30;
   const badge = (n) => `<span style="width:${BADGE}px;height:${BADGE}px;border-radius:50%;background:${G1};color:#fff;display:inline-flex;align-items:center;justify-content:center;font:800 ${Math.round(BADGE * 0.52)}px 'Paperlogy';flex:none;">${n}</span>`;
-  const arrow = () => `<div style="flex:none;font:800 ${Math.round(ICONSZ * 0.9)}px 'Paperlogy';color:${G1};padding:0 6px;">→</div>`;
+  const arrow = () => `<div style="flex:none;align-self:center;font:800 ${Math.round(ICONSZ * 0.9)}px 'Paperlogy';color:${G1};padding:0 6px;">→</div>`;
   const node = (n, ic, title, sub, bg = "#fff") => `<div style="flex:1;min-width:0;background:${bg};border-radius:14px;padding:16px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;">
     <div style="display:flex;align-items:center;gap:8px;">${badge(n)}${icon(ic, ICONSZ, G1)}</div>
     <div style="font:700 ${LABEL}px/1.3 'Paperlogy';color:${INK};word-break:keep-all;">${title}</div>
@@ -202,14 +203,14 @@ function deskHtml() {
       ${part('board',530,310,48)}${label(585,337,'스마트팜 보드')}
       <rect x="545" y="372" width="180" height="44" rx="3" fill="#fff" stroke="${GREY}" stroke-dasharray="4 3"/>
       ${label(563,404,'esp32-07',27)}
-      <path d="M670 290V220H650 M620 290V215H555 M760 340H815 M760 395H815 M580 445V535 M510 390H252V495" fill="none" stroke="${G1}" stroke-width="2"/>
+      <path d="M670 290V220H650 M620 290V208H546 M760 340H815 M760 395H815 M580 445V535 M510 390H200V455" fill="none" stroke="${G1}" stroke-width="2"/>
       ${part('bulb',633,180,34)}${label(618,172,'LED')}
       ${part('refresh',525,160)}${label(510,150,'환기팬')}
       ${part('sensor',820,313)}${label(870,340,'온습도 센서')}
       ${part('monitor',820,374)}${label(875,403,'LCD')}
       <circle cx="200" cy="545" r="73" fill="${G5}" stroke="${G1}" stroke-width="2"/>
-      <path d="M245 495V535 M260 495V535" stroke="${G1}" stroke-width="5"/>
-      ${label(110,451,'흙 수분 센서')}${label(170,553,'화분')}
+      <path d="M193 455V500 M207 455V500 M193 455H207" stroke="${G1}" stroke-width="5" stroke-linecap="square"/>
+      ${label(215,440,'흙 수분 센서')}${label(170,553,'화분')}
       <rect x="525" y="535" width="125" height="80" rx="18" fill="${G5}" stroke="${G1}"/>
       ${label(547,582,'물펌프')}
       <circle cx="900" cy="560" r="60" fill="${G5}" stroke="${G1}" stroke-width="2"/>
@@ -385,8 +386,10 @@ function holdHtml() {
     const y = PAD_T + plotH - h;
     barsHtml += `<rect x="${x}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="6"
       fill="${b.hold ? G5 : G2}" stroke="${b.hold ? G1 : "none"}" stroke-width="${b.hold ? 2 : 0}" stroke-dasharray="${b.hold ? "6 5" : "0"}"/>`;
-    barsHtml += `<text x="${x + barW / 2 + 16}" y="${(y - 14).toFixed(1)}" text-anchor="middle" font-family="Paperlogy" font-weight="800" font-size="${LABEL}" fill="${INK}">${b.label}</text>`;
-    barsHtml += `<g transform="translate(${x + barW / 2 - 66},${(y - 37).toFixed(1)})">${icon(b.ic, 28, b.hold ? WARN_INK : G1)}</g>`;
+    // 기준선(75%) 아래 막대는 위쪽 여백이 좁아 라벨을 위에 두면 기준선이 라벨을 가로지른다 → 막대 안 위쪽에 둔다
+    const ly = b.hold ? y + 40 : y - 14, iy = b.hold ? y + 17 : y - 37;
+    barsHtml += `<text x="${x + barW / 2 + 16}" y="${ly.toFixed(1)}" text-anchor="middle" font-family="Paperlogy" font-weight="800" font-size="${LABEL}" fill="${INK}">${b.label}</text>`;
+    barsHtml += `<g transform="translate(${x + barW / 2 - 66},${iy.toFixed(1)})">${icon(b.ic, 28, b.hold ? WARN_INK : G1)}</g>`;
     barsHtml += `<text x="${x + barW / 2}" y="${PAD_T + plotH + 34}" text-anchor="middle" font-family="Paperlogy" font-weight="${b.hold ? 800 : 600}" font-size="${LABEL}" fill="${b.hold ? WARN_INK : INK}">${b.tag}</text>`;
   });
 
@@ -480,17 +483,17 @@ function troubleHtml() {
     </div>
     <div style="display:flex;gap:16px;margin-bottom:20px;">
       ${branch("monitor", "한 대만", "화면 멈춤 · 방 번호 오선택 · 보드 고장", `<div>1. 새로고침(F5)</div><div>2. 방 번호 확인</div><div style="padding-left:20px;">잘못 골랐다면 선생님이 /teacher에서 방 배정 다시 하기</div><div>3. 보드 고장이면 기술 담당자가 교체</div><div style="padding-left:20px;">그 자리는 체험 모드로 계속</div>`)}
-      ${branch("wifiOff", "모두 다", "WiFi 끊김 · 인터넷 끊김", "앱은 스스로 체험 모드로 이어 간다<br>보드는 뒤에서 자동 재접속을 시도한다<br>인터넷이 돌아오면 선생님이<br>「실물 보드 다시 찾기」를 누른다")}
+      ${branch("wifiOff", "모두 다", "WiFi 끊김 · 인터넷 끊김", "앱은 스스로 체험 모드로 이어 갑니다<br>보드는 뒤에서 자동 재접속을 시도합니다<br>인터넷이 돌아오면 선생님이<br>「실물 보드 다시 찾기」를 누릅니다")}
     </div>
 
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
       ${badge("②")}
-      <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">화면 안내문을 먼저 읽는다</span>
+      <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">화면 안내문을 먼저 읽습니다</span>
     </div>
 
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
       ${badge("③")}
-      <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">급하면 「체험 모드」로 계속한다</span>
+      <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">급하면 「체험 모드」로 계속합니다</span>
     </div>
 
     <div style="font:500 ${ITEM}px 'Paperlogy';color:${GREY};">대부분 학생 잘못이 아니고, 수업은 멈추지 않음</div>
@@ -515,8 +518,11 @@ function sqlHtml() {
     <div style="font:600 ${MEAN}px 'Paperlogy';color:${INK};word-break:keep-all;">${mean}</div>
   </div>`;
 
+  // 조각마다 줄을 나눠 읽기 쉽게 보였지만, 이 모양 그대로 줄을 바꿔 치면 「한 줄로 이어 써요」 오류가 난다
+  // (2026-08-25 수업 사고와 같은 모양). 실제로는 한 줄이라는 걸 그림 안에서 말해 둔다.
   return `<div id="fig" style="width:${W}px;">
     ${rows.map(rowHtml).join("")}
+    <div style="display:flex;align-items:center;gap:8px;margin-top:20px;font:600 ${MEAN - 2}px 'Paperlogy';color:${WARN_INK};">${icon("alert", 26, WARN_INK)}실제로 칠 때는 줄바꿈 없이 한 줄로 이어 씁니다</div>
   </div>`;
 }
 
@@ -567,7 +573,7 @@ const jobs = [
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1700, height: 1300 }, deviceScaleFactor: 2 });
 for (const [name, fn] of jobs) {
-  const html = fn();
+  const html = fn().replace(/ · /g, "\u00A0· ");   // 가운뎃점이 줄 맨 앞에 오지 않게
   const edited = !["room.png", "transfer.png", "confusion.png", "sql.png"].includes(name);
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}${edited ? "#fig{word-break:keep-all;hyphens:none} #fig .mono{white-space:nowrap}" : ""}</style></head><body>${html}</body></html>`);
   await page.evaluate(() => document.fonts.ready);
