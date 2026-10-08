@@ -1,4 +1,17 @@
 @import "tailwindcss";
+@layer base {
+/* ko-linebreak:2026-10-08 한국어 줄바꿈 기본값. lang="ko" 인 글에만 적용 */
+[lang|="ko"] { word-break: keep-all; line-break: strict; overflow-wrap: break-word; }
+:where(h1, h2, h3, h4, caption, figcaption, th):where(:lang(ko)) { text-wrap-style: balance; }
+:where(p, li, dd, td, blockquote, .note):where(:lang(ko)) { text-wrap-style: pretty; }
+:where(code, .url):where(:lang(ko)) { overflow-wrap: anywhere; }
+:where(button, .btn, .badge, .chip):where(:lang(ko)) { white-space: nowrap; }
+:where(.user-text):where(:lang(ko)) { white-space: pre-line; }
+/* /ko-linebreak */
+}
+/* 줄바꿈 예외: 꽉 찬 폭(진행 표시)·반폭(캡처)·블록 링크형 버튼은 문장이 들어가 줄바꿈 허용 */
+@layer base { button.w-full, button.flex-1, button.block { white-space: normal; } }
+
 
 @theme {
   /* 그린 팔레트 */
