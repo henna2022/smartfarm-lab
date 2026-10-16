@@ -180,7 +180,7 @@
   </style>
 </helmet>
 
-<x-import component-from-global-scope="deck-stage" from="./deck-stage.js" width="1920" height="1080" hint-size="100%,100%">
+<x-import component-from-global-scope="deck-stage" width="1920" height="1080" hint-size="100%,100%">
 
 <style>
   /* 섹션 S1(도입) 전용. 다른 섹션과 클래스 충돌을 피하려고 전부 s1- 접두 */
@@ -460,7 +460,7 @@
 </div>
 <div style="flex:1;text-align:left;">
 <div style="font-weight:700;font-size:30px;">영상 재생하기</div>
-<div class="sf-body-md" style="font-weight:400;font-size:28px;margin-top:8px;">전체화면으로 열립니다 · Esc로 닫습니다</div>
+<div class="sf-body-md" style="font-weight:400;font-size:28px;margin-top:8px;">누르면 유튜브 영상이 열립니다</div>
 </div>
 </div>
 </div><div class="sf-footer">스마트팜 실습실</div></section>
@@ -554,7 +554,7 @@
 </div>
 <div style="flex:1;text-align:left;">
 <div style="font-weight:700;font-size:30px;">영상 재생하기</div>
-<div class="sf-body-md" style="font-weight:400;font-size:28px;margin-top:8px;">전체화면으로 열립니다 · Esc로 닫습니다</div>
+<div class="sf-body-md" style="font-weight:400;font-size:28px;margin-top:8px;">누르면 유튜브 영상이 열립니다</div>
 </div>
 </div>
 </div><div class="sf-footer">스마트팜 실습실</div></section>
@@ -932,7 +932,7 @@
 
 <div>
 <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:34px;color:#FAFAF7;line-height:1.4;word-break:keep-all;">뉴럴네트워크라는걸 들어 보셨다면 봐야 할 영상. DL1</div>
-<div style="margin-top:14px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;color:rgba(250,250,247,0.7);">3Blue1Brown 한국어 · 클릭하면 전체화면으로 재생</div>
+<div style="margin-top:14px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;color:rgba(250,250,247,0.7);">3Blue1Brown 한국어 · 누르면 영상이 열립니다</div>
 </div>
 </div>
 
@@ -1023,7 +1023,7 @@
 
 <div>
 <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:34px;color:#FAFAF7;line-height:1.4;word-break:keep-all;">Teachable Machine 2.0: Making AI easier for everyone</div>
-<div style="margin-top:14px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;color:rgba(250,250,247,0.7);">Google · 클릭하면 전체화면으로 재생</div>
+<div style="margin-top:14px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;color:rgba(250,250,247,0.7);">Google · 누르면 영상이 열립니다</div>
 </div>
 </div>
 <div style="margin-top:40px;background:#E7F1EA;border-radius:20px;padding:34px 40px;max-width:1680px;;margin-top:0;min-width:0;box-sizing:border-box">
@@ -2552,7 +2552,14 @@ class Component extends DCLogic {
     const end = trigger && parseInt(trigger.getAttribute('data-video-end'), 10);
 
     if (location.protocol === 'file:' || external) {
-      window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(videoId), '_blank', 'noopener');
+      // 구간(data-video-start/end)이 있으면 그 구간을 지키는 embed 주소를 새 탭으로 연다.
+      // 외부 재생이 막힌 영상(data-video-external)은 embed가 안 되니 늘 watch 주소.
+      const ranged = !external && (start > 0 || end > 0);
+      const url = ranged
+        ? 'https://www.youtube.com/embed/' + encodeURIComponent(videoId) + '?autoplay=1'
+          + (start > 0 ? '&start=' + start : '') + (end > 0 ? '&end=' + end : '')
+        : 'https://www.youtube.com/watch?v=' + encodeURIComponent(videoId);
+      window.open(url, '_blank', 'noopener');
       return;
     }
 
@@ -3091,4 +3098,15 @@ if (typeof initSection4 === 'function') window.initSection4 = initSection4;
 if (typeof initSection5 === 'function') window.initSection5 = initSection5;
 if (typeof initSection7 === 'function') window.initSection7 = initSection7;
 </script>
+<!-- 인터넷이 없거나 index.html을 더블클릭(file://)해도 뜨게 하는 설정.
+     ① React·ReactDOM은 unpkg 대신 덱 폴더 안 vendor/ 사본을 쓴다(support.js의 window.__resources 대체 표, 해시는 원본 SRI와 같음).
+     ② deck-stage.js는 fetch(file://에서 막힘) 대신 평범한 <script>로 먼저 불러 둔다.
+        그래서 위 x-import에는 from 주소가 없다. dc-runtime은 <deck-stage> 등록만 기다린다. -->
+<script>
+  window.__resources = {
+    "https://unpkg.com/react@18.3.1/umd/react.production.min.js": "./vendor/react.production.min.js",
+    "https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js": "./vendor/react-dom.production.min.js"
+  };
+</script>
+<script src="./deck-stage.js"></script>
 <script src="./support.js"></script>

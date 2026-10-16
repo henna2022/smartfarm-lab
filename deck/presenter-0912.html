@@ -572,5 +572,15 @@
   tick();
 })();
 </script>
+<script>
+  // index.html을 더블클릭(file://)해 이 화면을 열면 브라우저가 옆 창(덱)과의 연결을 막아
+  // 오른쪽이 "불러오는 중…"에 멈춘다. 그대로 두지 말고 여는 법을 알려 준다.
+  if (location.protocol === 'file:') {
+    var pl = document.getElementById('pos-label');
+    if (pl) pl.textContent = '발표자 화면은 START-DECK.bat(맥은 START-DECK-MAC.command)로 열어야 합니다';
+    var nb = document.getElementById('notes-body');
+    if (nb) { nb.removeAttribute('data-empty'); nb.textContent = '지금처럼 파일을 직접 열면 노트·다음 장·동기화가 동작하지 않습니다. 슬라이드만 띄울 때는 index.html을 여세요.'; }
+  }
+</script>
 </body>
 </html>
