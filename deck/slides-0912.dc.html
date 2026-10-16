@@ -1442,7 +1442,7 @@
 
 <section data-label="20 STEP 3 표지"
   data-speaker-notes="⏱ STEP 3 27분(71:00~98:00, 표지 0.5 포함), 마감 98:00. 실물 6단계 위저드: ① 내 보드 1.5 → ② LCD에 내 이름 5 → ③ GPIO 7 → ④ 센서 실험 2 → ⑤ 원격 제어 2 → ⑥ SELECT 조회 9(조립·타이핑 5 + count(*) 한 걸음 더 4). 21·23·24장에 심화가 녹아 있다.
-▶ 도입 멘트: “책상 위 보드가 지금 이 순간에도 2초마다 온도·습도·토양수분을 재서 WiFi로 데이터베이스에 보내고 있어요. 이번 스테이션은 시뮬레이션이 아닙니다. 여러분 입김이 진짜 그래프를 움직입니다. 이번에는 데이터베이스에 말을 거는 언어인 SQL을 여러분이 직접 타이핑합니다.”
+▶ 도입 멘트: “책상 위 보드가 지금 이 순간에도 몇 초마다 온도·습도·토양수분을 재서 WiFi로 데이터베이스에 보내고 있어요. 이번 스테이션은 시뮬레이션이 아닙니다. 여러분 입김이 진짜 그래프를 움직입니다. 이번에는 데이터베이스에 말을 거는 언어인 SQL을 여러분이 직접 타이핑합니다.”
 진입 시 “실물 보드를 찾는 중…”이 잠깐 지나가고 실물 모드로 들어간다. 보드가 꺼져 있거나 WiFi가 끊기면 체험 모드로 자동 폴백된다. 수업은 멈추지 않는다. 복구되면 “실물 보드 다시 찾기”로 복귀."
   style="position:relative;background:#0F4636;box-sizing:border-box;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 140px;font-family:'Paperlogy',sans-serif;">
@@ -1458,7 +1458,7 @@
 </section>
 
 <section data-label="21 STEP 3 개념·조작"
-  data-speaker-notes="조작 번호는 앱 위저드 순서(① 내 보드 ② LCD 이름 ③ GPIO ④ 센서 실험 ⑤ 원격 제어 ⑥ SELECT 조회)를 그대로 따른다. ②·③·⑥(LCD·GPIO·SELECT, SQL 판서)은 다음 슬라이드 22·23·24에서 다룬다. ① 내 보드 확인: 화면의 device_id가 책상 위 보드 스티커 번호와 같은지 확인. “마지막 수신 N초 전” 배지와 흐름도의 초록 점(“초록 점이 지나갈 때마다 진짜 측정값 하나가 방금 도착한 거예요”). 첫 측정값 도착 시 진행도 3/4. ④ 센서 실험(입김·급수): 온습도 센서에 입김을 불면 습도 카드·그래프가 실제로 뛴다. 토양수분 비교는 ⑤ 원격 제어의 “물 주기 (펌프 4초)” 버튼으로 해요. 급수 전 값을 활동지에 적어 두고, 급수 뒤 값과 비교해요. 흙에 직접 물을 붓지 않아요. ⑤ 원격 제어: “LED 켜기”·“환기팬 켜기” 클릭 → 10초쯤 뒤 실물이 반응(20초 넘게 무반응일 때만 보드 확인), “물 주기 (펌프 4초)” → 버튼이 “급수 중… (4초)”로 잠기고 4초 급수 후 보드가 스스로 멈춘다. 상세 조작은 SQL 판서(②·③) 뒤에 다시 짚는다. 오른쪽 “교육용 Supabase (실제)” 패널: sensor_readings에 내 보드의 행이 2초마다 쌓인다(STEP 1·2의 실습용 테이블과 달리 실제 클라우드 DB). ⑥ SELECT 조회: 판서(24장)를 보고 select 문으로 방금 쌓인 행을 직접 조회한다(뒤 게이트 없는 STEP 3의 마지막 세부 단계).
+  data-speaker-notes="조작 번호는 앱 위저드 순서(① 내 보드 ② LCD 이름 ③ GPIO ④ 센서 실험 ⑤ 원격 제어 ⑥ SELECT 조회)를 그대로 따른다. ②·③·⑥(LCD·GPIO·SELECT, SQL 판서)은 다음 슬라이드 22·23·24에서 다룬다. ① 내 보드 확인: 화면의 device_id가 책상 위 보드 스티커 번호와 같은지 확인. “마지막 수신 N초 전” 배지와 흐름도의 초록 점(“초록 점이 지나갈 때마다 진짜 측정값 하나가 방금 도착한 거예요”). 첫 측정값 도착 시 진행도 3/4. ④ 센서 실험(입김·급수): 온습도 센서에 입김을 불면 습도 카드·그래프가 실제로 뛴다. 토양수분 비교는 ⑤ 원격 제어의 “물 주기 (펌프 4초)” 버튼으로 해요. 급수 전 값을 활동지에 적어 두고, 급수 뒤 값과 비교해요. 흙에 직접 물을 붓지 않아요. ⑤ 원격 제어: “LED 켜기”·“환기팬 켜기” 클릭 → 10초쯤 뒤 실물이 반응(20초 넘게 무반응일 때만 보드 확인), “물 주기 (펌프 4초)” → 버튼이 “급수 중… (4초)”로 잠기고 4초 급수 후 보드가 스스로 멈춘다. 상세 조작은 SQL 판서(②·③) 뒤에 다시 짚는다. 오른쪽 “클라우드 데이터베이스 (Supabase)” 패널: sensor_readings에 내 보드의 행이 8~10초마다 쌓인다(STEP 1·2의 실습용 테이블과 달리 실제 클라우드 DB). ⑥ SELECT 조회: 판서(24장)를 보고 select 문으로 방금 쌓인 행을 직접 조회한다(뒤 게이트 없는 STEP 3의 마지막 세부 단계).
 👀 명령의 여정을 꼭 설명: 버튼 → 데이터베이스의 led_on·fan_on·pump_on 값 변경 → 보드가 주기적으로 읽어간다(설정 3초, 실제 반응 10초 안팎) → 실물 반응. 명령이 기계로 직접 가는 게 아니라 데이터베이스를 거친다는 것이 실제 IoT의 구조다.
 👀 펌프 4초는 안전 설계다. 보드가 4초 후 스스로 멈추고 급수 중엔 버튼이 잠긴다. 전송값이 미세하게 흔들리는 것은 센서 노이즈(실물이라 생기는 현상).
 안전: 물은 앱 버튼으로만 준다(컵으로 붓지 않기), 젖은 손으로 보드를 만지지 않기. 급수 중 기판에 물이 튀지 않게 호스 방향은 수업 전에 고정.
@@ -1466,8 +1466,8 @@ Q. “버튼을 눌렀는데 왜 바로 안 켜져요?” → A. 보드가 주�
 보드가 응답하지 않으면 “체험 모드로 진행 중” 배너와 함께 슬라이더 시뮬레이션으로 자동 전환된다. 수업은 계속되고, 복구 후 “실물 보드 다시 찾기”로 돌아온다.
 SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다. 3분 룰(혼자 3분 동안 오류창을 읽고 고쳐 보기 → 그래도 안 되면 손 들기 → 교사가 위치만 가리키기)을 따른다. 검사기가 소문자·띄어쓰기 한 칸·세미콜론까지 엄격한 것은 의도된 설계다. ⏱ 98:00까지 STEP 3 전체 완료. 전환: “이제 데이터베이스에 말을 거는 언어, SQL을 직접 타이핑해 봅시다” → 다음 슬라이드(LCD SQL 판서).
 폴링 보충: 설정은 3초 확인인데 실측 반응이 5~16초인 것은 보드가 한 번에 한 가지 일만 하는 블로킹 구조라서다. 센서 측정·전송을 마쳐야 다음 명령 확인 차례가 온다.&#10;수업 전날: 무료 Supabase는 7일 동안 사용이 적으면 일시정지되니(Supabase 문서, 2026-10 확인) 대시보드에서 프로젝트가 켜져 있는지 확인합니다."
-  class="sf-slide sf-r3 sf-r3-21"><div class="sf-header"><div class="sf-label">STEP 3 · IoT 센서 연결</div><h1 class="sf-title">실물 보드가 측정값을 2초마다 보냅니다</h1><span class="sf-r3-status">진행도 3/4</span></div><div class="sf-body" style="top:285px;bottom:125px;"><div class="sf-r3-columns" style="grid-template-columns:700px 1fr;align-items:start"><div class="sf-r3-stack"><h3>개념</h3><p style="margin:0;font:400 28px/1.65 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">
-<b style="font-weight:700;color:#0F4636;">ESP32</b> 간이 스마트팜 보드가 온도·습도·토양수분을 2초마다 재서 <b style="font-weight:700;color:#0F4636;">WiFi</b>로 실제 데이터베이스에 보내고, 앱이 2초마다 “새 거 있어요?” 하고 물어(폴링) 그래프로 그립니다.<br/><br/>표는 두 개입니다. 측정값은 과거라 쌓고, 상태는 현재라 덮어씁니다.
+  class="sf-slide sf-r3 sf-r3-21"><div class="sf-header"><div class="sf-label">STEP 3 · IoT 센서 연결</div><h1 class="sf-title">실물 보드가 측정값을 몇 초마다 보냅니다</h1><span class="sf-r3-status">진행도 3/4</span></div><div class="sf-body" style="top:285px;bottom:125px;"><div class="sf-r3-columns" style="grid-template-columns:700px 1fr;align-items:start"><div class="sf-r3-stack"><h3>개념</h3><p style="margin:0;font:400 28px/1.65 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">
+<b style="font-weight:700;color:#0F4636;">ESP32</b> 간이 스마트팜 보드가 온도·습도·토양수분을 몇 초마다 재서 <b style="font-weight:700;color:#0F4636;">WiFi</b>로 실제 데이터베이스에 보내고, 앱이 2초마다 “새 거 있어요?” 하고 물어(폴링) 그래프로 그립니다.<br/><br/>표는 두 개입니다. 측정값은 과거라 쌓고, 상태는 현재라 덮어씁니다.
         </p><div>
 <h2 style="margin:0 0 14px;font:700 28px/1.2 'Paperlogy',sans-serif;color:#2D7A5F;">흐름</h2>
 <div style="display:flex;align-items:center;gap:10px;">
@@ -1487,7 +1487,7 @@ SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다. 3분 룰(혼�
 <span style="font:600 28px/1 'Paperlogy',sans-serif;color:#0F4636;">앱 그래프</span>
 </div>
 </div>
-<p style="margin:14px 0 0;font:600 28px/1.5 'Paperlogy',sans-serif;color:#2D7A5F;word-break:keep-all;">실제 Supabase 패널, 행이 2초마다 쌓임</p>
+<p style="margin:14px 0 0;font:600 28px/1.5 'Paperlogy',sans-serif;color:#2D7A5F;word-break:keep-all;">실제 Supabase 패널, 행이 8~10초마다 쌓임</p>
 </div></div><div class="sf-r3-stack"><h3>조작 순서</h3><ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;">
 <li style="display:flex;gap:16px;align-items:flex-start;">
 <span aria-hidden="true" style="flex:none;width:54px;height:38px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 28px/38px 'Paperlogy',sans-serif;text-align:center;">①</span>
@@ -2168,7 +2168,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 <!-- 42. 복습 퀴즈 5~8번 (1.5분) -->
 <section data-label="42 복습 퀴즈 5~8번"
-  data-speaker-notes="⏱ 복습 퀴즈 1.5분(148:30~150:00), 마감 150:00.&#10;5번 INSERT는 보드가 2초마다 하는 일이고, 6번 UPDATE는 STEP 3에서 직접 친 문장입니다. INSERT는 새 줄을 넣는 명령, UPDATE는 이미 있는 행의 값을 바꾸는 명령(LCD 이름·GPIO 탐구에서 쓴 그 문장).&#10;7번 보충: 앱 버튼의 명령도 데이터베이스를 거쳐 보드가 주기적으로 읽어 간다(실제 반응 10초 안팎). 명령이 기계로 직접 가지 않는다는 것이 핵심이다.&#10;8번 보충: 펌프는 4초 급수 후 보드가 스스로 pump_on을 false로 되돌린다(침수 방지). 34장에서 fail-safe라고 부른 그 설계다.&#10;전환: “이제 각자 마무리 퀴즈를 풀어 봅시다” → 다음 장(인앱 10문항)."
+  data-speaker-notes="⏱ 복습 퀴즈 1.5분(148:30~150:00), 마감 150:00.&#10;5번 INSERT는 보드가 몇 초마다 하는 일이고, 6번 UPDATE는 STEP 3에서 직접 친 문장입니다. INSERT는 새 줄을 넣는 명령, UPDATE는 이미 있는 행의 값을 바꾸는 명령(LCD 이름·GPIO 탐구에서 쓴 그 문장).&#10;7번 보충: 앱 버튼의 명령도 데이터베이스를 거쳐 보드가 주기적으로 읽어 간다(실제 반응 10초 안팎). 명령이 기계로 직접 가지 않는다는 것이 핵심이다.&#10;8번 보충: 펌프는 4초 급수 후 보드가 스스로 pump_on을 false로 되돌린다(침수 방지). 34장에서 fail-safe라고 부른 그 설계다.&#10;전환: “이제 각자 마무리 퀴즈를 풀어 봅시다” → 다음 장(인앱 10문항)."
   class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">복습 퀴즈<span class="sf-chip" style="margin-left:24px;vertical-align:middle;">5~8번</span></h1><span class="sf-caption" style="position:absolute;right:0;top:12px;display:flex;align-items:center;gap:10px;"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="18"><path d="M9 5l7 7-7 7"></path></svg>카드를 탭하면 정답이 열립니다</span></div><div class="sf-body" style="top:310px;bottom:130px;">
 <div class="sf-r4-grid">
