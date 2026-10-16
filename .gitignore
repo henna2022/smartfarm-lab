@@ -67,3 +67,7 @@ __pycache__/
 
 # 빌드 때 deck/ 를 복사해 넣는 산출물 (npm run prebuild). 원본은 deck/
 public/deck
+
+# 로컬 백업 사본·작업 표시 파일(커밋하지 않음)
+/docs/backup/
+.done
