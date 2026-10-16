@@ -117,7 +117,7 @@ function journeyHtml() {
   // 분 배분: scripts/make_guideline.py:1228-1240. 기울어진 글자 대신 위→아래 가로 막대로 쌓는다.
   const LABEL = 27, VALUE = 27, FOOT = 25;
   const BARMAX = 640, ROWH = 42, GAP = 18;
-  const segs = [["도입 · 접속",10],["STEP 1 날씨",14],["STEP 2 AI",41],
+  const segs = [["도입 · 접속",10],["STEP 1 날씨",14],["STEP 2 AI",47],
     ["STEP 3 센서",27],["STEP 4 카메라",7],["파이썬 · 캡스톤 · 실물 연동",22],
     ["심화",20],["마무리",11],["예비",4]];
   const max = Math.max(...segs.map((s) => s[1]));
@@ -147,13 +147,13 @@ function journeyHtml() {
 // 2. dataflow.png — 데이터가 흐르는 길
 // ============================================================
 function dataflowHtml() {
-  const W = 1200, LABEL = 27, SMALL = 26, ICONSZ = 34, BADGE = 30;
+  const W = 1200, LABEL = 26, SMALL = 24, ICONSZ = 34, BADGE = 30;
   const badge = (n) => `<span style="width:${BADGE}px;height:${BADGE}px;border-radius:50%;background:${G1};color:#fff;display:inline-flex;align-items:center;justify-content:center;font:800 ${Math.round(BADGE * 0.52)}px 'Paperlogy';flex:none;">${n}</span>`;
-  const arrow = () => `<div style="flex:none;align-self:center;font:800 ${Math.round(ICONSZ * 0.9)}px 'Paperlogy';color:${G1};padding:0 6px;">→</div>`;
-  const node = (n, ic, title, sub, bg = "#fff") => `<div style="flex:1;min-width:0;background:${bg};border-radius:14px;padding:16px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;">
+  const arrow = () => `<div style="flex:none;align-self:center;font:800 ${Math.round(ICONSZ * 0.9)}px 'Paperlogy';color:${G1};padding:0 12px;">→</div>`;
+  const node = (n, ic, title, sub, bg = "#fff") => `<div style="flex:1;min-width:0;background:${bg};border:2px solid ${bg === "#fff" ? G2 : G4};border-radius:14px;padding:26px 16px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;">
     <div style="display:flex;align-items:center;gap:8px;">${badge(n)}${icon(ic, ICONSZ, G1)}</div>
-    <div style="font:700 ${LABEL}px/1.3 'Paperlogy';color:${INK};word-break:keep-all;">${title}</div>
-    ${sub ? `<div style="font:500 ${SMALL}px/1.35 'Paperlogy';color:${GREY};word-break:keep-all;">${sub}</div>` : ""}
+    <div style="font:700 ${LABEL}px/1.4 'Paperlogy';color:${INK};word-break:keep-all;">${title}</div>
+    ${sub ? `<div style="font:500 ${SMALL}px/1.5 'Paperlogy';color:${GREY};word-break:keep-all;">${sub}</div>` : ""}
   </div>`;
 
   const row1 = `<div style="display:flex;align-items:stretch;gap:0;width:${W - 32}px;">
@@ -163,18 +163,18 @@ function dataflowHtml() {
     ${node(4, "monitor", "학생 PC 화면", "표 · 그래프", G5)}
   </div>`;
 
-  const row2 = `<div style="display:flex;align-items:stretch;gap:0;width:${W - 32}px;margin-top:22px;">
+  const row2 = `<div style="display:flex;align-items:stretch;gap:0;width:${W - 32}px;">
     ${node(1, "bulb", "화면 버튼 클릭", "예: 「LED 켜기」", G5)}${arrow()}
     ${node(2, "db", "데이터 표의 명령 칸", "값이 바뀜", "#fff")}${arrow()}
     ${node(3, "board", "보드가 읽어서 실행", "LED · 환기팬 · 물펌프", G5)}
   </div>`;
 
-  return `<div id="fig" style="width:${W}px;">
-    <div style="font:700 ${SMALL}px 'Paperlogy';color:${G2};margin-bottom:8px;">가는 길 (측정값)</div>
+  return `<div id="fig" style="width:${W}px;padding:24px 16px;">
+    <div style="font:700 ${SMALL}px 'Paperlogy';color:${G2};margin-bottom:18px;">가는 길 (측정값)</div>
     ${row1}
-    <div style="font:700 ${SMALL}px 'Paperlogy';color:${G2};margin-top:26px;margin-bottom:8px;">오는 길 (명령)</div>
+    <div style="font:700 ${SMALL}px 'Paperlogy';color:${G2};margin-top:40px;margin-bottom:32px;">오는 길 (명령)</div>
     ${row2}
-    <div style="font:500 ${SMALL}px 'Paperlogy';color:${GREY};margin-top:22px;">
+    <div style="font:500 ${SMALL}px/1.5 'Paperlogy';color:${GREY};margin-top:32px;">
       보드가 보낸 값은 보통 10초 안팎에 화면에 닿음
     </div>
   </div>`;
@@ -271,15 +271,15 @@ function aiFlowHtml() {
     ${card(`
       <span style="width:${BADGE}px;height:${BADGE}px;border-radius:50%;background:${G1};color:#fff;display:inline-flex;align-items:center;justify-content:center;font:800 ${Math.round(BADGE * 0.5)}px 'Paperlogy';">${s.n}</span>
       ${icon(s.ic, ICONSZ, G1)}
-      <div style="font:700 ${LABEL}px/1.3 'Paperlogy';color:${INK};word-break:keep-all;">${s.t}</div>
-      <div style="font:500 ${SMALL}px/1.3 'Paperlogy';color:${GREY};word-break:keep-all;">${s.s}</div>
-    `, { bg: G5 })}
-    ${i < steps.length - 1 ? `<div style="flex:none;display:flex;align-items:center;font:800 ${Math.round(ICONSZ * 0.8)}px 'Paperlogy';color:${G1};padding:0 4px;">→</div>` : ""}
+      <div style="font:700 ${LABEL}px/1.45 'Paperlogy';color:${INK};word-break:keep-all;">${s.t}</div>
+      <div style="font:500 ${SMALL}px/1.45 'Paperlogy';color:${GREY};word-break:keep-all;">${s.s}</div>
+    `, { bg: G5, pad: "26px 16px" })}
+    ${i < steps.length - 1 ? `<div style="flex:none;display:flex;align-items:center;font:800 ${Math.round(ICONSZ * 0.8)}px 'Paperlogy';color:${G1};padding:0 8px;">→</div>` : ""}
   `).join("");
 
   return `<div id="fig" style="width:${W}px;">
     <div style="display:flex;align-items:stretch;">${boxes}</div>
-    <div style="font:500 ${SMALL}px 'Paperlogy';color:${GREY};margin-top:16px;">
+    <div style="font:500 ${SMALL}px 'Paperlogy';color:${GREY};margin-top:26px;">
       문제집으로 공부하고, 안 본 시험지로 시험을 봄
     </div>
   </div>`;
@@ -338,30 +338,30 @@ function overfitHtml() {
 // ============================================================
 function confusionHtml() {
   const W = 1100, LABEL = 25, SMALL = 23;
-  const cellW = 300, cellH = 130, headW = 220, headH = 90;
-  const cell = (title, sub, hit) => `<div style="width:${cellW}px;height:${cellH}px;border-radius:12px;background:${hit ? G4 : "#fff"};border:${hit ? "none" : `1.5px solid ${G4}`};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;">
-    <div style="font:700 ${LABEL}px/1.25 'Paperlogy';color:${INK};word-break:keep-all;">${title}</div>
+  const cellW = 300, cellH = 146, headW = 220, headH = 90;
+  const cell = (title, sub, hit) => `<div style="width:${cellW}px;height:${cellH}px;border-radius:12px;background:${hit ? G4 : "#fff"};border:${hit ? "none" : `2px solid ${G2}`};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px 16px;text-align:center;">
+    <div style="font:700 ${LABEL}px/1.4 'Paperlogy';color:${INK};word-break:keep-all;">${title}</div>
     <div style="font:600 ${SMALL}px 'Paperlogy';color:${GREY};">${sub}</div>
   </div>`;
-  const rowHead = (leaf, t) => `<div style="width:${headW}px;height:${cellH}px;display:flex;align-items:center;justify-content:center;gap:8px;">${leaf}<span style="font:700 ${LABEL}px/1.25 'Paperlogy';color:${INK};word-break:keep-all;">${t}</span></div>`;
-  const colHead = (t) => `<div style="width:${cellW}px;height:${headH}px;display:flex;align-items:center;justify-content:center;"><span style="font:700 ${LABEL}px/1.25 'Paperlogy';color:${INK};text-align:center;word-break:keep-all;">${t}</span></div>`;
+  const rowHead = (leaf, t) => `<div style="width:${headW}px;height:${cellH}px;display:flex;align-items:center;justify-content:center;gap:8px;">${leaf}<span style="font:700 ${LABEL}px/1.4 'Paperlogy';color:${INK};word-break:keep-all;">${t}</span></div>`;
+  const colHead = (t) => `<div style="width:${cellW}px;height:${headH}px;display:flex;align-items:center;justify-content:center;"><span style="font:700 ${LABEL}px/1.4 'Paperlogy';color:${INK};text-align:center;word-break:keep-all;">${t}</span></div>`;
 
   return `<div id="fig" style="width:${W}px;">
-    <div style="display:flex;">
+    <div style="display:flex;gap:14px;">
       <div style="width:${headW}px;height:${headH}px;"></div>
       ${colHead("AI 건강 판정")}${colHead("AI 병해 판정")}
     </div>
-    <div style="display:flex;">
+    <div style="display:flex;gap:14px;">
       ${rowHead(leafHealthy(30), "실제 건강")}
       ${cell("맞음", "(TN)", true)}
       ${cell("괜히 병이라고 함", "오탐 (FP)", false)}
     </div>
-    <div style="display:flex;margin-top:8px;">
+    <div style="display:flex;gap:14px;margin-top:14px;">
       ${rowHead(leafSick(30), "실제 병해")}
       ${cell("병을 놓침", "누락 (FN)", false)}
       ${cell("맞음", "(TP)", true)}
     </div>
-    <div style="font:500 ${SMALL}px 'Paperlogy';color:${GREY};margin-top:16px;">음영 두 칸(대각선): 맞힌 경우 · 흰 두 칸: 틀린 경우</div>
+    <div style="font:500 ${SMALL}px 'Paperlogy';color:${GREY};margin-top:26px;">음영 두 칸(대각선): 맞힌 경우 · 흰 두 칸: 틀린 경우</div>
   </div>`;
 }
 
@@ -443,23 +443,23 @@ function prepHtml() {
     ] },
   ];
   const techTag = `<span style="display:inline-flex;align-items:center;gap:4px;margin-top:3px;font:700 19px 'Paperlogy';color:${G2};white-space:nowrap;">${icon("wrench", 16, G2, 1.6)}기술 담당자</span>`;
-  const col = (c) => `<div style="flex:1;background:${G5};border-radius:14px;padding:18px 16px;">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+  const col = (c) => `<div style="flex:1;min-width:0;background:${G5};border-radius:14px;padding:28px 22px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
       ${c.icFn ? c.icFn(ICONSZ, G1) : icon(c.ic, ICONSZ, G1)}
       <div style="font:700 ${HEAD}px/1.25 'Paperlogy';color:${G1};word-break:keep-all;">${c.head}</div>
       ${c.owner ? icon(c.owner, 22, G2) : ""}
     </div>
     ${c.items.map((raw) => {
       const it = typeof raw === "string" ? { text: raw, tech: false } : raw;
-      return `<div style="display:flex;gap:8px;align-items:flex-start;margin-top:9px;">
+      return `<div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;">
       <svg width="22" height="30" style="flex:none"><rect x="2" y="7" width="16" height="16" fill="none" stroke="${G1}" stroke-width="1.5"/></svg>
-      <span style="font:500 ${ITEM}px/1.35 'Paperlogy';color:${INK};word-break:keep-all;">${it.text}${it.tech ? `<br>${techTag}` : ""}</span>
+      <span style="font:500 ${ITEM}px/1.5 'Paperlogy';color:${INK};word-break:keep-all;">${it.text}${it.tech ? `<br>${techTag}` : ""}</span>
     </div>`;
     }).join("")}
   </div>`;
 
   return `<div id="fig" style="width:${W}px;">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start;">${cols.map(col).join("")}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start;">${cols.map(col).join("")}</div>
   </div>`;
 }
 
@@ -470,28 +470,28 @@ function troubleHtml() {
   const W = 1200, HEAD = 28, ITEM = 25, ICONSZ = 34, BADGE = 32;
   const badge = (n) => `<span style="width:${BADGE}px;height:${BADGE}px;border-radius:50%;background:${G1};color:#fff;display:inline-flex;align-items:center;justify-content:center;font:800 ${Math.round(BADGE * 0.5)}px 'Paperlogy';flex:none;">${n}</span>`;
 
-  const branch = (ic, title, items, action) => `<div style="flex:1;background:#fff;border:1.5px solid ${G4};border-radius:14px;padding:16px 18px;">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">${icon(ic, ICONSZ, G1)}<span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">${title}</span></div>
-    <div style="font:500 ${ITEM}px/1.4 'Paperlogy';color:${GREY};word-break:keep-all;">예) ${items}</div>
-    <div style="margin-top:10px;font:600 ${ITEM}px/1.4 'Paperlogy';color:${G1};word-break:keep-all;">${action}</div>
+  const branch = (ic, title, items, action) => `<div style="flex:1;min-width:0;background:#fff;border:2px solid ${G2};border-radius:14px;padding:26px 22px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">${icon(ic, ICONSZ, G1)}<span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">${title}</span></div>
+    <div style="font:500 ${ITEM}px/1.55 'Paperlogy';color:${GREY};word-break:keep-all;">예) ${items}</div>
+    <div style="margin-top:18px;font:600 ${ITEM}px/1.55 'Paperlogy';color:${G1};word-break:keep-all;">${action}</div>
   </div>`;
 
   return `<div id="fig" style="width:${W}px;">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
       ${badge("①")}${icon("alert", ICONSZ, G1)}
       <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">한 대만인가, 모두인가?</span>
     </div>
-    <div style="display:flex;gap:16px;margin-bottom:20px;">
+    <div style="display:flex;gap:24px;margin-bottom:30px;">
       ${branch("monitor", "한 대만", "화면 멈춤 · 방 번호 오선택 · 보드 고장", `<div>1. 새로고침(F5)</div><div>2. 방 번호 확인</div><div style="padding-left:20px;">잘못 골랐다면 선생님이 /teacher에서 방 배정 다시 하기</div><div>3. 보드 고장이면 기술 담당자가 교체</div><div style="padding-left:20px;">그 자리는 체험 모드로 계속</div>`)}
       ${branch("wifiOff", "모두 다", "WiFi 끊김 · 인터넷 끊김", "앱은 스스로 체험 모드로 이어 갑니다<br>보드는 뒤에서 자동 재접속을 시도합니다<br>인터넷이 돌아오면 선생님이<br>「실물 보드 다시 찾기」를 누릅니다")}
     </div>
 
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
       ${badge("②")}
       <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">화면 안내문을 먼저 읽습니다</span>
     </div>
 
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
       ${badge("③")}
       <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">급하면 「체험 모드」로 계속합니다</span>
     </div>
