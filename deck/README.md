@@ -33,12 +33,15 @@
 | --- | --- | --- | --- |
 | ☐ | 02-a | 기후 변화가 농업에 끼치는 영향 (YTN 사이언스) | https://www.youtube.com/watch?v=xWDHfcMKods |
 | ☐ | 03-a | 지하철역 수직농장 (KBS 뉴스) | https://www.youtube.com/watch?v=7Cqyau27pwA |
-| ☐ | 03-b | See &amp; Spray, the Next Generation (John Deere) | https://www.youtube.com/watch?v=noLu_xwfgXY |
+| ☐ | 03-b | See &amp; Spray Gen 2 (John Deere, 2026) | https://www.youtube.com/watch?v=OqIRBgDKtAQ |
 | ☐ | 04-a | WUR 자율온실 챌린지 | https://www.youtube.com/watch?v=MCjNAhk9TsI |
 | ☐ | 12-a | 뉴럴네트워크라는걸 들어 보셨다면 봐야 할 영상 (DL1) (3Blue1Brown 한국어) | https://www.youtube.com/watch?v=wrguEHxk_EI |
-| ☐ | 13-b | A.I. Experiments: Teachable Machine | https://www.youtube.com/watch?v=3BhkeY974Rg |
+| ☐ | 13-b | Teachable Machine 2.0 (Google) | https://www.youtube.com/watch?v=T2qQGqZxkD0 |
 
 - 12-a는 전체 재생이 아니라 0:00~3:30 구간만 쓴다. 그 구간만 미리 확인한다.
+- 03-b는 영어 영상이다. 영어가 어려운 반은 노트에 적은 한국어 대안(KBS 9시 뉴스 2026.5.4, https://www.youtube.com/watch?v=Mnkt7qFCtg0)으로 바꿔 틀어도 된다.
+- 07-a 인증키 발급 화면 캡처는 2026-09-12 기준이다. data.go.kr 로그인·마이페이지 메뉴 이름이 바뀌었는지 전날 한 번 따라가 본다.
+- 무료 Supabase는 7일 동안 사용이 적으면 일시정지된다. 전날 대시보드에서 프로젝트가 켜져 있는지 확인한다.
 - 나머지 다섯 편은 제목 검색으로 고른 후보라 재생 내용을 직접 확인한 적이 없다. 전날 점검에서 내용·자막까지 함께 본다.
 
 ## 5. 문제 시 폴백
@@ -73,3 +76,4 @@
 - 2026-09-12: 폴백 pptx(`docs/스마트팜실습실_수업_슬라이드.pptx`)와 그 백업을 없앰. 오프라인 폴백은 `index.html` 직접 열기 하나로 통일.
 - 2026-09-12: 0912 디자인판(`slides-0912.dc.html`·`presenter-0912.html`) 추가. 원본은 그대로. 조작 표에 T(레일 숨기기) 추가.
 - 2026-10-16: `index.html`이 0912판(`slides-0912.dc.html`)을 열도록 바꿈. STEP 1 라벨 다섯 장에 06~10 번호를 붙여 쪽번호 자리에 낱말이 찍히던 문제를 고침. 46-a 짝 활동 문구를 혼자 적어 보기로 바꿈. 화면 문구를 합니다체로 통일하고 교사용 문장은 발표자 노트로 옮김. 디자인 검토(impeccable 25/40) 결과로 공통 양식(sf- 클래스: 제목 알약·제목·꼬리말·코드 창·바꿀 자리 강조)을 헤드에 만들어 61장 전체에 적용함(Codex 6회). 글자 24px 이상, 그린 팔레트만, 코드 창은 잉크 초록 하나, 34장은 실물 키트 사진(assets/img/kit-front.jpg) 중심으로 다시 짬. 발표자 노트의 짝·모둠·발표 활동은 개인 활동(활동지에 적기·손 들기)으로 바꿈. 최종 점검 28/40 이후 결함 16건 수정, 클릭 동작 17항목 통과.
+- 2026-10-16: 최신 자료 점검(2026-10 기준) 반영. 02-b 통계를 확정 발표로 바꾸고 "19만 3천 명 늘었다"를 "100명 중 약 5명"으로 교체(명부 확대 영향), 03-b·13-b 영상을 최신 공식 영상으로 교체, 10장 상태 번호 설명을 실제 기상청 응답(401·403·400)에 맞춤, 44장 "대학 1~2학년" → "대학 전공", 45장에 스마트농업관리사 카드 추가, 02-a·03-a·03-c·04-a·12·46-a 노트에 2026년 사실(기온·메트로팜·정책·WUR·AI 기본법) 추가.
