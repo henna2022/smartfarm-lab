@@ -834,6 +834,7 @@ const RULE_SIM_COPY = {
     soil: "토양수분",
     fruitOn: "열매 보임",
     wiltOn: "잎 시듦",
+    ripeOn: "딸기 다 익음",
     noRules: "먼저 위에서 규칙을 만들어 보세요. 그러면 이 상황에서 규칙이 어떻게 반응하는지 볼 수 있어요.",
     inSituation: "이 상황에서",
     firedCount: (n: number) => (
@@ -848,7 +849,7 @@ const RULE_SIM_COPY = {
     deepDiveBody: (
       <>
         <b className="text-g1">심화: 결합 진단</b>
-        {" · "}잎 사진 한 장으로는 <span className="whitespace-nowrap">&lsquo;노랗다&rsquo;까지만</span>
+        {" · "}잎 사진 한 장으로는 <span className="whitespace-nowrap">&lsquo;노랗다&rsquo;까지만</span>{" "}
         알아요. 흙 상태를 <b className="text-g1">함께</b>{" "}봐야 <span className="whitespace-nowrap">&lsquo;왜&rsquo;가</span> 나옵니다. 위 코드
         셀에서 조건 두 개를 <b className="text-g1">and</b>로 묶어 아래 두 규칙을 직접 만들어요.
         행동은 스스로 골라요.
@@ -897,6 +898,7 @@ const RULE_SIM_COPY = {
     soil: "Soil moisture",
     fruitOn: "Fruit visible",
     wiltOn: "Leaves wilted",
+    ripeOn: "Strawberries ripe",
     noRules: "Build a rule above first, then you can see how it responds in this situation.",
     inSituation: "In this situation",
     firedCount: (n: number) => (
@@ -957,7 +959,8 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
     const hasRoomData =
       state.weather_cache.length > 0 ||
       state.sensor_readings.length > 0 ||
-      state.diagnoses.length > 0;
+      state.diagnoses.length > 0 ||
+      state.camera_frames.length > 0; // 익음 판정은 카메라 note 에만 있을 수 있다
     if (!hasRoomData) return; // 아직 아무 데이터도 없으면 기본값이 곧 정답이다
     seeded.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 하이드레이션 이후에만 신뢰할 수 있는 방 데이터로 초기 상황을 1회 채우는 게 설계 의도
@@ -1182,6 +1185,15 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
           >
             <Leaf className="w-3.5 h-3.5" /> {c.wiltOn} {sit.wilt ? "ON" : "OFF"}
           </button>
+          <button
+            onClick={() => set("ripe", !sit.ripe)}
+            aria-pressed={sit.ripe}
+            className={`inline-flex items-center gap-1 text-xs font-bold rounded-full px-3 py-1.5 border transition active:scale-[0.98] ${
+              sit.ripe ? "bg-g1 text-white border-g1" : "bg-bg-card text-txt2 border-brd"
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" /> {c.ripeOn} {sit.ripe ? "ON" : "OFF"}
+          </button>
         </div>
       </div>
 
@@ -1227,7 +1239,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
       {/* 심화(결합 진단) 미션 — 슬라이드 35~39를 학생이 직접 만들어 보는 자리다.
           정답 코드는 적어 두지 않는다: 판서의 변수 표를 보고 스스로 옮겨 써야 실습이 된다.
           테스트 모드에서 교사가 「정답 채우기」를 누를 때만 서버가 준 정답을 채운다. */}
-      <div className="mt-6 rounded-2xl bg-g5 p-4 sm:p-5">
+      <div id="cap-combo" className="mt-6 rounded-2xl bg-g5 p-4 sm:p-5 scroll-mt-[124px]">
         <p className="text-sm text-txt2 leading-relaxed mb-3">
           <Lightbulb className="inline w-4 h-4 align-[-0.15em] text-g1" /> {c.deepDiveBody}
         </p>
@@ -1409,6 +1421,8 @@ const APP_PAGE_COPY = {
       </>
     ),
     lockedLink: "허브로 돌아가기 →",
+    jumpLabel: "바로가기",
+    jumps: { rules: "① 이름 · ② 규칙", sim: "시뮬레이터", combo: "결합 진단 미션", real: "실물 연동", service: "실제 서비스" },
   },
   en: {
     title: "Capstone · Smart farm automation",
@@ -1427,6 +1441,8 @@ const APP_PAGE_COPY = {
       </>
     ),
     lockedLink: "Back to the hub →",
+    jumpLabel: "Jump to",
+    jumps: { rules: "1 Names · 2 Rules", sim: "Simulator", combo: "Combined-diagnosis mission", real: "Real board", service: "Real services" },
   },
 } as const;
 
@@ -1463,19 +1479,50 @@ export default function AppPreviewPage() {
           <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
             <h1 className="text-2xl font-extrabold mb-1.5">{c.title}</h1>
             <p className="text-sm text-txt2 leading-relaxed">{c.sub}</p>
+            {/* 바로가기 — 세로 3,000px 한 장이라 슬라이드가 바뀔 때 해당 칸으로 한 번에 간다.
+                화면에 고정하지 않는다: 헤더·진행 띠에 칩 줄까지 붙으면 고정층이 셋이 돼
+                900px 화면의 30% 가까이를 덮는다 (2026-10-16 화면 점검). 칸마다 scroll-mt 로
+                고정 머리(약 106px) 밑에 제목이 숨지 않게 한다. */}
+            <nav aria-label={c.jumpLabel} className="mt-4 flex flex-wrap items-center gap-2">
+              {[
+                ["cap-rules", c.jumps.rules],
+                ["cap-sim", c.jumps.sim],
+                ["cap-combo", c.jumps.combo],
+                ...(eduConfigured() ? [["cap-real", c.jumps.real]] : []),
+                ["cap-service", c.jumps.service],
+              ].map(([id, label]) => (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  className="text-sm font-bold text-g1 bg-white border-2 border-brd rounded-full px-3.5 py-1.5 hover:border-g3"
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
           </div>
 
           {/* 캡스톤 종합 활동: 4개 데이터를 규칙으로 조합하기 */}
-          <RuleBuilder room={room} state={state} />
+          <div id="cap-rules" className="scroll-mt-[124px]">
+            <RuleBuilder room={room} state={state} />
+          </div>
 
           {/* 검증: 만든 규칙이 시뮬레이션 상황에 반응하는지 확인 */}
-          <RuleSimulator room={room} state={state} />
+          <div id="cap-sim" className="scroll-mt-[124px]">
+            <RuleSimulator room={room} state={state} />
+          </div>
 
           {/* 실물 모드일 때만: 규칙을 진짜 보드의 액추에이터에 적용하는 데모 (체험 모드 동작은 그대로) */}
-          {eduConfigured() && <RealActuatorBridge room={room} state={state} />}
+          {eduConfigured() && (
+            <div id="cap-real" className="scroll-mt-[124px]">
+              <RealActuatorBridge room={room} state={state} />
+            </div>
+          )}
 
           {/* 다리: 실습 구조가 실제 서비스의 뼈대임을 연결 */}
-          <RealAppBridge />
+          <div id="cap-service" className="scroll-mt-[124px]">
+            <RealAppBridge />
+          </div>
         </>
       )}
     </StationShell>

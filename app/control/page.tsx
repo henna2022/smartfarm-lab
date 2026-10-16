@@ -8,7 +8,6 @@ import { resetRoomFully } from "@/lib/resetLocal";
 import { useTestMode } from "@/lib/testMode";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
 import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
-import { TestModeToggle } from "./stepWizard";
 import { getLang, useLang, fmtTime } from "@/lib/lang";
 import {
   CloudSun,
@@ -85,6 +84,8 @@ const COPY = {
     credit: "본 교육 프로그램 제작 · 이주원",
     completion: "캡스톤까지",
     capstoneBtn: "캡스톤 시작 →",
+    startStep: (n: number) => `STEP ${n} 시작 →`,
+    nextBadge: "다음",
     roomLine: (room: string) => `${room}번 방`,
     boardLine: (room: string) => `보드 esp32-${room.padStart(2, "0")}`,
     roomFixedHint: "방 번호는 고정이에요. 바꿔야 하면 선생님께 말해요.",
@@ -93,7 +94,7 @@ const COPY = {
     open: "열기 →",
     quiz: "마무리 퀴즈",
     dbTitle: "실습용 데이터베이스",
-    dbHint: "버튼을 누르면 데이터가 이 테이블들로 전송돼요",
+    dbHint: "버튼을 누르면 이 PC의 실습용 테이블에 한 줄씩 쌓여요. 클라우드 데이터베이스는 STEP 3 실물 보드에서 봐요",
     emptyWeather: "STEP 1에서 날씨를 받아오면 채워져요.",
     emptyDiag: "STEP 2에서 진단하면 채워져요.",
     emptySensor: "STEP 3에서 측정값을 보내면 채워져요.",
@@ -124,6 +125,8 @@ const COPY = {
     credit: "Program created by Lee Juwon",
     completion: "To the capstone",
     capstoneBtn: "Start the capstone →",
+    startStep: (n: number) => `Start STEP ${n} →`,
+    nextBadge: "Next",
     roomLine: (room: string) => `Room ${room}`,
     boardLine: (room: string) => `Board esp32-${room.padStart(2, "0")}`,
     roomFixedHint: "Your room number is fixed. Ask your teacher if it needs to change.",
@@ -132,7 +135,7 @@ const COPY = {
     open: "Open →",
     quiz: "Final quiz",
     dbTitle: "Practice database",
-    dbHint: "Pressing a button sends data to these tables",
+    dbHint: "Each button press adds a row to these practice tables on this PC. The cloud database appears with the real board in STEP 3",
     emptyWeather: "This fills up once you fetch weather in STEP 1.",
     emptyDiag: "This fills up once you diagnose in STEP 2.",
     emptySensor: "This fills up once you send readings in STEP 3.",
@@ -188,6 +191,7 @@ export default function ControlHubPage() {
   const [room, setRoom] = useRoom();
   const state = useRoomState(room);
   const done = completedCount(state);
+  const next = STATIONS.find((s) => !state.stations[s.key].active);
   const testMode = useTestMode();
 
   // SSR/하이드레이션 중에는 방 값이 아직 없어(NO_ROOM) 진입 화면이 잘못 스치듯 보일 수
@@ -265,20 +269,36 @@ export default function ControlHubPage() {
                 style={{ width: `${(done / 4) * 100}%` }}
               />
             </div>
-            {/* 캡스톤 입구 — 4/4 가 되어야 열린다. 테스트 모드는 STEP 잠금과 같은 규칙으로 예외. */}
-            {(done === 4 || testMode) && (
+            {/* 허브의 주 버튼은 이 자리 하나 — 상태가 바뀌어도 자리가 같아 매번 찾지 않는다.
+                예전에는 0~3/4 에 채운 버튼이 하나도 없어, 빈 허브에서 학생이 처음 보는 버튼이
+                「테스트 모드」였다 (2026-10-16 화면 점검). 캡스톤 입구는 4/4 에 열린다. */}
+            {done === 4 ? (
               <Link
                 href="/control/app"
-                className="mt-3 inline-flex items-center text-sm font-extrabold text-white bg-g1 px-4 py-2 rounded-xl active:scale-[0.98] transition"
+                className="mt-3 inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+              >
+                {c.capstoneBtn}
+              </Link>
+            ) : (
+              next && (
+                <Link
+                  href={next.href}
+                  className="mt-3 inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                >
+                  {c.startStep(next.n)}
+                </Link>
+              )
+            )}
+            {/* 테스트 모드(/teacher 에서 켬)는 STEP 잠금과 같은 규칙으로 캡스톤 문도 연다 —
+                리허설·화면 점검에서 4 STEP 을 거치지 않고 들어갈 보조 길 */}
+            {testMode && done < 4 && (
+              <Link
+                href="/control/app"
+                className="mt-3 ml-3 inline-flex items-center text-sm font-bold text-g1 underline underline-offset-2"
               >
                 {c.capstoneBtn}
               </Link>
             )}
-            {/* 테스트 모드 토글 — STEP 화면의 것과 같은 버튼. 4 STEP 을 연결하지 않고 캡스톤을
-                바로 열어 볼 때(리허설·화면 점검) 허브에서 켜고 위 「캡스톤 시작 →」을 누른다. */}
-            <div className="mt-3 flex">
-              <TestModeToggle />
-            </div>
           </div>
         </div>
 
@@ -295,20 +315,24 @@ export default function ControlHubPage() {
       <section className="grid sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
         {STATIONS.map((s) => {
           const on = state.stations[s.key].active;
+          // 다음에 할 STEP 은 테두리와 「다음」 배지만 — 채운 버튼은 위 주 버튼 하나뿐이다
+          const isNext = next?.key === s.key;
           return (
             <Link
               key={s.key}
               href={s.href}
-              className="group bg-bg-card rounded-3xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition"
+              className={`group bg-bg-card rounded-3xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition ${
+                isNext ? "ring-2 ring-g3" : ""
+              }`}
             >
               <div className="flex items-center justify-between mb-3">
                 <s.Icon className="w-9 h-9 text-g1" />
                 <span
                   className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                    on ? "bg-g3 text-g1" : "bg-[#F2F2EE] text-txt3"
+                    on ? "bg-g3 text-g1" : isNext ? "bg-g1 text-white" : "bg-[#F2F2EE] text-txt3"
                   }`}
                 >
-                  {on ? c.connected : c.notConnected}
+                  {on ? c.connected : isNext ? c.nextBadge : c.notConnected}
                 </span>
               </div>
               <p className="text-xs font-extrabold text-g1 mb-1">STEP {s.n}</p>
@@ -332,6 +356,7 @@ export default function ControlHubPage() {
         <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <SupabasePanel
             table="weather_cache"
+            headerLabel="STEP 1"
             columns={[
               { key: "id", label: "id" },
               { key: "region", label: "region" },
@@ -345,6 +370,7 @@ export default function ControlHubPage() {
           />
           <SupabasePanel
             table="diagnoses"
+            headerLabel="STEP 2"
             columns={[
               { key: "id", label: "id" },
               { key: "crop", label: "crop" },
@@ -360,6 +386,7 @@ export default function ControlHubPage() {
           />
           <SupabasePanel
             table="sensor_readings"
+            headerLabel="STEP 3"
             columns={[
               { key: "id", label: "id" },
               { key: "device_id", label: "device" },
@@ -374,6 +401,7 @@ export default function ControlHubPage() {
           />
           <SupabasePanel
             table="camera_frames"
+            headerLabel="STEP 4"
             columns={[
               { key: "id", label: "id" },
               { key: "file", label: "file" },

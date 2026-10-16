@@ -238,6 +238,23 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
   return normalizeDevice(rows[0]);
 }
 
+// ━━━ 교사 화면 보드 현황판(/teacher) — 15대를 한 번에 읽는다 (anon 읽기만, 쓰기 없음) ━━━
+/** 모든 보드의 devices 행 (id 순). 구 스키마면 좁은 컬럼으로 한 번 더 시도한다. */
+export async function fetchAllDevices(): Promise<EduDevice[]> {
+  const query = (cols: string) => rest<RawDevice[]>(`devices?select=${cols}&order=id`);
+  const rows = await query(DEVICE_COLS_FULL).catch(() => query(DEVICE_COLS_LEGACY));
+  return rows.map((r) => normalizeDevice(r)!);
+}
+
+/** 최근 windowSec 초 안에 들어온 모든 보드의 측정값 (최신순). 현황판이 방별 최신 1행으로 줄인다.
+ *  보드 15대 × 실측 8초 간격이면 180초에 약 340행이라 limit 500 안에 든다. */
+export async function fetchRecentReadingsAll(windowSec = 180): Promise<EduReading[]> {
+  const since = new Date(serverNow() - windowSec * 1000).toISOString();
+  return rest<EduReading[]>(
+    `sensor_readings?select=id,device_id,temp,hum,soil,created_at&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=500`
+  );
+}
+
 // 액추에이터·탐구 공통 쓰기 — 갱신된 행을 반환 (없으면 device_id가 시드에 없는 것).
 // ESP32가 폴링으로 devices 행을 읽어 실물에 반영한다. 설정은 3초(CONTROL_POLL_MS)지만
 // 루프가 전부 블로킹이라 실측 반응은 보통 5~16초다 (2026-07-26 esp32-01 실측).

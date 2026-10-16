@@ -21,6 +21,7 @@ import {
   safeGet,
   safeSet,
   safeRemove,
+  completedCount,
   type CameraRow,
 } from "@/lib/sim";
 import { StationShell } from "../stationShell";
@@ -32,7 +33,8 @@ import {
   CodeView,
   CodeCell,
   SupabasePanel,
-  DoneBanner,
+  DoneNote,
+  TroubleFold,
   Term,
   useRequireRoom,
   CAM_FIRST_FRAME_MS,
@@ -40,7 +42,7 @@ import {
 } from "../shared";
 import { aiLabelText, AI_LABEL_EN } from "../displayMaps";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, TASK_DEFS, ripenessPercent } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   checkCameraCode,
@@ -52,6 +54,7 @@ import {
 import {
   Camera,
   CheckCircle2,
+  Clock,
   Sprout,
   Calendar,
   MessageSquareText,
@@ -93,6 +96,11 @@ function noteDisplay(lang: Lang, note: string): string {
   //   정확 일치 맵만 보면 이 형태가 통째로 비껴가, 한 목록 안에서 체험 장면은 영어인데
   //   AI 판정만 한국어로 남아 두 언어가 섞였다. 라벨 부분만 표시용으로 바꿔친다
   //   (저장값은 그대로 — i18n 불변식).
+  const ripe = /^(.*) · 익음 정도 (\d+(?:\.\d+)?)%$/.exec(note);
+  if (ripe) {
+    const prediction = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(ripe[1]);
+    return `${prediction ? aiLabelText(prediction[1], lang) + " " + prediction[2] + "%" : ripe[1]} · ${ripe[2]}% ripe`;
+  }
   const m = /^(.+?)\s(\d+)%$/.exec(note);
   if (m) {
     const label = AI_LABEL_EN[m[1]];
@@ -117,6 +125,9 @@ function noteMeta(note: string): NoteMeta {
   if (note.includes("건강")) return { Icon: Leaf, badge: "bg-g5 border-g4 text-g1" };
   if (note.includes("병해")) return { Icon: AlertTriangle, badge: "bg-[#fef2f2] border-[#f7c9c9] text-[#c23a3a]" };
   if (note.includes(HOLD_LABEL)) return { Icon: AlertTriangle, badge: "bg-[#fffbeb] border-[#fde68a] text-[#B45309]" };
+  if (note.startsWith("덜 익음 ")) return { Icon: Sprout, badge: "bg-g5 border-g4 text-g2" };
+  if (note.startsWith("반쯤 익음 ")) return { Icon: Clock, badge: "bg-amber-50 border-amber-200 text-amber-700" };
+  if (note.startsWith("다 익음 ")) return { Icon: CheckCircle2, badge: "bg-red/10 border-red/30 text-red" };
   if (note.includes("스냅샷")) return { Icon: Camera, badge: "bg-[#f6f5ef] border-brd text-txt2" };
   if (note.includes("잎")) return { Icon: Leaf, badge: "bg-g5 border-g4 text-g1" };
   if (note.includes("꽃")) return { Icon: Flower2, badge: "bg-[#fdf2f8] border-[#f9c9dd] text-[#be1a5f]" };
@@ -132,14 +143,14 @@ type Shot = { thumb: string; pred: Prediction | null };
 // ━━━ 화면 문구 — ko/en (lib/lang.ts COPY 패턴) ━━━
 //   저장 데이터(SCENES·HOLD_LABEL·판정 라벨 문자열)는 여기 포함하지 않는다 — 위쪽
 //   NOTE_DISPLAY_EN(장면 라벨)·AI_LABEL_EN(판정 라벨, ../displayMaps)이 표시 전용 매핑을 담당한다.
-const COPY = {
+const getCopy = (isRipeness = false) => ({
   ko: {
     station: {
       title: "실물 카메라 연결",
-      sub: "책상 위 USB 웹캠(NC-150)으로 진짜 잎을 찍어 내 AI로 판정해요",
+      sub: (isRipeness ? "책상 위 USB 웹캠(NC-150)으로 진짜 딸기를 찍어 내 AI로 판정해요" : "책상 위 USB 웹캠(NC-150)으로 진짜 잎을 찍어 내 AI로 판정해요"),
       // 웹캠이 없는 자리 — 「책상 위 USB 웹캠(NC-150)」을 찾게 두지 않는다
       titleFallback: "카메라(영상) 연결",
-      subFallback: "체험용 카메라로 같은 흐름을 익히고, 내 AI가 견본 잎을 판정하는 것을 봐요",
+      subFallback: (isRipeness ? "체험용 카메라로 같은 흐름을 익히고, 내 AI가 견본 딸기를 판정하는 것을 봐요" : "체험용 카메라로 같은 흐름을 익히고, 내 AI가 견본 잎을 판정하는 것을 봐요"),
     },
     banner: {
       text: (
@@ -175,7 +186,7 @@ const COPY = {
           </code>
           로 웹캠을 열고, 찍은{" "}
           <Term word="스냅샷" desc="카메라가 지금 이 순간을 찍은 사진 한 장이에요." />을{" "}
-          <b>STEP 2에서 내가 학습시킨 모델</b>에 넣으면: 카메라가 병해를 감시하는{" "}
+          <b>STEP 2에서 내가 학습시킨 모델</b>에 넣으면: 카메라가 {isRipeness ? "익음을" : "병해를"} 감시하는{" "}
           <b>AI의 눈</b>이 돼요.
         </>
       ),
@@ -236,7 +247,7 @@ const COPY = {
       stepTitleCapture: "촬영하고 AI 판정 받기",
       captureBodyWithModel: (
         <>
-          잎(또는 견본 사진)을 웹캠 앞에 대고 촬영해요. 스냅샷이{" "}
+          {isRipeness ? "딸기" : "잎"}(또는 견본 사진)을 웹캠 앞에 대고 촬영해요. 스냅샷이{" "}
           <>
             <b>내 모델</b>을 통과하며 판정되고,
           </>{" "}
@@ -245,7 +256,7 @@ const COPY = {
       ),
       captureBodyNoModel: (
         <>
-          잎(또는 견본 사진)을 웹캠 앞에 대고 촬영해요. 스냅샷이 <>저장되고,</> 결과는
+          {isRipeness ? "딸기" : "잎"}(또는 견본 사진)을 웹캠 앞에 대고 촬영해요. 스냅샷이 <>저장되고,</> 결과는
           실습용 DB에 쌓여요.
         </>
       ),
@@ -319,13 +330,12 @@ const COPY = {
       conceptTitle: "카메라 + 내 AI = 자동 감시",
       conceptBody: (
         <>
-          방금 한 일이 바로 <b>자동 병해 감시</b>의 원리예요. 카메라가 주기적으로 찍고,
+          방금 한 일이 바로 <b>{isRipeness ? "자동 익음 감시" : "자동 병해 감시"}</b>의 원리예요. 카메라가 주기적으로 찍고,
           STEP 2에서 학습한 AI가 판정하면: 사람이 계속 안 봐도 돼요. 다음 캡스톤에서 이
           판정으로 <b>자동화 규칙</b>을 만들 거예요.
         </>
       ),
       doneBanner: "카메라가 연결됐어요!",
-      doneCta: "실습실로 돌아가기",
       disconnect: "연결 해제",
     },
     summary: {
@@ -343,9 +353,9 @@ const COPY = {
   en: {
     station: {
       title: "Connect a real camera",
-      sub: "Use the desk USB webcam (NC-150) to photograph a real leaf and judge it with your AI",
+      sub: (isRipeness ? "Use the desk USB webcam (NC-150) to photograph a real strawberry and judge it with your AI" : "Use the desk USB webcam (NC-150) to photograph a real leaf and judge it with your AI"),
       titleFallback: "Connect a camera (video)",
-      subFallback: "Learn the same flow with the practice camera, and watch your AI judge a sample leaf",
+      subFallback: (isRipeness ? "Learn the same flow with the practice camera, and watch your AI judge a sample strawberry" : "Learn the same flow with the practice camera, and watch your AI judge a sample leaf"),
     },
     banner: {
       text: (
@@ -383,7 +393,7 @@ const COPY = {
           , and feeding a {""}
           <Term word="snapshot" desc="A single photo the camera takes of this moment." /> into{" "}
           <b>the model you trained in STEP 2</b> turns the camera into an <b>AI eye</b> that
-          watches for disease.
+          watches for {isRipeness ? "ripeness" : "disease"}.
         </>
       ),
       stepTitleReal: "Open the USB webcam",
@@ -444,7 +454,7 @@ const COPY = {
       stepTitleCapture: "Shoot and get an AI judgment",
       captureBodyWithModel: (
         <>
-          Hold a leaf (or a sample photo) up to the webcam and shoot. The snapshot{" "}
+          Hold a {isRipeness ? "strawberry" : "leaf"} (or a sample photo) up to the webcam and shoot. The snapshot{" "}
           <>
             passes through <b>your model</b> and gets judged,
           </>{" "}
@@ -453,7 +463,7 @@ const COPY = {
       ),
       captureBodyNoModel: (
         <>
-          Hold a leaf (or a sample photo) up to the webcam and shoot. The snapshot{" "}
+          Hold a {isRipeness ? "strawberry" : "leaf"} (or a sample photo) up to the webcam and shoot. The snapshot{" "}
           <>gets saved,</> and the result piles up in the practice DB.
         </>
       ),
@@ -523,14 +533,13 @@ const COPY = {
       conceptTitle: "Camera + your AI = automatic monitoring",
       conceptBody: (
         <>
-          What you just did is exactly how <b>automatic disease monitoring</b>{" "}works. The
+          What you just did is exactly how <b>{isRipeness ? "automatic ripeness monitoring" : "automatic disease monitoring"}</b>{" "}works. The
           camera shoots on a schedule, and the AI you trained in STEP 2 judges it. So a
           person doesn&apos;t have to watch all the time. In the capstone, you&apos;ll turn
           this judgment into an <b>automation rule</b>.
         </>
       ),
       doneBanner: "The camera is connected!",
-      doneCta: "Back to the lab",
       disconnect: "Disconnect",
     },
     summary: {
@@ -545,7 +554,7 @@ const COPY = {
       saved: "Summary saved",
     },
   },
-} as const;
+} as const);
 
 /** ✍️ 오늘 농장 요약 — 키 입력마다 스토어(localStorage 직렬화)+페이지 전체 리렌더가 돌지
  *  않도록, 입력은 이 작은 컴포넌트의 로컬 상태로 받고 저장은 잠깐 멈췄을 때(0.5초)
@@ -558,7 +567,7 @@ const SummaryCard = memo(function SummaryCard({
   saved: string;
 }) {
   const lang = useLang();
-  const c = COPY[lang].summary;
+  const c = getCopy()[lang].summary;
   const [draft, setDraft] = useState<string | null>(null);
   const pending = useRef<{ room: string; text: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -611,7 +620,7 @@ const SummaryCard = memo(function SummaryCard({
 
 export default function CameraStationPage() {
   const lang = useLang();
-  const c = COPY[lang];
+
   const [room] = useRoom();
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
@@ -646,6 +655,8 @@ export default function CameraStationPage() {
   const trainerRef = useRef<Trainer | null>(null);
   const modelRef = useRef<LoadedModel | null>(null); // 판정용 head (렌더링에는 안 씀)
   const [modelMeta, setModelMeta] = useState<LoadedModel["meta"] | null>(null);
+  const isRipeness = modelMeta?.task === "ripeness";
+  const c = getCopy(isRipeness)[lang];
   // "blocked": 학습 메타는 있는데 모델을 못 불러옴 — 브라우저 저장(IndexedDB)이 제한된 PC.
   //            (같은 탭에서 STEP 2를 마치고 오면 trainer의 메모리 폴백으로 "ready"가 된다)
   const [modelStatus, setModelStatus] = useState<
@@ -895,10 +906,11 @@ export default function CameraStationPage() {
       let pred: Prediction | null = null;
       let note = "스냅샷"; // 저장 데이터 — 언어와 무관하게 고정
       if (modelRef.current) {
-        pred = await t.predictImage(modelRef.current.head, canvas);
+        pred = await t.predictImage(modelRef.current.head, canvas, modelRef.current.meta.classNames);
         note = pred.hold
           ? `${HOLD_LABEL} ${pred.confidence}%`
           : `${pred.className} ${pred.confidence}%`;
+        if (modelRef.current.meta.task === "ripeness") note += ` · 익음 정도 ${ripenessPercent(pred.probs)}%`;
       }
       insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       setLastShot({ thumb, pred });
@@ -981,17 +993,18 @@ export default function CameraStationPage() {
         const t = await ensureTrainer();
         const res = await fetch("/train-samples/manifest.json");
         const manifest = (await res.json()) as Record<string, string[]>;
-        const keys = Object.keys(manifest).filter((k) => manifest[k]?.length);
+        const keys = TASK_DEFS[modelRef.current.meta.task ?? "leaf"].classes.map((c) => c.sampleKey).filter((k) => manifest[k]?.length);
         const key = keys[Math.floor(Math.random() * keys.length)];
         const files = manifest[key];
         const url = `/train-samples/${key}/${files[Math.floor(Math.random() * files.length)]}`;
         const img = await t.loadImageEl(url);
         const canvas = t.snapshotToCanvas(img, 320);
         thumb = canvas.toDataURL("image/jpeg", 0.85);
-        pred = await t.predictImage(modelRef.current.head, canvas);
+        pred = await t.predictImage(modelRef.current.head, canvas, modelRef.current.meta.classNames);
         note = pred.hold
           ? `${HOLD_LABEL} ${pred.confidence}%`
           : `${pred.className} ${pred.confidence}%`;
+        if (modelRef.current.meta.task === "ripeness") note += ` · 익음 정도 ${ripenessPercent(pred.probs)}%`;
       }
       insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       if (thumb) setLastShot({ thumb, pred });
@@ -1091,7 +1104,76 @@ export default function CameraStationPage() {
       </div>
     );
 
-  // 연결 완료 판정 — 실물 라이브·체험 연결·이미 연결된 스테이션(새로고침 뒤) 모두 통과
+  const ripenessInfo = (
+    isRipeness && lastShot?.pred && <div className="mt-2">
+      <p className="text-sm text-txt2">{lang === "en" ? `About ${ripenessPercent(lastShot.pred.probs)}% ripe` : `익음 정도 약 ${ripenessPercent(lastShot.pred.probs)}%`}</p>
+      <p className="text-xs text-txt3">{lang === "en" ? "This adds stage probabilities weighted by 0, 50 and 100; it differs from confidence (how certain the AI is)." : "단계별 확률에 0·50·100을 곱해 더한 값으로, 신뢰도(AI가 얼마나 확신하는지)와는 다른 숫자예요."}</p>
+    </div>
+  );
+
+  // 판정 결과 카드: 실물 웹캠·체험 견본 어느 쪽으로 찍었든 같은 썸네일·칩 문법으로 보여 준다
+  const shotCard = lastShot && (
+    <div
+      className="mt-4 rounded-xl bg-bg-main p-4 flex items-center gap-4"
+      style={{ animation: "fadeIn 0.3s ease-out" }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- 웹캠 스냅샷 dataURL */}
+      <img
+        src={lastShot.thumb}
+        alt={c.judge.shotAlt}
+        className="w-20 h-20 rounded-lg border border-brd object-cover shrink-0"
+      />
+      <div className="min-w-0">
+        {lastShot.pred ? (
+          dispHold ? (
+            <>
+              <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{" "}
+                {aiLabelText(HOLD_LABEL, lang)}
+              </span>
+              <p className="text-sm text-txt2 mt-1.5">
+                {lang === "en" ? (
+                  <>
+                    Confidence {lastShot.pred.confidence}%: below{" "}
+                    <b>{holdPct}%</b>, so judgment was put on hold. Try
+                    shooting the {isRipeness ? "strawberry" : "leaf"} closer and brighter.
+                  </>
+                ) : (
+                  <>
+                    신뢰도 {lastShot.pred.confidence}%: {" "}
+                    <b>{holdPct}% 미만</b>이라 판정을 보류했어요. {isRipeness ? "딸기를" : "잎을"}{" "}
+                    더 가까이, 밝게 찍어보세요.
+                  </>
+                )}
+              </p>
+            </>
+          ) : (
+            <>
+              <span
+                className="text-[12px] font-extrabold px-2.5 py-1 rounded-full text-white"
+                // 클래스 색은 모드 정의를 따른다(잎: 0번 초록·1번 빨강 그대로, 익음: 반쯤은 주황)
+                style={{
+                  backgroundColor:
+                    TASK_DEFS[modelMeta?.task ?? "leaf"].classes[lastShot.pred.classIdx]?.color ?? "#C0392B",
+                }}
+              >
+                {aiLabelText(lastShot.pred.className, lang)}
+              </span>
+              <p className="text-sm font-extrabold text-g1 mt-1.5">
+                {lang === "en" ? "Confidence" : "신뢰도"} {lastShot.pred.confidence}%
+              </p>
+            </>
+          )
+        ) : (
+          <p className="text-sm text-txt2">{c.judge.noPredBody}</p>
+        )}
+        {ripenessInfo}
+
+      </div>
+    </div>
+  );
+
+  // 연결 완료 판정: 실물 라이브·체험 연결·이미 연결된 스테이션(새로고침 뒤) 모두 통과
   const connectReady = live || (mode === "fallback" && fbPhase === "ready") || active;
 
   // ━━━ 세부 단계 구성 — 한 화면에 하나씩 (StepWizard) ━━━
@@ -1231,6 +1313,7 @@ export default function CameraStationPage() {
                   <Brain className="w-5 h-5 text-g1 shrink-0 mt-0.5" />
                   <div className="min-w-0 text-sm">
                     <p className="font-extrabold text-g1">{c.judge.readyFound}</p>
+                    {isRipeness && <p className="font-bold text-g1 mt-0.5">{pick(lang, "딸기 익음 3단계 모델", "Strawberry ripeness (3 stages) model")}</p>}
                     <p className="text-txt2 mt-0.5">{c.judge.readyMeta(modelMeta)}</p>
                   </div>
                 </div>
@@ -1408,63 +1491,7 @@ export default function CameraStationPage() {
                     </p>
                   )}
 
-                  {lastShot && (
-                    <div
-                      className="mt-4 rounded-xl bg-bg-main p-4 flex items-center gap-4"
-                      style={{ animation: "fadeIn 0.3s ease-out" }}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- 웹캠 스냅샷 dataURL */}
-                      <img
-                        src={lastShot.thumb}
-                        alt={c.judge.shotAlt}
-                        className="w-20 h-20 rounded-lg border border-brd object-cover shrink-0"
-                      />
-                      <div className="min-w-0">
-                        {lastShot.pred ? (
-                          dispHold ? (
-                            <>
-                              <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
-                                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{" "}
-                                {aiLabelText(HOLD_LABEL, lang)}
-                              </span>
-                              <p className="text-sm text-txt2 mt-1.5">
-                                {lang === "en" ? (
-                                  <>
-                                    Confidence {lastShot.pred.confidence}%: below{" "}
-                                    <b>{holdPct}%</b>, so judgment was put on hold. Try
-                                    shooting the leaf closer and brighter.
-                                  </>
-                                ) : (
-                                  <>
-                                    신뢰도 {lastShot.pred.confidence}%: {" "}
-                                    <b>{holdPct}% 미만</b>이라 판정을 보류했어요. 잎을
-                                    더 가까이, 밝게 찍어보세요.
-                                  </>
-                                )}
-                              </p>
-                            </>
-                          ) : (
-                            <>
-                              <span
-                                className={`text-[12px] font-extrabold px-2.5 py-1 rounded-full text-white ${
-                                  lastShot.pred.classIdx === 0
-                                    ? "bg-[#2D7A5F]"
-                                    : "bg-[#C0392B]"
-                                }`}
-                              >
-                                {aiLabelText(lastShot.pred.className, lang)}
-                              </span>
-                              <p className="text-sm font-extrabold text-g1 mt-1.5">
-                                {lang === "en" ? "Confidence" : "신뢰도"} {lastShot.pred.confidence}%
-                              </p>
-                            </>
-                          )
-                        ) : (
-                          <p className="text-sm text-txt2">{c.judge.noPredBody}</p>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  {shotCard}
                 </div>
 
               </>
@@ -1499,6 +1526,7 @@ export default function CameraStationPage() {
                       {judging ? c.judge.btnJudging : c.judge.btnMoreShot}
                     </button>
                   )}
+                  {shotCard}
                 </div>
 
                 <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
@@ -1634,15 +1662,15 @@ export default function CameraStationPage() {
 
             {active && (
               <>
-                <DoneBanner href="/control" cta={<span className="inline-flex items-center gap-1.5"><Sprout className="w-4 h-4" />{c.record.doneCta}</span>}>
-                  {c.record.doneBanner}
-                </DoneBanner>
-                <button
-                  onClick={mode === "real" ? disconnect : () => deactivateStation(room, "camera")}
-                  className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
-                >
-                  {c.record.disconnect}
-                </button>
+                <DoneNote>{c.record.doneBanner}</DoneNote>
+                <TroubleFold>
+                  <button
+                    onClick={mode === "real" ? disconnect : () => deactivateStation(room, "camera")}
+                    className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
+                  >
+                    {c.record.disconnect}
+                  </button>
+                </TroubleFold>
               </>
             )}
           </aside>
@@ -1679,7 +1707,21 @@ export default function CameraStationPage() {
 
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
       <div className="mt-5">
-        <StepWizard storageKey={wizardKey("camera", room)} steps={steps} />
+        {/* 네 STEP 이 다 연결됐으면 끝 버튼이 바로 캡스톤으로 간다 (캡스톤 문과 같은 4/4 기준) */}
+        <StepWizard
+          storageKey={wizardKey("camera", room)}
+          steps={steps}
+          finish={
+            completedCount(state) === 4
+              ? { href: "/control/app", label: pick(lang, "STEP 4 끝 · 캡스톤으로 ›", "STEP 4 done · To the capstone ›"), ready: active }
+              : {
+                  href: "/control",
+                  label: pick(lang, "STEP 4 끝 · 실습실로 ›", "STEP 4 done · Back to the lab ›"),
+                  ready: active,
+                  hint: pick(lang, "카메라 판정을 한 번 기록하면 열려요", "Opens once you record a camera judgment"),
+                }
+          }
+        />
       </div>
     </StationShell>
   );

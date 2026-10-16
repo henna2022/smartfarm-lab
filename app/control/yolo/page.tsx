@@ -39,16 +39,19 @@ import {
   setLastYoloLossRunHoldout,
   wizardKey,
   safeGet,
+  safeSet,
+  safeRemove,
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, TASK_DEFS, ripenessPercent, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   StationTitle,
   ConceptCard,
   SupabasePanel,
-  DoneBanner,
+  DoneNote,
+  TroubleFold,
   Term,
   useRequireRoom,
   CAM_FIRST_FRAME_MS,
@@ -105,13 +108,10 @@ type Explainer = typeof import("@/lib/explain");
 // glyph: 색약 학생도 구분할 수 있도록 색에 병기하는 모양 기호 (● / ▲)
 // name — CLASS_DEFS.name 은 saveHead meta·STEP 4 판정에 저장되는 데이터라 값은 그대로
 // 둔다. nameEn 은 화면 표시 전용(en) 맵 — 저장/비교 로직은 절대 nameEn 을 보지 않는다.
-const CLASS_DEFS = [
-  { key: "healthy", name: "건강한 잎", nameEn: "Healthy leaf", color: "#2D7A5F", glyph: "●" },
-  { key: "diseased", name: "병해 잎", nameEn: "Diseased leaf", color: "#C0392B", glyph: "▲" },
-] as const;
-type ClassKey = (typeof CLASS_DEFS)[number]["key"];
-/** CLASS_DEFS 엔트리의 표시용 이름 — name(데이터)은 그대로, 화면 문구만 lang 을 따른다 */
-const clsName = (c: (typeof CLASS_DEFS)[number], lang: Lang) => (lang === "en" ? c.nameEn : c.name);
+type ClassKey = string;
+const clsName = (c: ClassDef, lang: Lang) => (lang === "en" ? c.nameEn : c.name);
+// 방별로 고른 학습 모드(잎/익음). `dg_*:<방>` 꼴이라 방 초기화가 함께 지운다
+const taskKey = (room: string) => `dg_yolo_task:${room}`;
 
 const HOLD_LABEL_EN = "Hold judgment";
 /** 화면에 보여줄 판단보류 문구만 lang 을 따른다 (저장 값은 항상 HOLD_LABEL) */
@@ -130,11 +130,12 @@ const CONFIG_TEMPLATE = "const config = { epochs: ___, learningRate: 0.001 };";
 type Phase = "idle" | "train" | "done";
 // source — 이 사진이 어디서 왔는지. 썸네일 배지로 보여줘서 학생이 "내가 넣은 것"과
 // "미리 들어 있던 것"을 구분할 수 있게 한다.
-type SampleSource = "견본" | "웹캠" | "업로드";
+// 보충 = ⑨ 편향 찾기에서 건강한 잎 상자에 더한, 여러 모양으로 찍힌 건강한 잎 사진
+type SampleSource = "견본" | "웹캠" | "업로드" | "보충";
 type Sample = { id: number; thumb: string; emb: Float32Array; source: SampleSource };
 // source(데이터)는 그대로 두고, 썸네일 배지 글자만 lang 을 따른다 (캠→cam, 내→mine)
-const SOURCE_BADGE: Partial<Record<SampleSource, string>> = { 웹캠: "캠", 업로드: "내" };
-const SOURCE_BADGE_EN: Partial<Record<SampleSource, string>> = { 웹캠: "cam", 업로드: "mine" };
+const SOURCE_BADGE: Partial<Record<SampleSource, string>> = { 웹캠: "캠", 업로드: "내", 보충: "보충" };
+const SOURCE_BADGE_EN: Partial<Record<SampleSource, string>> = { 웹캠: "cam", 업로드: "mine", 보충: "added" };
 const sourceBadgeText = (source: SampleSource, lang: Lang) =>
   lang === "en" ? SOURCE_BADGE_EN[source] : SOURCE_BADGE[source];
 type Held = { key: ClassKey; sample: Sample };
@@ -142,6 +143,9 @@ type EvalResult = { sample: Sample; truthKey: ClassKey; pred: Prediction };
 // 비교 실험(⑥)에서 홀드아웃 한 장씩 채점한 결과 — 화면의 O/X 그리드·분수가
 // runQualityExp 안에서 실제로 판정한 값과 반드시 같도록, 이 결과에서 acc 를 계산한다.
 type ExpResult = { thumb: string; truthKey: ClassKey; classIdx: number; ok: boolean };
+// ⑨ 편향 찾기: 비스듬히 찍힌 건강한 잎 새 사진을 판정한 결과. correct = 건강한 잎으로 맞힌 장수,
+//   acc = 그 판정을 한 모델의 ⑤ 시험 문제 정확도(전후 비교가 다른 모델 숫자와 섞이지 않게 함께 둔다)
+type BiasRun = { results: ExpResult[]; correct: number; acc: number | null };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -175,7 +179,7 @@ function qualityDetailText(detail: string, lang: Lang): string {
 }
 
 // ━━━ 렌더 비용이 큰 서브트리는 memo 로 분리 ━━━
-//   학습 epoch·채점·타이핑 등으로 페이지가 리렌더될 때마다 썸네일 32장·recharts·
+//   학습 epoch·채점·타이핑 등으로 페이지가 리렌더될 때마다 썸네일 100장·recharts·
 //   테이블까지 전부 다시 그리면 저사양 PC에서 눈에 띄게 버벅인다. props(배열 참조)가
 //   바뀔 때만 다시 그리도록 잘라낸다.
 
@@ -184,14 +188,16 @@ const SampleThumbGrid = memo(function SampleThumbGrid({
   list,
   name,
   lang,
+  isRipeness = false,
 }: {
   list: Sample[];
   name: string;
   lang: Lang;
+  isRipeness?: boolean;
 }) {
   return (
     <div
-      className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-[168px] overflow-y-auto thin-scroll"
+      className={`${isRipeness ? "flex flex-wrap" : "grid grid-cols-8 sm:grid-cols-10"} gap-1.5 max-h-[320px] overflow-y-auto thin-scroll`}
       role="region"
       aria-label={pick(lang, `${name} 샘플 목록`, `${name} sample list`)}
       tabIndex={0}
@@ -199,7 +205,7 @@ const SampleThumbGrid = memo(function SampleThumbGrid({
       {list.map((s) => (
         <div
           key={s.id}
-          className="relative rounded-sm overflow-hidden border border-brd aspect-square"
+          className={`relative rounded-sm overflow-hidden border border-brd aspect-square${isRipeness ? " w-16 h-16 shrink-0" : ""}`}
         >
           {/* 임베딩까지 끝난 실제 학습 샘플 썸네일 */}
           {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL 썸네일 */}
@@ -275,12 +281,14 @@ const CamPickerGrid = memo(function CamPickerGrid({
   selectedId,
   onSelect,
   lang,
+  classes: CLASS_DEFS,
   disabled = false,
 }: {
   list: (Sample & { key: ClassKey })[];
   selectedId: number | null;
   onSelect: (id: number) => void;
   lang: Lang;
+  classes: ClassDef[];
   /** 히트맵 계산 중(camRunning)에는 다른 사진을 고르지 못하게 막는다 — 계산 도중 사진을
    *  바꾸면 그리드는 새로 고른 사진을 가리키는데 결과 카드는 계산을 시작할 때 골랐던
    *  (이미 안 보이는) 옛 사진 것으로 나와, 그리드와 결과가 서로 어긋난 채로 남는다. */
@@ -428,14 +436,16 @@ function HeatmapCanvas({
 const EvalResultsGrid = memo(function EvalResultsGrid({
   results,
   lang,
+  classes: CLASS_DEFS,
 }: {
   results: EvalResult[];
   lang: Lang;
+  classes: ClassDef[];
 }) {
   return (
     <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 mb-4">
       {results.map((r, i) => {
-        const ok = (r.truthKey === "healthy") === (r.pred.classIdx === 0);
+        const ok = CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx;
         return (
           <div key={i} className="relative rounded-md overflow-hidden border border-brd aspect-square">
             {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
@@ -558,8 +568,22 @@ const DIAG_COLUMNS = [
 ];
 
 export default function YoloStationPage() {
+  const [revision, setRevision] = useState(0);
+  const [chosenTask, setChosenTask] = useState<TaskKey | null>(null);
+  return <YoloStationBody key={revision} chosenTask={chosenTask} onTaskChange={(task) => {
+    setChosenTask(task);
+    setRevision((n) => n + 1);
+  }} />;
+}
+function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | null; onTaskChange: (task: TaskKey) => void }) {
   const lang = useLang();
   const [room] = useRoom();
+  const [task, setTask] = useState<TaskKey>(chosenTask ?? "leaf");
+  const taskDef = TASK_DEFS[task];
+  const CLASS_DEFS = taskDef.classes;
+  const classNames = useMemo(() => CLASS_DEFS.map((c) => c.name), [CLASS_DEFS]);
+  const isRipeness = task === "ripeness";
+  const [diagPercent, setDiagPercent] = useState<number | null>(null);
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
   const active = state.stations.yolo.active;
@@ -567,7 +591,7 @@ export default function YoloStationPage() {
   // MemoSupabasePanel 이 계속 memo 되도록 lang 이 바뀔 때만 새로 만든다.
   const diagFormat = useCallback(
     (k: string, v: unknown) =>
-      k === "created_at" ? fmtTime(v, lang) : k === "confidence" ? `${v}%` : String(v ?? "—"),
+      k === "created_at" ? fmtTime(v, lang) : k === "confidence" ? `${v}%` : k === "label" && String(v).includes(" · 익음 정도 ") ? aiLabelText(String(v), lang) : String(v ?? "—"),
     [lang]
   );
 
@@ -583,21 +607,16 @@ export default function YoloStationPage() {
   // ⑤ 평가에서 IndexedDB 저장이 실제로 됐는가 — 실패해도 화면이 "저장됐어요"라고
   //   단언하던 자리를 사실대로 가른다(T7·S5). null = 아직 평가 전.
   const [modelSaved, setModelSaved] = useState<boolean | null>(null);
+  const initializedRoom = useRef<string | null>(null);
   const [aiTry, setAiTry] = useState(0); // 「다시 시도」 누를 때마다 로딩 효과를 다시 돌린다
 
   // ── ① 샘플 수집 ──
-  const [samples, setSamples] = useState<Record<ClassKey, Sample[]>>({
-    healthy: [],
-    diseased: [],
-  });
+  const [samples, setSamples] = useState<Record<ClassKey, Sample[]>>(Object.fromEntries(CLASS_DEFS.map((c) => [c.key, []])));
   const [loadingCls, setLoadingCls] = useState<ClassKey | null>(null);
   const [loadProgress, setLoadProgress] = useState<[number, number]>([0, 0]);
   // 견본 로드 상태 — 네트워크 순단으로 일부만 로드되면 "partial"로 두고 이어받기 허용.
   // manifest 장수를 전부 채웠을 때만 "done"(버튼 잠금) 판정한다.
-  const [bundled, setBundled] = useState<Record<ClassKey, "none" | "partial" | "done">>({
-    healthy: "none",
-    diseased: "none",
-  });
+  const [bundled, setBundled] = useState<Record<ClassKey, "none" | "partial" | "done">>(Object.fromEntries(CLASS_DEFS.map((c) => [c.key, "none" as const])));
   // 학습·캡처·판정 실패를 침묵시키지 않기 위한 한 줄 오류 배너
   const [opError, setOpError] = useState<string | null>(null);
   const idSeq = useRef(0);
@@ -751,7 +770,20 @@ export default function YoloStationPage() {
       try {
         const t = await ensureTrainer();
         // 이전에 학습해 저장해 둔 모델이 있는지 먼저 확인한다 (새로 고침 복귀용)
-        if (alive) setSavedMeta(t.getMeta(room));
+        if (alive) {
+          const meta = t.getMeta(room);
+          // 고른 모드는 방별로 저장해 새로고침·스테이션 이동 뒤에도 유지한다(키는 방 초기화 스윕 대상)
+          const storedTask = safeGet(taskKey(room));
+          const initialTask: TaskKey =
+            chosenTask ?? (storedTask === "leaf" || storedTask === "ripeness" ? storedTask : meta?.task ?? "leaf");
+          setSavedMeta((meta?.task ?? "leaf") === initialTask ? meta : null);
+          if (initializedRoom.current !== room) {
+            initializedRoom.current = room;
+            setTask(initialTask);
+            setSamples(Object.fromEntries(TASK_DEFS[initialTask].classes.map((c) => [c.key, []])));
+            setBundled(Object.fromEntries(TASK_DEFS[initialTask].classes.map((c) => [c.key, "none" as const])));
+          }
+        }
         await t.loadExtractor();
         if (alive) {
           setAiStatus("ready");
@@ -768,7 +800,7 @@ export default function YoloStationPage() {
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
     };
-  }, [ensureTrainer, room, aiTry]);
+  }, [ensureTrainer, room, aiTry, chosenTask]);
 
   // 진짜 언마운트(스테이션 이동 등)에서만 도는 정리 — 위 effect는 aiTry(재시도 클릭)
   // 마다도 cleanup 이 도므로 여기 쓰면 학습 중간에 헤드가 지워질 수 있다. 빈 배열이라
@@ -820,14 +852,27 @@ export default function YoloStationPage() {
     }
   };
 
+  // ── ⑨ 데이터 편향 찾기 (잎 모드만) ──
+  //   견본의 건강한 잎은 잎 한 장을 반듯하게, 병해 잎은 병든 부분을 가까이·비스듬히 찍은 사진이 많아
+  //   모델이 병의 흔적보다 찍은 모양으로 가른다. ① 비스듬히 찍힌 건강한 잎 새 사진(bias_test)을
+  //   판정해 병해라고 틀리는 걸 보고 → ② 이유를 생각하고 → ③ 여러 모양의 건강한 잎(bias_fix)을
+  //   건강한 잎 상자에 더해 내 모델을 다시 학습·채점한다(⑤와 같은 저장 모델).
+  const [biasBefore, setBiasBefore] = useState<BiasRun | null>(null);
+  const [biasAfter, setBiasAfter] = useState<BiasRun | null>(null);
+  const [biasReveal, setBiasReveal] = useState(false);
+  const [biasBusy, setBiasBusy] = useState<null | "test" | "fix">(null);
+  const biasTestSet = useRef<{ thumb: string; emb: Float32Array }[] | null>(null);
+
   const running =
     phase === "train" ||
     evaluating ||
+    biasBusy !== null ||
     loadingCls !== null ||
     uploadingCls !== null ||
     expPhase !== null ||
     camRunning; // 실험③ 계산 중에도 "학습 시작"을 막는다 — 안 그러면 옛 head가 도중에 dispose된다
-  const totalSamples = samples.healthy.length + samples.diseased.length;
+  const totalSamples = Object.values(samples).reduce((n, list) => n + list.length, 0);
+  const biasFixCount = (samples.healthy ?? []).filter((s) => s.source === "보충").length;
   // 새로고침 뒤 샘플 유실 안내 — 샘플(견본·웹캠 사진)은 메모리에만 있어 새로고침에 지워지는데,
   //   위저드는 저장된 단계로 돌아오므로 ②~④에서 「전체 샘플 0장」인 채 ① 칩만 ✓로 남았다(베타 12회차).
   //   저장된 단계가 ② 이상이고 샘플이 0장이면 그 사실과 갈 곳(①)을 한 줄로 말한다.
@@ -875,7 +920,7 @@ export default function YoloStationPage() {
       const res = await fetch("/train-samples/manifest.json");
       if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
       const manifest = (await res.json()) as Record<ClassKey, string[]>;
-      const files = manifest[key] ?? [];
+      const files = manifest[CLASS_DEFS.find((c) => c.key === key)!.sampleKey] ?? [];
       total = files.length;
       setLoadProgress([loaded, total]);
       for (const file of files) {
@@ -909,6 +954,9 @@ export default function YoloStationPage() {
     setSamples((s) => ({ ...s, [key]: [] }));
     setBundled((b) => ({ ...b, [key]: "none" }));
     setPhase("idle");
+    setBiasBefore(null); // ⑨ 비교는 지운 데이터로 만든 모델 기준이라 처음부터
+    setBiasAfter(null);
+    setBiasReveal(false);
     // 지워진 샘플 기준의 옛 시험 문제·성적이 남지 않도록 평가 상태도 초기화
     // (이 클래스의 시험 문제 선택 id는 아래 stale 정리 effect가 samples 변화를 보고 지운다)
     setHoldout([]);
@@ -927,7 +975,7 @@ export default function YoloStationPage() {
   //   채운다. 그래서 학생이 손대지 않아도 위저드는 평소처럼 바로 다음으로 넘어간다.
   //   ▸ 견본 불러오기·내 사진 올리기는 샘플을 한 장씩 순차로 추가한다(loadBundled·
   //     addFiles) — 그 도중에 자동 선택을 돌리면 "1장뿐일 때" 기준으로 뽑혀 버리고,
-  //     그 뒤로는 "이미 유효 선택 있음"으로 취급돼 16장이 다 찬 뒤에도 안 늘어난다.
+  //     그 뒤로는 "이미 유효 선택 있음"으로 취급돼 50장이 다 찬 뒤에도 안 늘어난다.
   //     그래서 해당 클래스가 로딩 중(loadingCls/uploadingCls)이면 자동 선택을 미루고,
   //     로딩이 끝나 목록이 확정된 다음(의존성 배열의 상태가 바뀔 때) 한 번에 뽑는다.
   useEffect(() => {
@@ -957,12 +1005,15 @@ export default function YoloStationPage() {
       });
       return changed ? next : prev;
     });
-  }, [samples, loadingCls, uploadingCls]);
+  }, [samples, loadingCls, uploadingCls, CLASS_DEFS]);
 
   // 시험 문제 선택을 바꿀 때, 학습·평가를 이미 마쳤다면(phase done 또는 evaluated) 그
   // 결과는 더 이상 "이번 시험 문제"의 성적이 아니다 — 하류 결과를 전부 지운다.
   const invalidateAfterHoldoutChange = useCallback(() => {
     setPhase("idle");
+    setBiasBefore(null);
+    setBiasAfter(null);
+    setBiasReveal(false);
     setCurve([]);
     setHoldout([]);
     setEvalResults([]);
@@ -1126,8 +1177,9 @@ export default function YoloStationPage() {
   //   epochs/learningRate를 선택 인자로 받는다(생략하면 현재 상태값 — 슬라이더 폴백용).
   //   ⚠ onClick={train}처럼 그대로 이벤트 핸들러로 넘기면 클릭 이벤트가 첫 인자로 들어와
   //   버리므로, 슬라이더 쪽 버튼은 반드시 onClick={() => train()}로 감싼다.
-  const train = async (epochsArg?: number, lrArg?: number) => {
-    if (!canTrain) return;
+  // 성공하면 이번 시험 문제·학습 장수를 돌려준다. ⑨에서 곧바로 evaluate() 에 넘기려고(상태 반영 전)
+  const train = async (epochsArg?: number, lrArg?: number): Promise<{ held: Held[]; trainCount: number } | null> => {
+    if (!canTrain) return null;
     const useEpochs = epochsArg ?? epochs;
     const useLr = lrArg ?? learningRate;
     const my = ++runId.current;
@@ -1144,6 +1196,7 @@ export default function YoloStationPage() {
     setExpB(null);
     setScorePosted(false);
     setHoldoutNotice(null); // 지금 이 선택으로 새로 학습하니 "결과를 지웠다" 안내는 더 안 필요
+    setBiasAfter(null); // ⑨ 「고친 뒤」는 이번 학습이 끝난 뒤 retrainForBias 가 다시 채운다
     clearYoloTests(room); // 혼동행렬은 "이번 모델"의 성적표만 담는다
 
     // 홀드아웃 분리 — ③에서 학생이 직접 고른 시험 문제(heldSel)를 그대로 쓴다.
@@ -1170,7 +1223,7 @@ export default function YoloStationPage() {
     setCurveTotal(useEpochs);
 
     try {
-      const head = t.createHead(undefined, useLr);
+      const head = t.createHead(CLASS_DEFS.length, useLr);
       // 실험④ 기록표용 — model.fit()이 이번 학습의 마지막 epoch에 실제로 낸 loss/valAcc.
       // curve(state)는 비동기라 이 함수 안에서 바로 못 읽으므로, trainHead()의 반환값을 쓴다.
       let finalStats: Awaited<ReturnType<Trainer["trainHead"]>> | null = null;
@@ -1202,13 +1255,14 @@ export default function YoloStationPage() {
       }
       if (!alive()) {
         t.disposeHead(head);
-        return;
+        return null;
       }
       // dispose()만으로는 옵티마이저 변수(adam 모멘트)가 안 지워져 재학습마다 텐서가 샌다
       if (headRef.current) t.disposeHead(headRef.current);
       headRef.current = head;
       headSavedRef.current = false; // 새 헤드는 아직 saveHead() 로 붙잡히지 않았다
-      setHoldout(shuffle(held));
+      const heldShuffled = shuffle(held);
+      setHoldout(heldShuffled);
       setTrainCount(trainEmb.length);
       setPhase("done");
       // 실험④ 「loss를 더 낮춰 보기」 — 코드 셀이든 슬라이더 폴백이든, 학습이 성공적으로
@@ -1221,11 +1275,13 @@ export default function YoloStationPage() {
           valAcc: +(finalStats.valAcc * 100).toFixed(1),
         });
       }
+      return { held: heldShuffled, trainCount: trainEmb.length };
     } catch {
       if (alive()) {
         setPhase("idle");
         setOpError(pick(lang, "학습이 중단됐어요. 다시 시도해 보세요.", "Training was interrupted: try again."));
       }
+      return null;
     }
   };
 
@@ -1245,9 +1301,12 @@ export default function YoloStationPage() {
   };
 
   // ━━━ ⑤ 홀드아웃 평가 — 혼동행렬 + 정확도, 모델 저장, 스테이션 연결 ━━━
-  const evaluate = async () => {
+  //   ⑨처럼 학습 직후 바로 부를 때는 train() 이 돌려준 값을 넘긴다(holdout·trainCount 상태는 아직 옛 값)
+  const evaluate = async (fresh?: { held: Held[]; trainCount: number }) => {
     const head = headRef.current;
-    if (!head || evaluating || holdout.length === 0) return;
+    const holdoutList = fresh?.held ?? holdout;
+    const nTrain = fresh?.trainCount ?? trainCount;
+    if (!head || evaluating || holdoutList.length === 0) return null;
     const my = ++runId.current;
     const alive = () => my === runId.current;
     const t = await ensureTrainer();
@@ -1260,8 +1319,8 @@ export default function YoloStationPage() {
     try {
       let correct = 0;
       const results: EvalResult[] = [];
-      for (const { key, sample } of holdout) {
-        const pred = await t.predictEmbedding(head, sample.emb);
+      for (const { key, sample } of holdoutList) {
+        const pred = await t.predictEmbedding(head, sample.emb, classNames);
         if (!alive()) {
           // 채점 도중 다른 실행(재학습·실험)이 끼어들면 여기서 빠져나온다. 부분 결과를
           // 그대로 두면 O/X 그리드는 반쯤 찬 채 '다음'이 잠겨 있고 이유는 어디에도 없다.
@@ -1269,19 +1328,19 @@ export default function YoloStationPage() {
           setOpError(
             pick(lang, "채점이 중단됐어요. 다시 눌러 주세요.", "Grading was interrupted: press the button again.")
           );
-          return;
+          return null;
         }
-        const truth = key === "healthy" ? ("건강" as const) : ("병" as const);
-        const predLabel = pred.classIdx === 0 ? ("건강" as const) : ("병" as const);
+        const truth = key === taskDef.positiveKey ? taskDef.positive : taskDef.negative;
+        const predLabel = CLASS_DEFS[pred.classIdx].key === taskDef.positiveKey ? taskDef.positive : taskDef.negative;
         addYoloTest(room, { truth, pred: predLabel });
-        if (truth === predLabel) correct++;
+        if (CLASS_DEFS.findIndex((c) => c.key === key) === pred.classIdx) correct++;
         results.push({ sample, truthKey: key, pred });
         setEvalResults([...results]);
         await sleep(180); // 한 장씩 채점되는 게 보이도록
       }
       // 소수 1자리 — 학습 곡선의 검증(val_acc) 마지막 값과 같은 문제·같은 정밀도로
       // 표기해, 두 화면의 숫자가 눈으로도 일치하게 한다 (예: 87.5%)
-      const accuracy = Math.round((correct / holdout.length) * 1000) / 10;
+      const accuracy = Math.round((correct / holdoutList.length) * 1000) / 10;
       setFinalAcc(accuracy);
       addYoloRun(room, { epoch: trainedEpochs.current, accuracy }); // 실험 로그 (epoch별 비교)
       // 실험④ 기록표 — 방금 학습(④)이 남긴 마지막 행에 이번 홀드아웃 실측 정확도를 채운다
@@ -1295,9 +1354,10 @@ export default function YoloStationPage() {
         // 방 번호별 IndexedDB 저장 — STEP 4(웹캠)에서 이 모델을 다시 불러 쓴다
         // (IndexedDB 가 막힌 PC 도 같은 탭이면 trainer 의 메모리 폴백으로 이어진다)
         await t.saveHead(room, head, {
-          classNames: CLASS_DEFS.map((c) => c.name),
+          task,
+          classNames,
           accuracy,
-          samples: trainCount,
+          samples: nTrain,
           epochs: trainedEpochs.current,
           savedAt: new Date().toISOString(),
         });
@@ -1315,14 +1375,16 @@ export default function YoloStationPage() {
       setEvaluated(true);
       // 방의 최고 기록일 때만 리더보드(room_scores)에 upsert — 테이블이 없는 DB나
       // 네트워크 실패는 helper 가 조용히 false 를 돌려준다 (오류 UI 없음, 수업 흐름 우선)
-      const posted = await upsertRoomScoreIfBetter(
+      const posted = task === "leaf" && await upsertRoomScoreIfBetter(
         parseInt(room, 10),
         accuracy,
-        trainCount
+        nTrain
       );
       if (posted && alive()) setScorePosted(true);
+      return accuracy;
     } catch {
       if (alive()) setOpError(pick(lang, "채점 중 문제가 생겼어요. 다시 시도해 보세요.", "A problem occurred while grading: try again."));
+      return null;
     } finally {
       setEvaluating(false);
     }
@@ -1393,15 +1455,15 @@ export default function YoloStationPage() {
         shuffle(pool.filter((p) => p.label === idx)).slice(0, EXP_PER_CLASS)
       );
     } else {
-      // 실험 B — 무작위 nBad 장의 라벨을 반대로 (0↔1)
+      // 실험 B: 무작위 nBad 장의 라벨을 다음 클래스로 바꾼다.
       const bad = new Set(shuffle(pool).slice(0, nBad));
       badThumbs = [...bad].map((p) => p.thumb);
-      picked = pool.map((p) => (bad.has(p) ? { ...p, label: 1 - p.label } : p));
+      picked = pool.map((p) => (bad.has(p) ? { ...p, label: (p.label + 1) % CLASS_DEFS.length } : p));
     }
 
     // 학습률은 **본 학습과 같은 값**을 쓴다 — 고정 0.001 로 돌리면 "학습 데이터만 바꿨다"는
     // 이 실험의 전제가 깨진다(발산 미션으로 learningRate 를 올려 둔 학생에게는 결론이 뒤집힌다).
-    const head = t.createHead(undefined, learningRate);
+    const head = t.createHead(CLASS_DEFS.length, learningRate);
     try {
       await t.trainHead(
         head,
@@ -1418,9 +1480,9 @@ export default function YoloStationPage() {
       const results: ExpResult[] = [];
       let correct = 0;
       for (const h of heldList) {
-        const pred = await t.predictEmbedding(head, h.sample.emb);
+        const pred = await t.predictEmbedding(head, h.sample.emb, classNames);
         if (!alive()) break;
-        const ok = (h.key === "healthy") === (pred.classIdx === 0);
+        const ok = CLASS_DEFS.findIndex((c) => c.key === h.key) === pred.classIdx;
         if (ok) correct++;
         results.push({ thumb: h.sample.thumb, truthKey: h.key, classIdx: pred.classIdx, ok });
       }
@@ -1476,6 +1538,75 @@ export default function YoloStationPage() {
   };
 
   // ━━━ ⑧ 진단 체험 — 시험 문제 중 한 장을 무작위로 진단해 DB 에 기록 ━━━
+  // ━━━ ⑨ 데이터 편향 찾기 ━━━
+  //   bias_test(판정만)와 bias_fix(학습에 더함)는 서로 다른 사진이다. 공부한 사진으로 시험 보지 않게.
+  const loadBiasImages = async (key: "bias_test" | "bias_fix") => {
+    const t = await ensureTrainer();
+    const res = await fetch("/train-samples/manifest.json");
+    if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
+    const files = ((await res.json()) as Record<string, string[]>)[key] ?? [];
+    if (files.length === 0) throw new Error(`manifest has no ${key}`);
+    const out: { thumb: string; emb: Float32Array }[] = [];
+    for (const file of files) {
+      const url = `/train-samples/${key}/${file}`;
+      out.push({ thumb: url, emb: await t.embedImage(await t.loadImageEl(url)) });
+      await t.nextFrame();
+    }
+    return out;
+  };
+
+  const runBiasTest = async (which: "before" | "after", acc: number | null) => {
+    const head = headRef.current;
+    if (!head) return;
+    setBiasBusy("test");
+    setOpError(null);
+    try {
+      const t = await ensureTrainer();
+      biasTestSet.current ??= await loadBiasImages("bias_test");
+      const healthyIdx = CLASS_DEFS.findIndex((c) => c.key === "healthy");
+      const results: ExpResult[] = [];
+      for (const s of biasTestSet.current) {
+        const { classIdx } = await t.predictEmbedding(head, s.emb, classNames);
+        results.push({ thumb: s.thumb, truthKey: "healthy", classIdx, ok: classIdx === healthyIdx });
+      }
+      const run = { results, correct: results.filter((r) => r.ok).length, acc };
+      if (which === "before") setBiasBefore(run);
+      else setBiasAfter(run);
+    } catch {
+      biasTestSet.current = null;
+      setOpError(pick(lang, "새 사진을 불러오지 못했어요. 다시 눌러 주세요.", "Couldn't load the new photos. Press the button again."));
+    } finally {
+      setBiasBusy(null);
+    }
+  };
+
+  const addBiasFix = async () => {
+    setBiasBusy("fix");
+    setOpError(null);
+    try {
+      const fix = await loadBiasImages("bias_fix");
+      setSamples((s) => ({
+        ...s,
+        healthy: [
+          ...(s.healthy ?? []),
+          ...fix.map((f): Sample => ({ id: ++idSeq.current, thumb: f.thumb, emb: f.emb, source: "보충" })),
+        ],
+      }));
+    } catch {
+      setOpError(pick(lang, "보충 사진을 불러오지 못했어요. 다시 눌러 주세요.", "Couldn't load the extra photos. Press the button again."));
+    } finally {
+      setBiasBusy(null);
+    }
+  };
+
+  // 내 모델(⑤에서 저장한 것)을 그대로 다시 학습 → 같은 시험 문제로 채점·저장 → 새 사진 재판정
+  const retrainForBias = async () => {
+    const fresh = await train();
+    if (!fresh) return;
+    const acc = await evaluate(fresh);
+    if (acc != null) await runBiasTest("after", acc);
+  };
+
   const diagnose = async () => {
     const head = headRef.current;
     if (!head || judging || holdout.length === 0) return;
@@ -1484,13 +1615,15 @@ export default function YoloStationPage() {
     try {
       const t = await ensureTrainer();
       const { sample } = holdout[Math.floor(Math.random() * holdout.length)];
-      const pred = await t.predictEmbedding(head, sample.emb);
+      const pred = await t.predictEmbedding(head, sample.emb, classNames);
       const label = pred.hold
         ? HOLD_LABEL
-        : pred.classIdx === 0
+        : isRipeness ? pred.className : pred.classIdx === 0
         ? "건강한 잎"
         : "병해 의심";
-      insertDiagnosis(room, { crop: "딸기", label, confidence: pred.confidence });
+      const percent = isRipeness ? ripenessPercent(pred.probs) : null;
+      setDiagPercent(percent);
+      insertDiagnosis(room, { crop: "딸기", label: percent === null ? label : `${label} · 익음 정도 ${percent}%`, confidence: pred.confidence });
       setLastDiagThumb(sample.thumb);
     } catch {
       setOpError(pick(lang, "판정에 실패했어요. 다시 눌러보세요.", "Diagnosis failed: try again."));
@@ -1515,13 +1648,15 @@ export default function YoloStationPage() {
       const t = await ensureTrainer();
       const img = await t.loadImageEl(url);
       const canvas = t.snapshotToCanvas(img); // 중앙 정사각형 224×224 — 학습·평가와 같은 전처리
-      const pred = await t.predictImage(head, canvas);
+      const pred = await t.predictImage(head, canvas, classNames);
       const label = pred.hold
         ? HOLD_LABEL
-        : pred.classIdx === 0
+        : isRipeness ? pred.className : pred.classIdx === 0
         ? "건강한 잎"
         : "병해 의심";
-      insertDiagnosis(room, { crop: "딸기", label, confidence: pred.confidence });
+      const percent = isRipeness ? ripenessPercent(pred.probs) : null;
+      setDiagPercent(percent);
+      insertDiagnosis(room, { crop: "딸기", label: percent === null ? label : `${label} · 익음 정도 ${percent}%`, confidence: pred.confidence });
       setLastDiagThumb(canvas.toDataURL("image/jpeg", 0.85));
     } catch {
       setOpError(pick(lang, "판정에 실패했어요. 다른 사진으로 다시 시도해 보세요.", "Diagnosis failed: try a different photo."));
@@ -1534,11 +1669,8 @@ export default function YoloStationPage() {
   // ━━━ 실험 ③ 「AI는 어디를 봤을까」 ━━━
   //   ▸ 고를 사진 풀 — 이번 시간에 모은 견본+웹캠+업로드 전부, 두 클래스 합쳐서 한 그리드로.
   const camPool = useMemo(
-    () => [
-      ...samples.healthy.map((s) => ({ ...s, key: "healthy" as ClassKey })),
-      ...samples.diseased.map((s) => ({ ...s, key: "diseased" as ClassKey })),
-    ],
-    [samples.healthy, samples.diseased]
+    () => CLASS_DEFS.flatMap((c) => samples[c.key].map((s) => ({ ...s, key: c.key }))),
+    [samples, CLASS_DEFS]
   );
 
   //   ▸ 고른 사진 하나로 판정(같은 모델 headRef)과 히트맵을 새로 낸다.
@@ -1555,7 +1687,7 @@ export default function YoloStationPage() {
       const ex = await ensureExplainer();
       const extractor = await t.loadExtractor(); // 이미 로드돼 있으면 캐시된 것을 그대로 받는다
       const img = await t.loadImageEl(chosen.thumb);
-      const pred = await t.predictImage(head, img);
+      const pred = await t.predictImage(head, img, classNames);
       const { grid, method } = await ex.explainImage(extractor, head, img, pred.classIdx, (done, total) =>
         setCamProgress([done, total])
       );
@@ -1565,7 +1697,7 @@ export default function YoloStationPage() {
     } finally {
       setCamRunning(false);
     }
-  }, [camPool, camPickId, camRunning, ensureTrainer, ensureExplainer, lang]);
+  }, [camPool, camPickId, camRunning, ensureTrainer, ensureExplainer, lang, classNames]);
 
   const lastDiag = state.diagnoses[state.diagnoses.length - 1];
   const lastLoss = curve.length ? curve[curve.length - 1].loss : 0;
@@ -1577,7 +1709,7 @@ export default function YoloStationPage() {
   // saveHead() 로 저장되어 STEP 4·캡스톤까지 그대로 이어진다. 다음 버튼은 막지 않고
   // (진짜 어려운 데이터로 자연스럽게 낮게 나올 수도 있으므로) ⑤ 채점 버튼 앞에
   // 안내만 띄운다.
-  const lastValAccNearChance = lastValAcc != null && lastValAcc <= 55;
+  const lastValAccNearChance = lastValAcc != null && lastValAcc <= (isRipeness ? 100 / CLASS_DEFS.length + 5 : 55);
   // learningRate가 기본값(정규 트랙 정답, F3 코드 셀 템플릿에서 항상 0.001로 고정)보다
   // 높을 때만 "learningRate를 너무 크게 준 판"이라고 안내한다 — 정규 트랙 학생은
   // learningRate를 건드릴 방법이 없어 애초에 기본값 그대로이므로, 이 경우 점수가
@@ -1600,7 +1732,7 @@ export default function YoloStationPage() {
   // ⑤ 채점이 진행되는 동안(또는 끝난 뒤) 실시간으로 보여줄 분수 — "맞음 n장 ÷ 시험 m장"
   const gradedCount = evalResults.length;
   const gradedCorrect = evalResults.filter(
-    (r) => (r.truthKey === "healthy") === (r.pred.classIdx === 0)
+    (r) => CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx
   ).length;
   const gradedPct = gradedCount > 0 ? Math.round((gradedCorrect / gradedCount) * 1000) / 10 : 0;
   // 누적 정확도 곡선 — x=채점한 장수, y=그 시점까지의 누적 정확도(%). evalResults가
@@ -1608,17 +1740,17 @@ export default function YoloStationPage() {
   const cumAccCurve = useMemo(() => {
     let ok = 0;
     return evalResults.map((r, i) => {
-      if ((r.truthKey === "healthy") === (r.pred.classIdx === 0)) ok++;
+      if (CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx) ok++;
       return { n: i + 1, acc: +((100 * ok) / (i + 1)).toFixed(1) };
     });
-  }, [evalResults]);
+  }, [evalResults, CLASS_DEFS]);
 
-  // 혼동행렬 집계 (병=양성) — 행=실제, 열=AI 판정
+  // 혼동행렬 집계: 모드별 양성 기준, 행=실제, 열=AI 판정
   const tests = state.yolo_tests;
-  const TP = tests.filter((t) => t.truth === "병" && t.pred === "병").length;
-  const FP = tests.filter((t) => t.truth === "건강" && t.pred === "병").length; // 오탐
-  const FN = tests.filter((t) => t.truth === "병" && t.pred === "건강").length; // 놓침
-  const TN = tests.filter((t) => t.truth === "건강" && t.pred === "건강").length;
+  const TP = tests.filter((t) => t.truth === taskDef.positive && t.pred === taskDef.positive).length;
+  const FP = tests.filter((t) => t.truth === taskDef.negative && t.pred === taskDef.positive).length; // 오탐
+  const FN = tests.filter((t) => t.truth === taskDef.positive && t.pred === taskDef.negative).length; // 놓침
+  const TN = tests.filter((t) => t.truth === taskDef.negative && t.pred === taskDef.negative).length;
   const precision = TP + FP > 0 ? Math.round((TP / (TP + FP)) * 100) : null;
   const holdCount = evalResults.filter((r) => r.pred.hold).length;
 
@@ -1637,7 +1769,7 @@ export default function YoloStationPage() {
   const holdoutReady = holdoutReadyForTrain;
 
   // ⑥ 실험 A(데이터 양) 미리 보기 — runQualityExp 의 slice(0, EXP_PER_CLASS)와 같은 계산.
-  //   견본 16장 같은 통상 경로에서는 항상 EXP_PER_CLASS 그대로지만, 학습 풀이 그보다
+  //   견본 50장 같은 통상 경로에서는 항상 EXP_PER_CLASS 그대로지만, 학습 풀이 그보다
   //   적게 남는 조합(최소 업로드 + 시험 문제를 많이 뺀 경우 등)에서는 실제로 남는
   //   장수가 더 적다 — 화면 문구·기록표가 실제로 학습에 쓰일 장수와 어긋나지 않도록
   //   버튼·안내문은 이 값을 쓴다(2050행 근처 runQualityExp 의 picked 계산과 동일 로직).
@@ -1673,7 +1805,7 @@ export default function YoloStationPage() {
     const total = evalResults.length;
     const judged = evalResults.filter((r) => r.pred.confidence >= threshold);
     const correct = judged.filter(
-      (r) => (r.truthKey === "healthy") === (r.pred.classIdx === 0)
+      (r) => CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx
     ).length;
     return {
       total,
@@ -1714,6 +1846,33 @@ export default function YoloStationPage() {
       ),
       content: (
         <div className="space-y-5">
+          <div className="flex gap-2 mb-4">
+            {(["leaf", "ripeness"] as const).map((key) => <button key={key} type="button"
+              className={`text-sm border-2 rounded-xl px-4 py-2 ${task === key ? "font-extrabold text-g1 bg-g5 border-g1" : "font-bold text-txt2 border-brd"}`} aria-pressed={task === key}
+              disabled={aiStatus !== "ready" || loadingCls !== null || uploadingCls !== null || capturing || phase === "train" || evaluating || expPhase !== null || camRunning || judging || biasBusy !== null}
+              onClick={async () => {
+                if (key === task) return;
+                const hasSavedModel = !!trainerRef.current?.getMeta(room);
+                if ((totalSamples > 0 || hasSavedModel || state.yolo_tests.length > 0 || state.yolo_runs.length > 0 || state.yolo_quality.length > 0 || state.yolo_loss_runs.length > 0) &&
+                  !window.confirm(pick(lang, "모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워져요. STEP 4에서 쓰려면 새 모드로 ⑤ 평가까지 다시 해야 해요. 바꿀까요?", "Changing modes clears collected photos, training and evaluation records, and this room's saved model. To use it in STEP 4, finish step 5 (evaluation) again in the new mode. Continue?"))) return;
+                clearYoloRuns(room);
+                clearYoloTests(room);
+                clearYoloQuality(room);
+                clearYoloLossRuns(room);
+                safeRemove(wizardKey("yolo", room));
+                safeSet(taskKey(room), key);
+                // 이전 모드의 저장 모델을 지워 STEP 4 가 옛 모드 모델로 판정하지 않게 한다.
+                // 새 화면이 옛 메타를 읽지 않도록 삭제를 기다린 뒤 다시 그린다.
+                try {
+                  await (await ensureTrainer()).deleteHead(room);
+                } catch {
+                  /* IndexedDB 차단 등: 메모리·메타는 deleteHead 안에서 이미 정리된다 */
+                }
+                onTaskChange(key);
+              }}>
+              {key === "leaf" ? pick(lang, "잎 질병 (2가지)", "Leaf disease (2 classes)") : pick(lang, "딸기 익음 (3단계)", "Strawberry ripeness (3 stages)")}
+            </button>)}
+          </div>
           <ConceptCard
             emoji={<Brain className="w-5 h-5 text-g1" />}
             title={pick(lang, "이번엔 진짜 학습이에요: 전이학습", "This time it's real training: transfer learning")}
@@ -1731,7 +1890,7 @@ export default function YoloStationPage() {
                   word="epoch"
                   desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 30여 장으로도 학습이 돼요.{" "}
+                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "20여 장으로도" : "100장 정도로도"} 학습이 돼요.{" "}
                 <b className="whitespace-nowrap">전이학습(transfer learning)</b>, Teachable Machine 과 같은 원리예요. 학습은
                 전부 <b>이 컴퓨터 안</b>에서 돌고, 사진은 어디로도 전송되지 않아요.
               </>,
@@ -1748,7 +1907,7 @@ export default function YoloStationPage() {
                   word="epochs"
                   desc="The number of times AI is shown the labeled photos, over and over."
                 />
-                . That&apos;s why training works with just 30-ish samples:{" "}
+                . That&apos;s why training works with just {isRipeness ? "20" : "100"}-ish samples:{" "}
                 <b>transfer learning</b>, the same idea behind Teachable Machine. Training runs
                 entirely <b>on this computer</b>; photos are never sent anywhere.
               </>
@@ -1777,7 +1936,7 @@ export default function YoloStationPage() {
             )}
           </p>
 
-          <div className="grid sm:grid-cols-2 gap-5 items-start">
+          <div className={`grid gap-5 items-start ${isRipeness ? "lg:grid-cols-3" : "sm:grid-cols-2"}`}>
             {CLASS_DEFS.map((cls) => {
               const list = samples[cls.key];
               const loading = loadingCls === cls.key;
@@ -1825,7 +1984,7 @@ export default function YoloStationPage() {
                       ? pick(lang, "견본 불러오기 완료", "Samples loaded")
                       : bundledState === "partial"
                       ? pick(lang, "일부만 불러왔어요. 다시 눌러 이어받기", "Only some loaded: tap again to resume")
-                      : pick(lang, "견본 불러오기 (딸기 잎 16장)", "Load samples (16 strawberry leaves)")}
+                      : isRipeness ? pick(lang, "견본 불러오기 (딸기 열매)", "Load samples (strawberry fruit)") : pick(lang, "견본 불러오기 (딸기 잎 50장)", "Load samples (50 strawberry leaves)")}
                   </button>
 
                   {/* 내 사진 올리기 — 파일 입력을 label 로 감싸 버튼처럼 보이게 한다
@@ -1854,7 +2013,7 @@ export default function YoloStationPage() {
                     />
                   </label>
 
-                  {list.length > 0 && <SampleThumbGrid list={list} name={name} lang={lang} />}
+                  {list.length > 0 && <SampleThumbGrid list={list} name={name} lang={lang} isRipeness={isRipeness} />}
                 </div>
               );
             })}
@@ -1873,8 +2032,8 @@ export default function YoloStationPage() {
       sub: camBlocked
         ? pick(
             lang,
-            "이 자리는 카메라를 쓸 수 없어 견본으로 이어가요. 견본도 진짜 딸기 잎 사진이라 학습은 그대로 돼요.",
-            "This seat can't use a camera, so we carry on with the samples. They're real strawberry-leaf photos, so training works the same."
+            (isRipeness ? "이 자리는 카메라를 쓸 수 없어 견본으로 이어가요. 견본도 진짜 딸기 열매 사진이라 학습은 그대로 돼요." : "이 자리는 카메라를 쓸 수 없어 견본으로 이어가요. 견본도 진짜 딸기 잎 사진이라 학습은 그대로 돼요."),
+            (isRipeness ? "This seat can't use a camera, so we carry on with the samples. They're real strawberry-fruit photos, so training works the same." : "This seat can't use a camera, so we carry on with the samples. They're real strawberry-leaf photos, so training works the same.")
           )
         : pick(
             lang,
@@ -1995,8 +2154,8 @@ export default function YoloStationPage() {
               <p className="text-xs text-txt3 mb-3">
                 {pick(
                   lang,
-                  "같은 잎을 같은 각도로 여러 장 찍으면 정확도가 부풀어요. 잎과 각도를 바꿔 가며 찍어요.",
-                  "Shooting the same leaf from the same angle repeatedly inflates accuracy. Vary the leaf and angle as you shoot."
+                  (isRipeness ? "같은 딸기를 같은 각도로 여러 장 찍으면 정확도가 부풀어요. 딸기와 각도를 바꿔 가며 찍어요." : "같은 잎을 같은 각도로 여러 장 찍으면 정확도가 부풀어요. 잎과 각도를 바꿔 가며 찍어요."),
+                  (isRipeness ? "Shooting the same strawberry from the same angle repeatedly inflates accuracy. Vary the strawberry and angle as you shoot." : "Shooting the same leaf from the same angle repeatedly inflates accuracy. Vary the leaf and angle as you shoot.")
                 )}
               </p>
               <div className="flex flex-wrap gap-2">
@@ -2202,14 +2361,14 @@ export default function YoloStationPage() {
                 <>
                   미션(심화): 학습을 한 번 돌려 정상 곡선을 본 다음, <b>learningRate</b>를{" "}
                   <b>0.1</b>로 올려 다시 학습해 보세요. loss가 큰 값에서 <b>더 안 내려가고</b>{" "}
-                  검증 점수가 <b>50%에 붙어</b> 버려요{" "}: 보폭이 너무 커서 최저점을 계속
+                  검증 점수가 <b>{isRipeness ? "약 33%에 붙어" : "50%에 붙어"}</b>{" "}버려요. 보폭이 너무 커서 최저점을 계속
                   건너뛴 거예요. 망가진 게 아니라 &lsquo;보폭이 크면 이렇게 된다&rsquo;를 눈으로 본
                   거예요. 실력은 늘 검증 점수로 봐요.
                 </>,
                 <>
                   Mission (advanced): train once and look at a healthy curve, then raise{" "}
                   <b>learningRate</b> to <b>0.1</b> and train again. The loss <b>stops coming
-                  down</b> and the validation score <b>sticks at 50%</b>{" "}: the steps are so
+                  down</b> and the validation score <b>{isRipeness ? "sticks at about 33%" : "sticks at 50%"}</b>: the steps are so
                   big that it keeps stepping over the bottom. Nothing is broken: you just watched
                   what &ldquo;too big a step&rdquo; looks like. Judge skill by the validation
                   score, always.
@@ -2562,13 +2721,13 @@ export default function YoloStationPage() {
                       ? pick(
                           lang,
                           <>
-                            방금 학습의 검증 점수가 {lastValAcc}%로 반반 수준이에요.
+                            방금 학습의 검증 점수가 {lastValAcc}%로 {isRipeness ? "무작위 선택 수준이에요." : "반반 수준이에요."}
                             learningRate를 너무 크게 준 판(미션 심화처럼)일 수 있어요. 지금 채점하면
                             이 결과가 그대로 저장돼요. 위 <b>학습</b> 단계로 돌아가 작은
                             learningRate(예: 0.001)로 다시 학습한 뒤 채점하는 걸 추천해요.
                           </>,
                           <>
-                            This run&apos;s validation score is {lastValAcc}%: close to a coin flip.
+                            This run&apos;s validation score is {lastValAcc}%: {isRipeness ? "close to random guessing." : "close to a coin flip."}
                             A learningRate set too high (like the advanced mission) can do this.
                             Grading now saves this result as-is. We recommend going back to the{" "}
                             <b>Training</b> step, retraining with a smaller learningRate (e.g. 0.001),
@@ -2578,7 +2737,7 @@ export default function YoloStationPage() {
                       : pick(
                           lang,
                           <>
-                            방금 학습의 검증 점수가 {lastValAcc}%로 반반 수준이에요.
+                            방금 학습의 검증 점수가 {lastValAcc}%로 {isRipeness ? "무작위 선택 수준이에요." : "반반 수준이에요."}
                             learningRate는 이미 기본값(0.001) 이하라 그게 원인은 아니에요. 시험
                             문제가 유난히 어려웠거나 홀드아웃 장수가 적어 우연히 낮게 나왔을 수
                             있어요. 지금 채점하면 이 결과가 그대로 저장돼요. 궁금하면 위{" "}
@@ -2586,8 +2745,7 @@ export default function YoloStationPage() {
                             모아 다시 학습해 봐도 좋아요.
                           </>,
                           <>
-                            This run&apos;s validation score is {lastValAcc}%: close to a coin
-                            flip, but learningRate is already at or below the default (0.001), so
+                            This run&apos;s validation score is {lastValAcc}%: {isRipeness ? "close to random guessing" : "close to a coin flip"}, but learningRate is already at or below the default (0.001), so
                             that&apos;s not the cause. The test questions may have been unusually
                             hard, or the holdout sample is small enough for this to happen by
                             chance. Grading now saves this result as-is: if you&apos;re curious,
@@ -2599,7 +2757,7 @@ export default function YoloStationPage() {
                 </div>
               )}
               <button
-                onClick={evaluate}
+                onClick={() => evaluate()}
                 disabled={evaluating || holdout.length === 0}
                 className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 mb-4"
               >
@@ -2628,7 +2786,7 @@ export default function YoloStationPage() {
                 </div>
               )}
 
-              {evalResults.length > 0 && <EvalResultsGrid results={evalResults} lang={lang} />}
+              {evalResults.length > 0 && <EvalResultsGrid classes={CLASS_DEFS} results={evalResults} lang={lang} />}
 
               {tests.length > 0 && (
                 <>
@@ -2665,24 +2823,35 @@ export default function YoloStationPage() {
                     </div>
                   )}
 
+                  {/* 익음 모드는 3단계를 「다 익음 대 나머지」 두 칸으로 접어 센다. 덜↔반쯤 오답이
+                      표에서는 맞음 칸에 들어가 위 정확도와 어긋나 보이므로 그 사실을 먼저 말한다 */}
+                  {isRipeness && (
+                    <p className="text-xs text-txt3 mb-2 max-w-md">
+                      {pick(
+                        lang,
+                        "이 표는 「다 익음」(수확할 딸기)과 「아직」(덜 익음·반쯤 익음) 두 칸으로만 세요. 그래서 덜 익음과 반쯤 익음을 서로 헷갈린 사진은 이 표에서는 맞음 칸에 들어가고, 위 정확도에서는 틀림으로 세요.",
+                        "This table only counts two groups: Ripe (ready to pick) and Not yet (unripe or half-ripe). A photo where unripe and half-ripe were mixed up lands in a correct cell here, but counts as wrong in the accuracy above."
+                      )}
+                    </p>
+                  )}
                   {/* 혼동행렬 — 행=실제, 열=AI 판정 (교안 핵심 개념) */}
                   <div className="overflow-hidden rounded-xl border border-brd max-w-md">
                     <table className="w-full text-sm text-center">
                       <thead>
                         <tr className="text-txt3 bg-[#F7F7F4]">
                           <th className="px-3 py-2 font-semibold text-left">{pick(lang, "실제 \\ 판정", "Actual \\ Predicted")}</th>
-                          <th className="px-3 py-2 font-semibold">{pick(lang, "건강", "Healthy")}</th>
-                          <th className="px-3 py-2 font-semibold">{pick(lang, "병", "Disease")}</th>
+                          <th className="px-3 py-2 font-semibold">{pick(lang, taskDef.negative, isRipeness ? "Not yet" : "Healthy")}</th>
+                          <th className="px-3 py-2 font-semibold">{pick(lang, taskDef.positive, isRipeness ? "Ripe" : "Disease")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr className="border-t border-brd">
-                          <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">{pick(lang, "건강", "Healthy")}</td>
+                          <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">{pick(lang, taskDef.negative, isRipeness ? "Not yet" : "Healthy")}</td>
                           <td className="px-3 py-2 font-mono font-bold text-g1">{TN}</td>
                           <td className="px-3 py-2 font-mono font-bold text-red">{FP}</td>
                         </tr>
                         <tr className="border-t border-brd">
-                          <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">{pick(lang, "병", "Disease")}</td>
+                          <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">{pick(lang, taskDef.positive, isRipeness ? "Ripe" : "Disease")}</td>
                           <td className="px-3 py-2 font-mono font-bold text-txt2">{FN}</td>
                           <td className="px-3 py-2 font-mono font-bold text-g1">{TP}</td>
                         </tr>
@@ -2706,7 +2875,7 @@ export default function YoloStationPage() {
                   {/* 해설은 이번 성적표에서 실제로 많이 난 실수를 짚는다 — 오탐이 0인데
                       오탐 이야기만 하면 학생이 자기 표와 글을 연결하지 못한다. */}
                   <p className="text-xs text-txt3 mt-2.5 leading-relaxed">
-                    {FN > FP ? (
+                    {isRipeness ? pick(lang, "오탐은 덜 익은 딸기를 다 익었다고 판단해 덜 익은 딸기를 따게 해요. 놓침은 다 익은 딸기를 아직이라고 판단해 수확 때를 놓치게 해요.", "False positives mean picking unripe strawberries as ripe. False negatives mean missing the harvest time for ripe strawberries.") : FN > FP ? (
                       pick(
                         lang,
                         <>
@@ -2778,14 +2947,14 @@ export default function YoloStationPage() {
                   {pick(
                     lang,
                     <>
-                      위 혼동행렬의 내 실측값(tp·fp·fn)으로 <b>정밀도 → 재현율 → F1</b>을 차례로
-                      직접 계산해요. 정밀도는 &lsquo;병이라고 한 것 중 맞은 비율&rsquo;, 재현율은
-                      &lsquo;진짜 병 중 찾아낸 비율&rsquo;이에요.
+                      위 혼동행렬의 내 실측값(tp·fp·fn)으로 <b>정밀도 → 재현율 → F1</b>을 차례로{" "}
+                      {isRipeness ? "직접 계산해요. 정밀도는 ‘다 익었다고 한 것 중 맞은 비율’, 재현율은 ‘다 익은 딸기 중 찾아낸 비율’이에요." : <>직접 계산해요. 정밀도는 &lsquo;병이라고 한 것 중 맞은 비율&rsquo;, 재현율은
+                      &lsquo;진짜 병 중 찾아낸 비율&rsquo;이에요.</>}
                     </>,
                     <>
                       Use your own confusion-matrix values (tp, fp, fn) to compute{" "}
-                      <b>precision → recall → F1</b>{" "}in order. Precision is &lsquo;of what I called
-                      disease, how much was right&rsquo;; recall is &lsquo;of the real disease, how
+                      <b>precision → recall → F1</b>{" "}in order. Precision is &lsquo;of what I called{" "}
+                      {isRipeness ? "ripe fruit" : "disease"}, how much was right&rsquo;; recall is &lsquo;of the real {isRipeness ? "ripe fruit" : "disease"}, how
                       much I found&rsquo;.
                     </>
                   )}
@@ -2819,8 +2988,8 @@ export default function YoloStationPage() {
                         )
                       : pick(
                           lang,
-                          "이번 시험에서는 '병'이라고 판정한 사진이 없어서 0으로 나누게 돼요. 값을 매길 수 없어요.",
-                          "No photo was judged 'disease' this time, so this divides by zero. There's no value to report."
+                          (isRipeness ? "이번 시험에서는 '익음'이라고 판정한 사진이 없어서 0으로 나누게 돼요. 값을 매길 수 없어요." : "이번 시험에서는 '병'이라고 판정한 사진이 없어서 0으로 나누게 돼요. 값을 매길 수 없어요."),
+                          (isRipeness ? "No photo was judged 'ripe' this time, so this divides by zero. There's no value to report." : "No photo was judged 'disease' this time, so this divides by zero. There's no value to report.")
                         )}
                   </p>
                 )}
@@ -2834,8 +3003,8 @@ export default function YoloStationPage() {
                       prefixLines={[
                         pick(
                           lang,
-                          `// 내 결과: tp = ${TP}, fn = ${FN}   (fn = 진짜 병인데 건강하다고 놓친 장수)`,
-                          `// my result: tp = ${TP}, fn = ${FN}   (fn = truly diseased but called healthy)`
+                          (isRipeness ? `// 내 결과: tp = ${TP}, fn = ${FN}   (fn = 다 익은 딸기인데 아직이라고 놓친 장수)` : `// 내 결과: tp = ${TP}, fn = ${FN}   (fn = 진짜 병인데 건강하다고 놓친 장수)`),
+                          (isRipeness ? `// my result: tp = ${TP}, fn = ${FN}   (fn = ripe but called not yet)` : `// my result: tp = ${TP}, fn = ${FN}   (fn = truly diseased but called healthy)`)
                         ),
                         pick(
                           lang,
@@ -2856,13 +3025,13 @@ export default function YoloStationPage() {
                         {TP + FN > 0
                           ? pick(
                               lang,
-                              `recall = ${Math.round((TP / (TP + FN)) * 100)}%: 진짜 병 ${TP + FN}장 중 ${TP}장을 찾아냈어요.`,
-                              `recall = ${Math.round((TP / (TP + FN)) * 100)}%. You found ${TP} of the ${TP + FN} truly diseased photos.`
+                              (isRipeness ? `recall = ${Math.round((TP / (TP + FN)) * 100)}%: 다 익은 딸기 ${TP + FN}장 중 ${TP}장을 찾아냈어요.` : `recall = ${Math.round((TP / (TP + FN)) * 100)}%: 진짜 병 ${TP + FN}장 중 ${TP}장을 찾아냈어요.`),
+                              (isRipeness ? `recall = ${Math.round((TP / (TP + FN)) * 100)}%. You found ${TP} of the ${TP + FN} ripe photos.` : `recall = ${Math.round((TP / (TP + FN)) * 100)}%. You found ${TP} of the ${TP + FN} truly diseased photos.`)
                             )
                           : pick(
                               lang,
-                              "이번 시험에는 진짜 '병' 사진이 없어서 0으로 나누게 돼요. 값을 매길 수 없어요.",
-                              "There were no truly diseased photos this time, so this divides by zero. There's no value to report."
+                              (isRipeness ? "이번 시험에는 진짜 '익음' 사진이 없어서 0으로 나누게 돼요. 값을 매길 수 없어요." : "이번 시험에는 진짜 '병' 사진이 없어서 0으로 나누게 돼요. 값을 매길 수 없어요."),
+                              (isRipeness ? "There were no ripe photos this time, so this divides by zero. There's no value to report." : "There were no truly diseased photos this time, so this divides by zero. There's no value to report.")
                             )}
                       </p>
                     )}
@@ -3124,8 +3293,15 @@ export default function YoloStationPage() {
                             "이번엔 데이터가 실제로 줄지 않았어요. 학습 풀이 이미 목표 장수보다 적어서 기준 모델과 똑같은 사진으로 다시 학습됐어요. 그러니 점수 차이는 데이터 양이 아니라 학습마다 조금씩 다르게 시작하는 우연일 뿐이에요.",
                             "This time the data didn't actually shrink. The training pool was already smaller than the target, so this run retrained on the very same photos as the baseline. So any score gap here isn't about data amount. It's just the randomness between training runs."
                           )
-                        : finalAcc - expA.acc > 0
+                        : // 위 CompareStat 과 같은 반올림으로 갈라야 위아래 문구가 엇갈리지 않는다
+                        Math.round((finalAcc - expA.acc) * 10) / 10 > 0
                         ? pick(lang, "데이터가 적으면 모델이 배울 재료가 부족해요.", "With less data, the model has less material to learn from.")
+                        : Math.round((finalAcc - expA.acc) * 10) / 10 === 0
+                        ? pick(
+                            lang,
+                            `이번 판은 두 모델의 점수가 같았어요. 시험 문제가 ${holdout.length}장뿐이라 한 장만 달라져도 ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10}%p가 움직여요. 여러 번 돌려 보면 대체로 데이터가 많은 쪽이 유리해요.`,
+                            `This time both models scored the same. With only ${holdout.length} test questions, one photo swings the score by ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10} points. Run it several times and more data usually wins out.`
+                          )
                         : pick(
                             lang,
                             `이번 판은 적은 데이터가 더 나았네요. 시험 문제가 ${holdout.length}장뿐이라 한 장만 달라져도 ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10}%p가 움직여요. 여러 번 돌려 보면 대체로 데이터가 많은 쪽이 유리해요.`,
@@ -3145,20 +3321,21 @@ export default function YoloStationPage() {
                   {pick(
                     lang,
                     <>
-                      학습 사진 몇 장의 라벨(정답표)을 <b>일부러 반대로</b> 붙이고 다시
+                      학습 사진 몇 장의 라벨(정답표)을 <b>{isRipeness ? "일부러 다른 단계로" : "일부러 반대로"}</b> 붙이고 다시
                       학습해 봐요. 라벨은 이 실험 안에서만 뒤집어요. 진짜 데이터와 저장된
                       모델은 그대로예요.
                     </>,
                     <>
-                      Let&apos;s flip the label (answer) on a few training photos{" "}
-                      <b>on purpose</b>{" "}
+                      Let&apos;s {isRipeness ? "switch" : "flip"} the label (answer) on a few training photos{" "}
+                      <b>{isRipeness ? "to a different stage on purpose" : "on purpose"}</b>{" "}
                       and retrain. The flip only happens inside this experiment. The real data
                       and saved model stay untouched.
                     </>
                   )}
                 </p>
                 <div className="flex flex-wrap gap-2 max-w-xl">
-                  {[2, 4].map((n) => (
+                  {/* 학습 사진 대비 비율을 맞춘다: 잎은 견본 50장씩이라 약 80장, 열매는 약 20장 */}
+                  {(isRipeness ? [2, 4] : [5, 10]).map((n) => (
                     <button
                       key={n}
                       onClick={() => runQualityExp("B", n)}
@@ -3288,7 +3465,7 @@ export default function YoloStationPage() {
                 바꿔 다시 채점한 값이에요.
               </>,
               <>
-                Below the threshold confidence, the model says {holdLabelText(lang)}{" "}: it
+                Below the threshold confidence, the model says {holdLabelText(lang)}: it
                 doesn&apos;t judge at all. The numbers below are the confidence your model actually
                 gave each photo in step 5, re-graded with only the threshold changed.
               </>
@@ -3453,6 +3630,7 @@ export default function YoloStationPage() {
             ) : (
               <>
                 <CamPickerGrid
+                  classes={CLASS_DEFS}
                   list={camPool}
                   selectedId={camPickId}
                   onSelect={setCamPickId}
@@ -3558,8 +3736,8 @@ export default function YoloStationPage() {
                       <p className="text-xs text-txt3 mt-2">
                         {pick(
                           lang,
-                          "잎이 아닌 배경이 빨갛게 나오면, 그 판정은 의심해 보세요. 판단보류를 두는 이유와 같아요.",
-                          "If the background, not the leaf, comes out red, be suspicious of that judgment. The same reason we hold judgment at low confidence."
+                          (isRipeness ? "딸기가 아닌 배경이 빨갛게 나오면, 그 판정은 의심해 보세요. 판단보류를 두는 이유와 같아요." : "잎이 아닌 배경이 빨갛게 나오면, 그 판정은 의심해 보세요. 판단보류를 두는 이유와 같아요."),
+                          (isRipeness ? "If the background, not the strawberry, comes out red, be suspicious of that judgment. The same reason we hold judgment at low confidence." : "If the background, not the leaf, comes out red, be suspicious of that judgment. The same reason we hold judgment at low confidence.")
                         )}
                       </p>
                     </div>
@@ -3588,8 +3766,8 @@ export default function YoloStationPage() {
                     lang,
                     <>
                       방금 학습한 <b>내 모델</b>에 시험 문제 한 장을 무작위로 넣어봐요. 신뢰도가{" "}
-                      <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)}결과는 DB에
-                      저장돼요.
+                      <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)}로 남겨요. 결과는
+                      DB에 저장돼요.
                     </>,
                     <>
                       Feed <b>your model</b>, just trained, a random test question. Below{" "}
@@ -3605,7 +3783,7 @@ export default function YoloStationPage() {
                     className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
                   >
                     <Leaf className="w-4 h-4 shrink-0" />
-                    {judging ? pick(lang, "판정 중…", "Judging…") : pick(lang, "새 잎 사진 진단하기", "Diagnose a new leaf photo")}
+                    {judging ? pick(lang, "판정 중…", "Judging…") : pick(lang, (isRipeness ? "새 딸기 사진 진단하기" : "새 잎 사진 진단하기"), (isRipeness ? "Diagnose a new strawberry photo" : "Diagnose a new leaf photo"))}
                   </button>
 
                   {/* 내 사진으로 진단 — ①의 addFiles 와 같은 label+sr-only input 패턴, 단일 파일 */}
@@ -3640,11 +3818,11 @@ export default function YoloStationPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
                     <img
                       src={lastDiagThumb}
-                      alt={pick(lang, "방금 진단한 잎 사진", "The leaf photo just diagnosed")}
+                      alt={pick(lang, (isRipeness ? "방금 진단한 딸기 사진" : "방금 진단한 잎 사진"), (isRipeness ? "The strawberry photo just diagnosed" : "The leaf photo just diagnosed"))}
                       className="w-20 h-20 rounded-lg border border-brd object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      {lastDiag.label === HOLD_LABEL ? (
+                      {lastDiag.label.split(" · 익음 정도 ")[0] === HOLD_LABEL ? (
                         <>
                           <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {holdLabelText(lang)}
@@ -3668,13 +3846,17 @@ export default function YoloStationPage() {
                                 )?.color ?? "#999",
                             }}
                           >
-                            {aiLabelText(lastDiag.label, lang)}
+                            {aiLabelText(lastDiag.label.split(" · 익음 정도 ")[0], lang)}
                           </span>
                           <p className="text-sm font-extrabold text-g1 mt-1.5">
                             {pick(lang, `신뢰도 ${lastDiag.confidence}%`, `Confidence ${lastDiag.confidence}%`)}
                           </p>
                         </>
                       )}
+                      {isRipeness && diagPercent !== null && <div className="mt-2">
+                        <p className="text-sm text-txt2">{pick(lang, `익음 정도 약 ${diagPercent}%`, `About ${diagPercent}% ripe`)}</p>
+                        <p className="text-xs text-txt3">{pick(lang, "단계별 확률에 0·50·100을 곱해 더한 값으로, 신뢰도(AI가 얼마나 확신하는지)와는 다른 숫자예요.", "This adds stage probabilities weighted by 0, 50 and 100; it differs from confidence (how certain the AI is).")}</p>
+                      </div>}
                     </div>
                   </div>
                 )}
@@ -3690,13 +3872,13 @@ export default function YoloStationPage() {
                     <>
                       새로 고쳐서 이 화면의 견본과 학습 상태는 사라졌어요. 하지만{" "}
                       <b>학습해 둔 모델은 이 PC에 저장돼 있어요</b> (홀드아웃 정확도{" "}
-                      {savedMeta.accuracy}%): <b>STEP 4</b>에서 웹캠으로 찍은
-                      잎을 판정하는 데 그대로 쓸 수 있어요.
+                      {savedMeta.accuracy}%): <b>STEP 4</b>에서 웹캠으로 찍은{" "}
+                      {isRipeness ? "딸기를" : "잎을"} 판정하는 데 그대로 쓸 수 있어요.
                     </>,
                     <>
                       This screen&apos;s samples and training state were lost on refresh. But{" "}
                       <b>the trained model is still saved on this PC</b> (holdout accuracy{" "}
-                      {savedMeta.accuracy}%): <b>STEP 4</b> can still use it to judge leaves
+                      {savedMeta.accuracy}%): <b>STEP 4</b> can still use it to judge {isRipeness ? "strawberries" : "leaves"}{" "}
                       shot with the webcam.
                     </>
                   )}
@@ -3739,7 +3921,7 @@ export default function YoloStationPage() {
               table="diagnoses"
               columns={DIAG_COLUMNS}
               rows={state.diagnoses}
-              emptyHint={pick(lang, "'새 잎 사진 진단하기'를 누르면 결과가 쌓여요.", "Tap 'Diagnose a new leaf photo' to start stacking results.")}
+              emptyHint={isRipeness ? pick(lang, "'새 딸기 사진 진단하기'를 누르면 결과가 쌓여요.", "Tap 'Diagnose a new strawberry photo' to start stacking results.") : pick(lang, "'새 잎 사진 진단하기'를 누르면 결과가 쌓여요.", "Tap 'Diagnose a new leaf photo' to start stacking results.")}
               format={diagFormat}
             />
             {active && (
@@ -3770,37 +3952,292 @@ export default function YoloStationPage() {
                           lang,
                           <>
                             학습된 모델은 <b>이 PC 브라우저(IndexedDB)</b>에 방 번호별로
-                            저장됐어요. <b>STEP 4</b>에서 이 모델로 잎을 판정해요. 웹캠이 있으면
-                            직접 찍은 잎으로, 없으면 체험 카메라의 견본 잎으로 해요.
+                            저장됐어요. <b>STEP 4</b>에서 이 모델로 {isRipeness ? "딸기를" : "잎을"} 판정해요. 웹캠이 있으면
+                            직접 찍은 {isRipeness ? "딸기로" : "잎으로"}, 없으면 체험 카메라의 견본 {isRipeness ? "딸기로" : "잎으로"} 해요.
                           </>,
                           <>
                             The trained model is saved per room in{" "}
-                            <b>this PC&apos;s browser (IndexedDB)</b>. <b>STEP 4</b> judges leaves
-                            with this model. Ones you shoot yourself if a webcam is available, or
-                            sample leaves from the practice camera if not.
+                            <b>this PC&apos;s browser (IndexedDB)</b>. <b>STEP 4</b> judges {isRipeness ? "strawberries" : "leaves"}
+                            {" "}with this model. Ones you shoot yourself if a webcam is available, or
+                            sample {isRipeness ? "strawberries" : "leaves"} from the practice camera if not.
                           </>
                         )}
                   </p>
                 </div>
-                <DoneBanner href="/control/camera" cta={<span className="inline-flex items-center gap-1.5"><Camera className="w-4 h-4" />{pick(lang, "STEP 4로", "To STEP 4")}</span>}>
+                {/* 잎 모드는 ⑨ 편향 찾기가 남아 있다 — 예전 「STEP 4로」 배너가 ⑨와 STEP 3을 건너뛰게 했다 */}
+                <DoneNote>
                   {pick(
                     lang,
-                    <>AI 진단 기능이 켜졌어요! (홀드아웃 정확도{" "}{String(state.stations.yolo.payload.accuracy ?? "")}%)</>,
-                    <>AI diagnosis is on! (Holdout accuracy {String(state.stations.yolo.payload.accuracy ?? "")}%)</>
+                    <>
+                      AI 진단 기능이 켜졌어요! (홀드아웃 정확도{" "}{String(state.stations.yolo.payload.accuracy ?? "")}%)
+                      {isRipeness ? "" : " 이어서 ⑨ 데이터 편향 찾기까지 해요."}
+                    </>,
+                    <>
+                      AI diagnosis is on! (Holdout accuracy {String(state.stations.yolo.payload.accuracy ?? "")}%)
+                      {isRipeness ? "" : " Next, finish step 9: find the data bias."}
+                    </>
                   )}
-                </DoneBanner>
-                <button
-                  onClick={() => deactivateStation(room, "yolo")}
-                  className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
-                >
-                  {pick(lang, "연결 해제", "Disconnect")}
-                </button>
+                </DoneNote>
+                <TroubleFold>
+                  <button
+                    onClick={() => deactivateStation(room, "yolo")}
+                    className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
+                  >
+                    {pick(lang, "연결 해제", "Disconnect")}
+                  </button>
+                </TroubleFold>
               </>
             )}
           </aside>
         </div>
       ),
     },
+
+    // ── ⑨ 데이터 편향 찾기 (잎 모드만) ──
+    ...(isRipeness
+      ? []
+      : [
+          {
+            key: "bias",
+            label: pick(lang, "편향 찾기", "Find the bias"),
+            title: pick(lang, "데이터 편향 찾기", "Find the data bias"),
+            sub: pick(
+              lang,
+              "건강한 잎인데 왜 병해라고 할까요? 이유를 찾고, 데이터를 고쳐 다시 학습해요",
+              "Why does it call a healthy leaf diseased? Find the reason, fix the data, and train again"
+            ),
+            content: !evaluated && !biasBefore ? (
+              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm text-sm text-txt2">
+                {pick(lang, "⑤ 홀드아웃 평가를 마치면 열려요.", "Opens once step 5 (Evaluation) is done.")}
+              </div>
+            ) : (
+              <div className="space-y-5 max-w-3xl">
+                {/* 1. 새 사진으로 판정: 시험 점수는 높은데 실제 건강한 잎을 병해라고 한다 */}
+                <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+                  <h3 className="text-base font-extrabold mb-1.5">
+                    {pick(lang, "1. 농장에서 새로 찍은 건강한 잎", "1. New healthy leaves from the farm")}
+                  </h3>
+                  <p className="text-sm text-txt2 mb-3">
+                    {pick(
+                      lang,
+                      <>
+                        농장에서 새로 찍어 온 사진이에요. <b>전부 건강한 잎</b>이에요. 시험 문제를{" "}
+                        <b>{biasBefore?.acc ?? finalAcc}%</b> 맞힌 내 모델은 몇 장을 건강하다고 맞힐까요?
+                      </>,
+                      <>
+                        {"New photos from the farm. "}<b>{"Every one is a healthy leaf"}</b>
+                        {". Your model scored "}<b>{biasBefore?.acc ?? finalAcc}%</b>
+                        {" on the test set. How many will it call healthy?"}
+                      </>
+                    )}
+                  </p>
+                  {!biasBefore ? (
+                    <button
+                      onClick={() => runBiasTest("before", finalAcc)}
+                      disabled={running}
+                      className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                    >
+                      <Leaf className="w-4 h-4 shrink-0" />
+                      {biasBusy === "test" ? pick(lang, "판정 중…", "Judging…") : pick(lang, "내 모델로 판정하기", "Judge with my model")}
+                    </button>
+                  ) : (
+                    <>
+                      <ExpResultsGrid results={biasBefore.results} />
+                      <p className="text-sm font-bold">
+                        {biasBefore.correct < biasBefore.results.length
+                          ? pick(
+                              lang,
+                              `${biasBefore.results.length}장 중 ${biasBefore.correct}장만 건강한 잎으로 맞혔어요. 나머지 ${biasBefore.results.length - biasBefore.correct}장은 병해라고 했어요. 멀쩡한 잎에 약을 치게 되는 셈이에요.`,
+                              `Only ${biasBefore.correct} of ${biasBefore.results.length} were called healthy. It called the other ${biasBefore.results.length - biasBefore.correct} diseased, so healthy leaves would get sprayed.`
+                            )
+                          : pick(
+                              lang,
+                              `${biasBefore.results.length}장을 모두 건강한 잎으로 맞혔어요. 이번 모델은 잘 맞혔지만, 아래에서 견본 두 상자가 병 말고 무엇이 다른지 찾아봐요.`,
+                              `All ${biasBefore.results.length} were called healthy. This model did well, but below, look for what else differs between the two sample boxes.`
+                            )}
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                {/* 2. 왜 그럴까? 정답 보기 전에 견본 두 상자를 비교하게 한다 */}
+                {biasBefore && (
+                  <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <h3 className="text-base font-extrabold mb-1.5">
+                      {pick(lang, "2. 왜 그럴까요? 생각해 보기", "2. Why? Think it over")}
+                    </h3>
+                    <p className="text-sm text-txt2 mb-3">
+                      {pick(
+                        lang,
+                        <>
+                          내 모델이 공부한 견본을 다시 봐요. 건강한 잎 상자와 병해 잎 상자는{" "}
+                          <b>병 말고 또 무엇이</b> 다를까요? 잎 색뿐 아니라 사진을 어떻게 찍었는지도 살펴보고, 위에서 틀린 사진과 견줘 보세요.
+                        </>,
+                        <>
+                          {"Look again at the samples your model learned from. Apart from the disease, "}
+                          <b>{"what else"}</b>
+                          {" differs between the two boxes? Look at how each photo was taken, not just the color, and compare them with the photos it got wrong above."}
+                        </>
+                      )}
+                    </p>
+                    <div className="grid sm:grid-cols-2 gap-4 mb-4">
+                      {CLASS_DEFS.map((cls) => (
+                        <div key={cls.key}>
+                          <p className="text-xs font-bold text-txt3 mb-1.5">
+                            {pick(lang, `${clsName(cls, lang)} 견본`, `${clsName(cls, lang)} samples`)}
+                          </p>
+                          <div className="grid grid-cols-6 gap-1.5">
+                            {/* 고르게 12장. 50장 전부는 칸이 작아 앞·뒷면이 안 보인다 */}
+                            {samples[cls.key]
+                              .filter((s) => s.source === "견본")
+                              .filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 12)) === 0)
+                              .slice(0, 12)
+                              .map((s) => (
+                                <div key={s.id} className="rounded-sm overflow-hidden border border-brd aspect-square">
+                                  {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본 썸네일 */}
+                                  <img src={s.thumb} alt="" className="w-full h-full object-cover" />
+                                </div>
+                              ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {!biasReveal && (
+                      <button
+                        onClick={() => setBiasReveal(true)}
+                        className="inline-flex items-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3"
+                      >
+                        <Lightbulb className="w-4 h-4 shrink-0" />
+                        {pick(lang, "생각해 봤으면 정답 보기", "Thought about it? Show the answer")}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* 3. 데이터 편향 설명 + 4. 고쳐서 다시 학습 */}
+                {biasReveal && (
+                  <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <h3 className="text-base font-extrabold mb-1.5">{pick(lang, "3. 데이터 편향", "3. Data bias")}</h3>
+                    <p className="text-sm text-txt2 mb-2">
+                      {pick(
+                        lang,
+                        <>
+                          건강한 잎 견본은 거의 다 <b>잎 한 장을 가운데에 반듯하게</b> 찍은 사진이고, 병해 잎 견본은{" "}
+                          <b>병든 부분을 가까이, 비스듬히</b> 찍은 사진이 많아요(잎 뒷면도 많아요). 그래서 내 모델은 병의
+                          흔적보다 <b>「반듯하게 찍힌 잎이면 건강」</b>이라는 지름길을 배웠어요. 비스듬히 찍히거나 배경이 많이
+                          보이는 건강한 잎을 병해라고 한 거예요. 이렇게 학습 데이터가 한쪽으로 치우쳐 AI가 엉뚱한 기준을
+                          배우는 걸 <b>데이터 편향</b>이라고 해요.
+                        </>,
+                        <>
+                          {"The healthy samples are almost all "}<b>{"one whole leaf, centered and straight"}</b>
+                          {", while many diseased samples are "}<b>{"close-ups taken at an angle"}</b>
+                          {" (often of the leaf back). So instead of signs of disease, your model learned the shortcut "}<b>{"a neatly framed leaf means healthy"}</b>
+                          {", and called healthy leaves diseased when they were tilted or showed lots of background. When training data leans one way and the AI learns the wrong rule, that is "}
+                          <b>{"data bias"}</b>{"."}
+                        </>
+                      )}
+                    </p>
+                    <p className="text-sm text-txt2 mb-5">
+                      {pick(
+                        lang,
+                        "시험 문제도 같은 견본에서 골랐으니 같은 편향이 들어 있어요. 그래서 시험 점수만으로는 이 문제를 못 잡았어요.",
+                        "The test questions came from the same samples, so they share the same bias. That is why the test score alone could not catch it."
+                      )}
+                    </p>
+
+                    <h3 className="text-base font-extrabold mb-1.5">
+                      {pick(lang, "4. 편향 줄이고 다시 학습하기", "4. Reduce the bias and train again")}
+                    </h3>
+                    <p className="text-sm text-txt2 mb-3">
+                      {pick(
+                        lang,
+                        <>
+                          건강한 잎 상자에 <b>여러 각도로 찍은 건강한 잎</b> 사진을 더해요. 찍은 모양만으로는 더 이상 구분이
+                          안 되니 AI가 진짜 차이(병의 흔적)를 보게 돼요. 1번에서 판정한 사진과는 다른 농장 사진이에요.
+                        </>,
+                        <>
+                          {"Add "}<b>{"healthy leaves shot from many angles"}</b>
+                          {" to the healthy box. How a photo was framed no longer separates the classes, so the AI has to look at the real difference (signs of disease). These come from different farm photos than the ones judged in part 1."}
+                        </>
+                      )}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={addBiasFix}
+                        disabled={running || biasFixCount > 0}
+                        className="inline-flex items-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3 disabled:opacity-50"
+                      >
+                        <Upload className="w-4 h-4 shrink-0" />
+                        {biasBusy === "fix"
+                          ? pick(lang, "사진 특징 뽑는 중…", "Extracting embeddings…")
+                          : biasFixCount > 0
+                          ? pick(lang, `여러 각도 건강한 잎 ${biasFixCount}장 더했어요`, `Added ${biasFixCount} healthy leaves from many angles`)
+                          : pick(lang, "여러 각도로 찍은 건강한 잎 더하기", "Add healthy leaves from many angles")}
+                      </button>
+                      <button
+                        onClick={retrainForBias}
+                        disabled={running || biasFixCount === 0 || !canTrain}
+                        className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-4 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                      >
+                        <RefreshCw className="w-4 h-4 shrink-0" />
+                        {phase === "train"
+                          ? pick(lang, `다시 학습 중… epoch ${curve.length}/${curveTotal}`, `Training again… epoch ${curve.length}/${curveTotal}`)
+                          : evaluating
+                          ? pick(lang, "시험 문제 채점 중…", "Grading the test set…")
+                          : biasBusy === "test"
+                          ? pick(lang, "새 사진 판정 중…", "Judging the new photos…")
+                          : pick(lang, "다시 학습하고 채점하기", "Train again and grade")}
+                      </button>
+                    </div>
+
+                    {biasBefore && biasAfter && (
+                      <div className="mt-5">
+                        <div className="grid grid-cols-2 gap-3 max-w-md mb-3">
+                          <div className="rounded-xl bg-bg-main p-4">
+                            <p className="text-xs font-bold text-txt3">{pick(lang, "건강한 잎 새 사진", "New healthy leaves")}</p>
+                            <p className="text-2xl font-extrabold text-g1 leading-none mt-1.5 whitespace-nowrap">
+                              {biasBefore.correct} → {biasAfter.correct}
+                              <span className="text-base text-txt3"> /{biasAfter.results.length}</span>
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-bg-main p-4">
+                            <p className="text-xs font-bold text-txt3">{pick(lang, "시험 문제 정확도", "Test set accuracy")}</p>
+                            <p className="text-2xl font-extrabold text-txt2 leading-none mt-1.5 whitespace-nowrap">
+                              {biasBefore.acc ?? "?"}% → {biasAfter.acc ?? "?"}%
+                            </p>
+                          </div>
+                        </div>
+                        <ExpResultsGrid results={biasAfter.results} />
+                        <p className="text-sm text-txt2">
+                          {biasAfter.correct > biasBefore.correct
+                            ? pick(
+                                lang,
+                                "데이터를 고르게 모으니 AI가 찍은 모양이 아니라 잎 자체를 더 보게 됐어요. 좋은 AI는 고르게 모은 데이터에서 나와요. 고친 모델은 저장돼서 STEP 4에서 그대로 써요.",
+                                "With evenly collected data, the AI looks more at the leaf itself instead of how the photo was framed. Good AI comes from balanced data. The fixed model is saved and STEP 4 uses it."
+                              )
+                            : pick(
+                                lang,
+                                "이번에는 크게 나아지지 않았어요. 학습은 할 때마다 조금씩 달라져요. 한 번 더 다시 학습해 보세요.",
+                                "It didn't improve much this time. Training varies a little each run. Try training once more."
+                              )}
+                        </p>
+                        {biasBefore.acc != null && biasAfter.acc != null && biasAfter.acc < biasBefore.acc && (
+                          <p className="text-sm text-txt2 mt-2">
+                            {pick(
+                              lang,
+                              "시험 문제 정확도는 오히려 내려갔어요. 시험 문제도 같은 견본에서 골라 같은 편향이 들어 있어서, 지름길이 그 시험에서는 점수를 올려 주고 있었거든요. 편향을 잡으려면 시험 문제도 고르게 모아야 해요.",
+                              "The test set accuracy went down. The test questions came from the same biased samples, so the shortcut was helping on that test. To catch bias, the test set has to be collected evenly too."
+                            )}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ),
+          },
+        ]),
   ];
 
   return (
@@ -3809,7 +4246,7 @@ export default function YoloStationPage() {
         step={2}
         emoji={<Search className="w-8 h-8 text-g1" />}
         title={pick(lang, "AI 비전 학습", "AI vision training")}
-        sub={pick(lang, "병해 잎을 찾는 진짜 AI를 이 컴퓨터에서 직접 학습시켜요", "Train a real AI to spot diseased leaves, right on this computer")}
+        sub={pick(lang, (isRipeness ? "딸기 익음 단계를 구분하는 진짜 AI를 이 컴퓨터에서 직접 학습시켜요" : "병해 잎을 찾는 진짜 AI를 이 컴퓨터에서 직접 학습시켜요"), (isRipeness ? "Train a real AI to classify strawberry ripeness, right on this computer" : "Train a real AI to spot diseased leaves, right on this computer"))}
         active={active}
       />
 
@@ -3886,7 +4323,16 @@ export default function YoloStationPage() {
       </div>
 
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
-      <StepWizard storageKey={wizardKey("yolo", room)} steps={steps} />
+      <StepWizard
+        storageKey={wizardKey("yolo", room)}
+        steps={steps}
+        finish={{
+          href: "/control",
+          label: pick(lang, "STEP 2 끝 · 실습실로 ›", "STEP 2 done · Back to the lab ›"),
+          ready: active,
+          hint: pick(lang, "⑤ 홀드아웃 평가를 마치면 열려요", "Opens after the step 5 holdout test"),
+        }}
+      />
     </StationShell>
   );
 }

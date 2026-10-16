@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Check, ClipboardCheck, X } from "lucide-react";
 import { depthSummary, RoomState, Station, StationState } from "@/lib/sim";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { TestModeBanner } from "./shared";
+import { useWizardPos } from "./stepWizard";
 
 // ━━━ 교사 모니터링(ADR-001 옵션 A: 무서버 "진행 코드") ━━━
 // 4개 스테이션 표시 순서 + 짧은 라벨(교사가 뒤에서도 한눈에 읽도록)
@@ -33,6 +35,7 @@ export function ProgressBadge({
   stations: Record<Station, StationState>;
 }) {
   const lang = useLang();
+  const pos = useWizardPos();
   if (!room) return null; // 방이 아직 선택되지 않았으면 표시하지 않음
   return (
     <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap text-base sm:text-xl leading-none">
@@ -43,13 +46,30 @@ export function ProgressBadge({
       <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
         {PROGRESS_STATIONS.map(({ key, label }) => {
           const on = stations[key].active;
+          // ✓ 는 지금처럼 「연결됨」 기준(캡스톤 4/4 와 같은 뜻)이고, 지금 열린 STEP 에만
+          //   세부 위치(「AI 5/9」)를 덧붙인다 — 늦은 자리는 위치로 찾는다 (2026-10-16 점검)
+          const here = pos && pos.key.startsWith(`dg_wizard:${key}:`) ? pos : null;
+          const real = key === "sensor" && on && stations.sensor.payload?.mode === "real";
           return (
             <span
               key={key}
-              className={`font-extrabold whitespace-nowrap ${on ? "text-g1" : "text-txt3/80"}`}
+              aria-current={here ? "location" : undefined}
+              className={`font-extrabold whitespace-nowrap ${on ? "text-g1" : "text-txt3/80"} ${
+                here ? "underline decoration-2 underline-offset-4" : ""
+              }`}
             >
               {label[lang]}
               {on ? "✓" : "–"}
+              {here && (
+                <span className="ml-1 font-mono text-sm sm:text-base">
+                  {here.i + 1}/{here.n}
+                </span>
+              )}
+              {real && (
+                <span className="ml-1.5 inline-block align-middle text-xs font-bold text-white bg-g1 rounded-full px-2 py-0.5">
+                  {pick(lang, "실물", "Real")}
+                </span>
+              )}
             </span>
           );
         })}
@@ -197,6 +217,11 @@ export function TeacherCheckButton({
         <p className="font-mono text-2xl sm:text-3xl font-extrabold text-txt2 bg-bg-main border border-brd rounded-2xl px-6 py-3">
           {progressCode(room, stations)}
         </p>
+        {/* 테스트 모드 스위치는 이 오버레이에 두지 않는다 — 학생도 이 화면을 스스로 연다.
+            켜는 곳은 /teacher 「이 PC 정리」 한 곳이고, 여기서는 길만 알려 준다 */}
+        <Link href="/teacher" className="text-sm font-bold text-txt3 underline underline-offset-2 hover:text-g1">
+          {pick(lang, "선생님 화면 열기 (테스트 모드 · 이 PC 정리)", "Open the teacher screen (test mode · clean up this PC)")}
+        </Link>
       </div>
     </div>
   );

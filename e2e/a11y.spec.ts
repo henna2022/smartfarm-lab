@@ -96,7 +96,7 @@ test.describe("axe-core 접근성 감사", () => {
     const nextBtn = page.getByRole("button", { name: "다음 ›" });
 
     // 1단계 — 발급 절차
-    await expect(page.getByRole("heading", { name: "인증키 발급 받기" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "인증키 발급받기" })).toBeVisible();
     await scan(page, "03-weather-guide");
 
     // 2단계 — 편집기 (키 입력 전)
@@ -131,11 +131,11 @@ test.describe("axe-core 접근성 감사", () => {
 
     // 1단계 — 견본 데이터 불러오기
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
-    await expect(page.getByText("16장", { exact: true })).toHaveCount(1, {
+    await expect(page.getByText("50장", { exact: true })).toHaveCount(1, {
       timeout: 120_000,
     });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
-    await expect(page.getByText("16장", { exact: true })).toHaveCount(2, {
+    await expect(page.getByText("50장", { exact: true })).toHaveCount(2, {
       timeout: 120_000,
     });
     await scan(page, "05-yolo-samples");
@@ -175,11 +175,11 @@ test.describe("axe-core 접근성 감사", () => {
     await nextBtn.click();
     await page.getByRole("button", { name: /실험 A 시작/ }).click();
     // 결론 문구는 결과에 따라 갈린다 — 정확도가 떨어졌으면 "배울 재료가 부족해요",
-    // 오르거나 같으면 "이번 판은 적은 데이터가 더 나았네요…". 홀드아웃이 8장뿐이라
-    // 절반 가까이 후자가 나오므로 둘 중 하나가 뜨는 것으로 검증한다.
+    // 올랐으면 "이번 판은 적은 데이터가 더 나았네요…", 같으면 "두 모델의 점수가 같았어요…". 홀드아웃이 8장뿐이라
+    // 절반 가까이 뒤의 둘이 나오므로 셋 중 하나가 뜨는 것으로 검증한다.
     await expect(
       page
-        .getByText(/데이터가 적으면 모델이 배울 재료가 부족해요|이번 판은 적은 데이터가 더 나았네요/)
+        .getByText(/데이터가 적으면 모델이 배울 재료가 부족해요|이번 판은 적은 데이터가 더 나았네요|이번 판은 두 모델의 점수가 같았어요/)
         .first()
     ).toBeVisible({ timeout: 120_000 });
     await scan(page, "06d-yolo-quality");
@@ -319,7 +319,7 @@ test.describe("axe-core 접근성 감사", () => {
   test("퀴즈 /control/quiz", async ({ page }) => {
     await lockRoom(page);
     await page.goto("/control/quiz");
-    await expect(page.locator("fieldset")).toHaveCount(9);
+    await expect(page.locator("fieldset")).toHaveCount(10);
     await scan(page, "10-quiz");
   });
 
@@ -356,7 +356,7 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "12-en-app");
 
     await page.goto("/control/quiz");
-    await expect(page.locator("fieldset")).toHaveCount(9);
+    await expect(page.locator("fieldset")).toHaveCount(10);
     await scan(page, "13-en-quiz");
 
     await page.goto("/teacher");

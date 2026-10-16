@@ -18,7 +18,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useId, useRef, useState } from "react";
-import { Sprout, Database, FlaskConical, Languages, Play } from "lucide-react";
+import { Sprout, Database, FlaskConical, Languages, Play, Wifi, WifiOff, CloudOff } from "lucide-react";
 import {
   getLockedRoom,
   isStorageLimited,
@@ -656,21 +656,23 @@ export const CodeCell = memo(function CodeCell({
           />
         </div>
       )}
-      {/* 오류 콘솔 — 처음 어긋난 지점을 짚어 스스로 고치게 한다 */}
+      {/* 오류 콘솔 — 처음 어긋난 지점을 짚어 스스로 고치게 한다.
+          막힌 학생이 읽는 유일한 문장이라 본문 글꼴·14px. font-mono 로 두면 한글이 시스템
+          글꼴로 떨어져 11.5px 에 자간까지 벌어졌다 (2026-10-16 화면 점검 A1). 접두어만 mono. */}
       {error && (
         <div
           role="alert"
-          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] font-mono text-[11.5px] leading-relaxed text-[#fca5a5]"
+          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] text-sm leading-relaxed text-[#fca5a5]"
           style={{ animation: "fadeIn 0.2s ease-out" }}
         >
-          ERROR: {error}
+          <span className="font-mono font-bold">ERROR:</span> {error}
         </div>
       )}
       {/* 안내 줄 — 오류는 아니지만 값이 조정된 경우(클램프) 등 */}
       {!error && notice && (
         <div
           role="status"
-          className="px-3.5 py-2.5 bg-[#2a2411] border-t border-[#7f6a1d] font-mono text-[11.5px] leading-relaxed text-[#fde68a]"
+          className="px-3.5 py-2.5 bg-[#2a2411] border-t border-[#7f6a1d] text-sm leading-relaxed text-[#fde68a]"
           style={{ animation: "fadeIn 0.2s ease-out" }}
         >
           {notice}
@@ -680,7 +682,7 @@ export const CodeCell = memo(function CodeCell({
       {!error && success && (
         <div
           role="status"
-          className="px-3.5 py-2.5 bg-[#0c2818] border-t border-[#14532d] font-mono text-[11.5px] leading-relaxed text-[#7ee2b8]"
+          className="px-3.5 py-2.5 bg-[#0c2818] border-t border-[#14532d] text-sm leading-relaxed text-[#7ee2b8]"
           style={{ animation: "fadeIn 0.2s ease-out" }}
         >
           {success}
@@ -721,6 +723,8 @@ export function SupabasePanel({
   headerLabel,
   footer,
   showInsert = true,
+  source = "local",
+  status,
 }: {
   table: string;
   columns: Column[];
@@ -728,12 +732,19 @@ export function SupabasePanel({
   emptyHint?: string;
   format?: (key: string, value: unknown) => string;
   maxRows?: number;
-  /** 헤더 좌측 라벨 — 기본 "실습용 Supabase"("Practice Supabase") */
+  /** 헤더 좌측 라벨 — 기본은 source 에 따라 "실습용 데이터베이스" / "클라우드 데이터베이스 (Supabase)" */
   headerLabel?: string;
-  /** 하단 상태 줄 — 기본은 "rows: N · 실시간 반영됨" 문구 */
+  /** 하단 상태 줄 — 기본은 "rows: N · 이 PC에 저장" 문구 */
   footer?: React.ReactNode;
   /** false 면 방금 들어간 INSERT 문 미리보기를 생략한다 (기본 true) */
   showInsert?: boolean;
+  /** 이 표가 실제로 사는 곳. local = 이 PC 브라우저(lib/sim), cloud = 교육용 Supabase.
+   *  예전에는 모든 표에 초록 「● live」가 붙어 이 PC 표 5곳도 실시간 클라우드처럼 보였다
+   *  (2026-10-16 화면 점검 D1). 슬라이드의 「STEP 3에서 실제 클라우드 데이터베이스」와 맞춘다. */
+  source?: "local" | "cloud";
+  /** cloud 표의 보드 연결 상태 — 머리에 늘 보인다 (D2). text 는 「마지막 수신 8초 전」처럼 매초 바뀌고,
+   *  낭독기에는 tone 이 바뀔 때만 알린다(아래 sr-only status). */
+  status?: { tone: "ok" | "warn" | "down"; text: string };
 }) {
   const lang = useLang();
   // 호출부(각 화면)가 넘긴 emptyHint 는 다음 단계 몫이라 그대로 두고, 이 컴포넌트가
@@ -745,7 +756,18 @@ export function SupabasePanel({
       "아직 데이터가 없어요. 왼쪽에서 버튼을 눌러 전송해 보세요.",
       "No data yet. Click a button on the left to send some."
     );
-  const shownHeaderLabel = headerLabel ?? pick(lang, "실습용 Supabase", "Practice Supabase");
+  const shownHeaderLabel =
+    headerLabel ??
+    (source === "cloud"
+      ? pick(lang, "클라우드 데이터베이스 (Supabase)", "Cloud database (Supabase)")
+      : pick(lang, "실습용 데이터베이스", "Practice database"));
+  const toneText = status
+    ? {
+        ok: pick(lang, "보드 연결 정상", "Board connected"),
+        warn: pick(lang, "보드가 조용해요", "Board is quiet"),
+        down: pick(lang, "데이터베이스 연결 끊김", "Database connection lost"),
+      }[status.tone]
+    : "";
   const view = [...rows].reverse().slice(0, maxRows);
   const fmt = (k: string, v: unknown) =>
     format ? format(k, v) : v == null ? "—" : String(v);
@@ -766,19 +788,49 @@ export function SupabasePanel({
 
   return (
     <div className="rounded-2xl overflow-hidden bg-bg-card shadow-sm">
-      <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
+      {/* @container: 허브(272px)·STEP 오른쪽 단(약 526px)처럼 576px 안 되는 패널에서는 「public.」
+          접두어를 숨겨 표 이름 자리를 만든다 (긴 라벨·상태 칩과 함께여도 sensor_readings 가 다 보이게) */}
+      <div className="@container flex items-center gap-1.5 px-4 py-3 bg-[#1f2933]">
         <Database className="w-4 h-4 text-white shrink-0" />
         <span className="text-[13px] font-bold text-white whitespace-nowrap">
           {shownHeaderLabel}
         </span>
         <span className="text-xs font-mono text-[#9aa5b1] truncate max-sm:overflow-visible max-sm:whitespace-normal max-sm:break-all">
-          public.{table}
+          <span className="hidden @xl:inline">public.</span>
+          {table}
         </span>
-        {/* 장식이 아니라 수업 장치다: 이 표가 2초 폴링으로 실제 갱신 중임을 학생에게
-            알린다 — anti-slop(live-clock-eyebrow)에는 의도된 예외로 표시해 둔다 */}
-        <span data-slop-allow="live-clock-eyebrow" className="ml-auto flex items-center gap-1 text-[11px] font-bold text-g3">
-          <span className="w-1.5 h-1.5 rounded-full bg-g3 inline-block" /> live
-        </span>
+        {/* 출처·상태 칩 — 실제로 갱신되는 표(cloud)만 연결 상태를 말하고, 이 PC 표는 「이 PC」만.
+            색만으로 말하지 않게 아이콘과 글자를 함께 둔다 */}
+        {source === "cloud" && status ? (
+          <span
+            className={`ml-auto inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
+              status.tone === "ok"
+                ? "bg-g3 text-g1"
+                : status.tone === "warn"
+                ? "bg-[#B45309] text-white"
+                : "bg-red text-white"
+            }`}
+          >
+            {status.tone === "ok" ? (
+              <Wifi className="w-3.5 h-3.5 shrink-0" />
+            ) : status.tone === "warn" ? (
+              <WifiOff className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <CloudOff className="w-3.5 h-3.5 shrink-0" />
+            )}
+            {status.text}
+          </span>
+        ) : source === "local" ? (
+          <span className="ml-auto text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap bg-[#334155] text-[#cbd5e1]">
+            {pick(lang, "이 PC", "This PC")}
+          </span>
+        ) : null}
+        {/* 매초 바뀌는 「n초 전」은 읽지 않고, 정상·조용함·끊김이 바뀔 때만 알린다 */}
+        {status && (
+          <span className="sr-only" role={status.tone === "down" ? "alert" : "status"}>
+            {toneText}
+          </span>
+        )}
       </div>
 
       {showInsert && insertSql && (
@@ -843,7 +895,9 @@ export function SupabasePanel({
       <div className="px-4 py-2 text-[11px] text-txt3 border-t border-brd bg-[#FAFAF7]">
         {footer ?? (
           <>
-            {pick(lang, `rows: ${rows.length} · 실시간 반영됨`, `rows: ${rows.length} · live`)}
+            {source === "cloud"
+              ? `rows: ${rows.length}`
+              : pick(lang, `rows: ${rows.length} · 이 PC에 저장`, `rows: ${rows.length} · saved on this PC`)}
             {rows.length > maxRows
               ? pick(lang, ` · 최근 ${maxRows}행만 표시`, ` · showing the latest ${maxRows} rows`)
               : ""}
@@ -887,6 +941,46 @@ export function DoneBanner({
         {cta}
       </Link>
     </div>
+  );
+}
+
+// ━━━ 위저드 중간의 연결 확인 줄 — 나가는 버튼 없이 알리기만 한다 ━━━
+//   STEP 이 연결되는 순간은 대개 위저드 중간(STEP 2 ⑤, STEP 3 ②)이다. 예전에는 여기에
+//   DoneBanner(「실습실로 돌아가기」·「STEP 4로」)가 떠서 남은 단계(⑨ 편향 찾기, SQL 조회)를
+//   건너뛰게 했다. 나가는 길은 위저드 마지막 단계의 finish 버튼 하나뿐이다 (2026-10-16 화면 점검).
+export function DoneNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p
+      role="status"
+      className="rounded-xl bg-g5 border border-g4 text-g1 text-sm font-bold leading-relaxed px-4 py-3"
+      style={{ animation: "fadeIn 0.4s" }}
+    >
+      ✓ {children}
+    </p>
+  );
+}
+
+// ━━━ 「연결 해제」처럼 되돌리기 어려운 조작을 학생 주 흐름 밖으로 접어 둔다 ━━━
+//   확인창(window.confirm)은 쓰지 않는다 — 기본 포커스가 「확인」이라 Enter 한 번에 실행되고,
+//   대화상자 동안 폴링·학습 타이머가 멈춘다. 접어 두면 수업 중 실수로 누를 일만 사라진다.
+export function TroubleFold({ children }: { children: React.ReactNode }) {
+  const lang = useLang();
+  return (
+    <details className="text-sm text-txt3">
+      <summary className="cursor-pointer select-none font-bold w-fit hover:text-g1">
+        {pick(lang, "문제가 생겼을 때", "If something went wrong")}
+      </summary>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="leading-relaxed">
+          {pick(
+            lang,
+            "연결을 끊으면 이 STEP이 「미연결」로 돌아가고 캡스톤이 잠겨요. 선생님과 함께 눌러요.",
+            "Disconnecting sets this STEP back to “not connected” and locks the capstone. Press it together with your teacher."
+          )}
+        </p>
+        {children}
+      </div>
+    </details>
   );
 }
 

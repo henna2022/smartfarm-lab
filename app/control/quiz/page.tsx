@@ -1,7 +1,7 @@
 "use client";
 
 // ━━━ 마무리 골든벨 퀴즈 (PC 레이아웃, 로컬 채점) ━━━
-//   ▸ 4개 스테이션에서 배운 핵심 개념을 9문항으로 되짚어요.
+//   ▸ 4개 스테이션에서 배운 핵심 개념을 10문항으로 되짚어요.
 //   ▸ 답을 고르고 "채점하기"를 누르면 자동 채점 + 해설이 공개돼요.
 //   ▸ 점수는 방(room)별 실습 상태에 저장되어 교사확인 화면 배지에도 보여요.
 import { useEffect, useRef, useState } from "react";
@@ -44,7 +44,7 @@ type Quiz = {
 
 const OX: [string, string] = ["O", "X"];
 
-// ━━━ 9문항을 언어별로 완전히 이중화한다 — options·answer·explain 모두 그 언어
+// ━━━ 10문항을 언어별로 완전히 이중화한다. options·answer·explain 모두 그 언어
 //     안에서 자기완결적이어야 채점(picked === answer)이 맞는다. ━━━
 const QUIZZES_KO: Quiz[] = [
   {
@@ -104,6 +104,14 @@ const QUIZZES_KO: Quiz[] = [
     options: OX,
     answer: "O",
     explain: "확신이 낮을 때 억지로 단정하면 오히려 위험해요. 보류하고 사람이 다시 확인하는 게 안전해요.",
+  },
+  {
+    type: "ox",
+    q: "딸기 익음 모드에서 '익음 정도 52%'와 '신뢰도 96%'는 같은 것을 나타내는 숫자다.",
+    options: OX,
+    answer: "X",
+    explain:
+      "신뢰도는 AI가 고른 단계가 맞다고 얼마나 확신하는지예요. 익음 정도는 세 단계 확률에 0·50·100점을 매겨 평균 낸 값으로, 딸기가 얼마나 익었는지를 말해요. 그래서 '반쯤 익음'을 96% 확신해도 익음 정도는 52%가 나올 수 있어요.",
   },
   {
     type: "mc",
@@ -175,6 +183,14 @@ const QUIZZES_EN: Quiz[] = [
     answer: "O",
     explain:
       "Forcing a firm conclusion when confidence is low is actually risky. It's safer to hold off and let a person double-check.",
+  },
+  {
+    type: "ox",
+    q: "In strawberry ripeness mode, '52% ripe' and '96% confidence' are two numbers for the same thing.",
+    options: OX,
+    answer: "X",
+    explain:
+      "Confidence is how sure the AI is that the stage it picked is right. Ripeness scores the three stage probabilities as 0, 50 and 100 and averages them, so it tells how ripe the strawberry is. That's why the AI can be 96% sure of 'Half-ripe' while ripeness reads 52%.",
   },
   {
     type: "mc",
@@ -330,7 +346,7 @@ export default function QuizPage() {
   };
 
   // 채점·다시 풀기는 눌린 버튼 자체를 언마운트한다 — 그러면 포커스가 <body> 로 날아가,
-  //   키보드 사용자는 결과를 보려고 헤더부터 9문항을 다시 Tab 해서 내려와야 한다.
+  //   키보드 사용자는 결과를 보려고 헤더부터 10문항을 다시 Tab 해서 내려와야 한다.
   //   결과 패널로 포커스를 옮기고, 그 패널을 낭독에도 싣는다(role="status").
   const scorePanelRef = useRef<HTMLDivElement>(null);
   const firstQuestionRef = useRef<HTMLFieldSetElement>(null);

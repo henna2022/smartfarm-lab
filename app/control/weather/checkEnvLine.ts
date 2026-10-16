@@ -100,7 +100,7 @@ export function checkEnvLine(raw: string): EnvCheck {
   //  통과시키는 게 맞다. 여기서 다시 짚으면 도달할 수 없는 죽은 가지가 된다.)
   if (/\s/.test(name))
     return m(
-      `변수 이름 안에는 빈칸을 넣지 않아요. 두 단어는 밑줄(_)로 이어요. ${ENV_VAR_NAME}`,
+      `변수 이름 안에는 빈칸을 넣지 않아요. 단어 사이는 밑줄(_)로 이어요. ${ENV_VAR_NAME}`,
       `No spaces inside a variable name. Join words with an underscore (_): ${ENV_VAR_NAME}`
     );
 

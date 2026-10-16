@@ -60,7 +60,8 @@ import {
   StepTitle,
   FlowDiagram,
   SupabasePanel,
-  DoneBanner,
+  DoneNote,
+  TroubleFold,
   Term,
   useRequireRoom,
   CodeCell,
@@ -85,7 +86,6 @@ import {
   Power,
   PowerOff,
   RadioTower,
-  Sprout,
   Lightbulb,
   LightbulbOff,
   Fan,
@@ -1288,8 +1288,27 @@ function RealSensorLab({
         "아직 도착한 측정값이 없어요. 보드가 켜져 있는지 확인해 보세요.",
         "No readings have arrived yet. Check whether the board is powered on."
       )}
-      headerLabel={pick(lang, "교육용 Supabase (실제)", "Class Supabase (real)")}
-      footer={`${deviceId} · rows: ${readings.length} · ` + pick(lang, "2초마다 새로 가져옴", "refreshed every 2s")}
+      source="cloud"
+      // 보드 연결 상태를 표 머리에 늘 둔다 — 예전에는 ① 에만 있어서 ④⑤ 에서 보드가 80초
+      //   조용해도 표는 초록 「live」였다 (2026-10-16 화면 점검 D2). 기준은 ① 배지와 같은 값.
+      status={
+        troubled
+          ? { tone: "down", text: pick(lang, "연결 끊김", "Connection lost") }
+          : stale
+          ? {
+              tone: "warn",
+              text:
+                ageSec == null
+                  ? pick(lang, "수신 기록 없음", "No readings yet")
+                  : pick(lang, `보드 조용함 · ${ageSec}초`, `Board quiet · ${ageSec}s`),
+            }
+          : { tone: "ok", text: pick(lang, `마지막 수신 ${ageSec}초 전`, `Last received ${ageSec}s ago`) }
+      }
+      // 보드는 실측 8~10초에 한 줄을 보내고(lib/eduSupabase.ts 의 측정 메모), 화면은 2초마다 묻는다
+      footer={
+        `${deviceId} · rows: ${readings.length} · ` +
+        pick(lang, "화면은 2초마다 확인 · 보드는 보통 8~10초마다 보냄", "screen checks every 2s · board usually sends every 8 to 10s")
+      }
       showInsert={false}
     />
   );
@@ -1328,8 +1347,8 @@ function RealSensorLab({
                   />
                   (database)
                 </b>{" "}
-                every <b>2 seconds</b>. This screen asks for that data every 2 seconds (polling)
-                and draws it as a graph.
+                every <b>8 to 10 seconds</b> or so. This screen asks every 2 seconds whether a new
+                row has arrived (polling) and draws it as a graph.
               </>
             ) : (
               <>
@@ -1340,7 +1359,7 @@ function RealSensorLab({
                     desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
                   />
                 </b>{" "}
-                보드가 온도·습도·토양수분을 재서 <b>2초마다</b> 인터넷으로{" "}
+                보드가 온도·습도·토양수분을 재서 <b>보통 8~10초마다</b> 인터넷으로{" "}
                 <b>
                   <Term
                     word="Supabase"
@@ -1348,7 +1367,7 @@ function RealSensorLab({
                   />
                   (데이터베이스)
                 </b>
-                에 보내고 있어요. 이 화면은 그 데이터를 2초마다 물어봐서(폴링) 그래프로 그려요.
+                에 보내고 있어요. 이 화면은 새 줄이 왔는지 2초마다 물어봐서(폴링) 그래프로 그려요.
               </>
             )}
           </ConceptCard>
@@ -1390,7 +1409,7 @@ function RealSensorLab({
                 </span>
               </div>
               {stale && (
-                <p className="mt-2 text-[11px] text-[#B45309] font-bold leading-relaxed">
+                <p className="mt-2 text-sm text-[#B45309] font-bold leading-relaxed">
                   {pick(
                     lang,
                     `${STALE_SEC}초 넘게 새 값이 없어요. 보드가 꺼졌거나 WiFi가 끊겼을 수 있어요. 보드의 전원과 화면(LCD)을 확인해 보세요.`,
@@ -1399,7 +1418,7 @@ function RealSensorLab({
                 </p>
               )}
               {troubled && (
-                <p className="mt-2 text-[11px] text-red font-bold leading-relaxed">
+                <p className="mt-2 text-sm text-red font-bold leading-relaxed">
                   {lang === "en" ? (
                     <>
                       The database connection keeps failing. Check your internet, or use
@@ -1887,7 +1906,7 @@ function RealSensorLab({
                 </li>
                 <li className="flex items-start gap-1.5">
                   <Eye className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{pick(lang, "2초마다 새 값이 오니까, 변화가 그래프에 잡히기까지 잠깐 걸려요.", "New values arrive every 2 seconds, so it takes a moment for the change to show on the graph.")}</span>
+                  <span>{pick(lang, "새 값은 보통 8~10초마다 오니까, 변화가 그래프에 잡히기까지 10초쯤 걸려요.", "New values usually arrive every 8 to 10 seconds, so the change can take about 10 seconds to show on the graph.")}</span>
                 </li>
               </ul>
             </div>
@@ -2051,7 +2070,7 @@ function RealSensorLab({
                 </p>
               )}
               {!pumpSupported && (
-                <p className="mt-2 text-[11px] font-bold text-[#B45309] leading-relaxed">
+                <p className="mt-2 text-sm font-bold text-[#B45309] leading-relaxed">
                   {pick(
                     lang,
                     "펌프는 데이터베이스 준비(migration-002) 후에 쓸 수 있어요. 선생님께 알려주세요.",
@@ -2082,17 +2101,14 @@ function RealSensorLab({
             {tablePanel}
             {active && (
               <>
-                <DoneBanner
-                  href="/control"
-                  cta={
-                    <span className="inline-flex items-center gap-1.5">
-                      <Sprout className="w-4 h-4" />
-                      {pick(lang, "실습실로 돌아가기", "Back to the lab")}
-                    </span>
-                  }
-                >
-                  {pick(lang, "실물 보드가 연결됐어요! 센서 데이터가 들어와요.", "Your real board is connected! Sensor data is coming in.")}
-                </DoneBanner>
+                {/* ⑥ SQL 조회가 남아 있다 — 예전 「실습실로 돌아가기」 배너가 ⑥을 건너뛰게 했다 */}
+                <DoneNote>
+                  {pick(
+                    lang,
+                    "실물 보드가 연결됐어요! 센서 데이터가 들어와요. 이어서 ⑥ SQL 조회까지 해요.",
+                    "Your real board is connected! Sensor data is coming in. Next, finish step 6: the SQL query."
+                  )}
+                </DoneNote>
                 {/* 실물 모드에는 "연결 해제" 버튼이 없다 — 폴링이 곧바로 다시 연결해
                     버튼이 무의미하고 학생을 혼란스럽게 하기 때문 (체험 모드는 그대로) */}
                 <p className="text-xs text-txt3 leading-relaxed">
@@ -2142,21 +2158,23 @@ function RealSensorLab({
         step={3}
         emoji={<Thermometer className="w-8 h-8 text-g1" />}
         title={pick(lang, "IoT 센서 연결: 실물 보드", "Connect an IoT sensor: real board")}
-        sub={
-          sqlDone
-            ? pick(lang, "내 자리의 진짜 스마트팜 보드가 보내는 값이에요", "Readings sent by the real smart farm board at your seat")
-            : pick(
-                lang,
-                "내 자리의 진짜 스마트팜 보드가 보내는 값이에요 · ⑥ SQL 조회를 아직 안 해봤어요",
-                "Readings sent by the real smart farm board at your seat · Step 6: you haven't tried the SQL query yet"
-              )
-        }
+        sub={pick(lang, "내 자리의 진짜 스마트팜 보드가 보내는 값이에요", "Readings sent by the real smart farm board at your seat")}
         active={active}
       />
 
-      {/* 세부 단계 위저드 — 한 화면에 한 단계씩 (위치는 방별 저장, 폴링은 계속 돈다) */}
+      {/* 세부 단계 위저드 — 한 화면에 한 단계씩 (위치는 방별 저장, 폴링은 계속 돈다)
+          ⑥ SQL 조회를 건너뛰지 않게 출구는 마지막 단계의 끝 버튼 하나뿐이다 */}
       <div className="mt-5">
-        <StepWizard storageKey={wizardKey("sensor", room, "real")} steps={steps} />
+        <StepWizard
+          storageKey={wizardKey("sensor", room, "real")}
+          steps={steps}
+          finish={{
+            href: "/control",
+            label: pick(lang, "STEP 3 끝 · 실습실로 ›", "STEP 3 done · Back to the lab ›"),
+            ready: active,
+            hint: pick(lang, "보드에서 첫 측정값이 오면 열려요", "Opens once the first reading arrives from your board"),
+          }}
+        />
       </div>
 
       {/* 안전망: 언제든 체험 모드로 (어느 세부 단계에서든 보이게 위저드 밖에 둔다) */}
@@ -2486,17 +2504,19 @@ function VirtualSensorLab({
           </div>
 
           {active && (
-            <button
-              onClick={() => {
-                deactivateStation(room, "sensor");
-                setPower(false);
-                setAuto(false);
-                resetDetective();
-              }}
-              className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
-            >
-              {pick(lang, "연결 해제", "Disconnect")}
-            </button>
+            <TroubleFold>
+              <button
+                onClick={() => {
+                  deactivateStation(room, "sensor");
+                  setPower(false);
+                  setAuto(false);
+                  resetDetective();
+                }}
+                className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
+              >
+                {pick(lang, "연결 해제", "Disconnect")}
+              </button>
+            </TroubleFold>
           )}
         </div>
       ),
@@ -2658,17 +2678,14 @@ function VirtualSensorLab({
               format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "—"))}
             />
             {active && (
-              <DoneBanner
-                href="/control"
-                cta={
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sprout className="w-4 h-4" />
-                    {pick(lang, "실습실로 돌아가기", "Back to the lab")}
-                  </span>
-                }
-              >
-                {pick(lang, `센서 데이터가 연결됐어요! (${rows.length}개 측정값 전송됨)`, `Sensor data is connected! (${rows.length} readings sent)`)}
-              </DoneBanner>
+              // ③ 이상치 탐정·④ SQL 조회가 남아 있다 — 예전 배너는 여기서 허브로 내보냈다
+              <DoneNote>
+                {pick(
+                  lang,
+                  `센서 데이터가 연결됐어요! (${rows.length}개 측정값 전송됨) 이어서 ③ 이상치 탐정과 ④ SQL 조회까지 해요.`,
+                  `Sensor data is connected! (${rows.length} readings sent) Next, do step 3 (outlier detective) and step 4 (SQL query).`
+                )}
+              </DoneNote>
             )}
           </aside>
         </div>
@@ -2864,15 +2881,7 @@ function VirtualSensorLab({
         step={3}
         emoji={<Thermometer className="w-8 h-8 text-g1" />}
         title={pick(lang, "IoT 센서 연결", "Connect an IoT sensor")}
-        sub={
-          sqlDone
-            ? pick(lang, "온도·습도·토양수분 센서 값을 실시간으로 전송해요", "Send temperature, humidity, and soil moisture readings in real time")
-            : pick(
-                lang,
-                "온도·습도·토양수분 센서 값을 실시간으로 전송해요 · ④ SQL 조회를 아직 안 해봤어요",
-                "Send temperature, humidity, and soil moisture readings in real time · Step 4: you haven't tried the SQL query yet"
-              )
-        }
+        sub={pick(lang, "온도·습도·토양수분 센서 값을 실시간으로 전송해요", "Send temperature, humidity, and soil moisture readings in real time")}
         active={active}
       />
 
@@ -2880,7 +2889,16 @@ function VirtualSensorLab({
 
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
       <div className="mt-5">
-        <StepWizard storageKey={wizardKey("sensor", room, "virtual")} steps={steps} />
+        <StepWizard
+          storageKey={wizardKey("sensor", room, "virtual")}
+          steps={steps}
+          finish={{
+            href: "/control",
+            label: pick(lang, "STEP 3 끝 · 실습실로 ›", "STEP 3 done · Back to the lab ›"),
+            ready: active,
+            hint: pick(lang, "② 측정값을 보내면 열려요", "Opens once you send readings in step 2"),
+          }}
+        />
       </div>
     </StationShell>
   );

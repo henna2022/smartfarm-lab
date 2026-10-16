@@ -11,6 +11,8 @@ export const CONDITIONS: { source: Station; label: string }[] = [
   { source: "weather", label: "바깥 기온이 30°C를 넘으면" },
   { source: "yolo", label: "병해가 의심되면" },
   { source: "yolo", label: "해충 흔적이 보이면" },
+  // STEP 2 를 딸기 익음(3단계) 모드로 한 반의 조건. 잎 모드에서는 늘 거짓이다
+  { source: "yolo", label: "딸기가 다 익으면" },
   { source: "sensor", label: "습도가 40% 아래로 내려가면(건조)" },
   { source: "sensor", label: "습도가 80%를 넘으면(과습)" },
   { source: "sensor", label: "센서 온도가 30°C를 넘으면" },
@@ -44,6 +46,7 @@ export const CONDITION_EN: Record<string, string> = {
   "바깥 기온이 30°C를 넘으면": "outdoor temp goes above 30°C",
   "병해가 의심되면": "disease is suspected",
   "해충 흔적이 보이면": "pest signs appear",
+  "딸기가 다 익으면": "strawberries are fully ripe",
   "습도가 40% 아래로 내려가면(건조)": "humidity drops below 40% (dry)",
   "습도가 80%를 넘으면(과습)": "humidity goes above 80% (overwatered)",
   "센서 온도가 30°C를 넘으면": "sensor temp goes above 30°C",
@@ -82,6 +85,7 @@ export const CONDITION_PY: Record<string, string> = {
   "바깥 기온이 30°C를 넘으면": "outside_temp > 30", // 날씨(STEP 1)에서 온 기온
   "병해가 의심되면": "disease",
   "해충 흔적이 보이면": "pest",
+  "딸기가 다 익으면": "ripe",
   "습도가 40% 아래로 내려가면(건조)": "hum < 40",
   "습도가 80%를 넘으면(과습)": "hum > 80",
   "센서 온도가 30°C를 넘으면": "temp > 30", // 내 보드(STEP 3)가 잰 온도
@@ -167,6 +171,7 @@ export type Sit = {
   aiLabel: "건강한 잎" | "병해 의심" | "해충 흔적";
   fruit: boolean; // 열매가 보임
   wilt: boolean; // 잎이 시듦
+  ripe: boolean; // 최근 익음 판정이 「다 익음」
 };
 
 // 조건 label → 불리언 판정 함수. 매핑에 없는 label은 조용히 false.
@@ -175,6 +180,7 @@ export const CONDITION_EVAL: Record<string, (s: Sit) => boolean> = {
   "바깥 기온이 30°C를 넘으면": (s) => s.airTemp > 30, // 날씨(STEP 1)에서 온 기온
   "병해가 의심되면": (s) => s.aiLabel === "병해 의심",
   "해충 흔적이 보이면": (s) => s.aiLabel === "해충 흔적",
+  "딸기가 다 익으면": (s) => s.ripe === true,
   "습도가 40% 아래로 내려가면(건조)": (s) => s.hum < 40,
   "습도가 80%를 넘으면(과습)": (s) => s.hum > 80,
   "센서 온도가 30°C를 넘으면": (s) => s.temp > 30, // 내 보드(STEP 3)가 잰 온도
@@ -203,6 +209,15 @@ export function initSit(state: RoomState): Sit {
   const sky: Sit["sky"] = w && isSkyOption(w.sky) ? w.sky : "맑음";
   const aiLabel: Sit["aiLabel"] =
     dg && (dg.label === "병해 의심" || dg.label === "해충 흔적") ? dg.label : "건강한 잎";
+  // 익음 모드의 최근 판정: STEP 2 진단 label(「다 익음 · 익음 정도 92%」)과 STEP 4 카메라
+  // note(「다 익음 96.4% · 익음 정도 92%」) 중 더 늦은 것. 판단보류는 다 익음으로 치지 않는다.
+  const lastRipeness = [
+    ...state.diagnoses.map((d) => ({ at: d.created_at, text: d.label })),
+    ...state.camera_frames.map((f) => ({ at: f.created_at, text: f.note })),
+  ]
+    .filter((r) => r.text.includes(" · 익음 정도 "))
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .at(-1);
   return {
     sky,
     airTemp: w ? w.temp : 24, // 아직 날씨를 안 받아왔으면 조건이 걸리지 않는 평범한 값
@@ -212,5 +227,6 @@ export function initSit(state: RoomState): Sit {
     aiLabel,
     fruit: false,
     wilt: false,
+    ripe: !!lastRipeness?.text.startsWith("다 익음 "),
   };
 }

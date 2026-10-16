@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { Check, FlaskConical } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { Check } from "lucide-react";
 import { safeGet, safeSet } from "@/lib/sim";
-import { turnOffTestMode, unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
-import { Lang, pick, useLang } from "@/lib/lang";
+import { useTestMode } from "@/lib/testMode";
+import { pick, useLang } from "@/lib/lang";
 
 // ━━━ 세부 단계 위저드 — 한 화면에 한 단계씩 크고 직관적으로 ━━━
 //   ▸ STEP 페이지가 세부 단계(①②③…)를 한 화면에 다 쌓지 않고, 한 번에 하나씩
@@ -32,93 +33,40 @@ export interface WizardSubStep {
   content: React.ReactNode;
 }
 
-/** 잠금 해제 실패 사유 → 화면 문구 (/teacher 의 wrongPin·tooManyTries 와 같은 말) */
-function unlockMsg(fail: UnlockFail | null, lang: Lang): string | null {
-  if (!fail) return null;
-  switch (fail.code) {
-    case "WRONG_PIN":
-      return pick(lang, "비밀번호가 맞지 않아요.", "That password isn't right.");
-    case "RATE_LIMITED":
-      return pick(
-        lang,
-        "시도가 너무 잦아요. 1분 뒤에 다시 해주세요.",
-        "Too many attempts. Please try again in a minute."
-      );
-    case "HTTP":
-      return pick(
-        lang,
-        `확인에 실패했어요. (HTTP ${fail.status})`,
-        `Verification failed. (HTTP ${fail.status})`
-      );
-    default:
-      return pick(
-        lang,
-        "확인 중 문제가 생겼어요. 인터넷을 확인해 주세요.",
-        "Something went wrong while verifying. Please check your internet."
-      );
-  }
+// ━━━ 지금 열린 위저드의 위치 — 진행 띠(ProgressBadge)가 「AI 5/9」를 그리게 알린다 ━━━
+//   교사가 교실 뒤에서 보는 유일한 원격 신호가 진행 띠인데, ✓ 만으로는 STEP 안에서 누가
+//   어디쯤인지 알 수 없었다 (2026-10-16 화면 점검 S4). key 는 wizardKey(dg_wizard:<station>:…).
+let wizPos: { key: string; i: number; n: number } | null = null;
+const wizListeners = new Set<() => void>();
+function setWizPos(p: typeof wizPos) {
+  wizPos = p;
+  wizListeners.forEach((l) => l());
 }
-
-// ━━━ 테스트 모드 스위치 (단계 표시줄 오른쪽 끝) ━━━
-//   ▸ 켜면 앞 단계를 끝내지 않아도 다음 버튼·단계 칩이 열린다. 리허설·화면 점검용.
-//   ▸ 켤 때만 비밀번호를 묻고, 검사는 서버(/api/test-mode)가 한다.
-//   ▸ 이 PC 전체에 적용되고 방을 바꿔도 유지된다 — 끄는 것은 같은 버튼을 다시 누르기.
-//   ▸ 허브 진행률 아래에도 같은 버튼을 둔다 — 캡스톤 게이트(4/4)를 풀어 바로 열어 볼 때
-//     STEP 화면을 거치지 않아도 되게 ('26-09-12 교사 요청).
-export function TestModeToggle() {
-  const lang = useLang();
-  const on = useTestMode();
-  const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const click = async () => {
-    setMsg(null);
-    if (on) {
-      await turnOffTestMode();
-      return;
-    }
-    const pin = window.prompt(
-      pick(lang, "테스트 모드 비밀번호를 넣어 주세요 (선생님용)", "Enter the test-mode password (for teachers)")
-    );
-    if (pin == null || pin === "") return;
-    setBusy(true);
-    setMsg(unlockMsg(await unlockTestMode(pin.trim()), lang));
-    setBusy(false);
-  };
-
-  return (
-    <div className="ml-auto shrink-0 text-right">
-      <button
-        type="button"
-        onClick={click}
-        disabled={busy}
-        aria-pressed={on}
-        className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-bold transition disabled:opacity-40 ${
-          on
-            ? "bg-g1 border-g1 text-white"
-            : "bg-white border-brd text-txt3 hover:border-g3"
-        }`}
-      >
-        <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-        {on ? pick(lang, "테스트 모드 켜짐 · 끄기", "Test mode on · turn off") : pick(lang, "테스트 모드", "Test mode")}
-      </button>
-      {on && (
-        <p className="mt-1 text-[11px] font-bold text-g1">
-          {pick(lang, "단계 잠금이 풀려 있어요", "Step locks are open")}
-        </p>
-      )}
-      {msg && <p className="mt-1 text-[11px] font-bold text-[#C0392B]">{msg}</p>}
-    </div>
+export function useWizardPos() {
+  return useSyncExternalStore(
+    (cb) => {
+      wizListeners.add(cb);
+      return () => {
+        wizListeners.delete(cb);
+      };
+    },
+    () => wizPos,
+    () => null
   );
 }
 
 export function StepWizard({
   storageKey,
   steps,
+  finish,
 }: {
   /** 방+스텝별 저장 키 — lib/sim 의 wizardKey(station, room) 사용 */
   storageKey: string;
   steps: WizardSubStep[];
+  /** 마지막 단계에서 「다음 ›」 자리에 그리는 끝 버튼. 네 STEP 의 출구를 이 한 자리로 모은다
+   *  (예전에는 STEP 마다 오른쪽 단 배너·중간 단계 배너로 갈려, STEP 2 ⑨ 는 출구가 없었다).
+   *  ready=false 면 잠그고 hint 를 옆에 보인다 (테스트 모드는 예외). */
+  finish?: { href: string; label: string; ready?: boolean; hint?: string };
 }) {
   const lang = useLang();
   const [nav, setNav] = useState<{ i: number; done: ReadonlySet<string> }>({
@@ -186,6 +134,14 @@ export function StepWizard({
   const testMode = useTestMode();
   const ready = testMode || cur.ready !== false;
   const isLast = nav.i >= steps.length - 1;
+  // 칩이 많은 위저드(STEP 2 아홉 칸)는 1280 미만에서 지금 단계 말고는 번호만 보인다
+  const compact = steps.length > 6;
+
+  // 진행 띠에 지금 위치를 알린다 (방이 정해지기 전 렌더의 빈 키는 알리지 않는다)
+  useEffect(() => {
+    if (storageKey) setWizPos({ key: storageKey, i: nav.i, n: steps.length });
+  }, [storageKey, nav.i, steps.length]);
+  useEffect(() => () => setWizPos(null), []);
 
   const go = (to: number, markDone = false) => {
     navigated.current = true;
@@ -199,12 +155,9 @@ export function StepWizard({
 
   return (
     <div>
-      {/* 단계 표시줄 — 완료(✓)·현재(aria-current)·예정 칩 */}
-      {/* flex-wrap: 매우 좁은 폭(≈320~374px — 데스크톱 브라우저 300%+ 확대와 동등)에서
-          현재 단계 칩은 라벨을 강제로 펼쳐(whitespace-nowrap) 더 줄어들 수 없다. wrap이
-          없으면 ol이 min-w-0로 억지로 눌리면서 그 칩이 TestModeToggle과 같은 자리에
-          겹쳐 그려졌다 — wrap을 주면 안 맞을 때 토글이 통째로 다음 줄로 내려가 겹치지
-          않는다(오른쪽 정렬은 ml-auto가 새 줄에서도 그대로 지킨다). */}
+      {/* 단계 표시줄 — 완료(✓)·현재(aria-current)·예정 칩.
+          테스트 모드 스위치는 학생 길잡이 줄에 두지 않는다 — /teacher 「이 PC 정리」로 옮겼다
+          (2026-10-16 화면 점검). 켜진 표시·끄기는 모든 화면 위 TestModeBanner 가 맡는다. */}
       <nav aria-label={pick(lang, "세부 단계", "Sub-steps")} className="mb-6 flex flex-wrap items-start gap-3">
         <ol className="flex flex-wrap gap-1.5 sm:gap-2 min-w-0">
           {steps.map((s, i) => {
@@ -247,15 +200,17 @@ export function StepWizard({
                         안 그러면 끝낸 칩 여덟 개가 서로 완전히 같은 동그라미가 된다. */}
                     {isDone && !isCur ? (
                       <>
-                        <Check className="w-3.5 h-3.5 max-sm:hidden" strokeWidth={3} />
-                        <span className="hidden max-sm:inline">{i + 1}</span>
+                        <Check className={`w-3.5 h-3.5 ${compact ? "max-xl:hidden" : "max-sm:hidden"}`} strokeWidth={3} />
+                        <span className={compact ? "hidden max-xl:inline" : "hidden max-sm:inline"}>{i + 1}</span>
                       </>
                     ) : (
                       i + 1
                     )}
                   </span>
-                  {/* 좁은 화면에서는 현재 단계만 라벨을 펼친다 (aria-label 로 이름은 유지) */}
-                  <span className={`whitespace-nowrap ${isCur ? "" : "max-sm:hidden"}`}>
+                  {/* 좁은 화면에서는 현재 단계만 라벨을 펼친다 (aria-label 로 이름은 유지).
+                      칩이 많은 위저드(STEP 2 아홉 칸)는 1280 미만에서도 그렇게 해 한 줄에 둔다 —
+                      칩 높이·글자를 줄이지 않아 누르는 면은 그대로다 */}
+                  <span className={`whitespace-nowrap ${isCur ? "" : compact ? "max-xl:hidden" : "max-sm:hidden"}`}>
                     {s.label}
                     {s.optional ? (
                       <span className="font-normal opacity-80"> {pick(lang, "(선택)", "(optional)")}</span>
@@ -266,7 +221,6 @@ export function StepWizard({
             );
           })}
         </ol>
-        <TestModeToggle />
       </nav>
 
       {/* 현재 단계 — 큰 제목 + 내용 (제목은 이동 시 포커스를 받는다) */}
@@ -320,6 +274,35 @@ export function StepWizard({
             >
               {pick(lang, "다음 ›", "Next ›")}
             </button>
+          </div>
+        )}
+        {isLast && finish && (
+          <div className="ml-auto flex items-center gap-3 min-w-0">
+            {!(testMode || finish.ready !== false) && finish.hint && (
+              <p
+                id={`${headingId}-finishhint`}
+                role="status"
+                className="text-xs sm:text-sm font-bold text-txt3 text-right"
+              >
+                {finish.hint}
+              </p>
+            )}
+            {testMode || finish.ready !== false ? (
+              <Link
+                href={finish.href}
+                className="inline-flex items-center gap-1.5 text-base font-extrabold text-white bg-g1 rounded-2xl px-8 py-3.5 active:scale-[0.98] transition shrink-0"
+              >
+                {finish.label}
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                aria-describedby={finish.hint ? `${headingId}-finishhint` : undefined}
+                className="inline-flex items-center gap-1.5 text-base font-extrabold text-white bg-g1 rounded-2xl px-8 py-3.5 opacity-40 shrink-0 cursor-not-allowed"
+              >
+                {finish.label}
+              </span>
+            )}
           </div>
         )}
       </div>

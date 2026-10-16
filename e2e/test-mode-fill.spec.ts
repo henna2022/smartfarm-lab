@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import Module from "node:module";
-import { lockRoom, STATE_KEY } from "./helpers";
+import { enableTestMode, lockRoom, STATE_KEY } from "./helpers";
 
 // ━━━ '@/…' 별칭을 Node 쪽에서도 풀어 준다 ━━━
 //   테스트 A는 검사기 파일을 상대 경로로 직접 import한다(위 안내대로). 그런데 그
@@ -249,10 +249,9 @@ test.describe("브라우저 — 실물 보드 차단", () => {
     page,
   }) => {
     await lockRoom(page);
+    await enableTestMode(page, TEST_PIN); // 스위치는 /teacher 「이 PC 정리」에 있다
     await page.goto("/control");
 
-    page.once("dialog", (d) => d.accept(TEST_PIN));
-    await page.getByRole("button", { name: "테스트 모드", exact: true }).click();
     await expect(page.getByRole("button", { name: "정답 채우기" })).toBeVisible();
     await page.getByRole("button", { name: "정답 채우기" }).click();
     await expect(page.getByRole("button", { name: "채운 정답 지우기" })).toBeVisible();
@@ -276,10 +275,9 @@ test.describe("브라우저 — 실물 보드 차단", () => {
 
   test("E. 정답 지우기 — 지우면 빈칸, 다시 채우면 다시 채워지고, 끄면 빈칸", async ({ page }) => {
     await lockRoom(page);
+    await enableTestMode(page, TEST_PIN);
     await page.goto("/control/weather");
 
-    page.once("dialog", (d) => d.accept(TEST_PIN));
-    await page.getByRole("button", { name: "테스트 모드", exact: true }).click();
     await page.getByRole("button", { name: "정답 채우기" }).click();
 
     await page.getByRole("button", { name: "2단계 .env 만들기" }).click();
@@ -303,13 +301,11 @@ test.describe("브라우저 — 실물 보드 차단", () => {
     page,
   }) => {
     await lockRoom(page);
+    // 정답은 모듈 메모리뿐이라 새로고침·완전 이동을 거치면 사라진다 — /teacher 에서 켜고
+    // 허브로 완전 이동한 **뒤에** 채우고, 캡스톤 게이트가 테스트 모드에서 열리는 것을 이용해
+    // Link로 그대로 들어간다 (0/4인 방을 page.goto("/control/app")로 바로 열면 잠김 화면만 뜬다).
+    await enableTestMode(page, TEST_PIN);
     await page.goto("/control");
-
-    // 정답은 모듈 메모리뿐이라 새로고침·완전 이동을 거치면 사라진다 — 캡스톤 게이트가
-    // 테스트 모드에서 열리는 것을 이용해 허브에서 켜고 채운 뒤 Link로 그대로 들어간다
-    // (0/4인 방을 page.goto("/control/app")로 바로 열면 잠김 화면만 뜬다).
-    page.once("dialog", (d) => d.accept(TEST_PIN));
-    await page.getByRole("button", { name: "테스트 모드", exact: true }).click();
     await page.getByRole("button", { name: "정답 채우기" }).click();
     await page.getByRole("link", { name: "캡스톤 시작 →" }).click();
 
@@ -353,11 +349,9 @@ test.describe("브라우저 — 실물 보드 차단", () => {
     page,
   }) => {
     await lockRoom(page);
+    await enableTestMode(page, TEST_PIN); // 스위치는 /teacher 「이 PC 정리」에 있다
     await page.goto("/control");
-
-    page.once("dialog", (d) => d.accept(TEST_PIN));
-    await page.getByRole("button", { name: "테스트 모드", exact: true }).click();
-    await expect(page.getByRole("button", { name: /테스트 모드 켜짐/ })).toBeVisible();
+    await expect(page.getByText("이 PC 는 테스트 모드예요", { exact: false })).toBeVisible();
 
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: /이 방 초기화/ }).click();

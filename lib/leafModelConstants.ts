@@ -13,3 +13,38 @@ export const HOLD_LABEL = "판단보류";
 
 /** 클래스 정의 — 인덱스가 곧 라벨 (0=건강, 1=병해) */
 export const CLASS_NAMES = ["건강한 잎", "병해 잎"] as const;
+
+export type TaskKey = "leaf" | "ripeness";
+export interface ClassDef {
+  key: string;
+  name: string;
+  nameEn: string;
+  color: string;
+  glyph: string;
+  sampleKey: string;
+}
+export const TASK_DEFS: Record<TaskKey, {
+  classes: ClassDef[];
+  positiveKey: string;
+  positive: "병" | "익음";
+  negative: "건강" | "아직";
+}> = {
+  leaf: {
+    classes: [
+      { key: "healthy", sampleKey: "healthy", name: "건강한 잎", nameEn: "Healthy leaf", color: "#2D7A5F", glyph: "●" },
+      { key: "diseased", sampleKey: "diseased", name: "병해 잎", nameEn: "Diseased leaf", color: "#C0392B", glyph: "▲" },
+    ],
+    positiveKey: "diseased", positive: "병", negative: "건강",
+  },
+  ripeness: {
+    classes: [
+      { key: "unripe", sampleKey: "unripe", name: "덜 익음", nameEn: "Unripe", color: "#2D7A5F", glyph: "●" },
+      { key: "half", sampleKey: "half", name: "반쯤 익음", nameEn: "Half-ripe", color: "#B45309", glyph: "■" },
+      { key: "ripe", sampleKey: "ripe", name: "다 익음", nameEn: "Ripe", color: "#C0392B", glyph: "▲" },
+    ],
+    positiveKey: "ripe", positive: "익음", negative: "아직",
+  },
+};
+export function ripenessPercent(probs: number[]): number {
+  return Math.round(probs.reduce((sum, p, i) => sum + p * [0, 50, 100][i], 0));
+}

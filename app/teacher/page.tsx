@@ -19,15 +19,22 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   eduConfigured,
+  fetchAllDevices,
+  fetchRecentReadingsAll,
   fetchRoomScores,
   roomScoresAvailable,
+  secondsSince,
+  serverNow,
+  type EduDevice,
+  type EduReading,
   type RoomScoreRow,
 } from "@/lib/eduSupabase";
 import { resetAllRoomsFully } from "@/lib/resetLocal";
 import { ROOMS, clearRoom } from "@/lib/sim";
+import { unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
 import { LangToggle, TestModeBanner } from "../control/shared";
 import { fmtTime, getLang, useLang, type Lang } from "@/lib/lang";
-import { Sprout, Trophy, RotateCcw, TriangleAlert, Eraser, Laptop } from "lucide-react";
+import { Sprout, Trophy, RotateCcw, TriangleAlert, Eraser, Laptop, FlaskConical, Cpu } from "lucide-react";
 
 const POLL_MS = 10_000;
 
@@ -181,7 +188,6 @@ const COPY = {
     roomsMissing: (rooms: string) => ` · 아직 없는 방 ${rooms}번`,
     notConfiguredReset:
       "교육용 데이터베이스가 없는 빌드라 서버 초기화는 할 수 없어요. 이 PC 에 쌓인 진행 상태는 아래 ‘이 PC 정리 (선생님용)’의 ‘모든 방 초기화 (선생님용)’로 지웁니다.",
-    thRank: "순위",
     thRoom: "방",
     thAcc: "검증 정확도",
     thSamples: "표본 수",
@@ -191,6 +197,32 @@ const COPY = {
     lastUpdated: (t: string) => `마지막 갱신 ${t}`,
     heatWarning:
       "경쟁이 과열되면 이렇게 안내해 주세요. 리더보드 숫자는 등수가 아니라 실험 기록이에요. 홀드아웃 문제가 방마다 달라서 점수만으로 비교할 수 없어요.",
+    pageTitle: "수업 현황",
+    pageDesc: "보드 상태와 STEP 2 기록을 10초마다 새로 고칩니다. 학생 실습실과 분리된 화면이라 그대로 띄워 두셔도 됩니다.",
+    boardTitle: "보드 현황",
+    boardDesc: "각 방 보드가 클라우드 데이터베이스에 측정값을 마지막으로 보낸 시각입니다. 칸을 누르면 최근 값과 장치 상태가 보입니다.",
+    boardOk: (s: number) => `응답 ${s}초 전`,
+    boardQuiet: (s: number) => `조용함 ${s}초`,
+    boardNone: "응답 없음",
+    boardSummary: (ok: number, quiet: string[], none: string[]) =>
+      `보드 응답 ${ok}대 · 조용함 ${quiet.length}대${quiet.length ? `(${quiet.join("·")}번)` : ""} · 응답 없음 ${none.length}대${none.length ? `(${none.join("·")}번)` : ""}`,
+    boardReadFailed: "보드 현황을 읽지 못하고 있습니다. 인터넷과 교육용 데이터베이스 상태를 확인해 주세요. 아래 칸은 마지막으로 받은 값입니다.",
+    roomShort: (room: string) => `${room}번`,
+    scoreShort: (pct: string) => `AI ${pct}`,
+    noScore: "AI –",
+    lastValues: (t: string, h: string, soil: string) => `${t}° · ${h}% · 흙 ${soil}%`,
+    soilZero: "흙 0%: 센서가 흙에 꽂혀 있는지 확인",
+    deviceLine: (led: boolean, fan: boolean, pump: boolean) =>
+      `LED ${led ? "켜짐" : "꺼짐"} · 팬 ${fan ? "켜짐" : "꺼짐"} · 펌프 ${pump ? "급수 중" : "꺼짐"}`,
+    lcdLine: (name: string) => `LCD 이름 ${name}`,
+    noReading: "최근 3분 안에 받은 측정값이 없습니다. 보드 전원과 WiFi를 확인해 주세요.",
+    testTitle: "테스트 모드 (단계 잠금 풀기)",
+    testDesc: "이 PC 의 세부 단계 잠금과 캡스톤 4/4 잠금을 풉니다. 리허설·화면 점검용이며 12시간 뒤 자동으로 꺼집니다. 끄기는 화면 위 노란 띠에서 합니다.",
+    testPinLabel: "테스트 모드 비밀번호",
+    testOnBtn: "테스트 모드 켜기",
+    testOnNow: "이 PC 는 테스트 모드가 켜져 있습니다.",
+    testHttpFail: (status: number) => `확인에 실패했습니다. (HTTP ${status})`,
+    testNetFail: "확인 중 문제가 생겼습니다. 인터넷을 확인해 주세요.",
   },
   en: {
     wrongPin: "That password isn't right.",
@@ -255,7 +287,6 @@ const COPY = {
     roomsMissing: (rooms: string) => ` · still missing: ${rooms}`,
     notConfiguredReset:
       "This build has no education database, so there is nothing to reset on the server. To clear this PC, use ‘Reset all rooms (for teachers)’ under ‘Clean up this PC (for teachers)’ below.",
-    thRank: "Rank",
     thRoom: "Room",
     thAcc: "Validation accuracy",
     thSamples: "Samples",
@@ -265,6 +296,32 @@ const COPY = {
     lastUpdated: (t: string) => `Last updated ${t}`,
     heatWarning:
       "If competition heats up, remind students: leaderboard numbers are experiment records, not rankings. Each room's holdout set is different, so scores alone aren't a fair comparison.",
+    pageTitle: "Class status",
+    pageDesc: "Board status and STEP 2 records refresh every 10 seconds. This screen is separate from the student lab, so you can leave it on display.",
+    boardTitle: "Boards",
+    boardDesc: "When each room's board last sent a reading to the cloud database. Press a cell to see the latest values and device state.",
+    boardOk: (s: number) => `Seen ${s}s ago`,
+    boardQuiet: (s: number) => `Quiet ${s}s`,
+    boardNone: "No response",
+    boardSummary: (ok: number, quiet: string[], none: string[]) =>
+      `Responding ${ok} · Quiet ${quiet.length}${quiet.length ? ` (rooms ${quiet.join(", ")})` : ""} · No response ${none.length}${none.length ? ` (rooms ${none.join(", ")})` : ""}`,
+    boardReadFailed: "Can't read board status. Check the internet and the class database. The cells below show the last values received.",
+    roomShort: (room: string) => `Room ${room}`,
+    scoreShort: (pct: string) => `AI ${pct}`,
+    noScore: "AI –",
+    lastValues: (t: string, h: string, soil: string) => `${t}° · ${h}% · soil ${soil}%`,
+    soilZero: "Soil 0%: check that the sensor is in the soil",
+    deviceLine: (led: boolean, fan: boolean, pump: boolean) =>
+      `LED ${led ? "on" : "off"} · fan ${fan ? "on" : "off"} · pump ${pump ? "watering" : "off"}`,
+    lcdLine: (name: string) => `LCD name ${name}`,
+    noReading: "No readings in the last 3 minutes. Check the board's power and WiFi.",
+    testTitle: "Test mode (unlock steps)",
+    testDesc: "Unlocks sub-step locks and the capstone 4/4 lock on this PC. For rehearsals and screen checks; it turns off by itself after 12 hours. Turn it off from the yellow bar at the top.",
+    testPinLabel: "Test mode password",
+    testOnBtn: "Turn test mode on",
+    testOnNow: "Test mode is on for this PC.",
+    testHttpFail: (status: number) => `Verification failed. (HTTP ${status})`,
+    testNetFail: "Something went wrong while verifying. Please check your internet.",
   },
 } as const;
 
@@ -360,7 +417,7 @@ function ResetPanel() {
   };
 
   return (
-    <section className="mt-10 rounded-2xl bg-bg-card p-5 sm:p-6 shadow-sm max-w-2xl">
+    <section className="rounded-2xl bg-bg-card p-5 sm:p-6 shadow-sm">
       <h2 className="text-lg font-extrabold mb-1.5 flex items-center gap-2">
         <Eraser className="w-5 h-5 text-g1 shrink-0" />
         {c.panelTitle}
@@ -441,6 +498,179 @@ function ResetPanel() {
   );
 }
 
+// ━━━ 테스트 모드 켜기 — 학생 화면(위저드 칩 줄·허브)에서 이리로 옮겼다 (2026-10-16 화면 점검) ━━━
+//   ▸ 빈 허브에서 학생이 처음 보는 버튼이 이 스위치였고, 비밀번호를 window.prompt(평문)로
+//     받아 학생 PC 옆자리에 그대로 보였다. 여기서는 가린 입력칸으로 받는다.
+//   ▸ PC 단위 설정이라 「이 PC 정리」 안에 둔다. 켜진 표시·끄기는 모든 화면 위 TestModeBanner.
+function TestModePanel() {
+  const lang = useLang();
+  const c = COPY[lang];
+  const on = useTestMode();
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const failMsg = (f: UnlockFail): string =>
+    f.code === "WRONG_PIN"
+      ? c.wrongPin
+      : f.code === "RATE_LIMITED"
+      ? c.tooManyTries
+      : f.code === "HTTP"
+      ? c.testHttpFail(f.status)
+      : c.testNetFail;
+
+  return (
+    <div className="mt-5 pt-4 border-t border-dashed border-brd">
+      <h3 className="text-sm font-extrabold text-txt2 flex items-center gap-1.5">
+        <FlaskConical className="w-4 h-4 text-txt3 shrink-0" />
+        {c.testTitle}
+      </h3>
+      <p className="mt-1 text-sm text-txt3 leading-relaxed">{c.testDesc}</p>
+      {on ? (
+        <p role="status" className="mt-3 text-sm font-bold text-g1">
+          ✓ {c.testOnNow}
+        </p>
+      ) : (
+        <form
+          className="mt-3 flex flex-wrap items-end gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!pin.trim() || busy) return;
+            setBusy(true);
+            setMsg(null);
+            const fail = await unlockTestMode(pin.trim());
+            setBusy(false);
+            if (fail) setMsg(failMsg(fail));
+            else setPin("");
+          }}
+        >
+          <label className="flex flex-col gap-1 text-xs font-bold text-txt2">
+            {c.testPinLabel}
+            <input
+              type="password"
+              autoComplete="off"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              className="w-44 border border-brd rounded-xl px-3 py-2 text-sm bg-white"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={busy || !pin.trim()}
+            className="text-sm font-bold text-g1 bg-white border-2 border-g1 rounded-xl px-4 py-2 disabled:opacity-40"
+          >
+            {c.testOnBtn}
+          </button>
+        </form>
+      )}
+      {msg && (
+        <p role="alert" className="mt-2 text-sm font-bold text-red">
+          {msg}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ━━━ 보드 현황판 — 15개 방 보드가 살아 있는지 교탁에서 한눈에 (2026-10-16 화면 점검 D13) ━━━
+//   ▸ 실물 수업의 가장 큰 장애는 보드다. 예전에는 학생 PC 를 돌아야만 어느 방 보드가
+//     조용한지 알 수 있었다. 이미 열려 있는 anon 읽기 GET 두 개만 쓴다(쓰기 경로 없음).
+//   ▸ 칸에는 세 가지만 크게(방·보드 상태·STEP 2 점수) — 프로젝터에서 읽히게. 나머지는 펼침.
+//   ▸ 기준은 학생 STEP 3 화면과 같다: 50초 안이면 응답(STALE_SEC), 120초 안이면 조용함
+//     (hasFreshReading 창). 색만으로 말하지 않게 ● ! – 기호와 글자를 함께 둔다.
+const OK_SEC = 50;
+const QUIET_SEC = 120;
+
+function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
+  const lang = useLang();
+  const c = COPY[lang];
+  const [devices, setDevices] = useState<EduDevice[]>([]);
+  const [readings, setReadings] = useState<EduReading[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const [d, r] = await Promise.all([fetchAllDevices(), fetchRecentReadingsAll()]);
+        if (!alive) return;
+        setDevices(d);
+        setReadings(r);
+        setFailed(false);
+      } catch {
+        if (alive) setFailed(true); // 마지막으로 받은 칸은 지우지 않는다
+      }
+      if (alive) setNow(serverNow());
+    };
+    tick();
+    const id = setInterval(tick, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  const cells = ROOMS.map((room) => {
+    const id = `esp32-${room.padStart(2, "0")}`;
+    const last = readings.find((r) => r.device_id === id); // 최신순으로 받았다
+    const age = last && now ? secondsSince(last.created_at, now) : null;
+    const tone = age == null || age > QUIET_SEC ? "none" : age > OK_SEC ? "quiet" : "ok";
+    const score = scores?.find((s) => s.room === Number(room))?.val_acc ?? null;
+    return { room, last, age, tone, device: devices.find((d) => d.id === id) ?? null, score };
+  });
+  const quiet = cells.filter((x) => x.tone === "quiet").map((x) => x.room);
+  const none = cells.filter((x) => x.tone === "none").map((x) => x.room);
+
+  return (
+    <section className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+      <h2 className="text-xl font-extrabold flex items-center gap-2">
+        <Cpu className="w-5 h-5 text-g1 shrink-0" />
+        {c.boardTitle}
+      </h2>
+      <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.boardDesc}</p>
+      {failed && (
+        <p role="status" className="mt-3 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
+          <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{c.boardReadFailed}</span>
+        </p>
+      )}
+      <p className="mt-3 text-base font-bold text-txt2">{c.boardSummary(cells.length - quiet.length - none.length, quiet, none)}</p>
+      <div className="mt-4 grid grid-cols-3 sm:grid-cols-5 gap-3 items-start">
+        {cells.map((x) => (
+          <details key={x.room} className="rounded-2xl border border-brd bg-white">
+            <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer p-3 rounded-2xl hover:bg-bg-main">
+              <span className="block text-2xl font-extrabold text-g1 leading-none">{c.roomShort(x.room)}</span>
+              <span
+                className={`mt-2 block text-sm font-bold ${
+                  x.tone === "ok" ? "text-g1" : x.tone === "quiet" ? "text-[#B45309]" : "text-txt3"
+                }`}
+              >
+                {x.tone === "ok" ? "● " + c.boardOk(x.age!) : x.tone === "quiet" ? "! " + c.boardQuiet(x.age!) : "– " + c.boardNone}
+              </span>
+              {/* 반올림 — 아래 리더보드 표의 소수 한 자리와 겹치지 않게, 투영용으로 짧게 */}
+              <span className="mt-1 block text-base font-bold text-txt2">
+                {x.score != null ? c.scoreShort(`${Math.round(x.score * 100)}%`) : c.noScore}
+              </span>
+            </summary>
+            <div className="px-3 pb-3 pt-2 border-t border-brd text-xs text-txt2 leading-relaxed space-y-1">
+              {x.last ? (
+                <>
+                  <p>{c.lastValues(String(x.last.temp ?? "–"), String(x.last.hum ?? "–"), String(x.last.soil ?? "–"))}</p>
+                  {x.last.soil === 0 && <p className="font-bold text-[#B45309]">⚠ {c.soilZero}</p>}
+                </>
+              ) : (
+                <p>{c.noReading}</p>
+              )}
+              {x.device && <p>{c.deviceLine(x.device.led_on, x.device.fan_on, x.device.pump_on)}</p>}
+              {x.device?.lcd_name && <p>{c.lcdLine(x.device.lcd_name)}</p>}
+            </div>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // ━━━ "이 PC 정리" — 학생 허브에 있던 두 버튼(선생님용)을 그대로 이식 ━━━
 //   ▸ 위 ResetPanel과 지우는 대상이 전혀 다르다 — 저건 서버(리더보드·측정값·보드 상태),
 //     이건 **지금 이 화면을 보고 있는 PC 의 localStorage** 뿐이다. 그래서 일부러 다르게
@@ -460,7 +690,7 @@ function LocalCleanupSection() {
   const [reassignDone, setReassignDone] = useState(false);
 
   return (
-    <section className="mt-10 rounded-2xl border border-dashed border-brd p-5 sm:p-6 max-w-2xl">
+    <section className="rounded-2xl border border-dashed border-brd p-5 sm:p-6">
       <h2 className="text-lg font-extrabold mb-1.5 flex items-center gap-2 text-txt2">
         <Laptop className="w-5 h-5 text-txt3 shrink-0" />
         {c.localTitle}
@@ -509,6 +739,7 @@ function LocalCleanupSection() {
           ✓ {c.reassignDone}
         </p>
       )}
+      <TestModePanel />
     </section>
   );
 }
@@ -556,15 +787,9 @@ export default function TeacherPage() {
     };
   }, [configured]);
 
-  const scored = (rows ?? []).filter((r) => r.val_acc != null);
-  // 동점은 같은 등수로 — 홀드아웃이 8장이라 점수가 12.5%p 단위로만 움직여, 방 15개에서
-  //   동점은 예외가 아니라 기본값이다. 인덱스를 등수로 쓰면 100.0% 가 셋이어도 한 방만
-  //   1등이 되고 나머지는 2·3등이 된다(강조도 그 한 방에만 붙는다).
-  const ranks: number[] = [];
-  scored.forEach((r, i) => {
-    ranks[i] = i > 0 && scored[i - 1].val_acc === r.val_acc ? ranks[i - 1] : i + 1;
-  });
-  const topAcc = scored[0]?.val_acc ?? null;
+  // 방 번호 순 — 화면 문구대로 「등수가 아니라 실험 기록」으로 읽히게 순위 열과 1등 강조를
+  //   뺐다 (2026-10-16 본인 결정). 홀드아웃이 방마다 달라 점수끼리 줄 세울 근거도 없다.
+  const scored = (rows ?? []).filter((r) => r.val_acc != null).sort((a, b) => a.room - b.room);
   // 교사가 수업 중 이 화면을 보는 진짜 이유는 등수가 아니라 「아직 못 올린 방이 어디인가」다.
   //   점수 없는 방은 표에서 걸러지므로, 분모와 빠진 방 번호를 표 아래 한 줄로 남긴다.
   const posted = new Set(scored.map((r) => r.room));
@@ -600,103 +825,106 @@ export default function TeacherPage() {
       <TestModeBanner />
 
       <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 className="text-2xl font-extrabold mb-1.5 flex items-center gap-2">
-          <Trophy className="w-6 h-6 text-g1 shrink-0" />{c.heading}
-        </h1>
-        <p className="text-sm text-txt2 leading-relaxed mb-6">{c.heroDesc(POLL_MS / 1000)}</p>
+        <h1 className="text-2xl font-extrabold mb-1.5">{c.pageTitle}</h1>
+        <p className="text-sm text-txt2 leading-relaxed mb-6">{c.pageDesc}</p>
 
-        {!configured ? (
-          <div className="bg-bg-card rounded-2xl p-6 shadow-sm">
-            <p className="text-sm text-txt2 leading-relaxed">{c.notConfigured}</p>
-          </div>
-        ) : (
-          <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            {staleWhileShowing && (
-              <p
-                role="status"
-                className="mb-4 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5"
-              >
-                <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{c.staleTable}</span>
-              </p>
-            )}
-            {scored.length === 0 ? (
-              <p className="text-sm text-txt3 py-6 text-center">
-                {tableMissing ? c.tableMissing : readFailed ? c.readFailed : c.noScores}
-              </p>
+        {/* 넓은 화면: 왼쪽 = 보드 현황·STEP 2 기록, 오른쪽 = 초기화·이 PC 정리.
+            예전에는 표와 패널이 max-w-2xl(672px)에서 멈춰 1440 에서 오른쪽 440px 이 비었다 */}
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-7 lg:items-start">
+          <div className="space-y-6 min-w-0">
+            {configured ? (
+              <BoardGrid scores={rows} />
             ) : (
-              <div className="overflow-x-auto thin-scroll">
-                <table className="w-full text-sm max-w-2xl">
-                  <thead>
-                    <tr className="text-txt3 bg-[#F7F7F4]">
-                      <th className="text-left font-semibold px-3 py-2.5">{c.thRank}</th>
-                      <th className="text-left font-semibold px-3 py-2.5">{c.thRoom}</th>
-                      <th className="text-left font-semibold px-3 py-2.5">{c.thAcc}</th>
-                      <th className="text-left font-semibold px-3 py-2.5">{c.thSamples}</th>
-                      <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">
-                        {c.thUpdated}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {scored.map((r, i) => (
-                      <tr
-                        key={r.room}
-                        className={`border-t border-brd ${r.val_acc === topAcc ? "bg-g5" : ""}`}
-                      >
-                        <td className="px-3 py-2.5 font-mono font-bold text-txt3">{ranks[i]}</td>
-                        <td className="px-3 py-2.5 font-extrabold text-txt2 whitespace-nowrap">
-                          {c.roomLabel(r.room)}
-                        </td>
-                        <td
-                          className={`px-3 py-2.5 font-mono font-extrabold ${
-                            r.val_acc === topAcc ? "text-g1" : "text-txt2"
-                          }`}
-                        >
-                          {(r.val_acc! * 100).toFixed(1)}%
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-txt2">
-                          {r.samples != null ? c.samplesLabel(r.samples) : "—"}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-txt3 whitespace-nowrap">
-                          {fmtTime(r.updated_at, lang)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="bg-bg-card rounded-2xl p-6 shadow-sm">
+                <p className="text-sm text-txt2 leading-relaxed">{c.notConfigured}</p>
               </div>
             )}
-            {scored.length > 0 && (
-              <p className="mt-4 text-xs text-txt3 leading-relaxed">
-                {c.roomsPosted(scored.length, ROOMS.length)}
-                {missingRooms.length > 0 && c.roomsMissing(missingRooms.join("·"))}
-              </p>
-            )}
-            {lastAt && (
-              <p className="mt-2 text-xs text-txt3 inline-flex items-center gap-1.5">
-                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                {c.lastUpdated(fmtTime(lastAt, lang))}
-              </p>
+
+            {configured && (
+              <section className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+                <h2 className="text-xl font-extrabold flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-g1 shrink-0" />
+                  {c.heading}
+                </h2>
+                <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.heroDesc(POLL_MS / 1000)}</p>
+                {/* 교사용 메모 — 표 아래 12px 회색이던 것을 제목 바로 아래로 올렸다 */}
+                <p className="mt-2 text-sm text-txt2 leading-relaxed">{c.heatWarning}</p>
+                {staleWhileShowing && (
+                  <p
+                    role="status"
+                    className="mt-4 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5"
+                  >
+                    <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{c.staleTable}</span>
+                  </p>
+                )}
+                {scored.length === 0 ? (
+                  <p className="text-sm text-txt3 py-6 text-center">
+                    {tableMissing ? c.tableMissing : readFailed ? c.readFailed : c.noScores}
+                  </p>
+                ) : (
+                  // 띄워 두는 화면이라 투영용 크기 — 방 번호 순, 순위 열·1등 강조 없음
+                  <div className="mt-4 overflow-x-auto thin-scroll">
+                    <table className="w-full text-base lg:text-lg">
+                      <thead>
+                        <tr className="text-txt3 bg-[#F7F7F4] text-sm">
+                          <th className="text-left font-bold px-3 py-2.5">{c.thRoom}</th>
+                          <th className="text-left font-bold px-3 py-2.5">{c.thAcc}</th>
+                          <th className="text-left font-bold px-3 py-2.5">{c.thSamples}</th>
+                          <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">
+                            {c.thUpdated}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {scored.map((r) => (
+                          <tr key={r.room} className="border-t border-brd">
+                            <td className="px-3 py-2.5 font-extrabold text-txt2 whitespace-nowrap">
+                              {c.roomLabel(r.room)}
+                            </td>
+                            <td className="px-3 py-2.5 font-mono font-extrabold text-xl lg:text-2xl text-g1">
+                              {(r.val_acc! * 100).toFixed(1)}%
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-txt2">
+                              {r.samples != null ? c.samplesLabel(r.samples) : "—"}
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-txt3 whitespace-nowrap text-sm">
+                              {fmtTime(r.updated_at, lang)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {scored.length > 0 && (
+                  <p className="mt-4 text-sm text-txt3 leading-relaxed">
+                    {c.roomsPosted(scored.length, ROOMS.length)}
+                    {missingRooms.length > 0 && c.roomsMissing(missingRooms.join("·"))}
+                  </p>
+                )}
+                {lastAt && (
+                  <p className="mt-2 text-xs text-txt3 inline-flex items-center gap-1.5">
+                    <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                    {c.lastUpdated(fmtTime(lastAt, lang))}
+                  </p>
+                )}
+              </section>
             )}
           </div>
-        )}
 
-        <p className="mt-6 text-xs text-txt3 leading-relaxed max-w-2xl">
-          {c.heatWarning}
-        </p>
+          <div className="mt-6 lg:mt-0 space-y-6 min-w-0">
+            {/* 미설정 빌드에는 지울 서버 데이터가 없다 — 패널을 띄우면 눌러 봐야 HTTP 503 만 남는다 */}
+            {configured ? (
+              <ResetPanel />
+            ) : (
+              <p className="text-sm text-txt3 leading-relaxed">{c.notConfiguredReset}</p>
+            )}
 
-        {/* 미설정 빌드에는 지울 서버 데이터가 없다 — 패널을 띄우면 눌러 봐야 HTTP 503 만 남는다 */}
-        {configured ? (
-          <ResetPanel />
-        ) : (
-          <p className="mt-10 text-sm text-txt3 leading-relaxed max-w-2xl">
-            {c.notConfiguredReset}
-          </p>
-        )}
-
-        {/* 서버 설정과 무관하게 항상 뜬다 — 이 구역은 서버가 아니라 이 PC 만 지운다 */}
-        <LocalCleanupSection />
+            {/* 서버 설정과 무관하게 항상 뜬다 — 이 구역은 서버가 아니라 이 PC 만 지운다 */}
+            <LocalCleanupSection />
+          </div>
+        </div>
       </main>
     </div>
   );

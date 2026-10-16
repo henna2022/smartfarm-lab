@@ -296,7 +296,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
   test("퀴즈 /control/quiz", async ({ page }) => {
     await lockRoom(page);
     await page.goto("/control/quiz");
-    await expect(page.locator("fieldset")).toHaveCount(9);
+    await expect(page.locator("fieldset")).toHaveCount(10);
     await expectNoHorizontalOverflow(page, "quiz");
   });
 });

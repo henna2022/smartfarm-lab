@@ -109,7 +109,7 @@ export function checkVarName(spec: FarmVarSpec, raw: string, lang: Lang): VarNam
       ok: false,
       error: pick(
         lang,
-        "이름 안에는 빈칸을 넣지 않아요. 두 단어는 밑줄(_)로 이어요.",
+        "이름 안에는 빈칸을 넣지 않아요. 단어 사이는 밑줄(_)로 이어요.",
         "No spaces inside a name. Join two words with an underscore (_)."
       ),
     };

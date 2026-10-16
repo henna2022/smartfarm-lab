@@ -20,7 +20,6 @@ import {
   MapPin,
   FlaskConical,
   Play,
-  Sprout,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -41,7 +40,8 @@ import {
   StepTitle,
   CodeView,
   SupabasePanel,
-  DoneBanner,
+  DoneNote,
+  TroubleFold,
   Term,
   useRequireRoom,
   SkipNote,
@@ -588,7 +588,7 @@ export default function WeatherStationPage() {
     {
       key: "guide",
       label: pick(lang, "발급 절차", "Get a key"),
-      title: pick(lang, "인증키 발급 받기", "Get your API key"),
+      title: pick(lang, "인증키 발급받기", "Get your API key"),
       sub: pick(
         lang,
         "공공데이터포털(data.go.kr)에서 기상청 인증키를 발급받아요",
@@ -795,7 +795,7 @@ export default function WeatherStationPage() {
               {pick(
                 lang,
                 <>
-                  이름 짓는 규칙: <b>전부 대문자</b>, 두 단어는 <b>밑줄(_)</b>로 이어요.
+                  이름 짓는 규칙: <b>전부 대문자</b>, 단어 사이는 <b>밑줄(_)</b>로 이어요.
                   KMA(기상청) · SERVICE(서비스) · KEY(열쇠)를 이어 붙인 이름이에요.
                 </>,
                 <>
@@ -1313,23 +1313,15 @@ export default function WeatherStationPage() {
             />
             {active && (
               <>
-                <DoneBanner
-                  href="/control"
-                  cta={
-                    <span className="inline-flex items-center gap-1.5">
-                      <Sprout className="w-4 h-4" />
-                      {pick(lang, "실습실로 돌아가기", "Back to the lab")}
-                    </span>
-                  }
-                >
-                  {pick(lang, "날씨 데이터가 연결됐어요!", "Weather data is connected!")}
-                </DoneBanner>
-                <button
-                  onClick={() => deactivateStation(room, "weather")}
-                  className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
-                >
-                  {pick(lang, "연결 해제", "Disconnect")}
-                </button>
+                <DoneNote>{pick(lang, "날씨 데이터가 연결됐어요!", "Weather data is connected!")}</DoneNote>
+                <TroubleFold>
+                  <button
+                    onClick={() => deactivateStation(room, "weather")}
+                    className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
+                  >
+                    {pick(lang, "연결 해제", "Disconnect")}
+                  </button>
+                </TroubleFold>
               </>
             )}
           </aside>
@@ -1354,7 +1346,16 @@ export default function WeatherStationPage() {
 
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
       <div className="mt-5">
-        <StepWizard storageKey={wizardKey("weather", room)} steps={steps} />
+        <StepWizard
+          storageKey={wizardKey("weather", room)}
+          steps={steps}
+          finish={{
+            href: "/control",
+            label: pick(lang, "STEP 1 끝 · 실습실로 ›", "STEP 1 done · Back to the lab ›"),
+            ready: active,
+            hint: pick(lang, "날씨를 한 번 받아오면 열려요", "Opens once you fetch the weather"),
+          }}
+        />
       </div>
     </StationShell>
   );

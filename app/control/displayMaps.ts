@@ -50,6 +50,9 @@ export function SkyIcon({ sky, className }: { sky: string; className?: string })
 // 화면 표시만 바꾼다. "병해 잎"은 카메라 STEP(내 모델 판정 결과)의 라벨, "병해 의심"은
 // 규칙 기반 AI STEP의 라벨 — 두 화면이 쓰는 라벨 집합이 서로 달라 함께 모아 둔다.
 export const AI_LABEL_EN: Record<string, string> = {
+  "덜 익음": "Unripe",
+  "반쯤 익음": "Half-ripe",
+  "다 익음": "Ripe",
   "건강한 잎": "Healthy leaf",
   "병해 의심": "Possible disease",
   "병해 잎": "Diseased leaf",
@@ -58,5 +61,7 @@ export const AI_LABEL_EN: Record<string, string> = {
 };
 
 export function aiLabelText(label: string, lang: Lang): string {
-  return lang === "en" ? AI_LABEL_EN[label] ?? label : label;
+  if (lang !== "en") return label;
+  const [base, suffix] = label.split(" · 익음 정도 ");
+  return (AI_LABEL_EN[base] ?? base) + (suffix ? ` · ${suffix} ripe` : "");
 }

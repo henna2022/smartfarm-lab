@@ -46,11 +46,12 @@ const NUMERIC_CONDS: Record<string, NumericSpec[]> = {
   ],
 };
 
-// 불리언형 조건 5종 — 변수 자체가 조건 (비교 없이 그대로 쓴다)
+// 불리언형 조건 6종(ripe 는 딸기 익음 모드용). 변수 자체가 조건 (비교 없이 그대로 쓴다)
 const BOOL_CONDS: Record<string, { source: Station; condition: string }> = {
   rain_forecast: { source: "weather", condition: "비가 온다는 예보면" },
   disease: { source: "yolo", condition: "병해가 의심되면" },
   pest: { source: "yolo", condition: "해충 흔적이 보이면" },
+  ripe: { source: "yolo", condition: "딸기가 다 익으면" },
   fruit: { source: "camera", condition: "열매가 감지되면" },
   wilting: { source: "camera", condition: "잎이 시들어 보이면" },
 };

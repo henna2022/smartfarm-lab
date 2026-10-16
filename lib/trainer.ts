@@ -15,11 +15,10 @@
 
 import * as tf from "@tensorflow/tfjs";
 import { safeGet, safeSet, safeRemove } from "@/lib/sim";
-import { HOLD_THRESHOLD, CLASS_NAMES } from "./leafModelConstants";
+import { HOLD_THRESHOLD, CLASS_NAMES, type TaskKey } from "./leafModelConstants";
 
 export const IMG_SIZE = 224; // MobileNet 입력 크기
 export const EMBED_DIM = 1280; // 특징 추출기 출력(임베딩) 차원
-const NUM_CLASSES = 2; // 건강한 잎 / 병해 잎
 // lib/explain.ts 등 외부는 이 파일을 경유해 HOLD_THRESHOLD 를 가져온다 — 값의 정본은
 // leafModelConstants.ts(tfjs 비의존)이고, 여기서는 재수출만 한다.
 export { HOLD_THRESHOLD };
@@ -30,6 +29,7 @@ const metaKey = (room: string) => `dg_leaf_model_meta:${room}`;
 
 /** STEP 2 에서 저장하는 학습 모델 메타데이터 (STEP 4 표시용) */
 export interface ModelMeta {
+  task?: TaskKey;
   classNames: string[];
   accuracy: number; // 홀드아웃 정확도(%)
   samples: number; // 학습에 쓴 샘플 수
@@ -95,7 +95,7 @@ export async function embedImage(
 //   기본값 0.001은 기존 고정값과 동일 — 코드 셀을 쓰지 않는 호출(⑥ 비교 실험 등)은
 //   그대로 이 기본값으로 학습해 실험 조건이 흔들리지 않는다.
 export function createHead(
-  numClasses: number = NUM_CLASSES,
+  numClasses: number = CLASS_NAMES.length,
   learningRate: number = 0.001
 ): tf.Sequential {
   const head = tf.sequential({
@@ -155,7 +155,7 @@ export async function trainHead(
   };
   const toYs = (lab: number[]) => {
     const t = tf.tensor1d(lab, "int32");
-    const ys = tf.oneHot(t, NUM_CLASSES);
+    const ys = tf.oneHot(t, head.outputs[0].shape[1]!);
     t.dispose();
     return ys;
   };
@@ -235,7 +235,8 @@ export function nextFrame(): Promise<void> {
 // ━━━ 판정 ━━━
 export async function predictEmbedding(
   head: tf.LayersModel,
-  emb: Float32Array
+  emb: Float32Array,
+  classNames: readonly string[] = CLASS_NAMES
 ): Promise<Prediction> {
   const out = tf.tidy(
     () => head.predict(tf.tensor2d(emb, [1, EMBED_DIM])) as tf.Tensor
@@ -249,7 +250,7 @@ export async function predictEmbedding(
   const confidence = Math.round(probs[classIdx] * 1000) / 10;
   return {
     classIdx,
-    className: CLASS_NAMES[classIdx] ?? `클래스 ${classIdx}`,
+    className: classNames[classIdx] ?? `클래스 ${classIdx}`,
     confidence,
     probs,
     hold: confidence < HOLD_THRESHOLD,
@@ -258,9 +259,10 @@ export async function predictEmbedding(
 
 export async function predictImage(
   head: tf.LayersModel,
-  src: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap
+  src: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap,
+  classNames: readonly string[] = CLASS_NAMES
 ): Promise<Prediction> {
-  return predictEmbedding(head, await embedImage(src));
+  return predictEmbedding(head, await embedImage(src), classNames);
 }
 
 // ━━━ 방 번호별 모델 저장/불러오기 (IndexedDB) ━━━

@@ -17,6 +17,19 @@ export async function lockRoom(page: Page, room: string = ROOM) {
   }, room);
 }
 
+// ━━━ 테스트 모드 켜기 ━━━
+//   스위치는 학생 화면(위저드 칩 줄·허브)에서 빠지고 /teacher 「이 PC 정리」의 가린
+//   비밀번호 칸으로 옮겼다(2026-10-16). 켠 상태는 서버가 준 쿠키라 화면을 옮겨도 유지된다.
+//   지금 화면이 있으면 켠 뒤 그 주소로 돌아온다(완전 이동이라 모듈 메모리는 비워진다).
+export async function enableTestMode(page: Page, pin: string) {
+  const back = page.url();
+  await page.goto("/teacher");
+  await page.getByLabel("테스트 모드 비밀번호").fill(pin);
+  await page.getByRole("button", { name: "테스트 모드 켜기" }).click();
+  await expect(page.getByText("이 PC 는 테스트 모드가 켜져 있습니다.")).toBeVisible();
+  if (back.startsWith("http")) await page.goto(back);
+}
+
 // ━━━ STEP 3 공용 헬퍼 — 어떤 환경에서든 "체험 모드 · 전원 꺼짐" 상태로 진입 ━━━
 //   ▸ 프로덕션은 교육용 Supabase가 빌드에 들어 있어, 실물 보드(esp32-NN)가 살아 있으면
 //     프로브("실물 보드를 찾는 중…") 후 실물 모드로 진입한다. 수업 당일엔 보드 15대가
@@ -44,6 +57,8 @@ export async function openVirtualSensorLab(page: Page) {
     await expect(powerOnBtn.or(powerOffBtn).first()).toBeVisible();
     if (await powerOffBtn.isVisible()) {
       // 실물 모드에서 이미 연결됨 → 해제하면 전원도 꺼진 초기 상태로 돌아온다
+      //   「연결 해제」는 학생 실수를 막으려고 「문제가 생겼을 때」 접힌 칸 안에 있다
+      await page.getByText("문제가 생겼을 때").click();
       await page.getByRole("button", { name: "연결 해제" }).click();
     }
   }

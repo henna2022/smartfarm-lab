@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // 수업 슬라이드 HTML 덱 — 앱과 무관한 정적 폴더. deck-stage.js·support.js 등은
     // 참고 덱에서 그대로 복사한 런타임(수정 금지 벤더 파일)이라 lint 대상이 아니다.
     "deck/**",
+    // prebuild 가 deck/ 을 그대로 복사해 두는 곳(gitignore) — 같은 벤더 파일이다.
+    "public/deck/**",
   ]),
 ]);
 

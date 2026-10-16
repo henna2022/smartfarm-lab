@@ -47,8 +47,8 @@ export interface YoloRun {
   accuracy: number;
 } // STEP2 실험 로그
 export interface YoloTest {
-  truth: "건강" | "병";
-  pred: "건강" | "병";
+  truth: "건강" | "병" | "익음" | "아직";
+  pred: "건강" | "병" | "익음" | "아직";
 } // STEP2 혼동행렬
 export interface YoloQualityRun {
   kind: "양" | "라벨"; // 실험 A(데이터 양) / 실험 B(라벨 오염)
@@ -319,9 +319,13 @@ function subscribe(fn: (room: string) => void) {
   };
 }
 
-// ━━━ id 시퀀스 (항상 증가) ━━━
+// ━━━ id 시퀀스 (항상 증가) — 자동화 규칙용 ━━━
 let idSeq = Date.now();
 const nextId = () => ++idSeq;
+// 표 4종의 id 는 DB identity 처럼 표마다 1, 2, 3… 으로 붙인다. 예전에는 위 Date.now()
+//   시퀀스(13자리)라 허브의 좁은 표에서 id 칸이 값 열을 밀어냈고, 실물 표(48213 같은 작은
+//   정수)와 규칙이 달라 보였다 (2026-10-16 화면 점검 D5). 행은 끝에 붙으므로 마지막 id + 1.
+const nextRowId = (rows: readonly { id: number }[]) => (rows.length ? rows[rows.length - 1].id : 0) + 1;
 const ROW_CAP = 80; // 테이블당 최근 N행만 보관
 
 // ━━━ 쓰기(액션) — 항상 새 객체/배열을 만들어 React 가 변화를 감지하게 함 ━━━
@@ -350,7 +354,7 @@ export function insertWeather(
   row: Omit<WeatherRow, "id" | "created_at">
 ): WeatherRow {
   const s = load(room);
-  const full: WeatherRow = { ...row, id: nextId(), created_at: new Date().toISOString() };
+  const full: WeatherRow = { ...row, id: nextRowId(s.weather_cache), created_at: new Date().toISOString() };
   save(room, { ...s, weather_cache: [...s.weather_cache, full].slice(-ROW_CAP) });
   return full;
 }
@@ -360,7 +364,7 @@ export function insertDiagnosis(
   row: Omit<DiagnosisRow, "id" | "created_at">
 ): DiagnosisRow {
   const s = load(room);
-  const full: DiagnosisRow = { ...row, id: nextId(), created_at: new Date().toISOString() };
+  const full: DiagnosisRow = { ...row, id: nextRowId(s.diagnoses), created_at: new Date().toISOString() };
   save(room, { ...s, diagnoses: [...s.diagnoses, full].slice(-ROW_CAP) });
   return full;
 }
@@ -370,7 +374,7 @@ export function insertSensor(
   row: Omit<SensorRow, "id" | "created_at">
 ): SensorRow {
   const s = load(room);
-  const full: SensorRow = { ...row, id: nextId(), created_at: new Date().toISOString() };
+  const full: SensorRow = { ...row, id: nextRowId(s.sensor_readings), created_at: new Date().toISOString() };
   save(room, { ...s, sensor_readings: [...s.sensor_readings, full].slice(-ROW_CAP) });
   return full;
 }
@@ -380,7 +384,7 @@ export function insertCameraFrame(
   row: Omit<CameraRow, "id" | "created_at">
 ): CameraRow {
   const s = load(room);
-  const full: CameraRow = { ...row, id: nextId(), created_at: new Date().toISOString() };
+  const full: CameraRow = { ...row, id: nextRowId(s.camera_frames), created_at: new Date().toISOString() };
   save(room, { ...s, camera_frames: [...s.camera_frames, full].slice(-ROW_CAP) });
   return full;
 }
@@ -435,7 +439,9 @@ export function clearYoloLossRuns(room: string) {
 // ━━━ STEP2: 혼동행렬 테스트 결과(정답 vs 예측) ━━━
 export function addYoloTest(room: string, t: YoloTest) {
   const s = load(room);
-  save(room, { ...s, yolo_tests: [...s.yolo_tests, t].slice(-40) });
+  // 상한은 시험 문제 최대 장수보다 커야 한다(견본 50장씩이면 클래스당 최대 47장). 작으면
+  // 혼동행렬이 앞쪽 채점을 잘라 위의 정확도(전체 장수 기준)와 어긋난다.
+  save(room, { ...s, yolo_tests: [...s.yolo_tests, t].slice(-200) });
 }
 
 export function clearYoloTests(room: string) {
