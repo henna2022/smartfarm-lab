@@ -33,12 +33,15 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCX = ROOT / "docs" / "스마트팜실습실_수업_가이드라인.docx"
 PDF = ROOT / "docs" / "스마트팜실습실_수업_가이드라인.pdf"
 MARK = 14
+# 공백과 U+2060(word joiner). 생성기·tighten_tails 가 docx 에 넣는 word joiner 는
+# pdftotext 출력에 없어서, 안 지우면 「1⁠회」 같은 행이 전부 헛경보로 걸린다.
+WS = re.compile(r"[\s\u2060]+")
 
 
 def _txt(el) -> str:
     """lxml 의 itertext 는 못 쓴다 — python-docx 가 CT_P·CT_R·CT_Text 의 .text 를
     「전체 텍스트」 프로퍼티로 덮어써 같은 글자가 세 번 나온다."""
-    return re.sub(r"\s+", "", "".join(t.text or "" for t in el.iter(qn("w:t"))))
+    return WS.sub("", "".join(t.text or "" for t in el.iter(qn("w:t"))))
 
 
 def chunks(path: Path) -> list[str]:
@@ -81,7 +84,7 @@ def check_text(before: Path, after: Path) -> int:
 
 
 def check_rows(docx: Path, pdf: Path) -> int:
-    body = re.sub(r"\s+", "", subprocess.run(["pdftotext", str(pdf), "-"],
+    body = WS.sub("", subprocess.run(["pdftotext", str(pdf), "-"],
                   check=True, capture_output=True, text=True).stdout)
     tables = rows = gone = 0
     for ti, tbl in enumerate(Document(str(docx)).element.body.iter(qn("w:tbl")), 1):
