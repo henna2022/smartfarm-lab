@@ -516,7 +516,7 @@
   }
   document.addEventListener('keydown', function (e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!NAV_KEYS.has(e.key)) return;
+    if (!NAV_KEYS.has(e.key) && e.code !== 'KeyT') return;
     if (isTypingTarget(e.target)) return;
     var doc = mainIframe.contentDocument;
     if (!doc) return;

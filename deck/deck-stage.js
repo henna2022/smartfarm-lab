@@ -1751,6 +1751,22 @@
     }
 
     _onKey(e) {
+      // Rail toggle by the physical T key (e.code), so English t/T, Korean
+      // ㅅ/ㅆ and an IME 'Process' keydown all toggle once. Runs before the
+      // typing guard below because that guard also swallows range/checkbox
+      // inputs (a focused demo slider used to block T). Real text fields
+      // still win. Skipped while presenting so the hidden preference is kept.
+      if (e.code === 'KeyT' && !e.metaKey && !e.ctrlKey && !e.altKey && !this._presenting) {
+        const t0 = (e.composedPath ? e.composedPath()[0] : e.target);
+        const typing = t0 && (t0.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t0.tagName)
+          || (t0.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|reset|color)$/.test(t0.type)));
+        if (!typing) {
+          e.preventDefault();
+          this._setRailVisible(!this._railVisible);
+          this._flashOverlay();
+          return;
+        }
+      }
       // Ignore when the user is typing. composedPath()[0], not e.target: a
       // window-level keydown retargets e.target to the shadow host, which
       // would miss an <input> or contenteditable inside a web component on
@@ -1809,11 +1825,6 @@
         this._go(this._slides.length - 1, 'keyboard');
       } else if (key === 'r' || key === 'R') {
         this._go(0, 'keyboard');
-      } else if (key === 't' || key === 'T') {
-        // T = thumbnail rail toggle. Same path as the host's
-        // __deck_rail_visible message, but driven from the keyboard so the
-        // standalone deck (START-DECK server) can hide the rail too.
-        this._setRailVisible(!this._railVisible);
       } else if (/^[0-9]$/.test(key)) {
         // 1..9 jump to that slide; 0 jumps to 10.
         const n = key === '0' ? 9 : parseInt(key, 10) - 1;
