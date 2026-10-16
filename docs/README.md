@@ -13,7 +13,6 @@
 | `스마트팜실습실_사용설명서.pdf` | 강사용 수업 진행·사용 설명서 | `manual/사용설명서.html` → `node scripts/make_manual.mjs` |
 | `스마트팜실습실_방배정표_인쇄용.pdf` | 좌석·방(보드) 배정표 | 교안 PDF에서 부록 D 쪽을 pypdf로 추출 |
 | `스마트팜실습실_수업대본.md` | 읽고 진행하는 줄글 대본 | `scripts/make_daebon_docx.py`로 docx 변환 |
-| `스마트팜실습실_QR.png` / `_인쇄용.pdf` | 접속 주소 QR | |
 | `스마트팜실습실_캡스톤_발표.pptx` | 교내 캡스톤 발표 덱 | `npm i --no-save pptxgenjs` 후 `node scripts/make_capstone_deck.mjs docs/스마트팜실습실_캡스톤_발표.pptx` |
 | `instructor-guide.md` | 강사용 운영 가이드(앱 운영 관점 요약) | |
 | `quick-troubleshooting.md` | 수업 중 1분 문제해결 카드(교사용) | |
