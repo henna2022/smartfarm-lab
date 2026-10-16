@@ -246,8 +246,12 @@ export default function ControlHubPage() {
 
       {/* 상단: 방 선택 + 진행도 */}
       <section className="bg-bg-card rounded-3xl p-6 lg:p-7 mb-7 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-5">
-          <div className="max-w-[560px]">
+        {/* 두 단: 왼쪽 글은 남는 폭을 다 쓰고, 오른쪽 280px 은 진행률·주 버튼.
+            예전에는 글을 max-w-[560px] 로 묶어 첫 문단(592px)이 넓은 화면에서도 「스스로 /
+            판단하게」로 꺾였고 가운데 약 300px 가 비었다 (2026-10-16 화면 점검). 이제 쓸 수 있는
+            폭은 1024 에서 604px, 1280 이상 780px 이라 한 줄에 든다. lg 미만은 한 단으로 쌓는다. */}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+          <div className="min-w-0">
             <h1
               ref={hubHeadingRef}
               tabIndex={-1}
@@ -258,7 +262,7 @@ export default function ControlHubPage() {
             <p className="text-sm text-txt2 leading-relaxed">{c.hubDesc}</p>
             <p className="mt-2.5 text-xs font-bold text-txt3">{c.credit}</p>
           </div>
-          <div className="w-full sm:w-[280px]">
+          <div className="min-w-0">
             <div className="flex items-center justify-between text-xs font-bold mb-1.5">
               <span className="text-g1">{c.completion}</span>
               <span className="text-txt2">{done} / 4</span>

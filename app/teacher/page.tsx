@@ -152,8 +152,8 @@ const COPY = {
     ),
     localTitle: "이 PC 정리 (선생님용)",
     localDesc: (
-      <>여기 두 버튼은 지금 이 화면을 보고 있는 PC 의 저장 공간만 지웁니다. 위 리더보드·초기화
-      패널은 서버 기록이고, 이 구역은 이 PC 안에만 남은 기록이에요. 학생 PC 를 정리하려면
+      <>여기 두 버튼은 지금 이 화면을 보고 있는 PC 의 저장 공간만 지웁니다. 리더보드와 실습
+      데이터 초기화 패널은 서버 기록이고, 이 구역은 이 PC 안에만 남은 기록이에요. 학생 PC 를 정리하려면
       그 PC 에서 이 화면을 열어 눌러 주세요.</>
     ),
     resetAllBtn: "모든 방 초기화 (선생님용)",
@@ -212,8 +212,11 @@ const COPY = {
     noScore: "AI –",
     lastValues: (t: string, h: string, soil: string) => `${t}° · ${h}% · 흙 ${soil}%`,
     soilZero: "흙 0%: 센서가 흙에 꽂혀 있는지 확인",
-    deviceLine: (led: boolean, fan: boolean, pump: boolean) =>
-      `LED ${led ? "켜짐" : "꺼짐"} · 팬 ${fan ? "켜짐" : "꺼짐"} · 펌프 ${pump ? "급수 중" : "꺼짐"}`,
+    deviceLine: (led: boolean, fan: boolean, pump: boolean) => [
+      `LED ${led ? "켜짐" : "꺼짐"}`,
+      `팬 ${fan ? "켜짐" : "꺼짐"}`,
+      `펌프 ${pump ? "급수 중" : "꺼짐"}`,
+    ],
     lcdLine: (name: string) => `LCD 이름 ${name}`,
     noReading: "최근 3분 안에 받은 측정값이 없습니다. 보드 전원과 WiFi를 확인해 주세요.",
     testTitle: "테스트 모드 (단계 잠금 풀기)",
@@ -253,7 +256,7 @@ const COPY = {
     localTitle: "Clean up this PC (for teachers)",
     localDesc: (
       <>These two buttons only clear storage on the PC you&apos;re looking at right now. The
-      leaderboard and reset panel above are server records; this section is what&apos;s left
+      leaderboard and the reset panel are server records; this section is what&apos;s left
       on this PC. To clean up a student PC, open this screen on that PC and press these.</>
     ),
     resetAllBtn: "Reset all rooms (for teachers)",
@@ -311,8 +314,11 @@ const COPY = {
     noScore: "AI –",
     lastValues: (t: string, h: string, soil: string) => `${t}° · ${h}% · soil ${soil}%`,
     soilZero: "Soil 0%: check that the sensor is in the soil",
-    deviceLine: (led: boolean, fan: boolean, pump: boolean) =>
-      `LED ${led ? "on" : "off"} · fan ${fan ? "on" : "off"} · pump ${pump ? "watering" : "off"}`,
+    deviceLine: (led: boolean, fan: boolean, pump: boolean) => [
+      `LED ${led ? "on" : "off"}`,
+      `fan ${fan ? "on" : "off"}`,
+      `pump ${pump ? "watering" : "off"}`,
+    ],
     lcdLine: (name: string) => `LCD name ${name}`,
     noReading: "No readings in the last 3 minutes. Check the board's power and WiFi.",
     testTitle: "Test mode (unlock steps)",
@@ -635,13 +641,13 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
         </p>
       )}
       <p className="mt-3 text-base font-bold text-txt2">{c.boardSummary(cells.length - quiet.length - none.length, quiet, none)}</p>
-      <div className="mt-4 grid grid-cols-3 sm:grid-cols-5 gap-3 items-start">
+      <div className="mt-4 grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-5 gap-3 items-start">
         {cells.map((x) => (
           <details key={x.room} className="rounded-2xl border border-brd bg-white">
             <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer p-3 rounded-2xl hover:bg-bg-main">
               <span className="block text-2xl font-extrabold text-g1 leading-none">{c.roomShort(x.room)}</span>
               <span
-                className={`mt-2 block text-sm font-bold ${
+                className={`mt-2 block text-sm font-bold whitespace-nowrap ${
                   x.tone === "ok" ? "text-g1" : x.tone === "quiet" ? "text-[#B45309]" : "text-txt3"
                 }`}
               >
@@ -661,7 +667,13 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
               ) : (
                 <p>{c.noReading}</p>
               )}
-              {x.device && <p>{c.deviceLine(x.device.led_on, x.device.fan_on, x.device.pump_on)}</p>}
+              {x.device && (
+                <p className="flex flex-wrap gap-x-2">
+                  {c.deviceLine(x.device.led_on, x.device.fan_on, x.device.pump_on).map((t) => (
+                    <span key={t} className="whitespace-nowrap">{t}</span>
+                  ))}
+                </p>
+              )}
               {x.device?.lcd_name && <p>{c.lcdLine(x.device.lcd_name)}</p>}
             </div>
           </details>
@@ -828,18 +840,18 @@ export default function TeacherPage() {
         <h1 className="text-2xl font-extrabold mb-1.5">{c.pageTitle}</h1>
         <p className="text-sm text-txt2 leading-relaxed mb-6">{c.pageDesc}</p>
 
-        {/* 넓은 화면: 왼쪽 = 보드 현황·STEP 2 기록, 오른쪽 = 초기화·이 PC 정리.
+        {/* 보드 현황은 전체 폭 — 칸이 넓어야 프로젝터에서 「응답 10초 전」이 한 줄로 읽힌다.
+            그 아래 넓은 화면은 두 단: 왼쪽 STEP 2 기록, 오른쪽 초기화·이 PC 정리.
             예전에는 표와 패널이 max-w-2xl(672px)에서 멈춰 1440 에서 오른쪽 440px 이 비었다 */}
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-7 lg:items-start">
-          <div className="space-y-6 min-w-0">
-            {configured ? (
-              <BoardGrid scores={rows} />
-            ) : (
-              <div className="bg-bg-card rounded-2xl p-6 shadow-sm">
-                <p className="text-sm text-txt2 leading-relaxed">{c.notConfigured}</p>
-              </div>
-            )}
-
+        {configured ? (
+          <BoardGrid scores={rows} />
+        ) : (
+          <div className="bg-bg-card rounded-2xl p-6 shadow-sm">
+            <p className="text-sm text-txt2 leading-relaxed">{c.notConfigured}</p>
+          </div>
+        )}
+        <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-7 lg:items-start">
+          <div className="min-w-0">
             {configured && (
               <section className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                 <h2 className="text-xl font-extrabold flex items-center gap-2">
@@ -913,7 +925,9 @@ export default function TeacherPage() {
             )}
           </div>
 
-          <div className="mt-6 lg:mt-0 space-y-6 min-w-0">
+          {/* 리더보드 길이는 올라온 방 수에 따라 달라 두 단 높이를 맞출 수 없다 — 오른쪽 단을
+              스크롤에 따라오게 해 옆이 비어 보이지 않게 한다 (헤더 64px 아래) */}
+          <div className="mt-6 lg:mt-0 lg:sticky lg:top-24 space-y-6 min-w-0">
             {/* 미설정 빌드에는 지울 서버 데이터가 없다 — 패널을 띄우면 눌러 봐야 HTTP 503 만 남는다 */}
             {configured ? (
               <ResetPanel />
