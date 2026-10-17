@@ -194,6 +194,7 @@ def _shade(cell, hex_fill: str):
 
 def _field(run, instr: str, *, dirty: bool = False):
     """begin → instrText → separate → (자리표시) → end. separate 가 없으면 워드가 결과 자리를 못 잡는다."""
+    _run_font(run)  # 필드 명령·구분자도 결과와 같은 서체를 명시한다.
     begin = OxmlElement("w:fldChar")
     begin.set(qn("w:fldCharType"), "begin")
     if dirty:
@@ -209,6 +210,7 @@ def _field(run, instr: str, *, dirty: bool = False):
 
 
 def _field_end(run):
+    _run_font(run)  # 결과와 end 를 함께 담은 run 도 포함한다.
     end = OxmlElement("w:fldChar")
     end.set(qn("w:fldCharType"), "end")
     run._r.append(end)
@@ -434,25 +436,16 @@ def setup_styles(doc):
 def _styleref_field(p, style_name, size_pt):
     """머리글에 STYLEREF 필드를 넣는다. 그 쪽에 있는 style_name 문단의 글자를 따온다.
     LibreOffice 가 PDF 로 뽑을 때 필드를 못 풀면 빈칸이 되므로, 생성 뒤 PDF 에서 확인할 것."""
-    from docx.oxml.ns import qn
-    from docx.oxml import OxmlElement
-    r = p.add_run("")
-    r.font.size, r.font.color.rgb = Pt(size_pt), INK3
-    _run_font(r)
+    from docx.text.run import Run
     fld = OxmlElement("w:fldSimple")
     fld.set(qn("w:instr"), ' STYLEREF "%s" \\* MERGEFORMAT ' % style_name)
     inner = OxmlElement("w:r")
-    rPr = OxmlElement("w:rPr")
-    sz = OxmlElement("w:sz"); sz.set(qn("w:val"), str(int(size_pt * 2))); rPr.append(sz)
-    col = OxmlElement("w:color"); col.set(qn("w:val"), "666666"); rPr.append(col)
-    rf = OxmlElement("w:rFonts")
-    for a in ("w:ascii", "w:eastAsia", "w:hAnsi", "w:cs"): rf.set(qn(a), FONT)
-    rPr.append(rf)
-    inner.append(rPr)
-    t = OxmlElement("w:t"); t.text = ""
-    inner.append(t)
     fld.append(inner)
     p._p.append(fld)
+    result = Run(inner, p)
+    _run_font(result)
+    result.font.size, result.font.color.rgb = Pt(size_pt), INK3
+    result.add_text("")
 
 
 def build_header(doc: Document):
@@ -549,7 +542,7 @@ def h1(doc, num, text):
     chip.font.bold = True
     _run_font(chip)
     _rPr_shade(chip, G1_HEX)
-    p.add_run(" ")
+    _run_font(p.add_run(" "))                   # 칩 뒤 빈칸도 Paperlogy (안 주면 Carlito 로 찍힌다)
     t = p.add_run(text)
     t.font.bold = True
     _run_font(t)
@@ -655,8 +648,11 @@ def figure(doc, name, *, width=WIDE, caption=None, label=None):
         if str(name).replace("\\", "/").startswith("cap/"):
             # 지정 폭과 캡처가 요구하는 최소 폭 중 큰 쪽 — 상한은 본문 폭
             display_width = min(max(width, _cap_min_width_cm(src)), CAP_MAX_CM, WIDE)
-        if name in ("hold.png", "cap/cap-wizard.png"):
+        if name == "hold.png":
             display_width = WIDE
+        elif name == "cap/cap-wizard.png":
+            # §3은 주의 상자와 한 쪽에 배치한다. ①~④ 식별용 캡처의 폭은 호출부를 따른다.
+            display_width = min(width, WIDE)
         p.paragraph_format.left_indent = IMG_LEFT_FIX + Cm((WIDE - display_width) / 2)
         p.add_run().add_picture(str(src), width=Cm(display_width))
     else:
@@ -758,7 +754,7 @@ def ladder(doc, rows, *, sep=" · ", split_min=3):
 
     좁은 칸(5cm 남짓)에 대여섯 줄짜리 서술이 갇히던 자리다. 활동 이름은 소제목으로,
     분은 소제목 줄 오른쪽 끝 칩으로, 「무엇을」은 본문 문단으로, 「교사용 정답」은
-    틴트 상자로 내린다. 「무엇을」·「교사용 정답」은 실제로 나란한 열이 아니라 위아래로
+    여백 있는 본문으로 내린다. 「무엇을」·「교사용 정답」은 실제로 나란한 열이 아니라 위아래로
     쌓이므로, 열 이름을 얹는 colhead 는 없앴다(안 쓰이는 열 위치를 가리키는 표시였다).
     나열이 긴 정답은 구분자 자리에서 미리 줄을 갈라, 좁은 자리에서 숫자·식별자가
     줄 끝에 걸리지 않게 한다(줄 끝 구분자는 줄바꿈으로 대체한다)."""
@@ -774,11 +770,15 @@ def ladder(doc, rows, *, sep=" · ", split_min=3):
             chip.font.color.rgb = G1
             _run_font(chip)
             _rPr_shade(chip, G5_HEX)
-        para(doc, what)
+        description = para(doc, what, after=10)
+        description.paragraph_format.keep_with_next = True
+        description.paragraph_format.keep_together = True
         parts = ans.split(sep)
         if len(parts) >= split_min:
             ans = "\n".join(parts)
-        para(doc, ans, style="팁 상자")
+        answer = para(doc, ans, indent=0.4, before=6, after=14)
+        answer.paragraph_format.line_spacing = Pt(19)
+        answer.paragraph_format.keep_together = True
     para(doc, "", after=4)
 
 
@@ -858,12 +858,12 @@ def _cell_margins(t, dxa=("113", "142", "113", "142")):
         mar.append(e)
 
 
-def _tight_cell(cell):
+def _tight_cell(cell, vertical="113"):
     """좁은 칸에도 같은 안쪽 여백을 적용한다."""
     mar = _tcPr_put(cell._tc.get_or_add_tcPr(), "w:tcMar")
     for old in list(mar):
         mar.remove(old)
-    for tag, w in (("w:top", "113"), ("w:left", "142"), ("w:bottom", "113"), ("w:right", "142")):
+    for tag, w in (("w:top", vertical), ("w:left", "142"), ("w:bottom", vertical), ("w:right", "142")):
         e = OxmlElement(tag)
         e.set(qn("w:w"), w)
         e.set(qn("w:type"), "dxa")
@@ -890,8 +890,14 @@ def _head_rule(cell):
 
 
 def table(doc, headers, rows, widths, *, bold_first=False, size=None, min_h=None,
-          grid=False, band=False, check_col=None, num_cols=()):
-    """headers=None 이면 머리글 없는 표. rows 의 문자열 항목은 구분줄이 된다."""
+          grid=False, band=False, check_col=None, num_cols=(),
+          keep_together=False, roomy=False):
+    """headers=None 이면 머리글 없는 표. rows 의 문자열 항목은 구분줄이 된다.
+
+    keep_together 는 한 쪽보다 짧은 표에만 사용한다. 제목·안내문은 기존
+    keepNext 로 연결되고, 표의 마지막 행에서 연결을 끝낸다.
+    roomy 는 긴 설명이 있는 표의 행간과 상하 여백을 넓힌다.
+    """
     w = _scale(widths)
     if check_col is not None:                    # 체크 열은 폭을 못 박고 나머지에서 뺀다
         rest = WIDE - 1.05
@@ -940,11 +946,14 @@ def table(doc, headers, rows, widths, *, bold_first=False, size=None, min_h=None
     t.alignment = WD_TABLE_ALIGNMENT.LEFT
     t.autofit = False
     _borders(t, grid=grid)
-    _cell_margins(t)
+    vertical = "160" if roomy else "113"
+    _cell_margins(t, (vertical, "142", vertical, "142"))
 
     def fill(cell, text, style, *, j=None, first_col=False):
         p = cell.paragraphs[0]
         p.style = doc.styles[style]
+        if roomy:
+            p.paragraph_format.line_spacing = Pt(max(19, (size or TABLE_PT) * 1.7))
         if j is not None and j == check_col:
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.line_spacing = Pt(21.5)   # 13pt 체크 표시도 165% 이상
@@ -1000,14 +1009,17 @@ def table(doc, headers, rows, widths, *, bold_first=False, size=None, min_h=None
             c.width = Cm(w[j])
             # 마지막 본문 행 하나만 다음 쪽으로 떨어지는 것을 막는다.
             # 표 전체를 묶지 않아 긴 표의 정상적인 쪽 나눔은 유지한다.
-            if len(body) >= 2 and ri == len(t.rows) - 2:
+            if keep_together:
+                for p in c.paragraphs:
+                    p.paragraph_format.keep_with_next = ri < len(t.rows) - 1
+            elif len(body) >= 2 and ri == len(t.rows) - 2:
                 for p in c.paragraphs:
                     p.paragraph_format.keep_with_next = True
             # 체크 열도 위쪽 정렬이다 — 가운데로 두면 두 줄짜리 행에서 □ 가 항목보다
             # 반 줄 아래로 내려가 어느 줄의 체크인지 헷갈린다
             _valign(c, "center" if j in num_cols else "top")
             if w[j] < 1.7 or j == check_col:
-                _tight_cell(c)
+                _tight_cell(c, vertical)
             if j in num_cols:
                 _tcPr_put(c._tc.get_or_add_tcPr(), "w:noWrap")
     if headers:
@@ -1342,16 +1354,22 @@ def sec3(doc):
         ["□", "판서 슬라이드 점검", "14 · 22·23·24 · 27 · 29~32. 뒷자리에서 따옴표·세미콜론·콜론·괄호가 읽히는지 프로젝터로 확인"],
         ["□", "학생 초기화 안내 준비", "도입에서 각자 「이 방 초기화」(§5)"],
     ], [0.8, 4.6, 12.4], check_col=0)
-    callout(doc, "테스트 모드: 정답 채우기로 리허설하기", kind="tip",
-            text="노란 띠의 「정답 채우기」는 코드 칸만 채웁니다(새로고침하면 다시). 실행·확인·저장·추가 버튼은 직접 누릅니다. "
-                 "「채운 정답 지우기」·「테스트 모드 끄기」는 채운 칸과 그 규칙만 지우고 직접 친 규칙은 남깁니다.")
-    callout(doc, "주의: 채운 칸도 실물 보드를 움직입니다", kind="warn",
-            text="LCD 이름 칸은 LCD 에 TEST 를 띄우고, GPIO 칸은 18번 LED 를 깜빡입니다. 리허설 뒤 TEST 는 STEP 3 「이름 지우기 (버튼)」로 지웁니다.\n"
-                 "캡스톤 실물 연동을 켠 채 규칙을 추가하면 10초 안에 실물이 움직입니다. 흙에 꽂지 않은 토양수분 센서는 0% 라 물 주기 규칙이 바로 발동합니다.")
-    figure(doc, "cap/cap-wizard.png", width=15.5, label="STEP 화면 위쪽 (체험 모드)",
+    h3(doc, "테스트 모드: 정답 채우기로 리허설하기")
+    bullet(doc, "노란 띠의 「정답 채우기」는 코드 칸만 채웁니다(새로고침하면 다시).")
+    bullet(doc, "실행·확인·저장·추가 버튼은 직접 누릅니다.")
+    bullet(doc, "「채운 정답 지우기」·「테스트 모드 끄기」는 채운 칸과 그 규칙만 지우고 직접 친 규칙은 남깁니다.")
+    warning = callout(doc, "주의: 채운 칸도 실물 보드를 움직입니다", kind="warn",
+            text="· LCD 이름 칸은 LCD 에 TEST 를 띄웁니다.\n"
+                 "· GPIO 칸은 18번 LED 를 깜빡입니다.\n"
+                 "· 리허설 뒤 TEST 는 STEP 3 「이름 지우기 (버튼)」로 지웁니다.\n"
+                 "· 캡스톤 실물 연동을 켠 채 규칙을 추가하면 10초 안에 실물이 움직입니다.\n"
+                 "· 흙에 꽂지 않은 토양수분 센서는 0% 라 물 주기 규칙이 바로 발동합니다.")
+    warning.paragraph_format.keep_with_next = True
+    figure(doc, "cap/cap-wizard.png", width=12.5, label="STEP 화면 위쪽 (체험 모드)",
            caption="① 단계 표시줄\n② 「테스트 모드」 버튼\n③ 다음 버튼과 잠긴 이유 한 줄\n④ 체험 모드 배너.")
 
-    h2(doc, "알아두면 좋은 운영 특성")
+    # 운영 특성 표와 짧은 확인 화면 두 장은 다음 쪽에서 함께 시작한다.
+    h2(doc, "알아두면 좋은 운영 특성").paragraph_format.page_break_before = True
     table(doc, None, [
         ["진행 확인", "학생 진행은 각 PC 브라우저에만 저장(교사 화면에 안 보임). 허브 「선생님 확인」 → 방 번호·진행 코드 전체화면. "
                     "예) R07-W1Y1S0C0 = 7번 방, W/Y/S/C = 날씨/AI/센서/카메라, 1 완료·0 미완"],
@@ -1378,7 +1396,7 @@ def sec4(doc):
         ["파이썬·캡스톤 (연결 확인 + 미니 강의 + 규칙 코딩)", "28–33", "15", "13", "15"],
         ["실물 연동", "34", "7", "3", "7"],
         ["심화 모듈", "35–40", "20", "12", "20"],
-        ["딸기 익음 확장 (STEP 2 화면, 심화 모듈 뒤)", "", "0", "2 (시연)", "12"],
+        ["딸기 익음 확장 (STEP 2 화면, 심화 모듈 뒤)", "40-a", "0", "2 (시연)", "12"],
         ["퀴즈·진로 (복습 퀴즈 + 마무리 퀴즈 + 진로·인사)", "41–46", "11", "7", "11"],
         ["윤리 질문 (보강 46-a, 혼자 적기)", "46-a", "0", "0", "3"],
         ["예비", "", "4", "1", "0"],
@@ -1402,7 +1420,7 @@ def sec4(doc):
         ["마무리 퀴즈 + 셀프체크 비교", "43", "6"],
         ["대학 연계 · 진로 · 인사 (보강 46-a 열린 질문 3분은 예비에서)", "44–46", "2"],
         ["예비", "", "4"],
-    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2))
+    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2), keep_together=True)
 
     h2(doc, "심화 슬롯 (다섯 곳 · 합 31분)",
        "각 STEP 마지막 슬라이드 시간 안에서 전원이 합니다. 분은 슬롯 단위 계산치이며 기본판·3시간판에서 줄이지 않습니다. "
@@ -1414,7 +1432,7 @@ def sec4(doc):
         ["슬라이드 24 (+21·23)", "4", "★ count(*) 두 번으로 저장 속도 · 표가 두 개인 이유 · 폴링과 푸시 · PWM(발문)", "활동 3"],
         ["슬라이드 34 (+33)", "3", "★ 촬영 조건 비교와 HOLD 기준 재판정 · fail-safe(발문)", "활동 5"],
         ["슬라이드 38", "10", "★ 결합 진단 미션 두 개(and) 7분 · ★ 채터링과 이중 경계 3분", "활동 6"],
-    ], [3.4, 1.4, 10.4, 2.6], bold_first=True, num_cols=(1,))
+    ], [3.4, 1.4, 10.4, 2.6], bold_first=True, num_cols=(1,), roomy=True)
 
     h2(doc, "시간이 밀릴 때는 이 순서로 자릅니다",
        "기본판·3시간판용입니다. 설명 블록은 자르지 않습니다. 각 카드는 그 구간 안에서만 씁니다.")
@@ -1446,14 +1464,15 @@ def sec4(doc):
         ["심화 모듈 (20 → 12)", "설명 3 + 미션 ① 실습 7 + 마무리 2, 이중 경계 생략"],
         ["딸기 익음 (0 → 2)", "교사 시연(미리 교사 PC 에서 익음 모드 학습), ⑧ 「익음 정도 약 n%」만 표시"],
         ["퀴즈·진로 (11 → 7)", "구두 복습 퀴즈·46-a 생략, 44·45장 한 문장씩"],
-    ], [4.6, 13.2], bold_first=True)
+    ], [4.6, 13.2], bold_first=True, roomy=True)
 
     h2(doc, "3시간판 (180분): 더하는 곳", "기본판 규칙·컷 리스트가 그대로 적용됩니다. 예비가 없으니 모자라면 익음 확장을 교사 시연 2분으로 바꿉니다.")
     table(doc, ["무엇을", "자리와 진행", "분"], [
         ["휴식", "STEP 2 직후(19-a장 다음)", "7"],
-        ["딸기 익음 확장", "심화 모듈 뒤(모드 전환 시 STEP 2 기록·저장 모델이 바뀜). 자리마다 딸기 사진 인쇄물. 진행은 수업대본 「딸기 익음 확장」", "12"],
+        ["딸기 익음 확장", "심화 모듈 뒤(모드 전환 시 STEP 2 기록·저장 모델이 바뀜). 자리마다 「딸기 익음 사진」 인쇄물(부록 B). 진행은 수업대본 「딸기 익음 확장」", "12"],
         ["윤리 질문 (보강 46-a)", "46장 인사 뒤. 각자 활동지 활동 7 에 기록", "3"],
-    ], [4.2, 12.0, 1.6], bold_first=True, num_cols=(2,))
+    ], [4.2, 12.0, 1.6], bold_first=True, num_cols=(2,), roomy=True, keep_together=True)
+    bullet(doc, "익음 정도(%) = 덜 익음 확률 × 0 + 반쯤 익음 확률 × 50 + 다 익음 확률 × 100. 신뢰도(고른 단계를 얼마나 확신하는지)와 다른 숫자입니다.")
 
 
 def sec5(doc):
@@ -1647,8 +1666,10 @@ def sec8(doc):
     ], [3.4, 14.4], bold_first=True)
 
     callout(doc, "주의 · 안전: 물과 전기",
-            "호스 방향을 고정해 기판에 물이 튀지 않게 합니다. 학생에게는 물은 앱으로만 주고 젖은 손으로 보드를 만지지 않게 안내합니다. "
-            "GPIO 23번 시험 때도 물이 나옵니다.\n급수는 1회 4초 · 보드당 60초 간격 · 연동 한 번에 5회로 제한됩니다.")
+            "· 호스 방향을 고정해 기판에 물이 튀지 않게 합니다.\n"
+            "· 학생에게는 물은 앱으로만 주고 젖은 손으로 보드를 만지지 않게 안내합니다.\n"
+            "· GPIO 23번 시험 때도 물이 나옵니다.\n"
+            "· 급수는 1회 4초 · 보드당 60초 간격 · 연동 한 번에 5회로 제한됩니다.")
 
     h2(doc, "GPIO 탐구 운영")
     table(doc, None, [
@@ -1657,10 +1678,14 @@ def sec8(doc):
         ["기록", "핀마다 드롭다운(아직 모름 / LED 조명 / 환기팬 / 물 펌프 / 아무 일 없음) → 활동지 활동 3"],
         ["채점", "다섯 칸 모두 기록하면(미시험 핀은 추측) 「채점하기」 → 「n / 5 맞혔어요」와 정답 공개"],
     ], [3.4, 14.4], bold_first=True)
-    callout(doc, "GPIO 정답: 학생에게 미리 공개 금지",
-            "18 = LED 조명 · 19 = 환기팬 · 23 = 물 펌프 · 26·27 = 미배선(아무 일 없음). 「채점하기」가 정답을 공개합니다.\n"
-            "23번은 물이 나오므로 호스 방향을 확인합니다. 직전에 급수했으면 물넘침 방지 대기(55초, 가드 95초) 때문에 "
-            "앱이 전송을 막고 남은 초를 알려줍니다.")
+    h3(doc, "GPIO 정답: 학생에게 미리 공개 금지")
+    bullet(doc, "18 = LED 조명")
+    bullet(doc, "19 = 환기팬")
+    bullet(doc, "23 = 물 펌프")
+    bullet(doc, "26·27 = 미배선(아무 일 없음).")
+    bullet(doc, "「채점하기」가 정답을 공개합니다.")
+    bullet(doc, "23번은 물이 나오므로 호스 방향을 확인합니다.")
+    bullet(doc, "직전에 급수했으면 물넘침 방지 대기(55초, 가드 95초) 때문에 앱이 전송을 막고 남은 초를 알려줍니다.")
 
     callout(doc, "급수 대기가 세 가지 숫자로 보이는 이유",
             "① 55초: 보드의 물넘침 방지(실제 급수 시작부터, 펌웨어 기준)\n"
@@ -1727,7 +1752,7 @@ def sec10(doc):
         ["파이썬 미니 강의 (변수 3 · farm_data.py 3 · 한 줄 if 2.5 · 행동 함수와 세 언어 1.5)", "29–32", "10"],
         ["캡스톤 규칙 코딩", "33", "4"],
         ["실물 연동 시연 + 한 걸음 더", "34", "7"],
-    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2))
+    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2), keep_together=True)
     note(doc, "멘트·발문·오류 문구는 수업대본 슬라이드 28~34. 28장은 허브 진행률 4 / 4 → 「캡스톤 시작」 확인(못 끝낸 학생은 「미연결」 카드에서 보충).")
 
     h2(doc, "파이썬 미니 강의 (10분): 변수 · 한 줄 if",
@@ -1742,6 +1767,7 @@ def sec10(doc):
         ["pest", "해충 흔적 (참/거짓)", "STEP 2 · 내 모델"],
         ["fruit", "열매 감지 (참/거짓)", "STEP 4 · 카메라"],
         ["wilting", "잎 시듦 (참/거짓)", "STEP 4 · 카메라"],
+        ["ripe", "딸기 다 익음 (참/거짓) · 3시간판 메모", "STEP 2 · 익음 모델. 익음 확장 뒤 칠판에만 적음(아홉 칸 밖)"],
     ], [3.6, 5.4, 8.8], bold_first=True)
     bullet(doc, "이름 짓기: 소문자, 뜻이 보이게, 두 단어는 밑줄(outside_temp).")
 
@@ -1807,7 +1833,7 @@ def sec11(doc):
         ["★ 학생 실습 ② 채터링과 이중 경계 (앱: 경계 두 개)", "38", "3"],
         ["규칙 기반 판정과 생성형 AI 소견: 칸이 둘인 이유", "39", "2"],
         ["AI 신뢰 규칙(가드레일) 세 가지", "40", "1"],
-    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2))
+    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2), keep_together=True)
 
     h2(doc, "결합 판정 매트릭스", "같은 잎 증상도 토양수분에 따라 결론이 달라집니다. 역병·시들음병은 병해 방제가 수분 판정보다 우선입니다.")
     table(doc, ["비전 (잎 증상)", "흙: 젖음", "흙: 적정", "흙: 마름", "흙: 센서 없음"], [
@@ -1836,7 +1862,7 @@ def sec12(doc):
         ["복습 퀴즈: 구두 8문항", "41–42", "3"],
         ["마무리 퀴즈 (인앱 10문항, 자동 채점) + 셀프체크 비교", "43", "6"],
         ["대학 연계 · 진로 · 인사 (보강 46-a 열린 질문 3분은 예비에서)", "44–46", "2"],
-    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2))
+    ], [12.4, 3.4, 2.0], bold_first=True, num_cols=(1, 2), keep_together=True)
     note(doc, "복습 퀴즈 문항·답과 진로 멘트는 수업대본 슬라이드 41~46. 2시간판은 복습 퀴즈를 뺍니다.")
 
     h2(doc, "마무리 퀴즈 (인앱 10문항, 슬라이드 43)")
@@ -1997,8 +2023,8 @@ def sec15(doc):
                                             "마지막 쪽 활동 7 은 46-a 열린 질문 답칸(2시간판 없음)"],
         ["스마트팜실습실_활동지_답지.pdf", "교사", "활동지와 문항 순서 같음, 붉은 글씨로 정답·채점 포인트. 배부 금지"],
         ["스마트팜실습실_방배정표_인쇄용.pdf", "교사", "부록 D 와 같은 표. 이름을 채워 인쇄"],
-        ["deck/slides.dc.html", "프로젝터(정본)", "HTML 덱, 필수 46장 + 부번호 16장 = 62장. 실행법은 deck/README.md"],
-        ["deck/index.html (file://)", "프로젝터(폴백)", "서버가 안 뜨면 더블클릭. 영상만 새 탭으로 열림. 인터넷이 막히면 영상 슬라이드 6장만 건너뜀"],
+        ["스마트팜실습실_딸기익음_사진.pdf", "3시간판 자리마다", "덜·반·다 익음 딸기 사진 A4 한 장. 익음 확장 ② 내 사진 찍기에 씀. 자리 수만큼 인쇄"],
+        ["deck/index.html", "프로젝터", "HTML 덱, 필수 46장 + 부번호 17장 = 63장. 더블클릭하면 인터넷 없이도 열림(영상만 새 탭). 실행법은 deck/README.md"],
         ["스마트팜실습실_수업대본.md", "교사", "슬라이드별 시간·멘트·발문. 수업 중에 보는 문서"],
     ], [5.4, 2.2, 10.2], bold_first=True)
 

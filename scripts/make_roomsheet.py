@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""교안 PDF 에서 부록 D(좌석·방 배정표) 한 쪽을 배부용 PDF 로 뽑는다.
+"""교안 PDF 에서 부록 D(좌석·방 배정표) 쪽(지금은 두 쪽)을 배부용 PDF 로 뽑는다.
 
   python3 scripts/make_roomsheet.py
 
@@ -34,15 +34,16 @@ SECTION = re.compile(r"17\.\s*부록\s*D")
 MASK = (498.0, 20.0, 66.0, 26.0)  # x, y, w, h
 
 
-def find_page(reader: pypdf.PdfReader) -> int:
+def find_pages(reader: pypdf.PdfReader) -> list[int]:
+    """부록 D 는 배정 행을 두 쪽에 나눠 싣는다(머리글에도 절 이름이 찍힌다). 이어진 쪽만 받는다."""
     hits = [
         i
         for i, page in enumerate(reader.pages)
         if SECTION.search(re.sub(r"\s+", " ", page.extract_text() or ""))
     ]
-    if len(hits) != 1:
-        sys.exit(f"부록 D 쪽을 하나로 특정하지 못했습니다: {[h + 1 for h in hits]}")
-    return hits[0]
+    if not hits or hits != list(range(hits[0], hits[0] + len(hits))):
+        sys.exit(f"부록 D 쪽을 이어진 묶음으로 특정하지 못했습니다: {[h + 1 for h in hits]}")
+    return hits
 
 
 def mask_footer(page) -> None:
@@ -60,19 +61,23 @@ def main() -> None:
     if not SRC.exists():
         sys.exit(f"교안 PDF 가 없습니다: {SRC}\n먼저 python3 scripts/make_guideline.py --pdf")
     reader = pypdf.PdfReader(str(SRC))
-    idx = find_page(reader)
+    idxs = find_pages(reader)
 
     writer = pypdf.PdfWriter()
-    writer.add_page(reader.pages[idx])
-    mask_footer(writer.pages[0])
+    for idx in idxs:
+        writer.add_page(reader.pages[idx])
+        mask_footer(writer.pages[-1])
     with open(DST, "wb") as fh:
         writer.write(fh)
 
     # 내용이 교안 해당 쪽과 같은지 확인한다 — 엉뚱한 쪽을 뽑는 것이 제일 나쁘다
-    want = re.sub(r"\s+", "", reader.pages[idx].extract_text() or "")
-    got = re.sub(r"\s+", "", pypdf.PdfReader(str(DST)).pages[0].extract_text() or "")
-    print(f"  부록 D {idx + 1}쪽 → {DST.relative_to(ROOT)}")
-    print(f"  내용 일치: {want == got}")
+    out = pypdf.PdfReader(str(DST))
+    same = all(
+        re.sub(r"\s+", "", reader.pages[i].extract_text() or "") == re.sub(r"\s+", "", out.pages[k].extract_text() or "")
+        for k, i in enumerate(idxs)
+    )
+    print(f"  부록 D {idxs[0] + 1}~{idxs[-1] + 1}쪽 → {DST.relative_to(ROOT)}")
+    print(f"  내용 일치: {same}")
 
 
 if __name__ == "__main__":

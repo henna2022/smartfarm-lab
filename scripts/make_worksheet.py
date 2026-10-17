@@ -39,16 +39,17 @@ DOCS = ROOT / "docs"
 LOGO = ROOT / "public" / "img_sig02.png"
 IMG = ROOT / "docs" / "worksheet-img"   # scripts/make_worksheet_figs.mjs 가 만든다
 GUIDE_IMG = ROOT / "docs" / "guide-img"  # scripts/make_guide_figs.mjs 가 만든다(FIG 담당, 공유 그림)
-TINT = "E8F3EC"                          # 한 걸음 더 띠·맞힌 칸
+TINT = "E8F8F0"                          # 한 걸음 더 띠·맞힌 칸
 # LibreOffice 가 인라인 그림을 문단 왼쪽 끝보다 실측 3.16mm(8.95pt) 안쪽에 앉힌다(pdfplumber 로
 # 실측: 본문 x0=56.8pt, 그림 x0=65.75pt, 폭과 무관하게 고정폭). 그림 문단에 이만큼 음수 들여쓰기를
 # 줘서 본문 왼쪽 끝과 맞춘다(FIX-SPEC r2 §2-SHEET-13).
 IMG_LEFT_FIX = Cm(-0.316)
 
 FONT = "Paperlogy"   # 덱과 같은 서체. ~/Library/Fonts 에 설치돼 있어야 LibreOffice PDF 에 그대로 실린다
-GREEN = RGBColor(0x2C, 0x5F, 0x2D)
+GREEN = RGBColor(0x2D, 0x7A, 0x5F)
+RED = RGBColor(0xB0, 0x30, 0x20)     # 답지 정답·채점 포인트(교안 부록 B 「붉은 글씨」). 교사가 한눈에 가려 보게 초록과 다른 색으로 둔다
 GREY = RGBColor(0x66, 0x66, 0x66)
-RED = RGBColor(0xB0, 0x30, 0x20)
+ACCENT = RGBColor(0x4E, 0xCA, 0xA0)
 G1 = RGBColor(0x0F, 0x46, 0x36)     # 팔레트 g1. 낱말 풀이 띠 글자(배경 TINT 대비 4.5:1 이상)
 INK = RGBColor(0x1A, 0x1A, 0x1A)    # 팔레트 먹. "이번 활동에서 하는 일" 본문색(FIX-SPEC r2 §2-SHEET-9)
 
@@ -94,7 +95,7 @@ def fix_line_breaks(text: str) -> str:
         "□ 하나만 눌렀을 때", "□ 둘 다 눌렀을 때", "💧 수분 상태 판정은",
         "AI 종합 소견은", "오래된 센서값은", "(값은 적지 않습니다)",
         "(활동 4에서 적은 값)", "판정? 명령?)", "(강수 형태)",
-        "비용(점) =", "÷ 30 = 초당", "2 * precision * recall",
+        "비용(점) = 틀림 × 10 + 보류 × 3", "비용(점) =", "÷ 30 = 초당", "2 * precision * recall",
     ):
         text = text.replace(phrase, bind(phrase))
     text = re.sub(r"\((?:변화|라벨이 전부 맞을 때) [^()]+\)",
@@ -115,6 +116,7 @@ def new_doc() -> Document:
     st = doc.styles["Normal"]
     st.font.name = FONT
     st.font.size = Pt(11)
+    st.font.color.rgb = INK
     rpr = st.element.get_or_add_rPr().get_or_add_rFonts()
     for attr in ("w:ascii", "w:eastAsia", "w:hAnsi", "w:cs"):
         rpr.set(qn(attr), FONT)
@@ -131,6 +133,9 @@ def new_doc() -> Document:
     st.paragraph_format.space_after = Pt(8)
     st.paragraph_format.line_spacing = Pt(19)
     st.paragraph_format.widow_control = True
+    wrap = OxmlElement("w:wordWrap")
+    wrap.set(qn("w:val"), "0")
+    st.element.get_or_add_pPr().append(wrap)
 
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Cm(21.0), Cm(29.7)     # A4
@@ -141,12 +146,12 @@ def new_doc() -> Document:
     sec.footer_distance = Cm(0.9)    # 높이 1.1cm 로고와 본문 사이에 약 1cm 확보
     sec.header_distance = Cm(1.0)    # 머리글과 본문 사이 여유 확보
 
-    # 활동 제목 스타일 — 머리글의 STYLEREF 가 이 스타일이 붙은 문단을 찾아 지금 쪽의
+    # 활동 제목 스타일 · 머리글의 STYLEREF 가 이 스타일이 붙은 문단을 찾아 지금 쪽의
     # 활동 이름을 보여준다(FIX-SPEC r2 §2-SHEET-12). section() 이 모든 절 제목에 붙인다.
     if "활동 제목" not in [s.name for s in doc.styles]:
         act_style = doc.styles.add_style("활동 제목", WD_STYLE_TYPE.PARAGRAPH)
         act_style.base_style = doc.styles["Normal"]
-    doc._fig_n = 0   # 그림 이름표(§1-1) 순번 — 문서 안에서 1부터, figure()/guide_figure() 가 올린다
+    doc._fig_n = 0   # 그림 이름표(§1-1) 순번 · 문서 안에서 1부터, figure()/guide_figure() 가 올린다
     return doc
 
 
@@ -216,7 +221,7 @@ def start_page_numbering_at_one(doc: Document):
 
 def _styleref_field(p, style_name, size_pt):
     """머리글에 STYLEREF 필드를 넣는다. 그 쪽에 있는 style_name 문단의 글자를 따온다.
-    scripts/make_guideline.py 의 같은 함수와 같은 방식(w:fldSimple) — LibreOffice 가
+    scripts/make_guideline.py 의 같은 함수와 같은 방식(w:fldSimple) · LibreOffice 가
     PDF 로 뽑을 때 캐시 값을 직접 계산해 채운다."""
     r = p.add_run("")
     r.font.size, r.font.color.rgb = Pt(size_pt), GREY
@@ -270,17 +275,80 @@ def para(doc, text="", *, size=11, bold=False, color=None, before=0, after=8,
     return p
 
 
+def _heading_border(p, edge="bottom", color=GREEN, size=6):
+    borders = OxmlElement("w:pBdr")
+    border = OxmlElement(f"w:{edge}")
+    for name, value in (("val", "single"), ("sz", str(size)),
+                        ("color", str(color)), ("space", "5")):
+        border.set(qn(f"w:{name}"), value)
+    borders.append(border)
+    p._p.get_or_add_pPr().append(borders)
+
+
 def title(doc, text, sub=None):
-    para(doc, text, size=17, bold=True, color=GREEN, after=10)
+    # 교안 브랜드 띠의 축소판: 본문 폭의 무테 1칸 표, 최소 높이 1.2cm.
+    t = doc.add_table(rows=1, cols=1)
+    t.alignment = WD_TABLE_ALIGNMENT.LEFT
+    t.autofit = False
+    t.columns[0].width = Cm(WIDE)
+    c = t.cell(0, 0)
+    c.width = Cm(WIDE)
+    _fixed_layout(t, [WIDE])
+    _cell_padding(t)
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "nil")
+        borders.append(el)
+    t._tbl.tblPr.append(borders)
+    cell_shade(c, str(G1))
+    valign = OxmlElement("w:vAlign")
+    valign.set(qn("w:val"), "center")
+    c._tc.get_or_add_tcPr().append(valign)
+    t.rows[0].height = Cm(1.2)
+    t.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+    p = c.paragraphs[0]
+    p.paragraph_format.space_after = Pt(0)
+    p.paragraph_format.keep_with_next = True
+    r = p.add_run("스마트팜 실습실")
+    r.font.size, r.font.bold, r.font.color.rgb = Pt(12), True, RGBColor(255, 255, 255)
+    p = para(doc, text, size=24, bold=True, color=INK, before=8, after=8)
+    p.paragraph_format.keep_with_next = True
+    _heading_border(p)
+    p = para(doc, "서울로봇인공지능과학관", size=10, color=GREY, after=14)
+    p.paragraph_format.keep_with_next = True
     if sub:
-        para(doc, sub, size=10, color=GREY, after=14)
+        p = para(doc, sub, size=10, color=GREY, after=14)
+        p.paragraph_format.keep_with_next = True
 
 
 ACT_NOTE_LABEL = "이번 활동에서 하는 일"
 
 
 def section(doc, text, note=None, *, page_break=False):
-    p = para(doc, text, size=12, bold=True, color=GREEN, before=18, after=10)
+    p = para(doc, "", size=12, bold=True, color=INK, before=18, after=10)
+    match = re.match(r"(활동 \d+)\.\s*(.*)", text)
+    if match:
+        # 활동 이름 전체를 칩으로 묶고, 마침표 대신 공백으로 제목을 이어 STYLEREF도 자연스럽게 읽힌다.
+        # 칩 안 여백은 아래 테두리의 space로 확보해 머리글 텍스트에 여분 공백을 넣지 않는다.
+        for value, chip in ((match[1], True), (" " + match[2], False)):
+            r = p.add_run(fix_line_breaks(value))
+            r.font.size, r.font.bold = Pt(12), True
+            r.font.color.rgb = RGBColor(255, 255, 255) if chip else INK
+            if chip:
+                shd = OxmlElement("w:shd")
+                shd.set(qn("w:fill"), str(G1))
+                r._r.get_or_add_rPr().append(shd)
+                border = OxmlElement("w:bdr")
+                for name, value in (("val", "single"), ("sz", "6"),
+                                    ("space", "3"), ("color", str(G1))):
+                    border.set(qn(f"w:{name}"), value)
+                r._r.get_or_add_rPr().append(border)
+        _heading_border(p)
+    else:
+        r = p.add_run(fix_line_breaks(text))
+        r.font.size, r.font.bold, r.font.color.rgb = Pt(12), True, INK
+        _heading_border(p, "left", ACCENT, 12)
     p.paragraph_format.keep_with_next = True
     p.style = doc.styles["활동 제목"]   # 머리글 STYLEREF 가 이 스타일로 지금 절 이름을 찾는다
     if page_break:
@@ -304,17 +372,7 @@ def section(doc, text, note=None, *, page_break=False):
 
 
 def section_icon(p, name, height_cm=0.5):
-    """활동 제목 앞에 작은 아이콘을 붙인다(스펙 6-3: 활동 첫머리에 필요한 곳엔 작은 그림).
-    cell_icon 과 같은 방식: 그림 run 을 만든 뒤 제목 run 앞으로 옮긴다."""
-    path = IMG / name
-    if not path.exists():
-        return p
-    first = p.runs[0]._r
-    pic = p.add_run()
-    pic.add_picture(str(path), height=Cm(height_cm))
-    gap = p.add_run("  ")
-    first.addprevious(pic._r)
-    first.addprevious(gap._r)
+    """번호 칩을 제목의 시각적 표식으로 사용하므로 별도 아이콘은 생략한다."""
     return p
 
 
@@ -339,13 +397,12 @@ def cell_shade(cell, hex_fill):
 
 def deeper(doc, text):
     """활동 안의 '한 걸음 더' 소제목. 부록이 아니라 그 활동의 마지막 칸이다.
-    옅은 띠로 본문과 구분하고, 앱과 같은 문장으로 '건너뛰어도 된다'를 알린다."""
-    p = para(doc, f"한 걸음 더: {text}", size=12, bold=True, color=GREEN, before=20, after=4, indent=0.0)
-    shade(p, TINT)
+    왼쪽 세로 막대로 본문과 구분하고, 앱과 같은 문장으로 '건너뛰어도 된다'를 알린다."""
+    p = para(doc, f"한 걸음 더: {text}", size=12, bold=True, color=INK, before=20, after=8, indent=0.0)
+    _heading_border(p, "left", ACCENT, 12)
     n = para(doc, "심화 · 시간이 없으면 건너뛰어도 돼요.",
              size=10, color=GREY, after=10)
-    shade(n, TINT)
-    # 띠 두 줄이 쪽 끝에 홀로 남지 않게 다음 문단과 붙여 둔다
+    # 소제목과 안내가 쪽 끝에 홀로 남지 않게 다음 문단과 붙여 둔다
     p.paragraph_format.keep_with_next = True
     n.paragraph_format.keep_with_next = True
     return p
@@ -408,9 +465,8 @@ def guide_figure(doc, name, width_cm, after=10, before=10, label=None):
 
 
 def term_note(doc, text):
-    """낱말 풀이 띠: 전문용어가 처음 나오는 자리에 학생 말 한 줄 풀이(스펙 §2-2·§6-3).
-    표 안에 넣기 어려운 낱말은 표 바로 위에 이 띠로 둔다. 배경 틴트만, 테두리는 추가하지 않는다.
-    본문과 같은 크기(11pt)·g1 색으로 올려 배경(TINT) 대비 4.5:1 이상을 낸다. 「낱말 풀이」만 굵게."""
+    """전문용어를 풀이하는 일반 문단. 한 쪽에 강조 상자가 겹치지 않게 면색은 쓰지 않는다.
+    본문과 같은 크기(11pt)·g1 색을 쓰고 「낱말 풀이」만 굵게 한다."""
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(14)
     p.paragraph_format.space_after = Pt(10)
@@ -419,7 +475,6 @@ def term_note(doc, text):
     label.font.size, label.font.bold, label.font.color.rgb = Pt(11), True, G1
     body = p.add_run(fix_line_breaks(f" · {text}"))
     body.font.size, body.font.color.rgb = Pt(11), G1
-    shade(p, TINT)
     return p
 
 
@@ -515,7 +570,7 @@ def _scale(widths, total=WIDE):
 
 
 def _fixed_layout(t, widths_cm):
-    """지정한 칸 너비를 그대로 쓰게 한다 — w:tblLayout fixed 가 없으면 LibreOffice 가 PDF 에서
+    """지정한 칸 너비를 그대로 쓰게 한다 · w:tblLayout fixed 가 없으면 LibreOffice 가 PDF 에서
     tblGrid 를 등분해 버린다(FIX-SPEC r2 §2-SHEET-1, scripts/make_guideline.py 의 같은 처리 참고)."""
     tbl = t._tbl
     tblPr = tbl.tblPr
@@ -626,7 +681,7 @@ BLANK = "_________"   # 손글씨가 들어갈 길이로 늘렸다(사용자 지
 
 def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     """key=False → 학생 배포용 활동지 / key=True → 교사용 답지.
-    page_map: {활동 번호: 활동지 쪽 번호} — 답지 절 제목 옆에 "(활동지 N쪽)" 을 달 때 쓴다
+    page_map: {활동 번호: 활동지 쪽 번호} · 답지 절 제목 옆에 "(활동지 N쪽)" 을 달 때 쓴다
     (FIX-SPEC r2 §2-SHEET-14). 학생 활동지 PDF 를 먼저 뽑아 실측한 값을 받는다."""
     A = (lambda text: answer(doc, text)) if key else (lambda text: None)
 
@@ -636,11 +691,10 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
         return text
 
     if key:
-        title(doc, "스마트팜 실습실 · 활동지 답지 (교사용)",
+        title(doc, "활동지 답지 (교사용)",
               "▶ 줄이 정답·채점 기준입니다. 학생에게 배부하지 않습니다.")
     else:
-        title(doc, "스마트팜 실습실 · 활동지",
-              "서울로봇인공지능과학관")
+        title(doc, "활동지")
         p = doc.add_paragraph()
         p.paragraph_format.space_after = Pt(6)
         r = p.add_run("이름 ______________________            방 번호(= 보드 번호) ________ 번")
@@ -679,7 +733,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     section_icon(section(doc, act_title(1, "활동 1. STEP 1: 공공데이터 날씨 연결"),
             page_break=True),
         "icon-weather.png")
-    # 인증키 값은 학생 개인 발급 값이라도 종이에 남기지 않는다 — 이름 칸만 채우게 한다(FIX-SPEC r2 §2-SHEET-3).
+    # 인증키 값은 학생 개인 발급 값이라도 종이에 남기지 않는다 · 이름 칸만 채우게 한다(FIX-SPEC r2 §2-SHEET-3).
     bullet(doc, f"내가 {ENV_LOCAL}(비밀 설정 파일)에 쓴 한 줄:{NBSP} {BLANK*3} = (값은 적지 않습니다)")
     A("KMA_SERVICE_KEY(전부 대문자·밑줄). 등호 양옆 빈칸·따옴표·세미콜론 없음.")
     bullet(doc, f"기상청 답장의 값:   T1H = {BLANK} °C  ·  REH = {BLANK} %")
@@ -734,7 +788,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("‘비밀을 코드에서 떼어 놓는다’는 뜻이면 정답(코드를 공개하면 키도 유출됨).")
 
     # ── 활동 2 ─────────────────────────────────────────
-    # 제목에서 "(전이학습)" 을 뺀다 — 같은 쪽 빈칸 "이 방식의 이름: ___" 의 답을 제목이 미리
+    # 제목에서 "(전이학습)" 을 뺀다 · 같은 쪽 빈칸 "이 방식의 이름: ___" 의 답을 제목이 미리
     # 밝히고 있었다(FIX-SPEC r2 §2-SHEET-2). 개념은 뒤에서 그림·빈칸으로 여전히 배운다.
     section_icon(section(doc, act_title(2, "활동 2. STEP 2: AI 비전 학습"),
             page_break=True),
@@ -765,7 +819,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, "그때 검증 점수도 가장 높았나요? ( 예 / 아니요 )")
     A("최저 loss 배지와 최고 검증 정확도 배지가 다른 줄이면 ‘아니요’(과적합 발견), 같은 줄이면 ‘예’.")
     # 그림은 학생이 표를 채우고 반전을 스스로 찾은 뒤, 정리 상자 앞에서 확인하는 순서로 둔다
-    # (교안 설계: 실험 ④는 학생이 먼저 발견하게 한다 — 그림을 표보다 앞에 두면 정답을 먼저 보여준다).
+    # (교안 설계: 실험 ④는 학생이 먼저 발견하게 한다 · 그림을 표보다 앞에 두면 정답을 먼저 보여준다).
     guide_figure(doc, "overfit.png", 16.8, label="외우기와 실력은 다르다")
     write_box(doc, "이 실험에서 알게 된 것 한 줄", height_cm=1.5)
     A("‘loss가 낮아도 검증 정확도가 늘 높지는 않다(과적합)’ 또는 "
@@ -783,7 +837,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # 음영 있음 = 맞힘, 없음 = 틀림이면 색·흑백·연필 어디서든 성립하고,
     # 혼동행렬이 원래 가르치는 「대각선이 정답」 구조와도 맞는다.
     cell_shade(t_cm.rows[1].cells[1], TINT); cell_shade(t_cm.rows[2].cells[2], TINT)        # 맞힌 두 칸
-    # 캡션은 색·음영이 아니라 구조(대각선)로 답한다 — 흑백 인쇄에서도 그대로 성립한다(FIX-SPEC r2 §2-SHEET-5).
+    # 캡션은 색·음영이 아니라 구조(대각선)로 답한다 · 흑백 인쇄에서도 그대로 성립한다(FIX-SPEC r2 §2-SHEET-5).
     para(doc, "맞힌 두 칸은 대각선입니다",
          size=10, color=GREY, after=8, indent=0.35)
     term_note(doc, "정밀도(precision): AI가 병이라 한 것 중 진짜 병의 비율 · "
@@ -794,7 +848,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("정확도 = (TP+TN) ÷ 전체 시험 장수, 정밀도 = TP ÷ (TP+FP). 판단보류는 화면에 없으면 0장.")
     term_note(doc, "%p(퍼센트포인트): 두 퍼센트의 차이(80% → 90%는 10%p)")
     bullet(doc, f"실험 A(데이터 양): 전체 학습 {BLANK} % → 클래스당 4장 {BLANK} % (변화 {BLANK} %p)")
-    A("대체로 떨어짐(실측 예: 75% → 62.5%). 오르거나 그대로여도 정상(시험 24장이면 한 장에 약 4%p).")
+    A("대체로 떨어짐(예전 견본 32장 시절 실측 예: 75% → 62.5%). 오르거나 그대로여도 정상(시험 24장이면 한 장에 약 4%p).")
     term_note(doc, "라벨(정답표): 사진마다 붙인 정답(건강/병해)")
     bullet(doc, f"실험 B(라벨 오염): {BLANK} 장 오염 시 {BLANK} % (라벨이 전부 맞을 때 {BLANK} %)")
     A("대체로 떨어짐. 연습판 실험이라 저장된 내 모델은 바뀌지 않음.")
@@ -859,7 +913,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # ⑥ 앞 강제 나눔을 없애 앞의 도전 문항만 별도 쪽에 남지 않게 한다.
     bullet(doc, f"⑥ learningRate 를 0.1 로 올려 다시 학습했을 때 loss 는?{NBSP}{BLANK*6}")
     A("큰 값에서 내려가지 않고 평평해짐(검증 점수 50%). "
-      "「널뛴다」는 정답 아님(실측 견본 24장·12회 반복에서 요동 없음).")
+      "「널뛴다」는 정답 아님(예전 견본 32장 시절 실측: 학습 24장·12회 반복에서 요동 없음).")
     _p_err = para(doc, "⑦ 점수의 오차 범위",
          size=11, before=14, after=8, indent=0.35)
     # 활동지는 ⑥과 ⑦을 자연스럽게 이어 한두 줄짜리 넘침 쪽을 흡수한다.
@@ -875,7 +929,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     write_box(doc, f"· 실험 A 점수 {BLANK} % 는 이 범위 ( 안 / 밖 ). 이 한 번으로 「데이터가 줄어 실력이 떨어졌다」고 "
                    f"단정할 수 있을까? ({NBSP}O{NBSP}/{NBSP}X{NBSP}) 이유 한 줄", height_cm=2.2,
               page_break=key)
-    A("범위 안이면 X(실측 예 62.5%는 55% ~ 95% 안), 밖이면 O. ‘이 시험지로는 판정할 수 없다’는 이유면 정답.")
+    A("범위 안이면 X(예전 실측 예 62.5%는 55% ~ 95% 안), 밖이면 O. ‘이 시험지로는 판정할 수 없다’는 이유면 정답.")
     bullet(doc, f"범위를 ± 5%p 로 좁히려면 시험 사진이 몇 장 필요할까? {BLANK} 장")
     A("400장. 1 ÷ √n = 0.05 → √n = 20 → n = 400.")
 
@@ -913,27 +967,25 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
                 f"·  가장 최근 시각 {BLANK*2}")
     A("행 수 = limit 숫자(limit 5면 5줄). 맨 윗줄이 가장 최근 값.")
     bullet(doc, f"버튼을 누르고 실물이 반응할 때까지 {BLANK} 초")
-    write_box(doc, "왜 바로가 아닐까? (명령이 거치는 곳)", height_cm=2.2)
+    write_box(doc, "왜 바로가 아닐까? (명령이 거치는 곳)", height_cm=1.6)
     A("보통 10초 안팎. 명령이 데이터베이스를 거치고 보드가 주기적으로 읽어 가기 때문(폴링).")
 
     deeper(doc, "보드와 데이터베이스의 속사정")
     bullet(doc, f"① count(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄 "
                 f"→ 늘어난 수 ÷ 30 = 초당 {BLANK} 개")
-    write_box(doc, "설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유", height_cm=2.2, indent=0.7)
+    write_box(doc, "설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유", height_cm=1.6, indent=0.7)
     A("예) 11,300 → 11,310이면 10 ÷ 30 ≈ 0.33/초. 이유에 ‘보드가 한 번에 한 가지 일만 한다(블로킹)’가 있으면 정답.")
     bullet(doc, f"② 표가 두 개인 이유: sensor_readings 는{NBSP}{BLANK*3}, devices 는{NBSP}{BLANK*3}")
     A("sensor_readings = 측정값을 계속 쌓음 · devices = 현재 상태를 덮어씀.")
     bullet(doc, f"③ 앱이 2초마다 ‘새 거 있어요?’ 하고 묻는 방식의 이름{NBSP}{BLANK*2}  ·  서버가 먼저 알려주는 방식의 이름{NBSP}{BLANK*2}")
     bullet(doc, f"먼저 알려주는 쪽이 좋은 점 하나:{NBSP}{BLANK*6}", indent=0.7)
     A("폴링 / 푸시. 좋은 점: 즉시 알 수 있음 또는 헛질문이 없음.")
-    _p_pwm = bullet(doc, f"④ 켜고 끄기를 1초에 수백 번 반복해 밝기를 만드는 신호의 이름: {BLANK*2}")
-    # 활동지는 마지막 짧은 문항을 활동 4 첫 묶음과 함께 보내 두 쪽의 분량을 나눈다.
-    _p_pwm.paragraph_format.keep_with_next = not key
+    bullet(doc, f"④ 켜고 끄기를 1초에 수백 번 반복해 밝기를 만드는 신호의 이름: {BLANK*2}")
     A("PWM(오늘 보드 펌웨어는 PWM을 쓰지 않음).")
 
     # ── 활동 4 ─────────────────────────────────────────
     section_icon(section(doc, act_title(4, "활동 4. STEP 4: 웹캠 촬영과 AI 판정"),
-            page_break=key),
+            page_break=True),
         "icon-camera.png")
     bullet(doc, f"가까이·밝게 찍었을 때 신뢰도 {BLANK} %  ·  멀리·어둡게 찍었을 때 {BLANK} %")
     A("대체로 가까이·밝게 쪽이 높음.")
@@ -942,7 +994,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # (한 걸음 더, 선택): 이 칸은 저장·채점 기준(75%)을 바꾸지 않는 손쉬운 실험이라 본 활동과 구분한다.
     bullet(doc, f"(한 걸음 더, 선택) “한 걸음 더” 칸의 HOLD 를{NBSP}{BLANK} 로 바꾸니 같은 사진의 "
                 f"판정이{NBSP}{BLANK*3} 로 달라졌습니다")
-    # "STEP 2 ⑦" 은 앱 내부 세부 단계 번호일 뿐 활동지 어디에도 나오지 않는다 — 활동지에 있는
+    # "STEP 2 ⑦" 은 앱 내부 세부 단계 번호일 뿐 활동지 어디에도 나오지 않는다 · 활동지에 있는
     # 이름(판단보류 기준 실험)으로 바꿔 부른다(FIX-SPEC r2 §2-SHEET-14).
     A("기본 HOLD = 0.75. 낮추면(예: 0.6) 보류였던 사진이 판정되고, 높이면(예: 0.9) 판정되던 사진이 보류로 넘어감. "
       "저장·채점에 쓰는 기준 75%는 그대로.")
@@ -972,9 +1024,9 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
          [["", ""], ["", ""], ["", ""]],
          widths=[9.0, 8.6])
     A("② 표: if 조건: 행동() 형태(세미콜론 없음)이고 이름이 판서와 같으면 정답. 물 주기 조건은 hum이 아니라 soil.")
-    # "예) if soil < 40…" 줄은 뺀다 — 바로 위 rule.png 그림이 같은 예시를 이미 보여 준다(FIX-SPEC r2 §2-SHEET-10).
+    # "예) if soil < 40…" 줄은 뺀다 · 바로 위 rule.png 그림이 같은 예시를 이미 보여 준다(FIX-SPEC r2 §2-SHEET-10).
     # "SQL은" 처럼 라틴 낱말과 조사 사이에 공백이 없으면 그 사이에서 줄이 갈리기도 한다
-    # ("F1도" 와 같은 문제, FIX-SPEC r2 §2-SHEET-7) — SQL 뒤에만 WJ 를 끼운다.
+    # ("F1도" 와 같은 문제, FIX-SPEC r2 §2-SHEET-7) · SQL 뒤에만 WJ 를 끼운다.
     bullet(doc, f"오늘 친 세 언어의 끝맺음 (슬라이드 32): 자바스크립트는{NBSP}{BLANK*2} · SQL{WJ}은{NBSP}{BLANK*3} · 파이썬은{NBSP}{BLANK*3}")
     A("자바스크립트 = 문장 끝 세미콜론 · SQL = 완성된 문장에 세미콜론 · 파이썬 = 콜론과 들여쓰기(세미콜론 없음).")
     bullet(doc, "내 규칙이 실물을 움직였다면 체크:  □ LED   □ 환기팬   □ 펌프(급수 1회)")
@@ -1017,7 +1069,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # ── 활동 6: 심화 모듈(학생 실습) ────────────────────
     #   활동 5 의 순환도 상자 바로 뒤에 이어 붙인다. 예전에는 새 쪽에서 시작했지만,
     #   활동 6 이 실습 기록표로 커지면서 상자 하나만 남은 빈 쪽이 생겼다.
-    #   이제는 활동마다 새 쪽에서 시작하므로(지휘자 지시) 이 사정은 더 안 맞는다 — page_break=True 로 새 쪽을 연다.
+    #   이제는 활동마다 새 쪽에서 시작하므로(지휘자 지시) 이 사정은 더 안 맞는다 · page_break=True 로 새 쪽을 연다.
     section(doc, act_title(6, "활동 6. 두 데이터를 합쳐 결합 규칙을 직접 만들어요"),
             page_break=True)
     bullet(doc, f"① 잎만 보면 {BLANK*3} 만 알고, 흙만 보면 {BLANK*3} 만 압니다. "
@@ -1075,12 +1127,12 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
                  size=11, before=20, after=8, indent=0.35)
     _p_q2.paragraph_format.keep_with_next = True
     draw_box(doc, height_cm=3.0, label="내 생각 (잘한 일인지, 그러면 누가 결정하는지)")
-    # "STEP 2 ⑦" 은 앱 내부 세부 단계 번호일 뿐 활동지 어디에도 나오지 않는다 — 활동지에 있는
+    # "STEP 2 ⑦" 은 앱 내부 세부 단계 번호일 뿐 활동지 어디에도 나오지 않는다 · 활동지에 있는
     # 이름(활동 2의 판단보류 기준 실험)으로 바꿔 부른다(FIX-SPEC r2 §2-SHEET-14).
     A("정답 없음. ‘모르겠다고 말하게 한 것’과 ‘그 뒤 누가 결정하는지’를 둘 다 다루면 통과.")
 
     # ── 수업 후 셀프체크 ────────────────────────────────
-    # 마지막 쪽이 80% 가까이 비어 있었다 — 1쪽 세 문항을 그대로 다시 물어 배운 뒤 달라진 것을
+    # 마지막 쪽이 80% 가까이 비어 있었다 · 1쪽 세 문항을 그대로 다시 물어 배운 뒤 달라진 것을
     # 스스로 보게 한다(FIX-SPEC r2 §2-SHEET-8). 답지 채점 포인트는 1쪽과 같은 정답을 다시 쓴다.
     _check_start = len(doc.element.body) - 1
     section(doc, "수업 후 셀프체크 (O / X)",
@@ -1126,7 +1178,7 @@ def to_pdf(paths: list[Path]):
 
 
 def extract_activity_pages(pdf_path: Path) -> dict[int, int]:
-    """학생 활동지 PDF 에서 "활동 N." 이 처음 나오는 쪽 번호를 찾는다(1부터).
+    """학생 활동지 PDF 에서 활동 N 제목이 처음 나오는 쪽 번호를 찾는다(1부터).
     답지 절 제목 옆 "(활동지 N쪽)" 을 달 때 쓴다(FIX-SPEC r2 §2-SHEET-14)."""
     page_map: dict[int, int] = {}
     reader = pypdf.PdfReader(str(pdf_path))
@@ -1135,7 +1187,8 @@ def extract_activity_pages(pdf_path: Path) -> dict[int, int]:
         for n in range(1, 8):
             if n in page_map:
                 continue
-            if f"활동 {n}." in text:
+            # 제목은 칩 「활동 N」 + 「STEP …」 꼴(마침표 없음). 「활동지 활동 1 칸」 같은 본문 언급과 가르려고 뒤 낱말까지 본다.
+            if re.search(rf"활동 {n}[.\s\u2060]+(STEP|캡스톤|두 데이터|이야기)", text):
                 page_map[n] = i
     return page_map
 

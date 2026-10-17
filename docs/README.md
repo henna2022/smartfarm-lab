@@ -11,7 +11,8 @@
 | `스마트팜실습실_활동지_답지.docx` / `.pdf` | 교사용 답지 | 위와 같음 |
 | `worksheet-img/` | 활동지에 실리는 그림(오늘의 지도 · URL 해부 · 순환도 · 잎/흙 아이콘). 덱과 같은 Paperlogy 서체 | `node scripts/make_worksheet_figs.mjs` (활동지를 다시 만들기 전에) |
 | `스마트팜실습실_사용설명서.pdf` | 강사용 수업 진행·사용 설명서 | `manual/사용설명서.html` → `node scripts/make_manual.mjs` |
-| `스마트팜실습실_방배정표_인쇄용.pdf` | 좌석·방(보드) 배정표 | 교안 PDF에서 부록 D 쪽을 pypdf로 추출 |
+| `스마트팜실습실_방배정표_인쇄용.pdf` | 좌석·방(보드) 배정표(2쪽) | 교안 PDF에서 부록 D 쪽을 뽑음: `python3 scripts/make_roomsheet.py` (교안 PDF를 다시 만든 뒤) |
+| `스마트팜실습실_딸기익음_사진.pdf` | 3시간판 딸기 익음 확장용 A4 한 장(자리마다) | `print/딸기익음_사진.html` → `node scripts/make_ripe_sheet.mjs` (사진은 `public/train-samples/{unripe,half,ripe}`) |
 | `스마트팜실습실_수업대본.md` | 읽고 진행하는 줄글 대본 | `scripts/make_daebon_docx.py`로 docx 변환 |
 | `스마트팜실습실_캡스톤_발표.pptx` | 교내 캡스톤 발표 덱 | `npm i --no-save pptxgenjs` 후 `node scripts/make_capstone_deck.mjs docs/스마트팜실습실_캡스톤_발표.pptx` |
 | `instructor-guide.md` | 강사용 운영 가이드(앱 운영 관점 요약) | |
@@ -24,6 +25,7 @@
 | 폴더 | 내용 |
 |---|---|
 | `manual/` | 사용설명서 HTML 원본과 화면 캡처(`img/`) |
+| `print/` | 따로 뽑는 인쇄물 HTML 원본(딸기 익음 사진) |
 | `delivery/` | 배포 꾸러미(경기공유학교)용 안내문과 문제해결 카드 |
 | `design/` | 설계·결정 문서: ADR, 작성형 프로필 확정 스펙, 심화 사다리 설계 |
 | `reports/` | 베타테스트 회차 리포트와 인수인계, 교차검증·클린코드·보안 점검 리포트, 수업 개선안 |
