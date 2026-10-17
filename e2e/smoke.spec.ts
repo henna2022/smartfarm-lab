@@ -1275,12 +1275,14 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await holdCell.press("Enter");
     await expect(page.getByText("이 화면에서만 적용 중: 60%")).toBeVisible();
 
-    // 위저드 3단계 — 장면 저장·요약 (타임라인 + 오늘 농장 요약)
+    // 위저드 3단계 — DB 기록 확인(camera_frames 표 + 타임라인). 요약 쓰기 칸은 없고 캡스톤으로 잇는다
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
-    await expect(page.getByRole("heading", { name: "장면 저장과 요약" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "DB에 저장된 판정 확인" })).toBeVisible();
+    await expect(page.getByText("note 칸이 AI 판정", { exact: false })).toBeVisible();
     await expect(page.getByText("판정 로그 타임라인")).toBeVisible();
-    await expect(page.getByText("오늘 농장 요약")).toBeVisible();
+    await expect(page.getByText("다음은 캡스톤")).toBeVisible();
+    await expect(page.getByPlaceholder("오늘 우리 농장은 ______ 했다.")).toHaveCount(0);
   });
 
   test("5b. STEP 4 — 웹캠 실패 시 체험 모드 폴백(배너·연결 게이트·라이브·장면 저장)", async ({

@@ -297,7 +297,7 @@ test.describe("axe-core 접근성 감사", () => {
     });
     await scan(page, "08b-camera-judge");
 
-    // 3단계 — 타임라인 + 오늘 농장 요약
+    // 3단계 — DB 기록(camera_frames 표) + 타임라인
     await nextBtn.click();
     await expect(page.getByText("판정 로그 타임라인")).toBeVisible();
     await scan(page, "08c-camera-record");

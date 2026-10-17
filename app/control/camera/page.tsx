@@ -8,13 +8,12 @@
 //     즉시 판정 (건강한 잎 / 병해 잎 / 신뢰도 75% 미만은 판단보류).
 //   ▸ 웹캠 권한 거부·카메라 없음 → 기존 시뮬레이션(체험 모드)으로 자동 폴백
 //     (수업 안전망 — 폴백 중임을 배너로 명시).
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   useRoom,
   useRoomState,
   insertCameraFrame,
-  setCameraSummary,
   activateStation,
   deactivateStation,
   wizardKey,
@@ -57,7 +56,6 @@ import {
   Clock,
   Sprout,
   Calendar,
-  MessageSquareText,
   Leaf,
   Flower2,
   type LucideIcon,
@@ -284,34 +282,25 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       badge: (pct: number) => `이 화면에서만 적용 중: ${pct}%`,
     },
     record: {
-      wizardLabel: "기록·요약",
-      title: "장면 저장과 요약",
-      sub: "판정 기록이 쌓이는 걸 보고, 오늘 농장을 한 문장으로 정리해요",
+      wizardLabel: "DB 기록",
+      title: "DB에 저장된 판정 확인",
+      sub: "찍은 판정이 camera_frames 테이블에 어떻게 저장됐는지 확인해요",
+      dbHint: "한 번 찍을 때마다 한 줄씩 쌓여요. note 칸이 AI 판정, created_at 칸이 찍은 시각이에요.",
       timelineTitle: "판정 로그 타임라인",
       timelineHint: <b className="text-g1">몇 장 더 찍어 기록을 쌓아보세요.</b>,
       timelineEmpty: "아직 기록이 없어요. 이전 단계에서 촬영해 보세요.",
       justNow: "← 방금",
       supabaseEmptyHint: "아직 촬영이 없어요. 웹캠을 연결하고 '촬영'을 눌러보세요.",
-      conceptTitle: "카메라 + 내 AI = 자동 감시",
+      conceptTitle: "다음은 캡스톤",
       conceptBody: (
         <>
           카메라가 주기적으로 찍고 STEP 2에서 학습한 AI가 판정하면{" "}
-          <b>{isRipeness ? "자동 익음 감시" : "자동 병해 감시"}</b>가 돼요.
+          <b>{isRipeness ? "자동 익음 감시" : "자동 병해 감시"}</b>가 돼요. 캡스톤에서는 이 판정에
+          날씨·센서 값을 묶어 농장이 스스로 움직이는 규칙을 만들어요.
         </>
       ),
       doneBanner: "카메라가 연결됐어요.",
       disconnect: "연결 해제",
-    },
-    summary: {
-      title: "오늘 농장 요약",
-      desc: (
-        <>
-          이 판정 기록을 보고, <b>오늘 딸기 농장에 무슨 일이 있었는지 한 문장으로</b>{" "}
-          정리해보세요.
-        </>
-      ),
-      placeholder: "오늘 우리 농장은 ______ 했다.",
-      saved: "요약 저장됨",
     },
   },
   en: {
@@ -448,99 +437,29 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       badge: (pct: number) => `Active on this screen only: ${pct}%`,
     },
     record: {
-      wizardLabel: "Log · summary",
-      title: "Save scenes and summarize",
-      sub: "Watch the judgment log build up, then sum up today's farm in one sentence",
+      wizardLabel: "DB log",
+      title: "Check the judgments saved in the DB",
+      sub: "See how your shots were saved in the camera_frames table",
+      dbHint: "Each shot adds one row. The note column is the AI judgment and created_at is when you shot it.",
       timelineTitle: "Judgment log timeline",
       timelineHint: <b className="text-g1">Take a few more shots to build up the log.</b>,
       timelineEmpty: "No records yet. Go back and take a shot in an earlier step.",
       justNow: "← just now",
       supabaseEmptyHint: "No shots yet. Connect the webcam and click 'shoot'.",
-      conceptTitle: "Camera + your AI = automatic monitoring",
+      conceptTitle: "Next: the capstone",
       conceptBody: (
         <>
           When the camera shoots on a schedule and the AI you trained in STEP 2 judges each
-          shot, you get <b>{isRipeness ? "automatic ripeness monitoring" : "automatic disease monitoring"}</b>.
+          shot, you get <b>{isRipeness ? "automatic ripeness monitoring" : "automatic disease monitoring"}</b>. In
+          the capstone you combine these judgments with weather and sensor values into rules that run the farm on
+          their own.
         </>
       ),
       doneBanner: "The camera is connected.",
       disconnect: "Disconnect",
     },
-    summary: {
-      title: "Today's farm summary",
-      desc: (
-        <>
-          Looking at this judgment log, sum up{" "}
-          <b>what happened on the strawberry farm today in one sentence</b>.
-        </>
-      ),
-      placeholder: "Today our farm ______.",
-      saved: "Summary saved",
-    },
   },
 } as const);
-
-/** ✍️ 오늘 농장 요약 — 키 입력마다 스토어(localStorage 직렬화)+페이지 전체 리렌더가 돌지
- *  않도록, 입력은 이 작은 컴포넌트의 로컬 상태로 받고 저장은 잠깐 멈췄을 때(0.5초)
- *  한 번만 한다. (blur·언마운트 시에도 마지막 내용을 저장해 글자가 유실되지 않는다) */
-const SummaryCard = memo(function SummaryCard({
-  room,
-  saved,
-}: {
-  room: string;
-  saved: string;
-}) {
-  const lang = useLang();
-  const c = getCopy()[lang].summary;
-  const [draft, setDraft] = useState<string | null>(null);
-  const pending = useRef<{ room: string; text: string } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const flush = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    if (pending.current) {
-      setCameraSummary(pending.current.room, pending.current.text);
-      pending.current = null;
-    }
-    setDraft(null); // 이후 표시는 스토어 값으로
-  }, []);
-
-  // 언마운트(페이지 이동) 시 저장 안 된 마지막 내용을 반드시 커밋
-  useEffect(() => flush, [flush]);
-
-  const onChange = (text: string) => {
-    setDraft(text);
-    pending.current = { room, text };
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(flush, 500);
-  };
-
-  const shown = draft ?? saved;
-  return (
-    <div className="bg-g5 rounded-2xl p-5">
-      <div className="flex items-center gap-2 mb-1.5">
-        <MessageSquareText className="w-5 h-5 text-g1 shrink-0" />
-        <h3 className="text-sm font-extrabold text-g1">{c.title}</h3>
-      </div>
-      <p className="text-sm text-txt2 leading-relaxed mb-3">{c.desc}</p>
-      <textarea
-        value={shown}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={flush}
-        rows={3}
-        placeholder={c.placeholder}
-        className="w-full resize-none rounded-xl border border-brd bg-bg-card px-3.5 py-2.5 text-sm text-txt placeholder:text-txt3 focus:outline-none focus:border-g3"
-      />
-      {shown.trim().length > 0 && (
-        <p className="mt-2 text-xs font-bold text-g1 inline-flex items-center gap-1" style={{ animation: "fadeIn 0.3s" }}>
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          {c.saved}
-        </p>
-      )}
-    </div>
-  );
-});
 
 export default function CameraStationPage() {
   const lang = useLang();
@@ -1511,7 +1430,7 @@ export default function CameraStationPage() {
       ),
     },
 
-    // ── ③ 장면 저장·요약 ──
+    // ── ③ DB 기록 확인 (요약 쓰기는 2026-10-17 본인 요청으로 뺌, 끝 버튼이 캡스톤으로 잇는다) ──
     {
       key: "record",
       label: c.record.wizardLabel,
@@ -1520,6 +1439,24 @@ export default function CameraStationPage() {
       content: (
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
+            {/* 이 단계의 주인공은 DB 표 — 찍은 판정이 camera_frames 에 어떻게 쌓였는지 본다 */}
+            <div className="space-y-2">
+              <p className="text-sm text-txt2 leading-relaxed">{c.record.dbHint}</p>
+              <SupabasePanel
+                table="camera_frames"
+                columns={[
+                  { key: "id", label: "id" },
+                  { key: "file", label: "file" },
+                  { key: "note", label: "note" },
+                  { key: "created_at", label: "created_at" },
+                ]}
+                rows={state.camera_frames}
+                emptyHint={c.record.supabaseEmptyHint}
+                format={(k, v) => (k === "created_at" ? new Date(String(v)).toLocaleTimeString("en-GB", { hour12: false }) : String(v ?? "…"))}
+              />
+            </div>
+          </div>
+          <aside className="space-y-4 min-w-0">
             {/* 🗓 판정 로그 타임라인 */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <div className="flex items-center gap-2 mb-1">
@@ -1570,25 +1507,7 @@ export default function CameraStationPage() {
                 </ol>
               )}
             </div>
-
-            {/* ✍️ 오늘 농장 요약 (전원 심화) — 로컬 드래프트 + 0.5초 디바운스 저장 (타이핑 렉 방지) */}
-            <SummaryCard room={room} saved={state.camera_summary} />
-          </div>
-          <aside className="space-y-4 min-w-0">
-            <SupabasePanel
-              table="camera_frames"
-              columns={[
-                { key: "id", label: "id" },
-                { key: "file", label: "file" },
-                { key: "note", label: "note" },
-                { key: "created_at", label: "created_at" },
-              ]}
-              rows={state.camera_frames}
-              emptyHint={c.record.supabaseEmptyHint}
-              format={(k, v) => (k === "created_at" ? new Date(String(v)).toLocaleTimeString("en-GB", { hour12: false }) : String(v ?? "…"))}
-            />
-
-            {/* 🔗 개념 연결 — STEP2 AI + 실물 카메라 = 자동 병해 감시 (캡스톤 예습) */}
+            {/* 🔗 캡스톤으로 잇기 — 마지막 버튼(4/4면 「캡스톤으로」) 앞에서 다음 할 일을 알린다 */}
             <ConceptCard emoji={<Link2 className="w-5 h-5 text-g1" />} title={c.record.conceptTitle}>
               {c.record.conceptBody}
             </ConceptCard>

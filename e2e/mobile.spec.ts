@@ -275,7 +275,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     const screens: [string, string][] = [
       ["1단계 웹캠 연결", "camera-connect"],
       ["2단계 AI 판정", "camera-judge"],
-      ["3단계 기록·요약", "camera-record"],
+      ["3단계 DB 기록", "camera-record"],
     ];
     for (const [chip, name] of screens) {
       await page.getByRole("button", { name: chip }).click();
