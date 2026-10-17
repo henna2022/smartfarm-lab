@@ -201,23 +201,29 @@ export function evalRule(r: { condition: string; condition2?: string }, s: Sit):
   return evalCondition(r.condition, s) && (r.condition2 ? evalCondition(r.condition2, s) : true);
 }
 
+const AI_JUDGEMENT = /^(건강한 잎|병해 의심|병해 잎|해충 흔적|덜 익음|반쯤 익음|다 익음|판단보류)/;
+
 // 방의 최신 데이터에서 시뮬레이터 초기 상황을 채운다 (없으면 기본값).
 export function initSit(state: RoomState): Sit {
   const w = state.weather_cache[state.weather_cache.length - 1];
   const sr = state.sensor_readings[state.sensor_readings.length - 1];
-  const dg = state.diagnoses[state.diagnoses.length - 1];
   const sky: Sit["sky"] = w && isSkyOption(w.sky) ? w.sky : "맑음";
-  const aiLabel: Sit["aiLabel"] =
-    dg && (dg.label === "병해 의심" || dg.label === "해충 흔적") ? dg.label : "건강한 잎";
-  // 익음 모드의 최근 판정: STEP 2 진단 label(「다 익음 · 익음 정도 92%」)과 STEP 4 카메라
-  // note(「다 익음 96.4% · 익음 정도 92%」) 중 더 늦은 것. 판단보류는 다 익음으로 치지 않는다.
-  const lastRipeness = [
+  // AI의 가장 최근 판정: STEP 2 진단 label(「병해 의심」「다 익음 · 익음 정도 92%」)과 STEP 4 카메라
+  // note(「병해 잎 96.4%」「다 익음 96.4% · 익음 정도 92%」) 중 더 늦은 것. 체험 모드 장면 note
+  // (「열매 감지」 등)는 판정이 아니라 뺀다. 최근 판정이 판단보류면 그 앞 기록으로 돌아가지 않고
+  // 병해도 다 익음도 아닌 것으로 본다(예전에는 판단보류를 건너뛰어 옛 「다 익음」이 계속 참이었다).
+  const latest = [
     ...state.diagnoses.map((d) => ({ at: d.created_at, text: d.label })),
     ...state.camera_frames.map((f) => ({ at: f.created_at, text: f.note })),
   ]
-    .filter((r) => r.text.includes(" · 익음 정도 "))
+    .filter((r) => AI_JUDGEMENT.test(r.text))
     .sort((a, b) => a.at.localeCompare(b.at))
-    .at(-1);
+    .at(-1)?.text ?? "";
+  const aiLabel: Sit["aiLabel"] = /^(병해 의심|병해 잎)/.test(latest)
+    ? "병해 의심"
+    : latest.startsWith("해충 흔적")
+    ? "해충 흔적"
+    : "건강한 잎";
   return {
     sky,
     airTemp: w ? w.temp : 24, // 아직 날씨를 안 받아왔으면 조건이 걸리지 않는 평범한 값
@@ -227,6 +233,6 @@ export function initSit(state: RoomState): Sit {
     aiLabel,
     fruit: false,
     wilt: false,
-    ripe: !!lastRipeness?.text.startsWith("다 익음 "),
+    ripe: latest.startsWith("다 익음 "),
   };
 }

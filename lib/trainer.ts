@@ -34,14 +34,14 @@ export interface ModelMeta {
   samples: number; // 학습에 쓴 샘플 수
   epochs: number;
   savedAt: string; // ISO 시각
-  scope?: ModelScope; // 학습 범위(없으면 예전 모델: 범위 검사 없이 판정)
+  scope?: ModelScope; // 학습 범위(없는 예전 모델은 getMeta 가 없는 것으로 본다)
 }
 
-/** 학습 범위: 클래스별 평균 특징(정규화)과, 학습 사진이 그 평균과 닮은 정도의 최솟값.
+/** 학습 범위: 클래스별 평균 특징(정규화)과, 학습 사진이 그 평균과 닮은 정도의 하한(buildScope).
  *  분류 헤드는 모르는 장면에도 반드시 한 클래스를 고르므로(키트 장면을 「반쯤 익음 81%」,
  *  잎 모델은 키트를 99%로 「건강한 잎」), 학습 사진들과 이보다 덜 닮으면 판정하지 않는다.
- *  2026-10-17 측정(scratch ood_check, 15~20회): 잎·열매·키트 장면 100% 걸러냄, 진짜
- *  시험 사진은 97~98% 그대로 판정. */
+ *  2026-10-17 측정(scratch ood_check·junk_check, 15~20회): 잎·열매·키트 장면 100% 걸러냄, 진짜
+ *  시험 사진은 84~95% 그대로 판정. */
 export interface ModelScope {
   centroids: number[][];
   threshold: number;
@@ -69,8 +69,13 @@ const scopeSimilarity = (scope: ModelScope, emb: ArrayLike<number>) => {
   return Math.max(...scope.centroids.map((c) => cosine(x, c)));
 };
 
-/** 학습 사진으로 학습 범위를 만든다. 문턱은 학습 사진 자신의 유사도 최솟값이라,
- *  학생이 ②에서 웹캠으로 찍어 넣은 사진만큼은 늘 범위 안에 든다. */
+/** 학습 사진으로 학습 범위를 만든다. 문턱은 학습 사진 자신의 유사도에서 아래로 튀는 값(Tukey
+ *  울타리 Q1-1.5·IQR 밖)을 뺀 최솟값이다. 최솟값을 그대로 쓰면 ②에서 빈 키트를 찍은 사진 한 장만
+ *  섞여도 범위가 넓어져 키트 장면을 76~83% 받아들였다(2026-10-17 scratch junk_check 15회).
+ *  울타리로는 그 경우도 0%, 진짜 시험 사진은 84~95%, 구도가 다른 잎 사진은 99~100% 판정.
+ *  ponytail: 엉뚱한 사진이 학습 사진의 25%를 넘으면(클래스당 5장쯤) Q1 이 그 묶음으로 내려가 다시
+ *  넓어진다(junk_check2: 다른 과제 사진 86% 통과). 실물 웹캠 사진 분포를 재 보고 견본만으로 범위를
+ *  잡을지 정할 것. */
 function buildScope(embeddings: Float32Array[], labels: number[], numClasses: number): ModelScope {
   const units = embeddings.map(unit);
   const centroids = Array.from({ length: numClasses }, (_, c) => {
@@ -81,7 +86,9 @@ function buildScope(embeddings: Float32Array[], labels: number[], numClasses: nu
     return unit(sum).map((x) => Math.round(x * 1e5) / 1e5);
   });
   const scope = { centroids, threshold: 1 };
-  scope.threshold = Math.min(...embeddings.map((e) => scopeSimilarity(scope, e)));
+  const sims = embeddings.map((e) => scopeSimilarity(scope, e)).sort((a, b) => a - b);
+  const q = (p: number) => sims[Math.floor((sims.length - 1) * p)];
+  scope.threshold = Math.max(sims[0], q(0.25) - 1.5 * (q(0.75) - q(0.25)));
   return scope;
 }
 
@@ -294,7 +301,8 @@ export async function predictEmbedding(
   const confidence = Math.round(probs[classIdx] * 1000) / 10;
   const scope = scopes.get(head);
   const similarity = scope ? scopeSimilarity(scope, emb) : undefined;
-  const outOfScope = scope ? similarity! < scope.threshold : false;
+  // 범위를 모르는 헤드, 유사도가 NaN 인 경우도 판정하지 않는다(비교가 거짓이면 범위 밖)
+  const outOfScope = scope ? !(similarity! >= scope.threshold) : true;
   return {
     classIdx,
     className: classNames[classIdx] ?? `클래스 ${classIdx}`,
@@ -338,7 +346,9 @@ export async function saveHead(
 export function getMeta(room: string): ModelMeta | null {
   try {
     const raw = safeGet(metaKey(room));
-    return raw ? (JSON.parse(raw) as ModelMeta) : null;
+    const meta = raw ? (JSON.parse(raw) as ModelMeta) : null;
+    // 학습 범위가 없는 예전 모델은 모르는 장면도 판정해 버리므로 없는 것으로 보고 다시 학습하게 한다
+    return meta?.scope ? meta : null;
   } catch {
     return null;
   }

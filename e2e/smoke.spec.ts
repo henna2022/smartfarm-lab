@@ -278,14 +278,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   });
 
   // 학습 범위(lib/trainer.ts ModelScope): 익음 모델은 딸기 잎처럼 학습한 사진들과 너무 다른 사진을
-  // 신뢰도와 상관없이 판단보류로 돌리고 익음 정도도 보이지 않는다. 범위는 학습 사진의 가장 덜 닮은
-  // 정도까지라 ②에서 넣은 웹캠 사진만큼 넓어진다. 가짜 카메라 화면이 섞이지 않게 카메라를 막고 견본만으로 학습한다.
+  // 신뢰도와 상관없이 판단보류로 돌리고 익음 정도도 보이지 않는다. ②에서 딸기가 아닌 화면(여기서는 가짜
+  // 카메라 화면)을 찍어 넣어도 범위가 그만큼 넓어지지 않아야 한다 — 최솟값 문턱일 때는 이 경우 통과해 버렸다.
   test("딸기 익음 모드: 학습한 사진과 너무 다른 사진은 판정하지 않는다", async ({ page }) => {
     test.setTimeout(240_000);
     await lockRoom(page);
-    await page.addInitScript(() => {
-      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("blocked", "NotAllowedError"));
-    });
     await page.goto("/control/yolo");
     const ripe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
     await expect(ripe).toBeEnabled({ timeout: 90_000 });
@@ -297,8 +294,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     }
     const next = page.getByRole("button", { name: "다음 ›" });
     await next.click();
-    await page.getByRole("button", { name: "웹캠 켜기" }).click();
-    await expect(next).toBeEnabled({ timeout: 30_000 }); // 카메라를 열 수 없는 자리는 잠금이 풀린다
+    await passWebcamStep(page);
     await next.click();
     await next.click();
     await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
@@ -1785,6 +1781,46 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("규칙 1개가 작동해요")).toBeVisible();
     await page.getByRole("button", { name: "딸기 다 익음 ON", exact: true }).click();
     await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
+  });
+
+  // 판단보류는 익음 정도를 남기지 않는다 — 그걸 건너뛰고 더 옛 「다 익음」을 집으면 빈 장면을 찍은 뒤에도 ripe 가 참이었다
+  test("6e-2. 캡스톤 — 가장 최근 판정이 판단보류면 예전 다 익음은 작동하지 않는다", async ({ page }) => {
+    await lockRoom(page);
+    const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
+    await page.addInitScript(
+      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
+      [
+        STATE_KEY,
+        {
+          ...seededState(),
+          diagnoses: [{ id: 2, created_at: ago(60), crop: "딸기", label: "다 익음 · 익음 정도 92%", confidence: 96 }],
+          camera_frames: [{ id: 4, created_at: ago(10), file: "frame_0001.jpg", note: "판단보류 63.2%" }],
+        },
+      ] as const
+    );
+    await page.goto("/control/app");
+    await nameFarmVars(page);
+    await page.getByPlaceholder("if soil < 40: give_water()").fill("if ripe: notify()");
+    await page.getByRole("button", { name: "추가", exact: true }).click();
+    await expect(page.getByText("만약 딸기가 다 익으면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
+    await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
+  });
+
+  // 학습 범위(scope)가 없는 예전 저장 모델은 모르는 장면도 판정하므로 STEP 4 에서 없는 모델로 본다
+  test("6e-3. STEP 4 — 학습 범위가 없는 예전 모델은 저장된 모델 없음으로 안내한다", async ({ page }) => {
+    await lockRoom(page);
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "dg_leaf_model_meta:1",
+        JSON.stringify({ task: "ripeness", classNames: ["덜 익음", "반쯤 익음", "다 익음"], accuracy: 93.3, samples: 45, epochs: 15, savedAt: new Date().toISOString() })
+      )
+    );
+    await page.goto("/control/camera");
+    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
+    await expect(page.getByText("LIVE", { exact: true })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "다음 ›" }).click();
+    // 예전에는 메타가 있으니 「이 탭에서 다시 학습」(blocked) 쪽으로 갔다가, 범위 없이 판정할 수 있었다
+    await expect(page.getByText("저장된 모델이 없어요", { exact: false })).toBeVisible({ timeout: 60_000 });
   });
 
   // 익음 모드 방의 허브: STEP 2 카드 부제가 모드를 따르고, 영어 화면 diagnoses 표는 저장값(한국어)을 표시만 바꾼다
