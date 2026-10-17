@@ -13,7 +13,7 @@
 import { createElement } from "react";
 import { Sun, Cloud, CloudRain, Snowflake, Thermometer } from "lucide-react";
 import { fmtTime, type Lang } from "@/lib/lang";
-import { OUT_OF_SCOPE_LABEL } from "@/lib/leafModelConstants";
+import { OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE } from "@/lib/leafModelConstants";
 
 // 지역명 표시 전용 en 맵 — 저장값은 한국어 고정 (app/control/app/page.tsx 판)
 export const REGION_EN: Record<string, string> = {
@@ -67,7 +67,12 @@ export const AI_LABEL_EN: Record<string, string> = {
 export function aiLabelText(label: string, lang: Lang): string {
   if (lang !== "en") return label;
   const [base, suffix] = label.split(" · 익음 정도 ");
-  return (AI_LABEL_EN[base] ?? base) + (suffix ? ` · ${suffix} ripe` : "");
+  const range = RANGE_LABEL_RE.exec(base); // 구간 판정 「반쯤 익음~다 익음 사이」
+  const text =
+    range && AI_LABEL_EN[range[1]] && AI_LABEL_EN[range[2]]
+      ? `Between ${AI_LABEL_EN[range[1]].toLowerCase()} and ${AI_LABEL_EN[range[2]].toLowerCase()}`
+      : AI_LABEL_EN[base] ?? base;
+  return text + (suffix ? ` · ${suffix} ripe` : "");
 }
 
 // diagnoses 표(STEP 2 ⑧·허브)의 칸 표시 — 저장값(crop "딸기", 한국어 라벨)은 그대로 두고 화면만 바꾼다

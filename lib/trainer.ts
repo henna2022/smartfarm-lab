@@ -15,7 +15,7 @@
 
 import * as tf from "@tensorflow/tfjs";
 import { safeGet, safeSet, safeRemove } from "@/lib/sim";
-import { HOLD_THRESHOLD, CLASS_NAMES, modelMetaKey as metaKey, type TaskKey } from "./leafModelConstants";
+import { HOLD_THRESHOLD, RANGE_MASS, CLASS_NAMES, modelMetaKey as metaKey, type TaskKey } from "./leafModelConstants";
 
 export const IMG_SIZE = 224; // MobileNet 입력 크기
 export const EMBED_DIM = 1280; // 특징 추출기 출력(임베딩) 차원
@@ -52,7 +52,8 @@ export interface Prediction {
   className: string;
   confidence: number; // 최고 클래스 확률(%) — 소수 1자리
   probs: number[]; // 클래스별 확률(0~1)
-  hold: boolean; // 신뢰도 75% 미만이거나 학습 범위 밖 → 판단보류
+  hold: boolean; // 신뢰도 75% 미만이거나 학습 범위 밖 → 판단보류 (구간 판정이어도 true — 보여 줄지는 range 를 보는 화면이 정한다)
+  range?: [number, number]; // 3단계 모델이 범위 안에서 확신도는 낮지만 이웃 두 단계에 확률이 몰렸을 때 그 두 단계(0=덜~반쯤, 1=반쯤~다)
   outOfScope?: boolean; // 학습한 사진들과 너무 달라 판정하지 않음
   similarity?: number; // 가장 닮은 클래스 평균과의 코사인 유사도(0~1)
 }
@@ -306,12 +307,21 @@ export async function predictEmbedding(
   const similarity = scope ? scopeSimilarity(scope, emb) : undefined;
   // 범위를 모르는 헤드, 유사도가 NaN 인 경우도 판정하지 않는다(비교가 거짓이면 범위 밖)
   const outOfScope = scope ? !(similarity! >= scope.threshold) : true;
+  // 3단계(덜~반쯤~다 익음) 모델: 확신도는 낮아도 이웃 두 단계에 확률이 몰렸으면 구간으로 답한다.
+  // 두 구간의 합이 모두 0.9 이상이면 반쯤 확률이 0.8 이상이라 확신도 미달이 아니므로 둘 중 하나만 걸린다.
+  // ponytail: 클래스 3개면 순서형(익음)이라고 본다. 다른 3클래스 모델이 생기면 task 로 가를 것.
+  let range: [number, number] | undefined;
+  if (probs.length === 3 && !outOfScope && confidence < HOLD_THRESHOLD) {
+    if (probs[0] + probs[1] >= RANGE_MASS) range = [0, 1];
+    else if (probs[1] + probs[2] >= RANGE_MASS) range = [1, 2];
+  }
   return {
     classIdx,
     className: classNames[classIdx] ?? `클래스 ${classIdx}`,
     confidence,
     probs,
     hold: confidence < HOLD_THRESHOLD || outOfScope,
+    range,
     outOfScope,
     similarity: similarity == null ? undefined : Math.round(similarity * 1000) / 1000,
   };

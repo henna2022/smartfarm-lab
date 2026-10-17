@@ -15,6 +15,16 @@ export const HOLD_LABEL = "판단보류";
 /** 학습 범위 밖이라 보류한 판정의 저장 라벨 — 신뢰도가 높아도 보류라 숫자 대신 이유를 남긴다 */
 export const OUT_OF_SCOPE_LABEL = `${HOLD_LABEL} · 학습 범위 밖`;
 
+/** 구간 판정 기준 — 익음 모드에서 확신도가 HOLD_THRESHOLD 미만이어도 이웃한 두 단계의 확률합이 이 값
+ *  이상이면 판단보류 대신 「A~B 사이」로 답한다. 2026-10-17 측정(딸기 익음 분류 점검, 수업 흐름 100회):
+ *  판단보류 15.2 → 2.3%, 구간 판정 12.9%의 정답 포함률 100%. */
+export const RANGE_MASS = 0.9;
+/** 구간 판정의 저장 라벨 — 진단 기록에 그대로 박힌다(「반쯤 익음~다 익음 사이」). 앞 단계 이름으로
+ *  시작하므로 ruleDefs 의 ripe(「다 익음 」으로 시작)는 구간 판정에서 거짓이다. */
+export const rangeLabel = (names: readonly string[], range: readonly [number, number]) =>
+  `${names[range[0]]}~${names[range[1]]} 사이`;
+export const RANGE_LABEL_RE = /^(.+)~(.+) 사이$/;
+
 
 export type TaskKey = "leaf" | "ripeness";
 export interface ClassDef {

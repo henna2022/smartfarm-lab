@@ -212,6 +212,7 @@ export function initSit(state: RoomState): Sit {
   // note(「병해 잎 96.4%」「다 익음 96.4% · 익음 정도 92%」) 중 더 늦은 것. 체험 모드 장면 note
   // (「열매 감지」 등)는 판정이 아니라 뺀다. 최근 판정이 판단보류면 그 앞 기록으로 돌아가지 않고
   // 병해도 다 익음도 아닌 것으로 본다(예전에는 판단보류를 건너뛰어 옛 「다 익음」이 계속 참이었다).
+  // 구간 판정(「반쯤 익음~다 익음 사이 · 익음 정도 72%」)도 판정으로 세고, 「다 익음 」으로 시작하지 않아 ripe 는 거짓이다.
   const latest = [
     ...state.diagnoses.map((d) => ({ at: d.created_at, text: d.label })),
     ...state.camera_frames.map((f) => ({ at: f.created_at, text: f.note })),

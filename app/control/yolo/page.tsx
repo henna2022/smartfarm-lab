@@ -44,7 +44,7 @@ import {
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, TASK_DEFS, ripenessPercent, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   StationTitle,
@@ -115,6 +115,22 @@ const taskKey = (room: string) => `dg_yolo_task:${room}`;
 const HOLD_LABEL_EN = "Hold judgment";
 /** 화면에 보여줄 판단보류 문구만 lang 을 따른다 (저장 값은 항상 HOLD_LABEL) */
 const holdLabelText = (lang: Lang) => (lang === "en" ? HOLD_LABEL_EN : HOLD_LABEL);
+
+/** ⑧ 진단 한 건의 저장 라벨과 익음 정도(%). 익음 모드는 확신도가 낮아도 이웃 두 단계에 몰렸으면
+ *  판단보류 대신 「A~B 사이」+ 익음 정도로 남긴다(pred.range). 학습 범위 밖·그 밖의 보류는 그대로 보류. */
+function diagnosisOf(pred: Prediction, isRipeness: boolean, classNames: readonly string[]) {
+  const label = pred.range
+    ? rangeLabel(classNames, pred.range)
+    : pred.outOfScope
+    ? OUT_OF_SCOPE_LABEL
+    : pred.hold
+    ? HOLD_LABEL
+    : isRipeness ? pred.className : pred.classIdx === 0
+    ? "건강한 잎"
+    : "병해 의심";
+  const percent = isRipeness && (!pred.hold || pred.range) ? ripenessPercent(pred.probs) : null; // 판단보류면 익음 정도를 보이지 않는다
+  return { label: percent === null ? label : `${label} · 익음 정도 ${percent}%`, percent };
+}
 // ② 웹캠 단계에서 클래스마다 직접 찍어야 하는 장수 — 전원이 데이터 만드는 과정을
 // 손으로 겪게 하려고 둔 게이트다(견본만으로는 통과되지 않는다). 0 이면 그 클래스는 직접 찍지 않는다.
 //   잎 모드는 건강한 잎만 4장: 학생에게 있는 건 건강한 모종뿐이라 병해 칸을 자기 모종으로 채우면
@@ -1637,17 +1653,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       const t = await ensureTrainer();
       const { sample } = holdout[Math.floor(Math.random() * holdout.length)];
       const pred = await t.predictEmbedding(head, sample.emb, classNames);
-      const label = pred.outOfScope
-        ? OUT_OF_SCOPE_LABEL
-        : pred.hold
-        ? HOLD_LABEL
-        : isRipeness ? pred.className : pred.classIdx === 0
-        ? "건강한 잎"
-        : "병해 의심";
-      const percent = isRipeness && !pred.hold ? ripenessPercent(pred.probs) : null; // 판단보류면 익음 정도를 보이지 않는다
-      setDiagPercent(percent);
+      const d = diagnosisOf(pred, isRipeness, classNames);
+      setDiagPercent(d.percent);
       setDiagOutOfScope(!!pred.outOfScope);
-      insertDiagnosis(room, { crop: "딸기", label: percent === null ? label : `${label} · 익음 정도 ${percent}%`, confidence: pred.confidence });
+      insertDiagnosis(room, { crop: "딸기", label: d.label, confidence: pred.confidence });
       setLastDiagThumb(sample.thumb);
     } catch {
       setOpError(pick(lang, "판정에 실패했어요. 다시 눌러보세요.", "Diagnosis failed: try again."));
@@ -1673,17 +1682,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       const img = await t.loadImageEl(url);
       const canvas = t.snapshotToCanvas(img); // 중앙 정사각형 224×224 — 학습·평가와 같은 전처리
       const pred = await t.predictImage(head, canvas, classNames);
-      const label = pred.outOfScope
-        ? OUT_OF_SCOPE_LABEL
-        : pred.hold
-        ? HOLD_LABEL
-        : isRipeness ? pred.className : pred.classIdx === 0
-        ? "건강한 잎"
-        : "병해 의심";
-      const percent = isRipeness && !pred.hold ? ripenessPercent(pred.probs) : null; // 판단보류면 익음 정도를 보이지 않는다
-      setDiagPercent(percent);
+      const d = diagnosisOf(pred, isRipeness, classNames);
+      setDiagPercent(d.percent);
       setDiagOutOfScope(!!pred.outOfScope);
-      insertDiagnosis(room, { crop: "딸기", label: percent === null ? label : `${label} · 익음 정도 ${percent}%`, confidence: pred.confidence });
+      insertDiagnosis(room, { crop: "딸기", label: d.label, confidence: pred.confidence });
       setLastDiagThumb(canvas.toDataURL("image/jpeg", 0.85));
     } catch {
       setOpError(pick(lang, "판정에 실패했어요. 다른 사진으로 다시 시도해 보세요.", "Diagnosis failed: try a different photo."));
@@ -1727,6 +1729,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   }, [camPool, camPickId, camRunning, ensureTrainer, ensureExplainer, lang, classNames]);
 
   const lastDiag = state.diagnoses[state.diagnoses.length - 1];
+  const lastDiagRange = !!lastDiag && RANGE_LABEL_RE.test(lastDiag.label.split(" · 익음 정도 ")[0]); // 구간 판정(「반쯤 익음~다 익음 사이」)
   const lastLoss = curve.length ? curve[curve.length - 1].loss : 0;
   const lastAcc = curve.length ? curve[curve.length - 1].acc : 0;
   // 대표 숫자는 검증(홀드아웃) 정확도 — 훈련 정확도는 외운 문제 점수라 부풀 수 있다
@@ -3831,14 +3834,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                           >
                             {aiLabelText(lastDiag.label.split(" · 익음 정도 ")[0], lang)}
                           </span>
-                          <p className="text-sm font-extrabold text-g1 mt-1.5">
+                          {!lastDiagRange && <p className="text-sm font-extrabold text-g1 mt-1.5">
                             {pick(lang, `신뢰도 ${lastDiag.confidence}%`, `Confidence ${lastDiag.confidence}%`)}
-                          </p>
+                          </p>}
                         </>
                       )}
                       {isRipeness && diagPercent !== null && <div className="mt-2">
                         <p className="text-sm text-txt2">{pick(lang, `익음 정도 약 ${diagPercent}%`, `About ${diagPercent}% ripe`)}</p>
-                        <p className="text-xs text-txt3">{pick(lang, "단계별 확률에 0·50·100을 곱해 더한 값이라 신뢰도와 달라요.", "Stage probabilities weighted by 0, 50 and 100, so it differs from confidence.")}</p>
+                        {!lastDiagRange && <p className="text-xs text-txt3">{pick(lang, "단계별 확률에 0·50·100을 곱해 더한 값이라 신뢰도와 달라요.", "Stage probabilities weighted by 0, 50 and 100, so it differs from confidence.")}</p>}
                       </div>}
                     </div>
                   </div>

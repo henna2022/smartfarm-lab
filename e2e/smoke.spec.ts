@@ -366,7 +366,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await next.click();
     await page.getByRole("button", { name: "새 딸기 사진 진단하기", exact: true }).click();
     // 단계로 판정하면 익음 정도가 붙고, 판단보류(신뢰도 미달·학습 범위 밖)면 익음 정도를 남기지도 보이지도 않는다
-    await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toMatch(/^((덜 익음|반쯤 익음|다 익음) · 익음 정도 \d+%|판단보류( · 학습 범위 밖)?)$/);
+    // 확신도가 낮아도 이웃 두 단계에 몰렸으면 판단보류 대신 「A~B 사이」+ 익음 정도
+    await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toMatch(/^((덜 익음|반쯤 익음|다 익음|덜 익음~반쯤 익음 사이|반쯤 익음~다 익음 사이) · 익음 정도 \d+%|판단보류( · 학습 범위 밖)?)$/);
     const lastLabel = (await readState(page)).diagnoses.at(-1)?.label ?? "";
     if (lastLabel.startsWith("판단보류")) await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
     else await expect(page.getByText(/익음 정도 약 \d+%/)).toBeVisible();
@@ -1823,6 +1824,31 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
   });
 
+  // 구간 판정(「반쯤 익음~다 익음 사이」)은 다 익음이라고 단정한 게 아니다 — 그 앞의 「다 익음」을 잇지 않고 ripe 는 거짓이다
+  test("6e-2b. 캡스톤 — 가장 최근 판정이 구간 판정이면 예전 다 익음은 작동하지 않는다", async ({ page }) => {
+    await lockRoom(page);
+    const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
+    await page.addInitScript(
+      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
+      [
+        STATE_KEY,
+        {
+          ...seededState(),
+          diagnoses: [
+            { id: 2, created_at: ago(60), crop: "딸기", label: "다 익음 · 익음 정도 92%", confidence: 96 },
+            { id: 3, created_at: ago(10), crop: "딸기", label: "반쯤 익음~다 익음 사이 · 익음 정도 72%", confidence: 61 },
+          ],
+        },
+      ] as const
+    );
+    await page.goto("/control/app");
+    await nameFarmVars(page);
+    await page.getByPlaceholder("if soil < 40: give_water()").fill("if ripe: notify()");
+    await page.getByRole("button", { name: "추가", exact: true }).click();
+    await expect(page.getByText("만약 딸기가 다 익으면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
+    await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
+  });
+
   // 학습 범위(scope)가 없는 예전 저장 모델은 모르는 장면도 판정하므로 STEP 4 에서 없는 모델로 본다
   test("6e-3. STEP 4 — 학습 범위가 없는 예전 모델은 저장된 모델 없음으로 안내한다", async ({ page }) => {
     await lockRoom(page);
@@ -1855,6 +1881,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
           diagnoses: [
             { id: 1, created_at: new Date().toISOString(), crop: "딸기", label: "병해 의심", confidence: 91 },
             { id: 2, created_at: new Date().toISOString(), crop: "딸기", label: "다 익음 · 익음 정도 87%", confidence: 80 },
+            { id: 3, created_at: new Date().toISOString(), crop: "딸기", label: "반쯤 익음~다 익음 사이 · 익음 정도 72%", confidence: 61 },
           ],
         },
       ] as const
@@ -1868,9 +1895,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.reload();
     await expect(page.getByText("Train an AI to judge strawberry ripeness")).toBeVisible();
     const table = page.getByRole("table").filter({ hasText: "conf" });
-    await expect(table.getByText("Strawberry")).toHaveCount(2);
+    await expect(table.getByText("Strawberry")).toHaveCount(3);
     await expect(table.getByText("Possible disease")).toBeVisible();
     await expect(table.getByText(/^Ripe\s·\s87% ripe$/)).toBeVisible();
+    await expect(table.getByText(/^Between half-ripe and ripe\s·\s72% ripe$/)).toBeVisible();
     await expect(table.getByText("딸기")).toHaveCount(0);
   });
 
