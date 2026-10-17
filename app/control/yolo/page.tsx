@@ -11,7 +11,7 @@
 //     잎끝마름·황화 박스 중 증상이 또렷한 것.
 //   ▸ 학습된 모델은 방 번호별 IndexedDB 저장 → STEP 4 웹캠 판정에서 재사용.
 //   ▸ 화면 구성: StepWizard(공용) — 세부 단계를 한 화면에 하나씩 크게 보여준다.
-//     ① 견본 데이터 → ② 웹캠으로 내 사진 찍기(필수 · 클래스당 2장 게이트) → ③ 시험 문제 고르기 → ④ 학습
+//     ① 견본 데이터 → ② 웹캠으로 내 사진 찍기(필수 · 잎 모드는 건강한 잎 4장, 익음 모드는 단계마다 2장) → ③ 시험 문제 고르기 → ④ 학습
 //     → ⑤ 홀드아웃 평가 → ⑥ 데이터 품질 실험(양·라벨 오염 비교)
 //     → ⑦ 판단보류 기준 실험 → ⑧ 진단
 //   ▸ ③에서 학생이 직접 고른 홀드아웃(시험 문제)을 ④가 그대로 분할에 쓴다 — "공부한
@@ -115,9 +115,13 @@ const taskKey = (room: string) => `dg_yolo_task:${room}`;
 const HOLD_LABEL_EN = "Hold judgment";
 /** 화면에 보여줄 판단보류 문구만 lang 을 따른다 (저장 값은 항상 HOLD_LABEL) */
 const holdLabelText = (lang: Lang) => (lang === "en" ? HOLD_LABEL_EN : HOLD_LABEL);
-// ② 웹캠 단계에서 클래스마다 직접 찍어야 하는 최소 장수 — 전원이 데이터 만드는 과정을
-// 손으로 겪게 하려고 둔 게이트다(견본만으로는 통과되지 않는다).
-const MIN_CAM_PER_CLASS = 2;
+// ② 웹캠 단계에서 클래스마다 직접 찍어야 하는 장수 — 전원이 데이터 만드는 과정을
+// 손으로 겪게 하려고 둔 게이트다(견본만으로는 통과되지 않는다). 0 이면 그 클래스는 직접 찍지 않는다.
+//   잎 모드는 건강한 잎만 4장: 학생에게 있는 건 건강한 모종뿐이라 병해 칸을 자기 모종으로 채우면
+//   라벨이 틀리고, STEP 4 에서 그 모종을 병해로 잡는다. 병해는 견본으로 배운다.
+//   (2026-10-17 측정 30회, ⑨ 뒤 모델, 웹캠처럼 바꾼 AI Hub 건강한 잎: 모종을 건강으로 46~57% → 87~89%,
+//   병해 오판 7.5~14.8% → 0.3~1.2%. docs/reports/잎_병해_모종판정_측정_20261017.md)
+const camQuota = (isRipeness: boolean, key: ClassKey) => (isRipeness ? 2 : key === "healthy" ? 4 : 0);
 // AI 엔진 로딩이 이만큼 넘으면 "오래 걸린다"고 알리고 다시 받을 길을 준다 (로딩은 계속 돈다)
 const AI_SLOW_MS = 20_000;
 const EXP_PER_CLASS = 4; // 실험 ①-A(데이터 양): 클래스당 이만큼만 남기고 학습
@@ -1758,12 +1762,12 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   ).length;
   const gradedPct = gradedCount > 0 ? Math.round((gradedCorrect / gradedCount) * 1000) / 10 : 0;
   // ⑤ 참고 수치(같은 견본 30회 평균)와 견줄 수 있는가 — 측정과 다른 점을 하나만 골라 말한다.
-  //   필수 웹캠 사진(클래스당 MIN_CAM_PER_CLASS장)은 평소 흐름이라 같은 조건으로 본다(보고서에 적힌 차이).
+  //   필수 웹캠 사진(camQuota 장)은 평소 흐름이라 같은 조건으로 본다(보고서에 적힌 차이).
   const ref = taskDef.reference;
   const refDiff =
     trainedSetup.epochs !== ref.epochs || trainedSetup.learningRate !== ref.learningRate
       ? "settings"
-      : CLASS_DEFS.some((c) => samples[c.key].filter((s) => s.source !== "견본").length > MIN_CAM_PER_CLASS)
+      : CLASS_DEFS.some((c) => samples[c.key].filter((s) => s.source !== "견본").length > camQuota(isRipeness, c.key))
       ? "photos"
       : holdout.length !== ref.tests || holdout.some((h) => h.sample.source !== "견본")
       ? "tests"
@@ -1789,13 +1793,15 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
   const samplesReady = CLASS_DEFS.every((c) => samples[c.key].length >= MIN_PER_CLASS);
 
-  // ② 게이트 — 클래스마다 내가 웹캠으로 찍은 사진 ≥MIN_CAM_PER_CLASS장.
+  // ② 게이트 — 클래스마다 내가 웹캠으로 찍은 사진 ≥camQuota 장.
   //   전원이 라벨링부터 진단까지 전 과정을 직접 하도록 필수 단계로 둔다. 카메라를
   //   아예 열 수 없는 자리(camBlocked)에서만 잠금이 풀린다 — 학생 선택이 아니라 기자재 사정.
   const camShots = (key: ClassKey) =>
     samples[key].filter((s) => s.source === "웹캠").length;
   const webcamReady =
-    camBlocked || CLASS_DEFS.every((c) => camShots(c.key) >= MIN_CAM_PER_CLASS);
+    camBlocked || CLASS_DEFS.every((c) => camShots(c.key) >= camQuota(isRipeness, c.key));
+  // 직접 찍는 클래스만(잎 모드는 건강한 잎 하나) — 진행 배지·캡처 버튼이 이것만 보여 준다
+  const camClasses = CLASS_DEFS.filter((c) => camQuota(isRipeness, c.key) > 0);
 
   // ③ 게이트 — 클래스마다 시험 문제 ≥1장, 남는 학습용 ≥MIN_PER_CLASS-1(=3)장
   // (canTrain 위에서 계산한 holdoutReadyForTrain 과 동일 조건 — 하나로 유지)
@@ -2044,17 +2050,21 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             "이 자리는 카메라를 쓸 수 없어 견본으로 이어가요.",
             "This seat can't use a camera, so we carry on with the samples."
           )
+        : isRipeness
+        ? pick(
+            lang,
+            "클래스마다 2장씩 직접 찍어 학습 데이터에 더해요.",
+            "Shoot 2 photos per class yourself and add them to the training data."
+          )
         : pick(
             lang,
-            `클래스마다 ${MIN_CAM_PER_CLASS}장씩 직접 찍어 학습 데이터에 더해요.`,
-            `Shoot ${MIN_CAM_PER_CLASS} photos per class yourself and add them to the training data.`
+            "내 딸기 모종을 4장 찍어 건강한 잎에 더해요. 병해 잎은 견본으로 배워요.",
+            "Shoot 4 photos of your strawberry plant and add them to Healthy leaf. Diseased leaves come from the samples."
           ),
       ready: webcamReady,
-      readyHint: pick(
-        lang,
-        `클래스마다 ${MIN_CAM_PER_CLASS}장씩 직접 찍으면 다음으로 갈 수 있어요.`,
-        `Shoot ${MIN_CAM_PER_CLASS} photos per class to move on.`
-      ),
+      readyHint: isRipeness
+        ? pick(lang, "클래스마다 2장씩 직접 찍으면 다음으로 갈 수 있어요.", "Shoot 2 photos per class to move on.")
+        : pick(lang, "건강한 잎을 4장 찍으면 다음으로 갈 수 있어요.", "Shoot 4 healthy-leaf photos to move on."),
       content: (
         <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm max-w-2xl">
           <StopWebcamOnLeave stop={stopWebcam} />
@@ -2064,9 +2074,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               <Video className="w-4 h-4 shrink-0" />
               {pick(lang, "내가 찍은 사진:", "Photos I shot:")}
             </span>
-            {CLASS_DEFS.map((cls) => {
+            {camClasses.map((cls) => {
               const n = camShots(cls.key);
-              const ok = n >= MIN_CAM_PER_CLASS;
+              const ok = n >= camQuota(isRipeness, cls.key);
               return (
                 <span
                   key={cls.key}
@@ -2074,7 +2084,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     ok ? "bg-g5 text-g1" : "bg-bg-main text-txt3 border border-brd"
                   }`}
                 >
-                  {clsName(cls, lang)} {n}/{MIN_CAM_PER_CLASS}
+                  {clsName(cls, lang)} {n}/{camQuota(isRipeness, cls.key)}
                 </span>
               );
             })}
@@ -2168,7 +2178,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 )}
               </p>
               <div className="flex flex-wrap gap-2">
-                {CLASS_DEFS.map((cls) => (
+                {camClasses.map((cls) => (
                   <button
                     key={cls.key}
                     onClick={() => captureTo(cls.key)}

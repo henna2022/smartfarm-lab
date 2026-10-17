@@ -125,8 +125,8 @@ export function seededState() {
 
 /**
  * STEP 2 ② — 내 사진 찍기(필수) 단계를 실제로 통과한다.
- * 웹캠 샘플이 클래스마다 MIN_CAM_PER_CLASS(2)장 모여야 다음 버튼이 열린다
- * (playwright 는 --use-fake-device-for-media-stream 으로 가짜 카메라를 쓴다).
+ * 웹캠 샘플이 camQuota 만큼 모여야 다음 버튼이 열린다: 잎 모드는 건강한 잎 버튼 하나로 4장,
+ * 익음 모드는 단계마다 2장 (playwright 는 --use-fake-device-for-media-stream 으로 가짜 카메라를 쓴다).
  */
 export async function passWebcamStep(page: Page) {
   await expect(
@@ -136,7 +136,7 @@ export async function passWebcamStep(page: Page) {
   const shots = page.getByRole("button", { name: /으로 캡처$/ });
   await expect(shots.first()).toBeEnabled({ timeout: 30_000 });
   const n = await shots.count();
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < (n === 1 ? 4 : 2); round++) {
     for (let i = 0; i < n; i++) {
       await shots.nth(i).click();
       // 임베딩 추출이 끝나야 배지 숫자가 오른다
