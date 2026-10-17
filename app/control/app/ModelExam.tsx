@@ -1,0 +1,268 @@
+"use client";
+
+// ━━━ 캡스톤 ③ AI 공통 시험 ━━━
+//   선생님이 /teacher 에서 낸 사진 4~10장을 STEP 2 에서 학습한 내 모델로 판정해 답안을 낸다.
+//   ▸ 모델은 STEP 4 와 같은 방식으로 이 PC(IndexedDB)에서 불러온다. 판단보류·학습 범위 밖도 그대로.
+//   ▸ 정답은 서버만 안다. 답안을 내면 서버가 채점해 이 방에만 정답을 돌려준다(한 번만 응시).
+//   ▸ 낸 결과는 방별 localStorage(dg_exam:<방>)에 두어 새로 고쳐도 그대로 보인다.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { TASK_DEFS, type TaskKey } from "@/lib/leafModelConstants";
+import {
+  eduConfigured, fetchChallengeMeta, fetchChallengePhotos, callChallengeApi, type ChallengeMeta,
+} from "@/lib/eduSupabase";
+import { safeGet, safeSet } from "@/lib/sim";
+import { useLang, type Lang } from "@/lib/lang";
+import { EXAM_POINTS, type ExamMark, type ExamPred } from "@/lib/examScore";
+import { ClipboardCheck, Play, Send } from "lucide-react";
+
+const POLL_MS = 10_000;
+const STEP_MS = 500; // 한 장씩 판정되는 게 보이게
+
+type Judged = ExamPred & { conf: number; outOfScope: boolean };
+type Result = { score: number; correct: number; held: number; wrong: number; marks: ExamMark[]; answers: string[]; already: boolean };
+type Saved = { id: number; judged: Judged[]; result: Result | null };
+const storeKey = (room: string) => `dg_exam:${room}`;
+
+function readSaved(room: string, id: number | undefined): Saved | null {
+  if (id === undefined) return null;
+  try {
+    const s = JSON.parse(safeGet(storeKey(room)) ?? "null") as Saved | null;
+    return s && s.id === id ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+const className = (mode: TaskKey, key: string, lang: Lang) => {
+  const c = TASK_DEFS[mode].classes.find((x) => x.key === key);
+  return c ? (lang === "en" ? c.nameEn : c.name) : key;
+};
+
+const COPY = {
+  ko: {
+    title: "③ AI 공통 시험",
+    noDb: "공통 시험은 교육용 데이터베이스가 연결된 수업에서 열려요.",
+    none: "선생님이 시험을 내면 여기서 열려요.",
+    info: (n: number, mode: TaskKey) =>
+      `사진 ${n}장 · ${mode === "leaf" ? "잎 모드" : "딸기 익음 모드"} · 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점 · 답안은 한 번만 내요.`,
+    start: "시험 시작",
+    resend: "답안 다시 보내기",
+    judging: (i: number, n: number) => `판정 중 ${i} / ${n}`,
+    sending: "답안 보내는 중…",
+    noModel: "STEP 2 모델이 없어요. STEP 2에서 학습과 평가를 마쳐요.",
+    wrongMode: (exam: TaskKey) =>
+      `이 시험은 ${exam === "leaf" ? "잎 모드" : "딸기 익음 모드"} 모델용이에요. 내 모델은 다른 모드예요.`,
+    closed: "선생님이 새 시험을 냈어요. 새 시험으로 다시 응시해요.",
+    sendFail: "답안을 보내지 못했어요. 인터넷을 확인하고 다시 보내요.",
+    photoLoadFail: "시험 사진을 불러오지 못했어요. 잠시 뒤 다시 눌러요.",
+    score: (s: number, max: number) => `${s}점 / ${max}점`,
+    counts: (a: number, b: number, c: number) => `맞힘 ${a} · 판단보류 ${b} · 틀림 ${c}`,
+    already: "이미 낸 답안이에요.",
+    photoAlt: (i: number) => `시험 사진 ${i}`,
+    hold: "판단보류",
+    holdScope: "판단보류 · 학습 범위 밖",
+    mark: { ok: "○ 맞힘", hold: "△ 판단보류", wrong: "× 틀림" } as Record<ExamMark, string>,
+    answer: (a: string) => `정답 ${a}`,
+  },
+  en: {
+    title: "3 Common AI test",
+    noDb: "The common test opens in classes connected to the education database.",
+    none: "It opens here once the teacher sets a test.",
+    info: (n: number, mode: TaskKey) =>
+      `${n} photos · ${mode === "leaf" ? "leaf mode" : "ripeness mode"} · correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong} · one submission only.`,
+    start: "Start test",
+    resend: "Send answers again",
+    judging: (i: number, n: number) => `Judging ${i} / ${n}`,
+    sending: "Sending answers…",
+    noModel: "No STEP 2 model. Finish training and evaluation in STEP 2.",
+    wrongMode: (exam: TaskKey) =>
+      `This test is for ${exam === "leaf" ? "leaf-mode" : "ripeness-mode"} models. Your model is in the other mode.`,
+    closed: "The teacher set a new test. Take the new one.",
+    sendFail: "Couldn't send your answers. Check the internet and send again.",
+    photoLoadFail: "Couldn't load the test photos. Try again in a moment.",
+    score: (s: number, max: number) => `${s} / ${max} pts`,
+    counts: (a: number, b: number, c: number) => `correct ${a} · hold ${b} · wrong ${c}`,
+    already: "These answers were already submitted.",
+    photoAlt: (i: number) => `Test photo ${i}`,
+    hold: "Hold judgment",
+    holdScope: "Hold · outside training range",
+    mark: { ok: "○ Correct", hold: "△ Hold", wrong: "× Wrong" } as Record<ExamMark, string>,
+    answer: (a: string) => `Answer: ${a}`,
+  },
+} as const;
+
+const MARK_TONE: Record<ExamMark, string> = { ok: "text-g1", hold: "text-orange", wrong: "text-red" };
+
+export function ModelExam({ room }: { room: string }) {
+  const lang = useLang();
+  const c = COPY[lang];
+  const configured = eduConfigured();
+  const [meta, setMeta] = useState<ChallengeMeta | null | undefined>(undefined);
+  const [photos, setPhotos] = useState<{ id: number; list: string[] } | null>(null);
+  const [version, setVersion] = useState(0); // localStorage 저장분을 다시 읽게 하는 신호
+  const [judging, setJudging] = useState<Judged[] | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const metaId = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (!configured) return;
+    let alive = true;
+    const tick = async () => {
+      const m = await fetchChallengeMeta();
+      if (!alive || m === undefined || m?.id === metaId.current) return;
+      metaId.current = m?.id;
+      setError(null); // 새 시험이면 앞 시험의 안내(닫힘 등)를 걷는다
+      setMeta(m);
+    };
+    tick();
+    const id = setInterval(tick, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [configured]);
+
+  useEffect(() => {
+    if (!meta) return;
+    let alive = true;
+    fetchChallengePhotos(meta.id).then((list) => {
+      if (alive && list) setPhotos({ id: meta.id, list });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [meta]);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- version 은 저장분을 다시 읽으라는 신호다
+  const saved = useMemo(() => readSaved(room, meta?.id), [room, meta?.id, version]);
+  const list = photos && meta && photos.id === meta.id ? photos.list : null;
+  const persist = (s: Saved) => {
+    safeSet(storeKey(room), JSON.stringify(s));
+    setVersion((v) => v + 1);
+  };
+
+  const send = async (id: number, judged: Judged[]) => {
+    setSending(true);
+    const r = await callChallengeApi<Result>({
+      action: "submit",
+      room: Number(room),
+      challengeId: id,
+      preds: judged.map(({ cls, hold }) => ({ cls, hold })),
+    });
+    setSending(false);
+    if (!r.ok) return setError(r.error === "CLOSED" ? c.closed : c.sendFail);
+    persist({ id, judged, result: r.data });
+  };
+
+  const start = async () => {
+    if (!meta || !list) return;
+    setError(null);
+    const t = await import("@/lib/trainer");
+    const loaded = await t.loadHead(room);
+    if (!loaded) return setError(c.noModel);
+    if ((loaded.meta.task ?? "leaf") !== meta.mode) return setError(c.wrongMode(meta.mode));
+    const classes = TASK_DEFS[meta.mode].classes;
+    const out: Judged[] = [];
+    setJudging(out);
+    try {
+      for (const url of list) {
+        const canvas = t.snapshotToCanvas(await t.loadImageEl(url));
+        const p = await t.predictImage(loaded.head, canvas, loaded.meta.classNames);
+        out.push({ cls: classes[p.classIdx].key, hold: p.hold, conf: p.confidence, outOfScope: !!p.outOfScope });
+        setJudging([...out]);
+        await new Promise((r) => setTimeout(r, STEP_MS));
+      }
+    } catch {
+      setJudging(null);
+      return setError(c.photoLoadFail);
+    }
+    persist({ id: meta.id, judged: out, result: null });
+    setJudging(null);
+    await send(meta.id, out);
+  };
+
+  const judged = judging ?? saved?.judged ?? null;
+  const result = saved?.result ?? null;
+  const busy = judging !== null || sending;
+  const mode = meta?.mode ?? "leaf";
+
+  return (
+    <section className="mt-8 min-w-0 break-keep rounded-3xl bg-bg-card p-5 shadow-sm sm:p-8">
+      <h2 className="mb-1.5 flex items-center gap-2 text-xl font-extrabold">
+        <ClipboardCheck className="h-5 w-5 text-g1" /> {c.title}
+      </h2>
+      {!configured ? (
+        <p className="text-sm text-txt2 leading-relaxed">{c.noDb}</p>
+      ) : !meta ? (
+        <p className="text-sm text-txt2 leading-relaxed">{c.none}</p>
+      ) : (
+        <>
+          <div className="mt-5 rounded-2xl border border-brd bg-bg-main p-4 sm:p-5">
+            <p className="text-base text-txt2 leading-relaxed">{c.info(list?.length ?? 0, mode)}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3 empty:hidden">
+              {!judged && (
+                <button
+                  type="button"
+                  onClick={start}
+                  disabled={!list || busy}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-g1 px-5 py-2.5 text-base font-extrabold text-bg-card transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Play className="h-4 w-4" /> {c.start}
+                </button>
+              )}
+              {judged && !judging && !result && (
+                <button
+                  type="button"
+                  onClick={() => meta && send(meta.id, judged)}
+                  disabled={sending}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-g1 px-5 py-2.5 text-base font-extrabold text-bg-card transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Send className="h-4 w-4" /> {c.resend}
+                </button>
+              )}
+              {judging && list && <p className="text-base font-extrabold text-g1">{c.judging(judging.length, list.length)}</p>}
+              {sending && <p className="text-sm font-bold text-txt2">{c.sending}</p>}
+            </div>
+          </div>
+          {error && (
+            <p role="alert" className="mt-3 text-sm font-bold text-red">
+              {error}
+            </p>
+          )}
+          {result && list && (
+            <div role="status" className="mt-6 flex flex-wrap items-baseline gap-x-6 gap-y-3 rounded-2xl bg-g5 p-5 sm:p-7">
+              <span className="font-mono text-[clamp(1.5rem,7.5vw,2.25rem)] font-extrabold tracking-tight text-g1 sm:text-6xl">{c.score(result.score, list.length * EXAM_POINTS.ok)}</span>
+              <span className="text-base font-bold text-g1">{c.counts(result.correct, result.held, result.wrong)}</span>
+              {result.already && <span className="text-sm text-txt3">{c.already}</span>}
+            </div>
+          )}
+          {list && (
+            <ul className="mt-6 flex flex-wrap gap-3 sm:gap-4">
+              {list.map((src, i) => {
+                const j = judged?.[i];
+                const mark = result?.marks[i];
+                return (
+                  <li key={i} className={`flex min-w-0 grow basis-[calc((100%-0.75rem)/2)] flex-col rounded-2xl border border-brd bg-bg-main p-2 sm:basis-[calc((100%-2rem)/3)] sm:p-3 ${list.length <= 4 || list.length === 7 || list.length === 8 ? "lg:basis-[calc((100%-3rem)/4)]" : list.length === 6 ? "lg:basis-[calc((100%-2rem)/3)]" : "lg:basis-[calc((100%-4rem)/5)]"}`}>
+                    {/* data URL 이라 next/image 최적화가 필요 없다 */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt={c.photoAlt(i + 1)} className="aspect-square w-full rounded-lg object-cover" />
+                    <p className="mt-3 text-sm font-medium leading-relaxed text-txt2">
+                      {j ? (j.hold ? (j.outOfScope ? c.holdScope : c.hold) : `${className(mode, j.cls, lang)} ${Math.round(j.conf)}%`) : " "}
+                    </p>
+                    {mark && result && (
+                      <p className="mt-3 order-1 border-t border-brd pt-3 leading-relaxed">
+                        <span className={`block text-lg font-extrabold ${MARK_TONE[mark]}`}>{c.mark[mark]}</span>
+                        <span className="mt-1 block text-sm text-txt2">{c.answer(className(mode, result.answers[i], lang))}</span>
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

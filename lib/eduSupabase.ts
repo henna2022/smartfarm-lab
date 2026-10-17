@@ -509,6 +509,82 @@ export async function postFarmScore(
   }
 }
 
+// ━━━ 캡스톤 ③ AI 공통 시험 (class_challenge · challenge_results, migration-009) ━━━
+//   읽기는 anon 직접(정답·방별 판정 칸은 DB 가 막는다), 쓰기·채점은 /api/challenge.
+export interface ChallengeMeta {
+  id: number;
+  mode: "leaf" | "ripeness";
+  created_at: string;
+}
+export interface ChallengeResultRow {
+  challenge_id: number;
+  room: number;
+  score: number;
+  correct: number;
+  held: number;
+  wrong: number;
+  created_at: string;
+}
+let challengeMissingAt = 0;
+const challengeMissing = () =>
+  challengeMissingAt > 0 && Date.now() - challengeMissingAt < ROOM_SCORES_RETRY_MS;
+
+/** DB에 공통 시험 표가 있다고 알려져 있는가 — false면 migration-009 실행 필요 */
+export function challengeAvailable(): boolean {
+  return !challengeMissing();
+}
+
+async function challengeRest<T>(path: string): Promise<T | undefined> {
+  if (!eduConfigured() || challengeMissing()) return undefined;
+  try {
+    return await rest<T>(path);
+  } catch (err) {
+    if (/HTTP (400|404|406)/.test(err instanceof Error ? err.message : "")) challengeMissingAt = Date.now();
+    return undefined;
+  }
+}
+
+/** 가장 최근 시험(사진 빼고). null = 아직 시험 없음, undefined = 읽기 실패·미설치 */
+export async function fetchChallengeMeta(): Promise<ChallengeMeta | null | undefined> {
+  const rows = await challengeRest<ChallengeMeta[]>("class_challenge?select=id,mode,created_at&order=id.desc&limit=1");
+  return rows === undefined ? undefined : (rows[0] ?? null);
+}
+
+/** 시험 사진(224×224 JPEG data URL) — 시험이 바뀔 때만 한 번 받는다 */
+export async function fetchChallengePhotos(id: number): Promise<string[] | undefined> {
+  const rows = await challengeRest<{ photos: string[] }[]>(`class_challenge?select=photos&id=eq.${id}`);
+  return rows?.[0]?.photos;
+}
+
+export async function fetchChallengeResults(id: number): Promise<ChallengeResultRow[] | undefined> {
+  return challengeRest<ChallengeResultRow[]>(
+    `challenge_results?select=challenge_id,room,score,correct,held,wrong,created_at&challenge_id=eq.${id}&order=room.asc`
+  );
+}
+
+/** /api/challenge 호출. 표가 없다는 답이면 기억해 두고 폴링을 쉰다 */
+export async function callChallengeApi<T>(
+  body: Record<string, unknown>
+): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
+  try {
+    const res = await fetch("/api/challenge", {
+      method: "POST",
+      signal: AbortSignal.timeout(15_000),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string; tableMissing?: boolean };
+    if (data.tableMissing) {
+      challengeMissingAt = Date.now();
+      return { ok: false, error: "TABLE_MISSING" };
+    }
+    if (!res.ok || data.error) return { ok: false, error: data.error ?? `HTTP_${res.status}` };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "FETCH_FAILED" };
+  }
+}
+
 /** created_at → "몇 초 전인지" (음수 방지: PC와 서버 시계가 어긋나도 0으로 클램프) */
 export function secondsSince(createdAt: string, now: number = Date.now()): number {
   const t = new Date(createdAt).getTime();

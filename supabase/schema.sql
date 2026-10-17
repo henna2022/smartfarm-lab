@@ -173,6 +173,40 @@ create policy "edu anon select room_farm_scores"
 revoke insert, update, delete on public.room_farm_scores from anon;
 grant  select on public.room_farm_scores to anon;
 
+-- ━━━ 6-3) 캡스톤 ③ 「AI 공통 시험」 (migration-009 과 같다) ━━━
+-- 정답(answers)·방별 판정(preds·marks)은 anon 이 못 읽는다. 쓰기는 서버(/api/challenge)만.
+create table if not exists public.class_challenge (
+  id         bigint generated always as identity primary key,
+  mode       text   not null check (mode in ('leaf', 'ripeness')),
+  photos     jsonb  not null,
+  answers    jsonb  not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.challenge_results (
+  challenge_id bigint not null references public.class_challenge (id) on delete cascade,
+  room         int    not null check (room between 1 and 15),
+  preds        jsonb  not null,
+  marks        jsonb  not null,
+  score        int    not null check (score between 0 and 100),
+  correct      int    not null,
+  held         int    not null,
+  wrong        int    not null,
+  created_at   timestamptz not null default now(),
+  primary key (challenge_id, room)
+);
+alter table public.class_challenge   enable row level security;
+alter table public.challenge_results enable row level security;
+drop policy if exists "edu anon select class_challenge" on public.class_challenge;
+create policy "edu anon select class_challenge"
+  on public.class_challenge for select to anon using (true);
+drop policy if exists "edu anon select challenge_results" on public.challenge_results;
+create policy "edu anon select challenge_results"
+  on public.challenge_results for select to anon using (true);
+revoke all on public.class_challenge   from anon;
+revoke all on public.challenge_results from anon;
+grant select (id, mode, photos, created_at) on public.class_challenge to anon;
+grant select (challenge_id, room, score, correct, held, wrong, created_at) on public.challenge_results to anon;
+
 -- ━━━ 7) 수업 후 초기화 ━━━
 -- 다음 수업 전에 측정값만 싹 비우고 싶으면 아래 한 줄의 주석을 풀어 실행:
 -- truncate sensor_readings;

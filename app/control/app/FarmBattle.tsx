@@ -1,6 +1,6 @@
 "use client";
 
-// ━━━ 캡스톤 ③·④ — 자동 스마트팜 대결 (병해 대결 · 생육 대결) ━━━
+// ━━━ 캡스톤 ④·⑤ — 자동 스마트팜 대결 (병해 대결 · 생육 대결) ━━━
 //   ②에서 쓴 규칙으로 가상 하우스를 돌려 점수를 낸다(farmSim.ts). 계산은 버튼을 누르는 순간
 //   끝나고, 그래프만 6초에 걸쳐 그린다. 끝나면 점수를 선생님 순위표(room_farm_scores)에 올린다.
 //   ▸ 실물 보드는 건드리지 않는다 — 실물 연동(RealActuatorBridge)과 완전히 따로다.
@@ -34,12 +34,12 @@ const COPY = {
           (ripe ? ` · 병해 탐지는 기본값 ${pct(DEFAULT_SKILL.detect)}` : ""),
     battles: {
       disease: {
-        title: "③ 병해 대결 · 가상 7일",
+        title: "④ 병해 대결 · 가상 7일",
         story: "가을비가 사흘 와요. 습도가 85%를 넘으면 잿빛곰팡이병이 빠르게 번져요.",
         run: "병해 대결 시작",
       },
       growth: {
-        title: "④ 생육 대결 · 가상 30일",
+        title: "⑤ 생육 대결 · 가상 30일",
         story: "더운 날, 비 오는 날, 흙이 빨리 마르는 날이 섞여 있어요. 점수는 가상 순수익이에요.",
         run: "생육 대결 시작",
       },
@@ -85,12 +85,12 @@ const COPY = {
           (ripe ? ` · disease detection uses the default ${pct(DEFAULT_SKILL.detect)}` : ""),
     battles: {
       disease: {
-        title: "3 Disease battle · 7 virtual days",
+        title: "4 Disease battle · 7 virtual days",
         story: "Three days of autumn rain. Above 85% humidity, gray mold spreads fast.",
         run: "Start disease battle",
       },
       growth: {
-        title: "4 Growth battle · 30 virtual days",
+        title: "5 Growth battle · 30 virtual days",
         story: "Hot days, rainy days and days when the soil dries fast. The score is virtual net profit.",
         run: "Start growth battle",
       },

@@ -5,7 +5,7 @@ import type { ResetTarget, ResetCode } from "./types";
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 실습 데이터 초기화 (선생님 화면 전용)
 //
-//   ▸ 지우는 대상: 리더보드(room_scores) · 대결 순위(room_farm_scores) · 측정값(sensor_readings) ·
+//   ▸ 지우는 대상: 리더보드(room_scores) · 대결 순위(room_farm_scores) · 공통 시험(class_challenge) · 측정값(sensor_readings) ·
 //     보드 제어 상태(devices 를 기본값으로 되돌림).
 //   ▸ 각 PC 브라우저에 쌓이는 진행 상태(localStorage)와 학습 모델(IndexedDB)은
 //     서버가 지울 수 없다 — 그건 /teacher 화면 아래 "이 PC 정리"가 자기 PC 분을 직접
@@ -210,6 +210,11 @@ export async function POST(req: NextRequest) {
   const farmDelete = await call("room_farm_scores?room=gt.0", { method: "DELETE" });
   if (farmDelete.status === 404) results.push({ target: "farm", ok: true, code: "NOTHING_TO_CLEAR" });
   else note("farm", farmDelete);
+
+  // 공통 시험 — 시험을 지우면 답안(challenge_results)도 함께 지워진다(on delete cascade)
+  const examDelete = await call("class_challenge?id=gt.0", { method: "DELETE" });
+  if (examDelete.status === 404) results.push({ target: "challenge", ok: true, code: "NOTHING_TO_CLEAR" });
+  else note("challenge", examDelete);
 
   // 측정값 — identity id 는 1부터라 id=gt.0 이 전체 행
   note("readings", await call("sensor_readings?id=gt.0", { method: "DELETE" }));

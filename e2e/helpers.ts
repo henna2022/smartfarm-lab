@@ -145,7 +145,7 @@ export async function passWebcamStep(page: Page) {
   }
 }
 
-export const WRITE_PATHS = ["**/api/score", "**/api/farm-score", "**/api/device", "**/api/reset"];
+export const WRITE_PATHS = ["**/api/score", "**/api/farm-score", "**/api/challenge", "**/api/device", "**/api/reset"];
 
 // ━━━ 운영 데이터 보호 (a11y·mobile 스위트 공통) ━━━
 //   a11y·mobile 두 스위트가 함께 쓰는 가드다 — 화면을 실제로 조작해 접근성을

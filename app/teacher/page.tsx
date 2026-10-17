@@ -34,6 +34,7 @@ import {
 } from "@/lib/eduSupabase";
 import { resetAllRoomsFully } from "@/lib/resetLocal";
 import { ROOMS, clearRoom } from "@/lib/sim";
+import { ChallengePanel } from "./ChallengePanel";
 import { unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
 import { LangToggle, TestModeBanner } from "../control/shared";
 import { fmtTime, getLang, useLang, type Lang } from "@/lib/lang";
@@ -63,12 +64,14 @@ function resetTargetLabel(t: ResetTarget, lang: Lang): string {
   const ko: Record<ResetTarget, string> = {
     leaderboard: "리더보드",
     farm: "대결 순위",
+    challenge: "공통 시험",
     readings: "측정값",
     devices: "보드 상태",
   };
   const en: Record<ResetTarget, string> = {
     leaderboard: "Leaderboard",
     farm: "Farm battle scores",
+    challenge: "Common AI test",
     readings: "Readings",
     devices: "Board state",
   };
@@ -83,6 +86,7 @@ function resetDetail(r: ResetResult, lang: Lang): string {
   const sqlFor: Record<ResetTarget, string> = {
     leaderboard: "truncate room_scores;",
     farm: "truncate room_farm_scores;",
+    challenge: "truncate class_challenge cascade;",
     readings: "truncate sensor_readings;",
     devices:
       "update devices set led_on=false, fan_on=false, pump_on=false, lcd_name=null, probe_pin=null;",
@@ -140,11 +144,11 @@ const COPY = {
     wrongPin: "비밀번호가 맞지 않아요.",
     tooManyTries: "시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.",
     resetFailed: (status: number) => `초기화 요청이 실패했어요. (HTTP ${status})`,
-    confirmReset: "리더보드·대결 순위·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?",
+    confirmReset: "리더보드·대결 순위·공통 시험·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?",
     // 체크박스가 켜져 있으면 확인창도 그 사실을 말해야 한다 — 확인창이 서버 세 가지만
     //   열거하는 동안 네 번째(이 PC의 학습 모델)가 조용히 함께 지워지고 있었다.
     confirmResetWithLocal:
-      "리더보드·대결 순위·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
+      "리더보드·대결 순위·공통 시험·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
     localTarget: "이 PC 진행 상태·학습 모델·테스트 모드",
     localCleared: "지웠어요",
     noServiceKey:
@@ -152,7 +156,7 @@ const COPY = {
     resetError: "초기화 중 문제가 생겼어요. 인터넷을 확인하고 다시 시도해 주세요.",
     panelTitle: "실습 데이터 초기화",
     panelDesc: (
-      <>리더보드·대결 순위·측정값·보드 제어 상태를 지웁니다. 되돌릴 수 없어요. 비밀번호를 넣어야
+      <>리더보드·대결 순위·공통 시험·측정값·보드 제어 상태를 지웁니다. 되돌릴 수 없어요. 비밀번호를 넣어야
       실행됩니다.</>
     ),
     pinLabel: "비밀번호",
@@ -245,9 +249,9 @@ const COPY = {
     wrongPin: "That password isn't right.",
     tooManyTries: "Too many attempts. Please try again in a minute.",
     resetFailed: (status: number) => `The reset request failed. (HTTP ${status})`,
-    confirmReset: "This clears the leaderboard, farm battle scores, readings, and board state. It can't be undone. Continue?",
+    confirmReset: "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It can't be undone. Continue?",
     confirmResetWithLocal:
-      "This clears the leaderboard, farm battle scores, readings, and board state. It also clears the progress of all 15 rooms and the trained AI model stored on this PC, and turns test mode off. It can't be undone. Continue?",
+      "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It also clears the progress of all 15 rooms and the trained AI model stored on this PC, and turns test mode off. It can't be undone. Continue?",
     localTarget: "This PC's progress, model, and test mode",
     localCleared: "Cleared",
     noServiceKey:
@@ -255,7 +259,7 @@ const COPY = {
     resetError: "Something went wrong during reset. Check your connection and try again.",
     panelTitle: "Reset practice data",
     panelDesc: (
-      <>This clears the leaderboard, farm battle scores, readings, and board control state. It can&apos;t be undone.
+      <>This clears the leaderboard, farm battle scores, the common AI test, readings, and board control state. It can&apos;t be undone.
       A password is required to run it.</>
     ),
     pinLabel: "Password",
@@ -1065,6 +1069,7 @@ export default function TeacherPage() {
                 )}
               </section>
             )}
+            {configured && <ChallengePanel />}
             {configured && <FarmBattleBoard />}
           </div>
 

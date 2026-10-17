@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { lockRoom, STATE_KEY, seededState, blockWrites } from "./helpers";
 
-// ━━━ 캡스톤 ③·④ 자동 스마트팜 대결 (app/control/app/farmSim.ts · FarmBattle.tsx) ━━━
+// ━━━ 캡스톤 ④·⑤ 자동 스마트팜 대결 (app/control/app/farmSim.ts · FarmBattle.tsx) ━━━
 //   ▸ 같은 규칙이면 같은 점수(결정적), 병해 대응 규칙이 병해 손실을 줄이는지, 선생님 순위표.
 //   ▸ 점수 쓰기(/api/farm-score)는 목으로 받는다 — 운영 DB 로 나가지 않는다.
 //   ▸ 그래프 재생(6초)은 대부분 「동작 줄이기」로 건너뛴다. 재생 자체는 첫 테스트에서 한 번 본다.
@@ -35,8 +35,8 @@ async function openBattle(page: Page, rules: object[], posts: string[] = []) {
 
 /** 대결 한 판의 칸 (제목으로 이름 붙은 group) */
 const panel = (page: Page, title: string) => page.getByRole("group", { name: title });
-const DISEASE = "③ 병해 대결 · 가상 7일";
-const GROWTH = "④ 생육 대결 · 가상 30일";
+const DISEASE = "④ 병해 대결 · 가상 7일";
+const GROWTH = "⑤ 생육 대결 · 가상 30일";
 
 async function runDisease(page: Page) {
   const p = panel(page, DISEASE);

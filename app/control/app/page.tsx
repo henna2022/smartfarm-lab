@@ -40,6 +40,7 @@ import {
 } from "./ruleDefs";
 import { RealActuatorBridge } from "./RealActuatorBridge";
 import { FarmBattle } from "./FarmBattle";
+import { ModelExam } from "./ModelExam";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { eduConfigured } from "@/lib/eduSupabase";
 import { rememberFilledRule, useTestAnswers, useTestFill, useTestMode } from "@/lib/testMode";
@@ -1365,7 +1366,7 @@ const APP_PAGE_COPY = {
     ),
     lockedLink: "허브로 돌아가기 →",
     jumpLabel: "바로가기",
-    jumps: { rules: "① 이름 · ② 규칙", sim: "시뮬레이터", combo: "결합 진단 미션", battle: "③·④ 대결", real: "실물 연동", service: "실제 서비스" },
+    jumps: { rules: "① 이름 · ② 규칙", sim: "시뮬레이터", combo: "결합 진단 미션", exam: "③ AI 시험", battle: "④·⑤ 대결", real: "실물 연동", service: "실제 서비스" },
   },
   en: {
     title: "Capstone · Smart farm automation",
@@ -1383,7 +1384,7 @@ const APP_PAGE_COPY = {
     ),
     lockedLink: "Back to the hub →",
     jumpLabel: "Jump to",
-    jumps: { rules: "1 Names · 2 Rules", sim: "Simulator", combo: "Combined-diagnosis mission", battle: "3·4 Battle", real: "Real board", service: "Real services" },
+    jumps: { rules: "1 Names · 2 Rules", sim: "Simulator", combo: "Combined-diagnosis mission", exam: "3 AI test", battle: "4·5 Battle", real: "Real board", service: "Real services" },
   },
 } as const;
 
@@ -1431,6 +1432,7 @@ export default function AppPreviewPage() {
                 ["cap-rules", c.jumps.rules],
                 ["cap-sim", c.jumps.sim],
                 ["cap-combo", c.jumps.combo],
+                ["cap-exam", c.jumps.exam],
                 ["cap-battle", c.jumps.battle],
                 ...(eduConfigured() ? [["cap-real", c.jumps.real]] : []),
                 ["cap-service", c.jumps.service],
@@ -1456,7 +1458,12 @@ export default function AppPreviewPage() {
             <RuleSimulator room={room} state={state} />
           </div>
 
-          {/* ③·④ 대결: 같은 규칙으로 가상 농장을 돌려 겨룬다 (브라우저 안 계산, 실물 보드와 무관) */}
+          {/* ③ AI 공통 시험: 선생님이 낸 사진을 STEP 2 내 모델로 판정해 모든 방이 같은 조건에서 겨룬다 */}
+          <div id="cap-exam" className="scroll-mt-[124px]">
+            <ModelExam room={room} />
+          </div>
+
+          {/* ④·⑤ 대결: 같은 규칙으로 가상 농장을 돌려 겨룬다 (브라우저 안 계산, 실물 보드와 무관) */}
           <div id="cap-battle" className="scroll-mt-[124px]">
             <FarmBattle room={room} state={state} />
           </div>
