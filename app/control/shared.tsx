@@ -552,6 +552,7 @@ export const CodeCell = memo(function CodeCell({
   /** 실행 버튼 옆 추가 버튼(예: 구제 버튼·지우기 버튼) */
   extraButtons?: React.ReactNode;
 }) {
+  const lang = useLang();
   const taRef = useAutoGrowTextarea(value);
   const srLabel = label ?? filename;
   const onKeyDown = enterRuns
@@ -646,7 +647,7 @@ export const CodeCell = memo(function CodeCell({
           className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] text-sm leading-relaxed text-[#fca5a5]"
           style={{ animation: "fadeIn 0.2s ease-out" }}
         >
-          <span className="font-mono font-bold">ERROR:</span> {error}
+          <span className="font-mono font-bold">{pick(lang, "오류:", "ERROR:")}</span> {error}
         </div>
       )}
       {/* 안내 줄 — 오류는 아니지만 값이 조정된 경우(클램프) 등 */}

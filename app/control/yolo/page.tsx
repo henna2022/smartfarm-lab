@@ -751,6 +751,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [thresholdMoved, setThresholdMoved] = useState(false);
   // 실험④ 기록표 공지는 이 화면에서 새로 학습했을 때만 — 다시 들어오면 저장된 행만 보이고 공지는 비운다
   const [lossRunAdded, setLossRunAdded] = useState(false);
+  // 마지막 학습이 발산 실험(임시 학습)이었나 — ④에 「내 모델은 그대로」를 알린다
+  const [trialRun, setTrialRun] = useState(false);
   // F5(심화) — 슬라이더 옆 코드 셀. const threshold = 0.75; 형태를 %로 환산해 같은 재채점을 돌린다
   const [thresholdCode, setThresholdCode] = useState("const threshold = 0.75;");
   const [thresholdCodeError, setThresholdCodeError] = useState<string | null>(null);
@@ -1221,19 +1223,26 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     const my = ++runId.current;
     const alive = () => my === runId.current;
     const t = await ensureTrainer();
+    // 발산 실험: ⑤ 채점까지 마친 뒤 learningRate 를 기본값보다 올려 다시 학습하면 ⑥⑦처럼 임시 학습이다.
+    //   곡선만 보여 주고 헤드는 버려, ⑤에서 채점·저장한 내 모델과 ⑤~⑨ 결과·단계 잠금은 그대로 둔다.
+    //   (예전엔 이 학습이 ⑤를 지워 19장 바로 다음 ⑨가 잠기고, 그대로 채점하면 망가진 모델이 STEP 4 로 갔다)
+    const trial = evaluated && useLr > LR_DEFAULT;
 
     setPhase("train");
     setOpError(null);
     setCurve([]);
-    setEvalResults([]);
-    setEvaluated(false);
-    setFinalAcc(null);
-    setExpA(null); // 비교 실험 결과는 기준(이번 모델)이 바뀌면 무효
-    setExpB(null);
-    setScorePosted(false);
-    setHoldoutNotice(null); // 지금 이 선택으로 새로 학습하니 "결과를 지웠다" 안내는 더 안 필요
-    setBiasAfter(null); // ⑨ 「고친 뒤」는 이번 학습이 끝난 뒤 retrainForBias 가 다시 채운다
-    clearYoloTests(room); // 혼동행렬은 "이번 모델"의 성적표만 담는다
+    setTrialRun(trial);
+    if (!trial) {
+      setEvalResults([]);
+      setEvaluated(false);
+      setFinalAcc(null);
+      setExpA(null); // 비교 실험 결과는 기준(이번 모델)이 바뀌면 무효
+      setExpB(null);
+      setScorePosted(false);
+      setHoldoutNotice(null); // 지금 이 선택으로 새로 학습하니 "결과를 지웠다" 안내는 더 안 필요
+      setBiasAfter(null); // ⑨ 「고친 뒤」는 이번 학습이 끝난 뒤 retrainForBias 가 다시 채운다
+      clearYoloTests(room); // 혼동행렬은 "이번 모델"의 성적표만 담는다
+    }
 
     // 홀드아웃 분리 — ③에서 학생이 직접 고른 시험 문제(heldSel)를 그대로 쓴다.
     // "공부한 문제로 시험 보면 반칙"이라 여기선 무작위로 다시 뽑지 않는다.
@@ -1255,8 +1264,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       });
     });
 
-    trainedEpochs.current = useEpochs; // 지금 이 값으로 학습 — 기록·저장 메타도 이 값
-    setTrainedSetup({ epochs: useEpochs, learningRate: useLr });
+    if (!trial) {
+      trainedEpochs.current = useEpochs; // 지금 이 값으로 학습 — 기록·저장 메타도 이 값
+      setTrainedSetup({ epochs: useEpochs, learningRate: useLr });
+    }
     setCurveTotal(useEpochs);
 
     try {
@@ -1294,6 +1305,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         t.disposeHead(head);
         return null;
       }
+      if (trial) {
+        t.disposeHead(head);
+        setPhase("done");
+        return null;
+      }
       // dispose()만으로는 옵티마이저 변수(adam 모멘트)가 안 지워져 재학습마다 텐서가 샌다
       if (headRef.current) t.disposeHead(headRef.current);
       headRef.current = head;
@@ -1316,7 +1332,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       return { held: heldShuffled, trainCount: trainEmb.length };
     } catch {
       if (alive()) {
-        setPhase("idle");
+        setPhase(trial ? "done" : "idle"); // 실험 학습이 실패해도 내 모델은 그대로다
         setOpError(pick(lang, "학습이 중단됐어요. 다시 시도해 보세요.", "Training was interrupted: try again."));
       }
       return null;
@@ -1500,9 +1516,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       picked = pool.map((p) => (bad.has(p) ? { ...p, label: (p.label + 1) % CLASS_DEFS.length } : p));
     }
 
-    // 학습률은 **본 학습과 같은 값**을 쓴다 — 고정 0.001 로 돌리면 "학습 데이터만 바꿨다"는
-    // 이 실험의 전제가 깨진다(발산 미션으로 learningRate 를 올려 둔 학생에게는 결론이 뒤집힌다).
-    const head = t.createHead(CLASS_DEFS.length, learningRate);
+    // 학습률은 **본 학습(⑤에서 채점한 내 모델)과 같은 값**을 쓴다 — 고정 0.001 로 돌리면 "학습 데이터만
+    // 바꿨다"는 이 실험의 전제가 깨진다. 입력칸 값이 아니라 trainedSetup 이라 발산 실험(임시 학습) 뒤에도 같다.
+    const head = t.createHead(CLASS_DEFS.length, trainedSetup.learningRate);
     try {
       await t.trainHead(
         head,
@@ -1640,7 +1656,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
   // 내 모델(⑤에서 저장한 것)을 그대로 다시 학습 → 같은 시험 문제로 채점·저장 → 새 사진 재판정
   const retrainForBias = async () => {
-    const fresh = await train();
+    // 데이터만 바꿔 다시 학습한다 — 설정은 내 모델 그대로(발산 실험으로 입력칸이 0.1 이어도 0.001)
+    const fresh = await train(trainedSetup.epochs, Math.min(trainedSetup.learningRate, LR_DEFAULT));
     if (!fresh) return;
     const acc = await evaluate(fresh);
     if (acc != null) await runBiasTest("after", acc);
@@ -1748,6 +1765,17 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // 낮은 진짜 이유는 다른 데 있다(어려운 시험 문제·홀드아웃 표본이 적어 생기는 우연
   // 등). 원인이 아닌 것을 원인이라 단정하지 않기 위한 분기.
   const lastValAccLrElevated = learningRate > LR_DEFAULT;
+  // learningRate 를 올린 판이 수렴하지 않고 오르내렸는가 — 검증 점수가 앞선 최고점에서 떨어진 가장 큰 폭(%p).
+  //   마지막 점수만 보면 50→70.8→58.3→50→87.5% 같은 판이 경고 없이 채점·저장됐다. 기본 학습률에서도 13~20%p는
+  //   흔해(2026-10-17 30회: 잎 최대 16.7%p, 익음 20%p 이상 2/30) 학습률을 올린 판에서만 본다.
+  let valTop = -1;
+  let valSwing = 0;
+  for (const p of curve) {
+    if (p.valAcc == null) continue;
+    if (valTop >= 0) valSwing = Math.max(valSwing, valTop - p.valAcc);
+    valTop = Math.max(valTop, p.valAcc);
+  }
+  const lastValAccUnstable = lastValAccLrElevated && !lastValAccNearChance && valSwing >= 20;
 
   // ━━━ 실험 ④ 「loss를 더 낮춰 보기」 — train()이 쌓아 둔 기록표 파생값 ━━━
   const lossRuns = state.yolo_loss_runs ?? [];
@@ -2459,6 +2487,15 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           {/* 진행 그래프·로그 — 전부 model.fit() 콜백의 진짜 loss/accuracy */}
           {curve.length > 0 && (
             <div className="mt-6">
+              {trialRun && phase === "done" && (
+                <p role="status" className="text-sm font-bold text-txt2 bg-bg-main rounded-xl px-4 py-3 mb-4">
+                  {pick(
+                    lang,
+                    "실험 학습이라 ⑤에서 채점한 내 모델은 그대로예요.",
+                    "This was a trial run: the model you graded in step 5 is unchanged."
+                  )}
+                </p>
+              )}
               {/* 대표 숫자는 검증(홀드아웃) 정확도 — 훈련 정확도는 참고용으로 작게 */}
               <div className="flex flex-wrap items-end gap-x-8 gap-y-2 mb-2">
                 <div>
@@ -2674,7 +2711,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       title: pick(lang, "홀드아웃 평가", "Holdout evaluation"),
       sub: pick(lang, "학습에 쓰지 않은 시험 문제로 모델의 진짜 실력을 확인해요", "Check the model's real skill on test questions it never trained on"),
       ready: evaluated,
-      readyHint: pick(lang, "홀드아웃 테스트를 마치면 다음으로 갈 수 있어요.", "Finish the holdout test to move on."),
+      // 새로고침 뒤 저장 모델 안내가 뜰 때는 누를 채점 버튼이 없다 — 할 일은 그 안내가 말한다
+      readyHint:
+        phase === "idle" && savedModelCard
+          ? undefined
+          : pick(lang, "홀드아웃 테스트를 마치면 다음으로 갈 수 있어요.", "Finish the holdout test to move on."),
       content:
         phase !== "done" ? (
           (phase === "idle" && savedModelCard) || <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
@@ -2703,14 +2744,29 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               {/* 미션(심화)의 learningRate=0.1 발산을 겪은 채로 곧장 채점을 누르면 그 결과가
                   그대로 저장된다 — 막지는 않고(정말 어려운 데이터일 수도 있으므로) 되돌아가
                   다시 학습할 수 있다는 것만 알려준다. */}
-              {!evaluating && lastValAccNearChance && (
+              {!evaluating && !evaluated && (lastValAccNearChance || lastValAccUnstable) && (
                 <div
                   role="status"
                   className="rounded-xl bg-[#fffbeb] border border-[#fde68a] px-4 py-3 mb-4 flex items-start gap-2"
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
                   <p className="text-sm font-bold text-[#B45309]">
-                    {lastValAccLrElevated
+                    {lastValAccUnstable
+                      ? pick(
+                          lang,
+                          <>
+                            방금 학습의 검증 점수가 epoch마다 크게 오르내렸어요(최고 {valTop}%에서 {Math.round(valSwing * 10) / 10}%p까지 떨어짐).
+                            learningRate가 커서 학습이 안정되지 않았어요. 지금 채점하면 이 모델이 그대로 저장돼요.{" "}
+                            <b>학습</b> 단계에서 learningRate를 0.001로 바꿔 다시 학습해 보세요.
+                          </>,
+                          <>
+                            This run&apos;s validation score swung up and down between epochs (it fell{" "}
+                            {Math.round(valSwing * 10) / 10} points from a high of {valTop}%). learningRate is too high for
+                            training to settle. Grading now saves this model as is. Go back to <b>Training</b> and retrain with
+                            learningRate 0.001.
+                          </>
+                        )
+                      : lastValAccLrElevated
                       ? pick(
                           lang,
                           <>
@@ -3092,22 +3148,6 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 <h3 className="text-base font-extrabold mb-2">
                   {pick(lang, "실험 기록: epoch별 정확도 비교", "Experiment log: accuracy by epoch")}
                 </h3>
-                <p className="text-sm text-txt2 mb-3 flex items-start gap-1.5">
-                  <Target className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>
-                    {pick(
-                      lang,
-                      <>
-                        미션: epoch를 <b>5, 15, 30</b>으로 각각 학습→평가해 정확도를
-                        비교해보세요.
-                      </>,
-                      <>
-                        Mission: train and evaluate with epochs set to <b>5, 15, and 30</b> and
-                        compare the accuracy.
-                      </>
-                    )}
-                  </span>
-                </p>
                 <div className="overflow-hidden rounded-xl border border-brd max-w-md">
                   <table className="w-full text-sm">
                     <thead>

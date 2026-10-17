@@ -183,7 +183,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       stepTitleFallback: "체험용 카메라 열기",
       connectBtnFallback: "카메라 연결하기",
       connectingFallback: "카메라 찾는 중…",
-      connectedAddrLabel: "연결된 카메라 주소",
+      connectedAddrLabel: "연결된 카메라",
     },
     judge: {
       wizardLabel: "AI 판정",
@@ -344,7 +344,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       stepTitleFallback: "Open the practice camera",
       connectBtnFallback: "Connect the camera",
       connectingFallback: "Finding a camera…",
-      connectedAddrLabel: "Connected camera address",
+      connectedAddrLabel: "Connected camera",
     },
     judge: {
       wizardLabel: "AI judgment",
@@ -1107,8 +1107,8 @@ export default function CameraStationPage() {
                     <CheckCircle2 className="w-5 h-5 text-g1 shrink-0" />
                     <div className="min-w-0">
                       <p className="text-[11px] text-txt3">{c.connect.connectedAddrLabel}</p>
-                      <p className="text-[13px] font-mono font-bold text-g1 truncate">
-                        {camUrl.replace("https://", "")}
+                      <p className="text-[13px] font-bold text-g1 truncate">
+                        {lang === "en" ? "Practice camera" : "체험 카메라"}
                       </p>
                     </div>
                   </div>
@@ -1438,7 +1438,7 @@ export default function CameraStationPage() {
                 emptyHint={c.record.supabaseEmptyHint}
                 format={(k, v) =>
                   k === "created_at"
-                    ? new Date(String(v)).toLocaleTimeString("en-GB", { hour12: false })
+                    ? fmtTime(String(v), lang) // diagnoses 등 다른 표와 같은 꼴(ko 「15시 47분 27초」)
                     : k === "note"
                     ? noteDisplay(lang, String(v ?? "…"))
                     : String(v ?? "…")

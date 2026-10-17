@@ -646,6 +646,14 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       }
     }
 
+    // 19장 발산 실험: ⑤까지 마친 뒤 learningRate 0.1 로 다시 학습해도 임시 학습이라 ⑤ 결과·⑨ 잠금은 그대로
+    await page.getByRole("button", { name: "4단계 학습" }).click();
+    await configCell.fill("const config = { epochs: 5, learningRate: 0.1 };");
+    await page.getByRole("button", { name: "다시 실행" }).click();
+    await expect(page.getByText("실험 학습이라 ⑤에서 채점한 내 모델은 그대로예요.")).toBeVisible({ timeout: 60_000 });
+    expect((await readState(page)).yolo_tests).toHaveLength(24);
+    await page.getByRole("button", { name: "8단계 진단" }).click();
+
     // 위저드 9단계(편향 찾기): 비스듬히 찍힌 건강한 잎 새 사진 판정 → 정답 보기 → 여러 각도 건강한 잎 보충 → 다시 학습·채점
     await nextBtn.click();
     await expect(page.getByRole("heading", { name: "데이터 편향 찾기" })).toBeVisible();
