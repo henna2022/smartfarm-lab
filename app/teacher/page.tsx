@@ -820,17 +820,17 @@ function FarmBattleBoard() {
               {sorted.map((r) => (
                 <tr key={r.room} className={`border-t border-brd ${g.get(r.room) === 1 ? "bg-g5" : ""}`}>
                   <td className="px-3 py-2.5 font-extrabold text-g1 whitespace-nowrap">
-                    {g.has(r.room) ? c.rank(g.get(r.room)!) : "–"}
+                    {g.has(r.room) ? c.rank(g.get(r.room)!) : "-"}
                   </td>
                   <td className="px-3 py-2.5 font-extrabold text-txt2 whitespace-nowrap">
                     {t.roomLabel(r.room)}
                     {mixed && <span className="text-sm font-bold text-txt3">{c.modeTag(modeOf(r))}</span>}
                   </td>
                   <td className="px-3 py-2.5 font-mono font-extrabold text-xl lg:text-2xl text-g1 whitespace-nowrap">
-                    {r.growth_score != null ? c.won(r.growth_score) : "–"}
+                    {r.growth_score != null ? c.won(r.growth_score) : "-"}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-txt2 whitespace-nowrap">
-                    {r.disease_score != null ? `${c.pts(r.disease_score)} (${c.rank(d.get(r.room)!)})` : "–"}
+                    {r.disease_score != null ? `${c.pts(r.disease_score)} (${c.rank(d.get(r.room)!)})` : "-"}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-txt3 whitespace-nowrap text-sm">{updatedTime(r.updated_at, lang)}</td>
                 </tr>

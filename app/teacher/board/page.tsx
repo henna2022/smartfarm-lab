@@ -129,28 +129,28 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   return (
     <div className="flex h-full min-h-0 flex-col gap-[1.2vh]">
       {failed && <Banner text={c.failed} />}
-      <div role="table" className="grid min-h-0 flex-1 grid-cols-[0.7fr_1.1fr_2fr_1.3fr] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
+      <div role="table" className="grid min-h-0 flex-1 grid-cols-[0.85fr_1.15fr_1.45fr_1.3fr] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
         <div role="row" className={`contents font-bold text-txt2 ${T_HEAD}`}>
-          {[c.rank, c.room, c.growth, c.disease].map((h, i) => (
-            <span key={h} role="columnheader" className={`bg-bg-main px-[1.4vw] py-[1vh] ${i >= 2 ? "text-right" : ""}`}>
+          {[c.rank, c.room, c.growth, c.disease].map((h) => (
+            <span key={h} role="columnheader" className="bg-bg-main px-[2vw] py-[1vh] text-right">
               {h}
             </span>
           ))}
         </div>
         {[...sorted.map((r) => ({ room: r.room, r })), ...missing.map((room) => ({ room, r: null }))].map(({ room, r }) => {
           const first = r && g.get(room) === 1;
-          const cell = `flex items-center border-t border-brd px-[1.4vw] ${T_ROW} ${first ? "bg-g5" : ""}`;
+          const cell = `flex items-center whitespace-nowrap border-t border-brd px-[2vw] ${T_ROW} ${first ? "bg-g5" : ""}`;
           return (
             <div role="row" key={room} className="contents">
-              <span role="cell" className={`${cell} font-extrabold ${first ? "text-g1" : "text-txt2"}`}>
-                {r && g.has(room) ? c.rankN(g.get(room)!) : "–"}
+              <span role="cell" className={`${cell} justify-end font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>
+                {r && g.has(room) ? c.rankN(g.get(room)!) : "-"}
               </span>
-              <span role="cell" className={`${cell} font-extrabold ${r ? "text-txt" : "text-txt3"}`}>
+              <span role="cell" className={`${cell} justify-end font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>
                 {c.roomN(room)}
                 {mixed && r && <span className={`ml-[0.6vw] font-bold text-txt3 ${T_HEAD}`}>{c.mode(modeOf(r))}</span>}
               </span>
               <span role="cell" className={`${cell} justify-end font-mono font-extrabold tabular-nums ${r?.growth_score != null ? "text-g1" : "text-txt3"}`}>
-                {r?.growth_score != null ? c.won(r.growth_score) : "–"}
+                {r?.growth_score != null ? c.won(r.growth_score) : "-"}
               </span>
               <span role="cell" className={`${cell} justify-end gap-[0.8vw] font-mono tabular-nums ${r?.disease_score != null ? "text-txt" : "text-txt3"}`}>
                 {r?.disease_score != null ? (
@@ -159,7 +159,7 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
                     <span className={`font-bold text-txt3 ${T_HEAD}`}>{c.rankN(d.get(room)!)}</span>
                   </>
                 ) : (
-                  "–"
+                  "-"
                 )}
               </span>
             </div>
@@ -230,7 +230,7 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
     return (
       <div className="flex h-full min-h-0 flex-col gap-[2vh]">
         {failed && <Banner text={c.failed} />}
-        <p className="text-[min(9vh,5.5vw)] font-extrabold leading-none text-g1 tabular-nums">{c.examSubmitted(submitted.size)}</p>
+        <p className="text-[min(6.5vh,4vw)] font-extrabold leading-none text-g1 tabular-nums">{c.examSubmitted(submitted.size)}</p>
         <ul className="grid min-h-0 flex-1 grid-cols-5 grid-rows-3 gap-[1.2vw]">
           {ROOMS.map((n) => {
             const done = submitted.has(Number(n));
@@ -256,46 +256,55 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   const rankOf = (r: ResultRow) => 1 + results.filter((o) => o.score > r.score).length;
   const sorted = [...results].sort((a, b) => b.score - a.score || a.wrong - b.wrong || a.room - b.room);
   const missing = ROOMS.map(Number).filter((n) => !results.some((r) => r.room === n));
-  const cols = (list?.length ?? 0) > 6 ? "grid-cols-3" : "grid-cols-2";
+  const photoRows = Math.ceil((list?.length ?? 0) / 2);
+  const compactPhotos = (list?.length ?? 0) > 6;
   return (
-    <div className="grid h-full min-h-0 grid-cols-[1.25fr_1fr] gap-[2vw]">
-      <div role="table" className="grid min-h-0 grid-cols-[0.8fr_1.1fr_1.5fr_1.6fr] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
+    <div className="grid h-full min-h-0 grid-cols-[1.2fr_1fr] gap-[1.4vw]">
+      <div role="table" className="grid min-h-0 grid-cols-[0.75fr_0.85fr_1.5fr_1.5fr] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
         <div role="row" className={`contents font-bold text-txt2 ${T_HEAD}`}>
-          {[c.rank, c.room, c.score, c.counts].map((h, i) => (
-            <span key={h} role="columnheader" className={`bg-bg-main px-[1.2vw] py-[1vh] ${i >= 2 ? "text-right" : ""}`}>
+          {[c.rank, c.room, c.score, c.counts].map((h) => (
+            <span key={h} role="columnheader" className="bg-bg-main px-[0.8vw] py-[1vh] text-right">
               {h}
             </span>
           ))}
         </div>
         {[...sorted.map((r) => ({ room: r.room, r })), ...missing.map((room) => ({ room, r: null as ResultRow | null }))].map(({ room, r }) => {
           const first = r && rankOf(r) === 1;
-          const cell = `flex items-center border-t border-brd px-[1.2vw] ${T_ROW} ${first ? "bg-g5" : ""}`;
+          const cell = `flex items-center whitespace-nowrap border-t border-brd px-[0.8vw] ${T_ROW} ${first ? "bg-g5" : ""}`;
           return (
             <div role="row" key={room} className="contents">
-              <span role="cell" className={`${cell} font-extrabold ${first ? "text-g1" : "text-txt2"}`}>{r ? c.rankN(rankOf(r)) : "–"}</span>
-              <span role="cell" className={`${cell} font-extrabold ${r ? "text-txt" : "text-txt3"}`}>{c.roomN(room)}</span>
+              <span role="cell" className={`${cell} justify-end font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>{r ? c.rankN(rankOf(r)) : "-"}</span>
+              <span role="cell" className={`${cell} justify-end font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>{c.roomN(room)}</span>
               <span role="cell" className={`${cell} justify-end font-mono font-extrabold tabular-nums ${r ? "text-g1" : "text-txt3"}`}>
-                {r ? `${r.score} / ${max}` : "–"}
+                {r ? `${r.score} / ${max}` : "-"}
               </span>
               <span role="cell" className={`${cell} justify-end font-mono tabular-nums text-txt2`}>
-                {r ? `${r.correct} · ${r.held} · ${r.wrong}` : "–"}
+                {r ? `${r.correct} · ${r.held} · ${r.wrong}` : "-"}
               </span>
             </div>
           );
         })}
       </div>
       {list && (
-        <ul className={`grid min-h-0 content-start gap-[1vw] ${cols}`}>
+        <ul
+          className="grid min-h-0 grid-cols-2 gap-[0.8vw]"
+          style={{ gridTemplateRows: `repeat(${photoRows}, minmax(0, 1fr))` }}
+        >
           {list.map((src, i) => {
             const a = st?.answers?.[i];
             const n = st?.photos?.[i];
             return (
-              <li key={i} className="flex min-h-0 items-center gap-[0.8vw] rounded-2xl border border-brd bg-bg-card p-[0.6vw]">
+              <li
+                key={i}
+                className={`flex min-h-0 min-w-0 items-center justify-center gap-[0.7vw] rounded-2xl border border-brd bg-bg-card p-[0.6vw] ${
+                  list.length % 2 === 1 && i === list.length - 1 ? "col-span-2" : ""
+                } ${compactPhotos ? "" : "flex-col"}`}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={c.photoAlt(i + 1)} className="aspect-square h-[min(11vh,7vw)] shrink-0 rounded-xl object-cover" />
+                <img src={src} alt={c.photoAlt(i + 1)} className={`aspect-square shrink-0 rounded-xl object-cover ${compactPhotos ? "h-[min(10vh,5.6vw)]" : list.length <= 4 ? "h-[min(20vh,11vw)]" : "h-[min(14vh,8vw)]"}`} />
                 <div className="min-w-0">
-                  {a && <p className={`font-extrabold text-txt ${T_HEAD}`}>{c.answer(className(meta.mode, a, lang))}</p>}
-                  {n && <p className={`mt-[0.3vh] font-mono font-bold text-txt2 ${T_HEAD}`}>{c.photoStat(n.ok, n.hold, n.wrong)}</p>}
+                  {a && <p className={`whitespace-nowrap font-extrabold text-txt ${T_HEAD}`}>{c.answer(className(meta.mode, a, lang))}</p>}
+                  {n && <p className={`mt-[0.5vh] whitespace-nowrap text-right font-mono font-bold tabular-nums text-txt2 ${T_HEAD}`}>{c.photoStat(n.ok, n.hold, n.wrong)}</p>}
                 </div>
               </li>
             );
@@ -314,9 +323,9 @@ function Board() {
   const [statusLine, setStatusLine] = useState("");
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-bg-main px-[2.5vw] py-[2.5vh] break-keep">
-      <header className="mb-[2vh] flex items-end justify-between gap-[2vw]">
+      <header className="mb-[2vh] flex items-center justify-between gap-[2vw]">
         <div className="min-w-0">
-          <h1 className="text-[min(5.5vh,3.4vw)] font-extrabold leading-tight text-g1">{view === "exam" ? c.exam : c.farm}</h1>
+          <h1 className="text-[min(4.8vh,3vw)] font-extrabold leading-tight text-g1">{view === "exam" ? c.exam : c.farm}</h1>
           <p className={`mt-[0.5vh] font-bold text-txt2 ${T_HEAD}`}>{statusLine}</p>
         </div>
         <nav className="flex shrink-0 gap-[0.8vw]">

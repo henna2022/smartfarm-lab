@@ -840,7 +840,7 @@ const RULE_SIM_COPY = {
     comboMissionLabel: "미션",
     comboMade: "완성",
     comboTodo: "아직",
-    hystTitle: "한 걸음 더: 채터링과 이중 경계 (심화 · 전원)",
+    hystTitle: "한 걸음 더: 채터링과 이중 경계 (심화)", // 시간표상 전원은 결합 미션 ①까지, 여기는 다 한 학생만
     hystBody: (
       <>
         토양수분이 <b className="text-txt2">40% 근처</b>에서 오르내리면 규칙이 켜졌다 꺼졌다를
@@ -895,7 +895,7 @@ const RULE_SIM_COPY = {
     comboMissionLabel: "Mission",
     comboMade: "Done",
     comboTodo: "Not yet",
-    hystTitle: "One step further: chattering and two thresholds (advanced · everyone)",
+    hystTitle: "One step further: chattering and two thresholds (advanced)",
     hystBody: (
       <>
         When soil moisture wobbles <b className="text-txt2">around 40%</b>, the rule keeps switching
