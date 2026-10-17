@@ -43,8 +43,8 @@
 //                          없다. 문서 쪽 캡션으로 "위 숫자=문제, 아래 두 줄=보기"를
 //                          설명한다)
 //   cap-wizard.png        STEP 위저드(센서·체험 모드)
-//                          ① 단계 표시줄  ② 테스트 모드 버튼
-//                          ③ 다음 버튼과 잠긴 이유 한 줄  ④ 체험 모드 배너
+//                          ① 단계 표시줄(테스트 모드 스위치는 2026-10-16부터 /teacher 「이 PC 정리」)
+//                          ② 다음 버튼과 잠긴 이유 한 줄  ③ 체험 모드 배너
 //   cap-check-room.png     "선생님 확인" 전체화면 방 번호  ① 방 번호
 //   cap-check-code.png     "선생님 확인" 전체화면 진행 코드  ② 진행 코드
 //                          (방 번호·코드 사이의 스테이션·깊이 배지 줄이 760px보다 넓어
@@ -473,12 +473,16 @@ async function shootWithCanvas(page, file, coreRect, margins, bg, marks) {
   console.log(`wrote ${path.relative(ROOT, path.join(OUT_DIR, file))} (canvas ${W}x${H} css px, 여백 확장)`);
 }
 
+// 인자로 그림 이름을 주면 그 묶음만 다시 찍는다(예: node scripts/make_guide_captures.mjs cap-wizard)
+const ONLY = process.argv.slice(2);
+const want = (name) => ONLY.length === 0 || ONLY.includes(name);
+
 async function main() {
   await preflight();
   const browser = await chromium.launch();
 
   // ── cap-room.png — 방 선택 화면 (빈 컨텍스트, 방 미배정) ──
-  {
+  if (want("cap-room")) {
     const ctx = await newCtx(browser, { width: 1440, height: 900 });
     const page = await ctx.newPage();
     await page.goto(`${BASE_URL}/control`, { waitUntil: "networkidle" });
@@ -537,7 +541,7 @@ async function main() {
   }
 
   // ── cap-hub-top / cap-hub-steps / cap-hub-bottom — 허브 /control ──
-  {
+  if (want("cap-hub")) {
     const ctx = await newCtx(browser, { width: 1440, height: 1000 });
     await seedRoom(ctx); // weather+yolo 연결(R07-W1Y1S0C0)
     const page = await ctx.newPage();
@@ -722,7 +726,7 @@ async function main() {
   }
 
   // ── cap-wizard.png — STEP 위저드(센서, 체험 모드) ──
-  {
+  if (want("cap-wizard")) {
     // 780px 뷰포트: 단계 표시줄(왼쪽)과 테스트 모드 버튼(ml-auto로 맨 오른쪽)이
     // 1440px 전체 폭 컨테이너에서는 760px 크롭 예산 안에 함께 들어오지 않는다 —
     // 컨테이너 자체를 좁혀 둘을 한 크롭에 담는다(문구 줄바꿈은 그대로, 모바일 전용
@@ -766,22 +770,21 @@ async function main() {
         subTitle: rect(subTitle),
       };
     });
-    if (!r.stepList || !r.testModeBtn || !r.nextBtn || !r.readyHint || !r.banner || !r.subTitle)
+    if (!r.stepList || !r.nextBtn || !r.readyHint || !r.banner || !r.subTitle)
       fail("cap-wizard: 필요한 요소를 찾지 못했습니다");
 
     const nextCluster = unionRects([r.nextBtn, r.readyHint]);
     await shoot(
       page,
       "cap-wizard.png",
-      [r.banner, r.stepList, r.testModeBtn, r.nextBtn, r.readyHint],
+      [r.banner, r.stepList, r.nextBtn, r.readyHint],
       [
         { ...above(r.stepList), n: 1 },
-        { ...above(r.testModeBtn), n: 2 },
-        { x: nextCluster.x - 4, y: nextCluster.y - 16, n: 3 },
+        { x: nextCluster.x - 4, y: nextCluster.y - 16, n: 2 },
         // 배너 왼쪽 위 모서리는 아이콘(FlaskConical)이 바로 거기 있어 겹친다(기계
         // 검사가 잡아낸 실제 위반). 오른쪽 위 — 안내 문단도 버튼("실물 보드 다시
         // 찾기")도 거기까지 안 닿는 빈 자리 — 로 옮긴다.
-        { x: r.banner.x + r.banner.w - 30, y: r.banner.y, n: 4 },
+        { x: r.banner.x + r.banner.w - 30, y: r.banner.y, n: 3 },
       ],
       // minY: 배지④ 상자(배너 위 테두리 기준, ±12)가 부제 줄 아래로만 오게 막는다
       // (안 막으면 그 줄이 살짝 걸친다 — 네 변 잘림 기계 검사로 확인됨).
@@ -793,7 +796,7 @@ async function main() {
   }
 
   // ── cap-check.png — "선생님 확인" 전체화면 ──
-  {
+  if (want("cap-check")) {
     const ctx = await newCtx(browser, { width: 1440, height: 1000 });
     await seedRoom(ctx); // R07-W1Y1S0C0
     const page = await ctx.newPage();
@@ -874,7 +877,7 @@ async function main() {
   }
 
   // ── cap-teacher-*.png — /teacher ──
-  {
+  if (want("cap-teacher")) {
     // "이 PC 정리" 구역이 리더보드 15행 아래 y~1560까지 내려간다 — page.screenshot({clip})는
     // 클립이 현재 뷰포트 높이를 넘으면 뷰포트 경계에서 그냥 잘라 버리므로(스크롤해 주지
     //않는다), 뷰포트를 그 구역 아래까지 넉넉히 잡아야 한다.
@@ -1000,7 +1003,7 @@ async function main() {
   const CAPSTONE_ROOM = "9";
 
   // ── cap-capstone-vars.png — farm_data.py 변수 이름 칸 ──
-  {
+  if (want("cap-capstone-vars")) {
     const ctx = await newCtx(browser, { width: 1440, height: 1400 });
     // 캡스톤(/control/app)은 4/4 연결이 있어야 잠금이 풀린다(테스트 모드 PIN은 쓰지
     // 않는다 — 대신 이 방만 4개 스테이션을 실제로 "연결됨" 상태로 시드한다).
@@ -1079,7 +1082,7 @@ async function main() {
   }
 
   // ── cap-capstone-rule.png — farm_rules.py 규칙 칸 + 추가된 규칙 카드 ──
-  {
+  if (want("cap-capstone-rule")) {
     // wizard와 같은 요령: 뷰포트를 좁혀 코드 칼럼 자체를 760px 예산 안으로 줄인다.
     // 1440px에서는 이 칼럼이 1072px라 "왼쪽 끝만 고정하고 오른쪽은 자른다"는 편법을
     // 썼는데, 그러면 박스 오른쪽 테두리가 크롭 밖에서 잘려 "네 변 잘림 금지"를 어긴다.
@@ -1181,7 +1184,7 @@ async function main() {
   }
 
   // ── cap-quiz.png — 마무리 퀴즈 문제 카드 한 장 ──
-  {
+  if (want("cap-quiz")) {
     const ctx = await newCtx(browser, { width: 1440, height: 900 });
     await seedRoom(ctx, { room: CAPSTONE_ROOM, active: {} });
     const page = await ctx.newPage();

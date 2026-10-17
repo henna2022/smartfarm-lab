@@ -118,8 +118,8 @@ function journeyHtml() {
   const LABEL = 27, VALUE = 27, FOOT = 25;
   const BARMAX = 640, ROWH = 42, GAP = 18;
   const segs = [["도입 · 접속",10],["STEP 1 날씨",14],["STEP 2 AI",47],
-    ["STEP 3 센서",27],["STEP 4 카메라",7],["파이썬 · 캡스톤 · 실물 연동",22],
-    ["심화",20],["마무리",11],["예비",4]];
+    ["STEP 3 센서",27],["STEP 4 카메라",7],["파이썬 · 캡스톤 · 실물 연동",21],
+    ["심화",12],["캡스톤 대결",12],["마무리",11],["예비",1]];
   const max = Math.max(...segs.map((s) => s[1]));
   const scale = BARMAX / max;
   const rows = segs.map(([name, min], i) => {
@@ -417,6 +417,7 @@ function prepHtml() {
       "데이터베이스 설정 003 (필수)<br><span class='mono' style='white-space:nowrap'>migration-003</span>",
       "데이터베이스 설정 007 (필수)<br><span class='mono' style='white-space:nowrap'>migration-007</span>",
       "추가 설정: 004 권장 · 005와 006 선택<br><span class='mono' style='white-space:nowrap'>migration-004 · 005 · 006</span>",
+      "대결 · 공통 시험 설정 008 · 009 (필수)<br><span class='mono' style='white-space:nowrap'>migration-008 · 009</span>",
       "종합 점검 명령 실행",
       "테스트 모드 · 초기화 비밀번호를 선생님에게 전달",
     ] },
@@ -426,6 +427,7 @@ function prepHtml() {
       "웹캠 연결, 브라우저 저장 점검",
       "앱 설치 · 접속 테스트 (PC마다)",
       "좌석 · 방 배정표, 인쇄물 준비",
+      "공통 시험 사진 · 정답 준비",
     ] },
     { ic: "clock", owner: "user", head: "수업 직전", items: [
       tech("실제 데이터베이스 비우기"),
@@ -433,6 +435,7 @@ function prepHtml() {
       "테스트 모드 익혀 두기",
       "판서 슬라이드 점검",
       "학생 초기화 안내 준비",
+      "공통 시험 내기 (데이터베이스 비우기 뒤)",
     ] },
     { ic: "check", owner: "user", head: "수업 후", items: [
       "각 PC의 모든 방 초기화",

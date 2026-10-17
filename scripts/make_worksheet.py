@@ -352,7 +352,7 @@ def section(doc, text, note=None, *, page_break=False):
     p.paragraph_format.keep_with_next = True
     p.style = doc.styles["활동 제목"]   # 머리글 STYLEREF 가 이 스타일로 지금 절 이름을 찾는다
     if page_break:
-        # 활동 1~7 은 새 쪽에서 시작한다(지휘자 지시). 이러면 "제목만 앞 쪽에 남고 내용은
+        # 활동 1~8 은 새 쪽에서 시작한다(지휘자 지시). 이러면 "제목만 앞 쪽에 남고 내용은
         # 다음 쪽" 문제와 "STYLEREF 가 그 쪽 첫 제목을 집어 머리글이 한 활동 앞서 보이는"
         # 문제가 함께 풀린다. 활동이 끝난 쪽에 남는 여백은 그대로 둔다(사용자가 넉넉한 여백을 원함).
         p.paragraph_format.page_break_before = True
@@ -794,8 +794,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
             page_break=True),
         "icon-ai.png")
     guide_figure(doc, "ai-flow.png", 16.8, label="AI를 가르치는 다섯 단계")
-    bullet(doc, f"내가 웹캠으로 찍은 사진:  건강 {BLANK} 장 · 병해 {BLANK} 장")
-    A("클래스마다 2장 이상이면 통과.")
+    bullet(doc, f"내 딸기 모종을 건강한 잎으로 찍은 사진:  {BLANK} 장")
+    A("잎 모드는 건강한 잎 4장이면 통과(병해 잎은 견본으로 배움). 익음 모드는 단계마다 2장.")
     bullet(doc, f"내가 고른 시험 문제(홀드아웃, 클래스마다 약 25%):  건강 {BLANK} 장 · 병해 {BLANK} 장")
     A("클래스마다 1장 이상, 학습용은 3장 이상 남아야 다음이 열림.")
     bullet(doc, f"사진 100장 정도로도 되는 이유(슬라이드 12): 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델(MobileNet) 위에 "
@@ -841,7 +841,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     para(doc, "맞힌 두 칸은 대각선입니다",
          size=10, color=GREY, after=8, indent=0.35)
     term_note(doc, "정밀도(precision): AI가 병이라 한 것 중 진짜 병의 비율 · "
-                   "판단보류: 확신이 75% 미만이면 답하지 않는 것")
+                   "판단보류: 확신이 75% 미만이거나 학습한 사진과 많이 달라(학습 범위 밖) 답하지 않는 것")
     bullet(doc, f"검증(홀드아웃) 정확도 {BLANK} %")
     bullet(doc, f"정밀도 = TP ÷ (TP + FP) = {BLANK} %")
     bullet(doc, f"판단보류가 나온 장수 {BLANK} 장")
@@ -862,7 +862,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
                 f"배경이었다면 믿어도 될까? ( O / X )")
     A("잎 안이면 O, 배경이면 X(판정 근거가 어긋남).")
     bullet(doc, f"진단한 사진의 판정 {BLANK*2}  ·  신뢰도 {BLANK} %")
-    A("건강한 잎 / 병해 의심 / 판단보류 중 하나(신뢰도 75% 미만이면 판단보류).")
+    A("건강한 잎 / 병해 의심 / 판단보류 중 하나(신뢰도 75% 미만이면 판단보류, 학습 범위 밖은 퍼센트 없이 판단보류).")
     write_box(doc, "실험에서 알게 된 것 한 줄", height_cm=1.5)
     A("‘데이터가 적거나 정답표가 틀리면 실력이 떨어진다’ 또는 ‘기준을 높이면 덜 판정한다’면 정답.")
 
@@ -990,14 +990,14 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"가까이·밝게 찍었을 때 신뢰도 {BLANK} %  ·  멀리·어둡게 찍었을 때 {BLANK} %")
     A("대체로 가까이·밝게 쪽이 높음.")
     bullet(doc, f"‘판단보류’가 나온 적이 있나? ( O / X )  ·  어떻게 했더니 판정이 됐나 {BLANK*4}")
-    A("신뢰도 75% 미만이면 판단보류. 가까이·밝게·초점을 맞춰 다시 찍으면 대개 판정됨.")
+    A("신뢰도 75% 미만이면 판단보류. 가까이·밝게·초점을 맞춰 다시 찍으면 대개 판정됨. 학습 범위 밖이면 잎이 화면을 가득 채우게 찍음.")
     # (한 걸음 더, 선택): 이 칸은 저장·채점 기준(75%)을 바꾸지 않는 손쉬운 실험이라 본 활동과 구분한다.
     bullet(doc, f"(한 걸음 더, 선택) “한 걸음 더” 칸의 HOLD 를{NBSP}{BLANK} 로 바꾸니 같은 사진의 "
                 f"판정이{NBSP}{BLANK*3} 로 달라졌습니다")
     # "STEP 2 ⑦" 은 앱 내부 세부 단계 번호일 뿐 활동지 어디에도 나오지 않는다 · 활동지에 있는
     # 이름(판단보류 기준 실험)으로 바꿔 부른다(FIX-SPEC r2 §2-SHEET-14).
     A("기본 HOLD = 0.75. 낮추면(예: 0.6) 보류였던 사진이 판정되고, 높이면(예: 0.9) 판정되던 사진이 보류로 넘어감. "
-      "저장·채점에 쓰는 기준 75%는 그대로.")
+      "학습 범위 밖 사진은 HOLD 를 낮춰도 보류. 저장·채점에 쓰는 기준 75%는 그대로.")
 
     # ── 활동 5 ─────────────────────────────────────────
     section_icon(section(doc, act_title(5, "활동 5. 캡스톤: 변수에 이름 붙이고 규칙 쓰기"),
@@ -1086,14 +1086,14 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("젖음 → 과습 · 적정 → 영양·기타 의심 · 마름 → 판단보류(신호가 엇갈려 단정하지 않음).")
     # 활동지는 ③ 앞 나눔을 해제해 두 짧은 쪽을 합친다.
     # 답지는 해설 분량이 있으므로 ③ 앞 나눔을 유지한다.
-    para(doc, "③ 캡스톤 화면의 “심화: 결합 진단” 미션 두 개를 만듭니다. 변수 이름은 판서의 표에 있습니다",
+    para(doc, "③ 캡스톤 화면의 “심화: 결합 진단” 미션 ①을 만듭니다(②는 다 한 학생만). 변수 이름은 판서의 표에 있습니다",
          size=11, before=14, after=8, indent=0.35, page_break=key)
     grid(doc, ["미션", "내가 친 규칙 한 줄", "완성?"],
          [["① 젖은 흙 + 병해 의심", "if", "O / X"],
           ["② 마른 흙 + 시든 잎", "if", "O / X"]],
          widths=[4.6, 10.0, 2.8])
     A("if soil > 60 and disease: notify()  ·  if soil < 40 and wilting: give_water()  (행동은 자유). "
-      "화면 아래에 「결합 규칙 2/2」가 뜨면 통과.")
+      "미션 ①이 되면 통과. ②까지 하면 화면 아래에 「결합 규칙 2/2」.")
     bullet(doc, "④ 시뮬레이터의 “폭우”·“병해 발생”을 눌러 봅니다. 규칙이 반응한 쪽에 체크: "
                 "□ 하나만 눌렀을 때  □ 둘 다 눌렀을 때")
     A("둘 다 눌렀을 때만 발동(and).")
@@ -1105,13 +1105,39 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"모를 땐 {BLANK*2}      · 없는 값은 {BLANK*2}      · 오래된 센서값은 {BLANK*2}", indent=0.7)
     A("판단보류한다 · 지어내지 않는다(환각 방지) · 밝힌다(마지막 측정 후 50초가 지나면 ‘오래된 값’ 표시)")
 
-    # ── 활동 7: 마지막 장(덱 46-a)의 열린 질문 ──────────────
+    # ── 활동 7: 캡스톤 대결(덱 40-a ③ AI 공통 시험 · 40-b ④·⑤ 자동 스마트팜 대결) ──
+    #   점수는 방마다 달라 답지에 예시 숫자를 쓰지 않는다. 2시간판은 대결을 한 판만 하므로
+    #   학생 문구는 「하지 않은 대결은 비워 둬요」로 둔다(학생은 몇 시간판인지 모른다).
+    #   칸 머리는 번호 대신 낱말로 쓴다: 캡스톤 화면의 ③·④·⑤ 번호와 섞이지 않게(교안 12절과 같은 이름).
+    section_icon(section(doc, act_title(7, "활동 7. 캡스톤 대결: AI 공통 시험과 자동 스마트팜 대결"),
+            page_break=True),
+        "icon-rule.png")
+    para(doc, "공통 시험", size=11, before=3, after=8, indent=0.35)
+    bullet(doc, f"내 점수 {BLANK} 점", indent=0.7)
+    bullet(doc, f"맞힘 {BLANK} 장  ·  판단보류 {BLANK} 장  ·  틀림 {BLANK} 장", indent=0.7)
+    A("점수 = 맞힘 × 10 + 판단보류 × 7 (틀림 0점). 세 장수의 합 = 시험 사진 장수. "
+      "점수는 선생님이 시험을 마감한 뒤 화면에 나옴.")
+    write_box(doc, "판단보류 7점의 까닭: 판단보류(7점)가 틀림(0점)보다 높은 까닭 한 줄", height_cm=2.2 if key else 3.2)
+    A("모를 때 보류하면 잘못된 판단(예: 병든 잎을 건강하다고 해 약을 안 침)으로 생기는 손해를 막음. "
+      "결정이 사람에게 돌아가 다시 확인할 수 있음. 활동 6 ⑥ 「모를 땐 판단보류」와 같은 원칙.")
+    para(doc, "대결 점수 (하지 않은 대결은 비워 둬요)", size=11, before=14, after=8, indent=0.35)
+    bullet(doc, f"병해 대결 {BLANK} 점", indent=0.7)
+    bullet(doc, f"생육 대결 가상 순수익 {BLANK} 원", indent=0.7)
+    A("병해 대결 = 병 없이 지킨 포기 − 헛걸음 · 전기 · 마른 흙 시간(100점 만점). 생육 대결 = 수확 × 품질 − 물 · 전기 · 헛걸음 인건비. "
+      "2시간판은 대결을 한 판만 하므로 한 칸이 빈칸이어도 정상.")
+    para(doc, "바꾼 규칙: 점수를 올리려고 바꾸거나 더한 규칙 한 줄", size=11, before=14, after=8, indent=0.35)
+    bullet(doc, f"if {BLANK*4}: {BLANK*2}", indent=0.7)
+    write_box(doc, "다시 돌리니 점수가 어떻게 달라졌나요?", height_cm=2.2 if key else 3.2, indent=0.7)
+    A("예) if hum > 80: fan_on() 으로 병든 포기가 줄어듦, if disease: notify() 로 병을 일찍 찾음. "
+      "물을 항상 주거나 LED를 항상 켜면 비용 때문에 순수익이 줄어듦. 점수는 방마다 다르니 규칙과 결과가 맞으면 정답.")
+
+    # ── 활동 8: 마지막 장(덱 46-a)의 열린 질문 ──────────────
     #   과학관 모티브 「이야기가 시작되는 곳」으로 여는 정답 없는 질문 두 개. 수업 마지막
-    #   3분(기본판 예비 시간, 3시간판은 시간표 안 5분)에 각자 적는다(짝 활동·발표 없음). 답지에는 정답 대신 채점 포인트만 둔다.
+    #   3분(기본판 예비 시간, 3시간판은 시간표 안 3분)에 각자 적는다(짝 활동·발표 없음). 답지에는 정답 대신 채점 포인트만 둔다.
     #   제목·안내·Q1 물음을 keep_with_next 로 묶어 두므로 상자가 쪽 경계에서 갈라져도 물음과는
     #   떨어지지 않는다. 활동마다 새 쪽에서 시작하기로 하면서(지휘자 지시) 앞 쪽에 남는 여백은
     #   사용자가 원한 넉넉한 여백으로 그대로 둔다.
-    _p_q = section(doc, act_title(7, "활동 7. 이야기가 시작되는 곳: AI가 틀리면 누구 책임일까"),
+    _p_q = section(doc, act_title(8, "활동 8. 이야기가 시작되는 곳: AI가 틀리면 누구 책임일까"),
                    page_break=True)
     _p_q.paragraph_format.keep_with_next = True   # 제목은 안내문과만 붙인다(Q1까지 묶으면 앞쪽에 큰 빈 자리가 생긴다)
     _p_q1 = para(doc, "Q1. 내가 가르친 AI가 ‘건강한 잎’이라 했는데 사실은 병이었다면, 책임은 누구에게 있을까요? "
@@ -1182,7 +1208,7 @@ def extract_activity_pages(pdf_path: Path) -> dict[int, int]:
     reader = pypdf.PdfReader(str(pdf_path))
     for i, page in enumerate(reader.pages, start=1):
         text = page.extract_text() or ""
-        for n in range(1, 8):
+        for n in range(1, 9):
             if n in page_map:
                 continue
             # 제목은 칩 「활동 N」 + 「STEP …」 꼴(마침표 없음). 「활동지 활동 1 칸」 같은 본문 언급과 가르려고 뒤 낱말까지 본다.

@@ -146,7 +146,7 @@
     .sf-r3-31 .sf-code-legend-colon{color:#A8E6C7!important;}
     .sf-r4-33 .sf-error-list{margin:18px 0 0;padding:18px 24px;border:1px solid #DCE6DE;border-radius:16px;background:#E7F1EA;font-size:26px;line-height:1.5;}
     .sf-r4-33 .sf-error-list li{margin:4px 0;}
-    .sf-r3-33 .sf-r3-stack:first-child::after{content:'자주 나오는 오류 세 가지 (화면에 뜨는 말)\A· 세미콜론을 붙임 → “파이썬은 세미콜론을 붙이지 않아요”\A· 콜론 누락 → “조건 뒤에 콜론(:)이 빠졌어요”\A· 대문자 → “파이썬은 소문자로 써요”';display:block;margin-top:18px;padding:16px 22px;border:1px solid #DCE6DE;border-radius:16px;background:#E7F1EA;color:#0F4636;font:400 24px/1.45 Paperlogy,sans-serif;white-space:pre-line;}
+    .sf-r3-33 .sf-r3-stack:first-child::after{content:'자주 나오는 오류 세 가지 (화면에 뜨는 말)\A· 세미콜론을 붙임 → “파이썬은 세미콜론을 붙이지 않아요”\A· 콜론 누락 → “조건 뒤에 콜론(:)이 빠졌어요”\A· 대문자 → “파이썬 낱말은 소문자로 써요”';display:block;margin-top:18px;padding:16px 22px;border:1px solid #DCE6DE;border-radius:16px;background:#E7F1EA;color:#0F4636;font:400 24px/1.45 Paperlogy,sans-serif;white-space:pre-line;}
     .sf-r4-44 .sf-title,.sf-r4-45 .sf-title,.sf-r4-46 .sf-title,.sf-r4-47 .sf-title{margin-bottom:0;}
     .sf-timeline{position:relative;}
     .sf-timeline::before{content:'';position:absolute;left:4%;right:4%;top:33px;height:2px;background:#DCE6DE;z-index:0;}
@@ -505,6 +505,7 @@
 
 <section data-label="04 캡스톤 구조 · 4개를 연결하면 캡스톤 재료가 모입니다"
   data-speaker-notes="▶ 멘트: “STEP을 하나 통과할 때마다 허브의 카드가 하나씩 「연결됨」으로 바뀌고, 4/4가 되면 캡스톤이 열립니다. 마지막 캡스톤에서는 내가 만든 자동화 규칙이 이 보드의 LED·환기팬·펌프를 실제로 움직입니다.”
+캡스톤 끝에는 같은 규칙과 STEP 2 모델로 AI 공통 시험·자동 스마트팜 대결(40-a·40-b)까지 합니다.
 👀 방 번호(1~15)는 배정표대로. 방 번호 = 책상 위 보드의 스티커 번호. 같은 방 번호를 두 PC가 고르면 같은 실물 보드가 겹친다(같은 보드의 값이 두 화면에 뜨고 LED·펌프 명령이 섞임). 반드시 배정표(보드 번호)대로 안내.
 (선택) 수업 효과 확인용: 활동지 맨 위 O/X 3문항 셀프체크. 정답은 알려주지 말 것(같은 문항을 마무리 퀴즈가 다룬다).
 ⏱ 도입 마감 06:00. 전환: “그럼 접속해 봅시다” → 접속 안내 슬라이드."
@@ -944,7 +945,7 @@
 <!-- 13. 데이터 만들기 (9분, 전원 필수) -->
 <section data-label="13 데이터 만들기 · 견본 100장 + 내가 찍은 사진"
  
-  data-speaker-notes="9분(견본 3.5 · 내 사진 3.5 · 시험 문제 2). 세 가지를 합니다. 셋 다 전원이 합니다.&#10;[견본 불러오기 · 3.5분] 【할 일】 &#39;건강한 잎&#39;·&#39;병해 잎&#39; 클래스마다 &#39;견본 불러오기(딸기 잎 50장)&#39; 클릭 → 총 100장. &quot;사진 특징 뽑는 중… n/50&quot; 표시가 지나갑니다. &quot;이 100장은 실제 병해 진단 데이터셋에서 딸기 잎만 잘라낸 거예요. 진짜 농장 사진입니다.&quot;&#10;[내 사진 찍기 · 3.5분 · 필수] 【멘트】 &quot;그런데 지금까지는 남이 만든 데이터예요. 여기서부터가 여러분 데이터입니다. 웹캠 켜고, 책상 위 견본 잎을 카메라에 비추세요. 건강한 잎으로 두 장, 병든 잎으로 두 장. 클래스마다 두 장씩 찍어야 다음으로 넘어갑니다. 화면 위에 &#39;내가 찍은 사진 몇 장/2&#39;이라고 세어 주고 있어요. 한 가지만 지키세요. 같은 잎을 같은 각도로만 찍지 마세요. 그러면 점수가 실제보다 부풀어 오릅니다. 잎도 바꾸고 각도도 바꿔 가며 찍으세요.&quot; 【문제 상황】 카메라가 안 열리는 자리가 있으면 주소창 왼쪽 자물쇠에서 카메라 권한을 허용하고 &#39;웹캠 다시 켜기&#39;. 그래도 안 되면 기다리지 말고 그대로 두세요. 앱이 잠금을 자동으로 풀고 견본 사진으로 잇도록 안내합니다. 학생이 스스로 고르는 &#39;건너뛰기&#39;는 없습니다.&#10;[시험 문제 고르기 · 2분] 【멘트】 &quot;이제 시험 문제를 고를 차례예요. 학습에 쓰지 않고 숨겨 둘 사진을 지금, 학습하기 전에 고릅니다. 왜 미리 골라야 할까요? …… 공부한 문제로 시험 보면 반칙이니까요. 이걸 홀드아웃이라고 해요. 실제 AI 개발에서도 똑같이 합니다.&quot; 【할 일】 기본으로 약 25%가 자동 선택돼 있지만, 자동 선택 그대로 두지 말고 직접 골라 보게 하세요. 학습·평가를 마친 뒤 여기로 돌아와 선택을 바꾸면 앞의 결과가 전부 지워집니다.&#10;【질문 대비】 &quot;내 사진이 서버로 전송돼요?&quot; → &quot;아니요. 학습은 전부 이 컴퓨터 안에서 돌고, 사진은 어디로도 안 나갑니다.&quot;&#10;【화면에서 옮김】 기본 선택 대신 직접 골라 보게 하세요." class="sf-slide sf-r2 sf-r2-13"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">① 데이터 만들기</h2><div class="sf-r2-status" style="display:flex;align-items:baseline;justify-content:space-between;">
+  data-speaker-notes="9분(견본 3.5 · 내 사진 3.5 · 시험 문제 2). 세 가지를 합니다. 셋 다 전원이 합니다.&#10;[견본 불러오기 · 3.5분] 【할 일】 &#39;건강한 잎&#39;·&#39;병해 잎&#39; 클래스마다 &#39;견본 불러오기(딸기 잎 50장)&#39; 클릭 → 총 100장. &quot;사진 특징 뽑는 중… n/50&quot; 표시가 지나갑니다. &quot;이 100장은 실제 병해 진단 데이터셋에서 딸기 잎만 잘라낸 거예요. 진짜 농장 사진입니다.&quot;&#10;[내 사진 찍기 · 3.5분 · 필수] 【멘트】 &quot;그런데 지금까지는 남이 만든 데이터예요. 여기서부터가 여러분 데이터입니다. 웹캠 켜고, 책상 위 내 딸기 모종을 비추고 &#39;건강한 잎으로 캡처&#39;를 눌러 네 장 찍으세요. 병든 잎은 우리 교실에 없으니 견본 50장으로 배웁니다. 네 장을 찍어야 다음으로 넘어갑니다. 화면 위에 &#39;건강한 잎 몇 장/4&#39;라고 세어 주고 있어요. 한 가지만 지키세요. 같은 잎을 같은 각도로만 찍지 마세요. 그러면 점수가 실제보다 부풀어 오릅니다. 잎도 바꾸고 각도도 바꿔 가며 찍으세요.&quot; 【문제 상황】 카메라가 안 열리는 자리가 있으면 주소창 왼쪽 자물쇠에서 카메라 권한을 허용하고 &#39;웹캠 다시 켜기&#39;. 그래도 안 되면 기다리지 말고 그대로 두세요. 앱이 잠금을 자동으로 풀고 견본 사진으로 잇도록 안내합니다. 학생이 스스로 고르는 &#39;건너뛰기&#39;는 없습니다.&#10;[시험 문제 고르기 · 2분] 【멘트】 &quot;이제 시험 문제를 고를 차례예요. 학습에 쓰지 않고 숨겨 둘 사진을 지금, 학습하기 전에 고릅니다. 왜 미리 골라야 할까요? …… 공부한 문제로 시험 보면 반칙이니까요. 이걸 홀드아웃이라고 해요. 실제 AI 개발에서도 똑같이 합니다.&quot; 【할 일】 기본으로 약 25%가 자동 선택돼 있지만, 자동 선택 그대로 두지 말고 직접 골라 보게 하세요. 학습·평가를 마친 뒤 여기로 돌아와 선택을 바꾸면 앞의 결과가 전부 지워집니다.&#10;【질문 대비】 &quot;내 사진이 서버로 전송돼요?&quot; → &quot;아니요. 학습은 전부 이 컴퓨터 안에서 돌고, 사진은 어디로도 안 나갑니다.&quot;&#10;【화면에서 옮김】 기본 선택 대신 직접 골라 보게 하세요." class="sf-slide sf-r2 sf-r2-13"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">① 데이터 만들기</h2><div class="sf-r2-status" style="display:flex;align-items:baseline;justify-content:space-between;">
 
 <div style="display:flex;gap:14px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:28px;color:#0F4636;background:#4ECAA0;padding:9px 22px;border-radius:999px;;background:#E8F8F0;color:#175E48">전원 필수</div>
@@ -962,7 +963,7 @@
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;background:#FAFAF7;padding:4px 14px;border-radius:999px;display:flex;align-items:center;gap:5px;"><svg fill="currentColor" height="14" stroke="none" viewbox="0 0 24 24" width="14"><path d="M12 3.5l2.6 5.9 6.4.6-4.8 4.3 1.4 6.2L12 16.9 6.4 20.5l1.4-6.2-4.8-4.3 6.4-.6L12 3.5Z"></path></svg>필수</div>
 </div>
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:32px;color:#FAFAF7;word-break:keep-all;">내 사진 찍기</div>
-<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.6;color:rgba(250,250,247,0.86);word-break:keep-all;">웹캠으로 클래스마다 두 장씩 직접 찍습니다. 같은 잎을 같은 각도로만 찍으면 점수가 부풀어 오르니, 잎도 각도도 바꿔 가며 찍습니다.</p>
+<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.6;color:rgba(250,250,247,0.86);word-break:keep-all;">내 딸기 모종을 건강한 잎으로 네 장 찍습니다. 같은 잎을 같은 각도로만 찍으면 점수가 부풀어 오르니, 잎도 각도도 바꿔 찍습니다.</p>
 </div>
 <div style="flex:1;background:#E7F1EA;border-radius:24px;padding:34px 32px;display:flex;flex-direction:column;justify-content:center;gap:16px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:32px;color:#0F4636;word-break:keep-all;">시험 문제 고르기</div>
@@ -1075,9 +1076,9 @@
 </div><div class="sf-footer">스마트팜 실습실</div></section>
 
 <!-- 15. 학습 실행 (3.5분) -->
-<section data-label="15 학습 실행 · 곡선이 그려지는 8초"
+<section data-label="15 학습 실행 · 실시간 학습 곡선"
  
-  data-speaker-notes="3.5분.&#10;【할 일】 &#39;실행&#39; 클릭. 버튼이 &quot;학습 중… epoch n/15&quot;로 바뀌고, 손실과 정확도 곡선이 약 7~8초에 걸쳐 실시간으로 그려집니다.&#10;【멘트】(학습이 도는 동안)&#10;&quot;지금 저 곡선, 미리 그려 둔 그림이 아니에요. 여러분 컴퓨터가 방금 계산한 진짜 숫자입니다. 실선은 훈련 점수, 점선은 검증 점수예요. 로그에 보이는 val_이 아까 여러분이 숨겨 둔 시험 문제로 매긴 점수고요.&quot;&#10;【짚기】&#10;&quot;훈련 점수가 100%라고 좋아하면 안 됩니다. 그건 암기일 수 있어요. 실력은 점선, 검증 점수로 봅니다.&quot;&#10;학생마다 정확도가 다른 것은 정상입니다. 시험 문제가 자리마다 다르게 뽑히기 때문입니다. 같은 조건으로 다시 돌려도 점수가 조금씩 흔들리는 것도 학습 자체의 성질입니다." class="sf-slide sf-r2 sf-r2-15"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">② 학습 · 실행</h2><div class="sf-subtitle">실행하면 버튼이 "학습 중… epoch n/15"로 바뀌고 곡선이 8초 동안 그려집니다</div></div><div class="sf-body sf-r2-body">
+  data-speaker-notes="3.5분.&#10;【할 일】 &#39;실행&#39; 클릭. 버튼이 &quot;학습 중… epoch n/15&quot;로 바뀌고, 손실과 정확도 곡선이 PC에 따라 약 20~45초(잎 모드 약 20초, 익음 모드 약 45초)에 걸쳐 실시간으로 그려집니다. 교실 PC에서는 아직 재지 않았으니 수업 전에 한 번 재 둡니다.&#10;【멘트】(학습이 도는 동안)&#10;&quot;지금 저 곡선, 미리 그려 둔 그림이 아니에요. 여러분 컴퓨터가 방금 계산한 진짜 숫자입니다. 실선은 훈련 점수, 점선은 검증 점수예요. 로그에 보이는 val_이 아까 여러분이 숨겨 둔 시험 문제로 매긴 점수고요.&quot;&#10;【짚기】&#10;&quot;훈련 점수가 100%라고 좋아하면 안 됩니다. 그건 암기일 수 있어요. 실력은 점선, 검증 점수로 봅니다.&quot;&#10;학생마다 정확도가 다른 것은 정상입니다. 시험 문제가 자리마다 다르게 뽑히기 때문입니다. 같은 조건으로 다시 돌려도 점수가 조금씩 흔들리는 것도 학습 자체의 성질입니다." class="sf-slide sf-r2 sf-r2-15"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">② 학습 · 실행</h2><div class="sf-subtitle">실행하면 버튼이 "학습 중… epoch n/15"로 바뀌고 곡선이 실시간으로 그려집니다</div></div><div class="sf-body sf-r2-body">
 
 
 <div style="display:flex;gap:56px;margin-top:44px;flex:1;align-items:stretch;;margin-top:0;min-width:0;box-sizing:border-box">
@@ -1120,7 +1121,7 @@
      손대지 않는다). 답은 클릭해야 열린다(41·42 복습 퀴즈와 같은 스포일러 원칙). -->
 <section data-label="15-a 실험 ④ · loss를 더 낮춰 보기"
  
-  data-speaker-notes="5분. 전원 필수입니다. 모든 학생이 앱 STEP 2 실험 ④ 학습 화면에서 오늘 직접 합니다.&#10;【할 일】 학습 코드 셀에서 epochs와 learningRate 값을 바꿔 최소 세 번 다시 학습하게 합니다.&#10;【멘트】&#10;&quot;이번엔 여러분이 숫자를 직접 정합니다. 학습 코드 셀에서 epochs와 learningRate를 바꿔 다시 학습해 보세요. 학습을 마칠 때마다 아래 표에 새 줄이 자동으로 쌓입니다. 최소 세 번은 서로 다른 값으로 해 보고, 이 질문에 답해 보세요. 훈련 loss가 가장 낮았던 판이 실력, 즉 검증 정확도도 가장 좋았나요?&quot;&#10;【운영】 값을 마음대로 바꾸게 두되, 최소 세 번은 시도하게 하세요. 같은 값을 반복하면 두 배지가 갈리지 않습니다. epochs는 5에서 30 사이, learningRate는 0.0001에서 0.5 사이에서만 움직입니다. 범위를 벗어나면 앱이 자동으로 안쪽 값으로 당겨 줍니다.&#10;【정리】 loss가 가장 낮다고 실력이 가장 좋은 건 아닙니다. 공부한 문제를 더 잘 외웠을 뿐일 수 있습니다.&#10;【시간이 모자를 때】 세 번을 다 못 채웠어도 괜찮습니다. 표에 두 줄만 쌓여도 최저 loss 배지와 최고 정확도 배지가 다른 줄에 붙는지는 비교할 수 있습니다. 값을 바꿔 다시 학습하는 경험 자체가 목표라, 이 5분은 다른 실습을 줄이지 않고 그대로 확보합니다.&#10;【화면에서 옮김】 두 곡선은 처음엔 같이 좋아지다가, 어느 지점부터 갈라집니다. 훈련 loss는 계속 내려가도, 검증 점수는 그 지점부터 다시 나빠질 수 있습니다.&#10;【화면에서 옮김】 실측 epochs 15 · learningRate 0.001(처음 값)로 학습하면 훈련 loss가 0.03~0.05 정도까지 내려갑니다.&#10;참고: 이 앱은 따로 떼어 둔 시험 사진으로 검증 곡선을 그립니다. 실무에서는 설정을 고르는 검증 세트와 마지막에 한 번만 보는 시험 세트를 따로 둡니다." class="sf-slide sf-r2 sf-r2-15-a"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">실험 ④ · loss를 더 낮춰 보기</h2><div class="sf-subtitle">이번엔 여러분이 epochs와 learningRate 값을 직접 골라 봅니다.</div></div><div class="sf-body sf-r2-body sf-r2-experiment">
+  data-speaker-notes="5분. 전원 필수입니다. 모든 학생이 앱 STEP 2 실험 ④ 학습 화면에서 오늘 직접 합니다.&#10;【할 일】 학습 코드 셀에서 epochs와 learningRate 값을 바꿔 최소 세 번 다시 학습하게 합니다.&#10;【멘트】&#10;&quot;이번엔 여러분이 숫자를 직접 정합니다. 학습 코드 셀에서 epochs와 learningRate를 바꿔 다시 학습해 보세요. 학습을 마칠 때마다 아래 표에 새 줄이 자동으로 쌓입니다. 최소 세 번은 서로 다른 값으로 해 보고, 이 질문에 답해 보세요. 훈련 loss가 가장 낮았던 판이 실력, 즉 검증 정확도도 가장 좋았나요?&quot;&#10;【운영】 값을 마음대로 바꾸게 두되, 최소 세 번은 시도하게 하세요. 같은 값을 반복하면 두 배지가 같은 줄에 붙고 「아직 갈리지 않았어요. 값을 바꿔 몇 번 더 학습해 보세요.」가 뜹니다. epochs는 5에서 30 사이, learningRate는 0.0001에서 0.5 사이에서만 움직입니다. 범위를 벗어나면 앱이 자동으로 안쪽 값으로 당겨 줍니다.&#10;【정리】 loss가 가장 낮다고 실력이 가장 좋은 건 아닙니다. 공부한 문제를 더 잘 외웠을 뿐일 수 있습니다.&#10;【시간이 모자를 때】 세 번을 다 못 채웠어도 괜찮습니다. 표에 두 줄만 쌓여도 최저 loss 배지와 최고 정확도 배지가 다른 줄에 붙는지는 비교할 수 있습니다. 값을 바꿔 다시 학습하는 경험 자체가 목표라, 이 5분은 다른 실습을 줄이지 않고 그대로 확보합니다.&#10;【화면에서 옮김】 두 곡선은 처음엔 같이 좋아지다가, 어느 지점부터 갈라집니다. 훈련 loss는 계속 내려가도, 검증 점수는 그 지점부터 다시 나빠질 수 있습니다.&#10;【화면에서 옮김】 실측 epochs 15 · learningRate 0.001(처음 값)로 학습하면 훈련 loss가 0.03~0.05 정도까지 내려갑니다.&#10;참고: 이 앱은 따로 떼어 둔 시험 사진으로 검증 곡선을 그립니다. 실무에서는 설정을 고르는 검증 세트와 마지막에 한 번만 보는 시험 세트를 따로 둡니다." class="sf-slide sf-r2 sf-r2-15-a"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">실험 ④ · loss를 더 낮춰 보기</h2><div class="sf-subtitle">이번엔 여러분이 epochs와 learningRate 값을 직접 골라 봅니다.</div></div><div class="sf-body sf-r2-body sf-r2-experiment">
 <div class="sf-r2-settings" style="display:flex;gap:24px;margin-top:28px;;margin-top:0;min-width:0;box-sizing:border-box">
 <div style="flex:1;background:#E7F1EA;border-radius:20px;padding:24px 26px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">epochs</div>
@@ -1366,7 +1367,7 @@
 <!-- 19. 실험 ② 얼마나 확실할 때 말하게 할까 (10분 = 실험1 + 한 걸음 더 9, 전원 공통) -->
 <section data-label="19 실험 ② 얼마나 확실할 때 말하게 할까 · 한 걸음 더"
  
-  data-speaker-notes="10분(실험 1 + 한 걸음 더 9).&#10;【할 일】 기준 신뢰도 슬라이더를 50%에서 95%까지 올려 보게 합니다.&#10;【멘트】&#10;&quot;기준을 올리면 두 숫자가 반대로 움직이는 게 보이나요? 판정한 비율은 줄고, 판정한 것 중 정확도는 대체로 오릅니다. 이런 걸 트레이드오프라고 해요. 그런데 기준을 끝까지 올리면? …… &#39;전부 보류라 매길 점수가 없어요&#39;가 뜹니다. 확실할 때만 말하게 하면 결국 아무 말도 안 하는 AI가 되는 거예요. 그것도 쓸모가 없죠. 참고로 이건 AI를 다시 가르치는 게 아니에요. 같은 답안을 두고 채점 기준만 바꿔서 다시 매기는 겁니다.&quot;&#10;이 슬라이더는 실험 화면에만 적용됩니다. 실제 판단보류 기준은 75% 그대로입니다.&#10;── 이어서 한 걸음 더(전원 공통 · 9분) ──&#10;헤더의 &#39;이어서 · 한 걸음 더&#39;가 이 자리입니다. 이 9분은 계산치입니다. 기본판·3시간판에서는 줄이지 마세요. 지표 코드 셀 3개만 120자를 직렬로(앞 셀을 통과해야 다음이 열리고, 다른 셀의 붙여넣기·슬라이더 구제가 여기만 없습니다) 쳐야 해 느린 학생 104초, 셀마다 오류 한 번이면 152초입니다. 곡선 다섯 점(보류·틀림 장수까지) 2분, 비용으로 기준 고르기 1분, 발산 실험 1.5분, 점수의 오차 범위 1.5분이 뒤에 더 있습니다.&#10;【운영】 순서는 지표 셀 → 곡선 다섯 점 → 비용 → 발산 실험 → 오차 범위입니다. 비용은 반드시 발산 실험 전에 끝냅니다. 다시 학습하면 평가 결과와 실험 A 기록이 지워져 기준 슬라이더 숫자가 사라집니다. 먼저 끝낸 학생은 기다리지 말고 활동지 활동 2의 나머지 칸(오탐과 놓침·평균이 아닌 이유·비용 (도전))을 채우게 하세요. 이 9분은 컷 리스트 대상이 아닙니다. 2시간판은 비용 칸을 건너뛰고, 오차 범위는 칠판에 ± 1 ÷ √24 ≈ ±20%p를 써 두고 발문 1분으로 합니다.&#10;【멘트】&#10;&quot;오늘 잰 정확도에는 짝꿍이 있어요. 평가 화면 아래 &#39;성적 지표 코드 셀 3개&#39;를 열어 보세요. 정밀도 → 재현율 → F1, 셋을 차례로 직접 쳐서 구합니다. 앞 셀을 통과해야 다음 셀이 열려요. 정밀도는 &#39;병해라고 말한 것 중에 몇 %가 맞았나&#39;, 재현율은 &#39;실제 병해 중에 몇 %를 잡아냈나&#39;예요. 세는 바닥이 다릅니다. tp·fp·fn은 여러분 혼동행렬의 실측값이 주석으로 이미 떠 있으니, 식만 쓰면 됩니다. 그리고 방금 기준을 옮기면서 두 숫자가 따라 움직였죠? 그걸 50·60·75·85·95%에서 점 다섯 개로 찍어 이어 보면 곡선이 됩니다. 대학에서 배우는 ROC 곡선의 사촌이에요. 점을 찍을 때 화면의 「n/N장 판정 · m장 판단보류」에서 보류 장수도 같이 적으세요. 판정한 장수에 (100 − 정확도)%를 곱하면 틀린 장수가 나옵니다. 이제 질문 하나. 판단보류 기준 75%는 누가 정했을까요? 오늘은 여러분이 정해 봅시다. 틀린 판정 한 장은 10점, 보류 한 장은 3점의 손해라고 칩니다. 다섯 기준마다 비용 = 틀림 × 10 + 보류 × 3 을 계산해서 비용이 가장 작은 기준을 고르세요. 이건 발산 실험 전에 끝내야 해요. 다시 학습하면 이 표가 사라지거든요. 하나 더. 아까 학습 설정에서 미뤄 뒀던 learningRate를 0.1로 올려서 일부러 망가뜨려 보세요. loss가 큰 값에서 더 안 내려가고 검증 점수가 50%에 붙어 버릴 겁니다. 그건 고장이 아니라 성공입니다. 한 번에 배우는 보폭이 너무 커서 골짜기를 계속 건너뛰는 거예요.&quot;&#10;실측입니다(30번, learningRate 0.1 · epochs 15): 곡선이 요동치는 게 아니라 loss가 첫 epoch 6쯤에서 8쯤으로 오른 뒤 두 번째 epoch부터 평평해지고, 검증 점수는 30번 모두 50%(한 부류로만 답함)입니다. &#39;널을 뛴다&#39;고 예고하면 학생이 자기 화면을 보고 실패로 읽습니다. 반드시 정상 곡선을 한 번 본 뒤에 시키세요.&#10;정답 식은 불러 주지 마세요. 셀은 값이 아니라 식의 형태를 보고, 어긋난 토큰 하나만 짚어 줍니다. 재현율 셀을 통과하면 &quot;진짜 병 N장 중 M장을 찾아냈어요&quot;가 뜹니다. 그 자리에서 &#39;오탐과 놓침 중 뭐가 더 비쌀까?&#39;를 던지세요.&#10;【비용 운영】 틀림 10점·보류 3점은 정해 둔 가정입니다. 학생마다 모델이 달라 가장 싼 기준도 다릅니다. 채점은 자기 표에서 가장 작은 비용을 골랐는가로 합니다. 다섯 칸이 모두 같으면(보류 0장) 정상입니다. 다 고른 학생에게: &quot;보류 한 장이 6점이 되면 가장 좋은 기준은 올라갈까요, 내려갈까요? …… 내려가요. 판단보류 기준은 무엇이 더 비싼가로 정해집니다.&quot; (도전) (1 − p) × 10 = 3 → p = 70%, 거꾸로 앱의 75%는 보류 한 장을 2.5점으로 본 셈입니다.&#10;【오차 범위 · 발산 실험 뒤】 &quot;어림식을 하나 줄게요. 시험 사진이 n장이면 점수는 대략 ± 1 ÷ √n 만큼 흔들립니다. 실력이 같아도 시험 사진을 새로 뽑으면 100번 중 95번쯤은 이 폭 안에 든다는 뜻이에요. 내 점수의 범위를 구하고, 실험 A 점수가 그 안에 드는지 보세요.&quot; 범위를 먼저 말해 주지 마세요. 정리(대부분 끝났을 때): 24장이면 ± 약 20%p, 75%는 55~95% 사이라 실험 A의 62.5%도 그 안에 듭니다. 이 한 번으로는 데이터가 줄어 나빠졌다고 단정할 수 없습니다(데이터가 상관없다는 뜻이 아니라 이 시험지로는 판정을 못 내린다는 뜻). ±5%p로 좁히려면 400장. 정확한 식은 1.96 × √(p(1 − p) ÷ n), p = 0.75면 ± 약 17%p, 대학 통계의 신뢰구간입니다.&#10;【할 일】 활동지 활동 2의 &#39;한 걸음 더&#39; 칸에 자기가 친 식과 나온 값, 비용 표, 오차 범위를 옮겨 적게 합니다. 그 점수를 얼마나 믿을 수 있는가가 이 활동의 질문입니다.&#10;【화면에서 옮김】 운영 순서: 지표 셀 → 곡선 다섯 점 → 비용 → 발산 실험 → 오차 범위. 먼저 끝낸 학생은 활동지 활동 2 나머지 칸을 채웁니다.&#10;【화면에서 옮김】 참고 AI를 다시 가르치는 게 아니라, 같은 답안의 채점 기준만 바꿔 다시 매기는 것입니다. 실제 판단보류 기준은 75% 그대로입니다." class="sf-slide sf-r2 sf-r2-19"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">실험 ② 얼마나 확실할 때 말하게 할까요</h2></div><div class="sf-body sf-r2-body" style=";top:300px;gap:32px">
+  data-speaker-notes="10분(실험 1 + 한 걸음 더 9).&#10;【할 일】 기준 신뢰도 슬라이더를 50%에서 95%까지 올려 보게 합니다.&#10;【멘트】&#10;&quot;기준을 올리면 두 숫자가 반대로 움직이는 게 보이나요? 판정한 비율은 줄고, 판정한 것 중 정확도는 대체로 오릅니다. 이런 걸 트레이드오프라고 해요. 그런데 기준을 끝까지 올리면? …… 대부분 보류가 되고, 판에 따라 &#39;전부 보류라 매길 점수가 없어요&#39;가 뜹니다. 확실할 때만 말하게 하면 결국 아무 말도 안 하는 AI가 되는 거예요. 그것도 쓸모가 없죠. 참고로 이건 AI를 다시 가르치는 게 아니에요. 같은 답안을 두고 채점 기준만 바꿔서 다시 매기는 겁니다.&quot;&#10;이 슬라이더는 실험 화면에만 적용됩니다. 실제 판단보류 기준은 75% 그대로입니다. 학습 범위 밖 사진은 기준을 낮춰도 보류로 남습니다(50%에서도 보류가 0장이 안 되면 그 때문).&#10;── 이어서 한 걸음 더(전원 공통 · 9분) ──&#10;헤더의 &#39;이어서 · 한 걸음 더&#39;가 이 자리입니다. 이 9분은 계산치입니다. 기본판·3시간판에서는 줄이지 마세요. 지표 코드 셀 3개만 120자를 직렬로(앞 셀을 통과해야 다음이 열리고, 다른 셀의 붙여넣기·슬라이더 구제가 여기만 없습니다) 쳐야 해 느린 학생 104초, 셀마다 오류 한 번이면 152초입니다. 곡선 다섯 점(보류·틀림 장수까지) 2분, 비용으로 기준 고르기 1분, 발산 실험 1.5분, 점수의 오차 범위 1.5분이 뒤에 더 있습니다.&#10;【운영】 순서는 지표 셀 → 곡선 다섯 점 → 비용 → 발산 실험 → 오차 범위입니다. 비용은 반드시 발산 실험 전에 끝냅니다. 다시 학습하면 평가 결과와 실험 A 기록이 지워져 기준 슬라이더 숫자가 사라집니다. 먼저 끝낸 학생은 기다리지 말고 활동지 활동 2의 나머지 칸(오탐과 놓침·평균이 아닌 이유·비용 (도전))을 채우게 하세요. 이 9분은 컷 리스트 대상이 아닙니다. 2시간판은 비용 칸을 건너뛰고, 오차 범위는 칠판에 ± 1 ÷ √24 ≈ ±20%p를 써 두고 발문 1분으로 합니다.&#10;【멘트】&#10;&quot;오늘 잰 정확도에는 짝꿍이 있어요. 평가 화면 아래 &#39;성적 지표 코드 셀 3개&#39;를 열어 보세요. 정밀도 → 재현율 → F1, 셋을 차례로 직접 쳐서 구합니다. 앞 셀을 통과해야 다음 셀이 열려요. 정밀도는 &#39;병해라고 말한 것 중에 몇 %가 맞았나&#39;, 재현율은 &#39;실제 병해 중에 몇 %를 잡아냈나&#39;예요. 세는 바닥이 다릅니다. tp·fp·fn은 여러분 혼동행렬의 실측값이 주석으로 이미 떠 있으니, 식만 쓰면 됩니다. 그리고 방금 기준을 옮기면서 두 숫자가 따라 움직였죠? 그걸 50·60·75·85·95%에서 점 다섯 개로 찍어 이어 보면 곡선이 됩니다. 대학에서 배우는 ROC 곡선의 사촌이에요. 점을 찍을 때 화면의 「n/N장 판정 · m장 판단보류」에서 보류 장수도 같이 적으세요. 판정한 장수에 (100 − 정확도)%를 곱하면 틀린 장수가 나옵니다. 이제 질문 하나. 판단보류 기준 75%는 누가 정했을까요? 오늘은 여러분이 정해 봅시다. 틀린 판정 한 장은 10점, 보류 한 장은 3점의 손해라고 칩니다. 다섯 기준마다 비용 = 틀림 × 10 + 보류 × 3 을 계산해서 비용이 가장 작은 기준을 고르세요. 이건 발산 실험 전에 끝내야 해요. 다시 학습하면 이 표가 사라지거든요. 하나 더. 아까 학습 설정에서 미뤄 뒀던 learningRate를 0.1로 올려서 일부러 망가뜨려 보세요. loss가 큰 값에서 더 안 내려가고 검증 점수가 50%에 붙어 버릴 겁니다. 그건 고장이 아니라 성공입니다. 한 번에 배우는 보폭이 너무 커서 골짜기를 계속 건너뛰는 거예요.&quot;&#10;실측입니다(30번, learningRate 0.1 · epochs 15): 곡선이 요동치는 게 아니라 loss가 첫 epoch 6쯤에서 8쯤으로 오른 뒤 두 번째 epoch부터 평평해지고, 검증 점수는 30번 모두 50%(한 부류로만 답함)입니다. &#39;널을 뛴다&#39;고 예고하면 학생이 자기 화면을 보고 실패로 읽습니다. 반드시 정상 곡선을 한 번 본 뒤에 시키세요.&#10;정답 식은 불러 주지 마세요. 셀은 값이 아니라 식의 형태를 보고, 어긋난 토큰 하나만 짚어 줍니다. 재현율 셀을 통과하면 &quot;진짜 병 N장 중 M장을 찾아냈어요&quot;가 뜹니다. 그 자리에서 &#39;오탐과 놓침 중 뭐가 더 비쌀까?&#39;를 던지세요.&#10;【비용 운영】 틀림 10점·보류 3점은 정해 둔 가정입니다. 학생마다 모델이 달라 가장 싼 기준도 다릅니다. 채점은 자기 표에서 가장 작은 비용을 골랐는가로 합니다. 다섯 칸이 모두 같으면(보류 0장) 정상입니다. 다 고른 학생에게: &quot;보류 한 장이 6점이 되면 가장 좋은 기준은 올라갈까요, 내려갈까요? …… 내려가요. 판단보류 기준은 무엇이 더 비싼가로 정해집니다.&quot; (도전) (1 − p) × 10 = 3 → p = 70%, 거꾸로 앱의 75%는 보류 한 장을 2.5점으로 본 셈입니다.&#10;【오차 범위 · 발산 실험 뒤】 &quot;어림식을 하나 줄게요. 시험 사진이 n장이면 점수는 대략 ± 1 ÷ √n 만큼 흔들립니다. 실력이 같아도 시험 사진을 새로 뽑으면 100번 중 95번쯤은 이 폭 안에 든다는 뜻이에요. 내 점수의 범위를 구하고, 실험 A 점수가 그 안에 드는지 보세요.&quot; 범위를 먼저 말해 주지 마세요. 정리(대부분 끝났을 때): 24장이면 ± 약 20%p, 75%는 55~95% 사이라 실험 A의 62.5%도 그 안에 듭니다. 이 한 번으로는 데이터가 줄어 나빠졌다고 단정할 수 없습니다(데이터가 상관없다는 뜻이 아니라 이 시험지로는 판정을 못 내린다는 뜻). ±5%p로 좁히려면 400장. 정확한 식은 1.96 × √(p(1 − p) ÷ n), p = 0.75면 ± 약 17%p, 대학 통계의 신뢰구간입니다.&#10;【할 일】 활동지 활동 2의 &#39;한 걸음 더&#39; 칸에 자기가 친 식과 나온 값, 비용 표, 오차 범위를 옮겨 적게 합니다. 그 점수를 얼마나 믿을 수 있는가가 이 활동의 질문입니다.&#10;【화면에서 옮김】 운영 순서: 지표 셀 → 곡선 다섯 점 → 비용 → 발산 실험 → 오차 범위. 먼저 끝낸 학생은 활동지 활동 2 나머지 칸을 채웁니다.&#10;【화면에서 옮김】 참고 AI를 다시 가르치는 게 아니라, 같은 답안의 채점 기준만 바꿔 다시 매기는 것입니다. 실제 판단보류 기준은 75% 그대로입니다." class="sf-slide sf-r2 sf-r2-19"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">실험 ② 얼마나 확실할 때 말하게 할까요</h2></div><div class="sf-body sf-r2-body" style=";top:300px;gap:32px">
 <div style="display:flex;gap:28px;margin-top:26px;;margin-top:0;min-width:0;box-sizing:border-box">
 <div style="flex:1.2;background:#E7F1EA;border-radius:20px;padding:26px 30px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:28px;color:#5C776B;">기준 신뢰도 50% → 95% (실제 앱 실습)</div>
@@ -1407,7 +1408,7 @@
 <!-- 19-a. 데이터 편향 찾기 (3분, 전원 각자 · 앱 STEP 2 마지막 단계, 잎 모드만). 답은 학생이 앱에서 먼저 생각하게 화면에 두지 않고 노트에만 둔다 -->
 <section data-label="19-a 데이터 편향 찾기"
 
-  data-speaker-notes="3분. 앱 STEP 2의 마지막 단계 「편향 찾기」입니다. 진단(17장) 다음 칸이고 잎 모드에만 있습니다(딸기 익음 모드에는 없습니다). 홀드아웃 평가를 마쳐야 열립니다. 전원이 각자 합니다.&#10;【흐름】 ① 새로 찍은 건강한 잎 10장 판정 → ② 견본 두 상자 비교, 활동지에 생각 적기 → ③ &#39;생각해 봤으면 정답 보기&#39; → ④ 건강한 잎 20장 더하고 &#39;다시 학습하고 채점하기&#39;, 전후 비교.&#10;【멘트】(① 전에)&#10;&quot;방금 시험 점수 몇 % 나왔어요? 그 모델을 진짜 농장에 내보냈다고 해 봅시다. 농장에서 새로 찍은 잎 10장이고, 전부 건강한 잎이에요. 몇 장을 건강하다고 맞힐지 먼저 속으로 예상하고 &#39;내 모델로 판정하기&#39;를 누르세요.&quot;&#10;【할 일】 몇 장 맞혔는지 확인합니다. 거의 다 병해라고 틀립니다(실측 30번 평균 10장 중 0.5장). 다 맞힌 자리는 화면 안내대로 ②로 넘어가 똑같이 비교합니다.&#10;【멘트】(② 견본 비교)&#10;&quot;시험은 잘 봤는데 왜 이럴까요? 화면 아래 견본 두 상자를 보세요. 건강한 잎 상자와 병해 잎 상자는 병 말고 또 무엇이 다를까요? 잎 색만 보지 말고 사진을 어떻게 찍었는지 보세요. 정답 보기를 누르기 전에 활동지에 한 줄 먼저 적습니다.&quot;&#10;【할 일】 활동지 활동 2의 &#39;왜 그럴까&#39; 칸에 한 줄 적은 뒤 &#39;생각해 봤으면 정답 보기&#39;를 누릅니다. 정답을 불러 주지 말고 1분은 기다리세요.&#10;【짚기】(③ 정답이 열린 뒤)&#10;&quot;건강한 잎 견본은 거의 다 잎 한 장을 가운데에 반듯하게 찍었어요. 병해 잎 견본은 병든 부분을 가까이, 비스듬히 찍은 사진이 많고요. 그래서 AI는 병의 흔적 대신 &#39;반듯하게 찍힌 잎이면 건강&#39;이라는 지름길을 배웠어요. 학습 데이터가 한쪽으로 치우쳐 AI가 엉뚱한 기준을 배우는 것, 이걸 데이터 편향이라고 합니다. 시험 문제도 같은 견본에서 골랐으니 같은 편향이 들어 있었어요. 그래서 시험 점수로는 못 잡았습니다.&quot;&#10;【할 일】(④) &#39;여러 각도로 찍은 건강한 잎 더하기&#39;(20장) → &#39;다시 학습하고 채점하기&#39;. 다시 학습, 시험 채점, 새 사진 판정이 이어서 돌고 맞힌 수와 시험 정확도가 전후로 나란히 뜹니다. 고친 모델은 저장되어 STEP 4에서 그대로 씁니다.&#10;【미리 말해 둘 것】 시험 정확도는 오히려 내려갈 수 있습니다. 실패가 아닙니다. 시험 문제도 편향돼 있어서 지름길이 그 시험에서 점수를 올려 주고 있었기 때문이고, 화면도 같은 이유를 보여 줍니다. 맞힌 수가 크게 나아지지 않은 자리는 &#39;다시 학습하고 채점하기&#39;를 한 번 더 누르게 하세요.&#10;【정리】&#10;&quot;좋은 AI는 고르게 모은 데이터에서 나옵니다. 편향을 잡으려면 시험 문제도 고르게 모아야 해요.&quot;&#10;【실측】 30번 평균(2026-10-17): 새 건강한 잎 10장 중 건강으로 맞힘 0.5장 → 9.5장, 시험 정확도 90.3% → 81.7%. 큰 데이터로 따로 잰 값(모델 5개 평균): 보충에 쓰지 않은 건강한 잎 9,170장의 병해 오판 6.2% → 0.3%. 흰가루병 잎 663장 탐지 97.4% → 89.9%. 화면의 &#39;눌러서 실측 보기&#39;는 ④까지 끝난 뒤에 엽니다(먼저 열면 ①의 예상이 김빠집니다).&#10;【질문 대비】&#10;- &quot;시험 점수가 내려갔는데 더 나빠진 것 아니에요?&quot; → &quot;시험지에도 같은 편향이 있어서 지름길로 받던 점수가 빠진 거예요. 처음 보는 사진을 얼마나 맞히는지가 진짜 실력에 더 가까워요.&quot;&#10;- &quot;흰가루병 탐지는 왜 떨어졌어요?&quot; → 지름길(가까이·비스듬히 찍히면 병해)이 병해 쪽 점수도 올려 주고 있었습니다. 고치려면 병해 잎도 여러 각도로 모읍니다. 오탐과 놓침 중 무엇이 더 비싼지는 19장의 질문과 같습니다.&#10;- &quot;1번에서 판정한 사진을 더한 거 아니에요?&quot; → 아니요. 판정한 10장과 더한 20장은 서로 다른 사진입니다. 공부한 사진으로 시험 보지 않게 나눠 두었습니다.&#10;- &quot;실제 AI에서도 이런 일이 있어요?&quot; → 네. 피부 병변 사진에 수술용 펜 자국이 있으면 흑색종 쪽으로 판정이 기우는 AI가 연구로 보고됐습니다(JAMA Dermatology, 2019). 사람이 보는 기준과 AI가 잡은 단서가 다를 수 있습니다." class="sf-slide sf-r2 sf-r2-19-a"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">데이터 편향 찾기</h2><div class="sf-subtitle">건강한 잎인데 왜 병해라고 할까요? 이유를 찾고, 데이터를 고쳐 다시 학습합니다.</div></div><div class="sf-body sf-r2-body" style=";gap:32px">
+  data-speaker-notes="3분. 앱 STEP 2의 마지막 단계 「편향 찾기」입니다. 진단(17장) 다음 칸이고 잎 모드에만 있습니다(딸기 익음 모드에는 없습니다). 홀드아웃 평가를 마쳐야 열립니다. 전원이 각자 합니다.&#10;【흐름】 ① 새로 찍은 건강한 잎 10장 판정 → ② 견본 두 상자 비교, 활동지에 생각 적기 → ③ &#39;생각해 봤으면 정답 보기&#39; → ④ 건강한 잎 20장 더하고 &#39;다시 학습하고 채점하기&#39;, 전후 비교.&#10;【멘트】(① 전에)&#10;&quot;방금 시험 점수 몇 % 나왔어요? 그 모델을 진짜 농장에 내보냈다고 해 봅시다. 농장에서 새로 찍은 잎 10장이고, 전부 건강한 잎이에요. 몇 장을 건강하다고 맞힐지 먼저 속으로 예상하고 &#39;내 모델로 판정하기&#39;를 누르세요.&quot;&#10;【할 일】 몇 장 맞혔는지 확인합니다. 거의 다 병해라고 틀립니다(실측 30번 평균 10장 중 0.5장). 다 맞힌 자리는 화면 안내대로 ②로 넘어가 똑같이 비교합니다.&#10;【멘트】(② 견본 비교)&#10;&quot;시험은 잘 봤는데 왜 이럴까요? 화면 아래 견본 두 상자를 보세요. 건강한 잎 상자와 병해 잎 상자는 병 말고 또 무엇이 다를까요? 잎 색만 보지 말고 사진을 어떻게 찍었는지 보세요. 정답 보기를 누르기 전에 활동지에 한 줄 먼저 적습니다.&quot;&#10;【할 일】 활동지 활동 2의 &#39;왜 그럴까&#39; 칸에 한 줄 적은 뒤 &#39;생각해 봤으면 정답 보기&#39;를 누릅니다. 정답을 불러 주지 말고 1분은 기다리세요.&#10;【짚기】(③ 정답이 열린 뒤)&#10;&quot;건강한 잎 견본은 거의 다 잎 한 장을 가운데에 반듯하게 찍었어요. 병해 잎 견본은 병든 부분을 가까이, 비스듬히 찍은 사진이 많고요. 그래서 AI는 병의 흔적 대신 &#39;반듯하게 찍힌 잎이면 건강&#39;이라는 지름길을 배웠어요. 학습 데이터가 한쪽으로 치우쳐 AI가 엉뚱한 기준을 배우는 것, 이걸 데이터 편향이라고 합니다. 시험 문제도 같은 견본에서 골랐으니 같은 편향이 들어 있었어요. 그래서 시험 점수로는 못 잡았습니다.&quot;&#10;【할 일】(④) &#39;여러 각도로 찍은 건강한 잎 더하기&#39;(20장) → &#39;다시 학습하고 채점하기&#39;. 다시 학습, 시험 채점, 새 사진 판정이 이어서 돌고 맞힌 수와 시험 정확도가 전후로 나란히 뜹니다. 고친 모델은 저장되어 STEP 4에서 그대로 씁니다.&#10;【미리 말해 둘 것】 시험 정확도는 오히려 내려갈 수 있습니다. 실패가 아닙니다. 시험 문제도 편향돼 있어서 지름길이 그 시험에서 점수를 올려 주고 있었기 때문이고, 화면도 같은 이유를 보여 줍니다. 맞힌 수가 크게 나아지지 않은 자리는 &#39;다시 학습하고 채점하기&#39;를 한 번 더 누르게 하세요.&#10;【정리】&#10;&quot;좋은 AI는 고르게 모은 데이터에서 나옵니다. 편향을 잡으려면 시험 문제도 고르게 모아야 해요.&quot;&#10;【실측】 30번 평균(2026-10-17): 새 건강한 잎 10장 중 건강으로 맞힘 0.5장 → 9.5장, 시험 정확도 90.3% → 81.7%. 큰 데이터로 따로 잰 값(모델 5개 평균): 보충에 쓰지 않은 건강한 잎 9,170장의 병해 오판 6.2% → 0.3%. 흰가루병 잎 663장 탐지 97.4% → 89.9%. 화면의 &#39;눌러서 실측 보기&#39;는 ④까지 끝난 뒤에 엽니다(먼저 열면 ①의 예상이 김빠집니다).&#10;【질문 대비】&#10;- &quot;시험 점수가 내려갔는데 더 나빠진 것 아니에요?&quot; → &quot;시험지에도 같은 편향이 있어서 지름길로 받던 점수가 빠진 거예요. 처음 보는 사진을 얼마나 맞히는지가 진짜 실력에 더 가까워요.&quot;&#10;- &quot;흰가루병 탐지는 왜 떨어졌어요?&quot; → 지름길(가까이·비스듬히 찍히면 병해)이 병해 쪽 점수도 올려 주고 있었습니다. 고치려면 병해 잎도 여러 각도로 모읍니다. 오탐과 놓침 중 무엇이 더 비싼지는 19장의 질문과 같습니다.&#10;- &quot;1번에서 판정한 사진을 더한 거 아니에요?&quot; → 아니요. 판정한 10장과 더한 20장은 서로 다른 사진입니다. 공부한 사진으로 시험 보지 않게 나눠 두었습니다.&#10;- &quot;실제 AI에서도 이런 일이 있어요?&quot; → 네. 피부 병변 사진에 수술용 펜 자국이 있으면 흑색종 쪽으로 판정이 기우는 AI가 연구로 보고됐습니다(JAMA Dermatology, 2019). 사람이 보는 기준과 AI가 잡은 단서가 다를 수 있습니다." class="sf-slide sf-r2 sf-r2-19-a"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">데이터 편향 찾기</h2><div class="sf-subtitle">새 사진으로 내 모델을 시험하고, 결과의 이유를 찾아 데이터를 고쳐 다시 학습합니다.</div></div><div class="sf-body sf-r2-body" style=";gap:32px">
 <div style="display:flex;gap:20px;min-width:0;">
 <div style="flex:1;background:#E7F1EA;border-radius:20px;padding:26px 28px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">① 새 사진 판정</div>
@@ -1562,7 +1563,7 @@ SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다. 3분 룰(혼�
 <span class="sf-keyword">from</span> public.sensor_readings <span class="sf-keyword">where</span> device_id = 'esp32-<span class="sf-edit">07</span>';</code></div></div><div class="sf-r3-notes"><p>limit 5 자리는 가져올 행 개수입니다. 1~20 사이로만 씁니다</p><p>07 자리는 내 방 번호 두 자리 (예: 3번 방 → esp32-03). 이 표의 보드 칸 이름은 device_id입니다</p></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
 <section data-label="25 STEP 4 표지"
-  data-speaker-notes="⏱ STEP 4 7분(98:00~105:00), 마감 105:00. 세부 3단계 위저드: ① 웹캠 연결 1.5분(26장) → 판정 코드 판서 2.5분(27장) → ②③ 촬영 2~3회·HOLD 기준 실험·요약 2.5분. 표지 0.5 포함 7분. 가까이·밝게 / 멀리·어둡게 두 장은 반드시 남긴다. 신뢰도 두 개는 활동지 활동 4 첫 칸에 적고, 활동 5 ‘한 걸음 더’ ①에서 비교한다(앱 STEP 4 판정 카드 아래 HOLD 코드 셀도 같은 자리).
+  data-speaker-notes="⏱ STEP 4 7분(98:00~105:00), 마감 105:00. 세부 3단계 위저드: ① 웹캠 연결 1.5분(26장) → 판정 코드 판서 2.5분(27장) → ②③ 촬영 2~3회·HOLD 기준 실험·DB 기록 확인 2.5분. 표지 0.5 포함 7분. 가까이·밝게 / 멀리·어둡게 두 장은 반드시 남긴다. 신뢰도 두 개는 활동지 활동 4 첫 칸에 적고, 활동 5 ‘한 걸음 더’ ①에서 비교한다(앱 STEP 4 판정 카드 아래 HOLD 코드 셀도 같은 자리).
 ▶ 도입 멘트: “STEP 2에서 여러분이 AI를 가르쳤죠. 이제 그 AI에게 눈을 달아줄 차례예요. 카메라는 혼자선 아무것도 몰라요. 여러분이 학습시킨 모델과 만나는 순간, 병해를 감시하는 ‘AI의 눈’이 됩니다.”"
   style="position:relative;background:#0F4636;box-sizing:border-box;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 140px;font-family:'Paperlogy',sans-serif;">
@@ -1580,28 +1581,28 @@ SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다. 3분 룰(혼�
 <section data-label="26 STEP 4 개념·조작"
   data-speaker-notes="⏱ 1.5분(98:30~100:00). 이 장에서는 ① 웹캠 연결과 내 모델 확인까지만(교안 9절 표와 같음). 판정 코드 두 줄은 다음 장(27장 판서, 100:00~102:30)에서 치고, 그 두 줄을 쳐야 「촬영 · AI 판정」이 열린다. 촬영·기록 2.5분(102:30~105:00)은 판서 뒤 앱에서 이어진다. STEP 4 마감 105:00.
 ① “웹캠 연결하기” → 브라우저 권한 “허용” → “연결된 카메라”에 웹캠 이름 + 프리뷰에 LIVE 배지. 이 순간 진행도 4/4.
-② “내 AI 모델 불러오기” → “STEP 2에서 학습한 내 모델을 찾았어요!”와 함께 홀드아웃 정확도·학습 샘플 수·epoch·저장 시각이 표시된다.
-③ 잎(또는 견본 사진)을 웹캠 앞에 대고 “촬영 · AI 판정” 2~3회. 한 장은 가까이·밝게, 한 장은 멀리·어둡게 찍어 신뢰도를 비교하게 한다(신뢰도 두 개는 활동지 활동 4 첫 칸에 적고, 활동 5 ‘한 걸음 더’ ①에서 비교한다).
+② 「내 AI 모델 불러오기」는 누르는 버튼이 아니라 단계 제목이다. 모델은 자동으로 불러와지고 “STEP 2에서 학습한 내 모델을 찾았어요.”와 함께 홀드아웃 정확도·학습 샘플 수·epoch·저장 시각이 표시된다. 「저장된 모델이 없어요」가 뜨면 ⑤ 평가 전이거나 10월 17일 전에 학습한 모델이니 STEP 2에서 다시 학습·평가하게 한다.
+③ 책상 위 내 모종을 웹캠 앞에 두고 “촬영 · AI 판정” 2~3회. 한 장은 가까이·밝게, 한 장은 멀리·어둡게 찍어 신뢰도를 비교하게 한다(신뢰도 두 개는 활동지 활동 4 첫 칸에 적고, 활동 5 ‘한 걸음 더’ ①에서 비교한다). 기대 결과: 대부분 「건강한 잎」이고, 몇 장은 「판단보류 · 학습 범위 밖」이 나올 수 있다.
 👀 판정 결과는 각자 STEP 2에서 학습시킨 모델에 따라 다르다. 같은 잎을 찍어도 학생마다 결과가 다를 수 있고, 왜 다른지 각자 활동지에 한 줄로 적게 한다.
-👀 판단보류가 뜨면 “잎을 더 가까이, 밝게 찍어보세요”로 안내한다. 조명·거리·초점이 신뢰도를 좌우한다. 데이터 품질이 곧 판정 품질임을 실물로 확인하는 장면.
+👀 판단보류가 뜨면 “잎을 더 가까이, 밝게 찍어보세요”로 안내한다. 「학습한 사진들과 많이 달라서 판정하지 않았어요」는 학습 범위 밖이라는 뜻이다. 잎이 화면을 가득 채우게 다시 찍게 한다(코드 결과 줄은 &quot;판단보류&quot; (학습 범위 밖)). 조명·거리·초점이 신뢰도를 좌우한다. 데이터 품질이 곧 판정 품질임을 실물로 확인하는 장면.
 Q. “영상 전체가 DB에 저장돼요?” → A. 아니요. 영상은 브라우저 안에서만 흐르고, DB에는 스냅샷 파일 이름과 판정 결과 같은 ‘기록’만 저장한다.
-Q. “잎이 아니라 손을 찍으면요?” → A. 이 AI는 두 가지(건강/병해)만 배웠다. 배운 범위 밖은 억지 분류하거나 판단보류. AI는 학습한 세계 안에서만 판단한다.
-웹캠이 안 되면(권한 거부·미인식) “체험 모드” 배너로 자동 폴백된다. USB·권한 정리 후 “웹캠 다시 시도”로 복귀.
+Q. “잎이 아니라 손을 찍으면요?” → A. 이 AI는 두 가지(건강/병해)만 배웠다. 배운 사진들과 많이 다르면 확신이 높아도 ‘판단보류 · 학습 범위 밖’으로 나온다. AI는 학습한 세계 안에서만 판단한다.
+웹캠 권한을 거부하면 기다림 없이 바로 「카메라 연결하기 (체험 모드)」로 넘어가고 “체험 모드” 배너가 뜬다. 웹캠이 켜졌는데 화면이 안 들어올 때만 8초 뒤 「체험 카메라로 이어서 하기」 버튼이 나온다. USB·권한 정리 후 “웹캠 다시 시도”로 복귀.
 전환: “찍기 전에 코드 두 줄만 보고 갑시다” → 다음 장(판정 코드 판서).&#10;【화면에서 옮김】 영상 스트림은 브라우저 안에서만 흐르고, DB에는 파일 이름·판정 결과 같은 기록만 저장됩니다."
   class="sf-slide sf-r3 sf-r3-26"><div class="sf-header"><div class="sf-label">STEP 4 · 실물 카메라 연결</div><h1 class="sf-title">내가 학습시킨 AI가 실물 잎을 판정합니다</h1><span class="sf-r3-status">진행도 4/4 · 지금 활동지 활동 4</span></div><div class="sf-body" style=""><div class="sf-r3-columns" style="grid-template-columns:660px 1fr"><div class="sf-r3-stack"><h3>개념</h3><p style="margin:0;font:400 28px/1.65 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">
 <b style="font-weight:700;color:#0F4636;">USB 웹캠(NC-150)</b>으로 실물 잎을 촬영하면, <b style="font-weight:700;color:#0F4636;">STEP 2에서 내가 학습시킨 모델</b>이 그 자리에서 판정합니다.
-        </p><p style="margin:14px 0 0;font:700 30px/1.4 'Paperlogy',sans-serif;color:#0F4636;">카메라 + AI = 자동 감시.</p><p style="margin:0;font:400 28px/1.6 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">판정 결과는 각자 STEP 2에서 학습시킨 모델에 따라 다릅니다.<br/>판단보류가 뜨면 잎을 더 가까이·밝게 찍어 봅니다.</p></div><div class="sf-r3-stack"><img class="sf-r3-shot" style="height:360px" src="assets/img/app-step4.png" alt="스마트팜 실습실 앱 STEP 4 카메라 연결 화면, 웹캠 연결, AI 판정, 기록·요약 3단계 위저드와 웹캠 프리뷰"><h3>조작 순서</h3><ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;">
+        </p><p style="margin:14px 0 0;font:700 30px/1.4 'Paperlogy',sans-serif;color:#0F4636;">카메라 + AI = 자동 감시.</p><p style="margin:0;font:400 28px/1.6 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">판정 결과는 각자 STEP 2에서 학습시킨 모델에 따라 다릅니다.<br/>판단보류가 뜨면 잎을 더 가까이·밝게 찍어 봅니다.</p></div><div class="sf-r3-stack"><img class="sf-r3-shot" style="height:360px" src="assets/img/app-step4.png" alt="스마트팜 실습실 앱 STEP 4 카메라 연결 화면, 웹캠 연결, AI 판정, DB 기록 3단계 위저드와 웹캠 프리뷰"><h3>조작 순서</h3><ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;">
 <li style="display:flex;gap:16px;align-items:flex-start;">
 <span aria-hidden="true" style="flex:none;width:36px;height:36px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 28px/36px 'Paperlogy',sans-serif;text-align:center;">1</span>
 <span style="font:400 28px/1.5 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;padding-top:3px;">“웹캠 연결하기” → 카메라 권한 “허용” → LIVE 프리뷰</span>
 </li>
 <li style="display:flex;gap:16px;align-items:flex-start;">
 <span aria-hidden="true" style="flex:none;width:36px;height:36px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 28px/36px 'Paperlogy',sans-serif;text-align:center;">2</span>
-<span style="font:400 28px/1.5 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;padding-top:3px;">“내 AI 모델 불러오기” → 내 모델의 정확도·epoch 확인</span>
+<span style="font:400 28px/1.5 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;padding-top:3px;">내 모델을 자동으로 불러옵니다 → 정확도·epoch 확인</span>
 </li>
 <li style="display:flex;gap:16px;align-items:flex-start;">
 <span aria-hidden="true" style="flex:none;width:36px;height:36px;border-radius:50%;background:#0F4636;color:#FAFAF7;font:700 28px/36px 'Paperlogy',sans-serif;text-align:center;">3</span>
-<span style="font:400 28px/1.5 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;padding-top:3px;">잎을 대고 “촬영 · AI 판정” 2~3회</span>
+<span style="font:400 28px/1.5 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;padding-top:3px;">내 모종을 “촬영 · AI 판정” 2~3회</span>
 </li>
 </ol></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
@@ -1631,7 +1632,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 【할 일】 허브(스마트팜 실습실 첫 화면)에서 STEP 카드 네 장이 모두 **「연결됨」**, 완성도가 **4 / 4**인지 확인. 「미연결」이 남은 학생은 그 카드를 눌러 마저 채웁니다. **이 시간이 자연스러운 보충 시간**입니다. 4 / 4가 되면 진행률 아래에 **「캡스톤 시작」** 버튼이 나타납니다. 그 버튼으로 들어갑니다. 다음 슬라이드부터의 캡스톤은 그 화면에서 합니다.
 
 【멘트】
-&gt; &quot;여러분이 오늘 연결한 네 가지 기술로 캡스톤 재료가 다 모였습니다. 세상의 모든 앱이 이런 식으로 여러 기술과 데이터의 조합이에요. 완성은 캡스톤에서 여러분이 파이썬으로 쓰는 규칙까지입니다.&quot;
+&gt; &quot;여러분이 오늘 연결한 네 가지 기술로 캡스톤 재료가 다 모였습니다. 세상의 모든 앱이 이런 식으로 여러 기술과 데이터의 조합이에요. 완성은 캡스톤에서 여러분이 파이썬으로 쓰는 규칙까지입니다. 그 규칙으로 마지막에 가상 하우스 대결도 합니다.&quot;
 
 【전환】
 &gt; &quot;이제 이 스마트팜이 사람 없이 스스로 판단하게 만들어 볼 거예요. 그 전에 파이썬을 잠깐만 배우고요.&quot;" class="sf-slide sf-r3 sf-r3-28"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">4개를 켜면 재료 준비 끝, 파이썬으로 완성합니다</h1><p class="sf-subtitle">허브의 STEP 카드 네 장이 「연결됨」이 되면 「캡스톤 시작」 버튼이 열립니다. 마지막 파이썬 규칙까지 마치면 스마트팜이 완성됩니다</p></div><div class="sf-body" style="top:365px;"><div data-s5-badges="" style="display:flex;gap:26px;margin-top:44px;">
@@ -1699,7 +1700,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 【멘트】
 &gt; &quot;마지막 활동은 자동화 규칙을 **코드로 직접 쓰는** 거예요. 새로 배울 건 두 가지뿐입니다. 변수, 그리고 한 줄 if.
 &gt;
-&gt; 먼저 변수. **값에 붙인 이름표**예요. 그런데 여기 외울 게 하나도 없어요. 이 표의 아홉 개는 **대부분 오늘 여러분이 직접 만든 데이터**거든요(fruit·wilting은 시뮬레이터 값이에요).&quot;&#10;【3시간판 메모】 표 맨 아래 ripe 줄은 3시간판 「딸기 익음 확장」(40-a장) 뒤에만 씁니다. 가장 최근 익음 판정이 「다 익음」이면 참이고, farm_data.py 아홉 칸에는 넣지 않습니다(칸이 늘면 열린 규칙 셀이 다시 잠김). 기본판·2시간판에서는 이 줄을 읽지 않고 넘어갑니다.
+&gt; 먼저 변수. **값에 붙인 이름표**예요. 그런데 여기 외울 게 하나도 없어요. 이 표의 아홉 개는 **대부분 오늘 여러분이 직접 만든 데이터**거든요(fruit·wilting은 시뮬레이터 값이에요).&quot;&#10;【3시간판 메모】 표 맨 아래 ripe 줄은 3시간판 「딸기 익음 확장」(40-c장) 뒤에만 씁니다. 가장 최근 익음 판정이 「다 익음」이면 참이고, farm_data.py 아홉 칸에는 넣지 않습니다(칸이 늘면 열린 규칙 셀이 다시 잠김). 기본판·2시간판에서는 이 줄을 읽지 않고 넘어갑니다.
 
 표를 위에서 아래로 연결해 읽어 주세요.
 &gt; &quot;`soil`, `hum`, `temp`는 STEP 3에서 여러분 보드가 잰 값이에요. 아까 입김 불었을 때 뛰던 그 습도, 그게 `hum`입니다.
@@ -1819,13 +1820,13 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 | 학생이 친 것 | 화면이 하는 말 |
 |---|---|
-| `Soil` | &quot;파이썬 변수 이름은 전부 소문자로 써요&quot; |
-| `soil moisture` | &quot;이름 안에는 빈칸을 넣지 않아요. 두 단어는 밑줄(_)로 이어요&quot; |
+| `Soil` | &quot;이 수업에서는 변수 이름을 소문자로 써요&quot; |
+| `soil moisture` | &quot;이름 안에는 빈칸을 넣지 않아요. 단어 사이는 밑줄(_)로 이어요&quot; |
 | `outside-temp` | &quot;두 단어는 붙임표(-)가 아니라 밑줄(_)로 이어요&quot; |
 | `s` | &quot;뜻이 보이는 이름을 써요. s가 아니라 soil처럼요&quot; |
 | 다른 줄 이름 | &quot;다른 줄에 쓰는 이름이에요. 이 줄의 뜻을 다시 읽어 봐요&quot; |
 
-진행은 방별로 저장되므로 새로고침해도 이어집니다.&#10;【화면에서 옮김】 아홉 개를 다 붙이면 아래 규칙 칸이 열립니다. 진행은 방별로 저장되어 새로고침해도 이어집니다." class="sf-slide sf-r3 sf-r3-30"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">farm_data.py 판서 · 내가 만든 값에 이름 붙이기</h1><p class="sf-subtitle">오른쪽 값은 이미 들어와 있습니다. 할 일은 왼쪽에 이름을 붙이는 것뿐입니다</p><span class="sf-r3-status">학생이 직접 타이핑</span></div><div class="sf-body" style="top:335px;"><div class="sf-code-window"><div class="sf-code-label"><span>farm_data.py</span><span>3 / 9 이름 붙임</span></div><div class="sf-r3-data-row"><span class="sf-comment">1</span><span>soil</span><span>= 41</span><span class="sf-comment"># 토양수분 (%)</span></div><div class="sf-r3-data-row"><span class="sf-comment">2</span><span>hum</span><span>= 63</span><span class="sf-comment"># 공기 습도 (%)</span></div><div class="sf-r3-data-row"><span class="sf-comment">3</span><span>temp</span><span>= 24.5</span><span class="sf-comment"># 센서 온도 (°C)</span></div><div class="sf-r3-data-row"><span class="sf-comment">4</span><span><span class="sf-edit">이름?</span></span><span>= 29.1</span><span class="sf-comment"># 바깥 기온 (°C)</span></div><div class="sf-r3-data-row"><span class="sf-comment">5</span><span><span class="sf-edit">이름?</span></span><span>= False</span><span class="sf-comment"># 비 예보가 있는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">6</span><span><span class="sf-edit">이름?</span></span><span>= True</span><span class="sf-comment"># 병해가 의심되는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">7</span><span><span class="sf-edit">이름?</span></span><span>= False</span><span class="sf-comment"># 해충 흔적이 보이는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">8</span><span><span class="sf-edit">이름?</span></span><span>= True</span><span class="sf-comment"># 열매가 감지됐는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">9</span><span><span class="sf-edit">이름?</span></span><span>= False</span><span class="sf-comment"># 잎이 시들어 보이는지 (참/거짓)</span></div></div><div class="sf-error-map"><div style="grid-column:1/-1;background:#E7F1EA;color:#175E48;font-weight:700;">오류 지도</div><div style="font-weight:700;color:#175E48;">학생이 친 것</div><div style="font-weight:700;color:#175E48;">화면이 하는 말</div><div><code>Soil</code></div><div>&quot;파이썬 변수 이름은 전부 소문자로 써요&quot;</div><div><code>soil moisture</code></div><div>&quot;이름 안에는 빈칸을 넣지 않아요. 두 단어는 밑줄(_)로 이어요&quot;</div><div><code>outside-temp</code></div><div>&quot;두 단어는 붙임표(-)가 아니라 밑줄(_)로 이어요&quot;</div><div><code>s</code></div><div>&quot;뜻이 보이는 이름을 써요. s가 아니라 soil처럼요&quot;</div><div>다른 줄 이름</div><div>&quot;다른 줄에 쓰는 이름이에요. 이 줄의 뜻을 다시 읽어 봐요&quot;</div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
+진행은 방별로 저장되므로 새로고침해도 이어집니다.&#10;【화면에서 옮김】 아홉 개를 다 붙이면 아래 규칙 칸이 열립니다. 진행은 방별로 저장되어 새로고침해도 이어집니다." class="sf-slide sf-r3 sf-r3-30"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">farm_data.py 판서 · 내가 만든 값에 이름 붙이기</h1><p class="sf-subtitle">오른쪽 값은 이미 들어와 있습니다. 할 일은 왼쪽에 이름을 붙이는 것뿐입니다</p><span class="sf-r3-status">학생이 직접 타이핑</span></div><div class="sf-body" style="top:335px;"><div class="sf-code-window"><div class="sf-code-label"><span>farm_data.py</span><span>3 / 9 이름 붙임</span></div><div class="sf-r3-data-row"><span class="sf-comment">1</span><span>soil</span><span>= 41</span><span class="sf-comment"># 토양수분 (%)</span></div><div class="sf-r3-data-row"><span class="sf-comment">2</span><span>hum</span><span>= 63</span><span class="sf-comment"># 공기 습도 (%)</span></div><div class="sf-r3-data-row"><span class="sf-comment">3</span><span>temp</span><span>= 24.5</span><span class="sf-comment"># 센서 온도 (°C)</span></div><div class="sf-r3-data-row"><span class="sf-comment">4</span><span><span class="sf-edit">이름?</span></span><span>= 29.1</span><span class="sf-comment"># 바깥 기온 (°C)</span></div><div class="sf-r3-data-row"><span class="sf-comment">5</span><span><span class="sf-edit">이름?</span></span><span>= False</span><span class="sf-comment"># 비 예보가 있는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">6</span><span><span class="sf-edit">이름?</span></span><span>= True</span><span class="sf-comment"># 병해가 의심되는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">7</span><span><span class="sf-edit">이름?</span></span><span>= False</span><span class="sf-comment"># 해충 흔적이 보이는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">8</span><span><span class="sf-edit">이름?</span></span><span>= True</span><span class="sf-comment"># 열매가 감지됐는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">9</span><span><span class="sf-edit">이름?</span></span><span>= False</span><span class="sf-comment"># 잎이 시들어 보이는지 (참/거짓)</span></div></div><div class="sf-error-map"><div style="grid-column:1/-1;background:#E7F1EA;color:#175E48;font-weight:700;">오류 지도</div><div style="font-weight:700;color:#175E48;">학생이 친 것</div><div style="font-weight:700;color:#175E48;">화면이 하는 말</div><div><code>Soil</code></div><div>&quot;이 수업에서는 변수 이름을 소문자로 써요&quot;</div><div><code>soil moisture</code></div><div>&quot;이름 안에는 빈칸을 넣지 않아요. 단어 사이는 밑줄(_)로 이어요&quot;</div><div><code>outside-temp</code></div><div>&quot;두 단어는 붙임표(-)가 아니라 밑줄(_)로 이어요&quot;</div><div><code>s</code></div><div>&quot;뜻이 보이는 이름을 써요. s가 아니라 soil처럼요&quot;</div><div>다른 줄 이름</div><div>&quot;다른 줄에 쓰는 이름이에요. 이 줄의 뜻을 다시 읽어 봐요&quot;</div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
   <section data-label="31 파이썬 if 판서" data-speaker-notes="## 슬라이드 31 「파이썬 미니 강의 ② 한 줄 if와 함수 호출」 (판서)
 
@@ -1864,7 +1865,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 【발문】
 &gt; &quot;끝에 세미콜론을 붙이면 어떻게 될까요?&quot;
-→ 오류창이 &quot;파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요&quot;라고 짚어 줍니다. 대문자로 치면 &quot;파이썬은 소문자로 써요&quot;가 뜹니다(SQL 판서 습관이 남아 자주 나옵니다).&#10;【화면에서 옮김】 끝에 세미콜론을 붙이면 어떻게 될까요? “파이썬은 세미콜론을 붙이지 않아요, 자바스크립트와 달라요”" class="sf-slide sf-r3 sf-r3-32"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">행동 함수 7종과 오늘 친 세 언어</h1><p class="sf-subtitle">괄호까지 써야 실행됩니다. 언어마다 끝맺음이 다를 뿐, 컴퓨터에게 정확히 말하기는 똑같습니다</p></div><div class="sf-body" style=""><div class="sf-r3-columns" style="grid-template-columns:650px 1fr"><table class="sf-r3-table">
+→ 오류창이 &quot;파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요.&quot;라고 짚어 줍니다. If처럼 대문자로 치면 &quot;if·and 같은 파이썬 낱말은 소문자로 써요. 변수·행동 이름도 이 수업에서는 소문자로 써요.&quot;가 뜹니다(SQL 판서 습관이 남아 자주 나옵니다).&#10;【화면에서 옮김】 끝에 세미콜론을 붙이면 어떻게 될까요? “파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요.”" class="sf-slide sf-r3 sf-r3-32"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">행동 함수 7종과 오늘 친 세 언어</h1><p class="sf-subtitle">괄호까지 써야 실행됩니다. 언어마다 끝맺음이 다를 뿐, 컴퓨터에게 정확히 말하기는 똑같습니다</p></div><div class="sf-body" style=""><div class="sf-r3-columns" style="grid-template-columns:650px 1fr"><table class="sf-r3-table">
 <thead>
 <tr>
 
@@ -1920,7 +1921,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 【할 일】 `farm_rules.py` 코드 셀에 `if 조건: 행동()` 한 줄을 직접 타이핑 → **&quot;추가&quot;**.
 
-**목표: 규칙 3개 이상 + 서로 다른 데이터 3종 이상** (화면 체크리스트로 확인됩니다.) 그중 **2개 이상은 코드 셀로** 칩니다. 나머지는 코드 셀이든 「버튼으로 만들기」든 괜찮습니다. 2시간판은 규칙 2개(둘 다 코드 셀)로 줄입니다.
+**목표: 규칙 3개 이상 + 서로 다른 데이터 3종 이상** (화면 체크리스트로 확인됩니다.) 데이터 3종은 변수 개수가 아니라 **날씨·AI·센서·카메라 네 갈래 중 3갈래**입니다. soil·hum·temp는 모두 센서 한 갈래라 셋을 써도 1종이고, 화면 「데이터 조합 현황」의 「현재 n/4 데이터 사용 중」으로 확인합니다. 그중 **2개 이상은 코드 셀로** 칩니다. 나머지는 코드 셀이든 「버튼으로 만들기」든 괜찮습니다. 2시간판은 규칙 2개(둘 다 코드 셀)로 줄입니다.
 
 【쓸 수 있는 조합】
 - 숫자 조건: `soil &lt; 40` · `soil &gt; 60` · `hum &lt; 40` · `hum &gt; 80` · `temp &gt; 30` · `outside_temp &gt; 30`
@@ -1929,9 +1930,9 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 - 행동 7종: `give_water()` · `reduce_water()` · `led_on()` · `fan_on()` · `notify()` · `close_shade()` · `log_event()`
 
 【자주 나오는 오류 세 가지】 오류창을 소리 내어 읽게 하세요.
-- 세미콜론을 붙임 → &quot;파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요&quot;
-- 콜론 누락 → 숫자 조건이면 &quot;콜론(:)은 기준값에 붙여 써요. 앞을 띄우지 않아요: 40:&quot; · 참/거짓 조건이면 &quot;콜론(:)은 조건에 붙여 써요. 앞을 띄우지 않아요: disease:&quot; (앱이 학생이 쓴 값을 그대로 되읽어 주므로 교사가 정답을 불러 줄 필요가 없습니다)
-- 대문자 → &quot;파이썬은 소문자로 써요&quot; (SQL 습관이 남아 자주 나옵니다)
+- 세미콜론을 붙임 → &quot;파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요.&quot;
+- 콜론 누락 → 숫자 조건이면 &quot;조건 뒤에 콜론(:)이 빠졌어요. 기준값에 붙여 써요: 40:&quot; · 참/거짓 조건이면 &quot;조건 뒤에 콜론(:)이 빠졌어요. 조건에 붙여 써요: disease:&quot; (콜론 앞을 띄우면 &quot;콜론(:)은 기준값에 붙여 써요. 앞을 띄우지 않아요: 40:&quot;. 앱이 학생이 쓴 값을 그대로 되읽어 주므로 교사가 정답을 불러 줄 필요가 없습니다)
+- 대문자 → &quot;if·and 같은 파이썬 낱말은 소문자로 써요. 변수·행동 이름도 이 수업에서는 소문자로 써요.&quot; (If·Soil·Give_water 모두 같은 문구. SQL 습관이 남아 자주 나옵니다)
 
 【꼭 안내할 것】 **물 주기는 공기 습도가 아니라 토양수분으로** 판단하게 하세요.
 &gt; &quot;물을 줄지 말지는 공기가 아니라 **흙**을 보고 정합니다. `if soil &lt; 40: give_water()` 이렇게요. 이 40%는 실제 스마트팜이 쓰는 딸기 &#x27;마름&#x27; 경계와 같은 값이에요.&quot;
@@ -1941,12 +1942,14 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 【짚기】 이 수업의 답을 여기서 회수합니다.
 &gt; &quot;방금 친 것이 **진짜 파이썬 조건문**입니다. 그리고 오늘 연결한 네 개 데이터가 &#x27;조건&#x27;이 되는 순간, 사람이 없어도 스스로 판단하는 스마트팜이 됩니다. 수업 처음에 던진 질문의 답이에요.&quot;
 
+【이어서】 여기서 쓴 규칙은 40-b 자동 스마트팜 대결에서 가상 하우스를 움직입니다. 습도·병해 규칙을 넣어 두면 그때 점수가 달라집니다.
+
 【질문 대비】
-- **&quot;조건 두 개를 동시에 걸 수 없나요?&quot;** → &quot;걸 수 있어요. 조건 두 개 사이에 `and`를 넣으면 **둘 다 참일 때만** 움직입니다. 버튼으로 만드는 칸에도 &#x27;그리고 (조건 2 · and)&#x27;가 있어요. 이따 38장에서 직접 만들어 볼 거예요.&quot;" class="sf-slide sf-r3 sf-r3-33"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">캡스톤 · 나만의 자동화 규칙 만들기</h1><p class="sf-subtitle">farm_rules.py 코드 셀에 if 조건: 행동() 한 줄을 직접 타이핑 → “추가”</p><span class="sf-r3-status">학생이 직접 타이핑</span></div><div class="sf-body" style="top:345px;"><div class="sf-r3-columns" style="grid-template-columns:790px 1fr;align-items:start"><div class="sf-r3-stack"><div class="sf-code-window"><div class="sf-code-label"><span>farm_rules.py</span><span>규칙 2개 · 데이터 1종</span></div><pre class="sf-code"><span class="sf-keyword">if</span> soil &lt; 40: give_water()</pre><pre class="sf-code"><span class="sf-keyword">if</span> hum &gt; 80: fan_on()</pre><div class="sf-code" style="display:flex;justify-content:space-between"><span>if <span class="sf-edit">조건</span>: <span class="sf-edit">행동()</span></span><span style="background:#E7F1EA;color:#175E48;padding:4px 16px;border-radius:8px;font:700 28px Paperlogy">추가</span></div></div><p style="font-size:28px;font-weight:700">목표: 규칙 3개 이상 + 서로 다른 데이터 3종 이상 (화면 체크리스트로 확인됩니다)</p></div><div class="sf-r3-stack"><h3>쓸 수 있는 조합</h3><div><p class="sf-caption" style="margin-bottom:12px">숫자 조건 6종</p><div class="sf-r3-combo"><code>soil &lt; 40</code><code>soil &gt; 60</code><code>hum &lt; 40</code><code>hum &gt; 80</code><code>temp &gt; 30</code><code>outside_temp &gt; 30</code></div></div><div><p class="sf-caption" style="margin-bottom:12px">참/거짓 조건 5종</p><div class="sf-r3-combo"><code>rain_forecast</code><code>disease</code><code>pest</code><code>fruit</code><code>wilting</code></div></div><div><p class="sf-caption" style="margin-bottom:12px">행동 7종</p><div class="sf-r3-combo"><code>give_water()</code><code>reduce_water()</code><code>led_on()</code><code>fan_on()</code><code>notify()</code><code>close_shade()</code><code>log_event()</code></div></div></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
+- **&quot;조건 두 개를 동시에 걸 수 없나요?&quot;** → &quot;걸 수 있어요. 조건 두 개 사이에 `and`를 넣으면 **둘 다 참일 때만** 움직입니다. 버튼으로 만드는 칸에도 &#x27;그리고 (조건 2 · and)&#x27;가 있어요. 이따 38장에서 직접 만들어 볼 거예요.&quot;" class="sf-slide sf-r3 sf-r3-33"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">캡스톤 · 나만의 자동화 규칙 만들기</h1><p class="sf-subtitle">farm_rules.py 코드 셀에 if 조건: 행동() 한 줄을 직접 타이핑 → “추가”</p><span class="sf-r3-status">학생이 직접 타이핑</span></div><div class="sf-body" style="top:345px;"><div class="sf-r3-columns" style="grid-template-columns:790px 1fr;align-items:start"><div class="sf-r3-stack"><div class="sf-code-window"><div class="sf-code-label"><span>farm_rules.py</span><span>규칙 2개 · 데이터 1종</span></div><pre class="sf-code"><span class="sf-keyword">if</span> soil &lt; 40: give_water()</pre><pre class="sf-code"><span class="sf-keyword">if</span> hum &gt; 80: fan_on()</pre><div class="sf-code" style="display:flex;justify-content:space-between"><span>if <span class="sf-edit">조건</span>: <span class="sf-edit">행동()</span></span><span style="background:#E7F1EA;color:#175E48;padding:4px 16px;border-radius:8px;font:700 28px Paperlogy">추가</span></div></div><p style="font-size:28px;font-weight:700">목표: 규칙 3개 이상 + 날씨·AI·센서·카메라 중 서로 다른 데이터 3종 이상</p></div><div class="sf-r3-stack"><h3>쓸 수 있는 조합</h3><div><p class="sf-caption" style="margin-bottom:12px">숫자 조건 6종</p><div class="sf-r3-combo"><code>soil &lt; 40</code><code>soil &gt; 60</code><code>hum &lt; 40</code><code>hum &gt; 80</code><code>temp &gt; 30</code><code>outside_temp &gt; 30</code></div></div><div><p class="sf-caption" style="margin-bottom:12px">참/거짓 조건 5종</p><div class="sf-r3-combo"><code>rain_forecast</code><code>disease</code><code>pest</code><code>fruit</code><code>wilting</code></div></div><div><p class="sf-caption" style="margin-bottom:12px">행동 7종</p><div class="sf-r3-combo"><code>give_water()</code><code>reduce_water()</code><code>led_on()</code><code>fan_on()</code><code>notify()</code><code>close_shade()</code><code>log_event()</code></div></div></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
   <section data-label="34 실물 보드 연동" data-speaker-notes="## 슬라이드 34 「내 규칙이 실물 보드를 움직입니다」
 
-**7분(시연 4 + 한 걸음 더 3).** 오늘 수업의 클라이맥스입니다.
+**6분(120:00~126:00, 시연 3 + 한 걸음 더 3).** 오늘 수업의 클라이맥스입니다.
 
 【할 일】 하단 **&quot;실물 연동 켜기 (10초마다 자동)&quot;** 또는 **&quot;지금 바로 평가하기&quot;** 클릭 → 규칙 조건이 **내 보드의 실제 센서값**으로 평가되고, 발동한 규칙에 &quot;발동! → LED ON&quot; 같은 배지가 붙으며 실물이 반응합니다.
 
@@ -1954,7 +1957,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 &gt; &quot;카메라 조건 두 개(**‘열매가 감지되면’·‘잎이 시들어 보이면’**)만 실물로 재는 장치가 없어서 여기서는 늘 거짓이에요. 버려지는 게 아니라 **확인하는 곳이 다른** 겁니다. 화면 시뮬레이터에서 확인하세요.&quot;
 &gt; ⚠️ 심화 미션 2의 정답(`if soil &lt; 40 and wilting: give_water()`)이 여기에 해당합니다. 흙이 아무리 말라도 실물 연동에서는 「대기」로 남습니다. 미리 말해 두지 않으면 학생이 고장으로 읽습니다.
 
-【보드가 죽어 있으면】 카드가 「보드 응답 없음」으로 바뀌고 평가를 멈춥니다. 지킬 수 없는 약속을 하지 않는 것이 설계입니다. 전원·WiFi를 확인한 뒤 그 카드의 **&quot;보드 다시 찾기&quot;**(STEP 3의 「실물 보드 다시 찾기」와 이름이 다릅니다)를 누르면 그 자리에서 이어집니다. 만든 규칙은 그대로 살아 있으니, 복구가 늦어지면 위 **규칙 시뮬레이터**로 조건을 바꿔 가며 확인시키세요.
+【규칙을 바꾸면】 실물 연동은 켤 때의 규칙만 씁니다. 연동 중에 규칙을 더하거나 지우면 「규칙이 바뀌어 실물 연동을 멈췄어요. 다시 켜면 지금 규칙으로 움직여요.」가 뜹니다. 고장이 아니라, 대결용으로 바꾼 규칙이 진짜 펌프를 움직이지 않게 한 장치입니다. 다시 켜면 됩니다.&#10;【보드가 죽어 있으면】 카드가 「보드 응답 없음」으로 바뀌고 평가를 멈춥니다. 지킬 수 없는 약속을 하지 않는 것이 설계입니다. 전원·WiFi를 확인한 뒤 그 카드의 **&quot;보드 다시 찾기&quot;**(STEP 3의 「실물 보드 다시 찾기」와 이름이 다릅니다)를 누르면 그 자리에서 이어집니다. 만든 규칙은 그대로 살아 있으니, 복구가 늦어지면 위 **규칙 시뮬레이터**로 조건을 바꿔 가며 확인시키세요.
 
 【추천 시연】 &#x27;토양수분이 40% 아래로 내려가면 → 물을 준다&#x27; 규칙으로 시작하세요. 흙이 이미 축축해서 &quot;펌프 대기 (조건 미충족)&quot;가 뜨면, &#x27;센서 온도가 30°C를 넘으면 → 환기팬을 켠다&#x27;로 바꿔 시연합니다. **조건이 참일 때만 움직인다는 것 자체가 학습 포인트**입니다.
 
@@ -1978,11 +1981,11 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 &gt;
 &gt; 둘, 앱이 죽어도 보드가 4초 뒤에 스스로 펌프를 끄는 설계, 이걸 **fail-safe**라고 합니다. 오늘 여러분이 이미 만난 거예요.&quot;
 
-**이중 경계(히스테리시스)와 결합 규칙은 잠시 뒤 38장에서 학생이 직접 만듭니다.** 여기서 미리 답을 말해 버리지 마세요.
+**결합 규칙은 잠시 뒤 38장에서 학생이 직접 만듭니다(이중 경계·히스테리시스는 미션을 다 한 학생만).** 여기서 미리 답을 말해 버리지 마세요.
 
 【할 일】 활동지 활동 5의 ‘한 걸음 더’ 칸에 기록하게 합니다." class="sf-slide sf-r3 sf-r3-34"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div></div><img src="assets/img/kit-front.jpg" alt="책상 위 스마트팜 실물 키트" style="position:absolute;left:110px;top:195px;width:760px;height:570px;object-fit:cover;object-position:center 44%;border-radius:24px;"><div style="position:absolute;left:930px;right:110px;top:205px"><h1 class="sf-title" style="margin:0">내 규칙이 실물 보드를 움직입니다</h1><div class="sf-r3-rule" style="margin-top:52px;font-size:30px;color:#0F4636">if outside_temp &gt; 30: led_on()</div><div style="display:inline-flex;margin-top:28px;padding:16px 26px;border-radius:999px;background:#4ECAA0;color:#0F4636;font-size:32px;font-weight:800">발동! → LED ON</div><p style="margin-top:36px;font-size:24px;line-height:1.55;color:#C97B3D">카메라 조건(fruit·wilting)은 실물 장치가 없어 연동 중에는 늘 거짓입니다. 이 조건이 든 규칙은 「대기」로 남습니다.</p></div><div class="sf-r3-task-strip"><b>이어서 · 한 걸음 더</b><p>하나, 가까이·밝게 찍은 것과 멀리·어둡게 찍은 것의 신뢰도를 나란히 적습니다. 데이터 품질이 곧 판정 품질이라는 걸 숫자로 확인합니다.</p><p>둘, 앱이 죽어도 보드가 4초 뒤에 스스로 펌프를 끄는 설계, 이걸 fail-safe라고 합니다.</p></div><div class="sf-footer">스마트팜 실습실</div></section>
 
-<section data-label="35 심화 모듈" data-speaker-notes="⏱ 심화 모듈 20분(기본판 127:00~147:00, 2시간판 12분), 마감 147:00. 배분: 이 장 1.5분 · 36장 2분 · 37장 3.5분 · 38장(학생 실습) 10분 · 39장 2분 · 40장 1분. 이 구간은 교사 설명만 하는 시간이 아니다. 35~37장은 실제 서비스가 카메라 진단 결과를 어떻게 보여주는지 재구성한 개념 슬라이드지만(오늘 실습 화면에는 없다), 그 판정 논리는 38장에서 학생이 자기 앱에 직접 만든다. 실습 10분은 기본판·3시간판에서 어떤 경우에도 자르지 않는다(2시간판은 결합 규칙 1개 7분). ▶ 도입: 노란 잎 사진 한 장을 띄우고 “이것만 보고 원인을 맞혀 보세요”라고 묻는다. 학생들이 못 맞히는 것이 이 구간의 출발점이다. 못 맞히는 게 정상이라고 짚어 줄 것. ▶ 멘트: “오늘 여러분은 AI 비전으로 잎을 보고, 센서로 흙을 쟀어요. 그런데 이 둘을 따로 보면 각각 절반만 아는 거예요. 합치면 무슨 일이 생기는지 지금부터 보고, 그다음 여러분이 직접 만듭니다.” 전환: “잎만 보면 뭘 알 수 있을까요?” → 다음 장." style="position:relative;background:#0F4636;box-sizing:border-box;overflow:hidden;">
+<section data-label="35 심화 모듈" data-speaker-notes="⏱ 심화 모듈 12분(기본판 126:00~138:00, 2시간판 8분), 마감 138:00. 배분: 설명 3분(이 장 1분 · 36장 1분 · 37장 1분, 이어서 한 번에) · 38장 결합 미션 ① 7분 · 마무리 2분(39장 1분 · 40장 1분). 2시간판은 설명 2분 · 미션 ① 5분 · 마무리 1분. 이 구간은 교사 설명만 하는 시간이 아니다. 35~37장은 실제 서비스가 카메라 진단 결과를 어떻게 보여주는지 재구성한 개념 슬라이드지만(오늘 실습 화면에는 없다), 그 판정 논리는 38장에서 학생이 자기 앱에 직접 만든다. 미션 ① 7분, 미션 ②·이중 경계는 다 한 학생만 한다. ▶ 도입: 노란 잎 사진 한 장을 띄우고 “이것만 보고 원인을 맞혀 보세요”라고 묻는다. 학생들이 못 맞히는 것이 이 구간의 출발점이다. 못 맞히는 게 정상이라고 짚어 줄 것. ▶ 멘트: “오늘 여러분은 AI 비전으로 잎을 보고, 센서로 흙을 쟀어요. 그런데 이 둘을 따로 보면 각각 절반만 아는 거예요. 합치면 무슨 일이 생기는지 지금부터 보고, 그다음 여러분이 직접 만듭니다.” 전환: “잎만 보면 뭘 알 수 있을까요?” → 다음 장." style="position:relative;background:#0F4636;box-sizing:border-box;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 140px;font-family:'Paperlogy',sans-serif;">
     <div aria-hidden="true" style="position:absolute;right:150px;top:50%;transform:translateY(-50%);font-weight:800;font-size:380px;line-height:1;color:#2D7A5F;user-select:none;pointer-events:none;">＋</div>
 
@@ -1997,7 +2000,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
   </div>
 </section>
 
-<section data-label="36 잎만 보면? 흙만 보면? 합쳐야 보인다" data-speaker-notes="⏱ 2분(128:30~130:30). ▶ 핵심 한 줄: “잎만 보면 노랗다는 것만, 흙만 보면 젖었다는 것만 알아요. 둘을 합쳐야 비로소 ‘과습’이라고 말할 수 있어요.” 세 칸을 차례로 짚는다. ① 비전이 보는 것(노란 잎=황화) ② 센서가 재는 것(흙이 젖음) ③ 둘을 합친 결론(과습). 발문: “여러분이 오늘 이름 붙인 disease 변수와 soil 변수, 이 둘을 같이 쓰면 뭘 알 수 있을까요?” 38장에서 학생이 직접 만들 규칙이 바로 이것이다. 활동지 활동 6 ①번 칸을 여기서 채우게 한다. 전환: “그럼 흙 상태가 달라지면 결론도 달라질까요?” → 다음 장." class="sf-slide sf-r4" style="overflow:hidden;">
+<section data-label="36 잎만 보면? 흙만 보면? 합쳐야 보인다" data-speaker-notes="⏱ 1분(127:00~128:00). ▶ 핵심 한 줄: “잎만 보면 노랗다는 것만, 흙만 보면 젖었다는 것만 알아요. 둘을 합쳐야 비로소 ‘과습’이라고 말할 수 있어요.” 세 칸을 차례로 짚는다. ① 비전이 보는 것(노란 잎=황화) ② 센서가 재는 것(흙이 젖음) ③ 둘을 합친 결론(과습). 발문: “여러분이 오늘 이름 붙인 disease 변수와 soil 변수, 이 둘을 같이 쓰면 뭘 알 수 있을까요?” 38장에서 학생이 직접 만들 규칙이 바로 이것이다. 활동지 활동 6 ①번 칸을 여기서 채우게 한다. 전환: “그럼 흙 상태가 달라지면 결론도 달라질까요?” → 다음 장." class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">심화</div><h1 class="sf-title">잎만 보면? 흙만 보면? 합쳐야 보입니다</h1><span class="sf-chip" style="position:absolute;right:0;top:0;display:flex;gap:10px;"><svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="22"><path d="M4 20l1-4.8L15.6 4.6l3.8 3.8L8.8 19 4 20Z"></path><path d="M13.4 6.8l3.8 3.8"></path></svg>지금 활동지 활동 6</span></div><div class="sf-body">
 <div style="width:100%;display:flex;align-items:stretch;gap:32px;">
 <div style="flex:1;background:#E7F1EA;border-radius:28px;padding:64px 48px;display:flex;flex-direction:column;gap:30px;">
@@ -2021,7 +2024,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 </div><div class="sf-footer">스마트팜 실습실</div>
 </section>
 
-<section data-label="37 같은 노란 잎, 흙에 따라 결론이 바뀝니다" data-speaker-notes="⏱ 3.5분(130:30~134:00). 이 장이 실습으로 넘어가는 발판이다. 결합 판정 매트릭스: ‘황화(노란 잎)’ 행을 가로로 읽는다. 잎 판정은 그대로인데 흙 상태만 바뀌어도 결론이 과습 → 영양·기타 의심 → 판단보류로 달라진다. ▶ 멘트: “같은 노란 잎이에요. 사진은 하나도 안 바뀌었어요. 그런데 흙이 젖었냐, 적당하냐, 말랐냐에 따라 결론이 세 가지로 갈립니다.” 세 번째 줄(흙이 마름 → 판단보류)을 특히 짚을 것. 신호가 엇갈리면 단정하지 않는다. STEP 2에서 배운 판단보류와 같은 원칙이 여기서 회수된다. 예외도 한마디: 역병·시들음병은 병해 방제가 먼저라 수분 판정보다 우선한다. 전체 조합표는 교안 11절. 활동지 활동 6 ②번 표(세 줄)를 여기서 채우게 한다. 전환: “자, 이제 이 표의 두 줄을 여러분이 직접 규칙으로 만듭니다” → 다음 장.&#10;【화면에서 옮김】 (전체 조합표는 교안 11장)" class="sf-slide sf-r4" style="overflow:hidden;">
+<section data-label="37 같은 노란 잎, 흙에 따라 결론이 바뀝니다" data-speaker-notes="⏱ 1분(128:00~129:00). 이 장이 실습으로 넘어가는 발판이다. 결합 판정 매트릭스: ‘황화(노란 잎)’ 행을 가로로 읽는다. 잎 판정은 그대로인데 흙 상태만 바뀌어도 결론이 과습 → 영양·기타 의심 → 판단보류로 달라진다. ▶ 멘트: “같은 노란 잎이에요. 사진은 하나도 안 바뀌었어요. 그런데 흙이 젖었냐, 적당하냐, 말랐냐에 따라 결론이 세 가지로 갈립니다.” 세 번째 줄(흙이 마름 → 판단보류)을 특히 짚을 것. 신호가 엇갈리면 단정하지 않는다. STEP 2에서 배운 판단보류와 같은 원칙이 여기서 회수된다. 예외도 한마디: 역병·시들음병은 병해 방제가 먼저라 수분 판정보다 우선한다. 전체 조합표는 교안 11절. 활동지 활동 6 ②번 표(세 줄)를 여기서 채우게 한다. 전환: “자, 이제 이 표의 두 줄을 여러분이 직접 규칙으로 만듭니다” → 다음 장.&#10;【화면에서 옮김】 (전체 조합표는 교안 11장)" class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">심화</div><h1 class="sf-title">같은 노란 잎, 흙에 따라 결론이 바뀝니다</h1></div><div class="sf-body">
 <div style="width:100%;display:flex;flex-direction:column;gap:26px;">
 <div class="sf-r4-row" style="display:flex;align-items:center;gap:40px;background:#E7F1EA;border-radius:24px;padding:36px 52px;">
@@ -2055,7 +2058,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 </div><div class="sf-footer">스마트팜 실습실</div>
 </section>
 
-<section data-label="38 이제 여러분 앱에서 직접 만듭니다" data-speaker-notes="⏱ 학생 실습 10분(기본판 134:00~144:00). 결합 규칙 7분 + 이중 경계 3분. 이 10분은 기본판·3시간판에서 어떤 경우에도 자르지 않는다(2시간판은 미션 ① 하나만 7분, 이중 경계 생략). ▶ 지시 ①: “방금 표에서 본 두 줄을 여러분 규칙으로 만들어 봅시다. 캡스톤 화면으로 돌아가서, 조건 두 개를 and로 묶어요.” 학생은 앱의 「심화: 결합 진단」 칸에 미션 두 개가 떠 있는 것을 그대로 보고 만든다. 정답 코드는 화면에도 슬라이드에도 없다. 판서의 변수 표(soil·disease·wilting)에서 학생이 옮겨 와야 한다. 3분 넘게 막힌 학생에게만 “판서 표의 흙 줄과 잎 줄을 보세요”라고 짚어 준다. ▶ 지시 ②(발동 확인): “만든 규칙이 진짜 반응하는지 봅시다. 폭우를 누르고, 병해 발생도 눌러 보세요.” 하나만 눌러서는 발동하지 않는다. 그게 and의 뜻이다. 이 장면을 꼭 각자 손으로 확인시킬 것. ▶ 지시 ③(이중 경계): “40% 하나로만 두면 그 근처에서 켜졌다 꺼졌다 해요. 켜는 값과 끄는 값을 다르게 정해 보세요.” 켜는 경계가 더 낮아야 한다는 것만 알려 주고 숫자는 학생이 고른다. 완충 구간이 3%p 미만이면 앱이 좁다고 되돌려 준다. Q. “and 없이 규칙 두 개로 나누면 안 되나요?” → 그 자리에서 만들어 보게 한다. 어느 한쪽만 참이어도 발동한다(OR). 이 대비가 이 실습의 핵심. 다 만든 학생은 활동지 활동 6 ③번 칸에 자기가 친 규칙 두 줄을 그대로 옮겨 적고, ④번은 발동 확인 체크를 한다. 교사는 순회하며 「결합 규칙 2/2」를 확인한다." class="sf-slide sf-r4" style="overflow:hidden;">
+<section data-label="38 이제 여러분 앱에서 직접 만듭니다" data-speaker-notes="⏱ 결합 미션 ① 7분(기본판 129:00~136:00, 2시간판 5분). 미션 ②·이중 경계는 다 한 학생만 한다(활동지 칸은 「한 걸음 더」). ▶ 지시 ①: “방금 표에서 본 첫 줄을 여러분 규칙으로 만들어 봅시다. 캡스톤 화면으로 돌아가서, 조건 두 개를 and로 묶어요.” 학생은 앱의 「심화: 결합 진단」 칸에 미션 두 개가 떠 있는 것을 그대로 보고 만든다. 정답 코드는 화면에도 슬라이드에도 없다. 판서의 변수 표(soil·disease·wilting)에서 학생이 옮겨 와야 한다. 3분 넘게 막힌 학생에게만 “판서 표의 흙 줄과 잎 줄을 보세요”라고 짚어 준다. ▶ 지시 ②(발동 확인): “만든 규칙이 진짜 반응하는지 봅시다. 폭우를 누르고, 병해 발생도 눌러 보세요.” 하나만 눌러서는 발동하지 않는다. 그게 and의 뜻이다. 이 장면을 꼭 각자 손으로 확인시킬 것. ▶ 다 한 학생만: 미션 ②(흙이 마름 + 잎이 시듦)를 같은 방법으로 만든다. 이어서 지시 ③(이중 경계): “40% 하나로만 두면 그 근처에서 켜졌다 꺼졌다 해요. 켜는 값과 끄는 값을 다르게 정해 보세요.” 켜는 경계가 더 낮아야 한다는 것만 알려 주고 숫자는 학생이 고른다. 완충 구간이 3%p 미만이면 앱이 좁다고 되돌려 준다. Q. “and 없이 규칙 두 개로 나누면 안 되나요?” → 그 자리에서 만들어 보게 한다. 어느 한쪽만 참이어도 발동한다(OR). 이 대비가 이 실습의 핵심. 미션 ①을 만든 학생은 활동지 활동 6 ③번 칸에 자기가 친 규칙을 그대로 옮겨 적고, ④번은 발동 확인 체크를 한다. 미션 ②·이중 경계는 활동지 「한 걸음 더」 칸에 적는다. 교사는 순회하며 「결합 규칙 1/2」 이상을 확인한다(2/2는 다 한 학생)." class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">심화</div><h1 class="sf-title">이제 여러분 앱에서 직접 만듭니다</h1></div><div class="sf-body">
 <div style="width:100%;display:flex;flex-direction:column;gap:26px;">
 <div class="sf-r4-row" style="display:flex;align-items:center;gap:40px;background:#E7F1EA;border-radius:24px;padding:36px 52px;">
@@ -2083,7 +2086,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 </div><div class="sf-footer">스마트팜 실습실</div>
 </section>
 
-<section data-label="39 규칙이 계산하고, AI가 소견을 씁니다" data-speaker-notes="⏱ 2분(144:00~146:00). 실습에서 돌아온 직후다. 방금 만든 규칙을 곧바로 회수한다. 💧 수분 상태 판정 = 정해진 조합표(규칙)로 계산한 답. 같은 입력이면 늘 같은 결론. ▶ 멘트: “방금 여러분이 친 if soil &gt; 60 and disease: 가 바로 이 왼쪽 칸의 축소판이에요.” 🌿 AI 종합 소견 = 생성형 AI가 실제 수치를 인용해 사람의 말로 쓴 소견·근거·조치. ▶ 발문: “두 칸이 왜 따로 있을까요?” → 규칙은 설명하기 쉽고 늘 같은 답을 주지만 딱딱하고, 생성형은 유연하지만 검증이 필요하다. 그래서 둘을 나란히 보여 준다. 활동지 활동 6 ⑤번 칸. 전환: “그럼 오른쪽 AI가 아무 말이나 하면 어떡하죠?” → 다음 장." class="sf-slide sf-r4" style="overflow:hidden;">
+<section data-label="39 규칙이 계산하고, AI가 소견을 씁니다" data-speaker-notes="⏱ 1분(136:00~137:00). 실습에서 돌아온 직후다. 방금 만든 규칙을 곧바로 회수한다. 💧 수분 상태 판정 = 정해진 조합표(규칙)로 계산한 답. 같은 입력이면 늘 같은 결론. ▶ 멘트: “방금 여러분이 친 if soil &gt; 60 and disease: 가 바로 이 왼쪽 칸의 축소판이에요.” 🌿 AI 종합 소견 = 생성형 AI가 실제 수치를 인용해 사람의 말로 쓴 소견·근거·조치. ▶ 발문: “두 칸이 왜 따로 있을까요?” → 규칙은 설명하기 쉽고 늘 같은 답을 주지만 딱딱하고, 생성형은 유연하지만 검증이 필요하다. 그래서 둘을 나란히 보여 준다. 활동지 활동 6 ⑤번 칸. 전환: “그럼 오른쪽 AI가 아무 말이나 하면 어떡하죠?” → 다음 장." class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">심화</div><h1 class="sf-title">규칙이 계산하고, AI가 소견을 씁니다</h1></div><div class="sf-body">
 <div style="width:100%;display:flex;gap:44px;">
 <div style="flex:1;background:#E7F1EA;border-radius:32px;padding:56px;display:flex;flex-direction:column;gap:24px;">
@@ -2099,7 +2102,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 </div><div class="sf-footer">스마트팜 실습실</div>
 </section>
 
-<section data-label="40 믿을 수 있는 AI로 만드는 규칙" data-speaker-notes="⏱ 1분(146:00~147:00), 심화 모듈 마감 147:00. AI 신뢰 규칙(가드레일) 3가지: ① 모르면 판단보류 ② 없는 값은 지어내지 않기(환각 방지) ③ 오래된 센서값은 밝히기(실제 앱 기준: 마지막 측정 후 50초가 지나면 ‘오래된 값’ 표시). ▶ 마무리 한 줄: “AI를 믿을 수 있게 만드는 규칙도 결국 사람이 정해요. 방금 여러분이 규칙을 직접 만든 것처럼요.” ①은 STEP 2의 판단보류(75%)와 같은 원칙이다. 오늘 이미 만난 것이라고 회수해 줄 것. 활동지 활동 6 ⑥번 칸(세 가지 적기). 전환: “자, 오늘 배운 걸 한 번 훑어봅시다” → 복습 퀴즈." class="sf-slide sf-r4" style="overflow:hidden;">
+<section data-label="40 믿을 수 있는 AI로 만드는 규칙" data-speaker-notes="⏱ 1분(137:00~138:00), 심화 모듈 마감 138:00. 2시간판은 39·40장을 합쳐 1분. AI 신뢰 규칙(가드레일) 3가지: ① 모르면 판단보류 ② 없는 값은 지어내지 않기(환각 방지) ③ 오래된 센서값은 밝히기(실제 앱 기준: 마지막 측정 후 50초가 지나면 ‘오래된 값’ 표시). ▶ 마무리 한 줄: “AI를 믿을 수 있게 만드는 규칙도 결국 사람이 정해요. 방금 여러분이 규칙을 직접 만든 것처럼요.” ①은 STEP 2의 판단보류(75%)와 같은 원칙이다. 오늘 이미 만난 것이라고 회수해 줄 것. 활동지 활동 6 ⑥번 칸(세 가지 적기). 전환: “이 원칙이 점수로 매겨지는 시험을 봅시다” → 40-a 공통 시험." class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">심화</div><h1 class="sf-title">믿을 수 있는 AI로 만드는 규칙</h1></div><div class="sf-body">
 <div style="width:100%;display:flex;flex-direction:column;gap:26px;">
 <div class="sf-r4-row" style="display:flex;align-items:center;gap:40px;background:#E7F1EA;border-radius:24px;padding:36px 52px;">
@@ -2127,9 +2130,74 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 </div><div class="sf-footer">스마트팜 실습실</div>
 </section>
 
-<section data-label="40-a 딸기 익음 확장"
+<section data-label="40-a 캡스톤 ③ AI 공통 시험"
+  data-speaker-notes="⏱ 3분(기본판 138:00~141:00). 2시간판 2분.&#10;【할 일】 선생님이 미리 낸 시험입니다(/teacher 「AI 공통 시험」, 가장 최근 시험 하나만 씀). 학생은 캡스톤 「③ AI 공통 시험」에서 「시험 시작」을 누릅니다. 내 STEP 2 모델이 사진을 한 장씩 판정하고(「판정 중 n / N」) 답안이 한 번 자동으로 나갑니다. 모두 내면 교사 PC의 /teacher 「선생님 도구」에서 「시험 마감하고 정답 공개」를 누릅니다. 전자칠판에는 「전자칠판 보기」(/teacher/board?view=exam)를 띄워 둡니다(진행 중엔 낸 방 번호만, 마감하면 순위와 정답).&#10;【멘트】 &quot;같은 사진으로 모든 방의 AI를 채점합니다. 맞히면 10점, 판단보류는 7점, 틀리면 0점이에요. 점수와 정답은 선생님이 마감한 뒤에 나옵니다.&quot;&#10;【짚기】 &quot;왜 판단보류가 틀림보다 점수가 높을까요?&quot; → 모를 때 멈추면 잘못된 조치(병든 잎을 건강하다고 해 약을 안 침)를 막고, 결정이 사람에게 돌아옵니다. 40장 「모를 땐 판단보류」와 같은 원칙입니다(75% 미만이든 학습 범위 밖이든 7점). 같은 사진·같은 조건이라 리더보드(방마다 시험 문제가 다름)와 달리 순위로 비교할 수 있습니다. 활동지 활동 7 「공통 시험」·「판단보류 7점의 까닭」 칸.&#10;【질문 대비】&#10;- 「STEP 2 모델이 없어요」 → STEP 2에서 학습과 평가를 마친 뒤 다시 누릅니다.&#10;- 「이 방 답안은 다른 PC가 먼저 냈어요」 → /teacher 「선생님 도구」의 「방 기록 비우기」로 그 방을 비우면 다시 낼 수 있습니다.&#10;- 시험 모드와 내 모델 모드가 다르면 응시가 막힙니다. 딸기 익음 확장(40-c)을 대결 뒤에 하는 까닭입니다.&#10;전환: &quot;이번에는 규칙으로 겨룹니다&quot; → 40-b."
+  class="sf-slide sf-cap sf-cap-40-a"><div class="sf-header"><div class="sf-label">캡스톤 ③</div><h1 class="sf-title">AI 공통 시험</h1><p class="sf-subtitle">같은 사진으로 모든 방의 AI를 채점합니다.</p></div>
+<style>
+.sf-cap-40-a .sf-body{gap:32px;}
+.sf-cap-40-a .exam-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;padding:0 16px;color:#5C776B;font-size:24px;line-height:1.6;}
+.sf-cap-40-a .exam-flow p{margin:0;word-break:keep-all;overflow-wrap:normal;}
+.sf-cap-40-a .exam-panel{padding:44px 48px 36px;}
+.sf-cap-40-a .exam-scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;}
+.sf-cap-40-a .exam-score{margin:0;padding:0 24px;font-size:30px;line-height:1.4;}
+.sf-cap-40-a .exam-score + .exam-score{border-left:1px solid #DCE6DE;}
+.sf-cap-40-a .exam-score strong{display:block;margin-top:14px;font-size:88px;font-weight:800;line-height:1.15;}
+.sf-cap-40-a .exam-score strong span{font-size:32px;font-weight:700;}
+.sf-cap-40-a .exam-question{margin:36px 0 0;border-top:1px solid #DCE6DE;padding-top:30px;text-align:center;font-size:34px;font-weight:700;line-height:1.45;word-break:keep-all;}
+</style>
+<div class="sf-body">
+<div class="exam-flow sf-caption">
+<p>① 「시험 시작」을 누릅니다</p>
+<p>② 내 STEP 2 모델이<br>한 장씩 판정합니다</p>
+<p>③ 답안은 한 번만 냅니다</p>
+<p>④ 선생님이 마감하면<br>점수와 정답이 나옵니다</p>
+</div>
+<div class="sf-card exam-panel">
+<div class="exam-scores">
+<p class="exam-score">맞힘 <strong>10<span>점</span></strong></p>
+<p class="exam-score">판단보류 <strong>7<span>점</span></strong></p>
+<p class="exam-score">틀림 <strong>0<span>점</span></strong></p>
+</div>
+<p class="exam-question">왜 판단보류가 틀림보다 점수가 높을까요?</p>
+</div>
+</div><div class="sf-footer">스마트팜 실습실</div></section>
 
-  data-speaker-notes="3시간판 전용 12분(심화 모듈 뒤, 복습 퀴즈 전). 기본판은 이 장을 넘깁니다. 2시간판은 2분 교사 시연(미리 교사 PC에서 익음 모드로 학습해 두고 ⑧ 「익음 정도 약 n%」만 보여 줌).&#10;【준비】 자리마다 「딸기 익음 사진」 인쇄물(docs/스마트팜실습실_딸기익음_사진.pdf) 또는 실물 딸기.&#10;【순서】 모드 전환·견본 3종 2분: STEP 2 ① 맨 위 「딸기 익음 (3단계)」 → 확인 창에서 확인 → 상자마다 「견본 불러오기 (딸기 열매)」. 내 사진 2분: 단계마다 2장, 같은 딸기를 같은 각도로만 찍지 않게. 학습·평가 3분: 시험 문제 기본 선택 그대로, epochs 15, 홀드아웃 평가까지. 통과·진단 3분: 실험 A 한 번과 슬라이더 한 번(다음 버튼 조건) → ⑧ 「새 딸기 사진 진단하기」 → 「익음 정도 약 n%」. 우연 수준 비교 2분: 교사 프로젝터에서 learningRate 0.1로 한 번 실행해 검증 점수가 약 33%(세 단계라 3분의 1)에 붙는 것을 보여 줌(실측 30번 중 28번 33%, 2번은 53~60%).&#10;【핵심 질문 답】 신뢰도는 AI가 고른 단계를 얼마나 확신하는지, 익음 정도는 세 단계 확률에 0·50·100을 곱해 더한 값. 「반쯤 익음」을 96%로 확신하면 신뢰도는 96%, 익음 정도는 약 50%.&#10;【주의】 모드를 바꾸면 그 방의 모은 사진·학습·평가 기록·저장 모델이 지워집니다. 그래서 잎 모델을 쓰는 STEP 4와 캡스톤을 마친 뒤에 합니다. ⑨ 편향 찾기는 잎 모드에만 있습니다.&#10;【참고: 실측 30번 평균】 기본 정확도 86.4%(한 번 돌리면 ±8%p), 다 익음을 반쯤 익음으로 헷갈리는 일이 가장 많음(다 익음 재현율 77.3%). 단계별 평균 익음 정도는 덜 익음 2.9% · 반쯤 익음 58.9% · 다 익음 84.8%라, 다 익은 딸기도 100%가 아니라 85% 안팎으로 나옵니다.&#10;【여유가 있으면】 캡스톤 farm_rules.py 코드 셀에 if ripe: notify(). ripe는 29장 표 맨 아래 3시간판 메모 줄입니다." class="sf-slide sf-r2 sf-r2-40-a"><div class="sf-header"><div class="sf-label">STEP 2 · 3시간판 확장</div><h2 class="sf-title">딸기 익음 확장</h2><div class="sf-subtitle">잎 질병 두 가지로 했던 흐름을 딸기 익음 세 단계로 한 번 더 돌립니다.</div></div><div class="sf-body sf-r2-body" style="gap:24px;justify-content:flex-start;">
+<section data-label="40-b 캡스톤 ④·⑤ 자동 스마트팜 대결"
+  data-speaker-notes="⏱ 9분(기본판 141:00~150:00): ④ 3분 · ⑤ 4분 · 순위표 2분. 2시간판은 대결 한 판 3분 + 순위표 2분(기본 ④, ⑤로 바꿔도 됨).&#10;【할 일】 캡스톤 「④·⑤ 대결」 칸에서 「병해 대결 시작」 → 6초 재생 → 점수·항목·그래프. 규칙을 바꾸면 「다시 돌리기」. 이어서 「생육 대결 시작」. 돌릴 때마다 /teacher 「자동 스마트팜 대결」 순위표에 올라갑니다(마지막 판이 남음). 마지막 2분은 「전자칠판 보기」(/teacher/board?view=farm)를 전자칠판에 띄웁니다.&#10;【멘트】 &quot;②에서 쓴 규칙이 가상 하우스 딸기 100포기를 1시간마다 움직입니다. 모든 방이 같은 날씨예요. 카메라 판정은 여러분 STEP 2 모델 성적을 따릅니다.&quot;&#10;【짚기】 모니터링만 하면 스마트팜이 아닙니다. 습도가 높을 때 환기하는 규칙, 병해를 알리는 규칙이 점수를 바꿉니다. 물을 늘 주거나 LED를 늘 켜면 비용 때문에 순수익이 줄어듭니다. 같은 날씨·같은 조건이라 같은 규칙·같은 모델이면 같은 점수가 나옵니다. 병해 대결은 100점 만점이고 헛걸음 1번 · 전기 5 kWh · 흙이 마른 10시간마다 1점씩 깎입니다.&#10;【질문 대비】&#10;- 「연습 점수예요」 → STEP 2 시험 기록이 없어 기본값(탐지 60%·오경보 10%)으로 돈 점수라 순위표에 오르지 않습니다. STEP 2 평가를 마치고 다시 돌립니다.&#10;- 「이 방 순위는 다른 PC가 먼저 올렸어요」 → /teacher 「선생님 도구」의 「방 기록 비우기」.&#10;- &quot;실물 보드도 움직여요?&quot; → 아니요. 가상 하우스만 움직입니다.&#10;활동지 활동 7 「대결 점수」·「바꾼 규칙」 칸(바꾼 규칙 한 줄과 결과). 2시간판은 하지 않은 대결 칸을 비웁니다.&#10;전환: 41장 복습 퀴즈(150:00). 3시간판은 40-c 딸기 익음 확장을 마친 뒤 41장. 2시간판은 40-c 교사 시연 2분 뒤 43장 마무리 퀴즈(41·42장은 넘김)."
+  class="sf-slide sf-cap sf-cap-40-b"><div class="sf-header"><div class="sf-label">캡스톤 ④·⑤</div><h1 class="sf-title">자동 스마트팜 대결</h1><p class="sf-subtitle">캡스톤 ②에서 쓴 내 규칙이 가상 하우스 딸기 100포기를 1시간마다 움직입니다.</p></div>
+<style>
+.sf-cap-40-b .sf-body{gap:28px;}
+.sf-cap-40-b .battle-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;}
+.sf-cap-40-b .battle-card{box-sizing:border-box;min-height:360px;padding:40px;display:flex;flex-direction:column;}
+.sf-cap-40-b .battle-card h3{margin:0;font-size:36px;line-height:1.35;text-wrap:nowrap;}
+.sf-cap-40-b .battle-duration{font-size:28px;font-weight:400;color:#5C776B;}
+.sf-cap-40-b .battle-context{margin:28px 0 32px;font-size:28px;line-height:1.55;color:#5C776B;word-break:keep-all;overflow-wrap:normal;}
+.sf-cap-40-b .battle-formula{margin-top:auto;border-top:1px solid #DCE6DE;padding-top:28px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:12px;}
+.sf-cap-40-b .battle-formula p{margin:0;font-size:34px;font-weight:700;line-height:1.4;white-space:nowrap;}
+.sf-cap-40-b .battle-notes{display:flex;flex-wrap:wrap;justify-content:center;column-gap:32px;row-gap:8px;margin:0;padding:0 20px;font-size:24px;line-height:1.5;}
+.sf-cap-40-b .battle-notes span{word-break:keep-all;white-space:nowrap;}
+</style>
+<div class="sf-body">
+<div class="battle-cards">
+<div class="sf-card battle-card">
+<h3>④ 병해 대결 <span class="battle-duration">· 가상 7일</span></h3>
+<p class="battle-context">가을비가 사흘 옵니다.<br>습도가 85%를 넘으면 잿빛곰팡이병이 번집니다.</p>
+<div class="battle-formula"><p>점수 = 지킨 포기 − 헛걸음·전기·마른 흙</p></div>
+</div>
+<div class="sf-card battle-card">
+<h3>⑤ 생육 대결 <span class="battle-duration">· 가상 30일</span></h3>
+<p class="battle-context">점수는 가상 순수익입니다.</p>
+<div class="battle-formula">
+<p>수확 × 품질 − 물·전기·헛걸음</p>
+</div>
+</div>
+</div>
+<p class="sf-caption battle-notes"><span>모든 방이 같은 날씨입니다.</span> <span>카메라 판정은 내 STEP 2 모델 성적을 따릅니다.</span> <span>순위는 선생님 화면에 나옵니다.</span></p>
+</div><div class="sf-footer">스마트팜 실습실</div></section>
+
+<section data-label="40-c 딸기 익음 확장"
+
+  data-speaker-notes="3시간판 9분(캡스톤 대결 40-a·40-b 뒤, 복습 퀴즈 전). 2시간판은 교사 시연 2분(교사 프로젝터에서 모드 전환 → 견본 → 학습 → 진단을 보여 줌), 기본판은 이 장을 넘깁니다. 3시간판이 밀리면 컷 리스트를 먼저 쓰고, 그래도 모자라면 이 장을 교사 시연 2분으로 줄입니다(7분 회수).&#10;【준비】 자리마다 「딸기 익음 사진」 인쇄물(docs/스마트팜실습실_딸기익음_사진.pdf) 또는 실물 딸기.&#10;【순서】 모드 전환·견본 3종 2분: STEP 2 ① 맨 위 「딸기 익음 (3단계)」 → 확인 창에서 확인 → 상자마다 「견본 불러오기 (딸기 열매)」. 내 사진 2분: 단계마다 2장, 같은 딸기를 같은 각도로만 찍지 않게. 학습·평가 3분: 시험 문제 기본 선택 그대로, epochs 15, 홀드아웃 평가까지. 통과·진단(⑥⑦⑧) 2분: 실험 A 한 번과 슬라이더 한 번(다음 버튼 조건) → ⑧ 「새 딸기 사진 진단하기」 → 「익음 정도 약 n%」. 우연 수준 비교(시간이 남을 때만): 교사 프로젝터에서 learningRate 0.1로 한 번 실행해 검증 점수가 약 33%(세 단계라 3분의 1)에 붙는 것을 보여 줌(실측 30번 중 28번 33%, 2번은 53~60%).&#10;【핵심 질문 답】 신뢰도는 AI가 고른 단계를 얼마나 확신하는지, 익음 정도는 세 단계 확률에 0·50·100을 곱해 더한 값. 「반쯤 익음」을 96%로 확신하면 신뢰도는 96%, 익음 정도는 약 50%.&#10;【주의】 모드를 바꾸면 그 방의 모은 사진·학습·평가 기록·저장 모델이 지워집니다. 그래서 잎 모델을 쓰는 STEP 4와 캡스톤(③ 공통 시험·④⑤ 대결 포함)을 마친 뒤에 합니다. 먼저 바꾸면 STEP 2 기록이 지워져 대결의 카메라 성적이 사라집니다. ⑨ 편향 찾기는 잎 모드에만 있습니다.&#10;【참고: 실측 30번 평균】 기본 정확도 86.4%(한 번 돌리면 ±8%p), 다 익음을 반쯤 익음으로 헷갈리는 일이 가장 많음(다 익음 재현율 77.3%). 단계별 평균 익음 정도는 덜 익음 2.9% · 반쯤 익음 58.9% · 다 익음 84.8%라, 다 익은 딸기도 100%가 아니라 85% 안팎으로 나옵니다.&#10;【여유가 있으면】 캡스톤 farm_rules.py 코드 셀에 if ripe: notify(). ripe는 29장 표 맨 아래 3시간판 메모 줄입니다." class="sf-slide sf-r2 sf-r2-40-c"><div class="sf-header"><div class="sf-label">STEP 2 · 3시간판 확장</div><h2 class="sf-title">딸기 익음 확장</h2><div class="sf-subtitle">잎 질병 두 가지로 했던 흐름을 딸기 익음 세 단계로 한 번 더 돌립니다.</div></div><div class="sf-body sf-r2-body" style="gap:24px;justify-content:flex-start;">
 <div style="display:flex;gap:20px;min-width:0;">
 <div style="flex:1;background:#E7F1EA;border-radius:20px;padding:26px 28px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">① 모드 전환</div>
@@ -2169,7 +2237,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 <!-- 41. 복습 퀴즈 1~4번 (1.5분) -->
 <section data-label="41 복습 퀴즈 1~4번"
-  data-speaker-notes="⏱ 복습 퀴즈 1.5분(147:00~148:30). 각자 답을 먼저 정하게 한 뒤 탭해서 정답을 연다.&#10;이어지는 43장의 인앱 ‘마무리 퀴즈’(10문항·자동 채점)와는 다르다. 이 두 장은 그 전에 구두로 훑는 복습이다. 인앱 퀴즈는 다 풀고 채점하면 점수와 해설이 함께 뜬다. 해설은 틀린 문항만 읽게 한다.&#10;1번 인증키: 오늘 .env.local에 직접 써 넣은 그 값. 2번 epoch: 학습 코드 셀에서 15로 고친 그 자리.&#10;3번 loss: 곡선에서 내려가던 값. 올라가던 값은 정확도(accuracy)다. 4번 데이터베이스: 센서 값이 쌓이던 sensor_readings 표.&#10;전환: “5·6번은 SQL 이야기입니다. 하나는 보드가 2초마다 하는 일, 하나는 STEP 3에서 여러분이 직접 친 문장이에요” → 다음 장."
+  data-speaker-notes="⏱ 복습 퀴즈 1.5분(기본판 150:00~151:30). 41·42장 합쳐 3분으로 기본판·3시간판 시간표 안에 있다. 2시간판은 41·42장을 넘기고 43장으로 간다. 각자 답을 먼저 정하게 한 뒤 탭해서 정답을 연다.&#10;이어지는 43장의 인앱 ‘마무리 퀴즈’(10문항·자동 채점)와는 다르다. 이 두 장은 그 전에 구두로 훑는 복습이다. 인앱 퀴즈는 다 풀고 채점하면 점수와 해설이 함께 뜬다. 해설은 틀린 문항만 읽게 한다.&#10;1번 인증키: 오늘 .env.local에 직접 써 넣은 그 값. 2번 epoch: 학습 코드 셀에서 15로 고친 그 자리.&#10;3번 loss: 곡선에서 내려가던 값. 올라가던 값은 정확도(accuracy)다. 4번 데이터베이스: 센서 값이 쌓이던 sensor_readings 표.&#10;전환: “5·6번은 SQL 이야기입니다. 하나는 보드가 2초마다 하는 일, 하나는 STEP 3에서 여러분이 직접 친 문장이에요” → 다음 장."
   class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">복습 퀴즈<span class="sf-chip" style="margin-left:24px;vertical-align:middle;">1~4번</span></h1><span class="sf-caption" style="position:absolute;right:0;top:12px;display:flex;align-items:center;gap:10px;"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="18"><path d="M9 5l7 7-7 7"></path></svg>카드를 탭하면 정답이 열립니다</span></div><div class="sf-body" style="top:310px;bottom:130px;">
 <div class="sf-r4-grid">
@@ -2220,7 +2288,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 <!-- 42. 복습 퀴즈 5~8번 (1.5분) -->
 <section data-label="42 복습 퀴즈 5~8번"
-  data-speaker-notes="⏱ 복습 퀴즈 1.5분(148:30~150:00), 마감 150:00.&#10;5번 INSERT는 보드가 몇 초마다 하는 일이고, 6번 UPDATE는 STEP 3에서 직접 친 문장입니다. INSERT는 새 줄을 넣는 명령, UPDATE는 이미 있는 행의 값을 바꾸는 명령(LCD 이름·GPIO 탐구에서 쓴 그 문장).&#10;7번 보충: 앱 버튼의 명령도 데이터베이스를 거쳐 보드가 주기적으로 읽어 간다(실제 반응 10초 안팎). 명령이 기계로 직접 가지 않는다는 것이 핵심이다.&#10;8번 보충: 펌프는 4초 급수 후 보드가 스스로 pump_on을 false로 되돌린다(침수 방지). 34장에서 fail-safe라고 부른 그 설계다.&#10;전환: “이제 각자 마무리 퀴즈를 풀어 봅시다” → 다음 장(인앱 10문항)."
+  data-speaker-notes="⏱ 복습 퀴즈 1.5분(기본판 151:30~153:00). 2시간판은 41장과 같이 넘긴다.&#10;5번 INSERT는 보드가 몇 초마다 하는 일이고, 6번 UPDATE는 STEP 3에서 직접 친 문장입니다. INSERT는 새 줄을 넣는 명령, UPDATE는 이미 있는 행의 값을 바꾸는 명령(LCD 이름·GPIO 탐구에서 쓴 그 문장).&#10;7번 보충: 앱 버튼의 명령도 데이터베이스를 거쳐 보드가 주기적으로 읽어 간다(실제 반응 10초 안팎). 명령이 기계로 직접 가지 않는다는 것이 핵심이다.&#10;8번 보충: 펌프는 4초 급수 후 보드가 스스로 pump_on을 false로 되돌린다(침수 방지). 34장에서 fail-safe라고 부른 그 설계다.&#10;전환: “이제 각자 마무리 퀴즈를 풀어 봅시다” → 다음 장(인앱 10문항)."
   class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">복습 퀴즈<span class="sf-chip" style="margin-left:24px;vertical-align:middle;">5~8번</span></h1><span class="sf-caption" style="position:absolute;right:0;top:12px;display:flex;align-items:center;gap:10px;"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="18"><path d="M9 5l7 7-7 7"></path></svg>카드를 탭하면 정답이 열립니다</span></div><div class="sf-body" style="top:310px;bottom:130px;">
 <div class="sf-r4-grid">
@@ -2272,9 +2340,9 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 <!-- 43. 마무리 퀴즈 (6분: 인앱 퀴즈 5분 + 셀프체크 비교 1분) -->
 <section data-label="43 마무리 퀴즈"
-  data-speaker-notes="⏱ 6분(150:00~156:00), 마감 156:00. 인앱 퀴즈 5분 + 셀프체크 비교 1분.&#10;허브의 “마무리 퀴즈”(10문항, 자동 채점)를 각자 푼다. 교사는 순회하며 점수를 확인한다.&#10;10문항을 먼저 다 풀고 「채점하기」를 누르면 점수와 해설이 함께 뜬다. 해설은 틀린 문항만 읽게 한다(기본판·2시간판·3시간판 공통. 2시간판은 구두 복습이 빠지므로 이 해설이 유일한 복습이다).&#10;문항 범위: 인증키 보안 / epoch / 수확체감&middot;과적합 / 오탐 / ESP32 / 판단보류(신뢰도 75%) / 자동화 규칙 / SQL UPDATE / GPIO와 배선 / 딸기 익음 모드(익음 정도와 신뢰도). 익음 문항을 빼면 모두 오늘 다룬 내용이다. 기본판에서는 익음 확장을 하지 않으니 이 문항은 해설로 짚습니다.&#10;채점이 끝난 그 화면에서 바로 1분간 도입 때 푼 셀프체크 O/X와 비교하게 한다. 배움이 눈에 보이는 순간이다.&#10;전환: “오늘 한 걸음 더 들어가 본 것들이 어디서 다시 나오는지 볼까요” → 다음 장."
+  data-speaker-notes="⏱ 6분(153:00~159:00), 마감 159:00. 인앱 퀴즈 5분 + 셀프체크 비교 1분. 2시간판은 퀴즈 5분만(셀프체크 비교 생략).&#10;허브의 “마무리 퀴즈” 버튼을 눌러(10문항, 자동 채점) 각자 푼다. 열리는 화면의 제목은 「마무리 골든벨」이다. 교사는 순회하며 점수를 확인한다.&#10;10문항을 먼저 다 풀고 「채점하기」를 누르면 점수와 해설이 함께 뜬다. 해설은 틀린 문항만 읽게 한다(기본판·2시간판·3시간판 공통. 2시간판은 구두 복습 41·42장을 넘기므로 이 해설이 복습을 대신한다).&#10;문항 범위: 인증키 보안 / epoch / 수확체감&middot;과적합 / 오탐 / ESP32 / 판단보류(신뢰도 75%) / 자동화 규칙 / SQL UPDATE / GPIO와 배선 / 딸기 익음 모드(익음 정도와 신뢰도). 익음 문항을 빼면 모두 오늘 다룬 내용이다. 기본판에서는 익음 확장을 하지 않으니 이 문항은 해설로 짚습니다.&#10;채점이 끝난 그 화면에서 바로 1분간 도입 때 푼 셀프체크 O/X와 비교하게 한다. 배움이 눈에 보이는 순간이다.&#10;전환: “오늘 한 걸음 더 들어가 본 것들이 어디서 다시 나오는지 볼까요” → 다음 장."
   class="sf-slide sf-r4" style="overflow:hidden;">
-<div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">마무리 퀴즈</h1></div><div class="sf-body">
+<div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">마무리 골든벨</h1></div><div class="sf-body">
 <div class="sf-r4-center" style="max-width:1280px;background:#E7F1EA;border-radius:36px;padding:76px 96px;display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
 <div aria-hidden="true" style="width:100px;height:100px;border-radius:50%;background:#0F4636;display:flex;align-items:center;justify-content:center;"><svg fill="none" height="46" stroke="#FAFAF7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="46"><rect height="18" rx="2" width="14" x="5" y="3"></rect><path d="M9 8h6M9 12h6M9 16h4"></path></svg></div>
 <p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:38px;line-height:1.5;color:#0F4636;word-break:keep-all;">허브의 “마무리 퀴즈”(10문항, 자동 채점)를 지금 풉니다.</p>
@@ -2285,7 +2353,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 <!-- 44. 대학에서 다시 만나요 (40초) -->
 <section data-label="44 대학에서 다시 만나요"
-  data-speaker-notes="⏱ 40초(156:00~156:40).&#10;▶ 안내 멘트: “오늘 각 STEP에서 한 걸음 더 들어가 본 것들은 대학 전공 강의실에서 이름만 바꿔 다시 나와요.” 과목 이름은 학교마다 조금씩 다르다는 것도 한마디.&#10;활동지의 ‘한 걸음 더’ 칸을 다 채웠는지 한 번 확인하고 넘어가세요.&#10;【화면에서 옮김】 오늘 네 부위로 자른 URL로 데이터를 요청하는 HTTP API(흔히 REST API라고 부름)를 대학에서 배웁니다&#10;【화면에서 옮김】 기준을 바꿔 찍은 곡선은 ROC 곡선의 사촌, 점수의 흔들림은 신뢰구간에서 다시 만납니다&#10;【화면에서 옮김】 표를 성격대로 나누는 일은 정규화, 핀을 빠르게 켰다 껐다 하는 신호는 PWM입니다&#10;【화면에서 옮김】 경계 두 개 설계는 히스테리시스, 실패해도 안전하게 멈추는 설계는 fail-safe입니다"
+  data-speaker-notes="⏱ 40초(159:00~159:40). 2시간판은 넘긴다.&#10;▶ 안내 멘트: “오늘 각 STEP에서 한 걸음 더 들어가 본 것들은 대학 전공 강의실에서 이름만 바꿔 다시 나와요.” 과목 이름은 학교마다 조금씩 다르다는 것도 한마디.&#10;활동지의 ‘한 걸음 더’ 칸을 다 채웠는지 한 번 확인하고 넘어가세요.&#10;【화면에서 옮김】 오늘 네 부위로 자른 URL로 데이터를 요청하는 HTTP API(흔히 REST API라고 부름)를 대학에서 배웁니다&#10;【화면에서 옮김】 기준을 바꿔 찍은 곡선은 ROC 곡선의 사촌, 점수의 흔들림은 신뢰구간에서 다시 만납니다&#10;【화면에서 옮김】 표를 성격대로 나누는 일은 정규화, 핀을 빠르게 켰다 껐다 하는 신호는 PWM입니다&#10;【화면에서 옮김】 경계 두 개 설계는 히스테리시스, 실패해도 안전하게 멈추는 설계는 fail-safe입니다"
   class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">대학에서 다시 만납니다</h1><p class="sf-subtitle">오늘 각 STEP에서 한 걸음 더 들어가 본 것들은 대학 전공 강의실에서 이름만 바꿔 다시 나옵니다.</p></div><div class="sf-body" style="top:355px;bottom:135px;gap:24px;">
 <div class="sf-r4-row" style="display:flex;align-items:center;gap:34px;background:#E7F1EA;border-radius:22px;padding:36px 44px;">
@@ -2321,7 +2389,7 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 <!-- 45. 오늘의 기술, 이런 직업으로 이어집니다 (30초) -->
 <section data-label="45 오늘의 기술, 이런 직업으로 이어집니다"
-  data-speaker-notes="⏱ 30초(156:40~157:10). ▶ 멘트: “오늘 여러분이 직접 코드로 짜 본 것을 매일 하는 사람들이 바로 이 직업들입니다.”&#10;각 직업을 오늘 활동과 연결해 한 번씩만 터치: 스마트팜 엔지니어(전체 시스템)&middot;AI 개발자(STEP 2 학습)&middot;데이터 라벨러(STEP 2 라벨링과 내가 찍은 사진)&middot;IoT 임베디드 개발자(STEP 3)&middot;백엔드 개발자(데이터베이스).&#10;전환: 마지막 슬라이드로 넘어가 수고 인사.&#10;【6번 카드 · 2026-10 추가】 스마트농업관리사: 스마트농업법에 근거한 국가전문자격으로 2025년에 처음 시행됐고(1회 합격 57명), 2026년 2회 시험이 진행 중입니다(농식품부 2026.5.28). ICT·AI·데이터로 농업 생산시설과 환경을 운영·관리하는 자격이라 오늘 한 일 전체와 이어집니다. 응시 자격에 학력·경력 요건이 있으니 나중에 도전할 자격으로 소개합니다."
+  data-speaker-notes="⏱ 30초(159:40~160:10). 2시간판은 넘긴다. ▶ 멘트: “오늘 여러분이 직접 코드로 짜 본 것을 매일 하는 사람들이 바로 이 직업들입니다.”&#10;각 직업을 오늘 활동과 연결해 한 번씩만 터치: 스마트팜 엔지니어(전체 시스템)&middot;AI 개발자(STEP 2 학습)&middot;데이터 라벨러(STEP 2 라벨링과 내가 찍은 사진)&middot;IoT 임베디드 개발자(STEP 3)&middot;백엔드 개발자(데이터베이스).&#10;전환: 마지막 슬라이드로 넘어가 수고 인사.&#10;【6번 카드 · 2026-10 추가】 스마트농업관리사: 스마트농업법에 근거한 국가전문자격으로 2025년에 처음 시행됐고(1회 합격 57명), 2026년 2회 시험이 진행 중입니다(농식품부 2026.5.28). ICT·AI·데이터로 농업 생산시설과 환경을 운영·관리하는 자격이라 오늘 한 일 전체와 이어집니다. 응시 자격에 학력·경력 요건이 있으니 나중에 도전할 자격으로 소개합니다."
   class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">오늘의 기술, 이런 직업으로 이어집니다</h1></div><div class="sf-body">
 <div class="sf-r4-careers" style="width:100%;display:flex;gap:22px;">
@@ -2361,13 +2429,13 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
 
 <!-- 46. 마무리 인사 (50초) -->
 <section data-label="46 마무리 인사"
-  data-speaker-notes="⏱ 50초(기본판 157:10~158:00). 여기가 필수 슬라이드의 마지막이다(보강 46-a는 기본판 3분·3시간판 3분이고, 2시간판은 띄우지 않는다).&#10;▶ 종료 멘트: “스마트팜 앱 개발에 성공한 여러분, 수고하셨습니다!” 박수로 마무리.&#10;수업 후 정리: /teacher의 “실습 데이터 초기화”로 한 번에 정리(sensor_readings&middot;room_scores 비우기, devices의 led_on&middot;fan_on&middot;pump_on을 false로, lcd_name&middot;probe_pin을 null로) + 각 학생 PC에서 “모든 방 초기화(선생님용)” 실행 + 보드 전원 차단&middot;물통 회수 + 활동지 수합."
+  data-speaker-notes="⏱ 50초(기본판 160:10~161:00, 뒤에 예비 1분). 2시간판은 인사 한 문장으로 끝낸다. 여기가 필수 슬라이드의 마지막이다(보강 46-a는 3시간판 3분이고, 기본판은 예비가 1분이라 시간이 남을 때만, 2시간판은 띄우지 않는다).&#10;▶ 종료 멘트: “스마트팜 앱 개발에 성공한 여러분, 수고하셨습니다!” 박수로 마무리.&#10;수업 후 정리: /teacher의 “실습 데이터 초기화”로 한 번에 정리(sensor_readings&middot;room_scores 비우기, devices의 led_on&middot;fan_on&middot;pump_on을 false로, lcd_name&middot;probe_pin을 null로) + 각 학생 PC에서 “모든 방 초기화(선생님용)” 실행 + 보드 전원 차단&middot;물통 회수 + 활동지 수합."
   class="sf-slide sf-r4 sf-r4-dark" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">스마트팜 앱 개발에 성공한 여러분,</h1></div><div class="sf-body" style="align-items:center;text-align:center;top:350px;bottom:190px;"><h1 style="margin:0;font-size:88px;font-weight:800;line-height:1.2;color:#FAFAF7;">수고하셨습니다!</h1></div><div class="sf-footer sf-footer-dark">스마트팜 실습실</div>
 </section>
 
 <section data-label="46-a 이야기가 시작되는 곳 · AI가 틀리면 누구 책임일까"
-  data-speaker-notes="⏱ 기본판 3분(예비 4분에서 쓴다. 3시간판은 시간표 안 3분, 2시간판은 띄우지 않는다. 시간이 없으면 질문 두 개만 읽어 주고 &quot;집에 가서 생각해 보세요&quot;로 30초에 끝낸다).&#10;▶ 운영: 혼자 1분 동안 생각해 공책이나 활동지 빈칸에 한 줄로 적는다 → 선생님이 나올 수 있는 입장 두세 가지를 정리해 들려준다(1분). 정답은 없고, 선생님은 판정하지 않는다. 적은 답 옆에 &quot;왜?&quot;를 한 줄 더 붙여 보게 한다.&#10;▶ Q1은 STEP 2 ⑤ 홀드아웃 평가와 한 걸음 더(정밀도·재현율)에서 온다. 놓친 병(재현율)과 멀쩡한 잎을 병이라 한 것(정밀도) 중 어느 실수가 더 나쁜지는 계산이 아니라 가치 판단이었다. 책임이 만든 사람·쓰는 사람·데이터 사이에 나뉜다는 데까지 가면 충분하다.&#10;▶ Q2는 STEP 2 ⑦ 판단보류 실험과 STEP 4 HOLD 셀에서 온다. 기계가 &quot;모르겠어요&quot;라고 말하게 한 건 학생 자신이다. 그 순간 결정은 사람에게 돌아오는데, 슬라이드 2에서 본 것처럼 그 사람이 없는 농장을 오늘 우리가 만들었다.&#10;▶ 마무리 한 문장: &quot;오늘 여러분이 쓴 규칙 한 줄이 언젠가 누군가의 밭에서 일하게 되는 날, 이 질문을 다시 꺼내 보세요. 여기는 이야기가 시작되는 곳입니다.&quot;&#10;【참고 · 2026-10 확인】 우리나라는 2026년 1월 22일부터 AI 기본법을 시행하고 있습니다. 사람의 생명·안전·기본권에 큰 영향을 주는 &#39;고영향 AI&#39;를 제공하는 사업자에게 위험관리, 설명, 사람의 관리·감독 같은 책무를 둡니다. EU도 AI법의 고위험 AI 규정을 2027년 12월부터 적용합니다(제품에 들어간 AI는 2028년 8월부터, 2026.7 개정으로 연기). 학생이 &quot;그럼 법이 정해 주나요?&quot;라고 물으면, 법이 정하는 건 만든 사업자의 책무이고 현장에서 누가 어떻게 판단할지는 여전히 우리가 생각할 몫이라고 답합니다."
+  data-speaker-notes="⏱ 3시간판 3분(시간표 안). 기본판은 예비가 1분이라 넘긴다(시간이 남으면 질문 두 개만 읽어 주고 &quot;집에 가서 생각해 보세요&quot;로 30초에 끝낸다). 2시간판은 띄우지 않는다.&#10;▶ 운영: 혼자 1분 동안 생각해 활동지 활동 8 칸에 한 줄로 적는다 → 선생님이 나올 수 있는 입장 두세 가지를 정리해 들려준다(1분). 정답은 없고, 선생님은 판정하지 않는다. 적은 답 옆에 &quot;왜?&quot;를 한 줄 더 붙여 보게 한다.&#10;▶ Q1은 STEP 2 ⑤ 홀드아웃 평가와 한 걸음 더(정밀도·재현율)에서 온다. 놓친 병(재현율)과 멀쩡한 잎을 병이라 한 것(정밀도) 중 어느 실수가 더 나쁜지는 계산이 아니라 가치 판단이었다. 책임이 만든 사람·쓰는 사람·데이터 사이에 나뉜다는 데까지 가면 충분하다.&#10;▶ Q2는 STEP 2 ⑦ 판단보류 실험과 STEP 4 HOLD 셀에서 온다. 기계가 &quot;모르겠어요&quot;라고 말하게 한 건 학생 자신이다. 그 순간 결정은 사람에게 돌아오는데, 슬라이드 2에서 본 것처럼 그 사람이 없는 농장을 오늘 우리가 만들었다.&#10;▶ 마무리 한 문장: &quot;오늘 여러분이 쓴 규칙 한 줄이 언젠가 누군가의 밭에서 일하게 되는 날, 이 질문을 다시 꺼내 보세요. 여기는 이야기가 시작되는 곳입니다.&quot;&#10;【참고 · 2026-10 확인】 우리나라는 2026년 1월 22일부터 AI 기본법을 시행하고 있습니다. 사람의 생명·안전·기본권에 큰 영향을 주는 &#39;고영향 AI&#39;를 제공하는 사업자에게 위험관리, 설명, 사람의 관리·감독 같은 책무를 둡니다. EU도 AI법의 고위험 AI 규정을 2027년 12월부터 적용합니다(제품에 들어간 AI는 2028년 8월부터, 2026.7 개정으로 연기). 학생이 &quot;그럼 법이 정해 주나요?&quot;라고 물으면, 법이 정하는 건 만든 사업자의 책무이고 현장에서 누가 어떻게 판단할지는 여전히 우리가 생각할 몫이라고 답합니다."
   class="sf-slide sf-r4 sf-r4-dark" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">이야기가 시작되는 곳</h1><p class="sf-subtitle">오늘 여러분이 직접 가르친 AI가 틀렸다면, 그다음 이야기는 누가 쓸까요?</p><span class="sf-caption" style="position:absolute;right:0;top:12px;color:rgba(250,250,247,.6);">서울로봇인공지능과학관</span></div><div class="sf-body sf-r4-reflect">
 <div style="display:flex;gap:30px;align-items:flex-start;background:rgba(250,250,247,0.08);border:1px solid rgba(250,250,247,0.18);border-radius:24px;padding:34px 44px;">
