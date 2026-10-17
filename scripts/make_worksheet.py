@@ -913,7 +913,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # ⑥ 앞 강제 나눔을 없애 앞의 도전 문항만 별도 쪽에 남지 않게 한다.
     bullet(doc, f"⑥ learningRate 를 0.1 로 올려 다시 학습했을 때 loss 는?{NBSP}{BLANK*6}")
     A("큰 값에서 내려가지 않고 평평해짐(검증 점수 50%). "
-      "「널뛴다」는 정답 아님(예전 견본 32장 시절 실측: 학습 24장·12회 반복에서 요동 없음).")
+      "「널뛴다」는 정답 아님(실측 30번: loss 8 안팎에서 평평, 검증 점수 30번 모두 50%).")
     _p_err = para(doc, "⑦ 점수의 오차 범위",
          size=11, before=14, after=8, indent=0.35)
     # 활동지는 ⑥과 ⑦을 자연스럽게 이어 한두 줄짜리 넘침 쪽을 흡수한다.
