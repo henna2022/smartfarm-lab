@@ -2135,27 +2135,28 @@ STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오�
   class="sf-slide sf-cap sf-cap-40-a"><div class="sf-header"><div class="sf-label">캡스톤 ③</div><h1 class="sf-title">AI 공통 시험</h1><p class="sf-subtitle">같은 사진으로 모든 방의 AI를 채점합니다.</p></div>
 <style>
 .sf-cap-40-a .sf-body{gap:32px;}
-.sf-cap-40-a .exam-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;padding:0 16px;color:#5C776B;font-size:24px;line-height:1.6;}
-.sf-cap-40-a .exam-flow p{margin:0;word-break:keep-all;overflow-wrap:normal;}
-.sf-cap-40-a .exam-panel{padding:44px 48px 36px;}
-.sf-cap-40-a .exam-scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;}
-.sf-cap-40-a .exam-score{margin:0;padding:0 24px;font-size:30px;line-height:1.4;}
-.sf-cap-40-a .exam-score + .exam-score{border-left:1px solid #DCE6DE;}
-.sf-cap-40-a .exam-score strong{display:block;margin-top:14px;font-size:88px;font-weight:800;line-height:1.15;}
-.sf-cap-40-a .exam-score strong span{font-size:32px;font-weight:700;}
-.sf-cap-40-a .exam-question{margin:36px 0 0;border-top:1px solid #DCE6DE;padding-top:30px;text-align:center;font-size:34px;font-weight:700;line-height:1.45;word-break:keep-all;}
+.sf-cap-40-a .exam-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:0;color:var(--mute);font-size:24px;line-height:1.5;}
+.sf-cap-40-a .exam-flow p{box-sizing:border-box;display:flex;align-items:center;justify-content:center;height:88px;margin:0;padding:20px 16px;border:1px solid var(--hairline);border-radius:16px;background:var(--paper);white-space:nowrap;}
+.sf-cap-40-a .exam-panel{padding:28px 32px 32px;}
+.sf-cap-40-a .exam-scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;text-align:center;align-items:stretch;}
+.sf-cap-40-a .exam-score{margin:0;padding:26px 24px;font-size:28px;line-height:1.4;color:var(--mute);background:var(--mint);border-radius:18px;display:flex;flex-direction:column;justify-content:center;}
+.sf-cap-40-a .exam-score strong{display:block;margin-top:14px;font-size:64px;font-weight:700;line-height:1.15;}
+.sf-cap-40-a .exam-score strong span{font-size:28px;font-weight:700;}
+.sf-cap-40-a .exam-score-focus{background:var(--primary);color:var(--ink);font-weight:700;}
+.sf-cap-40-a .exam-score-focus strong{font-size:88px;font-weight:800;}
+.sf-cap-40-a .exam-question{margin:28px 0 0;border-top:1px solid var(--hairline);padding-top:26px;text-align:center;font-size:30px;font-weight:600;line-height:1.45;word-break:keep-all;}
 </style>
 <div class="sf-body">
 <div class="exam-flow sf-caption">
 <p>① 「시험 시작」을 누릅니다</p>
-<p>② 내 STEP 2 모델이<br>한 장씩 판정합니다</p>
+<p>② 내 모델이 한 장씩 판정합니다</p>
 <p>③ 답안은 한 번만 냅니다</p>
-<p>④ 선생님이 마감하면<br>점수와 정답이 나옵니다</p>
+<p>④ 마감하면 점수·정답이 나옵니다</p>
 </div>
 <div class="sf-card exam-panel">
 <div class="exam-scores">
 <p class="exam-score">맞힘 <strong>10<span>점</span></strong></p>
-<p class="exam-score">판단보류 <strong>7<span>점</span></strong></p>
+<p class="exam-score exam-score-focus">판단보류 <strong>7<span>점</span></strong></p>
 <p class="exam-score">틀림 <strong>0<span>점</span></strong></p>
 </div>
 <p class="exam-question">왜 판단보류가 틀림보다 점수가 높을까요?</p>
