@@ -766,19 +766,22 @@ export function SupabasePanel({
       {/* @container: 허브(272px)·STEP 오른쪽 단(약 526px)처럼 576px 안 되는 패널에서는 「public.」
           접두어를 숨겨 표 이름 자리를 만든다 (긴 라벨·상태 칩과 함께여도 sensor_readings 가 다 보이게) */}
       <div className="@container flex items-center gap-1.5 px-4 py-3 bg-[#1f2933]">
-        <Database className="w-4 h-4 text-white shrink-0" />
-        <span className="text-[13px] font-bold text-white whitespace-nowrap">
-          {shownHeaderLabel}
-        </span>
-        <span className="text-xs font-mono text-[#9aa5b1] truncate max-sm:overflow-visible max-sm:whitespace-normal max-sm:break-all">
-          <span className="hidden @xl:inline">public.</span>
-          {table}
-        </span>
+        {/* 칩 자리를 남기고 표 이름은 통째로 줄바꿈한다 */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-white whitespace-nowrap">
+            <Database className="w-4 h-4 text-white shrink-0" />
+            {shownHeaderLabel}
+          </span>
+          <span className="shrink-0 text-xs font-mono text-[#9aa5b1] whitespace-nowrap">
+            <span className="hidden @xl:inline">public.</span>
+            {table}
+          </span>
+        </div>
         {/* 출처·상태 칩 — 실제로 갱신되는 표(cloud)만 연결 상태를 말하고, 이 PC 표는 「이 PC」만.
             색만으로 말하지 않게 아이콘과 글자를 함께 둔다 */}
         {source === "cloud" && status ? (
           <span
-            className={`ml-auto inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
+            className={`ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
               status.tone === "ok"
                 ? "bg-g3 text-g1"
                 : status.tone === "warn"
@@ -796,7 +799,7 @@ export function SupabasePanel({
             {status.text}
           </span>
         ) : source === "local" ? (
-          <span className="ml-auto text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap bg-[#334155] text-[#cbd5e1]">
+          <span className="ml-auto shrink-0 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap bg-[#334155] text-[#cbd5e1]">
             {pick(lang, "이 PC", "This PC")}
           </span>
         ) : null}

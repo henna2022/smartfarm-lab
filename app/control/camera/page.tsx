@@ -42,7 +42,7 @@ import {
 } from "../shared";
 import { aiLabelText, AI_LABEL_EN } from "../displayMaps";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, TASK_DEFS, ripenessPercent, savedModelTask } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, TASK_DEFS, ripenessPercent, savedModelTask, roomUsesRipeness } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   checkCameraCode,
@@ -581,8 +581,10 @@ export default function CameraStationPage() {
   const [modelMeta, setModelMeta] = useState<LoadedModel["meta"] | null>(null);
   const [blockedTask, setBlockedTask] = useState<LoadedModel["meta"]["task"]>();
   // 모델을 불러오는 동안(약 1초)에도 부제가 잎으로 보였다가 바뀌지 않게, 저장 메타의 모드를 먼저 동기로 읽는다.
+  //   저장 모델이 아직 없으면 STEP 2 에서 고른 모드를 따른다(익음으로 고르고 학습 전이면 딸기 문구).
   //   방이 정해지기 전(서버 렌더·하이드레이션 첫 렌더)에는 모드를 모르므로 null — 모드 문구 자리는 비우거나 중립 낱말로 둔다.
-  const isRipeness = room === NO_ROOM ? null : (modelMeta?.task ?? blockedTask ?? savedModelTask(room)) === "ripeness";
+  const savedTask = modelMeta?.task ?? blockedTask ?? savedModelTask(room);
+  const isRipeness = room === NO_ROOM ? null : savedTask ? savedTask === "ripeness" : roomUsesRipeness(room);
   const c = getCopy(isRipeness)[lang];
   // "blocked": 학습 메타는 있는데 모델을 못 불러옴 — 브라우저 저장(IndexedDB)이 제한된 PC.
   //            (같은 탭에서 STEP 2를 마치고 오면 trainer의 메모리 폴백으로 "ready"가 된다)

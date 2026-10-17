@@ -1788,7 +1788,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   });
 
   // 익음 모드 방의 허브: STEP 2 카드 부제가 모드를 따르고, 영어 화면 diagnoses 표는 저장값(한국어)을 표시만 바꾼다
-  test("6f. 허브 — 익음 모드 카드 부제, 영어 diagnoses 표의 crop·label 표시", async ({ page }) => {
+  test("6f. 허브·STEP 4 — 익음 모드 문구, 영어 diagnoses 표의 crop·label 표시", async ({ page }) => {
     await lockRoom(page);
     await page.addInitScript(
       ([key, state]) => {
@@ -1806,6 +1806,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         },
       ] as const
     );
+    // 학습 전(저장 모델 없음)이어도 STEP 4 문구는 STEP 2 에서 고른 익음 모드를 따른다
+    await page.goto("/control/camera");
+    await expect(page.getByText(/(진짜|견본) 딸기를/).first()).toBeVisible();
     await page.goto("/control");
     await expect(page.getByText("딸기 익음 판별 AI를 학습시켜요")).toBeVisible();
     await page.evaluate(() => localStorage.setItem("dg_lang", "en"));

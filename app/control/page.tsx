@@ -44,7 +44,7 @@ const STATIONS: {
     n: 2,
     Icon: Search,
     title: { ko: "AI 비전 학습", en: "Train an AI vision model" },
-    desc: { ko: "병해충 찾는 AI를 학습시켜요", en: "Train an AI to spot pests and disease" },
+    desc: { ko: "잎 질병을 찾는 AI를 학습시켜요", en: "Train an AI to spot leaf disease" },
   },
   {
     key: "sensor",
