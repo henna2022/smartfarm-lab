@@ -3752,11 +3752,13 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     lang,
                     <>
                       <b>내 모델</b>에 시험 문제 한 장을 무작위로 넣어봐요. 신뢰도가{" "}
-                      <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)}로 남겨요.
+                      <b>{HOLD_THRESHOLD}% 미만</b>
+                      {isRipeness ? <>이어도 이웃 두 단계로 좁혀지면 구간으로, 그것도 안 되면 {holdLabelText(lang)}로 남겨요.</> : <>이면 {holdLabelText(lang)}로 남겨요.</>}
                     </>,
                     <>
                       Feed <b>your model</b> a random test question. Below{" "}
-                      <b>{HOLD_THRESHOLD}% confidence</b> it says {holdLabelText(lang)}.
+                      <b>{HOLD_THRESHOLD}% confidence</b>{" "}
+                      {isRipeness ? <>it still gives a range if two neighboring stages cover the answer, otherwise {holdLabelText(lang)}.</> : <>it says {holdLabelText(lang)}.</>}
                     </>
                   )}
                 </p>
@@ -3818,8 +3820,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                                 )
                               : pick(
                                   lang,
-                                  `신뢰도 ${lastDiag.confidence}%: ${HOLD_THRESHOLD}% 미만이라 판정을 보류했어요.`,
-                                  `Confidence ${lastDiag.confidence}%: below ${HOLD_THRESHOLD}%, so the judgment was held.`
+                                  `신뢰도 ${lastDiag.confidence}%: ${HOLD_THRESHOLD}% 미만${isRipeness ? "이고 이웃 두 단계로도 좁혀지지 않아" : "이라"} 판정을 보류했어요.`,
+                                  `Confidence ${lastDiag.confidence}%: below ${HOLD_THRESHOLD}%${isRipeness ? " and not narrowed to two neighboring stages" : ""}, so the judgment was held.`
                                 )}
                           </p>
                         </>
