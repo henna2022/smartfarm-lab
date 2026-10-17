@@ -675,7 +675,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [holdoutNotice, setHoldoutNotice] = useState<string | null>(null);
 
   // ── ④ 학습 ──
-  const [epochs, setEpochs] = useState(15);
+  const [epochs, setEpochs] = useState(TASK_DEFS[chosenTask ?? "leaf"].reference.epochs); // 모드마다 기본 epoch 가 다르다(잎 15, 익음 30)
   // F3 — 코드 셀에서 편집하는 학습률. trainer.ts의 createHead(numClasses, learningRate)로
   // 그대로 전달된다(고정값 tf.train.adam(0.001) 대신 파라미터화).
   const [learningRate, setLearningRate] = useState(LR_DEFAULT);
@@ -684,7 +684,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // 파싱은 통과했지만 범위를 벗어나 클램프했을 때만 뜨는 한 줄 안내(오류 아님)
   const [configNotice, setConfigNotice] = useState<string | null>(null);
   const ta = useTestAnswers();
-  useTestFill(configCode, setConfigCode, ta?.["yolo.config"], CONFIG_TEMPLATE);
+  // 테스트 모드 정답의 epochs 도 이 모드의 기본값으로 맞춘다(⑤ 참고 수치와 같은 조건)
+  useTestFill(configCode, setConfigCode, ta?.["yolo.config"]?.replace(/epochs: \d+/, `epochs: ${taskDef.reference.epochs}`), CONFIG_TEMPLATE);
   // 이번 모델이 실제로 학습한 epoch — 학습 완료 후 슬라이더를 미리 움직여도(다음 실험
   // 준비) 실험 기록·저장 메타는 이 스냅샷 값으로 남는다
   const trainedEpochs = useRef(epochs);
@@ -814,6 +815,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           if (initializedRoom.current !== room) {
             initializedRoom.current = room;
             setTask(initialTask);
+            setEpochs(TASK_DEFS[initialTask].reference.epochs);
             setSamples(Object.fromEntries(TASK_DEFS[initialTask].classes.map((c) => [c.key, []])));
             setBundled(Object.fromEntries(TASK_DEFS[initialTask].classes.map((c) => [c.key, "none" as const])));
           }
@@ -1323,7 +1325,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
   // F3 — 학습 설정 코드 셀 실행: 파싱·클램프를 통과하면 그 값으로 바로 학습을 시작한다
   const runConfigCell = () => {
-    const res = parseConfigCell(configCode, lang);
+    const res = parseConfigCell(configCode, lang, taskDef.reference.epochs);
     if (!res.ok) {
       setConfigError(res.error);
       setConfigNotice(null);

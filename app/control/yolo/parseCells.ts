@@ -22,7 +22,8 @@ type ConfigParse =
   | { ok: true; epochs: number; learningRate: number; notice: string | null }
   | { ok: false; error: string };
 
-export function parseConfigCell(input: string, lang: Lang): ConfigParse {
+// recommendedEpochs — 「___」 자리에 안내하는 권장값(모드마다 다르다: lib/leafModelConstants.ts TASK_DEFS[모드].reference.epochs)
+export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 15): ConfigParse {
   const err = (error: string): ConfigParse => ({ ok: false, error });
   const m = (ko: string, en: string) => err(pick(lang, ko, en));
   const s = normalizeSpaces(input).trim();
@@ -109,8 +110,8 @@ export function parseConfigCell(input: string, lang: Lang): ConfigParse {
   if (!/^-?\d+$/.test(epochsTok)) {
     if (epochsTok === "___")
       return m(
-        "___ 자리에 반복 횟수(5~30)를 직접 써 넣어요. 기본 권장은 15예요.",
-        "Type the number of training rounds (5-30) in place of ___. The default recommendation is 15."
+        `___ 자리에 반복 횟수(5~30)를 직접 써 넣어요. 기본 권장은 ${numJosa(recommendedEpochs, "예요")}.`,
+        `Type the number of training rounds (5-30) in place of ___. The default recommendation is ${recommendedEpochs}.`
       );
     // 콤마 뒤에 공백 없이 다음 항목이 바로 붙은 경우(예: 15,learningRate:) — 숫자는 제대로
     // 썼는데 "정수로 써요"라고 하면 엉뚱한 데를 고치게 된다. sensor 의 SELECT 파서와

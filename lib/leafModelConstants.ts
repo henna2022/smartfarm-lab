@@ -37,7 +37,8 @@ export interface ClassDef {
 }
 /** ⑤ 평가 아래 참고 수치 — 같은 견본·같은 방식으로 runs 번 학습·채점한 기본 시험 정확도(%).
  *  출처: docs/reports/모델_성능_측정_20261017.md (scripts/benchmark_models.mjs, 2026-10-17)
- *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out 결과.json (약 7분), 바뀌면 여기 값을 고친다 */
+ *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out 결과.json (약 7분, 익음만은 --modes ripeness 약 5분), 바뀌면 여기 값을 고친다.
+ *  epochs 는 그 모드의 기본 epoch 이기도 하다(코드 셀 빈칸 안내·슬라이더 초깃값·테스트 모드 정답이 이 값을 따른다) */
 export interface ReferenceScore {
   mean: number;
   min: number;
@@ -70,7 +71,7 @@ export const TASK_DEFS: Record<TaskKey, {
       { key: "ripe", sampleKey: "ripe", name: "다 익음", nameEn: "Ripe", color: "#C0392B", glyph: "▲" },
     ],
     positiveKey: "ripe", positive: "익음", negative: "아직",
-    reference: { mean: 86.4, min: 73.3, max: 100, sd: 8.0, tests: 15, runs: 30, epochs: 15, learningRate: 0.001 },
+    reference: { mean: 90.2, min: 80, max: 100, sd: 6.6, tests: 15, runs: 30, epochs: 30, learningRate: 0.001 }, // 익음 기본 epoch 30(2026-10-17 15 → 30)
   },
 };
 /** 잎 클래스 이름: 인덱스가 곧 라벨 (0=건강, 1=병해) */

@@ -50,6 +50,11 @@ const MODES = {
 };
 const EMBED_DIM = 1280;
 const HOLD_THRESHOLD = 0.75;
+const RANGE_MASS = 0.9; // 출처: lib/leafModelConstants.ts RANGE_MASS (익음 구간 판정)
+// 출처: lib/leafModelConstants.ts TASK_DEFS[모드].reference.epochs — 학생 흐름의 기본 epoch.
+// 비교 epoch 는 기본값 말고 학생 미션(5, 15, 30)의 나머지 둘.
+const BASE_EPOCHS = { leaf: 15, ripeness: 30 };
+const COMPARE_EPOCHS = { leaf: [5, 30], ripeness: [5, 15] };
 const progress = (text) => { document.querySelector("#status").textContent = text; return window.reportProgress(text); };
 const shuffle = (values) => {
   const a = values.slice();
@@ -129,7 +134,7 @@ async function trainAndPredict(train, test, numClasses, epochs) {
 
 function evaluate(test, probs, numClasses) {
   const matrix = Array.from({ length: numClasses }, () => Array(numClasses).fill(0));
-  let correct = 0, held = 0, decidedCorrect = 0;
+  let correct = 0, held = 0, decidedCorrect = 0, ranged = 0, rangedCorrect = 0;
   const ripenessSums = Array(numClasses).fill(0), ripenessCounts = Array(numClasses).fill(0);
   probs.forEach((row, i) => {
     let predicted = 0;
@@ -139,6 +144,11 @@ function evaluate(test, probs, numClasses) {
     if (truth === predicted) correct++;
     const isHeld = row[predicted] < HOLD_THRESHOLD;
     if (isHeld) held++; else if (truth === predicted) decidedCorrect++;
+    // 구간 판정(3단계): 확신도는 낮아도 이웃 두 단계에 확률이 몰렸으면 「A~B 사이」로 답한다(학습 범위 검사는 뺀 값)
+    if (isHeld && numClasses === 3) {
+      const lo = row[0] + row[1] >= RANGE_MASS ? 0 : row[1] + row[2] >= RANGE_MASS ? 1 : -1;
+      if (lo >= 0) { ranged++; if (truth === lo || truth === lo + 1) rangedCorrect++; }
+    }
     if (numClasses === 3) {
       // 출처: lib/leafModelConstants.ts ripenessPercent.
       ripenessSums[truth] += Math.round(row[1] * 50 + row[2] * 100);
@@ -157,6 +167,9 @@ function evaluate(test, probs, numClasses) {
     accuracy: correct / test.length, matrix, perClass,
     macroF1: perClass.reduce((s, m) => s + m.f1, 0) / numClasses,
     holdRate: held / test.length,
+    rangeRate: numClasses === 3 ? ranged / test.length : null,
+    rangeCoverage: numClasses === 3 && ranged ? rangedCorrect / ranged : null,
+    holdAfterRangeRate: numClasses === 3 ? (held - ranged) / test.length : null,
     decidedAccuracy: test.length === held ? null : decidedCorrect / (test.length - held),
     ripenessByActual: numClasses === 3 ? ripenessSums.map((s, i) => s / ripenessCounts[i]) : null
   };
@@ -183,31 +196,32 @@ async function runMode(mode, samples, runs) {
     });
     // 잎 편향 시험도 이 기본 모델의 같은 가중치로 판정한다.
     const biasTest = mode === "leaf" ? samples.bias_test.map((emb) => ({ emb, label: 0 })) : [];
-    const baseProbs = await trainAndPredict(train, test.concat(biasTest), spec.keys.length, 15);
+    const baseEpochs = BASE_EPOCHS[mode];
+    const baseProbs = await trainAndPredict(train, test.concat(biasTest), spec.keys.length, baseEpochs);
     const base = evaluate(test, baseProbs.slice(0, test.length), spec.keys.length);
     base.binary = binaryFold(base.matrix, spec.positive);
     const smallTrain = spec.keys.flatMap((_, label) => shuffle(train.filter((s) => s.label === label)).slice(0, 4));
-    const small = evaluate(test, await trainAndPredict(smallTrain, test, spec.keys.length, 15), spec.keys.length).accuracy;
+    const small = evaluate(test, await trainAndPredict(smallTrain, test, spec.keys.length, baseEpochs), spec.keys.length).accuracy;
     const noise = {};
     for (const k of spec.noise) {
       const changed = new Set(shuffle(train).slice(0, k));
       const noisy = train.map((s) => changed.has(s) ? { emb: s.emb, label: (s.label + 1) % spec.keys.length } : s);
-      noise[k] = evaluate(test, await trainAndPredict(noisy, test, spec.keys.length, 15), spec.keys.length).accuracy;
+      noise[k] = evaluate(test, await trainAndPredict(noisy, test, spec.keys.length, baseEpochs), spec.keys.length).accuracy;
     }
     const epochs = {};
-    for (const n of [5, 30]) epochs[n] = evaluate(test, await trainAndPredict(train, test, spec.keys.length, n), spec.keys.length).accuracy;
+    for (const n of COMPARE_EPOCHS[mode]) epochs[n] = evaluate(test, await trainAndPredict(train, test, spec.keys.length, n), spec.keys.length).accuracy;
     let bias = null;
     if (mode === "leaf") {
       const before = evaluate(biasTest, baseProbs.slice(test.length), 2);
       const fixedTrain = train.concat(samples.bias_fix.map((emb) => ({ emb, label: 0 })));
-      const fixedProbs = await trainAndPredict(fixedTrain, test.concat(biasTest), 2, 15);
+      const fixedProbs = await trainAndPredict(fixedTrain, test.concat(biasTest), 2, baseEpochs);
       const fixedTest = evaluate(test, fixedProbs.slice(0, test.length), 2);
       const after = evaluate(biasTest, fixedProbs.slice(test.length), 2);
       bias = { beforeCorrect: Math.round(before.accuracy * biasTest.length), afterCorrect: Math.round(after.accuracy * biasTest.length), testAccuracyAfter: fixedTest.accuracy };
     }
     results.push({ testCount: test.length, base, smallAccuracy: small, noiseAccuracy: noise, epochAccuracy: epochs, bias });
   }
-  return { classes: spec.names, runs: results };
+  return { classes: spec.names, baseEpochs: BASE_EPOCHS[mode], runs: results };
 }
 
 window.runBenchmark = async ({ runs, modes }) => {
@@ -284,10 +298,14 @@ function summarize(raw, elapsedMs, runCount) {
     const runs = data.runs, matrix = addMatrices(runs.map((r) => r.base.matrix));
     const folded = binaryFromMatrix(matrix, mode === "leaf" ? 1 : 2);
     summary.modes[mode] = {
-      classes: data.classes, testCountPerRun: runs[0].testCount,
+      classes: data.classes, baseEpochs: data.baseEpochs, testCountPerRun: runs[0].testCount,
       base: {
         accuracy: stats(runs.map((r) => r.base.accuracy)), macroF1: stats(runs.map((r) => r.base.macroF1)),
-        holdRate: stats(runs.map((r) => r.base.holdRate)), decidedAccuracy: stats(runs.map((r) => r.base.decidedAccuracy)),
+        holdRate: stats(runs.map((r) => r.base.holdRate)),
+        rangeRate: mode === "ripeness" ? stats(runs.map((r) => r.base.rangeRate)) : null,
+        rangeCoverage: mode === "ripeness" ? stats(runs.map((r) => r.base.rangeCoverage)) : null,
+        holdAfterRangeRate: mode === "ripeness" ? stats(runs.map((r) => r.base.holdAfterRangeRate)) : null,
+        decidedAccuracy: stats(runs.map((r) => r.base.decidedAccuracy)),
         confusionMatrixTotal: matrix,
         perClass: data.classes.map((name, i) => ({ name, precision: ratio(matrix[i][i], matrix.reduce((s, row) => s + row[i], 0)), recall: ratio(matrix[i][i], matrix[i].reduce((s, n) => s + n, 0)), f1: f1FromMatrix(matrix, i) })),
         positiveFold: folded,
@@ -295,7 +313,7 @@ function summarize(raw, elapsedMs, runCount) {
       },
       smallAccuracy: stats(runs.map((r) => r.smallAccuracy)),
       noiseAccuracy: Object.fromEntries(Object.keys(runs[0].noiseAccuracy).map((k) => [k, stats(runs.map((r) => r.noiseAccuracy[k]))])),
-      epochAccuracy: Object.fromEntries([5, 30].map((n) => [n, stats(runs.map((r) => r.epochAccuracy[n]))])),
+      epochAccuracy: Object.fromEntries(Object.keys(runs[0].epochAccuracy).map((n) => [n, stats(runs.map((r) => r.epochAccuracy[n]))])),
       bias: mode === "leaf" ? {
         beforeCorrect: stats(runs.map((r) => r.bias.beforeCorrect)), afterCorrect: stats(runs.map((r) => r.bias.afterCorrect)),
         testAccuracyAfter: stats(runs.map((r) => r.bias.testAccuracyAfter))
@@ -327,9 +345,11 @@ function markdown(summary) {
   const lines = ["# 스마트팜 실습실 모델 성능 측정", "", `- 회차: 모드별 ${summary.runs}회`, `- 백엔드: ${summary.backend}`, `- 걸린 시간: ${(summary.elapsedMs / 1000).toFixed(1)}초`, ""];
   for (const [mode, data] of Object.entries(summary.modes)) {
     const title = mode === "leaf" ? "잎 질병 모델" : "익음 정도 모델";
-    lines.push(`## ${title}`, "", `시험 문제는 회차마다 ${data.testCountPerRun}장입니다.`, "", "| 지표 | 결과 |", "|---|---:|",
+    lines.push(`## ${title}`, "", `시험 문제는 회차마다 ${data.testCountPerRun}장, 기본 epoch ${data.baseEpochs}입니다.`, "", "| 지표 | 결과 |", "|---|---:|",
       `| 기본 시험 정확도 | ${pct(data.base.accuracy)} |`, `| Macro F1 | ${pct(data.base.macroF1)} |`,
-      `| 판단보류 비율 | ${pct(data.base.holdRate)} |`, `| 판단한 것만의 정확도 | ${pct(data.base.decidedAccuracy)} |`,
+      `| 판단보류 비율(확신도 75% 미만, 학습 범위 검사는 뺀 값) | ${pct(data.base.holdRate)} |`,
+      ...(data.base.rangeRate ? [`| 그중 구간 판정으로 답한 비율 | ${pct(data.base.rangeRate)} |`, `| 구간 판정의 정답 포함률 | ${pct(data.base.rangeCoverage)} |`, `| 구간 판정 뒤 남는 판단보류 비율 | ${pct(data.base.holdAfterRangeRate)} |`] : []),
+      `| 판단한 것만의 정확도 | ${pct(data.base.decidedAccuracy)} |`,
       `| 클래스당 4장 학습 정확도 | ${pct(data.smallAccuracy)} |`);
     for (const [k, value] of Object.entries(data.noiseAccuracy)) lines.push(`| 라벨 ${k}장 오염 정확도 | ${pct(value)} |`);
     for (const [k, value] of Object.entries(data.epochAccuracy)) lines.push(`| epoch ${k} 정확도 | ${pct(value)} |`);
