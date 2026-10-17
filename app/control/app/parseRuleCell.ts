@@ -150,8 +150,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         const ex = numericSpecs[0];
         return pick(
           lang,
-          `이 조건은 판서대로 ${varName} ${ex.op} ${ex.value} 로 써요. 지금 입력: 「${opCh}」`,
-          `Write this condition as on the board: ${varName} ${ex.op} ${ex.value}. You typed: "${opCh}"`
+          `이 조건은 ${varName} ${ex.op} ${ex.value} 로 써요. 지금 입력: 「${opCh}」`,
+          `Write this condition as ${varName} ${ex.op} ${ex.value}. You typed: "${opCh}"`
         );
       }
       iRef.i += 1;
@@ -220,8 +220,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         const [tk, te] = gotClause(valTok);
         return pick(
           lang,
-          `기준값은 판서대로 써요: ${varName} ${spec.op} ${spec.value}. ${tk}`,
-          `Use the threshold from the whiteboard: ${varName} ${spec.op} ${spec.value}. ${te}`
+          `기준값은 ${varName} ${spec.op} ${spec.value} 로 써요. ${tk}`,
+          `Use the threshold ${varName} ${spec.op} ${spec.value}. ${te}`
         );
       }
       iRef.i += valTok.length;
@@ -320,8 +320,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         );
       return pick(
         lang,
-        `${condBare}는 숫자 변수라 비교해서 써요. 판서: ${condBare} ${ex.op} ${ex.value}. 지금 입력: 「${condTok}」`,
-        `${condBare} is a number variable, so compare it. Board: ${condBare} ${ex.op} ${ex.value}. You typed: "${condTok}"`
+        `${condBare}는 숫자 변수라 ${condBare} ${ex.op} ${ex.value} 처럼 비교해서 써요. 지금 입력: 「${condTok}」`,
+        `${condBare} is a number variable, so compare it, like ${condBare} ${ex.op} ${ex.value}. You typed: "${condTok}"`
       );
     }
 
@@ -330,8 +330,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
       return pick(lang, `${LOWER_KO} 지금 입력: 「${condTok}」`, `${LOWER_EN} You typed: "${condTok}"`);
     return pick(
       lang,
-      `「${condBare || condTok}」는 오늘 배운 변수가 아니에요. 판서의 변수 표에서 골라요.`,
-      `"${condBare || condTok}" isn't one of today's variables. Pick one from the whiteboard.`
+      `「${condBare || condTok}」는 오늘 배운 변수가 아니에요.`,
+      `"${condBare || condTok}" isn't one of today's variables.`
     );
   };
 
@@ -411,8 +411,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
   // or 는 오늘 범위 밖이다. 여기서 안 받으면 "콜론을 붙여 써요" 같은 엉뚱한 안내가 나간다.
   if (/ (?:or|\|\|) /i.test(condPart))
     return m(
-      "오늘은 and 만 써요. and 는 둘 다 참일 때만 발동해요. (or 는 둘 중 하나만 참이어도 발동하는 말이에요)",
-      'Today we only use "and". It fires only when both are true. ("or" fires when either one is true.)'
+      "오늘은 and 만 써요.",
+      'Today we only use "and".'
     );
 
   let matched: Matched;
@@ -456,8 +456,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
 
     if (isDeadRulePair(matched.condition, matched2.condition))
       return m(
-        `한 값이 「${matched.condition}」이면서 동시에 「${matched2.condition}」일 수는 없어요. 이렇게 묶으면 규칙이 절대 발동하지 않아요. 서로 다른 변수를 묶어 보세요.`,
-        `A value can't be both "${matched.condition}" and "${matched2.condition}" at the same time. Combined this way, the rule can never fire. Combine conditions on different variables instead.`
+        `한 값이 「${matched.condition}」이면서 동시에 「${matched2.condition}」일 수는 없어요. 서로 다른 변수를 묶어요.`,
+        `A value can't be both "${matched.condition}" and "${matched2.condition}" at the same time. Combine conditions on different variables.`
       );
   } else {
     const only = readCondition(":");
@@ -481,8 +481,8 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
     if (ACTION_FNS[actBare.toLowerCase()] !== undefined)
       return m(`${LOWER_KO} 지금 입력: 「${actTok}」`, `${LOWER_EN} You typed: "${actTok}"`);
     return m(
-      `「${actBare || actTok}」는 오늘 배운 행동 함수가 아니에요. 판서의 행동 표에서 골라요.`,
-      `"${actBare || actTok}" isn't one of today's action functions. Pick one from the whiteboard.`
+      `「${actBare || actTok}」는 오늘 배운 행동 함수가 아니에요.`,
+      `"${actBare || actTok}" isn't one of today's action functions.`
     );
   }
   if (actTok !== `${actBare}()`) {

@@ -5,7 +5,6 @@
 //   ▸ 답을 고르고 "채점하기"를 누르면 자동 채점 + 해설이 공개돼요.
 //   ▸ 점수는 방(room)별 실습 상태에 저장되어 교사확인 화면 배지에도 보여요.
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import {
   useRoom,
   useRoomState,
@@ -26,9 +25,6 @@ import {
   RotateCcw,
   PartyPopper,
   Lightbulb,
-  Trophy,
-  ThumbsUp,
-  BookOpen,
   Target,
   Home,
 } from "lucide-react";
@@ -52,35 +48,35 @@ const QUIZZES_KO: Quiz[] = [
     q: "공공데이터 인증키는 다른 사람에게 알려줘도 안전하다.",
     options: OX,
     answer: "X",
-    explain: "인증키는 '출입증'과 같아요. 남에게 알려주면 안 되고, 나만 써야 해요.",
+    explain: "인증키는 출입증과 같아서 나만 써야 해요.",
   },
   {
     type: "mc",
     q: "AI에게 정답 사진을 여러 번 반복해 보여주는 횟수를 뭐라 할까요?",
     options: ["라벨", "epoch", "loss", "픽셀"],
     answer: "epoch",
-    explain: "학습 데이터를 처음부터 끝까지 한 바퀴 보여주는 것을 1 epoch(에폭)이라고 해요.",
+    explain: "학습 데이터를 처음부터 끝까지 한 바퀴 보여주는 것을 1 epoch라고 해요.",
   },
   {
     type: "ox",
     q: "epoch를 무한정 늘리면 정확도도 계속 무한정 올라간다.",
     options: OX,
     answer: "X",
-    explain: "어느 지점부터는 더 늘려도 정확도가 거의 안 올라요(수확체감). 오히려 과적합이 될 수도 있어요.",
+    explain: "어느 지점부터는 정확도가 거의 안 오르고, 과적합이 될 수도 있어요.",
   },
   {
     type: "mc",
     q: "건강한 잎을 'AI가 병이라고' 잘못 예측한 것을 무엇이라 할까요?",
     options: ["정탐", "오탐", "누락", "정확도"],
     answer: "오탐",
-    explain: "오탐(거짓양성, FP)이에요. 병이 아닌데 병이라고 잘못 알린 경우예요.",
+    explain: "오탐(FP)은 병이 아닌데 병이라고 알린 경우예요.",
   },
   {
     type: "mc",
     q: "센서 값을 재서 인터넷으로 DB에 보내는 작은 컴퓨터는?",
     options: ["GPU", "ESP32", "모니터", "스피커"],
     answer: "ESP32",
-    explain: "ESP32는 온습도 같은 센서 값을 인터넷으로 데이터베이스에 보내주는 작은 컴퓨터예요.",
+    explain: "ESP32는 센서 값을 인터넷으로 데이터베이스에 보내는 작은 컴퓨터예요.",
   },
   {
     type: "mc",
@@ -88,7 +84,7 @@ const QUIZZES_KO: Quiz[] = [
     options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
     answer: "UPDATE",
     explain:
-      "UPDATE는 이미 있는 줄의 값을 바꾸고, INSERT는 새 줄을 넣어요. 보드에 LCD 이름을 띄우고 GPIO 핀을 시험한 반은 update ... set ... where ... 를 직접 쳐 봤어요. 체험 모드로 한 자리는 그 문장을 판서에서 읽었고요. 측정값이 쌓이는 건 INSERT, 상태 한 줄을 바꾸는 건 UPDATE예요.",
+      "UPDATE는 이미 있는 줄의 값을 바꾸고, INSERT는 새 줄을 넣어요. STEP 3의 update ... set ... where ... 문장이 UPDATE예요.",
   },
   {
     type: "ox",
@@ -96,14 +92,14 @@ const QUIZZES_KO: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "18번이 LED, 19번이 팬, 23번이 펌프인 건 그렇게 배선했기 때문이에요. 26번과 27번처럼 아무것도 연결하지 않은 핀은 신호를 보내도 아무 일이 없어요. 배선도 없이 핀 번호만 보면 알 수 없어요. 그래서 실물 보드가 있는 자리는 신호를 보내고 관찰해서 알아냈어요.",
+      "18번이 LED, 19번이 팬, 23번이 펌프인 건 그렇게 배선했기 때문이에요. 아무것도 연결하지 않은 26·27번은 신호를 보내도 아무 일이 없어요.",
   },
   {
     type: "ox",
     q: "AI 진단 신뢰도가 75% 미만이면, 앱은 함부로 단정하지 않고 판단을 보류하는 게 안전하다.",
     options: OX,
     answer: "O",
-    explain: "확신이 낮을 때 억지로 단정하면 오히려 위험해요. 보류하고 사람이 다시 확인하는 게 안전해요.",
+    explain: "확신이 낮으면 보류하고 사람이 다시 확인하는 게 안전해요.",
   },
   {
     type: "ox",
@@ -111,14 +107,14 @@ const QUIZZES_KO: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "신뢰도는 AI가 고른 단계가 맞다고 얼마나 확신하는지예요. 익음 정도는 세 단계 확률에 0·50·100점을 매겨 평균 낸 값으로, 딸기가 얼마나 익었는지를 말해요. 그래서 '반쯤 익음'을 96% 확신해도 익음 정도는 52%가 나올 수 있어요.",
+      "신뢰도는 AI가 고른 단계를 얼마나 확신하는지, 익음 정도는 세 단계 확률에 0·50·100점을 매겨 평균 낸 값이에요.",
   },
   {
     type: "mc",
     q: "'토양수분이 40% 아래면 물을 준다'처럼 조건⁠→⁠행동을 묶은 것을 무엇이라 할까요?",
     options: ["데이터베이스", "자동화 규칙", "센서", "API(프로그램끼리 데이터를 주고받는 창구)"],
     answer: "자동화 규칙",
-    explain: "조건(만약 ~하면)과 행동(~한다)을 묶은 것을 자동화 규칙이라고 해요. 스마트팜의 핵심이에요.",
+    explain: "조건과 행동을 묶은 것을 자동화 규칙이라고 해요.",
   },
 ];
 
@@ -128,7 +124,7 @@ const QUIZZES_EN: Quiz[] = [
     q: "It's safe to share your public-data API key with anyone else.",
     options: OX,
     answer: "X",
-    explain: "An API key is like an ID badge. Never share it with anyone. Only you should use it.",
+    explain: "An API key is like an ID badge, so only you should use it.",
   },
   {
     type: "mc",
@@ -142,23 +138,21 @@ const QUIZZES_EN: Quiz[] = [
     q: "Increasing the number of epochs without limit keeps raising accuracy without limit.",
     options: OX,
     answer: "X",
-    explain:
-      "Past a certain point, more epochs barely raise accuracy (diminishing returns): and can even lead to overfitting.",
+    explain: "Past a certain point, accuracy barely rises and the model can overfit.",
   },
   {
     type: "mc",
     q: "What do we call it when the AI wrongly predicts a healthy leaf as diseased?",
     options: ["true positive", "false positive", "miss", "accuracy"],
     answer: "false positive",
-    explain: "It's a false positive (FP). Flagging something as diseased when it actually isn't.",
+    explain: "A false positive (FP) flags a leaf as diseased when it isn't.",
   },
   {
     type: "mc",
     q: "What's the small computer that measures sensor values and sends them to a database over the internet?",
     options: ["GPU", "ESP32", "Monitor", "Speaker"],
     answer: "ESP32",
-    explain:
-      "ESP32 is a small computer that sends sensor readings like temperature and humidity to a database over the internet.",
+    explain: "ESP32 is a small computer that sends sensor readings to a database over the internet.",
   },
   {
     type: "mc",
@@ -166,7 +160,7 @@ const QUIZZES_EN: Quiz[] = [
     options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
     answer: "UPDATE",
     explain:
-      "UPDATE changes a row that already exists; INSERT adds a brand-new row. In STEP 3, when you typed a command to show your name on the LCD and test the GPIO pins, that statement was update ... set ... where ... (if your seat ran in practice mode, you read the same statement from the whiteboard). Readings piling up is INSERT; changing one state value is UPDATE.",
+      "UPDATE changes a row that already exists; INSERT adds a new row. The update ... set ... where ... in STEP 3 was an UPDATE.",
   },
   {
     type: "ox",
@@ -174,15 +168,14 @@ const QUIZZES_EN: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "Pin 18 was the LED, 19 the fan, and 23 the pump only because that's how they were wired. Pins like 26 and 27, which aren't connected to anything, do nothing even if you send a signal. You can't tell just from the pin number without seeing the wiring. That's why we sent signals and watched what happened.",
+      "Pin 18 was the LED, 19 the fan, and 23 the pump only because that's how they were wired. Pins 26 and 27 aren't connected, so a signal does nothing.",
   },
   {
     type: "ox",
     q: "When the AI diagnosis confidence is below 75%, it's safer for the app to hold judgment instead of stating a firm conclusion.",
     options: OX,
     answer: "O",
-    explain:
-      "Forcing a firm conclusion when confidence is low is actually risky. It's safer to hold off and let a person double-check.",
+    explain: "When confidence is low, it's safer to hold off and let a person double-check.",
   },
   {
     type: "ox",
@@ -190,15 +183,14 @@ const QUIZZES_EN: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "Confidence is how sure the AI is that the stage it picked is right. Ripeness scores the three stage probabilities as 0, 50 and 100 and averages them, so it tells how ripe the strawberry is. That's why the AI can be 96% sure of 'Half-ripe' while ripeness reads 52%.",
+      "Confidence is how sure the AI is of the stage it picked; ripeness scores the three stage probabilities as 0, 50 and 100 and averages them.",
   },
   {
     type: "mc",
     q: "What do we call pairing a condition with an action, like 'if soil moisture drops below 40%, water the plants'?",
     options: ["Database", "Automation rule", "Sensor", "API (a channel where programs exchange data)"],
     answer: "Automation rule",
-    explain:
-      "Pairing a condition (if ~) with an action (~ happens) is called an automation rule. It's the heart of a smart farm.",
+    explain: "Pairing a condition with an action is called an automation rule.",
   },
 ];
 
@@ -210,14 +202,12 @@ const QUIZ_PAGE_COPY = {
   ko: {
     section: "마무리",
     title: "마무리 골든벨",
-    intro: `오늘 배운 핵심 개념을 ${TOTAL}문제로 되짚어봐요`,
+    intro: `오늘 배운 개념 ${TOTAL}문제`,
     lastScore: (score: number, total: number) => `지난 점수 ${score}/${total}`,
     howToTitle: "골든벨, 이렇게 풀어요",
     howToBody: (
       <>
-        각 문제에서 답을 하나씩 골라요. {TOTAL}문제를 모두 고른 뒤{" "}
-        <b>채점하기</b>를 누르면 맞은 개수와 <b>해설</b>이 한꺼번에 공개돼요. 언제든
-        다시 풀 수 있어요.
+        {TOTAL}문제의 답을 모두 고른 뒤 <b>채점하기</b>를 누르면 점수와 <b>해설</b>이 나와요.
       </>
     ),
     oxPrefix: "O/X · ",
@@ -225,38 +215,28 @@ const QUIZ_PAGE_COPY = {
     correctAnswer: "✓ 정답",
     myAnswer: "✕ 내 답",
     correctBanner: "정답이에요!",
-    wrongBanner: (answer: string) => `아쉬워요. 정답은 '${answer}'`,
+    wrongBanner: (answer: string) => `정답은 '${answer}'`,
     grade: "채점하기",
     retry: "다시 풀기",
     answeredCount: (n: number, total: number) => `${n}/${total} 문제 선택됨`,
     answerAllHint: " · 모두 골라야 채점할 수 있어요",
     thisScore: "이번 점수",
-    notGraded: (
-      <>
-        {TOTAL}문제를 모두 풀고
-        <br />
-        채점하면 여기에 점수가 나타나요!
-      </>
-    ),
+    notGraded: "채점하면 여기에 점수가 나와요",
     toHub: "허브로",
-    doneBanner: (score: number, room: string) =>
-      `수고했어요! 골든벨을 마쳤어요. (${score}/${TOTAL}점 · 방 ${room}번에 저장됨)`,
-    // safeSet이 실패를 알려줬을 때만 쓴다 — 성공 문구("저장됨")를 그대로 보여주면
+    doneBanner: "골든벨을 마쳤어요.",
+    // safeSet이 실패를 알려줬을 때만 쓴다 — 성공 문구를 그대로 보여주면
     // 학생·교사 둘 다 이 점수가 사라진 걸 새로고침 후에야 알게 된다.
-    doneBannerFailed: (score: number) =>
-      `수고했어요! 골든벨을 마쳤어요. (${score}/${TOTAL}점): 이 PC에는 저장되지 않았어요. 새로고침하면 이 점수가 사라져요. 선생님께 알려주세요.`,
+    doneBannerFailed: "이 PC에 저장되지 않아 새로고침하면 점수가 사라져요. 선생님께 알려주세요.",
   },
   en: {
     section: "Wrap-up",
     title: "Final Golden Bell Quiz",
-    intro: `Let's review today's key ideas with ${TOTAL} questions`,
+    intro: `${TOTAL} questions on today's ideas`,
     lastScore: (score: number, total: number) => `Last score ${score}/${total}`,
     howToTitle: "How to play the Golden Bell",
     howToBody: (
       <>
-        Pick one answer for each question. After answering all {TOTAL}, tap{" "}
-        <b>Grade it</b> to reveal your score and <b>explanations</b> all at once. You can retry
-        anytime.
+        Answer all {TOTAL}, then tap <b>Grade it</b> to see your score and <b>explanations</b>.
       </>
     ),
     oxPrefix: "True/False · ",
@@ -264,51 +244,18 @@ const QUIZ_PAGE_COPY = {
     correctAnswer: "✓ Correct",
     myAnswer: "✕ My answer",
     correctBanner: "Correct!",
-    wrongBanner: (answer: string) => `Not quite: the answer is '${answer}'`,
+    wrongBanner: (answer: string) => `The answer is '${answer}'`,
     grade: "Grade it",
     retry: "Try again",
     answeredCount: (n: number, total: number) => `${n}/${total} answered`,
     answerAllHint: " · Answer all questions to grade",
     thisScore: "This score",
-    notGraded: (
-      <>
-        Answer all {TOTAL} questions
-        <br />
-        and grade to see your score here!
-      </>
-    ),
+    notGraded: "Grade to see your score here",
     toHub: "To hub",
-    doneBanner: (score: number, room: string) =>
-      `Nice work! You finished the Golden Bell. (${score}/${TOTAL} points · saved to room ${room})`,
-    doneBannerFailed: (score: number) =>
-      `Nice work! You finished the Golden Bell. (${score}/${TOTAL} points). This wasn't saved on this PC. It will disappear on refresh. Please tell your teacher.`,
+    doneBanner: "You finished the Golden Bell.",
+    doneBannerFailed: "Not saved on this PC, so the score will disappear on refresh. Please tell your teacher.",
   },
 } as const;
-
-function comment(score: number, lang: "ko" | "en"): ReactNode {
-  if (score >= 8)
-    return (
-      <span className="inline-flex items-center justify-center gap-1.5">
-        <Trophy className="w-4 h-4 shrink-0" />{" "}
-        {lang === "en" ? "Excellent! You've got the core ideas down." : "훌륭해요! 핵심을 확실히 이해했어요."}
-      </span>
-    );
-  if (score >= 5)
-    return (
-      <span className="inline-flex items-center justify-center gap-1.5">
-        <ThumbsUp className="w-4 h-4 shrink-0" />{" "}
-        {lang === "en" ? "Good job! A little more review and you'll have it perfect." : "좋아요! 조금만 더 다지면 완벽해요."}
-      </span>
-    );
-  return (
-    <span className="inline-flex items-center justify-center gap-1.5">
-      <BookOpen className="w-4 h-4 shrink-0" />{" "}
-      {lang === "en"
-        ? "Time to review. Revisit the stations and it'll click quickly."
-        : "복습해봐요. 스테이션을 다시 둘러보면 금방 익힐 수 있어요."}
-    </span>
-  );
-}
 
 export default function QuizPage() {
   const lang = useLang();
@@ -531,15 +478,11 @@ export default function QuizPage() {
                   {score}
                   <span className="text-2xl text-txt3">/{TOTAL}</span>
                 </p>
-                <p className="text-sm font-bold text-txt2 mt-3 leading-relaxed">{comment(score, lang)}</p>
               </div>
             ) : (
               <div className="bg-g5 border border-g4 rounded-2xl p-6 text-center">
                 <Flag className="w-12 h-12 text-g1 mx-auto mb-2" />
-                <p className="text-sm font-bold text-txt2 leading-relaxed">
-                  {/* 두 줄 배치: 아랫줄이 윗줄보다 길게 끊는다 (한국어 조판 관례) */}
-                  {c.notGraded}
-                </p>
+                <p className="text-sm font-bold text-txt2 leading-relaxed">{c.notGraded}</p>
               </div>
             )}
 
@@ -549,7 +492,7 @@ export default function QuizPage() {
                 warn={!savedOk}
                 cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />{c.toHub}</span>}
               >
-                {savedOk ? c.doneBanner(score, room) : c.doneBannerFailed(score)}
+                {savedOk ? c.doneBanner : c.doneBannerFailed}
               </DoneBanner>
             )}
           </>

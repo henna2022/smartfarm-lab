@@ -159,8 +159,8 @@ export function checkCameraCode(input: string, lang: Lang = "ko"): CodeCheck {
   const raw = normalizeSpaces(input);
   if (!raw.trim())
     return m(
-      "화면(또는 판서)의 코드 두 줄을 그대로 입력한 뒤 실행을 눌러요.",
-      "Type the two lines of code from the screen (or board) exactly, then press Run."
+      "코드 두 줄을 입력한 뒤 실행을 눌러요.",
+      "Type the two lines of code, then press Run."
     );
   { const fw = fullwidthHint(raw); if (fw) return m(fw[0], fw[1]); }
   const body = raw.replace(/[\r\n]+$/, ""); // 끝의 빈 줄(마지막 Enter)만 허용
@@ -172,8 +172,8 @@ export function checkCameraCode(input: string, lang: Lang = "ko"): CodeCheck {
     );
   if (lines.length > 2)
     return m(
-      "정확히 두 줄만 입력해요. 지금은 줄이 그보다 많아요.",
-      "Type exactly two lines. You currently have more than that."
+      "정확히 두 줄만 입력해요.",
+      "Type exactly two lines."
     );
 
   const r1 = checkCodeLine(lines[0], 1, "shot", "webcam.capture()", lang);

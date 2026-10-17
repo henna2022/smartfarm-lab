@@ -58,21 +58,13 @@ const REAL_BRIDGE_COPY = {
         행동이 <b className="text-g1">‘조명(LED)을 켠다’·‘환기팬을 켠다’·‘물을 준다’</b>인
         규칙을 <b>내 보드의 실제 최신 센서값</b>으로 평가해서, 발동하면 내 자리 보드(
         <span className="font-mono text-xs">{deviceId}</span>)의{" "}
-        <b>실물 LED·환기팬·워터펌프가 진짜로 움직여요</b>. 연동을 켜면 10초마다 자동으로
-        다시 평가해요. 온도·습도·토양수분은 보드가 방금 보낸 값으로, 날씨 조건은 STEP 1에서
-        받아온 날씨로, AI 조건은 STEP 2·4의 마지막 진단으로 평가해요. 다만{" "}
+        <b>실물 LED·환기팬·워터펌프가 진짜로 움직여요</b>. 연동을 켜면 10초마다 다시
+        평가해요.{" "}
         <b className="text-txt2">‘열매가 감지되면’·‘잎이 시들어 보이면’</b>은 실물로 재는
-        장치가 없어 여기서는 늘 거짓이에요. 그 조건이 든 규칙은 위 <b>규칙 시뮬레이터</b>에서
-        확인해요.
+        장치가 없어 여기서는 늘 거짓이에요.
       </>
     ),
-    noActRules: (
-      <>
-        아직 실물로 움직일 규칙이 없어요. 위 규칙 만들기에서 행동을{" "}
-        <b className="text-txt2">‘조명(LED)을 켠다’·‘환기팬을 켠다’·‘물을 준다’</b> 중
-        하나로 골라 규칙을 만들면 여기서 실물로 시험할 수 있어요.
-      </>
-    ),
+    noActRules: "실물로 움직일 규칙이 아직 없어요. 위 세 가지 행동 중 하나로 규칙을 만들어요.",
     linkOff: "실물 연동 끄기",
     linkOn: "실물 연동 켜기 (10초마다 자동)",
     evaluating: "평가 중…",
@@ -108,10 +100,8 @@ const REAL_BRIDGE_COPY = {
     introNoBoard: (deviceId: string) => (
       <>
         내 자리 보드(<span className="font-mono text-xs">{deviceId}</span>)가 지금{" "}
-        <b>응답하지 않아요</b>. 그래서 규칙이 실물을 움직이는 건 지금은 할 수 없어요. 만든
-        규칙은 그대로 살아 있으니 위 <b>규칙 시뮬레이터</b>에서 조건을 바꿔 가며 확인해요.
-        보드 전원과 WiFi를 확인한 뒤 아래 <b>보드 다시 찾기</b>를 누르면 여기서 이어서 할 수
-        있어요.
+        <b>응답하지 않아요</b>. 보드 전원과 WiFi를 확인한 뒤 아래 <b>보드 다시 찾기</b>를
+        눌러요.
       </>
     ),
     checkingBoard: "내 보드를 찾는 중…",
@@ -119,14 +109,10 @@ const REAL_BRIDGE_COPY = {
     noBoardBadge: "보드 응답 없음",
     footer: (
       <>
-        연동 중에는 STEP 3 수동 스위치보다 <b>규칙이 우선</b>해요. 규칙의 발동 상태가
-        바뀌면 그 상태로 LED·팬을 맞춰요.{" "}
-        보드는 명령을 받아 가는 데 보통 10초쯤 걸리니, 발동 후 기다리면 실물이 반응해요. <b>물 주기</b>는
-        물넘침 방지를 위해 <b>한 번에 4초씩, 최소 60초 간격</b>으로만 실물 급수를 하고,{" "}
-        <b>연동 한 번에 {PUMP_MAX_PER_LINK}회까지</b>만 보내요. 더 보여 줄 일이 있으면
-        연동을 껐다 켜면 횟수가 다시 시작돼요.
-        (&lsquo;물 주기를 줄인다&rsquo;는 급수를 줄이는 행동이라 실물 연동 대상이 아니에요.)
-        알림·차광 커튼·기록 같은 나머지 행동은 화면 안에서만 움직여요.
+        연동 중에는 STEP 3 수동 스위치보다 <b>규칙이 우선</b>해요. 보드가 명령을 받기까지
+        10초쯤 걸려요. <b>물 주기</b>는 물넘침 방지를 위해{" "}
+        <b>한 번에 4초씩, 최소 60초 간격</b>으로, <b>연동 한 번에 {PUMP_MAX_PER_LINK}회까지</b>만
+        보내요.
       </>
     ),
   },
@@ -142,24 +128,12 @@ const REAL_BRIDGE_COPY = {
         get evaluated against <b>your board&apos;s real, latest sensor values</b>. When they
         fire, your seat&apos;s board (<span className="font-mono text-xs">{deviceId}</span>)
         makes the <b>real LED, vent fan, and water pump actually move</b>. While linked, it
-        re-evaluates automatically every 10 seconds. Temperature, humidity and soil come from the
-        board&apos;s latest reading, weather conditions from the forecast fetched in STEP 1, and AI
-        conditions from your last STEP 2/4 diagnosis. But{" "}
+        re-evaluates every 10 seconds.{" "}
         <b className="text-txt2">&lsquo;fruit is detected&rsquo; and &lsquo;leaves look wilted&rsquo;</b>{" "}
-        have no real sensor behind them, so here they are always false; check rules that use them
-        in the <b>rule simulator</b> above.
+        have no real sensor behind them, so here they are always false.
       </>
     ),
-    noActRules: (
-      <>
-        No rules to move real hardware yet. Go build a rule above with the action{" "}
-        <b className="text-txt2">
-          &lsquo;Turn on the LED light&rsquo;, &lsquo;Turn on the vent fan&rsquo;, or
-          &lsquo;Water the plants&rsquo;
-        </b>{" "}
-        to try it on real hardware here.
-      </>
-    ),
+    noActRules: "No rules for real hardware yet. Build a rule with one of the three actions above.",
     linkOff: "Turn off hardware link",
     linkOn: "Turn on hardware link (auto every 10s)",
     evaluating: "Evaluating…",
@@ -196,10 +170,7 @@ const REAL_BRIDGE_COPY = {
       <>
         Your seat&apos;s board (<span className="font-mono text-xs">{deviceId}</span>) is{" "}
         <b>not responding</b>{" "}
-        right now, so rules can&apos;t move real hardware yet. The rules you made are still there;
-        try them in the <b>rule simulator</b>{" "}
-        above by changing the situation. Check the board&apos;s power and Wi-Fi, then press{" "}
-        <b>Look for the board again</b> below to carry on here.
+        right now. Check its power and Wi-Fi, then press <b>Look for the board again</b> below.
       </>
     ),
     checkingBoard: "Looking for your board…",
@@ -207,14 +178,10 @@ const REAL_BRIDGE_COPY = {
     noBoardBadge: "Board not responding",
     footer: (
       <>
-        While linked, <b>rules take priority</b>{" "}over the STEP 3 manual switches. When a
-        rule&apos;s fired state changes, the LED and fan follow it. The board usually takes about
-        10 seconds to pick up a command, so give it a moment after firing. <b>Watering</b> is
-        limited to <b>4 seconds at a time, at least 60 seconds apart</b>{" "}to prevent overflow,
-        and to <b>{PUMP_MAX_PER_LINK} waterings per link</b>. Turn the link off and on to start
-        that count over.
-        (&lsquo;Reduce watering&rsquo; reduces watering, so it isn&apos;t a real hardware
-        target.) The remaining actions (notify, shade curtain, log) only run on screen.
+        While linked, <b>rules take priority</b>{" "}over the STEP 3 manual switches. The board
+        takes about 10 seconds to pick up a command. <b>Watering</b> is limited to{" "}
+        <b>4 seconds at a time, at least 60 seconds apart</b>{" "}to prevent overflow, and to{" "}
+        <b>{PUMP_MAX_PER_LINK} waterings per link</b>.
       </>
     ),
   },

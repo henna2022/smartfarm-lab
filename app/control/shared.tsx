@@ -244,23 +244,6 @@ export function useRequireRoom() {
   }, [room, router]);
 }
 
-// ━━━ 「한 걸음 더」 건너뛰기 안내 ━━━
-//   심화 칸 다섯 곳(STEP 1 URL 해부·STEP 2 성적 지표·STEP 3 count·STEP 4 HOLD·캡스톤 이중 경계)은
-//   어느 것도 다음 단계를 잠그지 않는다. 그 사실을 칸마다 같은 문장으로 알려, 시간이 모자란
-//   반이 여기서 멈추지 않게 한다 ('26-09-12 교사 요청).
-export function SkipNote() {
-  const lang = useLang();
-  return (
-    <p className="text-xs font-bold text-txt3 mb-2">
-      {pick(
-        lang,
-        "시간이 없으면 건너뛰어도 돼요. 이 칸을 채우지 않아도 다음 단계는 잠기지 않아요.",
-        "Short on time? Skip this. Leaving it blank never locks the next step."
-      )}
-    </p>
-  );
-}
-
 // ━━━ 테스트 모드 알림 띠 (켜졌을 때만) ━━━
 //   위 토글은 STEP 1~4 의 단계 표시줄 안에만 있다. 허브·캡스톤·퀴즈에는 위저드가 없어
 //   켜진 표시가 아예 없었고, 「선생님 확인」 전체화면은 그 표시를 흰 배경으로 덮기까지 했다.
@@ -462,9 +445,7 @@ export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey:
           style={{ marginTop: -5, animation: "simFlow 0.9s ease-in-out" }}
         />
       )}
-      <p className="mt-2 text-[11px] text-txt3 font-mono">
-        {pick(lang, "POST /rest/v1 · 측정값을 데이터베이스로 전송", "POST /rest/v1 · sending the reading to the database")}
-      </p>
+      <p className="mt-2 text-[11px] text-txt3 font-mono">POST /rest/v1</p>
     </div>
   );
 }
@@ -734,7 +715,7 @@ export function SupabasePanel({
   maxRows?: number;
   /** 헤더 좌측 라벨 — 기본은 source 에 따라 "실습용 데이터베이스" / "클라우드 데이터베이스 (Supabase)" */
   headerLabel?: string;
-  /** 하단 상태 줄 — 기본은 "rows: N · 이 PC에 저장" 문구 */
+  /** 하단 상태 줄: 기본은 "rows: N" 문구 */
   footer?: React.ReactNode;
   /** false 면 방금 들어간 INSERT 문 미리보기를 생략한다 (기본 true) */
   showInsert?: boolean;
@@ -749,13 +730,7 @@ export function SupabasePanel({
   const lang = useLang();
   // 호출부(각 화면)가 넘긴 emptyHint 는 다음 단계 몫이라 그대로 두고, 이 컴포넌트가
   // 스스로 그리는 기본값만 언어에 맞춘다.
-  const shownEmptyHint =
-    emptyHint ??
-    pick(
-      lang,
-      "아직 데이터가 없어요. 왼쪽에서 버튼을 눌러 전송해 보세요.",
-      "No data yet. Click a button on the left to send some."
-    );
+  const shownEmptyHint = emptyHint ?? pick(lang, "아직 데이터가 없어요.", "No data yet.");
   const shownHeaderLabel =
     headerLabel ??
     (source === "cloud"
@@ -905,9 +880,8 @@ export function SupabasePanel({
       <div className="px-4 py-2 text-[11px] text-txt3 border-t border-brd bg-[#FAFAF7]">
         {footer ?? (
           <>
-            {source === "cloud"
-              ? `rows: ${rows.length}`
-              : pick(lang, `rows: ${rows.length}\u00a0· 이 PC에 저장`, `rows: ${rows.length}\u00a0· saved on this PC`)}
+            {/* 저장 위치는 머리의 「이 PC」 칩이 이미 말한다 */}
+            {`rows: ${rows.length}`}
             {rows.length > maxRows
               ? pick(lang, `\u00a0· 최근 ${maxRows}행만 표시`, `\u00a0· showing the latest ${maxRows} rows`)
               : ""}

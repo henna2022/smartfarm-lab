@@ -67,12 +67,12 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
   if (s === spec.answer) return { ok: true };
 
   // 코드 뷰에는 주소가 문자열 리터럴로 떠 있어(따옴표 포함) 그대로 옮겨 적는 학생이 많다.
-  // 그러면 "그대로 옮겨 써요"라는, 학생이 방금 한 일을 다시 시키는 자기부정 안내가 나간다.
+  // 그러면 아래 부위별 일반 안내가 나가, 무엇이 틀렸는지(따옴표)를 짚지 못한다.
   const unquoted = s.replace(/^["'`]+/, "").replace(/["'`]+$/, "");
   if (unquoted !== s && unquoted === spec.answer)
     return bad(
-      "따옴표는 코드가 글자를 감싸는 표시예요. 주소에는 들어가지 않아요. 따옴표를 빼고 안쪽만 써요.",
-      "The quotes are how code wraps text. They aren't part of the address. Drop them and write just what's inside."
+      "따옴표는 주소에 들어가지 않아요. 따옴표를 빼고 써요.",
+      "Quotes aren't part of the address. Leave them out."
     );
 
   const lower = s.toLowerCase();
@@ -80,23 +80,14 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
 
   if (key === "protocol") {
     if (lower === "http")
-      return bad(
-        "s 한 글자가 빠졌어요. 이 주소는 암호화된 쪽이에요.",
-        "One letter is missing. This address is the encrypted one."
-      );
+      return bad("s 한 글자가 빠졌어요.", "One letter is missing.");
     if (lower.startsWith("http") && s.includes("/"))
-      return bad(
-        "이름만 써요. :// 는 프로토콜 이름에 들어가지 않아요.",
-        "Write just the name. :// isn't part of the protocol name."
-      );
+      return bad(":// 는 빼고 이름만 써요.", "Leave out :// and write just the name.");
     if (s.endsWith(":"))
       return bad("콜론(:)은 빼고 이름만 써요.", "Leave out the colon (:): just the name.");
     if (lower === ans)
       return bad("주소는 전부 소문자로 써요.", "Web addresses are written all in lowercase.");
-    return bad(
-      "주소 맨 앞, :// 앞까지를 그대로 옮겨 써요.",
-      "Copy exactly what's at the very front, before ://."
-    );
+    return bad("주소 맨 앞, :// 앞까지예요.", "It's what comes at the very front, before ://.");
   }
 
   if (key === "host") {
@@ -106,45 +97,39 @@ export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartC
         "The host starts after ://. Leave the protocol out."
       );
     if (s.includes("/"))
-      return bad(
-        "호스트는 첫 슬래시(/) 앞까지예요. 그 뒤는 경로예요.",
-        "The host ends at the first slash (/). What follows is the path."
-      );
+      return bad("호스트는 첫 슬래시(/) 앞까지예요.", "The host ends at the first slash (/).");
     if (lower === ans)
       return bad("주소는 전부 소문자로 써요.", "Web addresses are written all in lowercase.");
     if (s.endsWith("."))
       return bad("마지막 점(.)은 주소에 들어가지 않아요.", "The trailing dot (.) isn't part of the address.");
-    return bad(
-      ":// 다음부터 첫 / 앞까지를 그대로 옮겨 써요.",
-      "Copy exactly what runs from :// to the first /."
-    );
+    return bad(":// 다음부터 첫 / 앞까지예요.", "It runs from :// to the first /.");
   }
 
   if (key === "path") {
     if (s.includes("?"))
       return bad(
-        "물음표(?)부터는 쿼리스트링이에요. 경로가 아니에요.",
-        "Everything from the question mark (?) is the query string. Not the path."
+        "물음표(?)부터는 쿼리스트링이에요.",
+        "Everything from the question mark (?) is the query string."
       );
     if (s.includes("/"))
       return bad(
-        "마지막 조각 하나만 써요. 마지막 슬래시(/) 뒤의 글자예요.",
-        "Write only the last piece. What comes after the final slash (/)."
+        "마지막 슬래시(/) 뒤 조각 하나만 써요.",
+        "Write only the piece after the final slash (/)."
       );
     if (lower === ans.toLowerCase()) {
       if (s === ans.toLowerCase() || s === ans.toUpperCase())
         return bad(
-          "이 조각은 앞의 프로토콜·호스트와 달리 대소문자를 구분해요. 위 코드 뷰의 글자 그대로(대문자도 그대로) 옮겨 써요.",
-          "Unlike the protocol and host, this piece is case-sensitive. Copy it exactly as shown in the code view, capital letters included."
+          "이 조각은 대소문자를 구분해요. 대문자 위치를 코드 뷰와 맞춰요.",
+          "This piece is case-sensitive. Match the capital letters in the code view."
         );
       return bad(
-        "대문자와 소문자 위치가 코드 뷰와 달라요. 위 코드 뷰의 글자 그대로 옮겨 써요.",
-        "The upper/lower case doesn't match the code view. Copy it exactly as it appears there."
+        "대문자와 소문자 위치가 코드 뷰와 달라요.",
+        "The upper/lower case doesn't match the code view."
       );
     }
     return bad(
-      "경로의 마지막 슬래시(/) 뒤 글자를 그대로 옮겨 써요.",
-      "Copy exactly what comes after the final slash (/) in the path."
+      "경로의 마지막 슬래시(/) 뒤 조각이에요.",
+      "It's the piece after the final slash (/) in the path."
     );
   }
 

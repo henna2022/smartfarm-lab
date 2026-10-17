@@ -287,7 +287,7 @@ test.describe("axe-core 접근성 감사", () => {
     // 2단계 — 모델 안내 + F10: 판정 코드 2줄을 직접 타이핑해 게이트를 통과한 뒤 촬영
     await nextBtn.click();
     await page
-      .getByPlaceholder("판서의 코드 두 줄을 그대로 입력해요")
+      .getByPlaceholder("코드 두 줄을 입력해요")
       .fill("const shot = webcam.capture();\nconst result = model.predict(shot);");
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByText("코드를 실행했어요", { exact: false })).toBeVisible();

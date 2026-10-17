@@ -73,17 +73,12 @@ const COPY = {
     entryHeading: (
       <>선생님이 알려준 <span className="inline-block">내 방 번호를 눌러 시작해요</span></>
     ),
-    entrySub: "내 보드에 붙은 스티커 번호와 같아요. 한 번 고르면 이 PC에 고정돼요.",
-    entryFoot: (
-      <>
-        잘못 골랐다면 선생님께 말해요. (선생님: /teacher 화면의 &lsquo;방 배정 다시 하기&rsquo; 또는
-        주소 뒤에 <span className="inline-block">?room=번호)</span>
-      </>
-    ),
+    entrySub: "내 보드에 붙은 스티커 번호와 같아요.",
+    entryFoot: "잘못 골랐다면 선생님께 말해요.",
     roomAria: (r: string) => `${r}번 방`,
     hubTitle: "스마트팜 실습실",
     hubDesc: (
-      <>아래 4단계를 직접 연결해 데이터를 모으고, <b className="text-g1">캡스톤</b>에서 규칙을
+      <>4단계를 연결해 데이터를 모으고, <b className="text-g1">캡스톤</b>에서 규칙을
       써서 스마트팜이 스스로 판단하게 만들어요.</>
     ),
     credit: "본 교육 프로그램 제작 · 이주원",
@@ -93,13 +88,11 @@ const COPY = {
     nextBadge: "다음",
     roomLine: (room: string) => `${room}번 방`,
     boardLine: (room: string) => `보드 esp32-${room.padStart(2, "0")}`,
-    roomFixedHint: "방 번호는 고정이에요. 바꿔야 하면 선생님께 말해요.",
     connected: "연결됨",
     notConnected: "미연결",
     open: "열기 →",
     quiz: "마무리 퀴즈",
     dbTitle: "실습용 데이터베이스",
-    dbHint: "버튼을 누르면 이 PC의 실습용 테이블에 한 줄씩 쌓여요. 클라우드 데이터베이스는 STEP 3 실물 보드에서 봐요",
     emptyWeather: "STEP 1에서 날씨를 받아오면 채워져요.",
     emptyDiag: "STEP 2에서 진단하면 채워져요.",
     emptySensor: "STEP 3에서 측정값을 보내면 채워져요.",
@@ -108,7 +101,7 @@ const COPY = {
     // 화면에 안 보이는 것(인증키·변수 이름·학습한 모델)까지 지우므로 무엇이 사라지는지 적는다 —
     // 되돌릴 수 없는 조작이고, 확인은 한 번뿐이다.
     resetRoomConfirm: (room: string) =>
-      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다. 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 모델, STEP 3 SQL·GPIO 기록, STEP 4 판정 코드 통과, 캡스톤 변수 이름 아홉 개와 만든 규칙 전부, 위저드 진행 위치.\n\n되돌릴 수 없어요. 지운 뒤에는 방 선택 화면으로 돌아가요. 이 PC의 테스트 모드도 꺼져요. 언어 설정은 그대로예요.`,
+      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다. 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 모델, STEP 3 SQL·GPIO 기록, STEP 4 판정 코드 통과, 캡스톤 변수 이름 아홉 개와 만든 규칙 전부, 위저드 진행 위치.\n\n되돌릴 수 없어요. 지운 뒤에는 방 선택 화면으로 돌아가요. 이 PC의 테스트 모드도 꺼져요.`,
     leaderboardLink: "방별 리더보드 (선생님용) ↗",
   },
   en: {
@@ -116,11 +109,8 @@ const COPY = {
     entryHeading: (
       <>Pick the <span className="inline-block">room number your teacher gave you</span></>
     ),
-    entrySub: "It matches the sticker on your board. Once picked, it's locked to this PC.",
-    entryFoot: (
-      <>Picked wrong? Tell your teacher. (Teachers: use &lsquo;Reassign room&rsquo; on the /teacher screen, or
-      add ?room=number to the address)</>
-    ),
+    entrySub: "It matches the sticker on your board.",
+    entryFoot: "Picked wrong? Tell your teacher.",
     roomAria: (r: string) => `Room ${r}`,
     hubTitle: "Smart Farm Lab",
     hubDesc: (
@@ -134,20 +124,18 @@ const COPY = {
     nextBadge: "Next",
     roomLine: (room: string) => `Room ${room}`,
     boardLine: (room: string) => `Board esp32-${room.padStart(2, "0")}`,
-    roomFixedHint: "Your room number is fixed. Ask your teacher if it needs to change.",
     connected: "Connected",
     notConnected: "Not connected",
     open: "Open →",
     quiz: "Final quiz",
     dbTitle: "Practice database",
-    dbHint: "Each button press adds a row to these practice tables on this PC. The cloud database appears with the real board in STEP 3",
     emptyWeather: "This fills up once you fetch weather in STEP 1.",
     emptyDiag: "This fills up once you diagnose in STEP 2.",
     emptySensor: "This fills up once you send readings in STEP 3.",
     emptyCamera: "This fills up once you turn on live view in STEP 4.",
     resetRoomBtn: "↺ Reset this room (start over)",
     resetRoomConfirm: (room: string) =>
-      `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the model trained in STEP 2, STEP 3 SQL/GPIO records, the STEP 4 code gate, the nine capstone variable names and every rule you made, and your wizard position.\n\nIt can't be undone. Afterwards you return to the room selection screen, and test mode on this PC turns off. Your language stays.`,
+      `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the model trained in STEP 2, STEP 3 SQL/GPIO records, the STEP 4 code gate, the nine capstone variable names and every rule you made, and your wizard position.\n\nIt can't be undone. Afterwards you return to the room selection screen, and test mode on this PC turns off.`,
     leaderboardLink: "Room leaderboard (for teachers) ↗",
   },
 } as const;
@@ -317,7 +305,6 @@ export default function ControlHubPage() {
           <span className="text-base font-extrabold text-g1">{c.roomLine(room)}</span>
           <span className="text-txt3">·</span>
           <span className="text-sm font-mono font-bold text-txt2">{c.boardLine(room)}</span>
-          <span className="text-xs text-txt3">{c.roomFixedHint}</span>
         </div>
       </section>
 
@@ -361,7 +348,6 @@ export default function ControlHubPage() {
         <div className="flex items-center gap-2 mb-3">
           <Database className="w-5 h-5 text-g1 shrink-0" />
           <h2 className="text-lg font-extrabold">{c.dbTitle}</h2>
-          <span className="text-xs text-txt3">{c.dbHint}</span>
         </div>
         <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <SupabasePanel

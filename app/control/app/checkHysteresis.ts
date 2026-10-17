@@ -35,8 +35,8 @@ export function checkHysteresis(onRaw: string, offRaw: string, lang: Lang): Hyst
     );
   if (on === off)
     return err(
-      "두 경계가 같으면 완충 구간이 없어요. 그 상태가 바로 채터링이에요.",
-      "With both thresholds the same there's no buffer at all. That's exactly the chattering case."
+      "두 경계가 같으면 완충 구간이 없어요.",
+      "With both thresholds the same there's no buffer at all."
     );
   if (on > off)
     return err(
@@ -52,8 +52,8 @@ export function checkHysteresis(onRaw: string, offRaw: string, lang: Lang): Hyst
   const gap = Math.round((off - on) * 10) / 10;
   if (gap < HYST_MIN_GAP)
     return err(
-      `완충 구간이 ${gap}%p로 너무 좁아요. 센서 값이 흔들리는 폭보다 넓어야 채터링이 멎어요.`,
-      `A ${gap}pp buffer is too narrow. It has to be wider than the sensor's own wobble to stop the chattering.`
+      `완충 구간이 ${gap}%p로 너무 좁아요. 간격을 더 넓혀요.`,
+      `A ${gap}pp buffer is too narrow. Widen the gap.`
     );
   return { ok: true, on, off };
 }

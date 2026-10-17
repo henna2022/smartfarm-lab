@@ -642,7 +642,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("heading", { name: "데이터 편향 찾기" })).toBeVisible();
     await page.getByRole("button", { name: "내 모델로 판정하기" }).click();
     // 0장이면 「모두 병해라고 했어요」 문장이 나온다(보완 전 평균 0.5장이라 흔하다)
-    await expect(page.getByText(/건강한 잎으로 맞혔어요|건강한 잎으로 맞힌 사진이 한 장도 없어요/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/건강한 잎으로 맞혔어요|장 모두 병해라고 했어요/)).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "생각해 봤으면 정답 보기" }).click();
     await expect(page.getByRole("heading", { name: "3. 데이터 편향" })).toBeVisible();
     await page.getByRole("button", { name: "여러 각도로 찍은 건강한 잎 더하기" }).click();
@@ -953,9 +953,6 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       await expect(page.getByText("아직 갈리지 않았어요", { exact: false })).toBeVisible();
     }
 
-    // 「지금 설정」 — 마지막으로 실행한 값(epochs 30·learningRate 0.001)이 그대로 보인다
-    await expect(page.getByText(/지금 설정/)).toBeVisible();
-
     // ⑤ 홀드아웃 평가를 마치면 방금 학습(2회차) 행의 홀드아웃 정확도가 뒤늦게 채워진다
     await page.getByRole("button", { name: "5단계 홀드아웃 평가" }).click();
     await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
@@ -1243,7 +1240,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const needCodeBtn = page.getByRole("button", { name: "먼저 위 코드를 실행하세요" });
     await expect(needCodeBtn).toBeVisible();
     await expect(needCodeBtn).toBeDisabled();
-    const codeCell = page.getByPlaceholder("판서의 코드 두 줄을 그대로 입력해요");
+    const codeCell = page.getByPlaceholder("코드 두 줄을 입력해요");
     const runCodeBtn = page.getByRole("button", { name: "실행", exact: true });
     // (오류) 세미콜론 누락 — 처음 어긋난 지점을 짚는다
     await codeCell.fill("const shot = webcam.capture()\nconst result = model.predict(shot);");

@@ -19,7 +19,7 @@ import {
   Station,
   RoomState,
 } from "@/lib/sim";
-import { CodeView, useRequireRoom, CodeCell, SkipNote } from "../shared";
+import { CodeView, useRequireRoom, CodeCell } from "../shared";
 import { StationShell } from "../stationShell";
 import { SKY_EN, AI_LABEL_EN } from "../displayMaps";
 import { roomUsesRipeness } from "@/lib/leafModelConstants";
@@ -88,48 +88,30 @@ function SourceBadge({ source }: { source: Station }) {
 const RULE_BUILDER_COPY = {
   ko: {
     title: "스마트팜 자동화 규칙 만들기",
-    intro: (
-      <>
-        센서·AI·날씨·카메라 하나하나는 단순하지만,{" "}
-        <b className="text-g1"><span className="whitespace-nowrap">‘만약 ~이면 → ~한다’</span> 규칙으로 조합</b>하면 사람 없이도 똑똑하게
-        움직여요.
-      </>
-    ),
     cellGuide:
-      "변수와 행동 함수 이름은 판서의 표를 보고 그대로 써요. 조건 두 개를 and 로 묶으면 둘 다 참일 때만 움직여요. 판서의 예: if hum > 80 and temp > 30: fan_on()",
+      "조건 두 개를 and 로 묶으면 둘 다 참일 때만 움직여요. 예: if hum > 80 and temp > 30: fan_on()",
     cellRun: "추가",
-    cellAdded: "규칙을 추가했어요. 아래 목록에서 확인해요.",
+    cellAdded: "규칙을 추가했어요.",
     builderToggle: "코드가 어려우면 버튼으로 만들기",
     varTitle: "① 오늘 만든 데이터에 이름 붙이기",
-    varGuide:
-      "규칙을 쓰기 전에, 오늘 여러분이 만든 값 아홉 개에 이름을 붙여요. 값은 이미 들어와 있어요. 왼쪽 빈칸에 이름만 직접 써요. 이름은 스스로 짓는 게 아니라, 판서의 변수 표에서 이 뜻에 붙은 이름을 찾아 그대로 옮겨 써요.",
-    varRule: "판서의 변수 표에서 찾아 그대로: 전부 소문자, 뜻이 보이게(s 말고 soil), 두 단어는 _로 이어요.",
+    varGuide: "값마다 왼쪽 빈칸에 이름을 써요.",
+    varRule: "전부 소문자, 뜻이 보이게(s 말고 soil), 두 단어는 _로 이어요.",
     varProgress: (n: number, total: number) => `이름 붙인 값 ${n}/${total}`,
-    varDone: "아홉 개 모두 이름을 붙였어요. 이제 이 이름들로 규칙을 씁니다.",
+    varDone: "아홉 개 모두 이름을 붙였어요.",
     ruleTitle: "② 내 규칙 쓰기",
-    ruleLocked:
-      "아홉 개 이름을 모두 붙이면 이 코드 셀이 열려요. 그 이름이 규칙의 조건이 돼요. (아래 버튼으로 만들기는 지금도 쓸 수 있어요)",
     ruleLockedShort: "이름 아홉 개를 붙이면 열려요",
     condLabel: "만약 (조건)",
     condPlaceholder: "조건을 골라요",
     cond2Label: "그리고 (조건 2 · and)",
     cond2Placeholder: "안 써도 돼요",
     sameCond: "and 양쪽에 같은 조건을 두 번 쓰면 의미가 없어요. 서로 다른 조건을 묶어요.",
-    deadRule:
-      "이 두 조건은 한 값이 동시에 만족할 수 없어요. 이렇게 묶으면 규칙이 절대 발동하지 않아요. 서로 다른 변수를 묶어 보세요.",
+    deadRule: "이 두 조건은 동시에 참일 수 없어 규칙이 발동하지 않아요. 서로 다른 변수를 묶어요.",
     actionLabel: "그러면 (행동)",
     actionPlaceholder: "행동을 골라요",
     addBtn: "＋ 규칙 추가",
     duplicate: "이미 같은 규칙을 만들었어요. 조건이나 행동을 바꿔 보세요.",
-    hint: (
-      <>
-        물 주기는 공기 습도가 아니라 흙(토양수분)으로 판단해요. 온도 조건은 두
-        가지예요: <b className="text-txt2">바깥 기온</b>은 STEP 1 날씨에서,{" "}
-        <b className="text-txt2">센서 온도</b>는 STEP 3 내 보드에서 와요.
-      </>
-    ),
-    noRules: "아직 규칙이 없어요. 위 코드 셀에 첫 규칙을 써 보세요.",
-    codeIntro: "방금 만든 규칙은 코드로 이렇게 써요. 파이썬 시간에 배운 if문이에요.",
+    hint: "물 주기는 공기 습도가 아니라 토양수분으로 판단해요.",
+    noRules: "아직 규칙이 없어요.",
     deleteRule: "규칙 삭제",
     dataStatus: "데이터 조합 현황",
     dataUsing: (n: number) => (
@@ -137,41 +119,29 @@ const RULE_BUILDER_COPY = {
         현재 <b className="text-g1">{n}/4</b> 데이터 사용 중
       </>
     ),
-    goal: (rulesN: number, sourcesN: number) => (
+    goal: (rulesN: number) => (
       <>
         <Target className="inline w-3.5 h-3.5 align-[-0.15em] text-txt2" /> 목표:{" "}
-        <b className="text-txt2">3개 이상의 규칙</b>을,{" "}
-        <b className="text-txt2">서로 다른 데이터 3종 이상</b>으로 만들어보세요. (지금 규칙{" "}
-        {rulesN}개 · 데이터 {sourcesN}종)
+        <b className="text-txt2">규칙 3개 이상</b>,{" "}
+        <b className="text-txt2">서로 다른 데이터 3종 이상</b> (지금 규칙 {rulesN}개)
       </>
     ),
-    goalMet:
-      "데이터를 조합해 스스로 판단하는 스마트팜을 설계했어요! 이게 바로 진짜 스마트팜의 핵심이에요.",
+    goalMet: "목표를 달성했어요.",
     then: "만약",
   },
   en: {
     title: "Build smart-farm automation rules",
-    intro: (
-      <>
-        Sensors, AI, weather, and camera are simple on their own, but{" "}
-        <b className="text-g1">combine them into &lsquo;if ~ then ~&rsquo; rules</b> and the farm
-        starts thinking for itself.
-      </>
-    ),
     cellGuide:
-      "Write variable and action function names exactly as shown on the whiteboard. Join two conditions with and, and the rule fires only when both are true. The whiteboard example: if hum > 80 and temp > 30: fan_on()",
+      "Join two conditions with and, and the rule fires only when both are true. Example: if hum > 80 and temp > 30: fan_on()",
     cellRun: "Add",
-    cellAdded: "Rule added. Check the list below.",
+    cellAdded: "Rule added.",
     builderToggle: "If the code feels hard, build with buttons",
     varTitle: "① Name the data you made today",
-    varGuide:
-      "Before writing rules, name the nine values you produced today. The values are already here; you just type the names on the left. Don't invent the names: find each meaning in the variable table on the whiteboard and copy the name exactly.",
-    varRule: "Copy the names from the variable table on the whiteboard: all lowercase, meaning visible (soil, not s), words joined with _.",
+    varGuide: "Type a name for each value in the blank on the left.",
+    varRule: "All lowercase, meaning visible (soil, not s), words joined with _.",
     varProgress: (n: number, total: number) => `Named ${n}/${total}`,
-    varDone: "All nine are named. Now you'll write rules with those names.",
+    varDone: "All nine are named.",
     ruleTitle: "② Write your rule",
-    ruleLocked:
-      "Name all nine values above and this code cell opens; those names become your rule conditions. (The button builder below already works.)",
     ruleLockedShort: "opens once all nine names are in",
     condLabel: "If (condition)",
     condPlaceholder: "Pick a condition",
@@ -179,20 +149,13 @@ const RULE_BUILDER_COPY = {
     cond2Placeholder: "Optional",
     sameCond: "Joining the same condition twice with \"and\" changes nothing; join two different conditions.",
     deadRule:
-      "A value can't satisfy both of these conditions at once; combined this way, the rule can never fire. Combine conditions on different variables instead.",
+      "These two conditions can never both be true, so the rule never fires. Combine conditions on different variables.",
     actionLabel: "Then (action)",
     actionPlaceholder: "Pick an action",
     addBtn: "＋ Add rule",
     duplicate: "You already made this exact rule. Try a different condition or action.",
-    hint: (
-      <>
-        Watering is decided by soil moisture, not air humidity. There are two temperature
-        conditions: <b className="text-txt2">outdoor temp</b> comes from STEP 1 weather, and{" "}
-        <b className="text-txt2">sensor temp</b> comes from your STEP 3 board.
-      </>
-    ),
-    noRules: "No rules yet. Type your first rule in the code cell above.",
-    codeIntro: "Here's the rule you just made, written as code: the if-statement you learned in Python class.",
+    hint: "Watering is decided by soil moisture, not air humidity.",
+    noRules: "No rules yet.",
     deleteRule: "Delete rule",
     dataStatus: "Data combination status",
     dataUsing: (n: number) => (
@@ -200,16 +163,15 @@ const RULE_BUILDER_COPY = {
         Using <b className="text-g1">{n}/4</b> data sources
       </>
     ),
-    goal: (rulesN: number, sourcesN: number) => (
+    goal: (rulesN: number) => (
       <>
         <Target className="inline w-3.5 h-3.5 align-[-0.15em] text-txt2" /> Goal:{" "}
         <b className="text-txt2">3+ rules</b> using{" "}
-        <b className="text-txt2">3+ different data sources</b>. (Now {rulesN} rule
-        {rulesN === 1 ? "" : "s"} · {sourcesN} source{sourcesN === 1 ? "" : "s"})
+        <b className="text-txt2">3+ different data sources</b> (now {rulesN} rule
+        {rulesN === 1 ? "" : "s"})
       </>
     ),
-    goalMet:
-      "You combined data sources to design a farm that judges for itself. That's the heart of a real smart farm!",
+    goalMet: "Goal reached.",
     then: "If",
   },
 } as const;
@@ -254,7 +216,7 @@ function ruleCopy(lang: Lang, isRipeness: boolean) {
   if (!isRipeness) return c;
   const ten = (s: string) => s.replaceAll("아홉", "열").replaceAll("nine", "ten");
   return { ...c, varGuide: ten(c.varGuide), varDone: ten(c.varDone),
-    ruleLocked: ten(c.ruleLocked), ruleLockedShort: ten(c.ruleLockedShort) };
+    ruleLockedShort: ten(c.ruleLockedShort) };
 }
 
 function FarmDataCell({
@@ -573,10 +535,9 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
 
   return (
     <section className="mt-10 rounded-3xl bg-bg-card p-6 sm:p-8 shadow-sm">
-      <h2 className="text-xl font-extrabold mb-1.5 flex items-center gap-2">
+      <h2 className="text-xl font-extrabold mb-6 flex items-center gap-2">
         <Settings className="w-5 h-5 text-g1" /> {c.title}
       </h2>
-      <p className="text-sm text-txt2 leading-relaxed mb-6">{c.intro}</p>
 
       {/* ① 변수 이름 붙이기 — 오늘 만든 값 아홉 개에 학생이 직접 이름을 쓴다 */}
       <div className="mb-6">
@@ -590,9 +551,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
           (색 대비 위반) 쓸 수 있는 칸처럼 보여 오히려 헷갈린다. */}
       <div className="mb-3">
         <h3 className="text-sm font-extrabold text-txt mb-1">{c.ruleTitle}</h3>
-        <p className="text-xs text-txt3 leading-relaxed mb-2">
-          {varsDone ? c.cellGuide : c.ruleLocked}
-        </p>
+        {varsDone && <p className="text-xs text-txt3 leading-relaxed mb-2">{c.cellGuide}</p>}
         {varsDone ? (
           <CodeCell
             id="rule-code-cell"
@@ -611,7 +570,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
             role="status"
           >
             <Lock className="w-5 h-5 text-txt3 shrink-0" />
-            {/* 같은 문장을 바로 위 안내문(904행)과 두 번 말하지 않는다 — 여기는 자물쇠 라벨만 */}
+            {/* 잠김 안내는 이 자물쇠 라벨 한 곳에서만 한다 (위 안내문은 열린 뒤에만 나온다) */}
             <p className="text-sm font-bold text-txt2">
               farm_rules.py
               <span className="ml-2 font-normal text-txt3">{c.ruleLockedShort}</span>
@@ -714,7 +673,6 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
           </p>
         ) : (
           <>
-            <p className="text-xs text-txt3 leading-relaxed">{c.codeIntro}</p>
             {rules.map((r) => (
               <div
                 key={r.id}
@@ -780,7 +738,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
             );
           })}
         </div>
-        <p className="text-xs text-txt3 leading-relaxed">{c.goal(rules.length, sources.length)}</p>
+        <p className="text-xs text-txt3 leading-relaxed">{c.goal(rules.length)}</p>
       </div>
 
       {/* 규칙 완성 축하 배너 */}
@@ -829,12 +787,7 @@ const COMBO_MISSIONS = [
 const RULE_SIM_COPY = {
   ko: {
     title: "규칙 시뮬레이터",
-    intro: (
-      <>
-        상황을 바꿔보며 내 규칙이 <b className="text-g1">제대로 반응하는지</b> 확인해요. 안 되면
-        규칙을 고쳐요. <span className="text-txt3">(설계 → 검증 → 수정)</span>
-      </>
-    ),
+    intro: "상황을 바꿔 보며 내 규칙이 반응하는지 확인해요.",
     presets: "빠른 상황 프리셋",
     presetDry: "맑고 건조",
     presetRain: "폭우",
@@ -848,7 +801,7 @@ const RULE_SIM_COPY = {
     fruitOn: "열매 보임",
     wiltOn: "잎 시듦",
     ripeOn: "딸기 다 익음",
-    noRules: "먼저 위에서 규칙을 만들어 보세요. 그러면 이 상황에서 규칙이 어떻게 반응하는지 볼 수 있어요.",
+    noRules: "먼저 위에서 규칙을 만들어요.",
     inSituation: "이 상황에서",
     firedCount: (n: number) => (
       <>
@@ -862,14 +815,12 @@ const RULE_SIM_COPY = {
     deepDiveBody: (
       <>
         <b className="text-g1">심화: 결합 진단</b>
-        {" · "}잎 사진 한 장으로는 <span className="whitespace-nowrap">&lsquo;노랗다&rsquo;까지만</span>{" "}
-        알아요. 흙 상태를 <b className="text-g1">함께</b>{" "}봐야 <span className="whitespace-nowrap">&lsquo;왜&rsquo;가</span> 나옵니다. 위 코드
-        셀에서 조건 두 개를 <b className="text-g1">and</b>로 묶어 아래 두 규칙을 직접 만들어요.
+        {" · "}잎 사진만으로는 원인을 몰라 흙 상태를 <b className="text-g1">함께</b>{" "}봐요. 위 코드
+        셀에서 조건 두 개를 <b className="text-g1">and</b>로 묶어 아래 두 규칙을 만들어요.
         행동은 스스로 골라요.
       </>
     ),
     comboProgress: (n: number, total: number) => `결합 규칙 ${n}/${total}`,
-    comboDone: "결합 규칙 두 개를 직접 만들었어요. 같은 잎 사진이라도 흙이 다르면 결론이 달라져요.",
     comboMissionLabel: "미션",
     comboMade: "완성",
     comboTodo: "아직",
@@ -877,9 +828,8 @@ const RULE_SIM_COPY = {
     hystBody: (
       <>
         토양수분이 <b className="text-txt2">40% 근처</b>에서 오르내리면 규칙이 켜졌다 꺼졌다를
-        반복해요. 이걸 <b className="text-g1">채터링</b>이라고 해요. 펌프에는 좋지 않죠. 켜는
-        경계와 끄는 경계를 <b className="text-g1">다르게</b> 두면 그 사이가 완충 구간이 돼요.
-        내 경계 두 개를 직접 정해 봐요.
+        반복하는 <b className="text-g1">채터링</b>이 생겨요. 켜는 경계와 끄는 경계를{" "}
+        <b className="text-g1">다르게</b> 정해요.
       </>
     ),
     hystOn: "켜는 경계 (%)",
@@ -888,17 +838,11 @@ const RULE_SIM_COPY = {
     hystRedo: "다시 정하기",
     hystOk: (on: number, off: number) =>
       // 소수를 그대로 빼면 39.5/45.2 에서 5.700000000000003 이 나온다 — 검사기 문구와 같이 반올림한다
-      `${on}%에 켜고 ${off}%에 꺼요. 그 사이 ${Math.round((off - on) * 10) / 10}%p가 완충 구간이에요. 보일러 온도조절기가 쓰는 방법이에요.`,
+      `${on}%에 켜고 ${off}%에 꺼요. 그 사이 ${Math.round((off - on) * 10) / 10}%p가 완충 구간이에요.`,
   },
   en: {
     title: "Rule simulator",
-    intro: (
-      <>
-        Change the situation and check whether your rules{" "}
-        <b className="text-g1">actually respond</b>. If not, fix the rule.{" "}
-        <span className="text-txt3">(design → verify → fix)</span>
-      </>
-    ),
+    intro: "Change the situation and check whether your rules respond.",
     presets: "Quick situation presets",
     presetDry: "Sunny & dry",
     presetRain: "Heavy rain",
@@ -912,7 +856,7 @@ const RULE_SIM_COPY = {
     fruitOn: "Fruit visible",
     wiltOn: "Leaves wilted",
     ripeOn: "Strawberries ripe",
-    noRules: "Build a rule above first, then you can see how it responds in this situation.",
+    noRules: "Build a rule above first.",
     inSituation: "In this situation",
     firedCount: (n: number) => (
       <>
@@ -925,26 +869,22 @@ const RULE_SIM_COPY = {
     deepDive: "Deeper look",
     deepDiveBody: (
       <>
-        <b className="text-g1">Deeper look: combined diagnosis</b> · A leaf photo alone only tells
-        you it looks yellow. You need the soil <b className="text-g1">together with</b>{" "}it to get
-        the &lsquo;why&rsquo;. In the code cell above, join two conditions with{" "}
-        <b className="text-g1">and</b> to build the two rules below. Pick the action yourself.
+        <b className="text-g1">Deeper look: combined diagnosis</b>{" "}· A leaf photo alone can&apos;t
+        tell you why, so look at the soil <b className="text-g1">together with</b>{" "}it. In the
+        code cell above, join two conditions with <b className="text-g1">and</b> to build the two
+        rules below. Pick the action yourself.
       </>
     ),
     comboProgress: (n: number, total: number) => `Combined rules ${n}/${total}`,
-    comboDone:
-      "You built both combined rules yourself. The same leaf photo means something different when the soil differs.",
     comboMissionLabel: "Mission",
     comboMade: "Done",
     comboTodo: "Not yet",
     hystTitle: "One step further: chattering and two thresholds (advanced · everyone)",
     hystBody: (
       <>
-        When soil moisture wobbles <b className="text-txt2">around 40%</b>, the rule switches on and
-        off over and over. That&apos;s called <b className="text-g1">chattering</b>, and pumps
-        don&apos;t like it. Set the on-threshold and the off-threshold{" "}
-        <b className="text-g1">differently</b> and the gap between them becomes a buffer. Choose
-        your own two thresholds.
+        When soil moisture wobbles <b className="text-txt2">around 40%</b>, the rule keeps switching
+        on and off, which is called <b className="text-g1">chattering</b>. Set the on-threshold and
+        the off-threshold <b className="text-g1">differently</b>.
       </>
     ),
     hystOn: "On threshold (%)",
@@ -952,7 +892,7 @@ const RULE_SIM_COPY = {
     hystCheck: "Check",
     hystRedo: "Choose again",
     hystOk: (on: number, off: number) =>
-      `On at ${on}%, off at ${off}%. The ${Math.round((off - on) * 10) / 10}pp in between is your buffer. It's what a boiler thermostat does.`,
+      `On at ${on}%, off at ${off}%. The ${Math.round((off - on) * 10) / 10}pp in between is your buffer.`,
   },
 } as const;
 
@@ -1283,9 +1223,6 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
         </ul>
         <p className="text-xs font-bold text-txt2 mt-3">
           {c.comboProgress(comboCount, COMBO_MISSIONS.length)}
-          {comboCount === COMBO_MISSIONS.length && (
-            <span className="ml-2 font-normal text-g1">{c.comboDone}</span>
-          )}
         </p>
       </div>
 
@@ -1294,7 +1231,6 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
         <h3 className="text-sm font-extrabold mb-1.5 flex items-center gap-1.5">
           <Lightbulb className="w-4 h-4 text-g1 shrink-0" /> {c.hystTitle}
         </h3>
-        <SkipNote />
         <p className="text-sm text-txt2 leading-relaxed mb-3">{c.hystBody}</p>
         {hyst ? (
           <div className="flex flex-wrap items-center gap-3">
@@ -1363,11 +1299,8 @@ const REAL_APP_BRIDGE_COPY = {
     title: "실제 스마트팜 서비스는?",
     body: (
       <>
-        여러분이 연결한 4가지(<b className="text-txt">날씨·AI·센서·카메라</b>)가 실제 앱에서도 똑같이
-        작동해요. 실제 앱은 <b className="text-g1">진짜 기상청 API</b>·
-        <b className="text-g1">진짜 AI 모델(HuggingFace)</b>·
-        <b className="text-g1">진짜 ESP32 센서</b>를 써요. 여기서 배운 구조가 실제 서비스의
-        뼈대예요.
+        실제 앱도 같은 구조로 <b className="text-g1">기상청 API</b>·
+        <b className="text-g1">AI 모델</b>·<b className="text-g1">ESP32 센서</b>를 써요.
       </>
     ),
   },
@@ -1375,12 +1308,9 @@ const REAL_APP_BRIDGE_COPY = {
     title: "What does a real smart-farm service look like?",
     body: (
       <>
-        The 4 things you connected (<b className="text-txt">weather, AI, sensor, camera</b>) work
-        exactly the same way in the real app. The real app uses a{" "}
-        <b className="text-g1">real Korea Meteorological Administration API</b>, a{" "}
-        <b className="text-g1">real AI model (HuggingFace)</b>, and{" "}
-        <b className="text-g1">real ESP32 sensors</b>. The structure you learned here is the
-        backbone of the real service.
+        The real app uses the same structure with the{" "}
+        <b className="text-g1">Korea Meteorological Administration API</b>, an{" "}
+        <b className="text-g1">AI model</b>, and <b className="text-g1">ESP32 sensors</b>.
       </>
     ),
   },
@@ -1422,15 +1352,14 @@ const APP_PAGE_COPY = {
     title: "캡스톤 · 스마트팜 자동화",
     sub: (
       <>
-        오늘 연결한 <b className="text-g1">날씨·AI·센서·카메라</b>, 네 가지 데이터가 재료예요.
-        이제 규칙을 써서 스마트팜이 사람 없이도 스스로 판단하게 만들어요.
+        오늘 연결한 <b className="text-g1">날씨·AI·센서·카메라</b> 데이터로 스마트팜이 스스로
+        판단하는 규칙을 써요.
       </>
     ),
     lockedTitle: "캡스톤은 4단계를 모두 연결하면 열려요",
     lockedBody: (done: number) => (
       <>
-        지금 <b className="text-g1">{done} / 4</b>. 허브로 돌아가 남은 STEP을 마저 연결하면 「캡스톤
-        시작」 버튼이 나타나요.
+        지금 <b className="text-g1">{done} / 4</b>. 허브에서 남은 STEP을 연결하면 열려요.
       </>
     ),
     lockedLink: "허브로 돌아가기 →",
@@ -1441,16 +1370,14 @@ const APP_PAGE_COPY = {
     title: "Capstone · Smart farm automation",
     sub: (
       <>
-        The four kinds of data you connected today, <b className="text-g1">weather, AI, sensor and
-        camera</b>, are the ingredients. Now write rules so the farm makes its own decisions with no
-        one watching.
+        Write rules that let the farm decide for itself, using the{" "}
+        <b className="text-g1">weather, AI, sensor and camera</b> data you connected today.
       </>
     ),
     lockedTitle: "The capstone opens once all 4 steps are connected",
     lockedBody: (done: number) => (
       <>
-        Right now <b className="text-g1">{done} / 4</b>. Go back to the hub and connect the remaining
-        steps, and the “Start the capstone” button appears.
+        Right now <b className="text-g1">{done} / 4</b>. Connect the remaining steps from the hub.
       </>
     ),
     lockedLink: "Back to the hub →",

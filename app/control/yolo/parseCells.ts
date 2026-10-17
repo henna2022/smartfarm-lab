@@ -136,8 +136,8 @@ export function parseConfigCell(input: string, lang: Lang): ConfigParse {
     // "여기에 와야 할 내용이 빠져 있어요"가 된다. 화면에는 콤마가 멀쩡히 보이는데.
     if (/^\s+,/.test(s.slice(iRef.i)))
       return m(
-        "콤마(,)는 숫자 바로 뒤에 붙여 써요. 앞은 띄지 않아요.",
-        "Put the comma (,) right after the number. No space before it."
+        "콤마(,)는 빈칸 없이 숫자 바로 뒤에 붙여 써요.",
+        "Put the comma (,) right after the number, with no space."
       );
     const [tk, te] = gotClause(word());
     return m(`epochs 값 다음에는 콤마(,)가 와야 해요. ${tk}`, `A comma (,) should come after the epochs value. ${te}`);
@@ -174,8 +174,8 @@ export function parseConfigCell(input: string, lang: Lang): ConfigParse {
     // 끝 콤마(0.001,) — 값은 맞으므로 "숫자로 써요"가 아니라 콤마를 짚어준다
     if (/^-?\d*\.?\d+,$/.test(lrTok))
       return m(
-        `learningRate 값 뒤에는 콤마(,)를 찍지 않아요. 마지막 항목이라 빈칸 한 칸 뒤에 닫는 중괄호(})가 와요. 지금 입력: 「${lrTok}」`,
-        `Don't put a comma after the learningRate value. It's the last item, so a space and the closing brace (}) come next. You typed: "${lrTok}"`
+        `learningRate 값 뒤에는 콤마(,) 없이 빈칸 한 칸과 닫는 중괄호(})가 와요. 지금 입력: 「${lrTok}」`,
+        `No comma after the learningRate value: a space and the closing brace (}) come next. You typed: "${lrTok}"`
       );
     if (/^-?\d*\.?\d+\}/.test(lrTok))
       return m(
@@ -294,8 +294,8 @@ const josaGa = (t: string) => METRIC_TOK_GA[t] ?? `${t}가`;
 // 표시-검사 불일치). 정답을 알려주지 않으면서 그 간극만 메우는 한 줄 — 판서 ②(슬라이드 14)에서
 // 이미 배운 규칙을 다시 짚어 준다.
 export const METRIC_JS_HINT: Record<Lang, string> = {
-  ko: "// 자바스크립트 문장으로 옮겨 써요. const 로 시작하고 세미콜론(;)으로 끝내요 (판서 ②와 같은 규칙)",
-  en: "// write it as a JavaScript statement. Start with const, end with a semicolon (;)",
+  ko: "// const 로 시작하고 세미콜론(;)으로 끝내요",
+  en: "// start with const and end with a semicolon (;)",
 };
 
 const METRIC_TOK_EN: Record<string, string> = {
@@ -366,8 +366,8 @@ export function parseMetricCell(
       );
     } else if (s[iRef.i] === " ") {
       return m(
-        `「${prev}」 뒤에는 붙여 써요. 빈칸을 넣지 않아요.`,
-        `Write it right after "${prev}". No space there.`
+        `「${prev}」 뒤에는 빈칸 없이 붙여 써요.`,
+        `Write it right after "${prev}", with no space.`
       );
     }
 

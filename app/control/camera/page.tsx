@@ -39,7 +39,6 @@ import {
   Term,
   useRequireRoom,
   CAM_FIRST_FRAME_MS,
-  SkipNote,
 } from "../shared";
 import { aiLabelText, AI_LABEL_EN } from "../displayMaps";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
@@ -148,10 +147,10 @@ const getCopy = (isRipeness: boolean | null = false) => ({
   ko: {
     station: {
       title: "실물 카메라 연결",
-      sub: (isRipeness ? "책상 위 USB 웹캠(NC-150)으로 진짜 딸기를 찍어 내 AI로 판정해요" : "책상 위 USB 웹캠(NC-150)으로 진짜 잎을 찍어 내 AI로 판정해요"),
-      // 웹캠이 없는 자리 — 「책상 위 USB 웹캠(NC-150)」을 찾게 두지 않는다
+      sub: (isRipeness ? "USB 웹캠으로 진짜 딸기를 찍어 내 AI로 판정해요" : "USB 웹캠으로 진짜 잎을 찍어 내 AI로 판정해요"),
+      // 웹캠이 없는 자리 — 「USB 웹캠」을 찾게 두지 않는다
       titleFallback: "카메라(영상) 연결",
-      subFallback: (isRipeness ? "체험용 카메라로 같은 흐름을 익히고, 내 AI가 견본 딸기를 판정하는 것을 봐요" : "체험용 카메라로 같은 흐름을 익히고, 내 AI가 견본 잎을 판정하는 것을 봐요"),
+      subFallback: (isRipeness ? "체험용 카메라로 내 AI가 견본 딸기를 판정하는 것을 봐요" : "체험용 카메라로 내 AI가 견본 잎을 판정하는 것을 봐요"),
     },
     banner: {
       text: (
@@ -178,7 +177,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       conceptTitle: "웹캠은 어떻게 AI의 눈이 될까요?",
       conceptBody: (
         <>
-          USB 웹캠은 <b>혼자선 아무것도 몰라요</b>. 그냥 영상만 보내죠. 브라우저가{" "}
+          브라우저가{" "}
           <code className="bg-bg-main px-1 rounded">
             <Term
               word="getUserMedia"
@@ -187,7 +186,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
           </code>
           로 웹캠을 열고, 찍은{" "}
           <Term word="스냅샷" desc="카메라가 지금 이 순간을 찍은 사진 한 장이에요." />을{" "}
-          <b>STEP 2에서 내가 학습시킨 모델</b>에 넣으면: 카메라가 {isRipeness === null ? "작물을" : isRipeness ? "익음을" : "병해를"} 감시하는{" "}
+          <b>STEP 2에서 내가 학습시킨 모델</b>에 넣으면 카메라가 {isRipeness === null ? "작물을" : isRipeness ? "익음을" : "병해를"} 감시하는{" "}
           <b>AI의 눈</b>이 돼요.
         </>
       ),
@@ -204,9 +203,8 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       selectLabel: "카메라 선택 (여러 대일 때)",
       cameraOption: (i: number) => `카메라 ${i + 1}`,
       usbFallbackLabel: "USB 웹캠",
-      switchFailed: "그 카메라로 바꾸지 못했어요. 다른 프로그램이 쓰고 있거나 케이블이 빠졌을 수 있어요. 지금 카메라 그대로 이어서 해도 돼요.",
+      switchFailed: "그 카메라로 바꾸지 못했어요. 다른 프로그램이 쓰고 있거나 케이블이 빠졌을 수 있어요.",
       stepTitleFallback: "체험용 카메라 열기",
-      stepBodyFallback: "실제 웹캠 대신, 버튼 한 번으로 연결되는 체험용 카메라로 같은 흐름을 익혀요.",
       connectBtnFallback: "카메라 연결하기",
       connectingFallback: "카메라 찾는 중…",
       connectedAddrLabel: "연결된 카메라 주소",
@@ -218,7 +216,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       readyHint: "한 장 촬영하면 다음으로 갈 수 있어요.",
       stepTitleModel: "내 AI 모델 불러오기",
       loading: (room: string) => `이 방(${room}번)의 저장된 모델을 확인 중…`,
-      readyFound: "STEP 2에서 학습한 내 모델을 찾았어요!",
+      readyFound: "STEP 2에서 학습한 내 모델을 찾았어요.",
       readyMeta: (meta: LoadedModel["meta"]) => (
         <>
           홀드아웃 정확도 <b>{meta.accuracy}%</b> · 학습 샘플 {meta.samples}장 · epoch{" "}
@@ -227,11 +225,10 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       ),
       blockedTitle: (
         <>
-          <AlertTriangle className="w-4 h-4 shrink-0" /><span> 이 PC는 브라우저 저장(IndexedDB)이
-          제한돼 있어요. 같은 탭에서 STEP 2를 마치고 오면 돼요.</span>
+          <AlertTriangle className="w-4 h-4 shrink-0" /><span> 이 PC는 브라우저 저장이 제한돼 있어요.</span>
         </>
       ),
-      blockedBody: "STEP 2 학습 기록은 있지만 모델을 다시 불러올 수 없었어요. 이 탭 그대로 STEP 2에서 학습·평가를 마친 뒤 돌아오면 AI 판정을 쓸 수 있어요.",
+      blockedBody: "이 탭 그대로 STEP 2에서 학습·평가를 마친 뒤 돌아오면 AI 판정을 쓸 수 있어요.",
       blockedCta: "STEP 2로 가서 평가까지 마치기",
       noneTitle: (
         <>
@@ -239,28 +236,10 @@ const getCopy = (isRipeness: boolean | null = false) => ({
           홀드아웃 평가까지 마쳐야 모델이 저장돼요.</span>
         </>
       ),
-      noneBody: (
-        <>
-          모델 없이도 <b>촬영(스냅샷 저장)</b>은 할 수 있어요. AI 판정만 빠져요.
-        </>
-      ),
+      noneBody: "모델 없이도 촬영은 할 수 있어요.",
       noneCta: "STEP 2로 가서 학습하기",
       stepTitleCapture: "촬영하고 AI 판정 받기",
-      captureBodyWithModel: (
-        <>
-          {isRipeness ? "딸기" : "잎"}(또는 견본 사진)을 웹캠 앞에 대고 촬영해요. 스냅샷이{" "}
-          <>
-            <b>내 모델</b>을 통과하며 판정되고,
-          </>{" "}
-          결과는 실습용 DB에 쌓여요.
-        </>
-      ),
-      captureBodyNoModel: (
-        <>
-          {isRipeness ? "딸기" : "잎"}(또는 견본 사진)을 웹캠 앞에 대고 촬영해요. 스냅샷이 <>저장되고,</> 결과는
-          실습용 DB에 쌓여요.
-        </>
-      ),
+      captureBody: `${isRipeness ? "딸기" : "잎"}(또는 견본 사진)을 웹캠 앞에 대고 촬영해요.`,
       btnNeedWebcam: "먼저 웹캠을 연결해 주세요",
       btnPreparing: "카메라 화면 준비 중…",
       btnJudging: "판정 중…",
@@ -268,50 +247,40 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       btnCaptureOnly: "촬영 (스냅샷 저장)",
       shotError: "촬영·판정에 실패했어요. 다시 눌러보세요.",
       shotAlt: "방금 촬영한 스냅샷",
-      noPredBody: "스냅샷 저장 완료: STEP 2에서 모델을 학습하면 AI 판정도 볼 수 있어요.",
+      noPredBody: "스냅샷을 저장했어요.",
       stepTitleFallback: "라이브 켜기 · 스냅샷 찍기 (체험 모드)",
-      fallbackBody: "라이브를 켜면 체험용 카메라가 스냅샷(프레임)을 보내요. 보낼 때마다 실습용 DB에 쌓여요.",
       btnNeedCamera: "먼저 카메라를 연결해 주세요",
       btnGoLive: "라이브 켜기",
       btnMoreShot: "스냅샷 한 장 더 찍기",
       stepTitleCode: "촬영 버튼이 실행하는 코드: 찍고(capture) → 내 모델로 판정(predict)",
-      codeBody: (
-        <>
-          방금 누른 버튼이 실행한 코드예요. <b>결과 자리</b>는 판정할 때마다 자동으로
-          채워져요.
-        </>
-      ),
       codeParts: [
-        "// 촬영 → 내 모델로 판정 (실제 앱 코드)\n",
+        "// 촬영 → 내 모델로 판정\n",
         "const shot = webcam.capture();\n",
         "const result = model.predict(shot);\n",
         "// result = ",
       ],
       codeSlotLabel: "판정 결과",
       // F10 — 첫 판정 전 게이트: 학생이 이 두 줄을 직접 타이핑해야 촬영 버튼이 열린다
-      codeGateBody:
-        "촬영 · AI 판정 버튼은 이 코드 두 줄을 직접 입력하고 실행해야 켜져요. 판서의 코드 두 줄을 그대로 옮겨 써요. 세미콜론(;)까지 그대로예요.",
-      codeGatePlaceholder: "판서의 코드 두 줄을 그대로 입력해요",
+      codeGateBody: "촬영 버튼은 코드 두 줄을 입력하고 실행해야 켜져요.",
+      codeGatePlaceholder: "코드 두 줄을 입력해요",
       codeRescueLabel: "붙여넣어 실행",
-      codeGateDoneNote: "코드를 실행했어요! 이제부터는 버튼만 눌러도 같은 코드가 실행돼요.",
+      codeGateDoneNote: "코드를 실행했어요.",
       captureGuidance: "한 장은 가까이·밝게, 한 장은 멀리·어둡게 찍어 신뢰도를 비교해 보세요.",
       btnNeedCode: "먼저 위 코드를 실행하세요",
       // 카메라가 켜졌는데 화면이 안 들어오는 자리 — 8초 뒤에 이 안내와 탈출로가 열린다
       noFrameTitle: "카메라가 켜졌는데 화면이 안 들어와요",
-      noFrameBody:
-        "다른 프로그램이 웹캠을 쓰고 있을 때 이렇게 돼요. USB를 다시 꽂거나 웹캠을 쓰는 다른 프로그램을 닫고 「웹캠 다시 연결」을 눌러 보세요. 기다리지 말고 체험 카메라로 이어서 해도 되고, 선생님께 알려 주세요.",
+      // 「끊겼어요」 배너(unpluggedTitle)도 같은 본문을 쓴다
+      noFrameBody: "USB를 다시 꽂거나 웹캠을 쓰는 다른 프로그램을 닫고 「웹캠 다시 연결」을 눌러요.",
       noFrameRetry: "웹캠 다시 연결",
       noFrameFallback: "체험 카메라로 이어서 하기",
       // 촬영 중이던 웹캠이 USB 뽑힘 등으로 갑자기 끊긴 자리 — "먼저 연결해 주세요"(한
       // 번도 연결한 적 없을 때와 같은 문구)를 쓰면 방금까지 되던 게 왜 막혔는지 설명이 안 된다.
       unpluggedTitle: "웹캠 연결이 끊겼어요",
-      unpluggedBody:
-        "USB가 빠졌거나 다른 프로그램이 웹캠을 가져간 것 같아요. 다시 꽂거나 그 프로그램을 닫고 「웹캠 다시 연결」을 눌러 보세요. 기다리지 말고 체험 카메라로 이어서 해도 돼요.",
     },
     deepDive: {
       // F11(심화) — HOLD 상수 셀: 이 화면 한정 판단보류 기준 실험 (저장 기준 75%는 불변)
       title: "한 걸음 더 (심화 · 전원)",
-      body: "판단보류 기준을 코드로 직접 바꿔보세요. HOLD 값을 고쳐 실행하면 방금 찍은 사진의 판정이 그 자리에서 다시 계산돼요 (다시 찍어도 같은 기준으로 봐요). 실제로 저장되는 기준은 여전히 75%⁠예요. STEP 2 ⑦에서 threshold 로 바꿔 본 것과 같은 기준이고, 여기서는 HOLD 라는 이름으로 이 화면만 바꿉니다.",
+      body: "판단보류 기준 HOLD 값을 바꿔 실행하면 방금 찍은 사진이 그 기준으로 다시 판정돼요.",
       badge: (pct: number) => `이 화면에서만 적용 중: ${pct}%`,
     },
     record: {
@@ -319,24 +288,18 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       title: "장면 저장과 요약",
       sub: "판정 기록이 쌓이는 걸 보고, 오늘 농장을 한 문장으로 정리해요",
       timelineTitle: "판정 로그 타임라인",
-      timelineHint: (
-        <>
-          카메라가 시간마다 무엇을 봤는지 위에서 아래로 쌓여요.{" "}
-          <b className="text-g1">몇 장 더 찍어 기록을 쌓아보세요.</b>
-        </>
-      ),
+      timelineHint: <b className="text-g1">몇 장 더 찍어 기록을 쌓아보세요.</b>,
       timelineEmpty: "아직 기록이 없어요. 이전 단계에서 촬영해 보세요.",
       justNow: "← 방금",
       supabaseEmptyHint: "아직 촬영이 없어요. 웹캠을 연결하고 '촬영'을 눌러보세요.",
       conceptTitle: "카메라 + 내 AI = 자동 감시",
       conceptBody: (
         <>
-          방금 한 일이 바로 <b>{isRipeness ? "자동 익음 감시" : "자동 병해 감시"}</b>의 원리예요. 카메라가 주기적으로 찍고,
-          STEP 2에서 학습한 AI가 판정하면: 사람이 계속 안 봐도 돼요. 다음 캡스톤에서 이
-          판정으로 <b>자동화 규칙</b>을 만들 거예요.
+          카메라가 주기적으로 찍고 STEP 2에서 학습한 AI가 판정하면{" "}
+          <b>{isRipeness ? "자동 익음 감시" : "자동 병해 감시"}</b>가 돼요.
         </>
       ),
-      doneBanner: "카메라가 연결됐어요!",
+      doneBanner: "카메라가 연결됐어요.",
       disconnect: "연결 해제",
     },
     summary: {
@@ -354,9 +317,9 @@ const getCopy = (isRipeness: boolean | null = false) => ({
   en: {
     station: {
       title: "Connect a real camera",
-      sub: (isRipeness ? "Use the desk USB webcam (NC-150) to photograph a real strawberry and judge it with your AI" : "Use the desk USB webcam (NC-150) to photograph a real leaf and judge it with your AI"),
+      sub: (isRipeness ? "Photograph a real strawberry with the USB webcam and judge it with your AI" : "Photograph a real leaf with the USB webcam and judge it with your AI"),
       titleFallback: "Connect a camera (video)",
-      subFallback: (isRipeness ? "Learn the same flow with the practice camera, and watch your AI judge a sample strawberry" : "Learn the same flow with the practice camera, and watch your AI judge a sample leaf"),
+      subFallback: (isRipeness ? "Watch your AI judge a sample strawberry with the practice camera" : "Watch your AI judge a sample leaf with the practice camera"),
     },
     banner: {
       text: (
@@ -383,8 +346,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       conceptTitle: "How does a webcam become an AI's eyes?",
       conceptBody: (
         <>
-          A USB webcam <b>knows nothing on its own</b>. It just sends video. The browser
-          opens the webcam with{" "}
+          The browser opens the webcam with{" "}
           <code className="bg-bg-main px-1 rounded">
             <Term
               word="getUserMedia"
@@ -410,9 +372,8 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       selectLabel: "Choose a camera (if there are several)",
       cameraOption: (i: number) => `Camera ${i + 1}`,
       usbFallbackLabel: "USB webcam",
-      switchFailed: "Couldn't switch to that camera. Another program may be using it, or the cable came out. You can carry on with the current one.",
+      switchFailed: "Couldn't switch to that camera. Another program may be using it, or the cable came out.",
       stepTitleFallback: "Open the practice camera",
-      stepBodyFallback: "Instead of a real webcam, learn the same flow with a one-click practice camera.",
       connectBtnFallback: "Connect the camera",
       connectingFallback: "Finding a camera…",
       connectedAddrLabel: "Connected camera address",
@@ -424,7 +385,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       readyHint: "Take one shot to move on.",
       stepTitleModel: "Load your AI model",
       loading: (room: string) => `Checking for a saved model in this room (#${room})…`,
-      readyFound: "Found the model you trained in STEP 2!",
+      readyFound: "Found the model you trained in STEP 2.",
       readyMeta: (meta: LoadedModel["meta"]) => (
         <>
           Holdout accuracy <b>{meta.accuracy}%</b> · {meta.samples} training samples ·{" "}
@@ -433,11 +394,10 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       ),
       blockedTitle: (
         <>
-          <AlertTriangle className="w-4 h-4 shrink-0" /><span> This PC restricts browser storage
-          (IndexedDB): finish STEP 2 in this same tab to fix it.</span>
+          <AlertTriangle className="w-4 h-4 shrink-0" /><span> This PC restricts browser storage.</span>
         </>
       ),
-      blockedBody: "There's a training record from STEP 2, but the model couldn't be reloaded. Finish training and evaluation in STEP 2 in this same tab, then come back to use AI judgment.",
+      blockedBody: "Finish training and evaluation in STEP 2 in this same tab, then come back to use AI judgment.",
       blockedCta: "Go finish evaluation in STEP 2",
       noneTitle: (
         <>
@@ -445,29 +405,10 @@ const getCopy = (isRipeness: boolean | null = false) => ({
           2&apos;s holdout evaluation to save one.</span>
         </>
       ),
-      noneBody: (
-        <>
-          You can still <b>shoot (save a snapshot)</b>{" "}without a model. You&apos;ll just
-          miss AI judgment.
-        </>
-      ),
+      noneBody: "You can still shoot without a model.",
       noneCta: "Go train a model in STEP 2",
       stepTitleCapture: "Shoot and get an AI judgment",
-      captureBodyWithModel: (
-        <>
-          Hold a {isRipeness ? "strawberry" : "leaf"} (or a sample photo) up to the webcam and shoot. The snapshot{" "}
-          <>
-            passes through <b>your model</b> and gets judged,
-          </>{" "}
-          and the result piles up in the practice DB.
-        </>
-      ),
-      captureBodyNoModel: (
-        <>
-          Hold a {isRipeness ? "strawberry" : "leaf"} (or a sample photo) up to the webcam and shoot. The snapshot{" "}
-          <>gets saved,</> and the result piles up in the practice DB.
-        </>
-      ),
+      captureBody: `Hold a ${isRipeness ? "strawberry" : "leaf"} (or a sample photo) up to the webcam and shoot.`,
       btnNeedWebcam: "Connect the webcam first",
       btnPreparing: "Preparing the camera view…",
       btnJudging: "Judging…",
@@ -475,46 +416,35 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       btnCaptureOnly: "Shoot (save snapshot)",
       shotError: "Shooting or judging failed. Try again.",
       shotAlt: "The snapshot you just took",
-      noPredBody: "Snapshot saved: train a model in STEP 2 to see AI judgment too.",
+      noPredBody: "Snapshot saved.",
       stepTitleFallback: "Go live · take a snapshot (practice mode)",
-      fallbackBody: "Once live is on, the practice camera sends snapshots (frames). Each one piles up in the practice DB.",
       btnNeedCamera: "Connect the camera first",
       btnGoLive: "Go live",
       btnMoreShot: "Take one more snapshot",
       stepTitleCode: "The code behind the shoot button: capture, then predict with your model",
-      codeBody: (
-        <>
-          This is the code the button you just clicked ran. The <b>result slot</b> fills in
-          automatically every time you judge.
-        </>
-      ),
       codeParts: [
-        "// Shoot → judge with your model (actual app code)\n",
+        "// Shoot → judge with your model\n",
         "const shot = webcam.capture();\n",
         "const result = model.predict(shot);\n",
         "// result = ",
       ],
       codeSlotLabel: "judgment result",
-      codeGateBody:
-        "The Shoot · AI judgment button turns on only after you type these two lines yourself and run them. Copy the two lines from the whiteboard exactly. Semicolons (;) included.",
-      codeGatePlaceholder: "Type the two lines of code from the whiteboard exactly",
+      codeGateBody: "The shoot button turns on once you type and run the two lines of code.",
+      codeGatePlaceholder: "Type the two lines of code",
       codeRescueLabel: "Paste & run",
-      codeGateDoneNote: "You ran the code! From now on, the button alone runs this same code.",
+      codeGateDoneNote: "You ran the code.",
       captureGuidance:
         "Take one shot close and bright, and another far and dim, to compare the confidence.",
       btnNeedCode: "Run the code above first",
       noFrameTitle: "The camera turned on, but no picture is coming through",
-      noFrameBody:
-        "This happens when another program is using the webcam. Replug the USB or close the other program, then press “Reconnect webcam”. You don't have to wait. You can carry on with the practice camera. Let your teacher know.",
+      noFrameBody: "Replug the USB or close any other program using the webcam, then press “Reconnect webcam”.",
       noFrameRetry: "Reconnect webcam",
       noFrameFallback: "Carry on with the practice camera",
       unpluggedTitle: "The webcam disconnected",
-      unpluggedBody:
-        "Looks like the USB came unplugged, or another program grabbed the webcam. Replug it or close that program, then press “Reconnect webcam”. You don't have to wait. You can carry on with the practice camera.",
     },
     deepDive: {
-      title: "If you finish early",
-      body: "Change the hold-judgment threshold yourself, in code. Edit HOLD and run it. The shot you just took is re-judged on the spot (and so is the next one). The value that actually gets saved still uses 75%. It is the same threshold you moved as `threshold` in STEP 2 ⑦. Here it is called HOLD and changes this screen only.",
+      title: "One step further (advanced · everyone)",
+      body: "Change the hold threshold HOLD and run it to re-judge the shot you just took with that threshold.",
       badge: (pct: number) => `Active on this screen only: ${pct}%`,
     },
     record: {
@@ -522,25 +452,18 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       title: "Save scenes and summarize",
       sub: "Watch the judgment log build up, then sum up today's farm in one sentence",
       timelineTitle: "Judgment log timeline",
-      timelineHint: (
-        <>
-          What the camera saw piles up from top to bottom over time.{" "}
-          <b className="text-g1">Take a few more shots to build up the log.</b>
-        </>
-      ),
+      timelineHint: <b className="text-g1">Take a few more shots to build up the log.</b>,
       timelineEmpty: "No records yet. Go back and take a shot in an earlier step.",
       justNow: "← just now",
       supabaseEmptyHint: "No shots yet. Connect the webcam and click 'shoot'.",
       conceptTitle: "Camera + your AI = automatic monitoring",
       conceptBody: (
         <>
-          What you just did is exactly how <b>{isRipeness ? "automatic ripeness monitoring" : "automatic disease monitoring"}</b>{" "}works. The
-          camera shoots on a schedule, and the AI you trained in STEP 2 judges it. So a
-          person doesn&apos;t have to watch all the time. In the capstone, you&apos;ll turn
-          this judgment into an <b>automation rule</b>.
+          When the camera shoots on a schedule and the AI you trained in STEP 2 judges each
+          shot, you get <b>{isRipeness ? "automatic ripeness monitoring" : "automatic disease monitoring"}</b>.
         </>
       ),
-      doneBanner: "The camera is connected!",
+      doneBanner: "The camera is connected.",
       disconnect: "Disconnect",
     },
     summary: {
@@ -967,8 +890,8 @@ export default function CameraStationPage() {
       res.clamped
         ? pick(
             lang,
-            `HOLD는 퍼센트가 아니라 0~1 사이 비율로 써요 (75%는 0.75). 입력한 값이 허용 범위(${HOLD_CELL_MIN}~${HOLD_CELL_MAX})를 벗어나 ${(res.pct / 100).toFixed(2)}(${res.pct}%)로 조정했어요.`,
-            `HOLD is a 0-1 ratio, not a percentage (75% is 0.75). Your value was outside the allowed range (${HOLD_CELL_MIN}–${HOLD_CELL_MAX}), so it was adjusted to ${(res.pct / 100).toFixed(2)} (${res.pct}%).`
+            `허용 범위(${HOLD_CELL_MIN}~${HOLD_CELL_MAX})를 벗어나 ${(res.pct / 100).toFixed(2)}로 조정했어요.`,
+            `Outside the allowed range (${HOLD_CELL_MIN}–${HOLD_CELL_MAX}), so it was adjusted to ${(res.pct / 100).toFixed(2)}.`
           )
         : null
     );
@@ -1117,7 +1040,7 @@ export default function CameraStationPage() {
   const ripenessInfo = (
     isRipeness && lastShot?.pred && !dispHold && <div className="mt-2">
       <p className="text-sm text-txt2">{lang === "en" ? `About ${ripenessPercent(lastShot.pred.probs)}% ripe` : `익음 정도 약 ${ripenessPercent(lastShot.pred.probs)}%`}</p>
-      <p className="text-xs text-txt3">{lang === "en" ? "This adds stage probabilities weighted by 0, 50 and 100; it differs from confidence (how certain the AI is)." : "단계별 확률에 0·50·100을 곱해 더한 값으로, 신뢰도(AI가 얼마나 확신하는지)와는 다른 숫자예요."}</p>
+      <p className="text-xs text-txt3">{lang === "en" ? "This adds stage probabilities weighted by 0, 50 and 100; it differs from confidence." : "단계별 확률에 0·50·100을 곱해 더한 값으로, 신뢰도와는 다른 숫자예요."}</p>
     </div>
   );
 
@@ -1274,7 +1197,6 @@ export default function CameraStationPage() {
               /* 폴백: 기존 체험 모드 연결 흐름 */
               <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                 <StepTitle n={1}>{c.connect.stepTitleFallback}</StepTitle>
-                <p className="text-sm text-txt2 mb-3">{c.connect.stepBodyFallback}</p>
                 {fbPhase === "idle" ? (
                   <button
                     onClick={fbConnect}
@@ -1458,7 +1380,7 @@ export default function CameraStationPage() {
                         {c.judge.unpluggedTitle}
                       </p>
                       <p className="mt-1 text-[13px] text-[#92400e] leading-relaxed">
-                        {c.judge.unpluggedBody}
+                        {c.judge.noFrameBody}
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button
@@ -1477,11 +1399,7 @@ export default function CameraStationPage() {
                     </div>
                   )}
                   <p className="text-sm text-txt2 mb-3">
-                    {codeGatePassed
-                      ? c.judge.captureGuidance
-                      : modelStatus === "ready"
-                      ? c.judge.captureBodyWithModel
-                      : c.judge.captureBodyNoModel}
+                    {codeGatePassed ? c.judge.captureGuidance : c.judge.captureBody}
                   </p>
                   <button
                     onClick={capture}
@@ -1516,7 +1434,6 @@ export default function CameraStationPage() {
               <>
                 <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                   <StepTitle n={2}>{c.judge.stepTitleFallback}</StepTitle>
-                  <p className="text-sm text-txt2 mb-3">{c.judge.fallbackBody}</p>
                   {!active ? (
                     <button
                       onClick={fbGoLive}
@@ -1547,7 +1464,6 @@ export default function CameraStationPage() {
 
                 <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                   <StepTitle n={3}>{c.judge.stepTitleCode}</StepTitle>
-                  <p className="text-sm text-txt2 mb-3">{c.judge.codeBody}</p>
                   <CodeView
                     parts={[
                       ...c.judge.codeParts,
@@ -1567,7 +1483,6 @@ export default function CameraStationPage() {
                       <Sparkles className="w-5 h-5 text-g1 shrink-0" />
                       <h3 className="text-sm font-extrabold text-g1">{c.deepDive.title}</h3>
                     </div>
-                    <SkipNote />
                     <p className="text-sm text-txt2 leading-relaxed mb-3">{c.deepDive.body}</p>
                     <CodeCell
                       id="camera-hold-code-cell"

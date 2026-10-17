@@ -30,22 +30,19 @@ export function checkEnvLine(raw: string): EnvCheck {
 
   if (!line)
     return m(
-      `아직 비어 있어요. 변수 이름부터 써요. ${ENV_VAR_NAME}`,
-      `It's still empty. Start with the variable name: ${ENV_VAR_NAME}`
+      `변수 이름 ${ENV_VAR_NAME}부터 써요.`,
+      `Start with the variable name: ${ENV_VAR_NAME}`
     );
   { const fw = fullwidthHint(line); if (fw) return m(fw[0], fw[1]); }
 
   if (line.startsWith("#"))
     return m(
-      "#로 시작하는 줄은 설명(주석)이라 값으로 읽히지 않아요. 아래에 변수 이름부터 써요.",
-      "A line starting with # is a comment, so it isn't read as a value. Write the variable name below."
+      "#로 시작하는 줄은 주석이라 읽히지 않아요. 변수 이름부터 써요.",
+      "A line starting with # is a comment and isn't read. Start with the variable name."
     );
 
   if (line.includes("\n"))
-    return m(
-      "오늘은 한 줄만 써요. 줄바꿈 없이 이어서 써 주세요.",
-      "Write just one line today. No line breaks."
-    );
+    return m("줄바꿈 없이 한 줄로 써요.", "Write it on one line, no line breaks.");
 
   // ── 1) 등호(=) ──
   //   data.go.kr 의 일반 인증키(Decoding)는 base64라 끝에 '=' 패딩이 붙는 경우가 많다.
@@ -84,24 +81,24 @@ export function checkEnvLine(raw: string): EnvCheck {
 
   if (/\s$/.test(name))
     return m(
-      "변수 이름과 등호(=) 사이는 붙여 써요. .env 파일은 등호 양옆에 빈칸을 두지 않아요.",
-      "Don't put a space between the variable name and the equals sign. .env files have no spaces around =."
+      "변수 이름과 등호(=) 사이는 붙여 써요.",
+      "Don't put a space between the variable name and the equals sign."
     );
 
   // 셸 습관대로 export 를 붙이는 학생이 있다 — 그냥 두면 이름 안 빈칸/대소문자로 잡혀
   // "이름에 빈칸을 넣지 마세요" 같은 엉뚱한 곳을 짚는다.
   if (/^export\s/i.test(name))
     return m(
-      ".env 파일에는 export 를 붙이지 않아요. 이름부터 바로 써요.",
-      ".env files don't use export. Start right at the variable name."
+      "export 는 빼고 이름부터 써요.",
+      "Leave out export and start with the variable name."
     );
 
   // (줄 맨 앞 들여쓰기는 위 trim() 이 이미 걷어낸다 — 실제 .env 파서도 같으므로
   //  통과시키는 게 맞다. 여기서 다시 짚으면 도달할 수 없는 죽은 가지가 된다.)
   if (/\s/.test(name))
     return m(
-      `변수 이름 안에는 빈칸을 넣지 않아요. 단어 사이는 밑줄(_)로 이어요. ${ENV_VAR_NAME}`,
-      `No spaces inside a variable name. Join words with an underscore (_): ${ENV_VAR_NAME}`
+      `이름 안의 빈칸은 밑줄(_)로 바꿔요. ${ENV_VAR_NAME}`,
+      `Replace spaces in the name with underscores (_): ${ENV_VAR_NAME}`
     );
 
   if (name.includes("-"))
@@ -155,8 +152,8 @@ export function checkEnvLine(raw: string): EnvCheck {
   // ── 3) 값 ──
   if (/^\s/.test(value))
     return m(
-      "등호(=) 뒤도 붙여 써요. .env 파일은 등호 양옆에 빈칸을 두지 않아요.",
-      "No space after the equals sign either. .env files have no spaces around =."
+      "등호(=) 뒤도 붙여 써요.",
+      "No space after the equals sign either."
     );
 
   const v = value.trim();
@@ -172,20 +169,20 @@ export function checkEnvLine(raw: string): EnvCheck {
   //   규칙과 정반대인 줄이 저장 카드에 남는다. 인증키(base64)에는 둘 다 들어가지 않는다.
   if (v.includes(";"))
     return m(
-      ".env 파일에는 세미콜론(;)을 붙이지 않아요. 한 줄이 곧 한 값이라 문장 끝 표시가 필요 없어요.",
-      ".env files don't use a semicolon (;). One line is one value, so there's no end-of-statement mark."
+      ".env 파일에는 세미콜론(;)을 붙이지 않아요.",
+      ".env files don't use a semicolon (;)."
     );
 
   if (/["']/.test(v))
     return m(
-      ".env 값에는 따옴표를 쓰지 않아요. 따옴표를 빼고 인증키만 남겨요.",
-      "Don't use quotes in .env values. Remove them and leave just the key."
+      "따옴표를 빼고 인증키만 남겨요.",
+      "Remove the quotes and leave just the key."
     );
 
   if (/\s/.test(v))
     return m(
-      "인증키 안에 빈칸이 들어갔어요. 복사할 때 앞뒤가 잘렸는지 확인하고 다시 붙여넣어요.",
-      "There's a space inside the key. Check that the copy didn't get cut, then paste again."
+      "인증키 안에 빈칸이 들어갔어요. 다시 복사해 붙여넣어요.",
+      "There's a space inside the key. Copy and paste it again."
     );
 
   // 값 안에 **또 다른 「이름=」** 이 들어 있으면 막는다.
@@ -218,19 +215,19 @@ export function checkEnvLine(raw: string): EnvCheck {
     const nearPadding = v.length - eqAt <= 4;
     if (nearPadding)
       return m(
-        `인증키 끝(패딩 =) 자리에 낯선 글자가 있어요. data.go.kr 인증키는 보통 '=='로 끝나요. 지금 입력 끝부분: 「…${clip(v.slice(Math.max(0, v.length - 12)), 12)}」`,
-        `There's an unexpected character where the padding (=) should be. Data.go.kr keys usually end in '=='. End of what you typed: "…${clip(v.slice(Math.max(0, v.length - 12)), 12)}"`
+        `인증키 끝에 낯선 글자가 있어요. data.go.kr 인증키는 보통 '=='로 끝나요. 지금 입력 끝부분: 「…${clip(v.slice(Math.max(0, v.length - 12)), 12)}」`,
+        `There's an unexpected character at the end of the key. Data.go.kr keys usually end in '=='. End of what you typed: "…${clip(v.slice(Math.max(0, v.length - 12)), 12)}"`
       );
     return m(
-      "인증키 안에 등호(=)가 들어갔어요. 등호는 이름과 값을 가르는 자리에 하나만 써요. 복사할 때 앞뒤가 섞였는지 확인해요.",
-      "There's an equals sign (=) inside the key. The only = belongs between the name and the value. Check that the copy didn't get mixed up."
+      "인증키 안에 등호(=)가 들어갔어요. 등호는 이름과 값 사이에 하나만 써요.",
+      "There's an equals sign (=) inside the key. Use only one =, between the name and the value."
     );
   }
 
   if (v.length < ENV_MIN_VALUE_LEN)
     return m(
-      `인증키가 너무 짧아요. data.go.kr에서 복사한 일반 인증키(Decoding)를 그대로 붙여넣어 주세요.`,
-      `That key looks too short. Please paste the exact general API key (Decoding) you copied from data.go.kr.`
+      `인증키가 너무 짧아요. 일반 인증키(Decoding) 전체를 붙여넣어요.`,
+      `That key is too short. Paste the whole general API key (Decoding).`
     );
 
   return { ok: true, value: v };

@@ -186,8 +186,8 @@ export function checkVarName(spec: FarmVarSpec, raw: string, lang: Lang): VarNam
       ok: false,
       error: pick(
         lang,
-        `글자가 하나 빠지거나 남은 것 같아요. 판서의 표에서 이 뜻에 붙은 이름을 글자 그대로 옮겨 써요. 지금 입력: 「${clip(s)}」`,
-        `A character looks missing or extra. Copy the name for this meaning from the table exactly. You typed: "${clip(s)}"`
+        `글자가 하나 빠지거나 남은 것 같아요. 지금 입력: 「${clip(s)}」`,
+        `A character looks missing or extra. You typed: "${clip(s)}"`
       ),
     };
 
@@ -206,8 +206,8 @@ export function checkVarName(spec: FarmVarSpec, raw: string, lang: Lang): VarNam
     ok: false,
     error: pick(
       lang,
-      `이 줄의 이름과 달라요. 판서의 표에서 이 뜻에 붙은 이름을 찾아 그대로 써요. 지금 입력: 「${clip(s)}」`,
-      `That's not this line's name. Find the name for this meaning in the table and write it exactly. You typed: "${clip(s)}"`
+      `이 줄의 이름과 달라요. 지금 입력: 「${clip(s)}」`,
+      `That's not this line's name. You typed: "${clip(s)}"`
     ),
   };
 }
