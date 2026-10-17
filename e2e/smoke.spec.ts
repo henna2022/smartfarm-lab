@@ -1422,7 +1422,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(
       page
         .getByText(
-          "만약 토양수분이 60%를 넘으면(젖음) 그리고 병해가 의심되면 → 농장주에게 알림을 보낸다"
+          "만약 토양수분이 60%를 넘고(젖음) 병해가 의심되면 → 농장주에게 알림을 보낸다"
         )
         .first()
     ).toBeVisible();
@@ -1765,7 +1765,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
     await expect(
       page
-        .getByText("만약 토양수분이 40% 아래로 내려가면(마름) 그리고 잎이 시들어 보이면 → 물을 준다")
+        .getByText("만약 토양수분이 40% 아래로 내려가고(마름) 잎이 시들어 보이면 → 물을 준다")
         .first()
     ).toBeVisible();
 
@@ -1774,7 +1774,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect((await readState(page)).automation_rules).toHaveLength(2);
     await expect(
       page
-        .getByText("만약 토양수분이 40% 아래로 내려가면(마름) 그리고 잎이 시들어 보이면 → 물을 준다")
+        .getByText("만약 토양수분이 40% 아래로 내려가고(마름) 잎이 시들어 보이면 → 물을 준다")
         .first()
     ).toBeVisible();
   });

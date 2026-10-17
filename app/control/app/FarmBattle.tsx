@@ -233,7 +233,8 @@ function ResultRows({ result, lang }: { result: FarmResult; lang: Lang }) {
           [r.revenue, won(result.revenue, lang)],
           [r.water, withCost(`${num(result.waterL, lang)} L`, result.waterCost, lang)],
           [r.power, withCost(`${num(result.kwh, lang)} kWh`, result.powerCost, lang)],
-          [r.visits, withCost(c.times(result.falseVisits), result.visitCost, lang)],
+          // 인건비 칸이라 값은 금액 — 헛걸음이 없으면 「0원」(예전에는 「0번」만 보였다)
+          [r.visits, result.falseVisits ? `${c.times(result.falseVisits)} · −${won(result.visitCost, lang)}` : won(0, lang)],
           [r.lostOrSick, c.plants(result.lost + result.infected)],
           [r.hot, c.hours(result.hotHours)],
           [r.dry, c.hours(result.dryHours)],

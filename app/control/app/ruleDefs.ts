@@ -126,8 +126,24 @@ export function ruleToPython(
   return `if ${cond}${cond2 ? ` and ${cond2}` : ""}:\n    ${comment ? `${call}   ${comment}` : call}`;
 }
 
-// 규칙의 조건을 사람 말로 — 결합 규칙은 "A 그리고 B" 로 이어 붙인다.
-//   "그리고"는 코드의 and 와 같은 말이라는 것을 화면에서 눈으로 잇게 하는 장치다.
+// 결합 규칙의 앞 조건을 「~고」로 잇는다 — 「60%를 넘으면(젖음) 그리고 병해가 의심되면」은 어색해서
+//   「토양수분이 60%를 넘고(젖음) 병해가 의심되면」으로 읽히게 한다(코드의 and 는 바로 아래 코드 뷰에 그대로 보인다).
+//   조건 라벨은 모두 「…면」 또는 「…면(괄호)」로 끝난다. 「예보면」만 「예보이고」가 자연스럽다.
+export function andForm(label: string): string {
+  const m = /^(.*?)(\([^)]*\))?$/.exec(label)!;
+  const core = m[1];
+  const tail = m[2] ?? "";
+  const joined = core.endsWith("예보면")
+    ? `${core.slice(0, -1)}이고`
+    : core.endsWith("으면")
+    ? `${core.slice(0, -2)}고`
+    : core.endsWith("면")
+    ? `${core.slice(0, -1)}고`
+    : core;
+  return joined + tail;
+}
+
+// 규칙의 조건을 사람 말로 — 결합 규칙은 앞 조건을 「~고」로 이어 붙인다(영어는 "A and B").
 export function ruleCondText(
   r: { condition: string; condition2?: string },
   lang: Lang
@@ -135,7 +151,7 @@ export function ruleCondText(
   const a = condLabel(r.condition, lang);
   if (!r.condition2) return a;
   const b = condLabel(r.condition2, lang);
-  return lang === "en" ? `${a} and ${b}` : `${a} 그리고 ${b}`;
+  return lang === "en" ? `${a} and ${b}` : `${andForm(a)} ${b}`;
 }
 
 // ━━━ 실물 연동 대상 행동 분류 (ACTIONS의 실제 문자열 기준) ━━━
