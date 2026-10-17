@@ -917,7 +917,8 @@ export default function CameraStationPage() {
         note = pred.hold
           ? `${HOLD_LABEL} ${pred.confidence}%`
           : `${pred.className} ${pred.confidence}%`;
-        if (modelRef.current.meta.task === "ripeness") note += ` · 익음 정도 ${ripenessPercent(pred.probs)}%`;
+        // 판단보류(신뢰도 미달·학습 범위 밖)면 익음 정도는 남기지 않는다
+        if (modelRef.current.meta.task === "ripeness" && !pred.hold) note += ` · 익음 정도 ${ripenessPercent(pred.probs)}%`;
       }
       insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       setLastShot({ thumb, pred });
@@ -1011,7 +1012,8 @@ export default function CameraStationPage() {
         note = pred.hold
           ? `${HOLD_LABEL} ${pred.confidence}%`
           : `${pred.className} ${pred.confidence}%`;
-        if (modelRef.current.meta.task === "ripeness") note += ` · 익음 정도 ${ripenessPercent(pred.probs)}%`;
+        // 판단보류(신뢰도 미달·학습 범위 밖)면 익음 정도는 남기지 않는다
+        if (modelRef.current.meta.task === "ripeness" && !pred.hold) note += ` · 익음 정도 ${ripenessPercent(pred.probs)}%`;
       }
       insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       if (thumb) setLastShot({ thumb, pred });
@@ -1041,7 +1043,8 @@ export default function CameraStationPage() {
   const fbLive = mode === "fallback" && active;
   // F11(심화): 이 화면만의 표시용 판단보류 재계산 — camera_frames에 저장된 note는
   // capture()가 이미 진짜 기준(HOLD_THRESHOLD=75)으로 정해 놓았으니 그대로 둔다.
-  const dispHold = !!(lastShot?.pred && lastShot.pred.confidence < holdPct);
+  // 학습 범위 밖(학습한 사진들과 너무 다른 장면)은 신뢰도와 상관없이 보류한다(lib/trainer.ts ModelScope)
+  const dispHold = !!(lastShot?.pred && (lastShot.pred.outOfScope || lastShot.pred.confidence < holdPct));
   const lastPredText = lastShot
     ? lastShot.pred
       ? dispHold
@@ -1112,7 +1115,7 @@ export default function CameraStationPage() {
     );
 
   const ripenessInfo = (
-    isRipeness && lastShot?.pred && <div className="mt-2">
+    isRipeness && lastShot?.pred && !dispHold && <div className="mt-2">
       <p className="text-sm text-txt2">{lang === "en" ? `About ${ripenessPercent(lastShot.pred.probs)}% ripe` : `익음 정도 약 ${ripenessPercent(lastShot.pred.probs)}%`}</p>
       <p className="text-xs text-txt3">{lang === "en" ? "This adds stage probabilities weighted by 0, 50 and 100; it differs from confidence (how certain the AI is)." : "단계별 확률에 0·50·100을 곱해 더한 값으로, 신뢰도(AI가 얼마나 확신하는지)와는 다른 숫자예요."}</p>
     </div>
@@ -1139,7 +1142,13 @@ export default function CameraStationPage() {
                 {aiLabelText(HOLD_LABEL, lang)}
               </span>
               <p className="text-sm text-txt2 mt-1.5">
-                {lang === "en" ? (
+                {lastShot.pred.outOfScope ? (
+                  lang === "en" ? (
+                    <>This scene looks too different from the photos the model learned, so it did not judge it. Fill the frame with the {isRipeness ? "strawberry" : "leaf"} and shoot again.</>
+                  ) : (
+                    <>학습한 사진들과 많이 달라서 판정하지 않았어요. {isRipeness ? "딸기가" : "잎이"} 화면을 가득 채우게 찍어 보세요.</>
+                  )
+                ) : lang === "en" ? (
                   <>
                     Confidence {lastShot.pred.confidence}%: below{" "}
                     <b>{holdPct}%</b>, so judgment was put on hold. Try

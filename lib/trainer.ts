@@ -34,6 +34,17 @@ export interface ModelMeta {
   samples: number; // 학습에 쓴 샘플 수
   epochs: number;
   savedAt: string; // ISO 시각
+  scope?: ModelScope; // 학습 범위(없으면 예전 모델: 범위 검사 없이 판정)
+}
+
+/** 학습 범위: 클래스별 평균 특징(정규화)과, 학습 사진이 그 평균과 닮은 정도의 최솟값.
+ *  분류 헤드는 모르는 장면에도 반드시 한 클래스를 고르므로(키트 장면을 「반쯤 익음 81%」,
+ *  잎 모델은 키트를 99%로 「건강한 잎」), 학습 사진들과 이보다 덜 닮으면 판정하지 않는다.
+ *  2026-10-17 측정(scratch ood_check, 15~20회): 잎·열매·키트 장면 100% 걸러냄, 진짜
+ *  시험 사진은 97~98% 그대로 판정. */
+export interface ModelScope {
+  centroids: number[][];
+  threshold: number;
 }
 
 export interface Prediction {
@@ -41,8 +52,41 @@ export interface Prediction {
   className: string;
   confidence: number; // 최고 클래스 확률(%) — 소수 1자리
   probs: number[]; // 클래스별 확률(0~1)
-  hold: boolean; // 신뢰도 75% 미만 → 판단보류
+  hold: boolean; // 신뢰도 75% 미만이거나 학습 범위 밖 → 판단보류
+  outOfScope?: boolean; // 학습한 사진들과 너무 달라 판정하지 않음
+  similarity?: number; // 가장 닮은 클래스 평균과의 코사인 유사도(0~1)
 }
+
+const unit = (v: ArrayLike<number>): number[] => {
+  let s = 0;
+  for (let i = 0; i < v.length; i++) s += v[i] * v[i];
+  const n = Math.sqrt(s) || 1;
+  return Array.from(v, (x) => x / n);
+};
+const cosine = (a: number[], b: number[]) => a.reduce((s, x, i) => s + x * b[i], 0);
+const scopeSimilarity = (scope: ModelScope, emb: ArrayLike<number>) => {
+  const x = unit(emb);
+  return Math.max(...scope.centroids.map((c) => cosine(x, c)));
+};
+
+/** 학습 사진으로 학습 범위를 만든다. 문턱은 학습 사진 자신의 유사도 최솟값이라,
+ *  학생이 ②에서 웹캠으로 찍어 넣은 사진만큼은 늘 범위 안에 든다. */
+function buildScope(embeddings: Float32Array[], labels: number[], numClasses: number): ModelScope {
+  const units = embeddings.map(unit);
+  const centroids = Array.from({ length: numClasses }, (_, c) => {
+    const sum = new Array(EMBED_DIM).fill(0);
+    units.forEach((u, i) => {
+      if (labels[i] === c) u.forEach((x, k) => (sum[k] += x));
+    });
+    return unit(sum).map((x) => Math.round(x * 1e5) / 1e5);
+  });
+  const scope = { centroids, threshold: 1 };
+  scope.threshold = Math.min(...embeddings.map((e) => scopeSimilarity(scope, e)));
+  return scope;
+}
+
+// 학습한 head 마다 학습 범위를 붙여 둔다(저장·불러오기 때 메타로 오간다)
+const scopes = new WeakMap<tf.LayersModel, ModelScope>();
 
 // ━━━ 특징 추출기 (앱 전체에서 1회만 로드) ━━━
 let extractorPromise: Promise<tf.GraphModel> | null = null;
@@ -193,6 +237,7 @@ export async function trainHead(
         },
       },
     });
+    scopes.set(head, buildScope(embeddings, labels, head.outputs[0].shape[1]!));
     return last;
   } finally {
     xs.dispose();
@@ -247,12 +292,17 @@ export async function predictEmbedding(
     if (p > probs[classIdx]) classIdx = i;
   });
   const confidence = Math.round(probs[classIdx] * 1000) / 10;
+  const scope = scopes.get(head);
+  const similarity = scope ? scopeSimilarity(scope, emb) : undefined;
+  const outOfScope = scope ? similarity! < scope.threshold : false;
   return {
     classIdx,
     className: classNames[classIdx] ?? `클래스 ${classIdx}`,
     confidence,
     probs,
-    hold: confidence < HOLD_THRESHOLD,
+    hold: confidence < HOLD_THRESHOLD || outOfScope,
+    outOfScope,
+    similarity: similarity == null ? undefined : Math.round(similarity * 1000) / 1000,
   };
 }
 
@@ -278,6 +328,8 @@ export async function saveHead(
   meta: ModelMeta
 ): Promise<void> {
   // IndexedDB 성공 여부와 무관하게 메모리·메타부터 남긴다 (같은 탭 폴백 + STEP 4 안내용)
+  const scope = scopes.get(head);
+  if (scope && !meta.scope) meta = { ...meta, scope };
   lastHeadInMemory = { room, head, meta };
   safeSet(metaKey(room), JSON.stringify(meta));
   await head.save(headUrl(room)); // 실패 시 throw — 호출부가 조용히 넘겨도 폴백은 이미 확보됨
@@ -299,6 +351,7 @@ export async function loadHead(
   if (meta) {
     try {
       const head = await tf.loadLayersModel(headUrl(room));
+      if (meta.scope) scopes.set(head, meta.scope);
       return { head, meta };
     } catch {
       /* IndexedDB 가 지워졌거나 접근 불가 — 아래 메모리 폴백으로 */

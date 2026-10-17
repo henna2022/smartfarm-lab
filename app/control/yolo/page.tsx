@@ -590,6 +590,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const classNames = useMemo(() => CLASS_DEFS.map((c) => c.name), [CLASS_DEFS]);
   const isRipeness = task === "ripeness";
   const [diagPercent, setDiagPercent] = useState<number | null>(null);
+  // 마지막 진단이 학습 범위 밖이라 보류됐는지(보류 이유 문구를 고른다)
+  const [diagOutOfScope, setDiagOutOfScope] = useState(false);
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
   const active = state.stations.yolo.active;
@@ -1630,8 +1632,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         : isRipeness ? pred.className : pred.classIdx === 0
         ? "건강한 잎"
         : "병해 의심";
-      const percent = isRipeness ? ripenessPercent(pred.probs) : null;
+      const percent = isRipeness && !pred.hold ? ripenessPercent(pred.probs) : null; // 판단보류면 익음 정도를 보이지 않는다
       setDiagPercent(percent);
+      setDiagOutOfScope(!!pred.outOfScope);
       insertDiagnosis(room, { crop: "딸기", label: percent === null ? label : `${label} · 익음 정도 ${percent}%`, confidence: pred.confidence });
       setLastDiagThumb(sample.thumb);
     } catch {
@@ -1663,8 +1666,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         : isRipeness ? pred.className : pred.classIdx === 0
         ? "건강한 잎"
         : "병해 의심";
-      const percent = isRipeness ? ripenessPercent(pred.probs) : null;
+      const percent = isRipeness && !pred.hold ? ripenessPercent(pred.probs) : null; // 판단보류면 익음 정도를 보이지 않는다
       setDiagPercent(percent);
+      setDiagOutOfScope(!!pred.outOfScope);
       insertDiagnosis(room, { crop: "딸기", label: percent === null ? label : `${label} · 익음 정도 ${percent}%`, confidence: pred.confidence });
       setLastDiagThumb(canvas.toDataURL("image/jpeg", 0.85));
     } catch {
@@ -3884,11 +3888,18 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {holdLabelText(lang)}
                           </span>
                           <p className="text-sm text-txt2 mt-1.5">
-                            {pick(
-                              lang,
-                              `신뢰도 ${lastDiag.confidence}%: ${HOLD_THRESHOLD}% 미만이라 판정을 보류했어요.`,
-                              `Confidence ${lastDiag.confidence}%: below ${HOLD_THRESHOLD}%, so the judgment was held.`
-                            )}
+                            {/* 학습 범위 밖(학습한 사진들과 너무 다른 사진)이면 신뢰도와 상관없이 그 이유를 먼저 말한다 */}
+                            {diagOutOfScope || lastDiag.confidence >= HOLD_THRESHOLD
+                              ? pick(
+                                  lang,
+                                  "학습한 사진들과 많이 달라서 판정하지 않았어요. AI는 배운 것과 비슷한 사진만 판정할 수 있어요.",
+                                  "This photo looks too different from the ones the model learned, so it did not judge it. The AI can only judge photos like the ones it learned."
+                                )
+                              : pick(
+                                  lang,
+                                  `신뢰도 ${lastDiag.confidence}%: ${HOLD_THRESHOLD}% 미만이라 판정을 보류했어요.`,
+                                  `Confidence ${lastDiag.confidence}%: below ${HOLD_THRESHOLD}%, so the judgment was held.`
+                                )}
                           </p>
                         </>
                       ) : (
