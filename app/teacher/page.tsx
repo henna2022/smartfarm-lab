@@ -35,6 +35,7 @@ import {
 import { resetAllRoomsFully } from "@/lib/resetLocal";
 import { ROOMS, clearRoom } from "@/lib/sim";
 import { ChallengePanel } from "./ChallengePanel";
+import { mixedModes, modeOf, sortFarm } from "./farmRanking";
 import { unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
 import { LangToggle, TestModeBanner } from "../control/shared";
 import { fmtTime, getLang, useLang, type Lang } from "@/lib/lang";
@@ -708,7 +709,9 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
 const FARM_COPY = {
   ko: {
     title: "자동 스마트팜 대결",
-    desc: "캡스톤 대결 두 판에서 방마다 마지막으로 돌린 점수예요. 모든 방이 같은 날씨에서 돌려 순위로 비교할 수 있어요. 생육 대결 순입니다.",
+    desc: "캡스톤 대결 두 판에서 방마다 마지막으로 돌린 점수예요. 모든 방이 같은 날씨에서 돌리고, 모델 모드(잎·익음)가 같은 방끼리 순위를 매겨요. 생육 대결 순입니다.",
+    modeTag: (m: string) => (m === "ripe" ? " · 익음" : " · 잎"),
+    board: "전자칠판 보기 ↗",
     thRank: "순위",
     thGrowth: "생육 대결 (가상 순수익)",
     thDisease: "병해 대결 (100점)",
@@ -722,7 +725,9 @@ const FARM_COPY = {
   },
   en: {
     title: "Automated farm battle",
-    desc: "Each room's latest score from the two capstone battles. Every room runs the same weather, so the ranking is a fair comparison. Sorted by the growth battle.",
+    desc: "Each room's latest score from the two capstone battles. Every room runs the same weather, and rooms are ranked against others with the same model mode (leaf or ripeness). Sorted by the growth battle.",
+    modeTag: (m: string) => (m === "ripe" ? " · ripeness" : " · leaf"),
+    board: "Open board view ↗",
     thRank: "Rank",
     thGrowth: "Growth battle (virtual net profit)",
     thDisease: "Disease battle (of 100)",
@@ -737,11 +742,6 @@ const FARM_COPY = {
 } as const;
 
 /** 내림차순 동점 같은 순위 — 점수 없는 방은 순위 없음 */
-function ranksOf(rows: FarmScoreRow[], key: "growth_score" | "disease_score"): Map<number, number> {
-  const scored = rows.filter((r) => r[key] != null);
-  return new Map(scored.map((r) => [r.room, 1 + scored.filter((o) => o[key]! > r[key]!).length]));
-}
-
 function FarmBattleBoard() {
   const lang = useLang();
   const c = FARM_COPY[lang];
@@ -768,11 +768,8 @@ function FarmBattleBoard() {
   }, []);
 
   const list = (rows ?? []).filter((r) => r.growth_score != null || r.disease_score != null);
-  const g = ranksOf(list, "growth_score");
-  const d = ranksOf(list, "disease_score");
-  const sorted = [...list].sort(
-    (a, b) => (g.get(a.room) ?? 99) - (g.get(b.room) ?? 99) || (d.get(a.room) ?? 99) - (d.get(b.room) ?? 99) || a.room - b.room
-  );
+  const { sorted, g, d } = sortFarm(list);
+  const mixed = mixedModes(list);
 
   return (
     <section className="mt-6 bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
@@ -781,6 +778,14 @@ function FarmBattleBoard() {
         {c.title}
       </h2>
       <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.desc}</p>
+      <a
+        href="/teacher/board?view=farm"
+        target="_blank"
+        rel="noopener"
+        className="mt-3 inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+      >
+        {c.board}
+      </a>
       {state === "failed" && sorted.length > 0 && (
         <p role="status" className="mt-4 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
           <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
@@ -788,7 +793,15 @@ function FarmBattleBoard() {
         </p>
       )}
       {sorted.length === 0 ? (
-        <p className="text-sm text-txt3 py-6 text-center">
+        // 표가 없거나 읽기가 실패하면 회색 한 줄이 아니라 경고 띠로 — 할 일이 있다
+        <p
+          role={state === "missing" || state === "failed" ? "status" : undefined}
+          className={
+            state === "missing" || state === "failed"
+              ? "mt-4 rounded-xl bg-[#FFF8E7] px-4 py-3 text-sm font-bold leading-relaxed text-[#B45309]"
+              : "text-sm text-txt3 py-6 text-center"
+          }
+        >
           {state === "loading" ? (lang === "en" ? "Loading…" : "불러오는 중…") : state === "missing" ? c.missing : state === "failed" ? c.failed : c.empty}
         </p>
       ) : (
@@ -809,7 +822,10 @@ function FarmBattleBoard() {
                   <td className="px-3 py-2.5 font-extrabold text-g1 whitespace-nowrap">
                     {g.has(r.room) ? c.rank(g.get(r.room)!) : "–"}
                   </td>
-                  <td className="px-3 py-2.5 font-extrabold text-txt2 whitespace-nowrap">{t.roomLabel(r.room)}</td>
+                  <td className="px-3 py-2.5 font-extrabold text-txt2 whitespace-nowrap">
+                    {t.roomLabel(r.room)}
+                    {mixed && <span className="text-sm font-bold text-txt3">{c.modeTag(modeOf(r))}</span>}
+                  </td>
                   <td className="px-3 py-2.5 font-mono font-extrabold text-xl lg:text-2xl text-g1 whitespace-nowrap">
                     {r.growth_score != null ? c.won(r.growth_score) : "–"}
                   </td>

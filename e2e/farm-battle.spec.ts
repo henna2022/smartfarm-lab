@@ -22,7 +22,7 @@ async function openBattle(page: Page, rules: object[], posts: string[] = []) {
   await blockWrites(page);
   await page.route("**/api/farm-score", (route) => {
     posts.push(route.request().postData() ?? "");
-    return route.fulfill({ json: { posted: true } });
+    return route.fulfill({ json: { posted: true, score: 0 } });
   });
   await lockRoom(page);
   await page.addInitScript(
@@ -67,7 +67,13 @@ test("대결 — 같은 규칙이면 몇 번을 돌려도, 새로 고쳐도 같�
   const firstScore = p.getByRole("status").getByText(/^\d+점$/);
   await expect(firstScore).toBeVisible({ timeout: 15_000 });
   const first = await firstScore.innerText();
-  expect(JSON.parse(posts[0])).toEqual({ room: 1, kind: "disease", score: parseInt(first) });
+  // 점수가 아니라 규칙·모델 성적·방 토큰을 보낸다 — 서버가 같은 시뮬레이션으로 다시 계산한다
+  const post = JSON.parse(posts[0]);
+  expect(post).toMatchObject({ room: 1, kind: "disease" });
+  expect(post).not.toHaveProperty("score");
+  expect(post.token.length).toBeGreaterThanOrEqual(16);
+  expect(post.rules.map((r: { action: string }) => r.action)).toEqual(["물을 준다", "환기팬을 켠다", "농장주에게 알림을 보낸다"]);
+  expect(post.skill).toMatchObject({ target: "disease", tests: 24, holds: 1 });
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect((await runDisease(page)).score).toBe(first);
@@ -167,4 +173,119 @@ test("선생님 화면 — 대결 순위표가 없는 DB 는 실행할 마이그
     test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
   }
   await expect(page.getByText("migration-008-farm-scores.sql", { exact: false })).toBeVisible();
+});
+
+test("대결 — STEP 2 시험 기록이 없으면 연습 점수라 순위표로 보내지 않는다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const posts: string[] = [];
+  await openBattle(page, [WATER, NOTIFY], posts);
+  await page.evaluate(([key]) => {
+    const s = JSON.parse(localStorage.getItem(key as string)!);
+    localStorage.setItem(key as string, JSON.stringify({ ...s, yolo_tests: [] }));
+  }, [STATE_KEY]);
+  await page.addInitScript(([key]) => {
+    const s = JSON.parse(localStorage.getItem(key as string)!);
+    localStorage.setItem(key as string, JSON.stringify({ ...s, yolo_tests: [] }));
+  }, [STATE_KEY]);
+  await page.reload();
+  await expect(page.getByText("STEP 2 시험 기록이 없어 기본값", { exact: false })).toBeVisible();
+  await runDisease(page);
+  await expect(panel(page, DISEASE).getByText("연습 점수예요", { exact: false })).toBeVisible();
+  expect(posts).toHaveLength(0);
+});
+
+test("대결·시험 API — 점수를 받지 않고, 잘못된 규칙·빈 본문은 DB 에 닿기 전에 거절한다", async ({ page }) => {
+  await page.goto("/control");
+  const call = (path: string, body: string) =>
+    page.evaluate(
+      async ([p, b]) => {
+        const r = await fetch(p, { method: "POST", headers: { "Content-Type": "application/json" }, body: b });
+        return { status: r.status, body: await r.json().catch(() => null) };
+      },
+      [path, body] as const
+    );
+  const probe = await call("/api/farm-score", "null");
+  if (probe.status === 503) test.skip(true, "교육용 DB·서비스 키 미설정 빌드");
+  expect(probe).toEqual({ status: 400, body: { error: "BAD_ROOM" } });
+  expect((await call("/api/farm-score", "[1,2]")).status).toBe(400);
+  const skill = { target: "disease", detect: 0.9, falseAlarm: 0.1, tests: 24, holds: 1 };
+  const bad = await call(
+    "/api/farm-score",
+    JSON.stringify({ room: 1, kind: "disease", token: "t".repeat(32), rules: [{ condition: "없는 조건", action: "물을 준다" }], skill, score: 100 })
+  );
+  expect(bad).toEqual({ status: 400, body: { error: "BAD_RULES" } });
+  const badSkill = await call(
+    "/api/farm-score",
+    JSON.stringify({ room: 1, kind: "growth", token: "t".repeat(32), rules: [{ condition: WATER.condition, action: WATER.action }], skill: { ...skill, detect: 7 } })
+  );
+  expect(badSkill).toEqual({ status: 400, body: { error: "BAD_SKILL" } });
+  expect((await call("/api/challenge", "null")).body).toEqual({ error: "BAD_ACTION" });
+  expect((await call("/api/challenge", JSON.stringify({ action: "submit", room: 3, challengeId: 1, preds: [] }))).body).toEqual({ error: "BAD_TOKEN" });
+});
+
+test("실물 연동 — 켤 때의 규칙만 쓰고, 규칙이 바뀌면 스스로 멈춘다(대결용 규칙이 펌프를 움직이지 않게)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await lockRoom(page);
+  await page.addInitScript(
+    ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
+    [STATE_KEY, { ...seededState(), automation_rules: [WATER] }] as const
+  );
+  const patches: unknown[] = [];
+  await page.route("**/api/device", (route) => {
+    patches.push(route.request().postDataJSON());
+    return route.fulfill({ json: [{ id: "esp32-01", pump_on: true }] });
+  });
+  await page.route("**/rest/v1/sensor_readings**", (route) =>
+    route.fulfill({ json: [{ id: 3, device_id: "esp32-01", temp: 31, hum: 40, soil: 12, created_at: new Date(Date.now() - 3000).toISOString() }] })
+  );
+  await page.goto("/control/app");
+  const bridge = page.getByRole("heading", { name: "실물 연동: 내 규칙이 진짜 기계를 움직여요" });
+  await expect(page.getByRole("heading", { name: "자동 스마트팜 대결" })).toBeVisible();
+  if (!(await bridge.isVisible())) test.skip(true, "교육용 Supabase 환경변수 미설정 빌드");
+  const linkOn = page.getByRole("button", { name: /실물 연동 켜기/ });
+  await expect(linkOn).toBeVisible({ timeout: 30_000 });
+  await linkOn.click();
+  await expect(page.getByText("발동! → 급수 1회")).toBeVisible({ timeout: 30_000 });
+
+  // 대결용으로 규칙을 하나 더 만든다(버튼 빌더) → 연동이 멈추고, 보드로 더는 명령이 나가지 않는다
+  await page.getByText("코드가 어려우면 버튼으로 만들기").click();
+  await page.getByLabel("만약 (조건)").selectOption({ label: "습도가 80%를 넘으면(과습)" });
+  await page.getByLabel("그러면 (행동)").selectOption("환기팬을 켠다");
+  await page.getByRole("button", { name: "＋ 규칙 추가" }).click();
+  await expect(page.getByText("규칙이 바뀌어 실물 연동을 멈췄어요", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: /실물 연동 켜기/ })).toBeVisible();
+  const n = patches.length;
+  await page.waitForTimeout(12_000); // 10초 주기가 한 번 지나도
+  expect(patches.length).toBe(n);
+});
+
+test("전자칠판 보기 — 15개 방이 스크롤 없이 한 화면, 모드(잎·익음)가 다르면 따로 순위", async ({ page }) => {
+  await blockWrites(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const now = new Date().toISOString();
+  await page.route("**/rest/v1/room_farm_scores**", (route) =>
+    route.fulfill({
+      json: [
+        { room: 2, disease_score: 90, growth_score: 41000, mode: "disease", updated_at: now },
+        { room: 5, disease_score: 97, growth_score: 61251, mode: "disease", updated_at: now },
+        { room: 9, disease_score: 80, growth_score: 50000, mode: "ripe", updated_at: now },
+      ],
+    })
+  );
+  await page.goto("/teacher/board?view=farm");
+  await expect(page.getByRole("heading", { name: "자동 스마트팜 대결" })).toBeVisible();
+  if (await page.getByText("교육용 데이터베이스가 설정되지 않은").isVisible()) test.skip(true, "교육용 DB 미설정 빌드");
+  await expect(page.getByText("15개 방 중 3개 방이 점수를 올렸어요", { exact: false })).toBeVisible();
+  const rows = page.getByRole("row");
+  await expect(rows).toHaveCount(16); // 머리 1 + 15개 방
+  // 잎 모드 1위 5번, 익음 모드 1위 9번 — 모드가 섞이면 방 옆에 모드를 적는다
+  await expect(rows.nth(1)).toContainText("1위");
+  await expect(rows.nth(1)).toContainText("5번");
+  await expect(rows.nth(1)).toContainText("61,251원");
+  await expect(rows.nth(3)).toContainText("1위");
+  await expect(rows.nth(3)).toContainText("9번");
+  await expect(rows.nth(3)).toContainText("익음");
+  await expect(rows.nth(15)).toContainText("15번");
+  const fit = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight);
+  expect(fit).toBe(true);
 });

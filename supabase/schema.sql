@@ -157,31 +157,38 @@ revoke insert, update, delete on public.room_scores from anon;
 grant  select, insert, update on public.room_scores to   anon;
 
 -- ━━━ 6-2) 캡스톤 「자동 스마트팜 대결」 순위표 (migration-008 과 같다) ━━━
--- 방당 한 행, 쓰기는 서버(/api/farm-score)가 서비스 키로만 한다. anon 은 select 만.
+-- 방당 한 행, 쓰기는 서버(/api/farm-score)가 규칙으로 다시 계산해 서비스 키로만 한다.
+-- token_hash(방 토큰 SHA-256)는 anon 이 못 읽는다.
 create table if not exists public.room_farm_scores (
   room          int primary key check (room between 1 and 15),
   disease_score int check (disease_score between 0 and 100),
   growth_score  int check (growth_score between -1000000 and 1000000),
+  mode          text check (mode in ('disease', 'ripe')),
+  token_hash    text,
   updated_at    timestamptz not null default now()
 );
+alter table public.room_farm_scores add column if not exists token_hash text;
+alter table public.room_farm_scores add column if not exists mode text check (mode in ('disease', 'ripe'));
 alter table public.room_farm_scores enable row level security;
 drop policy if exists "edu anon select room_farm_scores" on public.room_farm_scores;
 create policy "edu anon select room_farm_scores"
   on public.room_farm_scores for select
   to anon
   using (true);
-revoke insert, update, delete on public.room_farm_scores from anon;
-grant  select on public.room_farm_scores to anon;
+revoke all on public.room_farm_scores from anon;
+grant select (room, disease_score, growth_score, mode, updated_at) on public.room_farm_scores to anon;
 
 -- ━━━ 6-3) 캡스톤 ③ 「AI 공통 시험」 (migration-009 과 같다) ━━━
--- 정답(answers)·방별 판정(preds·marks)은 anon 이 못 읽는다. 쓰기는 서버(/api/challenge)만.
+-- 정답(answers)·답안 표(challenge_results)는 anon 이 못 읽는다. 쓰기·채점·마감 뒤 공개는 서버(/api/challenge)만.
 create table if not exists public.class_challenge (
   id         bigint generated always as identity primary key,
   mode       text   not null check (mode in ('leaf', 'ripeness')),
   photos     jsonb  not null,
   answers    jsonb  not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  closed_at  timestamptz
 );
+alter table public.class_challenge add column if not exists closed_at timestamptz;
 create table if not exists public.challenge_results (
   challenge_id bigint not null references public.class_challenge (id) on delete cascade,
   room         int    not null check (room between 1 and 15),
@@ -191,21 +198,20 @@ create table if not exists public.challenge_results (
   correct      int    not null,
   held         int    not null,
   wrong        int    not null,
+  token_hash   text,
   created_at   timestamptz not null default now(),
   primary key (challenge_id, room)
 );
+alter table public.challenge_results add column if not exists token_hash text;
 alter table public.class_challenge   enable row level security;
 alter table public.challenge_results enable row level security;
 drop policy if exists "edu anon select class_challenge" on public.class_challenge;
 create policy "edu anon select class_challenge"
   on public.class_challenge for select to anon using (true);
 drop policy if exists "edu anon select challenge_results" on public.challenge_results;
-create policy "edu anon select challenge_results"
-  on public.challenge_results for select to anon using (true);
 revoke all on public.class_challenge   from anon;
 revoke all on public.challenge_results from anon;
-grant select (id, mode, photos, created_at) on public.class_challenge to anon;
-grant select (challenge_id, room, score, correct, held, wrong, created_at) on public.challenge_results to anon;
+grant select (id, mode, photos, created_at, closed_at) on public.class_challenge to anon;
 
 -- ━━━ 7) 수업 후 초기화 ━━━
 -- 다음 수업 전에 측정값만 싹 비우고 싶으면 아래 한 줄의 주석을 풀어 실행:

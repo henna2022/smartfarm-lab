@@ -96,7 +96,7 @@ const COPY = {
     emptyWeather: "STEP 1에서 날씨를 받아오면 채워져요.",
     emptyDiag: "STEP 2에서 진단하면 채워져요.",
     emptySensor: "STEP 3에서 측정값을 보내면 채워져요.",
-    emptyCamera: "STEP 4에서 라이브를 켜면 채워져요.",
+    emptyCamera: "STEP 4에서 촬영하면 채워져요.",
     resetRoomBtn: "↺ 이 방 초기화 (처음부터 다시)",
     // 화면에 안 보이는 것(인증키·변수 이름·학습한 모델)까지 지우므로 무엇이 사라지는지 적는다 —
     // 되돌릴 수 없는 조작이고, 확인은 한 번뿐이다.
@@ -132,7 +132,7 @@ const COPY = {
     emptyWeather: "This fills up once you fetch weather in STEP 1.",
     emptyDiag: "This fills up once you diagnose in STEP 2.",
     emptySensor: "This fills up once you send readings in STEP 3.",
-    emptyCamera: "This fills up once you turn on live view in STEP 4.",
+    emptyCamera: "This fills up once you take a shot in STEP 4.",
     resetRoomBtn: "↺ Reset this room (start over)",
     resetRoomConfirm: (room: string) =>
       `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the model trained in STEP 2, STEP 3 SQL/GPIO records, the STEP 4 code gate, the nine capstone variable names and every rule you made, and your wizard position.\n\nIt can't be undone. Afterwards you return to the room selection screen, and test mode on this PC turns off.`,

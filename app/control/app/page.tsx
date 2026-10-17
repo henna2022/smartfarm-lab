@@ -213,12 +213,11 @@ function farmVarValue(name: string, s: Sit): string {
   }
 }
 
-function ruleCopy(lang: Lang, isRipeness: boolean) {
-  const c = RULE_BUILDER_COPY[lang];
-  if (!isRipeness) return c;
-  const ten = (s: string) => s.replaceAll("아홉", "열").replaceAll("nine", "ten");
-  return { ...c, varGuide: ten(c.varGuide), varDone: ten(c.varDone),
-    ruleLockedShort: ten(c.ruleLockedShort) };
+// 익음 모드 방도 학생이 이름을 붙이는 칸은 아홉 개 그대로다(2026-10-16 본인 결정 — 수업대본·가이드와 같다).
+//   ripe 는 이미 이름이 붙은 줄로 아래에 보여 주기만 하고, 아홉 개를 붙이면 규칙 셀이 열린다.
+//   예전에는 열 번째 칸을 요구해 「이름 열 개를 붙이면 열려요」로 잠겨, 대본과 화면이 달랐다.
+function ruleCopy(lang: Lang) {
+  return RULE_BUILDER_COPY[lang];
 }
 
 function FarmDataCell({
@@ -232,8 +231,9 @@ function FarmDataCell({
 }) {
   const lang = useLang();
   const isRipeness = roomUsesRipeness(room);
-  const c = ruleCopy(lang, isRipeness);
-  const farmVars = isRipeness ? RIPENESS_FARM_VARS : FARM_VARS;
+  const c = ruleCopy(lang);
+  const farmVars = FARM_VARS;
+  const givenVars = isRipeness ? RIPENESS_FARM_VARS.slice(FARM_VARS.length) : []; // 이름이 이미 붙은 줄(ripe)
   // 통과한 줄만 저장한다 (오답은 남기지 않는다 — 새로고침이 곧 새 시도)
   const [solved, setSolved] = useState<Record<string, boolean>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -405,6 +405,20 @@ function FarmDataCell({
             </div>
           );
         })}
+        {givenVars.map((v, i) => (
+          <div key={v.name} className="px-3.5">
+            <div className="flex items-baseline gap-2 min-w-max py-0.5">
+              <span aria-hidden="true" className="w-6 shrink-0 text-right text-[#94a3b8] select-none">
+                {farmVars.length + i + 1}
+              </span>
+              <span className="text-[#7ee2b8] font-bold w-[15ch] shrink-0">{v.name}</span>
+              <span className="text-[#e2e8f0] shrink-0">= {farmVarValue(v.name, sit)}</span>
+              <span className="text-[#94a3b8] shrink-0">
+                # {v.meaning[lang]} · {v.origin[lang]}
+              </span>
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
@@ -435,7 +449,7 @@ const RULE_ORDER = [
 
 function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
   const lang = useLang();
-  const c = ruleCopy(lang, roomUsesRipeness(room));
+  const c = ruleCopy(lang);
   const ta = useTestAnswers();
   const [condIdx, setCondIdx] = useState<number | "">("");
   // 결합 규칙(and)의 둘째 조건 — 비워 두면 조건 하나짜리 규칙이 된다
@@ -898,6 +912,11 @@ const RULE_SIM_COPY = {
   },
 } as const;
 
+// 날씨 프리셋은 상황 전체를 정해진 값으로 맞춘다 — AI 라벨이 마지막 촬영을 따라 남아 있으면
+//   「폭우」만 눌러도 결합 미션 1(젖은 흙 + 병해 의심)이 작동해, 「폭우만으로는 안 움직이고 병해 발생까지
+//   누르면 작동」이라는 수업 흐름이 누르는 순서에 따라 달라졌다. 「병해 발생」은 AI 라벨만 바꿔 겹쳐 쓴다.
+const CALM = { aiLabel: "건강한 잎", fruit: false, wilt: false, ripe: false } as const;
+
 function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   const lang = useLang();
   const c = RULE_SIM_COPY[lang];
@@ -1000,7 +1019,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
           <span className="text-xs font-extrabold text-txt2">{c.presets}</span>
           <button
             onClick={() =>
-              setSit((s) => ({ ...s, sky: "맑음", airTemp: 33, temp: 28, hum: 30, soil: 22 }))
+              setSit((s) => ({ ...s, ...CALM, sky: "맑음", airTemp: 33, temp: 28, hum: 30, soil: 22 }))
             }
             className="inline-flex items-center gap-1 text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
           >
@@ -1008,7 +1027,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
           </button>
           <button
             onClick={() =>
-              setSit((s) => ({ ...s, sky: "비", airTemp: 21, temp: 22, hum: 92, soil: 85 }))
+              setSit((s) => ({ ...s, ...CALM, sky: "비", airTemp: 21, temp: 22, hum: 92, soil: 85 }))
             }
             className="inline-flex items-center gap-1 text-xs font-bold rounded-full border border-brd bg-bg-card px-3 py-1.5 hover:border-g3 transition active:scale-[0.98]"
           >

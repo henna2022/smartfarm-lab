@@ -67,6 +67,7 @@ const REAL_BRIDGE_COPY = {
     noActRules: "실물로 움직일 규칙이 아직 없어요. 위 세 가지 행동 중 하나로 규칙을 만들어요.",
     linkOff: "실물 연동 끄기",
     linkOn: "실물 연동 켜기 (10초마다 자동)",
+    linkStopped: "규칙이 바뀌어 실물 연동을 멈췄어요. 다시 켜면 지금 규칙으로 움직여요.",
     evaluating: "평가 중…",
     evaluateNow: "지금 바로 평가하기",
     ledOn: "실물 LED 켜짐",
@@ -136,6 +137,7 @@ const REAL_BRIDGE_COPY = {
     noActRules: "No rules for real hardware yet. Build a rule with one of the three actions above.",
     linkOff: "Turn off hardware link",
     linkOn: "Turn on hardware link (auto every 10s)",
+    linkStopped: "Your rules changed, so the hardware link stopped. Turn it on again to use the current rules.",
     evaluating: "Evaluating…",
     evaluateNow: "Evaluate now",
     ledOn: "Real LED on",
@@ -194,6 +196,12 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
   const actRules = state.automation_rules.filter((r) => actuatorKind(r.action) !== null);
 
   const [linked, setLinked] = useState(false); // "실물 연동" 토글 (10초 주기 자동 평가)
+  // 연동을 켤 때의 규칙 묶음. 연동 중에는 이 규칙만 평가하고, 규칙이 바뀌면 스스로 멈춘다 —
+  //   캡스톤 대결용으로 규칙을 고치는 사이(예: 「열매가 보이면 물을 준다」) 실제 펌프가 따라 움직이면 안 된다.
+  const rulesKey = JSON.stringify(state.automation_rules.map((r) => [r.id, r.condition, r.condition2 ?? "", r.action]));
+  const [linkedKey, setLinkedKey] = useState<string | null>(null);
+  const rulesChanged = linked && linkedKey !== rulesKey;
+  const active = linked && !rulesChanged;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 내 보드가 살아 있는가 — STEP 3 과 **같은 판정**(hasFreshReading, 120초 창)을 쓴다.
@@ -217,6 +225,12 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+  // 켤 때 찍어 둔 규칙 — 10초 평가는 최신 규칙이 아니라 이것만 본다
+  const linkedRulesRef = useRef<RoomState["automation_rules"] | null>(null);
+  const activeRef = useRef(false); // 「지금 바로 평가하기」는 연동 중이 아니면 최신 규칙으로 한 번만 본다
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
   const busyRef = useRef(false); // 평가 중복 실행 방지
   const pumpCountRef = useRef(0); // 이번 연동에서 보낸 급수 횟수 (총량 상한)
   // 직전에 "전송 성공한" LED·팬 값 — 변화가 있을 때만 PATCH 한다.
@@ -239,7 +253,9 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
     setError(null);
     try {
       const s = stateRef.current;
-      const rules = s.automation_rules.filter((r) => actuatorKind(r.action) !== null);
+      const rules = ((activeRef.current ? linkedRulesRef.current : null) ?? s.automation_rules).filter(
+        (r) => actuatorKind(r.action) !== null
+      );
       const rows = await fetchRecentReadings(deviceId, 1);
       // 보드가 아직 살아 있는가 — 마운트 프로브(probeBoard)와 **같은 판정**을 매 평가마다 한다.
       //   이 검사가 없던 동안, 연동을 켠 뒤 보드가 죽으면(전원·WiFi) 10초마다 헛평가가 계속됐다.
@@ -380,14 +396,26 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
   //   보드가 응답하지 않는 동안에는 돌리지 않는다 — 켜 둔 채 두면 10초마다 헛평가만 하고
   //   화면은 "발동! → LED ON"이라고 단정한다(아무도 그 명령을 가져가지 않는데도).
   useEffect(() => {
-    if (!linked || board !== "live") return;
+    if (!active || board !== "live") return;
     const first = setTimeout(evaluate, 0); // 즉시 1회 (effect 본문 밖에서 setState)
     const t = setInterval(evaluate, 10_000);
     return () => {
       clearTimeout(first);
       clearInterval(t);
     };
-  }, [linked, board, evaluate]);
+  }, [active, board, evaluate]);
+
+  const toggleLink = () => {
+    if (active) {
+      setLinked(false);
+      setLinkedKey(null);
+      linkedRulesRef.current = null;
+    } else {
+      linkedRulesRef.current = state.automation_rules;
+      setLinkedKey(rulesKey);
+      setLinked(true);
+    }
+  };
 
   // 보드 생존 프로브 — 진입 시 1회, 「보드 다시 찾기」로 재시도.
   //   연동이 켜져 있는 동안은 evaluate 가 매번 신선도를 다시 보므로 여기서 폴링하지 않는다.
@@ -457,13 +485,13 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
         <>
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <button
-              onClick={() => setLinked((v) => !v)}
-              aria-pressed={linked}
+              onClick={toggleLink}
+              aria-pressed={active}
               className={`text-sm font-extrabold rounded-xl px-5 py-2.5 transition active:scale-[0.98] ${
-                linked ? "bg-red text-white" : "bg-g1 text-white"
+                active ? "bg-red text-white" : "bg-g1 text-white"
               }`}
             >
-              {linked ? c.linkOff : c.linkOn}
+              {active ? c.linkOff : c.linkOn}
             </button>
             <button
               onClick={evaluate}
@@ -473,6 +501,12 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
               {busy ? c.evaluating : c.evaluateNow}
             </button>
           </div>
+
+          {rulesChanged && (
+            <p role="status" className="mb-4 rounded-xl bg-[#FFF8E7] px-4 py-3 text-sm font-bold text-orange">
+              {c.linkStopped}
+            </p>
+          )}
 
           {result && (
             <div className="flex flex-wrap items-center gap-2 mb-4">

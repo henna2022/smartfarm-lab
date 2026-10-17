@@ -106,6 +106,14 @@ const tempFit = (t: number) => (t < 18 ? lerp(t, 10, 18, 0.3, 1) : t <= 25 ? 1 :
 /** 토양수분 적합도 — 40~65% (앱의 마름 40%·젖음 60% 경계와 같은 범위) */
 const soilFit = (s: number) => (s < 40 ? lerp(s, 25, 40, 0.3, 1) : s <= 65 ? 1 : lerp(s, 65, 85, 1, 0.6));
 
+/** 병해 대결 점수(0~100): 병 없이 지킨 포기에서 헛걸음·전기·가뭄만큼 뺀다.
+ *  전기와 가뭄을 빼지 않으면 「늘 환기」가 공짜로 이기고, 물을 안 줘도 병해 점수가 같았다. */
+export const DISEASE_PENALTY = { visit: 1, kwhPerPoint: 5, dryHoursPerPoint: 10 } as const;
+export function diseaseScore(healthy: number, falseVisits: number, kwh: number, dryHours: number) {
+  const p = DISEASE_PENALTY;
+  return Math.max(0, healthy - falseVisits * p.visit - Math.round(kwh / p.kwhPerPoint) - Math.floor(dryHours / p.dryHoursPerPoint));
+}
+
 export interface HourPoint {
   temp: number;
   hum: number;
@@ -216,7 +224,7 @@ export function runFarm(kind: BattleKind, rules: FarmRule[], skill: ModelSkill):
       hum,
       soil,
       aiLabel: aiDisease ? "병해 의심" : "건강한 잎",
-      fruit: true, // 열매가 달리는 시기
+      fruit: !night, // 열매가 달리는 시기지만 카메라는 밝을 때만 열매를 알아본다(밤에는 거짓)
       wilt: soil < 30 || (temp > 33 && soil < 45),
       ripe: aiRipe,
     };
@@ -260,7 +268,7 @@ export function runFarm(kind: BattleKind, rules: FarmRule[], skill: ModelSkill):
 
     // ── 생육 ──
     growEnv += (sun > 0 ? tempFit(temp) : 1) * soilFit(soil);
-    growLight += sun + (led ? 0.5 : 0);
+    growLight += sun * (shade ? 0.5 : 1) + (led ? 0.5 : 0); // 차광 커튼은 열과 함께 빛도 절반
     growHealth += 1 - lost - infected * 0.5;
     growHours++;
     if (temp > 30) { hotHours++; stress += 3; }
@@ -280,7 +288,7 @@ export function runFarm(kind: BattleKind, rules: FarmRule[], skill: ModelSkill):
   return {
     kind,
     days: dayList.length,
-    score: kind === "disease" ? Math.max(0, healthyN - falseVisits) : revenue - waterCost - powerCost - visitCost,
+    score: kind === "disease" ? diseaseScore(healthyN, falseVisits, kwh, dryHours) : revenue - waterCost - powerCost - visitCost,
     healthy: healthyN,
     infected: Math.round(infected * PLANTS),
     lost: Math.round(lost * PLANTS),

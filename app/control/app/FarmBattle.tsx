@@ -11,6 +11,7 @@ import {
 import type { RoomState } from "@/lib/sim";
 import { roomUsesRipeness } from "@/lib/leafModelConstants";
 import { postFarmScore } from "@/lib/eduSupabase";
+import { roomToken } from "@/lib/roomToken";
 import { useLang, type Lang } from "@/lib/lang";
 import { runFarm, modelSkill, DEFAULT_SKILL, SCENARIOS, type BattleKind, type FarmResult } from "./farmSim";
 import { Bug, Sprout, Play, Trophy } from "lucide-react";
@@ -19,6 +20,9 @@ const PLAY_MS = 6000;
 const FRAMES = 60;
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
+const num = (v: number, lang: Lang) => v.toLocaleString(lang === "en" ? "en-US" : "ko-KR");
+/** 「720 L · −2,160원」 — 비용이 0이면 「· −0원」을 붙이지 않는다 */
+const withCost = (base: string, cost: number, lang: Lang) => (cost > 0 ? `${base} · −${won(cost, lang)}` : base);
 const won = (v: number, lang: Lang) =>
   lang === "en" ? `₩${v.toLocaleString("en-US")}` : `${v.toLocaleString("ko-KR")}원`;
 
@@ -30,7 +34,7 @@ const COPY = {
     model: (s: ReturnType<typeof modelSkill>, ripe: boolean) =>
       s.tests === 0
         ? `STEP 2 시험 기록이 없어 기본값(탐지 ${pct(DEFAULT_SKILL.detect)} · 오경보 ${pct(DEFAULT_SKILL.falseAlarm)})을 써요.`
-        : `카메라 판정은 내 STEP 2 모델 성적을 따라요. ${ripe ? "익은 딸기" : "병해"} 탐지 ${pct(s.detect)} · 오경보 ${pct(s.falseAlarm)} (시험 ${s.tests}장, 판단보류 ${s.holds}장)` +
+        : `카메라 판정은 내 STEP 2 모델의 가장 최근 시험 성적을 따라요(판단보류는 못 알아본 것으로 셈). ${ripe ? "익은 딸기" : "병해"} 탐지 ${pct(s.detect)} · 오경보 ${pct(s.falseAlarm)} (시험 ${s.tests}장, 판단보류 ${s.holds}장)` +
           (ripe ? ` · 병해 탐지는 기본값 ${pct(DEFAULT_SKILL.detect)}` : ""),
     battles: {
       disease: {
@@ -48,12 +52,15 @@ const COPY = {
     playing: (d: number, total: number) => `가상 ${d}일째 / ${total}일`,
     stale: "규칙이 바뀌었어요. 다시 돌려요.",
     posted: "선생님 화면 순위표에 올렸어요.",
+    practice: "연습 점수예요. STEP 2 시험 기록이 있어야 순위표에 올라가요.",
+    taken: "이 방 순위는 다른 PC가 먼저 올렸어요. 선생님께 알려 주세요.",
     diseaseScore: (n: number) => `${n}점`,
     growthScore: won,
     rows: {
       healthy: "병 없이 지킨 포기",
       infected: "병든 포기",
       lost: "잃은 포기",
+      lostOrSick: "병들거나 잃은 포기",
       falseVisits: "헛걸음(병 없는데 부름)",
       firstCatch: "병을 처음 찾은 때",
       harvest: "수확",
@@ -81,7 +88,7 @@ const COPY = {
     model: (s: ReturnType<typeof modelSkill>, ripe: boolean) =>
       s.tests === 0
         ? `No STEP 2 test record, so defaults are used (detect ${pct(DEFAULT_SKILL.detect)} · false alarm ${pct(DEFAULT_SKILL.falseAlarm)}).`
-        : `The camera follows my STEP 2 model. ${ripe ? "Ripe" : "Disease"} detection ${pct(s.detect)} · false alarm ${pct(s.falseAlarm)} (${s.tests} test photos, ${s.holds} held)` +
+        : `The camera follows my STEP 2 model's latest test (a held judgment counts as not detected). ${ripe ? "Ripe" : "Disease"} detection ${pct(s.detect)} · false alarm ${pct(s.falseAlarm)} (${s.tests} test photos, ${s.holds} held)` +
           (ripe ? ` · disease detection uses the default ${pct(DEFAULT_SKILL.detect)}` : ""),
     battles: {
       disease: {
@@ -99,12 +106,15 @@ const COPY = {
     playing: (d: number, total: number) => `Virtual day ${d} / ${total}`,
     stale: "Your rules changed. Run it again.",
     posted: "Posted to the teacher's ranking.",
+    practice: "Practice score. It goes on the ranking once there's a STEP 2 test record.",
+    taken: "Another PC already posted for this room. Tell your teacher.",
     diseaseScore: (n: number) => `${n} pts`,
     growthScore: won,
     rows: {
       healthy: "Plants kept healthy",
       infected: "Sick plants",
       lost: "Plants lost",
+      lostOrSick: "Sick or lost plants",
       falseVisits: "Wasted visits (no disease)",
       firstCatch: "Disease first found",
       harvest: "Harvest",
@@ -214,20 +224,22 @@ function ResultRows({ result, lang }: { result: FarmResult; lang: Lang }) {
           [r.infected, c.plants(result.infected)],
           [r.lost, c.plants(result.lost)],
           [r.falseVisits, c.times(result.falseVisits)],
+          [r.power, `${num(result.kwh, lang)} kWh`],
+          [r.dry, c.hours(result.dryHours)],
           [r.firstCatch, c.catchAt(result.firstCatchHour)],
         ]
       : [
           [r.harvest, c.kg(result.harvestKg, result.quality)],
           [r.revenue, won(result.revenue, lang)],
-          [r.water, `${result.waterL} L · −${won(result.waterCost, lang)}`],
-          [r.power, `${result.kwh} kWh · −${won(result.powerCost, lang)}`],
-          [r.visits, `${c.times(result.falseVisits)} · −${won(result.visitCost, lang)}`],
-          [r.lost, c.plants(result.lost + result.infected)],
+          [r.water, withCost(`${num(result.waterL, lang)} L`, result.waterCost, lang)],
+          [r.power, withCost(`${num(result.kwh, lang)} kWh`, result.powerCost, lang)],
+          [r.visits, withCost(c.times(result.falseVisits), result.visitCost, lang)],
+          [r.lostOrSick, c.plants(result.lost + result.infected)],
           [r.hot, c.hours(result.hotHours)],
           [r.dry, c.hours(result.dryHours)],
         ];
   return (
-    <dl className={`grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 ${result.kind === "disease" ? "xl:grid-cols-3 [&>div:first-child]:sm:col-span-2" : "xl:grid-cols-4"}`}>
+    <dl className={`grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 ${result.kind === "disease" ? "xl:grid-cols-4 [&>div:first-child]:sm:col-span-2" : "xl:grid-cols-4"}`}>
       {rows.map(([k, v]) => (
         <div key={k} className="min-w-0 rounded-xl border border-brd bg-bg-card p-4 first:[&>dd]:text-xl first:[&>dd]:text-g1">
           <dt className="text-sm leading-6 text-txt2">{k}</dt>
@@ -238,7 +250,7 @@ function ResultRows({ result, lang }: { result: FarmResult; lang: Lang }) {
   );
 }
 
-type Run = { result: FarmResult; rulesKey: string; shown: number; done: boolean; posted: boolean };
+type Run = { result: FarmResult; rulesKey: string; shown: number; done: boolean; post: "posted" | "taken" | "practice" | null };
 
 function BattlePanel({
   kind,
@@ -266,12 +278,21 @@ function BattlePanel({
     const total = result.series.length;
     const finish = () => {
       setRun((r) => (r ? { ...r, shown: total, done: true } : r));
-      postFarmScore(Number(room), kind, result.score).then((ok) => {
-        if (ok) setRun((r) => (r && r.result === result ? { ...r, posted: true } : r));
+      // 시험 기록이 없으면 기본 확률로 돈 연습 판이라 올리지 않는다(평가를 건너뛴 쪽이 유리해지지 않게)
+      if (skill.tests === 0) return setRun((r) => (r && r.result === result ? { ...r, post: "practice" } : r));
+      // 점수가 아니라 규칙·모델 성적을 보낸다 — 서버가 같은 시뮬레이션으로 다시 계산한다
+      postFarmScore({
+        room: Number(room),
+        kind,
+        token: roomToken(room),
+        rules: rules.map(({ condition, condition2, action }) => (condition2 ? { condition, condition2, action } : { condition, action })),
+        skill,
+      }).then((p) => {
+        if (p !== "failed") setRun((r) => (r && r.result === result ? { ...r, post: p } : r));
       });
     };
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    setRun({ result, rulesKey, shown: reduce ? total : 0, done: false, posted: false });
+    setRun({ result, rulesKey, shown: reduce ? total : 0, done: false, post: null });
     if (reduce) return finish();
     let frame = 0;
     timer.current = setInterval(() => {
@@ -319,7 +340,9 @@ function BattlePanel({
                 {run.rulesKey !== rulesKey && (
                   <span className="text-sm font-bold text-orange">{c.stale}</span>
                 )}
-                {run.posted && <span className="text-sm text-txt3">{c.posted}</span>}
+                {run.post === "posted" && <span className="text-sm text-txt3">{c.posted}</span>}
+                {run.post === "practice" && <span className="text-sm font-bold text-orange">{c.practice}</span>}
+                {run.post === "taken" && <span role="alert" className="text-sm font-bold text-red">{c.taken}</span>}
               </div>
             </div>
           ) : (

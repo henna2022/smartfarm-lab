@@ -463,6 +463,7 @@ export interface FarmScoreRow {
   room: number;
   disease_score: number | null; // 병해 대결: 지킨 포기 − 헛걸음 (0~100)
   growth_score: number | null; // 생육 대결: 가상 순수익(원)
+  mode?: "disease" | "ripe" | null; // 모델 모드 — 모드가 다르면 순위를 따로 매긴다
   updated_at: string;
 }
 let farmScoresMissingAt = 0;
@@ -478,7 +479,7 @@ export async function fetchFarmScores(): Promise<FarmScoreRow[] | null> {
   if (!eduConfigured() || farmScoresMissing()) return null;
   try {
     return await rest<FarmScoreRow[]>(
-      "room_farm_scores?select=room,disease_score,growth_score,updated_at&order=room.asc&limit=15"
+      "room_farm_scores?select=room,disease_score,growth_score,mode,updated_at&order=room.asc&limit=15"
     );
   } catch (err) {
     if (/HTTP (400|404|406)/.test(err instanceof Error ? err.message : "")) farmScoresMissingAt = Date.now();
@@ -486,44 +487,40 @@ export async function fetchFarmScores(): Promise<FarmScoreRow[] | null> {
   }
 }
 
-/** 대결 한 판의 점수를 올린다. 실패·미설치는 조용히 false (학생 화면은 점수를 그대로 보여 준다) */
-export async function postFarmScore(
-  room: number,
-  kind: "disease" | "growth",
-  score: number
-): Promise<boolean> {
-  if (!eduConfigured() || farmScoresMissing()) return false;
+/** 대결 한 판을 올린다 — 점수가 아니라 규칙·모델 성적을 보내고 서버가 다시 계산한다.
+ *  "posted" = 순위표에 올라감, "taken" = 다른 PC가 이 방을 먼저 차지함, "failed" = 실패·미설치(조용히) */
+export async function postFarmScore(body: {
+  room: number;
+  kind: "disease" | "growth";
+  token: string;
+  rules: { condition: string; condition2?: string; action: string }[];
+  skill: { target: string; detect: number; falseAlarm: number; tests: number; holds: number };
+}): Promise<"posted" | "taken" | "failed"> {
+  if (!eduConfigured() || farmScoresMissing()) return "failed";
   try {
     const res = await fetch("/api/farm-score", {
       method: "POST",
       signal: AbortSignal.timeout(12_000),
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ room, kind, score }),
+      body: JSON.stringify(body),
     });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { posted?: boolean; tableMissing?: boolean };
+    const data = (await res.json().catch(() => ({}))) as { posted?: boolean; tableMissing?: boolean; error?: string };
     if (data.tableMissing) farmScoresMissingAt = Date.now();
-    return data.posted === true;
+    if (data.error === "ROOM_TAKEN") return "taken";
+    return res.ok && data.posted === true ? "posted" : "failed";
   } catch {
-    return false;
+    return "failed";
   }
 }
 
 // ━━━ 캡스톤 ③ AI 공통 시험 (class_challenge · challenge_results, migration-009) ━━━
-//   읽기는 anon 직접(정답·방별 판정 칸은 DB 가 막는다), 쓰기·채점은 /api/challenge.
+//   시험(사진·마감 여부)은 anon 직접 읽기(정답 칸은 DB 가 막는다). 답안·채점·순위·정답은
+//   전부 /api/challenge — 마감 전에는 점수와 정답을 주지 않는다.
 export interface ChallengeMeta {
   id: number;
   mode: "leaf" | "ripeness";
   created_at: string;
-}
-export interface ChallengeResultRow {
-  challenge_id: number;
-  room: number;
-  score: number;
-  correct: number;
-  held: number;
-  wrong: number;
-  created_at: string;
+  closed_at: string | null; // 선생님이 마감한 시각 — 그 뒤에만 점수·정답이 나온다
 }
 let challengeMissingAt = 0;
 const challengeMissing = () =>
@@ -546,7 +543,7 @@ async function challengeRest<T>(path: string): Promise<T | undefined> {
 
 /** 가장 최근 시험(사진 빼고). null = 아직 시험 없음, undefined = 읽기 실패·미설치 */
 export async function fetchChallengeMeta(): Promise<ChallengeMeta | null | undefined> {
-  const rows = await challengeRest<ChallengeMeta[]>("class_challenge?select=id,mode,created_at&order=id.desc&limit=1");
+  const rows = await challengeRest<ChallengeMeta[]>("class_challenge?select=id,mode,created_at,closed_at&order=id.desc&limit=1");
   return rows === undefined ? undefined : (rows[0] ?? null);
 }
 
@@ -554,12 +551,6 @@ export async function fetchChallengeMeta(): Promise<ChallengeMeta | null | undef
 export async function fetchChallengePhotos(id: number): Promise<string[] | undefined> {
   const rows = await challengeRest<{ photos: string[] }[]>(`class_challenge?select=photos&id=eq.${id}`);
   return rows?.[0]?.photos;
-}
-
-export async function fetchChallengeResults(id: number): Promise<ChallengeResultRow[] | undefined> {
-  return challengeRest<ChallengeResultRow[]>(
-    `challenge_results?select=challenge_id,room,score,correct,held,wrong,created_at&challenge_id=eq.${id}&order=room.asc`
-  );
 }
 
 /** /api/challenge 호출. 표가 없다는 답이면 기억해 두고 폴링을 쉰다 */

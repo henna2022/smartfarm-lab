@@ -14,20 +14,24 @@ const sample = (p: string) =>
   `data:image/jpeg;base64,${readFileSync(join(__dirname, "..", "public", "train-samples", p)).toString("base64")}`;
 const PHOTOS = [sample("healthy/healthy_01.jpg"), sample("healthy/healthy_02.jpg"), sample("diseased/blight_01.jpg"), sample("diseased/blight_02.jpg")];
 
-/** 시험 표 목 — meta 를 바꾸면 다음 폴링부터 새 시험으로 보인다 */
-async function mockExam(page: Page, exam: { id: number; mode: string } | null, results: object[] = []) {
+/** 시험 표 목 — closed 가 참이면 마감된 시험 */
+async function mockExam(page: Page, exam: { id: number; mode: string; closed?: boolean } | null) {
   await page.route("**/rest/v1/class_challenge**", (route) => {
     const url = route.request().url();
     if (!exam) return route.fulfill({ json: [] });
-    return route.fulfill({ json: url.includes("select=photos") ? [{ photos: PHOTOS }] : [{ ...exam, created_at: new Date().toISOString() }] });
+    return route.fulfill({
+      json: url.includes("select=photos")
+        ? [{ photos: PHOTOS }]
+        : [{ id: exam.id, mode: exam.mode, created_at: new Date().toISOString(), closed_at: exam.closed ? new Date().toISOString() : null }],
+    });
   });
-  await page.route("**/rest/v1/challenge_results**", (route) => route.fulfill({ json: results }));
 }
 
 const skipIfNoDb = async (page: Page) => {
   if (await page.getByText("교육용 데이터베이스가 설정되지 않은", { exact: false }).or(page.getByText("교육용 데이터베이스가 연결된 수업에서", { exact: false })).first().isVisible())
     test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
 };
+const examPanel = (page: Page) => page.locator("section", { has: page.getByRole("heading", { name: "AI 공통 시험" }) });
 
 test("공통 시험 — 채점은 맞힘 10 · 판단보류 7 · 틀림 0", () => {
   const r = scoreExam(
@@ -37,33 +41,34 @@ test("공통 시험 — 채점은 맞힘 10 · 판단보류 7 · 틀림 0", () =
   expect(r).toEqual({ marks: ["ok", "wrong", "hold", "ok"], correct: 2, held: 1, wrong: 1, score: 27 });
 });
 
-test("공통 시험 — 선생님이 사진 4장·정답·비밀번호로 시험을 낸다 (224 정사각형 JPEG 로 줄여 보낸다)", async ({ page }) => {
+test("공통 시험 — 선생님 도구에서 사진 4장·정답·비밀번호로 시험을 낸다 (224 정사각형 JPEG 로 줄여 보낸다)", async ({ page }) => {
   await blockWrites(page);
   await mockExam(page, null);
   let sent: Record<string, unknown> | null = null;
   await page.route("**/api/challenge", async (route) => {
     const body = route.request().postDataJSON();
     if (body.action === "create") sent = body;
-    return route.fulfill({ json: body.action === "create" ? { id: 7 } : { rooms: 0, photos: [] } });
+    return route.fulfill({ json: body.action === "create" ? { id: 7 } : { closed: false, rooms: [] } });
   });
   await page.goto("/teacher");
   await expect(page.getByRole("heading", { name: "AI 공통 시험" })).toBeVisible();
   await skipIfNoDb(page);
+  const panel = examPanel(page);
+  await panel.locator("summary", { hasText: "선생님 도구" }).click();
 
   const dir = join(__dirname, "..", "public", "train-samples");
-  await page.getByLabel(/사진 고르기/).setInputFiles([
+  await panel.getByLabel(/사진 고르기/).setInputFiles([
     join(dir, "healthy/healthy_01.jpg"), join(dir, "healthy/healthy_02.jpg"),
     join(dir, "diseased/blight_01.jpg"), join(dir, "diseased/blight_02.jpg"),
   ]);
-  await expect(page.getByRole("img", { name: /^시험 사진/ })).toHaveCount(4);
-  const create = page.getByRole("button", { name: "시험 내기" });
+  await expect(panel.getByRole("img", { name: /^시험 사진/ })).toHaveCount(4);
+  const create = panel.getByRole("button", { name: "시험 내기" });
   await expect(create).toBeDisabled(); // 정답·비밀번호 전에는 잠겨 있다
   for (const [i, a] of ["건강한 잎", "건강한 잎", "병해 잎", "병해 잎"].entries())
-    await page.getByLabel(`정답 ${i + 1}`).selectOption({ label: a });
-  const panel = page.locator("section", { has: page.getByRole("heading", { name: "AI 공통 시험" }) });
+    await panel.getByLabel(`정답 ${i + 1}`).selectOption({ label: a });
   await panel.getByLabel("비밀번호", { exact: true }).fill("1234");
   await create.click();
-  await expect(page.getByText("시험을 냈어요", { exact: false })).toBeVisible();
+  await expect(panel.getByText("시험을 냈어요", { exact: false })).toBeVisible();
 
   expect(sent).not.toBeNull();
   const body = sent as unknown as { mode: string; pin: string; answers: string[]; photos: string[] };
@@ -72,7 +77,6 @@ test("공통 시험 — 선생님이 사진 4장·정답·비밀번호로 시험
   expect(body.answers).toEqual(["healthy", "healthy", "diseased", "diseased"]);
   expect(body.photos).toHaveLength(4);
   for (const p of body.photos) expect(p).toMatch(/^data:image\/jpeg;base64,/);
-  // 모델 입력 크기(224×224)로 줄였는지 — 받은 사진을 그려 크기를 잰다
   const size = await page.evaluate(async (src) => {
     const img = new Image();
     img.src = src;
@@ -82,31 +86,68 @@ test("공통 시험 — 선생님이 사진 4장·정답·비밀번호로 시험
   expect(size).toEqual([224, 224]);
 });
 
-test("공통 시험 — 선생님 순위표: 점수 순, 동점 같은 순위, 사진별 맞힘 수, 표가 없으면 마이그레이션 안내", async ({ page }) => {
+test("공통 시험 — 전자칠판 현황: 진행 중에는 답안 낸 방만 보이고 정답은 숨긴다, 마감하면 순위·정답", async ({ page }) => {
   await blockWrites(page);
   const now = new Date().toISOString();
-  await mockExam(page, { id: 7, mode: "leaf" }, [
-    { challenge_id: 7, room: 2, score: 37, correct: 3, held: 1, wrong: 0, created_at: now },
-    { challenge_id: 7, room: 5, score: 40, correct: 4, held: 0, wrong: 0, created_at: now },
-    { challenge_id: 7, room: 9, score: 37, correct: 3, held: 1, wrong: 0, created_at: now },
-  ]);
-  await page.route("**/api/challenge", (route) =>
-    route.fulfill({ json: { rooms: 3, photos: [{ ok: 3, hold: 0, wrong: 0 }, { ok: 2, hold: 1, wrong: 0 }, { ok: 3, hold: 0, wrong: 0 }, { ok: 2, hold: 1, wrong: 0 }] } })
+  let closed = false;
+  const calls: Record<string, unknown>[] = [];
+  await page.route("**/rest/v1/class_challenge**", (route) =>
+    route.fulfill({
+      json: route.request().url().includes("select=photos")
+        ? [{ photos: PHOTOS }]
+        : [{ id: 7, mode: "leaf", created_at: now, closed_at: closed ? now : null }],
+    })
   );
+  await page.route("**/api/challenge", (route) => {
+    const body = route.request().postDataJSON();
+    calls.push(body);
+    if (body.action === "close") {
+      closed = true;
+      return route.fulfill({ json: { closed: true } });
+    }
+    if (!closed) return route.fulfill({ json: { closed: false, rooms: [2, 5, 9] } });
+    return route.fulfill({
+      json: {
+        closed: true,
+        rooms: [2, 5, 9],
+        answers: ["healthy", "healthy", "diseased", "diseased"],
+        results: [
+          { room: 2, score: 37, correct: 3, held: 1, wrong: 0, created_at: now },
+          { room: 5, score: 40, correct: 4, held: 0, wrong: 0, created_at: now },
+          { room: 9, score: 37, correct: 3, held: 1, wrong: 0, created_at: now },
+        ],
+        photos: [{ ok: 3, hold: 0, wrong: 0 }, { ok: 2, hold: 1, wrong: 0 }, { ok: 3, hold: 0, wrong: 0 }, { ok: 2, hold: 1, wrong: 0 }],
+      },
+    });
+  });
   await page.goto("/teacher");
   await expect(page.getByRole("heading", { name: "AI 공통 시험" })).toBeVisible();
   await skipIfNoDb(page);
-  const rows = page.locator("table", { has: page.getByRole("columnheader", { name: "맞힘 · 보류 · 틀림" }) }).locator("tbody tr");
+  const panel = examPanel(page);
+
+  // 진행 중 — 칠판에는 답안 낸 방과 사진만, 정답·점수는 없다
+  await expect(panel.getByText("답안 낸 방 3 / 15")).toBeVisible();
+  await expect(panel.getByText("5번 ✓")).toBeVisible();
+  await expect(panel.getByText(/^정답 /)).toHaveCount(0);
+  await expect(panel.locator("table")).toHaveCount(0);
+
+  // 선생님 도구에서 마감
+  await panel.locator("summary", { hasText: "선생님 도구" }).click();
+  await panel.getByLabel("비밀번호", { exact: true }).fill("1234");
+  page.once("dialog", (d) => d.accept());
+  await panel.getByRole("button", { name: "시험 마감하고 정답 공개" }).click();
+  await expect(panel.getByText("마감했어요", { exact: false })).toBeVisible();
+  expect(calls.find((x) => x.action === "close")).toMatchObject({ challengeId: 7, pin: "1234" });
+
+  const rows = panel.locator("table tbody tr");
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText("1위");
   await expect(rows.nth(0)).toContainText("5번 방");
   await expect(rows.nth(0)).toContainText("40 / 40");
   await expect(rows.nth(1)).toContainText("2위");
-  await expect(rows.nth(1)).toContainText("2번 방");
   await expect(rows.nth(2)).toContainText("2위");
-  await expect(rows.nth(2)).toContainText("9번 방");
-  await expect(page.getByText("15개 방 중 3개 방이 답안을 냈어요", { exact: false })).toBeVisible();
-  await expect(page.getByText("맞힘 2 · 보류 1 · 틀림 0").first()).toBeVisible();
+  await expect(panel.getByText("정답 건강한 잎")).toHaveCount(2);
+  await expect(panel.getByText("맞힘 2 · 보류 1 · 틀림 0").first()).toBeVisible();
 
   // 표가 없는 DB(migration-009 미적용)
   const page2 = await page.context().newPage();
@@ -114,6 +155,50 @@ test("공통 시험 — 선생님 순위표: 점수 순, 동점 같은 순위, �
   await page2.route("**/rest/v1/class_challenge**", (route) => route.fulfill({ status: 404, json: { message: "relation does not exist" } }));
   await page2.goto("/teacher");
   await expect(page2.getByText("migration-009-challenge.sql", { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test("전자칠판 보기 — 공통 시험: 진행 중에는 답안 낸 방만, 마감하면 15방 순위와 정답이 한 화면에", async ({ page }) => {
+  await blockWrites(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const now = new Date().toISOString();
+  let closed = false;
+  await page.route("**/rest/v1/class_challenge**", (route) =>
+    route.fulfill({
+      json: route.request().url().includes("select=photos")
+        ? [{ photos: PHOTOS }]
+        : [{ id: 7, mode: "leaf", created_at: now, closed_at: closed ? now : null }],
+    })
+  );
+  await page.route("**/api/challenge", (route) =>
+    route.fulfill({
+      json: closed
+        ? {
+            closed: true, rooms: [2, 5], answers: ["healthy", "healthy", "diseased", "diseased"],
+            results: [
+              { room: 2, score: 37, correct: 3, held: 1, wrong: 0, created_at: now },
+              { room: 5, score: 40, correct: 4, held: 0, wrong: 0, created_at: now },
+            ],
+            photos: [{ ok: 2, hold: 0, wrong: 0 }, { ok: 1, hold: 1, wrong: 0 }, { ok: 2, hold: 0, wrong: 0 }, { ok: 2, hold: 0, wrong: 0 }],
+          }
+        : { closed: false, rooms: [2, 5] },
+    })
+  );
+  await page.goto("/teacher/board?view=exam");
+  await expect(page.getByRole("heading", { name: "AI 공통 시험" })).toBeVisible();
+  if (await page.getByText("교육용 데이터베이스가 설정되지 않은").isVisible()) test.skip(true, "교육용 DB 미설정 빌드");
+  await expect(page.getByText("답안 낸 방 2 / 15").first()).toBeVisible();
+  await expect(page.getByText(/^정답 /)).toHaveCount(0);
+
+  closed = true;
+  await page.reload();
+  const rows = page.getByRole("row");
+  await expect(rows).toHaveCount(16);
+  await expect(rows.nth(1)).toContainText("1위");
+  await expect(rows.nth(1)).toContainText("5번");
+  await expect(rows.nth(1)).toContainText("40 / 40");
+  await expect(page.getByText("정답 건강한 잎")).toHaveCount(2);
+  const fit = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight);
+  expect(fit).toBe(true);
 });
 
 test("공통 시험 — 모델이 없으면 응시할 수 없다 · 375px 가로 넘침 없음 · 접근성 위반 없음", async ({ page }) => {
@@ -171,40 +256,51 @@ test("공통 시험 — STEP 2 에서 학습한 내 모델로 판정해 답안�
     localStorage.setItem(key as string, JSON.stringify({ ...s, stations: (seed as { stations: object }).stations }));
   }, [STATE_KEY, seededState()] as const);
 
-  // ── 캡스톤 ③: 시험 목 + 채점 목 ──
-  await mockExam(page, { id: 7, mode: "leaf" });
-  const submits: { preds: { cls: string; hold: boolean }[]; room: number; challengeId: number }[] = [];
+  // ── 캡스톤 ③: 시험 목 + 답안·결과 목 ──
+  const exam = { id: 7, mode: "leaf", closed: false };
+  await mockExam(page, exam);
+  const ANS = ["healthy", "healthy", "diseased", "diseased"];
+  const submits: { preds: { cls: string; hold: boolean }[]; room: number; challengeId: number; token: string }[] = [];
+  const mines: { token: string }[] = [];
   await page.route("**/api/challenge", (route) => {
     const body = route.request().postDataJSON();
-    if (body.action !== "submit") return route.fulfill({ json: { rooms: 0, photos: [] } });
-    submits.push(body);
-    const r = scoreExam(["healthy", "healthy", "diseased", "diseased"], body.preds);
-    return route.fulfill({ json: { ...r, answers: ["healthy", "healthy", "diseased", "diseased"], already: false } });
+    if (body.action === "submit") {
+      submits.push(body);
+      return route.fulfill({ json: { submitted: true, already: false } });
+    }
+    if (body.action === "mine") {
+      mines.push(body);
+      return route.fulfill({ json: { ...scoreExam(ANS, submits[0].preds), answers: ANS } });
+    }
+    return route.fulfill({ json: { closed: exam.closed, rooms: [] } });
   });
   await page.goto("/control/app");
   await skipIfNoDb(page);
   await page.getByRole("button", { name: "시험 시작" }).click();
-  const status = page.locator("#cap-exam").getByRole("status");
-  await expect(status).toContainText(/\d+점 \/ 40점/, { timeout: 60_000 });
+  // 마감 전 — 점수·정답 없이 「냈어요」만
+  await expect(page.locator("#cap-exam").getByRole("status")).toContainText("답안을 냈어요", { timeout: 60_000 });
+  await expect(page.locator("#cap-exam").getByText(/^정답 /)).toHaveCount(0);
 
   expect(submits).toHaveLength(1);
-  expect(submits[0].room).toBe(1);
-  expect(submits[0].challengeId).toBe(7);
+  expect(submits[0]).toMatchObject({ room: 1, challengeId: 7 });
+  expect(submits[0].token.length).toBeGreaterThanOrEqual(16);
   expect(submits[0].preds).toHaveLength(4);
   for (const p of submits[0].preds) {
     expect(["healthy", "diseased"]).toContain(p.cls);
     expect(typeof p.hold).toBe("boolean");
   }
-  const expected = scoreExam(["healthy", "healthy", "diseased", "diseased"], submits[0].preds);
+
+  // 선생님이 마감 → 새로 고치면(또는 다음 폴링) 내 점수와 정답이 나온다
+  exam.closed = true;
+  await page.reload();
+  const expected = scoreExam(ANS, submits[0].preds);
+  const status = page.locator("#cap-exam").getByRole("status");
   await expect(status).toContainText(`${expected.score}점 / 40점`);
+  expect(mines[0].token).toBe(submits[0].token); // 같은 PC의 같은 방 토큰
   await expect(page.locator("#cap-exam").getByText("정답 건강한 잎")).toHaveCount(2);
   await expect(page.locator("#cap-exam").getByText("정답 병해 잎")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "시험 시작" })).toHaveCount(0);
-
-  // 새로 고쳐도 낸 결과가 그대로이고, 답안을 다시 보내지 않는다
-  await page.reload();
-  await expect(page.locator("#cap-exam").getByRole("status")).toContainText(`${expected.score}점 / 40점`);
-  await expect(page.getByRole("button", { name: "시험 시작" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "답안 다시 보내기" })).toHaveCount(0);
   expect(submits).toHaveLength(1);
 
   // 익음 모드 시험에는 잎 모델로 응시할 수 없다

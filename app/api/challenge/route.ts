@@ -1,34 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, createRateLimiter, pinFromEnv, sameOrigin } from "@/lib/rateLimit";
+import { clientIp, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
+import { isToken, readBody, tokenHash } from "@/lib/tokenHash";
 import {
   EXAM_CLASSES, EXAM_MAX_PHOTOS, EXAM_MIN_PHOTOS, scoreExam, type ExamMark, type ExamMode, type ExamPred,
 } from "@/lib/examScore";
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 캡스톤 ③ AI 공통 시험 (class_challenge · challenge_results, migration-009)
-//   action 셋:
-//     create — 선생님이 사진·정답으로 시험을 낸다. 초기화와 같은 PIN(EDU_RESET_PIN).
-//     submit — 학생 방이 자기 모델 판정을 낸다. 서버가 정답과 맞춰 채점하고, 그 방에만
-//              정답을 돌려준다. 가장 최근 시험에만, 방마다 첫 답안만 인정한다.
-//     stats  — 사진마다 맞힘·보류·틀림 방 수(방별 판정은 주지 않는다. 판정과 맞고 틀림을
-//              함께 보이면 아직 안 낸 방이 정답을 거꾸로 알아낸다).
-//   정답과 방별 판정은 anon 이 못 읽는 칸이라, 이 라우트만 서비스 키로 다룬다.
-//   인증이 없는 수업용 구조라 방 사칭은 못 막는다(/api/score 와 같은 한계).
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//   선생님(PIN): create 시험 내기 · close 마감하고 정답 공개 · clear_room 방 기록 비우기
+//   학생      : submit 답안 내기 · mine 마감 뒤 내 점수와 정답
+//   공용      : status 진행 중이면 답안 낸 방 번호만, 마감 뒤에는 순위·사진별 맞힘 수·정답
+//   ▸ 점수·정답은 **마감 전에는 누구에게도 주지 않는다.** 답안을 내자마자 점수를 주면, 다른 방
+//     번호로 이것저것 내 보며 정답을 거꾸로 알아낼 수 있다(전자칠판에 띄운 선생님 화면도 마찬가지).
+//   ▸ 방 토큰: 그 방에 처음 답안을 낸 PC의 토큰만 그 방 답안으로 본다. 남이 먼저 낸 방은
+//     선생님이 clear_room 으로 비운다. 정답과 방별 판정은 anon 이 못 읽는 칸이라 이 라우트만
+//     서비스 키로 다룬다.
+//   ▸ PIN 은 EDU_RESET_PIN 이 설정돼 있어야만 쓴다(기본값으로 열지 않는다).
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
 const SERVICE_KEY = process.env.EDU_SUPABASE_SERVICE_KEY;
-const RESET_PIN = pinFromEnv(process.env.EDU_RESET_PIN, "4300");
+const PIN = process.env.EDU_RESET_PIN?.trim() || null;
 
 // 틀린 PIN 만 센다 (/api/reset 과 같은 이유 — 맞는 PIN 까지 세면 학생이 선생님을 막을 수 있다)
 const pinLimit = createRateLimiter({ windowMs: 60_000, max: 8, maxKeys: 500 });
-const ipLimit = createRateLimiter({ windowMs: 60_000, max: 120, maxKeys: 500 });
+// 15방이 공인 IP 하나를 나눠 쓰고 선생님 화면·학생 화면이 10초마다 상태를 묻는다 — 분당 300건
+const ipLimit = createRateLimiter({ windowMs: 60_000, max: 300, maxKeys: 500 });
 
 // 224×224 JPEG 한 장은 15KB 안팎. 넉넉히 잡되 사진이 아닌 큰 덩어리는 거절한다
 const MAX_PHOTO_CHARS = 120_000;
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status });
 const isMissingTable = (status: number) => status === 404 || status === 400 || status === 406;
+const isRoom = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 15;
+const isId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 
 function db(path: string, init: RequestInit = {}) {
   return fetch(`${EDU_URL}/rest/v1/${path}`, {
@@ -44,35 +49,42 @@ function db(path: string, init: RequestInit = {}) {
   });
 }
 
-type Challenge = { id: number; mode: ExamMode; answers: string[] };
-async function latestChallenge(): Promise<Challenge | null | "missing"> {
-  const res = await db("class_challenge?select=id,mode,answers&order=id.desc&limit=1");
+class Missing extends Error {}
+async function rows<T>(path: string, init?: RequestInit): Promise<T[]> {
+  const res = await db(path, init);
   if (!res.ok) {
-    if (isMissingTable(res.status)) return "missing";
+    if (isMissingTable(res.status)) throw new Missing();
     throw new Error(`upstream ${res.status}`);
   }
-  return ((await res.json()) as Challenge[])[0] ?? null;
+  return res.status === 204 ? [] : ((await res.json()) as T[]);
 }
+
+type Challenge = { id: number; mode: ExamMode; answers: string[]; closed_at: string | null };
+const latest = async () => (await rows<Challenge>("class_challenge?select=id,mode,answers,closed_at&order=id.desc&limit=1"))[0] ?? null;
+
+type ResultRow = { room: number; score: number; correct: number; held: number; wrong: number; marks: ExamMark[]; token_hash: string | null; created_at: string };
 
 export async function POST(req: NextRequest) {
   if (!EDU_URL) return json({ error: "NOT_CONFIGURED" }, 503);
   if (!SERVICE_KEY) return json({ error: "NO_SERVICE_KEY" }, 503);
   if (!sameOrigin(req)) return json({ error: "BAD_ORIGIN" }, 403);
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
-    body = {};
-  }
+  const body = await readBody(req);
   const ip = clientIp(req);
+  const action = body.action;
+
+  // ── 선생님 동작: PIN 먼저 ──
+  if (action === "create" || action === "close" || action === "clear_room") {
+    if (!PIN) return json({ error: "NO_PIN" }, 503);
+    if (typeof body.pin !== "string" || body.pin !== PIN) {
+      if (pinLimit.over(ip)) return json({ error: "RATE_LIMITED" }, 429);
+      return json({ error: "BAD_PIN" }, 403);
+    }
+  }
+  if (ipLimit.over(ip)) return json({ error: "RATE_LIMITED" }, 429);
 
   try {
-    if (body.action === "create") {
-      if (typeof body.pin !== "string" || body.pin !== RESET_PIN) {
-        if (pinLimit.over(ip)) return json({ error: "RATE_LIMITED" }, 429);
-        return json({ error: "BAD_PIN" }, 403);
-      }
+    if (action === "create") {
       const { mode, photos, answers } = body;
       if (mode !== "leaf" && mode !== "ripeness") return json({ error: "BAD_MODE" }, 400);
       if (
@@ -85,26 +97,40 @@ export async function POST(req: NextRequest) {
         !answers.every((a) => typeof a === "string" && EXAM_CLASSES[mode].includes(a))
       )
         return json({ error: "BAD_ANSWERS" }, 400);
-      const res = await db("class_challenge?select=id", {
+      const [row] = await rows<{ id: number }>("class_challenge?select=id", {
         method: "POST",
         headers: { Prefer: "return=representation" },
         body: JSON.stringify([{ mode, photos, answers }]),
       });
-      if (!res.ok) return isMissingTable(res.status) ? json({ tableMissing: true }) : json({ error: "UPSTREAM_ERROR" }, 502);
-      const [row] = (await res.json()) as { id: number }[];
       return json({ id: row.id });
     }
 
-    if (ipLimit.over(ip)) return json({ error: "RATE_LIMITED" }, 429);
+    if (action === "close") {
+      const ch = await latest();
+      if (!ch || ch.id !== body.challengeId) return json({ error: "NOT_LATEST" }, 409);
+      if (!ch.closed_at)
+        await rows(`class_challenge?id=eq.${ch.id}`, { method: "PATCH", body: JSON.stringify({ closed_at: new Date().toISOString() }) });
+      return json({ closed: true });
+    }
 
-    if (body.action === "submit") {
-      const { room, challengeId, preds } = body;
-      if (typeof room !== "number" || !Number.isInteger(room) || room < 1 || room > 15) return json({ error: "BAD_ROOM" }, 400);
-      if (typeof challengeId !== "number" || !Number.isInteger(challengeId)) return json({ error: "BAD_CHALLENGE" }, 400);
-      const ch = await latestChallenge();
-      if (ch === "missing") return json({ tableMissing: true });
-      // 새 시험이 나오면 앞 시험은 닫힌다
-      if (!ch || ch.id !== challengeId) return json({ error: "CLOSED" }, 409);
+    if (action === "clear_room") {
+      if (!isRoom(body.room)) return json({ error: "BAD_ROOM" }, 400);
+      const ch = await latest();
+      if (ch) await rows(`challenge_results?challenge_id=eq.${ch.id}&room=eq.${body.room}`, { method: "DELETE" });
+      // 대결 순위 표(migration-008)가 없어도 시험 쪽은 비운다
+      const farm = await db(`room_farm_scores?room=eq.${body.room}`, { method: "DELETE" });
+      if (!farm.ok && !isMissingTable(farm.status)) return json({ error: "UPSTREAM_ERROR" }, 502);
+      return json({ cleared: true });
+    }
+
+    if (action === "submit") {
+      const { room, challengeId, token, preds } = body;
+      if (!isRoom(room)) return json({ error: "BAD_ROOM" }, 400);
+      if (!isId(challengeId)) return json({ error: "BAD_CHALLENGE" }, 400);
+      if (!isToken(token)) return json({ error: "BAD_TOKEN" }, 400);
+      const ch = await latest();
+      // 새 시험이 나왔거나 마감됐으면 받지 않는다
+      if (!ch || ch.id !== challengeId || ch.closed_at) return json({ error: "CLOSED" }, 409);
       if (
         !Array.isArray(preds) || preds.length !== ch.answers.length ||
         !preds.every(
@@ -115,41 +141,56 @@ export async function POST(req: NextRequest) {
         return json({ error: "BAD_PREDS" }, 400);
       const clean: ExamPred[] = preds.map((p: ExamPred) => ({ cls: p.cls, hold: p.hold }));
       const r = scoreExam(ch.answers, clean);
-      // 첫 답안만 — 이미 있으면 아무것도 쓰지 않고(ignore-duplicates) 저장된 것을 돌려준다
-      const ins = await db("challenge_results?select=score,correct,held,wrong,marks", {
+      const hash = await tokenHash(token);
+      // 첫 답안만 — 이미 있으면 아무것도 쓰지 않는다(ignore-duplicates)
+      const ins = await rows<{ room: number }>("challenge_results?select=room", {
         method: "POST",
         headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
         body: JSON.stringify([
-          { challenge_id: ch.id, room, preds: clean, marks: r.marks, score: r.score, correct: r.correct, held: r.held, wrong: r.wrong },
+          { challenge_id: ch.id, room, preds: clean, marks: r.marks, score: r.score, correct: r.correct, held: r.held, wrong: r.wrong, token_hash: hash },
         ]),
       });
-      if (!ins.ok) return isMissingTable(ins.status) ? json({ tableMissing: true }) : json({ error: "UPSTREAM_ERROR" }, 502);
-      let saved = ((await ins.json()) as (typeof r)[])[0];
-      const already = !saved;
-      if (already) {
-        const prev = await db(`challenge_results?select=score,correct,held,wrong,marks&challenge_id=eq.${ch.id}&room=eq.${room}`);
-        saved = ((await prev.json()) as (typeof r)[])[0];
-      }
-      return json({ ...saved, answers: ch.answers, already });
+      if (ins.length > 0) return json({ submitted: true, already: false });
+      const [prev] = await rows<{ token_hash: string | null }>(`challenge_results?select=token_hash&challenge_id=eq.${ch.id}&room=eq.${room}`);
+      if (prev?.token_hash === hash) return json({ submitted: true, already: true });
+      return json({ error: "ROOM_TAKEN" }, 409);
     }
 
-    if (body.action === "stats") {
-      const { challengeId } = body;
-      if (typeof challengeId !== "number" || !Number.isInteger(challengeId)) return json({ error: "BAD_CHALLENGE" }, 400);
-      const res = await db(`challenge_results?select=marks&challenge_id=eq.${challengeId}`);
-      if (!res.ok) return isMissingTable(res.status) ? json({ tableMissing: true }) : json({ error: "UPSTREAM_ERROR" }, 502);
-      const rows = (await res.json()) as { marks: ExamMark[] }[];
-      const n = Math.max(0, ...rows.map((x) => x.marks.length));
-      const photos = Array.from({ length: n }, (_, i) => ({
-        ok: rows.filter((x) => x.marks[i] === "ok").length,
-        hold: rows.filter((x) => x.marks[i] === "hold").length,
-        wrong: rows.filter((x) => x.marks[i] === "wrong").length,
-      }));
-      return json({ rooms: rows.length, photos });
+    if (action === "mine") {
+      const { room, challengeId, token } = body;
+      if (!isRoom(room) || !isId(challengeId) || !isToken(token)) return json({ error: "BAD_REQUEST" }, 400);
+      const [ch] = await rows<Challenge>(`class_challenge?select=id,mode,answers,closed_at&id=eq.${challengeId}`);
+      if (!ch) return json({ error: "NOT_FOUND" }, 404);
+      if (!ch.closed_at) return json({ error: "NOT_CLOSED" }, 409);
+      const [row] = await rows<ResultRow>(`challenge_results?select=score,correct,held,wrong,marks,token_hash&challenge_id=eq.${ch.id}&room=eq.${room}`);
+      if (!row) return json({ answers: ch.answers, none: true });
+      if (row.token_hash !== (await tokenHash(token))) return json({ error: "ROOM_TAKEN" }, 403);
+      const { score, correct, held, wrong, marks } = row;
+      return json({ score, correct, held, wrong, marks, answers: ch.answers });
+    }
+
+    if (action === "status") {
+      if (!isId(body.challengeId)) return json({ error: "BAD_CHALLENGE" }, 400);
+      const [ch] = await rows<Challenge>(`class_challenge?select=id,mode,answers,closed_at&id=eq.${body.challengeId}`);
+      if (!ch) return json({ error: "NOT_FOUND" }, 404);
+      const res = await rows<ResultRow>(`challenge_results?select=room,score,correct,held,wrong,marks,created_at&challenge_id=eq.${ch.id}&order=room.asc`);
+      if (!ch.closed_at) return json({ closed: false, rooms: res.map((x) => x.room) });
+      return json({
+        closed: true,
+        rooms: res.map((x) => x.room),
+        answers: ch.answers,
+        results: res.map(({ room, score, correct, held, wrong, created_at }) => ({ room, score, correct, held, wrong, created_at })),
+        photos: ch.answers.map((_, i) => ({
+          ok: res.filter((x) => x.marks[i] === "ok").length,
+          hold: res.filter((x) => x.marks[i] === "hold").length,
+          wrong: res.filter((x) => x.marks[i] === "wrong").length,
+        })),
+      });
     }
 
     return json({ error: "BAD_ACTION" }, 400);
-  } catch {
+  } catch (e) {
+    if (e instanceof Missing) return json({ tableMissing: true });
     return json({ error: "FETCH_FAILED" }, 502);
   }
 }
