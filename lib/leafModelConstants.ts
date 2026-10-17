@@ -5,6 +5,8 @@
 //     초기 번들에서 tfjs 를 격리하는데, 이 파일이 tfjs 에 얽히면 그 격리가 깨진다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+import { safeGet } from "@/lib/sim";
+
 /** 판단보류 기준 — 실제 스마트팜 서비스와 동일. 신뢰도가 이 값(%) 미만이면 단정하지 않는다. */
 export const HOLD_THRESHOLD = 75;
 
@@ -21,11 +23,25 @@ export interface ClassDef {
   glyph: string;
   sampleKey: string;
 }
+/** ⑤ 평가 아래 참고 수치 — 같은 견본·같은 방식으로 runs 번 학습·채점한 기본 시험 정확도(%).
+ *  출처: docs/reports/모델_성능_측정_20261017.md (scripts/benchmark_models.mjs, 2026-10-17)
+ *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out 결과.json (약 7분), 바뀌면 여기 값을 고친다 */
+export interface ReferenceScore {
+  mean: number;
+  min: number;
+  max: number;
+  sd: number; // 한 번 돌릴 때의 표준편차(%p)
+  tests: number; // 회차마다 시험 문제 장수 (defaultHoldCount 그대로)
+  runs: number;
+  epochs: number;
+  learningRate: number;
+}
 export const TASK_DEFS: Record<TaskKey, {
   classes: ClassDef[];
   positiveKey: string;
   positive: "병" | "익음";
   negative: "건강" | "아직";
+  reference: ReferenceScore;
 }> = {
   leaf: {
     classes: [
@@ -33,6 +49,7 @@ export const TASK_DEFS: Record<TaskKey, {
       { key: "diseased", sampleKey: "diseased", name: "병해 잎", nameEn: "Diseased leaf", color: "#C0392B", glyph: "▲" },
     ],
     positiveKey: "diseased", positive: "병", negative: "건강",
+    reference: { mean: 90.3, min: 79.2, max: 100, sd: 5.9, tests: 24, runs: 30, epochs: 15, learningRate: 0.001 },
   },
   ripeness: {
     classes: [
@@ -41,6 +58,7 @@ export const TASK_DEFS: Record<TaskKey, {
       { key: "ripe", sampleKey: "ripe", name: "다 익음", nameEn: "Ripe", color: "#C0392B", glyph: "▲" },
     ],
     positiveKey: "ripe", positive: "익음", negative: "아직",
+    reference: { mean: 86.4, min: 73.3, max: 100, sd: 8.0, tests: 15, runs: 30, epochs: 15, learningRate: 0.001 },
   },
 };
 /** 잎 클래스 이름: 인덱스가 곧 라벨 (0=건강, 1=병해) */
@@ -48,4 +66,21 @@ export const CLASS_NAMES = TASK_DEFS.leaf.classes.map((c) => c.name);
 
 export function ripenessPercent(probs: number[]): number {
   return Math.round(probs.reduce((sum, p, i) => sum + p * [0, 50, 100][i], 0));
+}
+
+/** STEP 2 저장 모델 메타의 저장 키 — lib/trainer 와, tfjs 없이 먼저 읽는 화면이 같이 쓴다 */
+export const modelMetaKey = (room: string) => `dg_leaf_model_meta:${room}`;
+
+/** 저장 모델의 모드 — tfjs 를 받기 전에 동기로 읽어 첫 화면 문구부터 모드에 맞춘다 */
+export function savedModelTask(room: string): TaskKey | undefined {
+  try {
+    return JSON.parse(safeGet(modelMetaKey(room)) ?? "null")?.task;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 이 방이 익음 모드인가 — STEP 2 에서 고른 모드가 먼저, 없으면 저장 모델의 모드 */
+export function roomUsesRipeness(room: string): boolean {
+  return safeGet(`dg_yolo_task:${room}`) === "ripeness" || savedModelTask(room) === "ripeness";
 }

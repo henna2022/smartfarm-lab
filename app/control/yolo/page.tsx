@@ -43,7 +43,7 @@ import {
   safeRemove,
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
-import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
+import { useLang, pick, type Lang } from "@/lib/lang";
 import { HOLD_THRESHOLD, HOLD_LABEL, TASK_DEFS, ripenessPercent, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
@@ -60,7 +60,7 @@ import {
 } from "../shared";
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
-import { aiLabelText } from "../displayMaps";
+import { aiLabelText, diagCellText } from "../displayMaps";
 import {
   MIN_PER_CLASS,
   EPOCHS_MIN,
@@ -504,17 +504,23 @@ const ExpResultsGrid = memo(function ExpResultsGrid({ results }: { results: ExpR
 function CompareStat({
   baseLabel,
   baseAcc,
+  baseCorrect,
   expLabel,
   expAcc,
+  expResults,
   lang,
 }: {
   baseLabel: string;
   baseAcc: number;
+  baseCorrect: number;
   expLabel: string;
   expAcc: number;
+  /** 같은 시험 문제를 채점한 결과 — 차이는 반올림한 % 끼리 빼지 않고 맞힌 장수 차로 낸다(91.7−83.3 = 8.4 가 아니라 실제 차이 8.3) */
+  expResults: ExpResult[];
   lang: Lang;
 }) {
-  const delta = Math.round((baseAcc - expAcc) * 10) / 10;
+  const expCorrect = expResults.filter((r) => r.ok).length;
+  const delta = Math.round(((baseCorrect - expCorrect) / Math.max(1, expResults.length)) * 1000) / 10;
   return (
     <div className="mt-4">
       <div className="grid grid-cols-2 gap-3 max-w-md">
@@ -587,11 +593,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
   const active = state.stations.yolo.active;
-  // diagFormat 은 lang 에 따라 created_at 로케일만 달라진다 — rows 참조가 그대로면
+  // diagFormat 은 lang 에 따라 표시만 달라진다 — rows 참조가 그대로면
   // MemoSupabasePanel 이 계속 memo 되도록 lang 이 바뀔 때만 새로 만든다.
   const diagFormat = useCallback(
     (k: string, v: unknown) =>
-      k === "created_at" ? fmtTime(v, lang) : k === "confidence" ? `${v}%` : k === "label" && String(v).includes(" · 익음 정도 ") ? aiLabelText(String(v), lang) : String(v ?? "—"),
+      diagCellText(k, v, lang),
     [lang]
   );
 
@@ -658,6 +664,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // 이번 모델이 실제로 학습한 epoch — 학습 완료 후 슬라이더를 미리 움직여도(다음 실험
   // 준비) 실험 기록·저장 메타는 이 스냅샷 값으로 남는다
   const trainedEpochs = useRef(epochs);
+  // ⑤ 참고 수치와 같은 설정으로 학습했는지 가르는 데 쓴다(렌더에서 읽으므로 ref 가 아니라 state)
+  const [trainedSetup, setTrainedSetup] = useState({ epochs, learningRate });
   const [phase, setPhase] = useState<Phase>("idle");
   const [curve, setCurve] = useState<Curve[]>([]);
   // 로그의 "Epoch n/총횟수" 표기용 — 학습 시작 시점의 epoch 스냅샷 (렌더에서 ref를 읽지 않기 위한 상태)
@@ -1220,6 +1228,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     });
 
     trainedEpochs.current = useEpochs; // 지금 이 값으로 학습 — 기록·저장 메타도 이 값
+    setTrainedSetup({ epochs: useEpochs, learningRate: useLr });
     setCurveTotal(useEpochs);
 
     try {
@@ -1735,6 +1744,17 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     (r) => CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx
   ).length;
   const gradedPct = gradedCount > 0 ? Math.round((gradedCorrect / gradedCount) * 1000) / 10 : 0;
+  // ⑤ 참고 수치(같은 견본 30회 평균)와 견줄 수 있는가 — 측정과 다른 점을 하나만 골라 말한다.
+  //   필수 웹캠 사진(클래스당 MIN_CAM_PER_CLASS장)은 평소 흐름이라 같은 조건으로 본다(보고서에 적힌 차이).
+  const ref = taskDef.reference;
+  const refDiff =
+    trainedSetup.epochs !== ref.epochs || trainedSetup.learningRate !== ref.learningRate
+      ? "settings"
+      : CLASS_DEFS.some((c) => samples[c.key].filter((s) => s.source !== "견본").length > MIN_CAM_PER_CLASS)
+      ? "photos"
+      : holdout.length !== ref.tests || holdout.some((h) => h.sample.source !== "견본")
+      ? "tests"
+      : null;
   // 누적 정확도 곡선 — x=채점한 장수, y=그 시점까지의 누적 정확도(%). evalResults가
   // 한 장씩 늘 때만 다시 계산한다 (memo 컴포넌트로 넘길 안정된 배열 참조)
   const cumAccCurve = useMemo(() => {
@@ -1854,7 +1874,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 if (key === task) return;
                 const hasSavedModel = !!trainerRef.current?.getMeta(room);
                 if ((totalSamples > 0 || hasSavedModel || state.yolo_tests.length > 0 || state.yolo_runs.length > 0 || state.yolo_quality.length > 0 || state.yolo_loss_runs.length > 0) &&
-                  !window.confirm(pick(lang, "모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워져요. STEP 4에서 쓰려면 새 모드로 ⑤ 평가까지 다시 해야 해요. 바꿀까요?", "Changing modes clears collected photos, training and evaluation records, and this room's saved model. To use it in STEP 4, finish step 5 (evaluation) again in the new mode. Continue?"))) return;
+                  !window.confirm(pick(lang, "모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워져요. ⑧ 진단 기록은 그대로 남아요. STEP 4에서 쓰려면 새 모드로 ⑤ 평가까지 다시 해야 해요. 바꿀까요?", "Changing modes clears collected photos, training and evaluation records, and this room's saved model. Step 8 diagnosis records stay. To use it in STEP 4, finish step 5 (evaluation) again in the new mode. Continue?"))) return;
                 clearYoloRuns(room);
                 clearYoloTests(room);
                 clearYoloQuality(room);
@@ -2811,6 +2831,28 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                           )}
                         </p>
                       )}
+                      <p className="text-xs text-txt3 mt-1">
+                        {pick(
+                          lang,
+                          `참고: 이 견본으로 같은 방식(epoch ${ref.epochs}·learningRate ${ref.learningRate})으로 ${ref.runs}번 재면 평균 ${ref.mean}%예요(${ref.min}~${ref.max}%). 시험 문제가 ${ref.tests}장뿐이라 한 번 돌릴 때마다 점수가 ${Math.round(ref.sd)}%p쯤 흔들려요.`,
+                          `For reference: training on these samples the same way (epoch ${ref.epochs}, learningRate ${ref.learningRate}) ${ref.runs} times averages ${ref.mean}% (${ref.min}% to ${ref.max}%). With only ${ref.tests} test questions, the score swings by about ${Math.round(ref.sd)} points from run to run.`
+                        )}
+                      </p>
+                      <p className="text-xs text-txt3 mt-1">
+                        {refDiff
+                          ? pick(
+                              lang,
+                              `이번엔 ${{ settings: "학습 설정(epoch·learningRate)을 바꿔서", photos: "견본 말고 사진을 더 넣어서", tests: "시험 문제를 다르게 골라서" }[refDiff]} 조건이 달라 그대로 비교하긴 어려워요.`,
+                              `This run used different conditions (${{ settings: "changed epoch or learningRate", photos: "added photos beyond the samples", tests: "a different test set" }[refDiff]}), so it can't be compared directly.`
+                            )
+                          : finalAcc >= ref.min
+                          ? pick(lang, `내 점수 ${finalAcc}%도 이 범위 안이에요.`, `Your ${finalAcc}% is within that range.`)
+                          : pick(
+                              lang,
+                              `내 점수 ${finalAcc}%는 이 범위보다 낮아요. 시험 문제가 적어 어려운 사진이 몰리면 이렇게 나오기도 해요.`,
+                              `Your ${finalAcc}% is below that range. With so few test questions, a cluster of hard photos can do that.`
+                            )}
+                      </p>
                       {/* 리더보드 upsert 가 실제로 성공했을 때만 보여준다 (연출 없음) */}
                       {scorePosted && (
                         <p className="text-sm text-g1 font-bold mt-2 flex items-center gap-1.5">
@@ -3253,8 +3295,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     <CompareStat
                       baseLabel={pick(lang, `전체 데이터 ${trainCount}장`, `Full data (${trainCount})`)}
                       baseAcc={finalAcc}
+                      baseCorrect={gradedCorrect}
                       expLabel={pick(lang, `클래스당 ${expAActualLabel}장`, `${expAActualLabel} per class`)}
                       expAcc={expA.acc}
+                      expResults={expA.results}
                       lang={lang}
                     />
                     <div className="mt-4">
@@ -3382,8 +3426,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     <CompareStat
                       baseLabel={pick(lang, "라벨이 전부 맞을 때", "All labels correct")}
                       baseAcc={finalAcc}
+                      baseCorrect={gradedCorrect}
                       expLabel={pick(lang, `라벨 ${expB.nBad}장 오염`, `${expB.nBad} label(s) flipped`)}
                       expAcc={expB.acc}
+                      expResults={expB.results}
                       lang={lang}
                     />
                     <div className="mt-4">
@@ -4054,7 +4100,13 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     <>
                       <ExpResultsGrid results={biasBefore.results} />
                       <p className="text-sm font-bold">
-                        {biasBefore.correct < biasBefore.results.length
+                        {biasBefore.correct === 0
+                          ? pick(
+                              lang,
+                              `${biasBefore.results.length}장 모두 병해라고 했어요. 건강한 잎으로 맞힌 사진이 한 장도 없어요. 멀쩡한 잎에 약을 치게 되는 셈이에요.`,
+                              `It called all ${biasBefore.results.length} diseased. Not one was called healthy, so healthy leaves would get sprayed.`
+                            )
+                          : biasBefore.correct < biasBefore.results.length
                           ? pick(
                               lang,
                               `${biasBefore.results.length}장 중 ${biasBefore.correct}장만 건강한 잎으로 맞혔어요. 나머지 ${biasBefore.results.length - biasBefore.correct}장은 병해라고 했어요. 멀쩡한 잎에 약을 치게 되는 셈이에요.`,

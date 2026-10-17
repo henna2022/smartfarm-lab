@@ -15,7 +15,7 @@
 
 import * as tf from "@tensorflow/tfjs";
 import { safeGet, safeSet, safeRemove } from "@/lib/sim";
-import { HOLD_THRESHOLD, CLASS_NAMES, type TaskKey } from "./leafModelConstants";
+import { HOLD_THRESHOLD, CLASS_NAMES, modelMetaKey as metaKey, type TaskKey } from "./leafModelConstants";
 
 export const IMG_SIZE = 224; // MobileNet 입력 크기
 export const EMBED_DIM = 1280; // 특징 추출기 출력(임베딩) 차원
@@ -25,7 +25,6 @@ export { HOLD_THRESHOLD };
 
 const MODEL_URL = "/models/mobilenet_v2_050_224/model.json";
 const headUrl = (room: string) => `indexeddb://dg-leaf-head:${room}`;
-const metaKey = (room: string) => `dg_leaf_model_meta:${room}`;
 
 /** STEP 2 에서 저장하는 학습 모델 메타데이터 (STEP 4 표시용) */
 export interface ModelMeta {

@@ -22,6 +22,7 @@ import {
 import { CodeView, useRequireRoom, CodeCell, SkipNote } from "../shared";
 import { StationShell } from "../stationShell";
 import { SKY_EN, AI_LABEL_EN } from "../displayMaps";
+import { roomUsesRipeness } from "@/lib/leafModelConstants";
 import { parseRuleCell, isDeadRulePair } from "./parseRuleCell";
 import { FARM_VARS, RIPENESS_FARM_VARS, checkVarName } from "./farmVars";
 import { checkHysteresis } from "./checkHysteresis";
@@ -245,15 +246,6 @@ function farmVarValue(name: string, s: Sit): string {
       return s.wilt ? "True" : "False";
     default:
       return "";
-  }
-}
-
-function roomUsesRipeness(room: string): boolean {
-  if (safeGet(`dg_yolo_task:${room}`) === "ripeness") return true;
-  try {
-    return JSON.parse(safeGet(`dg_leaf_model_meta:${room}`) ?? "null")?.task === "ripeness";
-  } catch {
-    return false;
   }
 }
 

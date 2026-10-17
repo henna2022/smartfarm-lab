@@ -22,6 +22,7 @@ import {
   safeSet,
   safeRemove,
   completedCount,
+  NO_ROOM,
   type CameraRow,
 } from "@/lib/sim";
 import { StationShell } from "../stationShell";
@@ -42,7 +43,7 @@ import {
 } from "../shared";
 import { aiLabelText, AI_LABEL_EN } from "../displayMaps";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, TASK_DEFS, ripenessPercent } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, TASK_DEFS, ripenessPercent, savedModelTask } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   checkCameraCode,
@@ -143,7 +144,7 @@ type Shot = { thumb: string; pred: Prediction | null };
 // ━━━ 화면 문구: ko/en (getCopy에서 학습 모드별 문구 선택) ━━━
 //   저장 데이터(SCENES·HOLD_LABEL·판정 라벨 문자열)는 여기 포함하지 않는다 — 위쪽
 //   NOTE_DISPLAY_EN(장면 라벨)·AI_LABEL_EN(판정 라벨, ../displayMaps)이 표시 전용 매핑을 담당한다.
-const getCopy = (isRipeness = false) => ({
+const getCopy = (isRipeness: boolean | null = false) => ({
   ko: {
     station: {
       title: "실물 카메라 연결",
@@ -186,7 +187,7 @@ const getCopy = (isRipeness = false) => ({
           </code>
           로 웹캠을 열고, 찍은{" "}
           <Term word="스냅샷" desc="카메라가 지금 이 순간을 찍은 사진 한 장이에요." />을{" "}
-          <b>STEP 2에서 내가 학습시킨 모델</b>에 넣으면: 카메라가 {isRipeness ? "익음을" : "병해를"} 감시하는{" "}
+          <b>STEP 2에서 내가 학습시킨 모델</b>에 넣으면: 카메라가 {isRipeness === null ? "작물을" : isRipeness ? "익음을" : "병해를"} 감시하는{" "}
           <b>AI의 눈</b>이 돼요.
         </>
       ),
@@ -393,7 +394,7 @@ const getCopy = (isRipeness = false) => ({
           , and feeding a {""}
           <Term word="snapshot" desc="A single photo the camera takes of this moment." /> into{" "}
           <b>the model you trained in STEP 2</b> turns the camera into an <b>AI eye</b> that
-          watches for {isRipeness ? "ripeness" : "disease"}.
+          watches {isRipeness === null ? "the crop" : isRipeness ? "for ripeness" : "for disease"}.
         </>
       ),
       stepTitleReal: "Open the USB webcam",
@@ -656,7 +657,9 @@ export default function CameraStationPage() {
   const modelRef = useRef<LoadedModel | null>(null); // 판정용 head (렌더링에는 안 씀)
   const [modelMeta, setModelMeta] = useState<LoadedModel["meta"] | null>(null);
   const [blockedTask, setBlockedTask] = useState<LoadedModel["meta"]["task"]>();
-  const isRipeness = (modelMeta?.task ?? blockedTask) === "ripeness";
+  // 모델을 불러오는 동안(약 1초)에도 부제가 잎으로 보였다가 바뀌지 않게, 저장 메타의 모드를 먼저 동기로 읽는다.
+  //   방이 정해지기 전(서버 렌더·하이드레이션 첫 렌더)에는 모드를 모르므로 null — 모드 문구 자리는 비우거나 중립 낱말로 둔다.
+  const isRipeness = room === NO_ROOM ? null : (modelMeta?.task ?? blockedTask ?? savedModelTask(room)) === "ripeness";
   const c = getCopy(isRipeness)[lang];
   // "blocked": 학습 메타는 있는데 모델을 못 불러옴 — 브라우저 저장(IndexedDB)이 제한된 PC.
   //            (같은 탭에서 STEP 2를 마치고 오면 trainer의 메모리 폴백으로 "ready"가 된다)
@@ -1689,7 +1692,7 @@ export default function CameraStationPage() {
         step={4}
         emoji={<Camera className="w-8 h-8 text-g1" />}
         title={mode === "real" ? c.station.title : c.station.titleFallback}
-        sub={mode === "real" ? c.station.sub : c.station.subFallback}
+        sub={isRipeness === null ? "\u00a0" : mode === "real" ? c.station.sub : c.station.subFallback}
         active={active}
       />
 

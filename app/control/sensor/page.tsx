@@ -423,11 +423,17 @@ function SqlSelectStep({
         />
 
         <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
-          {pick(
-            lang,
-            "실행을 누르면 이 SQL이 데이터베이스에서 실제로 조회돼요. 결과는 최대 20행까지 표로 보여요.",
-            "Press Run and this SQL actually queries the database. Results show as a table, up to 20 rows."
-          )}
+          {real
+            ? pick(
+                lang,
+                "실행을 누르면 이 SQL이 데이터베이스에서 실제로 조회돼요. 결과는 최대 20행까지 표로 보여요.",
+                "Press Run and this SQL actually queries the database. Results show as a table, up to 20 rows."
+              )
+            : pick(
+                lang,
+                "체험 모드에서는 실행을 누르면 이 PC에 쌓인 실습 데이터를 조회해요. 결과는 최대 20행까지 표로 보여요.",
+                "In practice mode, Run reads the practice data stored on this PC. Results show as a table, up to 20 rows."
+              )}
         </p>
         {note && (
           <p

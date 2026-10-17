@@ -5,12 +5,13 @@
 //   ▸ SKY_EN      — 기상청 하늘 상태(Sit.sky·weather.sky) 표시 전용 en 맵
 //   ▸ SkyIcon     — 하늘 상태 → lucide 아이콘
 //   ▸ AI_LABEL_EN · aiLabelText — AI 진단 라벨 표시 전용 en 맵 + 적용 헬퍼
+//   ▸ diagCellText — diagnoses 표(STEP 2 ⑧·허브) 칸 표시
 //   .ts 파일이라(.tsx 아님) SkyIcon은 JSX 대신 createElement로 만든다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import { createElement } from "react";
 import { Sun, Cloud, CloudRain, Snowflake, Thermometer } from "lucide-react";
-import type { Lang } from "@/lib/lang";
+import { fmtTime, type Lang } from "@/lib/lang";
 
 // 지역명 표시 전용 en 맵 — 저장값은 한국어 고정 (app/control/app/page.tsx 판)
 export const REGION_EN: Record<string, string> = {
@@ -64,4 +65,13 @@ export function aiLabelText(label: string, lang: Lang): string {
   if (lang !== "en") return label;
   const [base, suffix] = label.split(" · 익음 정도 ");
   return (AI_LABEL_EN[base] ?? base) + (suffix ? ` · ${suffix} ripe` : "");
+}
+
+// diagnoses 표(STEP 2 ⑧·허브)의 칸 표시 — 저장값(crop "딸기", 한국어 라벨)은 그대로 두고 화면만 바꾼다
+export function diagCellText(k: string, v: unknown, lang: Lang): string {
+  if (k === "created_at") return fmtTime(v, lang);
+  if (k === "confidence") return `${v}%`;
+  if (k === "label") return aiLabelText(String(v ?? "—"), lang).replace(/ · /g, "\u00a0· ");
+  if (k === "crop" && lang === "en" && v === "딸기") return "Strawberry";
+  return String(v ?? "—");
 }

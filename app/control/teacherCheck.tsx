@@ -42,8 +42,9 @@ export function ProgressBadge({
       <span className="font-extrabold text-g1 whitespace-nowrap">
         {pick(lang, "방", "Room")} {room.padStart(2, "0")}
       </span>
-      <span className="text-txt3">·</span>
-      <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+      {/* 영어 모바일은 방 번호 아래에 목록을 놓는다. */}
+      <span className={`text-txt3 ${lang === "en" ? "hidden sm:inline" : ""}`}>·</span>
+      <div className={`flex items-center gap-3 sm:gap-4 flex-wrap ${lang === "en" ? "w-full sm:w-auto" : ""}`}>
         {PROGRESS_STATIONS.map(({ key, label }) => {
           const on = stations[key].active;
           // ✓ 는 지금처럼 「연결됨」 기준(캡스톤 4/4 와 같은 뜻)이고, 지금 열린 STEP 에만

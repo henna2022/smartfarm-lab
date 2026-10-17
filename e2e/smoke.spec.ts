@@ -307,6 +307,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await next.click();
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
+    // ⑤ 참고 수치(30회 평균) — epoch 5 로 학습했으니 같은 조건이 아니라고 말한다
+    await expect(page.getByText("30번 재면 평균 86.4%예요(73.3~100%)", { exact: false })).toBeVisible();
+    await expect(page.getByText("학습 설정(epoch·learningRate)을 바꿔서 조건이 달라", { exact: false })).toBeVisible();
     const state = await readState(page);
     expect(state.yolo_tests.length).toBeGreaterThan(0);
     for (const row of state.yolo_tests) {
@@ -433,6 +436,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     });
     await expect(page.getByText("실제 \\ 판정")).toBeVisible();
     await expect(page.getByText("검증(홀드아웃) 정확도")).toBeVisible();
+    // ⑤ 참고 수치(30회 평균) — 기본 설정·필수 웹캠 2장씩이면 같은 조건으로 견준다
+    await expect(page.getByText("30번 재면 평균 90.3%예요(79.2~100%)", { exact: false })).toBeVisible();
+    await expect(page.getByText(/^내 점수 [\d.]+%(도 이 범위 안이에요|는 이 범위보다 낮아요)/)).toBeVisible();
 
     let state = await readState(page);
     // 홀드아웃: 클래스별 50장의 25% = 12장씩, 총 24건의 혼동행렬 기록
@@ -590,7 +596,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await nextBtn.click();
     await expect(page.getByRole("heading", { name: "데이터 편향 찾기" })).toBeVisible();
     await page.getByRole("button", { name: "내 모델로 판정하기" }).click();
-    await expect(page.getByText(/건강한 잎으로 맞혔어요/)).toBeVisible({ timeout: 60_000 });
+    // 0장이면 「모두 병해라고 했어요」 문장이 나온다(보완 전 평균 0.5장이라 흔하다)
+    await expect(page.getByText(/건강한 잎으로 맞혔어요|건강한 잎으로 맞힌 사진이 한 장도 없어요/)).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "생각해 봤으면 정답 보기" }).click();
     await expect(page.getByRole("heading", { name: "3. 데이터 편향" })).toBeVisible();
     await page.getByRole("button", { name: "여러 각도로 찍은 건강한 잎 더하기" }).click();
@@ -1736,6 +1743,37 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("규칙 1개가 작동해요")).toBeVisible();
     await page.getByRole("button", { name: "딸기 다 익음 ON", exact: true }).click();
     await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
+  });
+
+  // 익음 모드 방의 허브: STEP 2 카드 부제가 모드를 따르고, 영어 화면 diagnoses 표는 저장값(한국어)을 표시만 바꾼다
+  test("6f. 허브 — 익음 모드 카드 부제, 영어 diagnoses 표의 crop·label 표시", async ({ page }) => {
+    await lockRoom(page);
+    await page.addInitScript(
+      ([key, state]) => {
+        localStorage.setItem(key as string, JSON.stringify(state));
+        localStorage.setItem("dg_yolo_task:1", "ripeness");
+      },
+      [
+        STATE_KEY,
+        {
+          ...seededState(),
+          diagnoses: [
+            { id: 1, created_at: new Date().toISOString(), crop: "딸기", label: "병해 의심", confidence: 91 },
+            { id: 2, created_at: new Date().toISOString(), crop: "딸기", label: "다 익음 · 익음 정도 87%", confidence: 80 },
+          ],
+        },
+      ] as const
+    );
+    await page.goto("/control");
+    await expect(page.getByText("딸기 익음 판별 AI를 학습시켜요")).toBeVisible();
+    await page.evaluate(() => localStorage.setItem("dg_lang", "en"));
+    await page.reload();
+    await expect(page.getByText("Train an AI to judge strawberry ripeness")).toBeVisible();
+    const table = page.getByRole("table").filter({ hasText: "conf" });
+    await expect(table.getByText("Strawberry")).toHaveCount(2);
+    await expect(table.getByText("Possible disease")).toBeVisible();
+    await expect(table.getByText(/^Ripe\s·\s87% ripe$/)).toBeVisible();
+    await expect(table.getByText("딸기")).toHaveCount(0);
   });
 
   // ━━━ 2026-07-25 QA 에서 고친 것들의 회귀 방지 ━━━

@@ -852,11 +852,14 @@ export function SupabasePanel({
         <p className="px-4 py-10 text-sm text-txt3 text-center">{shownEmptyHint}</p>
       ) : (
         <div className="overflow-x-auto thin-scroll">
-          <table className="w-full table-fixed text-xs">
+          <table className="w-full table-auto text-xs">
             <thead>
               <tr className="text-txt3 bg-[#F7F7F4]">
                 {columns.map((c) => (
-                  <th key={c.key} className="text-left font-semibold px-2 py-2 break-words">
+                  <th
+                    key={c.key}
+                    className={`text-left font-semibold px-2 py-2 whitespace-nowrap ${c.key === "id" ? "w-px" : ""}`}
+                  >
                     {c.label}
                   </th>
                 ))}
@@ -869,22 +872,29 @@ export function SupabasePanel({
                   className="border-t border-brd"
                   style={idx === 0 ? { animation: "simPop 0.5s ease-out" } : undefined}
                 >
-                  {columns.map((c) => (
-                    <td
-                      key={c.key}
-                      // 이 표의 값은 **저장 데이터**라 en 모드에서도 한국어 고정이다
-                      //   (i18n 불변식). 문서 언어와 다르므로 lang 을 명시해 낭독기가
-                      //   한국어를 영어 음성으로 읽지 않게 한다 (WCAG 3.1.2).
-                      lang="ko"
-                      className="px-2 py-2 font-mono text-txt2 whitespace-normal [overflow-wrap:anywhere]"
-                    >
-                      {c.key === "id" && idx === 0 ? (
-                        <span className="text-g1 font-bold">{fmt(c.key, cell(r, c.key))}</span>
-                      ) : (
-                        fmt(c.key, cell(r, c.key))
-                      )}
-                    </td>
-                  ))}
+                  {columns.map((c) => {
+                    const text = fmt(c.key, cell(r, c.key));
+                    return (
+                      <td
+                        key={c.key}
+                        // 이 표의 값은 **저장 데이터**라 en 모드에서도 한국어로 남는 칸이 있다
+                        //   (i18n 불변식). 한글이 든 칸만 lang 을 명시해 낭독기가 한국어를 영어
+                        //   음성으로 읽지 않게 하고(WCAG 3.1.2), format 이 영어로 바꿔 보인 칸은
+                        //   문서 언어를 따른다.
+                        lang={/[가-힣]/.test(text) ? "ko" : undefined}
+                        // 시각·짧은 값은 보존하고 파일 이름만 칸 안에서 나눈다.
+                        className={`px-2 py-2 font-mono text-txt2 ${
+                          c.key === "created_at" || c.key === "id"
+                            ? "whitespace-nowrap"
+                            : c.key === "file"
+                            ? "max-w-32 whitespace-normal break-normal [overflow-wrap:anywhere]"
+                            : "whitespace-normal break-keep [overflow-wrap:normal]"
+                        }`}
+                      >
+                        {c.key === "id" && idx === 0 ? <span className="text-g1 font-bold">{text}</span> : text}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
@@ -897,9 +907,9 @@ export function SupabasePanel({
           <>
             {source === "cloud"
               ? `rows: ${rows.length}`
-              : pick(lang, `rows: ${rows.length} · 이 PC에 저장`, `rows: ${rows.length} · saved on this PC`)}
+              : pick(lang, `rows: ${rows.length}\u00a0· 이 PC에 저장`, `rows: ${rows.length}\u00a0· saved on this PC`)}
             {rows.length > maxRows
-              ? pick(lang, ` · 최근 ${maxRows}행만 표시`, ` · showing the latest ${maxRows} rows`)
+              ? pick(lang, `\u00a0· 최근 ${maxRows}행만 표시`, `\u00a0· showing the latest ${maxRows} rows`)
               : ""}
           </>
         )}

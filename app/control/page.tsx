@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { ROOMS, Station, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
+import { roomUsesRipeness } from "@/lib/leafModelConstants";
+import { diagCellText } from "./displayMaps";
 import { useTestMode } from "@/lib/testMode";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
 import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
@@ -61,6 +63,9 @@ const STATIONS: {
     desc: { ko: "작물을 보는 카메라를 연결해요", en: "Connect a camera that watches the crop" },
   },
 ];
+
+// STEP 2 를 익음 모드로 고른 방 — 카드 부제도 모드에 맞춘다
+const YOLO_RIPENESS_DESC = { ko: "딸기 익음 판별 AI를 학습시켜요", en: "Train an AI to judge strawberry ripeness" };
 
 const COPY = {
   ko: {
@@ -223,6 +228,7 @@ export default function ControlHubPage() {
         }}
       />
     );
+  const ripeness = roomUsesRipeness(room);
 
   return (
     <LabShell
@@ -341,7 +347,7 @@ export default function ControlHubPage() {
               </div>
               <p className="text-xs font-extrabold text-g1 mb-1">STEP {s.n}</p>
               <h2 className="text-lg font-extrabold mb-1.5">{s.title[lang]}</h2>
-              <p className="text-sm text-txt3 whitespace-nowrap max-sm:whitespace-normal">{s.desc[lang]}</p>
+              <p className="text-sm text-txt3 whitespace-nowrap max-sm:whitespace-normal">{(s.key === "yolo" && ripeness ? YOLO_RIPENESS_DESC : s.desc)[lang]}</p>
               <span className="inline-block mt-4 text-sm font-bold text-g1 group-hover:translate-x-0.5 transition-transform">
                 {c.open}
               </span>
@@ -384,9 +390,7 @@ export default function ControlHubPage() {
             rows={state.diagnoses}
             emptyHint={c.emptyDiag}
             maxRows={5}
-            format={(k, v) =>
-              k === "confidence" ? `${v}%` : k === "created_at" ? fmtTime(v, lang) : String(v ?? "—")
-            }
+            format={(k, v) => diagCellText(k, v, lang)}
           />
           <SupabasePanel
             table="sensor_readings"
