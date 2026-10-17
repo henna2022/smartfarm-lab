@@ -896,8 +896,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     figure(doc, "axes.png", 14.0, before=14, label="판정 기준과 정확도")
     A("기준을 올리면 판정한 비율은 내려가고 정확도는 대체로 오름(왼쪽 위로). 보류는 늘고 틀림은 줄어듦. "
       f"5{WJ}0%에서도 학습 범위 밖 사진은 보류로 남을 수 있음. 점이 매끈하지 않아도 정상.")
-    _p_cost = para(doc, "⑤ 비용으로 기준 고르기. ⑥ 발산 실험 전에 끝내세요. "
-              "다시 학습하면 화면의 숫자가 사라집니다",
+    _p_cost = para(doc, "⑤ 비용으로 기준 고르기",
          size=11, before=14, after=8, indent=0.35)
     _p_cost.paragraph_format.keep_with_next = True
     bullet(doc, f"비용이 가장 작은 기준: {BLANK} %  ·  앱 기준 75%와 ( 같다 / 다르다 )")
