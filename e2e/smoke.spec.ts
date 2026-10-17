@@ -583,23 +583,32 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
     await expect(nextBtn).toBeDisabled(); // 슬라이더를 움직이기 전에는 잠김
 
-    // 기준 50%로 — 2클래스 최고 확률은 항상 50% 이상이라 전부 판정된다 (결정적)
+    // 기준 50%로 — 2클래스 최고 확률은 항상 50% 이상이라 학습 범위 안 사진은 전부 판정된다.
+    //   학습 범위 밖 사진은 기준과 상관없이 보류로 센다(⑤와 같은 집계). 분할에 따라 0~몇 장이라 읽어서 비교한다
     const thSlider = page.getByLabel("판단보류 기준 신뢰도 (50~95%)");
     await thSlider.press("Home");
     await expect(thSlider).toHaveValue("50");
-    await expect(page.getByText("24/24장 판정 · 0장 판단보류")).toBeVisible();
+    const thStat = page.getByText(/\d+\/24장 판정 · \d+장 판단보류/);
+    const judgedNow = async () => {
+      const [, judged, held] = /(\d+)\/24장 판정 · (\d+)장/.exec((await thStat.textContent()) ?? "") ?? [];
+      expect(Number(judged) + Number(held)).toBe(24);
+      return Number(judged);
+    };
+    const judgedAt50 = await judgedNow();
     // 전부 판정하면 "판정한 것 중 정확도" = ④ 홀드아웃 정확도와 같은 실측치
-    await expect(page.getByText(`${state.yolo_runs[0].accuracy}%`).first()).toBeVisible();
+    if (judgedAt50 === 24) await expect(page.getByText(`${state.yolo_runs[0].accuracy}%`).first()).toBeVisible();
 
-    // 기준 95%로 — 표시 기준·판정 통계가 즉시 갱신된다
+    // 기준 95%로 — 표시 기준·판정 통계가 즉시 갱신된다(판정 장수는 줄거나 같다)
     await thSlider.press("End");
     await expect(thSlider).toHaveValue("95");
-    await expect(page.getByText(/\d+\/24장 판정/)).toBeVisible();
+    expect(await judgedNow()).toBeLessThanOrEqual(judgedAt50);
     await expect(nextBtn).toBeEnabled(); // 슬라이더를 움직였으므로 게이트 해제
+    // 슬라이더와 코드 셀은 같은 기준을 보인다
+    const thCell = page.locator("#yolo-threshold-cell");
+    await expect(thCell).toHaveValue("const threshold = 0.95;");
 
     // F5(심화) threshold 코드 셀 — 슬라이더와 같은 기준을 코드로도 바꿀 수 있다.
     // 정답이 실제로 통과하는지 단언해 둔다(회귀 그물의 사각이었다)
-    const thCell = page.locator("#yolo-threshold-cell");
     await thCell.fill("const threshold = 0.75");
     await runIn("yolo-threshold-cell").click();
     await expect(page.getByText("문장은 세미콜론(;)으로 끝나야 해요")).toBeVisible();

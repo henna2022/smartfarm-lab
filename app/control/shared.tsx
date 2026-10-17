@@ -198,7 +198,7 @@ function StatusPill({ active }: { active: boolean }) {
   const lang = useLang();
   return (
     <span
-      className={`text-xs font-bold px-3 py-1 rounded-full ${
+      className={`text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap shrink-0 ${
         active ? "bg-g3 text-g1" : "bg-[#F2F2EE] text-txt3"
       }`}
     >

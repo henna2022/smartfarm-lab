@@ -347,6 +347,9 @@ function heatColor(v: number): [number, number, number] {
 // 상수로 둔다(정적 import 로 trainer.ts/tfjs 를 이 페이지 초기 번들에 끌어들이지 않기 위해).
 const CAM_CANVAS_SIZE = 224;
 
+// 받침이 있으면 「이에요」, 없으면 「예요」 (「오른쪽이에요」·「한가운데예요」)
+const withIeyo = (word: string) => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? "이에요" : "예요");
+
 // 히트맵에서 주목도가 가장 높은 칸의 위치를 말로 바꾼다 — 캔버스는 색(초록→호박→빨강)
 // 으로만 정보를 담아 적록색약 학생은 구분이 어렵고, 스크린리더에는 아무 위치 정보도
 // 전달되지 않는다(role="img" aria-label이 예측 클래스·신뢰도만 말했다). 격자 해상도와
@@ -725,6 +728,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // ── ⑦ 판단보류 기준 실험 (⑤ 홀드아웃 결과를 기준만 바꿔 다시 채점) ──
   const [threshold, setThreshold] = useState(HOLD_THRESHOLD);
   const [thresholdMoved, setThresholdMoved] = useState(false);
+  // 실험④ 기록표 공지는 이 화면에서 새로 학습했을 때만 — 다시 들어오면 저장된 행만 보이고 공지는 비운다
+  const [lossRunAdded, setLossRunAdded] = useState(false);
   // F5(심화) — 슬라이더 옆 코드 셀. const threshold = 0.75; 형태를 %로 환산해 같은 재채점을 돌린다
   const [thresholdCode, setThresholdCode] = useState("const threshold = 0.75;");
   const [thresholdCodeError, setThresholdCodeError] = useState<string | null>(null);
@@ -1284,6 +1289,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           trainLoss: +finalStats.loss.toFixed(3),
           valAcc: +(finalStats.valAcc * 100).toFixed(1),
         });
+        setLossRunAdded(true);
       }
       return { held: heldShuffled, trainCount: trainEmb.length };
     } catch {
@@ -2410,7 +2416,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 <div>
                   <p className="text-xs font-bold text-txt3">{pick(lang, "검증(홀드아웃) 정확도", "Validation (holdout) accuracy")}</p>
                   <p className="text-4xl sm:text-5xl font-extrabold text-g1 leading-none mt-1">
-                    {lastValAcc != null ? `${lastValAcc}%` : "—"}
+                    {lastValAcc != null ? `${lastValAcc}%` : "-"}
                   </p>
                 </div>
                 <div>
@@ -2544,7 +2550,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         )}
                       </td>
                       <td className="px-3 py-2 font-mono text-txt2">
-                        {r.holdoutAcc != null ? `${r.holdoutAcc}%` : "—"}
+                        {r.holdoutAcc != null ? `${r.holdoutAcc}%` : "-"}
                       </td>
                     </tr>
                   ))}
@@ -2555,7 +2561,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             {/* 새 행이 쌓일 때마다 스크린리더에 알린다 — 표 자체는 시각적으로 갱신되지만
                 포커스가 다른 곳(코드 셀)에 있을 수 있어 role="status" 로 별도 공지한다 */}
             <p role="status" className="sr-only">
-              {(() => {
+              {lossRunAdded && (() => {
                 const last = lossRuns[lossRuns.length - 1];
                 return pick(
                   lang,
@@ -2810,7 +2816,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-sm">
                     <span>
-                      {pick(lang, "정밀도", "Precision")} <b className="text-g1">{precision == null ? "—" : `${precision}%`}</b>
+                      {pick(lang, "정밀도", "Precision")} <b className="text-g1">{precision == null ? "-" : `${precision}%`}</b>
                     </span>
                     <span>
                       {pick(lang, "오탐(FP)", "False positives (FP)")} <b className="text-red">{FP}</b>
@@ -3322,9 +3328,16 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         {expB.acc}%
                       </p>
                     </div>
+                    {/* 결론은 실험 ①-A처럼 학생이 본 숫자 방향에 맞춘다 — 오른 판에 「헷갈리게 해요」만 붙이면 자기 결과와 모순된다 */}
                     <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                       <Eye className="w-4 h-4 shrink-0 mt-0.5" />{" "}
-                      {pick(lang, "잘못된 라벨은 모델을 헷갈리게 해요.", "Wrong labels confuse the model.")}
+                      {Math.round((finalAcc - expB.acc) * 10) / 10 > 0
+                        ? pick(lang, "잘못된 라벨은 모델을 헷갈리게 해요.", "Wrong labels confuse the model.")
+                        : pick(
+                            lang,
+                            `이번 판은 ${Math.round((finalAcc - expB.acc) * 10) / 10 === 0 ? "두 모델의 점수가 같았어요" : "라벨을 오염한 쪽이 더 나았어요"}. 시험이 ${holdout.length}장뿐이라 한 장에 ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10}%p씩 움직이고, 여러 번 돌리면 대체로 라벨이 맞는 쪽이 유리해요.`,
+                            `This time ${Math.round((finalAcc - expB.acc) * 10) / 10 === 0 ? "both models scored the same" : "the flipped labels actually did better"}. With only ${holdout.length} test questions, each photo is ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10} points, and over several runs correct labels usually win.`
+                          )}
                     </p>
                   </>
                 )}
@@ -3440,6 +3453,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     onChange={(e) => {
                       setThreshold(+e.target.value);
                       setThresholdMoved(true);
+                      setThresholdCode(`const threshold = ${(+e.target.value / 100).toFixed(2)};`);
+                      setThresholdCodeError(null);
+                      setThresholdCodeNotice(null);
                     }}
                     className="w-full accent-g1"
                   />
@@ -3490,7 +3506,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   <p className="text-3xl font-extrabold text-g1 leading-none mt-1.5">
                     {thresholdStats.accJudged != null
                       ? `${thresholdStats.accJudged}%`
-                      : "—"}
+                      : "-"}
                   </p>
                   <p className="text-xs text-txt3 mt-1.5">
                     {thresholdStats.judged > 0
@@ -3591,7 +3607,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         lang,
                         `실험 ③ 결과: ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
-                        }, 신뢰도 ${camResult.pred.confidence}%. 히트맵이 그려졌어요. AI가 가장 크게 본 자리는 ${hottestRegionLabel(camResult.grid, lang)}예요.`,
+                        }, 신뢰도 ${camResult.pred.confidence}%. 히트맵이 그려졌어요. AI가 가장 크게 본 자리는 ${withIeyo(hottestRegionLabel(camResult.grid, lang))}.`,
                         `Experiment 3 result: ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
                         }, confidence ${camResult.pred.confidence}%. Heatmap generated. The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}.`
@@ -3605,7 +3621,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         lang,
                         `히트맵이 그려진 사진 · ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
-                        }, 신뢰도 ${camResult.pred.confidence}% · AI가 가장 크게 본 자리는 ${hottestRegionLabel(camResult.grid, lang)}예요`,
+                        }, 신뢰도 ${camResult.pred.confidence}% · AI가 가장 크게 본 자리는 ${withIeyo(hottestRegionLabel(camResult.grid, lang))}`,
                         `Photo with heatmap overlay: ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
                         }, confidence ${camResult.pred.confidence}% · The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}`

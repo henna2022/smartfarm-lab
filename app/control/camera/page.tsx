@@ -39,8 +39,8 @@ import {
   useRequireRoom,
   CAM_FIRST_FRAME_MS,
 } from "../shared";
-import { aiLabelText, AI_LABEL_EN } from "../displayMaps";
-import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
+import { aiLabelText, noteDisplay } from "../displayMaps";
+import { useLang, pick, fmtTime } from "@/lib/lang";
 import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, TASK_DEFS, ripenessPercent, savedModelTask, roomUsesRipeness } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
@@ -75,38 +75,6 @@ type Prediction = import("@/lib/trainer").Prediction;
 
 // 체험 모드 폴백에서 쓰는 장면 목록 (기존 시뮬레이션과 동일) — 저장 데이터라 번역하지 않는다.
 const SCENES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
-
-// ━━━ en 모드 표시 전용 맵 (저장값 자체는 그대로 둔다) ━━━
-//   noteMeta() 의 includes() 매칭은 저장값(한국어) 기준이라 건드리지 않는다.
-//   아래 맵은 화면에 보여줄 라벨만 바꿔치기한다.
-const NOTE_DISPLAY_EN: Record<string, string> = {
-  "딸기 잎 감지": "Strawberry leaf detected",
-  "딸기 꽃 감지": "Strawberry flower detected",
-  "열매 감지": "Fruit detected",
-  "포기 전체": "Whole plant",
-  "스냅샷": "Snapshot",
-  [OUT_OF_SCOPE_LABEL]: "Hold judgment · outside what it learned",
-};
-function noteDisplay(lang: Lang, note: string): string {
-  if (lang !== "en") return note;
-  const exact = NOTE_DISPLAY_EN[note];
-  if (exact) return exact;
-  // 진짜 AI 판정은 「<판정 라벨> <신뢰도>%」 형태로 저장된다(예: "병해 잎 81%").
-  //   정확 일치 맵만 보면 이 형태가 통째로 비껴가, 한 목록 안에서 체험 장면은 영어인데
-  //   AI 판정만 한국어로 남아 두 언어가 섞였다. 라벨 부분만 표시용으로 바꿔친다
-  //   (저장값은 그대로 — i18n 불변식).
-  const ripe = /^(.*) · 익음 정도 (\d+(?:\.\d+)?)%$/.exec(note);
-  if (ripe) {
-    const prediction = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(ripe[1]);
-    return `${prediction ? aiLabelText(prediction[1], lang) + " " + prediction[2] + "%" : ripe[1]} · ${ripe[2]}% ripe`;
-  }
-  const m = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(note);
-  if (m) {
-    const label = AI_LABEL_EN[m[1]];
-    if (label) return `${label} ${m[2]}%`;
-  }
-  return note;
-}
 
 // camera_frames 에 남기는 판정 note. 학습 범위 밖 보류는 신뢰도가 높아도 보류라, 숫자 대신 이유를 남긴다
 //   (「판단보류 99.2%」는 「75% 미만이면 판단보류」 설명과 어긋나 보였다). 판단보류면 익음 정도도 없다.
@@ -148,8 +116,8 @@ type FbPhase = "idle" | "connecting" | "ready";
 type Shot = { thumb: string; pred: Prediction | null };
 
 // ━━━ 화면 문구: ko/en (getCopy에서 학습 모드별 문구 선택) ━━━
-//   저장 데이터(SCENES·HOLD_LABEL·판정 라벨 문자열)는 여기 포함하지 않는다 — 위쪽
-//   NOTE_DISPLAY_EN(장면 라벨)·AI_LABEL_EN(판정 라벨, ../displayMaps)이 표시 전용 매핑을 담당한다.
+//   저장 데이터(SCENES·HOLD_LABEL·판정 라벨 문자열)는 여기 포함하지 않는다 —
+//   ../displayMaps 의 noteDisplay(장면·판정 note)·AI_LABEL_EN(판정 라벨)이 표시 전용 매핑을 담당한다.
 const getCopy = (isRipeness: boolean | null = false) => ({
   ko: {
     station: {
@@ -171,6 +139,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       videoAria: "웹캠 라이브 프리뷰",
       notConnectedReal: "아직 웹캠이 연결되지 않았어요",
       notConnectedFallback: "아직 카메라가 연결되지 않았어요",
+      connectedFallback: "카메라가 연결됐어요. 라이브는 아직 꺼져 있어요",
       practiceBadge: "체험 모드",
       framesBadge: (n: number) => `프레임 ${n}장`,
     },
@@ -331,6 +300,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
       videoAria: "Webcam live preview",
       notConnectedReal: "The webcam isn't connected yet",
       notConnectedFallback: "The camera isn't connected yet",
+      connectedFallback: "Camera connected. Live view is still off",
       practiceBadge: "Practice mode",
       framesBadge: (n: number) => (n === 1 ? "1 frame" : `${n} frames`),
     },
@@ -558,7 +528,7 @@ export default function CameraStationPage() {
 
   // ── 체험 모드 폴백 (기존 시뮬레이션) ──
   const [fbPhase, setFbPhase] = useState<FbPhase>(active && mode === "fallback" ? "ready" : "idle");
-  const [camUrl, setCamUrl] = useState<string | null>(null);
+  const camUrl = "https://cam.smartfarm.app/live";
 
   const ensureTrainer = useCallback(async (): Promise<Trainer> => {
     if (!trainerRef.current) {
@@ -680,7 +650,6 @@ export default function CameraStationPage() {
     // 「체험 카메라로 이어서 하기」는 곧 체험 카메라를 연결하겠다는 뜻이다 —
     //   ① 로 되돌아가 「카메라 연결하기」를 또 누르게 하지 않는다.
     setFbPhase("ready");
-    setCamUrl("https://cam.smartfarm.app/live");
   };
 
   // 같은 웹캠을 처음부터 다시 연다 (USB 재연결·다른 프로그램 종료 뒤)
@@ -827,7 +796,6 @@ export default function CameraStationPage() {
   const fbConnect = () => {
     setFbPhase("connecting");
     setTimeout(() => {
-      setCamUrl("https://cam.smartfarm.app/live");
       setFbPhase("ready");
     }, 1000);
   };
@@ -886,6 +854,9 @@ export default function CameraStationPage() {
 
   const live = mode === "real" && camPhase === "live";
   const fbLive = mode === "fallback" && active;
+  // 체험 카메라 연결 여부 — ① 왼쪽(주소)과 미리보기가 같은 값을 본다. 다시 들어오면 fbPhase 는
+  //   idle 로 마운트되지만(mode 가 effect 로 늦게 정해짐) 스테이션이 켜져 있으면 연결된 것이다.
+  const fbConnected = fbPhase === "ready" || active;
   // F11(심화): 이 화면만의 표시용 판단보류 재계산 — camera_frames에 저장된 note는
   // capture()가 이미 진짜 기준(HOLD_THRESHOLD=75)으로 정해 놓았으니 그대로 둔다.
   // 학습 범위 밖(학습한 사진들과 너무 다른 장면)은 신뢰도와 상관없이 보류한다(lib/trainer.ts ModelScope)
@@ -953,9 +924,9 @@ export default function CameraStationPage() {
             </div>
           </>
         ) : (
-          <div className="text-center text-white/40">
+          <div className={`text-center ${fbConnected ? "text-white/70" : "text-white/40"}`}>
             <Camera className="w-8 h-8 mb-1 mx-auto block" />
-            <p className="text-xs">{c.preview.notConnectedFallback}</p>
+            <p className="text-xs">{fbConnected ? c.preview.connectedFallback : c.preview.notConnectedFallback}</p>
           </div>
         )}
       </div>
@@ -991,21 +962,31 @@ export default function CameraStationPage() {
               <p className="text-sm text-txt2 mt-1.5">
                 {lastShot.pred.outOfScope ? (
                   lang === "en" ? (
-                    <>This scene looks too different from the photos the model learned, so it did not judge it. Fill the frame with the {isRipeness ? "strawberry" : "leaf"} and shoot again.</>
+                    mode === "fallback" ? (
+                      <>This sample looks too different from the photos the model learned, so it did not judge it. Press &ldquo;{c.judge.btnMoreShot}&rdquo; to judge another sample.</>
+                    ) : (
+                      <>This scene looks too different from the photos the model learned, so it did not judge it. Fill the frame with the {isRipeness ? "strawberry" : "leaf"} and shoot again.</>
+                    )
+                  ) : mode === "fallback" ? (
+                    <>학습한 사진들과 많이 달라서 판정하지 않았어요. 「{c.judge.btnMoreShot}」로 다른 견본을 판정해 보세요.</>
                   ) : (
                     <>학습한 사진들과 많이 달라서 판정하지 않았어요. {isRipeness ? "딸기가" : "잎이"} 화면을 가득 채우게 찍어 보세요.</>
                   )
                 ) : lang === "en" ? (
                   <>
                     Confidence {lastShot.pred.confidence}%: below{" "}
-                    <b>{holdPct}%</b>, so judgment was put on hold. Try
-                    shooting the {isRipeness ? "strawberry" : "leaf"} closer and brighter.
+                    <b>{holdPct}%</b>, so judgment was put on hold.{" "}
+                    {mode === "fallback"
+                      ? <>Press &ldquo;{c.judge.btnMoreShot}&rdquo; to judge another sample.</>
+                      : <>Try shooting the {isRipeness ? "strawberry" : "leaf"} closer and brighter.</>}
                   </>
                 ) : (
                   <>
                     신뢰도 {lastShot.pred.confidence}%: {" "}
-                    <b>{holdPct}% 미만</b>이라 판정을 보류했어요. {isRipeness ? "딸기를" : "잎을"}{" "}
-                    더 가까이, 밝게 찍어보세요.
+                    <b>{holdPct}% 미만</b>이라 판정을 보류했어요.{" "}
+                    {mode === "fallback"
+                      ? <>「{c.judge.btnMoreShot}」로 다른 견본을 판정해 보세요.</>
+                      : <>{isRipeness ? "딸기를" : "잎을"} 더 가까이, 밝게 찍어보세요.</>}
                   </>
                 )}
               </p>
@@ -1121,7 +1102,17 @@ export default function CameraStationPage() {
               /* 폴백: 기존 체험 모드 연결 흐름 */
               <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
                 <StepTitle n={1}>{c.connect.stepTitleFallback}</StepTitle>
-                {fbPhase === "idle" ? (
+                {fbConnected ? (
+                  <div className="bg-g5 rounded-xl p-3.5 flex items-center gap-2.5">
+                    <CheckCircle2 className="w-5 h-5 text-g1 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-txt3">{c.connect.connectedAddrLabel}</p>
+                      <p className="text-[13px] font-mono font-bold text-g1 truncate">
+                        {camUrl.replace("https://", "")}
+                      </p>
+                    </div>
+                  </div>
+                ) : fbPhase === "idle" ? (
                   <button
                     onClick={fbConnect}
                     className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
@@ -1129,19 +1120,9 @@ export default function CameraStationPage() {
                     <Camera className="w-4 h-4 shrink-0" />
                     {c.connect.connectBtnFallback}
                   </button>
-                ) : fbPhase === "connecting" ? (
+                ) : (
                   <div className="inline-block bg-bg-main border border-brd text-txt3 font-bold text-sm px-5 py-2.5 rounded-xl">
                     {c.connect.connectingFallback}
-                  </div>
-                ) : (
-                  <div className="bg-g5 rounded-xl p-3.5 flex items-center gap-2.5">
-                    <CheckCircle2 className="w-5 h-5 text-g1 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-[11px] text-txt3">{c.connect.connectedAddrLabel}</p>
-                      <p className="text-[13px] font-mono font-bold text-g1 truncate">
-                        {camUrl?.replace("https://", "")}
-                      </p>
-                    </div>
                   </div>
                 )}
               </div>
@@ -1455,7 +1436,13 @@ export default function CameraStationPage() {
                 ]}
                 rows={state.camera_frames}
                 emptyHint={c.record.supabaseEmptyHint}
-                format={(k, v) => (k === "created_at" ? new Date(String(v)).toLocaleTimeString("en-GB", { hour12: false }) : String(v ?? "…"))}
+                format={(k, v) =>
+                  k === "created_at"
+                    ? new Date(String(v)).toLocaleTimeString("en-GB", { hour12: false })
+                    : k === "note"
+                    ? noteDisplay(lang, String(v ?? "…"))
+                    : String(v ?? "…")
+                }
               />
             </div>
           </div>

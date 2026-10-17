@@ -217,8 +217,9 @@ const COPY = {
     boardOk: (s: number) => `응답 ${s}초 전`,
     boardQuiet: (s: number) => `조용함 ${s}초`,
     boardNone: "응답 없음",
+    // 방 번호 목록은 「·」 뒤(\u200b)에서만 줄이 바뀐다 — 통째로 한 낱말이면 375px에서 「1」/「5번)」처럼 숫자 중간에서 끊겼다
     boardSummary: (ok: number, quiet: string[], none: string[]) =>
-      `보드 응답 ${ok}대 · 조용함 ${quiet.length}대${quiet.length ? `(${quiet.join("·")}번)` : ""} · 응답 없음 ${none.length}대${none.length ? `(${none.join("·")}번)` : ""}`,
+      `보드 응답 ${ok}대 · 조용함 ${quiet.length}대${quiet.length ? `(${quiet.join("·\u200b")}번)` : ""} · 응답 없음 ${none.length}대${none.length ? `(${none.join("·\u200b")}번)` : ""}`,
     boardReadFailed: "보드 현황을 읽지 못하고 있습니다. 인터넷과 교육용 데이터베이스 상태를 확인해 주세요. 아래 칸은 마지막으로 받은 값입니다.",
     roomShort: (room: string) => `${room}번`,
     scoreShort: (pct: string) => `AI ${pct}`,
@@ -1039,7 +1040,7 @@ export default function TeacherPage() {
                               {(r.val_acc! * 100).toFixed(1)}%
                             </td>
                             <td className="px-3 py-2.5 font-mono text-txt2">
-                              {r.samples != null ? c.samplesLabel(r.samples) : "—"}
+                              {r.samples != null ? c.samplesLabel(r.samples) : "-"}
                             </td>
                             <td className="px-3 py-2.5 font-mono text-txt3 whitespace-nowrap text-sm">
                               {updatedTime(r.updated_at, lang)}

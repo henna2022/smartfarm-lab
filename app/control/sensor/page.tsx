@@ -1286,139 +1286,143 @@ function RealSensorLab({
       ready: readings.length > 0,
       readyHint: pick(lang, "내 보드의 첫 측정값이 도착하면 다음으로 갈 수 있어요.", "Once your board's first reading arrives, you can move on."),
       content: (
-        <div className="space-y-5 max-w-3xl">
-          <ConceptCard
-            emoji={<RadioTower className="w-5 h-5 text-g1" />}
-            title={pick(lang, "지금 보는 값은 진짜예요", "What you're seeing right now is real")}
-          >
-            {lang === "en" ? (
-              <>
-                Your{" "}
-                <b>
-                  <Term
-                    word="ESP32"
-                    desc="The small computer in this activity that sends sensor readings over the internet."
-                  />
-                </b>{" "}
-                board at your seat sends temperature, humidity, and soil moisture to{" "}
-                <b>
-                  <Term
-                    word="Supabase"
-                    desc="A big table (a warehouse) that stores sensor readings and diagnosis results neatly."
-                  />
-                  (database)
-                </b>{" "}
-                every <b>8 to 10 seconds</b> or so, and this screen checks for a new row every 2
-                seconds (polling).
-              </>
-            ) : (
-              <>
-                내 자리의{" "}
-                <b>
-                  <Term
-                    word="ESP32"
-                    desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
-                  />
-                </b>{" "}
-                보드가 온도·습도·토양수분을 <b>보통 8~10초마다</b>{" "}
-                <b>
-                  <Term
-                    word="Supabase"
-                    desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
-                  />
-                  (데이터베이스)
-                </b>
-                에 보내고, 이 화면은 2초마다 새 줄을 확인해요(폴링).
-              </>
-            )}
-          </ConceptCard>
-
-          <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-            <div
-              className={`rounded-xl p-4 border-2 transition ${
-                stale ? "border-[#F0C36D] bg-[#FFF8E7]" : "border-g3 bg-g5"
-              }`}
-              style={!stale ? { animation: "simPulse 2s ease-in-out infinite" } : undefined}
+        // 넓은 화면에서 한 단(max-w-3xl)이면 오른쪽 절반이 비었다 — 다른 세부 단계처럼 두 단(개념 | 보드)
+        <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
+          <div className="space-y-5 min-w-0">
+            <ConceptCard
+              emoji={<RadioTower className="w-5 h-5 text-g1" />}
+              title={pick(lang, "지금 보는 값은 진짜예요", "What you're seeing right now is real")}
             >
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-3">
-                  <Cpu className={`w-6 h-6 shrink-0 ${stale ? "text-[#B45309]" : "text-g1"}`} />
-                  <div>
-                    <p className="text-sm font-extrabold">
-                      {pick(lang, "간이 스마트팜 보드 (실물)", "Simple smart farm board (real)")}{" "}
-                      <span className="text-[10px] font-extrabold text-white bg-g1 rounded-full px-2 py-0.5 align-middle">
-                        {pick(lang, "실물 모드", "Real mode")}
-                      </span>
-                    </p>
-                    <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
-                  </div>
-                </div>
-                {/* 신선도 배지 */}
-                <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                    stale ? "bg-[#B45309] text-white" : "bg-g3 text-g1"
-                  }`}
-                >
-                  {stale ? (
-                    <WifiOff className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <Wifi className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  {ageSec == null || ageSec === Infinity
-                    ? pick(lang, "수신 기록 없음", "No readings received")
-                    : pick(lang, `마지막 수신 ${ageSec}초 전`, `Last received ${ageSec}s ago`)}
-                </span>
-              </div>
-              {stale && (
-                <p className="mt-2 text-sm text-[#B45309] font-bold leading-relaxed">
-                  {pick(
-                    lang,
-                    `${STALE_SEC}초 넘게 새 값이 없어요. 보드의 전원과 화면(LCD)을 확인해 보세요.`,
-                    `No new value for over ${STALE_SEC} seconds. Check the board's power and screen (LCD).`
-                  )}
-                </p>
-              )}
-              {troubled && (
-                <p className="mt-2 text-sm text-red font-bold leading-relaxed">
-                  {lang === "en" ? (
-                    <>
-                      The database connection keeps failing. Check your internet, or use
-                      &lsquo;Switch to practice mode&rsquo; below to keep going.
-                    </>
-                  ) : (
-                    <>
-                      데이터베이스 연결이 계속 실패하고 있어요. 인터넷 상태를 확인하거나, 아래의
-                      &lsquo;체험 모드로 전환&rsquo;으로 실습을 이어가세요.
-                    </>
-                  )}
-                </p>
-              )}
-            </div>
-            <div className="mt-3">
-              <FlowDiagram
-                from={
-                  <span className="inline-flex items-center gap-1">
-                    <Thermometer className="w-3.5 h-3.5 shrink-0" />
-                    {pick(lang, "실물 센서 → ESP32", "Real sensor → ESP32")}
-                  </span>
-                }
-                pingKey={ping}
-              />
-            </div>
-            <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
               {lang === "en" ? (
                 <>
-                  Each green dot is <b>one real reading arriving</b>.
+                  Your{" "}
+                  <b>
+                    <Term
+                      word="ESP32"
+                      desc="The small computer in this activity that sends sensor readings over the internet."
+                    />
+                  </b>{" "}
+                  board at your seat sends temperature, humidity, and soil moisture to{" "}
+                  <b>
+                    <Term
+                      word="Supabase"
+                      desc="A big table (a warehouse) that stores sensor readings and diagnosis results neatly."
+                    />
+                    (database)
+                  </b>{" "}
+                  every <b>8 to 10 seconds</b> or so, and this screen checks for a new row every 2
+                  seconds (polling).
                 </>
               ) : (
                 <>
-                  초록 점이 지나가면 <b>진짜 측정값 하나가 도착</b>한 거예요.
+                  내 자리의{" "}
+                  <b>
+                    <Term
+                      word="ESP32"
+                      desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
+                    />
+                  </b>{" "}
+                  보드가 온도·습도·토양수분을 <b>보통 8~10초마다</b>{" "}
+                  <b>
+                    <Term
+                      word="Supabase"
+                      desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
+                    />
+                    (데이터베이스)
+                  </b>
+                  에 보내고, 이 화면은 2초마다 새 줄을 확인해요(폴링).
                 </>
               )}
-            </p>
+            </ConceptCard>
+            {statCards}
           </div>
 
-          {statCards}
+          <aside className="space-y-4 min-w-0">
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+              <div
+                className={`rounded-xl p-4 border-2 transition ${
+                  stale ? "border-[#F0C36D] bg-[#FFF8E7]" : "border-g3 bg-g5"
+                }`}
+                style={!stale ? { animation: "simPulse 2s ease-in-out infinite" } : undefined}
+              >
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-3">
+                    <Cpu className={`w-6 h-6 shrink-0 ${stale ? "text-[#B45309]" : "text-g1"}`} />
+                    <div>
+                      <p className="text-sm font-extrabold">
+                        {pick(lang, "간이 스마트팜 보드 (실물)", "Simple smart farm board (real)")}{" "}
+                        <span className="text-[10px] font-extrabold text-white bg-g1 rounded-full px-2 py-0.5 align-middle">
+                          {pick(lang, "실물 모드", "Real mode")}
+                        </span>
+                      </p>
+                      <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
+                    </div>
+                  </div>
+                  {/* 신선도 배지 */}
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-full ${
+                      stale ? "bg-[#B45309] text-white" : "bg-g3 text-g1"
+                    }`}
+                  >
+                    {stale ? (
+                      <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Wifi className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    {ageSec == null || ageSec === Infinity
+                      ? pick(lang, "수신 기록 없음", "No readings received")
+                      : pick(lang, `마지막 수신 ${ageSec}초 전`, `Last received ${ageSec}s ago`)}
+                  </span>
+                </div>
+                {stale && (
+                  <p className="mt-2 text-sm text-[#B45309] font-bold leading-relaxed">
+                    {pick(
+                      lang,
+                      `${STALE_SEC}초 넘게 새 값이 없어요. 보드의 전원과 화면(LCD)을 확인해 보세요.`,
+                      `No new value for over ${STALE_SEC} seconds. Check the board's power and screen (LCD).`
+                    )}
+                  </p>
+                )}
+                {troubled && (
+                  <p className="mt-2 text-sm text-red font-bold leading-relaxed">
+                    {lang === "en" ? (
+                      <>
+                        The database connection keeps failing. Check your internet, or use
+                        &lsquo;Switch to practice mode&rsquo; below to keep going.
+                      </>
+                    ) : (
+                      <>
+                        데이터베이스 연결이 계속 실패하고 있어요. 인터넷 상태를 확인하거나, 아래의
+                        &lsquo;체험 모드로 전환&rsquo;으로 실습을 이어가세요.
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+              <div className="mt-3">
+                <FlowDiagram
+                  from={
+                    <span className="inline-flex items-center gap-1">
+                      <Thermometer className="w-3.5 h-3.5 shrink-0" />
+                      {pick(lang, "실물 센서 → ESP32", "Real sensor → ESP32")}
+                    </span>
+                  }
+                  pingKey={ping}
+                />
+              </div>
+              <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
+                {lang === "en" ? (
+                  <>
+                    Each green dot is <b>one real reading arriving</b>.
+                  </>
+                ) : (
+                  <>
+                    초록 점이 지나가면 <b>진짜 측정값 하나가 도착</b>한 거예요.
+                  </>
+                )}
+              </p>
+            </div>
+          </aside>
         </div>
       ),
     },
@@ -2236,136 +2240,141 @@ function VirtualSensorLab({
       ready: power,
       readyHint: pick(lang, "전원을 켜면 다음으로 갈 수 있어요.", "Turn on the power, and you can move on."),
       content: (
-        <div className="space-y-5 max-w-3xl">
-          <ConceptCard
-            emoji={<RadioTower className="w-5 h-5 text-g1" />}
-            title={pick(lang, "센서 값은 어떻게 앱까지 올까요?", "How does a sensor reading reach the app?")}
-          >
-            {lang === "en" ? (
-              <>
-                In an{" "}
-                <Term
-                  word="IoT"
-                  desc="Short for Internet of Things. A small device that measures its surroundings and reports them over the internet."
-                />{" "}
-                device, the small computer{" "}
-                <b>
-                  <Term
-                    word="ESP32"
-                    desc="The small computer in this activity that sends sensor readings over the internet."
-                  />
-                </b>{" "}
-                sends the sensor reading over the internet to{" "}
-                <b>
-                  <Term
-                    word="Supabase"
-                    desc="A big table (a warehouse) that stores sensor readings and diagnosis results neatly."
-                  />
-                  (database)
-                </b>
-                , and the app receives that data <b>in real time</b> and draws it as a graph.
-              </>
-            ) : (
-              <>
-                <Term
-                  word="IoT"
-                  desc="사물인터넷이라는 뜻으로, 주변 환경 값을 재서 인터넷으로 알려주는 작은 장치예요."
-                />{" "}
-                센서 값을 작은 컴퓨터{" "}
-                <b>
-                  <Term
-                    word="ESP32"
-                    desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
-                  />
-                </b>
-                가 인터넷으로{" "}
-                <b>
-                  <Term
-                    word="Supabase"
-                    desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
-                  />
-                  (데이터베이스)
-                </b>
-                에 보내고, 앱은 그 데이터를 <b>실시간</b>으로 받아 그래프로 그려요.
-              </>
-            )}
-          </ConceptCard>
-
-          <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-            <div
-              className={`rounded-xl p-4 border-2 transition ${
-                power ? "border-g3 bg-g5" : "border-brd bg-bg-main"
-              }`}
-              style={power ? { animation: "simPulse 2s ease-in-out infinite" } : undefined}
+        // 넓은 화면에서 한 단(max-w-3xl)이면 오른쪽 절반이 비었다 — 다른 세부 단계처럼 두 단(개념 | 보드)
+        <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
+          <div className="space-y-5 min-w-0">
+            <ConceptCard
+              emoji={<RadioTower className="w-5 h-5 text-g1" />}
+              title={pick(lang, "센서 값은 어떻게 앱까지 올까요?", "How does a sensor reading reach the app?")}
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  {power ? (
-                    <Power className="w-6 h-6 text-g1 shrink-0" />
-                  ) : (
-                    <PowerOff className="w-6 h-6 text-txt3 shrink-0" />
-                  )}
-                  <div>
-                    <p className="text-sm font-extrabold">{pick(lang, "ESP32 보드", "ESP32 board")}</p>
-                    <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => powerOn(!power)}
-                  className={`px-4 py-2 rounded-xl text-sm font-extrabold transition ${
-                    power ? "bg-bg-card border border-brd text-txt2" : "bg-g1 text-white"
-                  }`}
-                >
-                  {power ? pick(lang, "전원 끄기", "Turn power off") : pick(lang, "전원 켜기", "Turn power on")}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 실물 전용 활동 안내 — 체험 모드에서는 잠겨 있다 */}
-          <div className="rounded-2xl bg-bg-main border border-dashed border-brd p-4 flex items-start gap-2.5">
-            <Lock className="w-4 h-4 text-txt3 shrink-0 mt-0.5" />
-            <p className="text-xs text-txt2 leading-relaxed">
-              {didRealWork ? (
-                lang === "en" ? (
-                  <>
-                    You already did <b>LCD name</b> and <b>GPIO explore</b>{" "}
-                    on the real board.
-                  </>
-                ) : (
-                  <>
-                    <b>LCD에 내 이름 띄우기</b>와 <b>GPIO 탐구</b>는 이미 실물 보드로 했어요.
-                  </>
-                )
-              ) : lang === "en" ? (
+              {lang === "en" ? (
                 <>
-                  <b>Show your name on the LCD</b> and <b>GPIO explore</b> become available once a
-                  real board is connected.
+                  In an{" "}
+                  <Term
+                    word="IoT"
+                    desc="Short for Internet of Things. A small device that measures its surroundings and reports them over the internet."
+                  />{" "}
+                  device, the small computer{" "}
+                  <b>
+                    <Term
+                      word="ESP32"
+                      desc="The small computer in this activity that sends sensor readings over the internet."
+                    />
+                  </b>{" "}
+                  sends the sensor reading over the internet to{" "}
+                  <b>
+                    <Term
+                      word="Supabase"
+                      desc="A big table (a warehouse) that stores sensor readings and diagnosis results neatly."
+                    />
+                    (database)
+                  </b>
+                  , and the app receives that data <b>in real time</b> and draws it as a graph.
                 </>
               ) : (
                 <>
-                  <b>LCD에 내 이름 띄우기</b>와 <b>GPIO 탐구</b>는 실물 보드가 연결되면 할 수
-                  있어요.
+                  <Term
+                    word="IoT"
+                    desc="사물인터넷이라는 뜻으로, 주변 환경 값을 재서 인터넷으로 알려주는 작은 장치예요."
+                  />{" "}
+                  센서 값을 작은 컴퓨터{" "}
+                  <b>
+                    <Term
+                      word="ESP32"
+                      desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
+                    />
+                  </b>
+                  가 인터넷으로{" "}
+                  <b>
+                    <Term
+                      word="Supabase"
+                      desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
+                    />
+                    (데이터베이스)
+                  </b>
+                  에 보내고, 앱은 그 데이터를 <b>실시간</b>으로 받아 그래프로 그려요.
                 </>
               )}
-            </p>
+            </ConceptCard>
           </div>
 
-          {active && (
-            <TroubleFold>
-              <button
-                onClick={() => {
-                  deactivateStation(room, "sensor");
-                  setPower(false);
-                  setAuto(false);
-                  resetDetective();
-                }}
-                className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
+          <aside className="space-y-4 min-w-0">
+            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+              <div
+                className={`rounded-xl p-4 border-2 transition ${
+                  power ? "border-g3 bg-g5" : "border-brd bg-bg-main"
+                }`}
+                style={power ? { animation: "simPulse 2s ease-in-out infinite" } : undefined}
               >
-                {pick(lang, "연결 해제", "Disconnect")}
-              </button>
-            </TroubleFold>
-          )}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {power ? (
+                      <Power className="w-6 h-6 text-g1 shrink-0" />
+                    ) : (
+                      <PowerOff className="w-6 h-6 text-txt3 shrink-0" />
+                    )}
+                    <div>
+                      <p className="text-sm font-extrabold">{pick(lang, "ESP32 보드", "ESP32 board")}</p>
+                      <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => powerOn(!power)}
+                    className={`px-4 py-2 rounded-xl text-sm font-extrabold transition ${
+                      power ? "bg-bg-card border border-brd text-txt2" : "bg-g1 text-white"
+                    }`}
+                  >
+                    {power ? pick(lang, "전원 끄기", "Turn power off") : pick(lang, "전원 켜기", "Turn power on")}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* 실물 전용 활동 안내 — 체험 모드에서는 잠겨 있다 */}
+            <div className="rounded-2xl bg-bg-main border border-dashed border-brd p-4 flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-txt3 shrink-0 mt-0.5" />
+              <p className="text-xs text-txt2 leading-relaxed">
+                {didRealWork ? (
+                  lang === "en" ? (
+                    <>
+                      You already did <b>LCD name</b> and <b>GPIO explore</b>{" "}
+                      on the real board.
+                    </>
+                  ) : (
+                    <>
+                      <b>LCD에 내 이름 띄우기</b>와 <b>GPIO 탐구</b>는 이미 실물 보드로 했어요.
+                    </>
+                  )
+                ) : lang === "en" ? (
+                  <>
+                    <b>Show your name on the LCD</b> and <b>GPIO explore</b> become available once a
+                    real board is connected.
+                  </>
+                ) : (
+                  <>
+                    <b>LCD에 내 이름 띄우기</b>와 <b>GPIO 탐구</b>는 실물 보드가 연결되면 할 수
+                    있어요.
+                  </>
+                )}
+              </p>
+            </div>
+
+            {active && (
+              <TroubleFold>
+                <button
+                  onClick={() => {
+                    deactivateStation(room, "sensor");
+                    setPower(false);
+                    setAuto(false);
+                    resetDetective();
+                  }}
+                  className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
+                >
+                  {pick(lang, "연결 해제", "Disconnect")}
+                </button>
+              </TroubleFold>
+            )}
+          </aside>
         </div>
       ),
     },

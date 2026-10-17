@@ -6,12 +6,14 @@
 //   ▸ SkyIcon     — 하늘 상태 → lucide 아이콘
 //   ▸ AI_LABEL_EN · aiLabelText — AI 진단 라벨 표시 전용 en 맵 + 적용 헬퍼
 //   ▸ diagCellText — diagnoses 표(STEP 2 ⑧·허브) 칸 표시
+//   ▸ noteDisplay  — camera_frames.note(STEP 4·허브) 표시
 //   .ts 파일이라(.tsx 아님) SkyIcon은 JSX 대신 createElement로 만든다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import { createElement } from "react";
 import { Sun, Cloud, CloudRain, Snowflake, Thermometer } from "lucide-react";
 import { fmtTime, type Lang } from "@/lib/lang";
+import { OUT_OF_SCOPE_LABEL } from "@/lib/leafModelConstants";
 
 // 지역명 표시 전용 en 맵 — 저장값은 한국어 고정 (app/control/app/page.tsx 판)
 export const REGION_EN: Record<string, string> = {
@@ -72,7 +74,39 @@ export function aiLabelText(label: string, lang: Lang): string {
 export function diagCellText(k: string, v: unknown, lang: Lang): string {
   if (k === "created_at") return fmtTime(v, lang);
   if (k === "confidence") return `${v}%`;
-  if (k === "label") return aiLabelText(String(v ?? "—"), lang).replace(/ · /g, "\u00a0· ");
+  if (k === "label") return aiLabelText(String(v ?? "-"), lang).replace(/ · /g, "\u00a0· ");
   if (k === "crop" && lang === "en" && v === "딸기") return "Strawberry";
-  return String(v ?? "—");
+  return String(v ?? "-");
+}
+
+// camera_frames.note 표(STEP 4·허브) 표시 — 저장값(한국어)은 그대로 두고 화면만 바꾼다
+//   noteMeta() 의 includes() 매칭은 저장값(한국어) 기준이라 건드리지 않는다.
+//   아래 맵은 화면에 보여줄 라벨만 바꿔치기한다.
+const NOTE_DISPLAY_EN: Record<string, string> = {
+  "딸기 잎 감지": "Strawberry leaf detected",
+  "딸기 꽃 감지": "Strawberry flower detected",
+  "열매 감지": "Fruit detected",
+  "포기 전체": "Whole plant",
+  "스냅샷": "Snapshot",
+  [OUT_OF_SCOPE_LABEL]: "Hold judgment · outside what it learned",
+};
+export function noteDisplay(lang: Lang, note: string): string {
+  if (lang !== "en") return note;
+  const exact = NOTE_DISPLAY_EN[note];
+  if (exact) return exact;
+  // 진짜 AI 판정은 「<판정 라벨> <신뢰도>%」 형태로 저장된다(예: "병해 잎 81%").
+  //   정확 일치 맵만 보면 이 형태가 통째로 비껴가, 한 목록 안에서 체험 장면은 영어인데
+  //   AI 판정만 한국어로 남아 두 언어가 섞였다. 라벨 부분만 표시용으로 바꿔친다
+  //   (저장값은 그대로 — i18n 불변식).
+  const ripe = /^(.*) · 익음 정도 (\d+(?:\.\d+)?)%$/.exec(note);
+  if (ripe) {
+    const prediction = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(ripe[1]);
+    return `${prediction ? aiLabelText(prediction[1], lang) + " " + prediction[2] + "%" : ripe[1]} · ${ripe[2]}% ripe`;
+  }
+  const m = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(note);
+  if (m) {
+    const label = AI_LABEL_EN[m[1]];
+    if (label) return `${label} ${m[2]}%`;
+  }
+  return note;
 }

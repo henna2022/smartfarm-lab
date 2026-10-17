@@ -6,7 +6,7 @@ import { useEffect, useState, useRef } from "react";
 import { ROOMS, Station, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
 import { roomUsesRipeness } from "@/lib/leafModelConstants";
-import { diagCellText } from "./displayMaps";
+import { diagCellText, noteDisplay } from "./displayMaps";
 import { useTestMode } from "@/lib/testMode";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
 import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
@@ -325,7 +325,7 @@ export default function ControlHubPage() {
               <div className="flex items-center justify-between mb-3">
                 <s.Icon className="w-9 h-9 text-g1" />
                 <span
-                  className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                  className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 ${
                     on ? "bg-g3 text-g1" : isNext ? "bg-g1 text-white" : "bg-[#F2F2EE] text-txt3"
                   }`}
                 >
@@ -362,7 +362,7 @@ export default function ControlHubPage() {
             rows={state.weather_cache}
             emptyHint={c.emptyWeather}
             maxRows={5}
-            format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "—"))}
+            format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "-"))}
           />
           <SupabasePanel
             table="diagnoses"
@@ -391,7 +391,7 @@ export default function ControlHubPage() {
             rows={state.sensor_readings}
             emptyHint={c.emptySensor}
             maxRows={5}
-            format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "—"))}
+            format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "-"))}
           />
           <SupabasePanel
             table="camera_frames"
@@ -404,7 +404,7 @@ export default function ControlHubPage() {
             rows={state.camera_frames}
             emptyHint={c.emptyCamera}
             maxRows={5}
-            format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "—"))}
+            format={(k, v) => (k === "note" ? noteDisplay(lang, String(v ?? "-")) : String(v ?? "-"))}
           />
         </div>
 
