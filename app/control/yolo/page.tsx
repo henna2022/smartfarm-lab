@@ -44,7 +44,7 @@ import {
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, TASK_DEFS, ripenessPercent, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, TASK_DEFS, ripenessPercent, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   StationTitle,
@@ -1626,7 +1626,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       const t = await ensureTrainer();
       const { sample } = holdout[Math.floor(Math.random() * holdout.length)];
       const pred = await t.predictEmbedding(head, sample.emb, classNames);
-      const label = pred.hold
+      const label = pred.outOfScope
+        ? OUT_OF_SCOPE_LABEL
+        : pred.hold
         ? HOLD_LABEL
         : isRipeness ? pred.className : pred.classIdx === 0
         ? "건강한 잎"
@@ -1660,7 +1662,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       const img = await t.loadImageEl(url);
       const canvas = t.snapshotToCanvas(img); // 중앙 정사각형 224×224 — 학습·평가와 같은 전처리
       const pred = await t.predictImage(head, canvas, classNames);
-      const label = pred.hold
+      const label = pred.outOfScope
+        ? OUT_OF_SCOPE_LABEL
+        : pred.hold
         ? HOLD_LABEL
         : isRipeness ? pred.className : pred.classIdx === 0
         ? "건강한 잎"
@@ -1826,7 +1830,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const thresholdStats = (() => {
     if (evalResults.length === 0) return null;
     const total = evalResults.length;
-    const judged = evalResults.filter((r) => r.pred.confidence >= threshold);
+    // 학습 범위 밖은 기준과 상관없이 보류 — ⑤의 판단보류 장수와 같은 규칙(pred.hold)으로 센다
+    const judged = evalResults.filter((r) => !r.pred.outOfScope && r.pred.confidence >= threshold);
     const correct = judged.filter(
       (r) => CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx
     ).length;
@@ -3734,7 +3739,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       className="w-20 h-20 rounded-lg border border-brd object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      {lastDiag.label.split(" · 익음 정도 ")[0] === HOLD_LABEL ? (
+                      {lastDiag.label.startsWith(HOLD_LABEL) ? (
                         <>
                           <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {holdLabelText(lang)}

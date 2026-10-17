@@ -59,6 +59,7 @@ export const AI_LABEL_EN: Record<string, string> = {
   "병해 잎": "Diseased leaf",
   "해충 흔적": "Pest signs",
   "판단보류": "Hold judgment",
+  "판단보류 · 학습 범위 밖": "Hold judgment · outside what it learned",
 };
 
 export function aiLabelText(label: string, lang: Lang): string {

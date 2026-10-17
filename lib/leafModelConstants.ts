@@ -12,6 +12,8 @@ export const HOLD_THRESHOLD = 75;
 
 /** 판단보류 표시 라벨 — 저장 데이터(진단 기록 등)에도 그대로 박히는 값이라 언어와 무관하게 고정한다. */
 export const HOLD_LABEL = "판단보류";
+/** 학습 범위 밖이라 보류한 판정의 저장 라벨 — 신뢰도가 높아도 보류라 숫자 대신 이유를 남긴다 */
+export const OUT_OF_SCOPE_LABEL = `${HOLD_LABEL} · 학습 범위 밖`;
 
 
 export type TaskKey = "leaf" | "ripeness";

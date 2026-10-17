@@ -41,7 +41,7 @@ import {
 } from "../shared";
 import { aiLabelText, AI_LABEL_EN } from "../displayMaps";
 import { useLang, pick, fmtTime, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, TASK_DEFS, ripenessPercent, savedModelTask, roomUsesRipeness } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, TASK_DEFS, ripenessPercent, savedModelTask, roomUsesRipeness } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   checkCameraCode,
@@ -85,6 +85,7 @@ const NOTE_DISPLAY_EN: Record<string, string> = {
   "열매 감지": "Fruit detected",
   "포기 전체": "Whole plant",
   "스냅샷": "Snapshot",
+  [OUT_OF_SCOPE_LABEL]: "Hold judgment · outside what it learned",
 };
 function noteDisplay(lang: Lang, note: string): string {
   if (lang !== "en") return note;
@@ -105,6 +106,14 @@ function noteDisplay(lang: Lang, note: string): string {
     if (label) return `${label} ${m[2]}%`;
   }
   return note;
+}
+
+// camera_frames 에 남기는 판정 note. 학습 범위 밖 보류는 신뢰도가 높아도 보류라, 숫자 대신 이유를 남긴다
+//   (「판단보류 99.2%」는 「75% 미만이면 판단보류」 설명과 어긋나 보였다). 판단보류면 익음 정도도 없다.
+function frameNote(pred: Prediction, isRipe: boolean): string {
+  if (pred.outOfScope) return OUT_OF_SCOPE_LABEL;
+  if (pred.hold) return `${HOLD_LABEL} ${pred.confidence}%`;
+  return `${pred.className} ${pred.confidence}%` + (isRipe ? ` · 익음 정도 ${ripenessPercent(pred.probs)}%` : "");
 }
 
 // 다음 스냅샷 파일명 — 마지막 행의 번호에서 이어 붙인다.
@@ -758,11 +767,7 @@ export default function CameraStationPage() {
       let note = "스냅샷"; // 저장 데이터 — 언어와 무관하게 고정
       if (modelRef.current) {
         pred = await t.predictImage(modelRef.current.head, canvas, modelRef.current.meta.classNames);
-        note = pred.hold
-          ? `${HOLD_LABEL} ${pred.confidence}%`
-          : `${pred.className} ${pred.confidence}%`;
-        // 판단보류(신뢰도 미달·학습 범위 밖)면 익음 정도는 남기지 않는다
-        if (modelRef.current.meta.task === "ripeness" && !pred.hold) note += ` · 익음 정도 ${ripenessPercent(pred.probs)}%`;
+        note = frameNote(pred, modelRef.current.meta.task === "ripeness");
       }
       insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       setLastShot({ thumb, pred });
@@ -853,11 +858,7 @@ export default function CameraStationPage() {
         const canvas = t.snapshotToCanvas(img, 320);
         thumb = canvas.toDataURL("image/jpeg", 0.85);
         pred = await t.predictImage(modelRef.current.head, canvas, modelRef.current.meta.classNames);
-        note = pred.hold
-          ? `${HOLD_LABEL} ${pred.confidence}%`
-          : `${pred.className} ${pred.confidence}%`;
-        // 판단보류(신뢰도 미달·학습 범위 밖)면 익음 정도는 남기지 않는다
-        if (modelRef.current.meta.task === "ripeness" && !pred.hold) note += ` · 익음 정도 ${ripenessPercent(pred.probs)}%`;
+        note = frameNote(pred, modelRef.current.meta.task === "ripeness");
       }
       insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       if (thumb) setLastShot({ thumb, pred });
@@ -891,7 +892,9 @@ export default function CameraStationPage() {
   const dispHold = !!(lastShot?.pred && (lastShot.pred.outOfScope || lastShot.pred.confidence < holdPct));
   const lastPredText = lastShot
     ? lastShot.pred
-      ? dispHold
+      ? lastShot.pred.outOfScope
+        ? `"${aiLabelText(HOLD_LABEL, lang)}" (${pick(lang, "학습 범위 밖", "outside what it learned")})`
+        : dispHold
         ? `"${aiLabelText(HOLD_LABEL, lang)}" (${lastShot.pred.confidence}%)`
         : `"${aiLabelText(lastShot.pred.className, lang)}" (${lastShot.pred.confidence}%)`
       : null

@@ -15,7 +15,7 @@ import { join } from "node:path";
 const KMA_KEY = `dg_kma_key:${ROOM}`;
 
 // STEP 2 실제 학습 모델의 진단 라벨 (2클래스 + 판단보류)
-const DIAG_LABELS = ["건강한 잎", "병해 의심", "판단보류"];
+const DIAG_LABELS = ["건강한 잎", "병해 의심", "판단보류", "판단보류 · 학습 범위 밖"];
 // STEP 4 체험 모드 폴백의 장면 목록
 const CAMERA_NOTES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
 const HOLD_THRESHOLD = 75;
@@ -310,7 +310,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").press("End");
     await next.click();
     await page.locator('input[type="file"]').first().setInputFiles("public/train-samples/healthy/healthy_01.jpg");
-    await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toBe("판단보류");
+    await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toBe("판단보류 · 학습 범위 밖");
     await expect(page.getByText("학습한 사진들과 많이 달라서", { exact: false })).toBeVisible();
     await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
   });
@@ -366,9 +366,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await next.click();
     await page.getByRole("button", { name: "새 딸기 사진 진단하기", exact: true }).click();
     // 단계로 판정하면 익음 정도가 붙고, 판단보류(신뢰도 미달·학습 범위 밖)면 익음 정도를 남기지도 보이지도 않는다
-    await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toMatch(/^((덜 익음|반쯤 익음|다 익음) · 익음 정도 \d+%|판단보류)$/);
+    await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toMatch(/^((덜 익음|반쯤 익음|다 익음) · 익음 정도 \d+%|판단보류( · 학습 범위 밖)?)$/);
     const lastLabel = (await readState(page)).diagnoses.at(-1)?.label ?? "";
-    if (lastLabel === "판단보류") await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
+    if (lastLabel.startsWith("판단보류")) await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
     else await expect(page.getByText(/익음 정도 약 \d+%/)).toBeVisible();
     if (leaderboardConfigured) expect(scoreRequests).toHaveLength(0);
   });
@@ -629,7 +629,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       expect(d.confidence).toBeLessThanOrEqual(100);
       expect(DIAG_LABELS).toContain(d.label);
       if (d.confidence < HOLD_THRESHOLD) {
-        expect(d.label).toBe("판단보류");
+        expect(d.label.startsWith("판단보류")).toBe(true);
       }
     }
 
