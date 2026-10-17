@@ -133,21 +133,21 @@ const KEY_STEPS: { title: Record<Lang, string>; desc: Record<Lang, string> }[] =
 // 그대로 쓰고(혹은 클라이언트 전용 오류는 아래 ko 문구를 그대로), en만 이 표로 매핑한다.
 const ERROR_EN: Record<string, string> = {
   NO_SERVER_KEY:
-    "The server doesn't have a KMA API key set up right now. Please continue in 🧪 demo mode.",
+    "The server doesn't have a KMA API key set up right now. Please continue in 🧪 practice mode.",
   RATE_LIMITED: "Too many requests. Please wait a moment and try again.",
   NO_LOCATION: "A location (lat, lon) or grid (nx, ny) is required.",
   OUT_OF_RANGE:
     "KMA observations are only available inside Korea. Please pick a region below.",
   UPSTREAM_REJECTED:
-    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 demo mode.",
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 practice mode.",
   BAD_RESPONSE:
-    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 demo mode.",
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 practice mode.",
   UPSTREAM_ERROR:
-    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 demo mode.",
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 practice mode.",
   NO_DATA:
-    "There's no live data for this location yet. Try again shortly, or continue in 🧪 demo mode.",
+    "There's no live data for this location yet. Try again shortly, or continue in 🧪 practice mode.",
   FETCH_FAILED:
-    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 demo mode.",
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 practice mode.",
   GEO_UNSUPPORTED: "This browser doesn't support location. Pick a region button instead.",
   GEO_DENIED:
     "Couldn't get location permission. You can still get real weather by picking a region.",
@@ -155,7 +155,7 @@ const ERROR_EN: Record<string, string> = {
     "A network error kept us from reaching KMA. Please check your internet connection.",
   // 응답이 오지 않아 클라이언트가 끊은 자리 — 네트워크가 죽은 것과는 할 일이 다르다
   TIMEOUT:
-    "KMA is taking too long to answer. Try a region button, and if that doesn't work either, continue in demo mode below.",
+    "KMA is taking too long to answer. Try a region button, and if that doesn't work either, continue in practice mode below.",
   DEFAULT: "The KMA call failed. Please try again in a moment.",
 };
 
@@ -1205,7 +1205,7 @@ export default function WeatherStationPage() {
                             {pick(
                               lang,
                               "체험 모드로 진행 (시뮬레이션 날씨)",
-                              "Continue in demo mode (simulated weather)"
+                              "Continue in practice mode (simulated weather)"
                             )}
                           </span>
                         )}

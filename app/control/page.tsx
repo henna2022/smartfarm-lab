@@ -103,7 +103,7 @@ const COPY = {
     // 화면에 안 보이는 것(인증키·변수 이름·학습한 모델)까지 지우므로 무엇이 사라지는지 적는다 —
     // 되돌릴 수 없는 조작이고, 확인은 한 번뿐이다.
     resetRoomConfirm: (room: string) =>
-      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다. 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 모델, STEP 3 SQL·GPIO 기록, STEP 4 판정 코드 통과, 캡스톤 변수 이름 아홉 개와 만든 규칙 전부, 위저드 진행 위치.\n\n되돌릴 수 없어요. 지운 뒤에는 방 선택 화면으로 돌아가요. 이 PC 의 테스트 모드도 꺼져요. 언어 설정은 그대로예요.`,
+      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다. 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 모델, STEP 3 SQL·GPIO 기록, STEP 4 판정 코드 통과, 캡스톤 변수 이름 아홉 개와 만든 규칙 전부, 위저드 진행 위치.\n\n되돌릴 수 없어요. 지운 뒤에는 방 선택 화면으로 돌아가요. 이 PC의 테스트 모드도 꺼져요. 언어 설정은 그대로예요.`,
     leaderboardLink: "방별 리더보드 (선생님용) ↗",
   },
   en: {
@@ -425,7 +425,7 @@ export default function ControlHubPage() {
             onClick={() => {
               const cc = COPY[getLang()];
               if (confirm(cc.resetRoomConfirm(room))) {
-                // 데이터를 지운 뒤 방 잠금도 푼다 — 다음 반이 앉는 PC 는 방 선택 화면부터
+                // 데이터를 지운 뒤 방 잠금도 푼다: 다음 반이 앉는 PC는 방 선택 화면부터
                 //   다시 시작해야 하는데, 잠금이 남으면 지난 반의 방 번호로 곧장 허브가 떴다.
                 //   (resetRoom 의 localStorage 정리는 첫 await 앞이라 clearRoom 보다 먼저 끝난다)
                 void resetRoomFully(room);
@@ -437,7 +437,7 @@ export default function ControlHubPage() {
             {c.resetRoomBtn}
           </button>
           {/* 「모든 방 초기화」·「방 배정 다시 하기」(선생님용)는 /teacher 로 옮겼다 —
-              둘 다 서버가 아니라 이 PC 의 localStorage 만 건드리는데, 학생 허브에 있으면
+              둘 다 서버가 아니라 이 PC의 localStorage 만 건드리는데, 학생 허브에 있으면
               서버 초기화(/teacher 의 「실습 데이터 초기화」)와 성격이 다르다는 게 한눈에 안 들어왔다.
               방별 리더보드도 같은 이유로 여기서는 찾아갈 수 있는 조용한 링크만 남긴다
               (표는 학생 화면에 그리지 않는다). */}

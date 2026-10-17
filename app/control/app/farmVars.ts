@@ -82,7 +82,14 @@ export const FARM_VARS: FarmVarSpec[] = [
   },
 ];
 
-const ALL_NAMES = new Set(FARM_VARS.map((v) => v.name));
+export const RIPENESS_FARM_VARS: FarmVarSpec[] = [...FARM_VARS, {
+  name: "ripe",
+  kind: "bool",
+  meaning: { ko: "딸기가 다 익었는지 (참/거짓)", en: "Whether strawberries are ripe (true/false)" },
+  origin: { ko: "STEP 2 · 내가 가르친 모델", en: "STEP 2 · the model I trained" },
+}];
+
+const ALL_NAMES = new Set(RIPENESS_FARM_VARS.map((v) => v.name));
 
 export type VarNameCheck = { ok: true } | { ok: false; error: string };
 
@@ -149,8 +156,8 @@ export function checkVarName(spec: FarmVarSpec, raw: string, lang: Lang): VarNam
       ok: false,
       error: pick(
         lang,
-        `파이썬 변수 이름은 전부 소문자로 써요. 지금 입력: 「${clip(s)}」`,
-        `Python variable names are all lowercase. You typed: "${clip(s)}"`
+        `이 수업에서는 변수 이름을 소문자로 써요. 지금 입력: 「${clip(s)}」`,
+        `In this class, write variable names in lowercase. You typed: "${clip(s)}"`
       ),
     };
 

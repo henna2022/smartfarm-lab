@@ -130,7 +130,7 @@ export function LabShell({
           </div>
         </header>
         {/* 테스트 모드 알림 — 예전에는 켜졌다는 표시가 STEP 1~4 위저드 줄에만 있어서,
-            허브·캡스톤·퀴즈만 보는 자리에서는 켜진 줄도 몰랐다. 자료가 「학생 PC 에서는
+            허브·캡스톤·퀴즈만 보는 자리에서는 켜진 줄도 몰랐다. 자료가 「학생 PC에서는
             켜지 마세요」라고 경고하는데 정작 알아챌 자리가 없었던 셈이다. */}
         <TestModeBanner />
         <StorageLimitedBanner />
@@ -264,7 +264,7 @@ export function SkipNote() {
 // ━━━ 테스트 모드 알림 띠 (켜졌을 때만) ━━━
 //   위 토글은 STEP 1~4 의 단계 표시줄 안에만 있다. 허브·캡스톤·퀴즈에는 위저드가 없어
 //   켜진 표시가 아예 없었고, 「선생님 확인」 전체화면은 그 표시를 흰 배경으로 덮기까지 했다.
-//   자료가 「학생 PC 에서는 켜지 마세요」라고 경고하는 만큼, 켜져 있으면 어느 화면에서든
+//   자료가 「학생 PC에서는 켜지 마세요」라고 경고하는 만큼, 켜져 있으면 어느 화면에서든
 //   보이고 그 자리에서 끌 수 있어야 한다.
 // ━━━ 저장 제한 안내 띠 — 이 PC에서 localStorage 저장이 막혀 있을 때 ━━━
 //   ▸ 예전에는 허브 화면 마운트 시 1회만 프로브해서, 세션 도중(용량 소진 등) 저장이
@@ -333,7 +333,7 @@ function TestModeBannerBody() {
           <FlaskConical className="w-4 h-4 shrink-0" />
           {pick(
             lang,
-            "이 PC 는 테스트 모드예요. 단계 잠금이 풀려 있어요",
+            "이 PC는 테스트 모드예요. 단계 잠금이 풀려 있어요",
             "This PC is in test mode. Step locks are off"
           )}
         </span>
@@ -787,7 +787,7 @@ export function SupabasePanel({
     : null;
 
   return (
-    <div className="rounded-2xl overflow-hidden bg-bg-card shadow-sm">
+    <div className="min-w-0 rounded-2xl overflow-hidden bg-bg-card shadow-sm">
       {/* @container: 허브(272px)·STEP 오른쪽 단(약 526px)처럼 576px 안 되는 패널에서는 「public.」
           접두어를 숨겨 표 이름 자리를 만든다 (긴 라벨·상태 칩과 함께여도 sensor_readings 가 다 보이게) */}
       <div className="@container flex items-center gap-1.5 px-4 py-3 bg-[#1f2933]">
@@ -852,11 +852,11 @@ export function SupabasePanel({
         <p className="px-4 py-10 text-sm text-txt3 text-center">{shownEmptyHint}</p>
       ) : (
         <div className="overflow-x-auto thin-scroll">
-          <table className="w-full text-xs">
+          <table className="w-full table-fixed text-xs">
             <thead>
               <tr className="text-txt3 bg-[#F7F7F4]">
                 {columns.map((c) => (
-                  <th key={c.key} className="text-left font-semibold px-3 py-2 whitespace-nowrap">
+                  <th key={c.key} className="text-left font-semibold px-2 py-2 break-words">
                     {c.label}
                   </th>
                 ))}
@@ -876,7 +876,7 @@ export function SupabasePanel({
                       //   (i18n 불변식). 문서 언어와 다르므로 lang 을 명시해 낭독기가
                       //   한국어를 영어 음성으로 읽지 않게 한다 (WCAG 3.1.2).
                       lang="ko"
-                      className="px-3 py-2 font-mono text-txt2 whitespace-nowrap"
+                      className="px-2 py-2 font-mono text-txt2 whitespace-normal [overflow-wrap:anywhere]"
                     >
                       {c.key === "id" && idx === 0 ? (
                         <span className="text-g1 font-bold">{fmt(c.key, cell(r, c.key))}</span>

@@ -11,8 +11,6 @@ export const HOLD_THRESHOLD = 75;
 /** 판단보류 표시 라벨 — 저장 데이터(진단 기록 등)에도 그대로 박히는 값이라 언어와 무관하게 고정한다. */
 export const HOLD_LABEL = "판단보류";
 
-/** 클래스 정의 — 인덱스가 곧 라벨 (0=건강, 1=병해) */
-export const CLASS_NAMES = ["건강한 잎", "병해 잎"] as const;
 
 export type TaskKey = "leaf" | "ripeness";
 export interface ClassDef {
@@ -45,6 +43,9 @@ export const TASK_DEFS: Record<TaskKey, {
     positiveKey: "ripe", positive: "익음", negative: "아직",
   },
 };
+/** 잎 클래스 이름: 인덱스가 곧 라벨 (0=건강, 1=병해) */
+export const CLASS_NAMES = TASK_DEFS.leaf.classes.map((c) => c.name);
+
 export function ripenessPercent(probs: number[]): number {
   return Math.round(probs.reduce((sum, p, i) => sum + p * [0, 50, 100][i], 0));
 }

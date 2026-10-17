@@ -106,7 +106,7 @@ type Prediction = import("@/lib/trainer").Prediction;
 type Explainer = typeof import("@/lib/explain");
 
 // glyph: 색약 학생도 구분할 수 있도록 색에 병기하는 모양 기호 (● / ▲)
-// name — CLASS_DEFS.name 은 saveHead meta·STEP 4 판정에 저장되는 데이터라 값은 그대로
+// TASK_DEFS의 name은 saveHead meta·STEP 4 판정에 저장되는 데이터라 값은 그대로
 // 둔다. nameEn 은 화면 표시 전용(en) 맵 — 저장/비교 로직은 절대 nameEn 을 보지 않는다.
 type ClassKey = string;
 const clsName = (c: ClassDef, lang: Lang) => (lang === "en" ? c.nameEn : c.name);
@@ -121,7 +121,7 @@ const holdLabelText = (lang: Lang) => (lang === "en" ? HOLD_LABEL_EN : HOLD_LABE
 const MIN_CAM_PER_CLASS = 2;
 // AI 엔진 로딩이 이만큼 넘으면 "오래 걸린다"고 알리고 다시 받을 길을 준다 (로딩은 계속 돈다)
 const AI_SLOW_MS = 20_000;
-const EXP_PER_CLASS = 4; // 실험 A(데이터 양) — 클래스당 이만큼만 남기고 학습
+const EXP_PER_CLASS = 4; // 실험 ①-A(데이터 양): 클래스당 이만큼만 남기고 학습
 const EXP_EPOCH_MS = 150; // 비교 실험 페이싱 — 본 학습(500ms)보다 빠르게, 값은 실측치 그대로
 const LR_DEFAULT = 0.001; // F3 config 셀·슬라이더의 learningRate 초기값(허용 범위는 parseCells.ts)
 // F3 config 셀의 처음 뜨는 문구 — useState 초기값과 테스트 모드 채우기(blank 판정)가 같은 값을 본다
@@ -159,7 +159,7 @@ function shuffle<T>(arr: readonly T[]): T[] {
 }
 
 // ━━━ addYoloQuality 의 kind/detail — 저장 데이터는 그대로, 화면 표시만 lang 을 따른다 ━━━
-//   kind: "양"(실험 A)/"라벨"(실험 B). detail 은 장수가 들어간 문장이라 고정 맵 대신
+//   kind: "양"(실험 ①-A)/"라벨"(실험 ①-B). detail 은 장수가 들어간 문장이라 고정 맵 대신
 //   패턴을 그대로 다시 조립한다 (예: "클래스당 4장" → "4 per class").
 const qualityKindText = (kind: "양" | "라벨", lang: Lang) =>
   lang === "en"
@@ -744,7 +744,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // ── ⑧ 진단 체험 ──
   const [judging, setJudging] = useState(false);
   const [lastDiagThumb, setLastDiagThumb] = useState<string | null>(null);
-  // 이 PC 에 저장된 모델 정보 (새로 고침 뒤 화면 상태와 실제를 구분하기 위해)
+  // 이 PC에 저장된 모델 정보 (새로 고침 뒤 화면 상태와 실제를 구분하기 위해)
   const [savedMeta, setSavedMeta] = useState<{ accuracy: number } | null>(null);
 
   const ensureTrainer = useCallback(async (): Promise<Trainer> => {
@@ -1450,12 +1450,12 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     let picked: { emb: Float32Array; label: number; thumb: string }[];
     let badThumbs: string[] = [];
     if (mode === "A") {
-      // 실험 A — 클래스당 EXP_PER_CLASS 장만 무작위로 남긴다 (홀드아웃은 이미 제외됨)
+      // 실험 ①-A: 클래스당 EXP_PER_CLASS 장만 무작위로 남긴다 (홀드아웃은 이미 제외됨)
       picked = CLASS_DEFS.flatMap((_, idx) =>
         shuffle(pool.filter((p) => p.label === idx)).slice(0, EXP_PER_CLASS)
       );
     } else {
-      // 실험 B: 무작위 nBad 장의 라벨을 다음 클래스로 바꾼다.
+      // 실험 ①-B: 무작위 nBad 장의 라벨을 다음 클래스로 바꾼다.
       const bad = new Set(shuffle(pool).slice(0, nBad));
       badThumbs = [...bad].map((p) => p.thumb);
       picked = pool.map((p) => (bad.has(p) ? { ...p, label: (p.label + 1) % CLASS_DEFS.length } : p));
@@ -1768,7 +1768,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // (canTrain 위에서 계산한 holdoutReadyForTrain 과 동일 조건 — 하나로 유지)
   const holdoutReady = holdoutReadyForTrain;
 
-  // ⑥ 실험 A(데이터 양) 미리 보기 — runQualityExp 의 slice(0, EXP_PER_CLASS)와 같은 계산.
+  // ⑥ 실험 ①-A(데이터 양) 미리 보기: runQualityExp 의 slice(0, EXP_PER_CLASS)와 같은 계산.
   //   견본 50장 같은 통상 경로에서는 항상 EXP_PER_CLASS 그대로지만, 학습 풀이 그보다
   //   적게 남는 조합(최소 업로드 + 시험 문제를 많이 뺀 경우 등)에서는 실제로 남는
   //   장수가 더 적다 — 화면 문구·기록표가 실제로 학습에 쓰일 장수와 어긋나지 않도록
@@ -1794,7 +1794,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       : `${Math.min(...expAActualPerClass)}~${Math.max(...expAActualPerClass)}`
     : null;
 
-  // ⑥ 게이트 — 실험 A 를 한 번이라도 돌렸는가 (기록은 방별 스토어에 저장 → 새로고침에도 유지)
+  // ⑥ 게이트: 실험 ①-A 를 한 번이라도 돌렸는가 (기록은 방별 스토어에 저장 → 새로고침에도 유지)
   const qualityRuns = state.yolo_quality ?? [];
   const qualityDone = qualityRuns.some((q) => q.kind === "양");
 
@@ -1975,10 +1975,12 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     onClick={() => loadBundled(cls.key)}
                     disabled={aiStatus !== "ready" || running || bundledState === "done"}
                     aria-label={pick(lang, `${name} 견본 불러오기`, `Load ${name} samples`)}
-                    className="w-full inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl disabled:opacity-50 hover:border-g3 mb-3"
+                    className="w-full inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed hover:border-g3 mb-3"
                   >
                     <Camera className="w-4 h-4 shrink-0" />
-                    {loading
+                    {loadingCls !== null && !loading
+                      ? pick(lang, "다른 클래스의 견본을 불러오는 중이에요", "Loading another class’s samples")
+                      : loading
                       ? pick(lang, `사진 특징(임베딩) 뽑는 중… ${loadProgress[0]}/${loadProgress[1]}`, `Extracting embeddings… ${loadProgress[0]}/${loadProgress[1]}`)
                       : bundledState === "done"
                       ? pick(lang, "견본 불러오기 완료", "Samples loaded")
@@ -2097,7 +2099,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             <button
               onClick={startWebcam}
               disabled={running}
-              className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50"
+              className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {pick(lang, "웹캠 켜기", "Turn on webcam")}
             </button>
@@ -2114,7 +2116,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               <button
                 onClick={startWebcam}
                 disabled={running}
-                className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50"
+                className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {pick(lang, "웹캠 다시 켜기", "Try the webcam again")}
               </button>
@@ -2164,7 +2166,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     key={cls.key}
                     onClick={() => captureTo(cls.key)}
                     disabled={running || capturing || !camReady}
-                    className="flex-1 text-sm font-extrabold text-white rounded-xl px-3 py-3 disabled:opacity-50"
+                    className="flex-1 text-sm font-extrabold text-white rounded-xl px-3 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{ background: cls.color }}
                   >
                     {cls.glyph} {pick(lang, `${clsName(cls, lang)}으로 캡처`, `Capture as ${clsName(cls, lang)}`)}
@@ -2398,7 +2400,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               <button
                 onClick={() => train()}
                 disabled={!canTrain}
-                className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {phase === "train" ? (
                   pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
@@ -2491,7 +2493,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         {lossRuns.length > 0 && (
           <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
             <h3 className="text-base font-extrabold mb-1.5">
-              {pick(lang, "실험 ④ · loss를 더 낮춰 보기", "Experiment D: Push the loss lower")}
+              {pick(lang, "실험 ④ · loss를 더 낮춰 보기", "Experiment 4: Push the loss lower")}
             </h3>
             <p className="text-sm text-txt2 mb-3">
               {pick(
@@ -2759,7 +2761,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               <button
                 onClick={() => evaluate()}
                 disabled={evaluating || holdout.length === 0}
-                className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 mb-4"
+                className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
               >
                 <FlaskConical className="w-4 h-4 shrink-0" />
                 {evaluating
@@ -3174,10 +3176,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     {
       key: "quality",
       label: pick(lang, "데이터 실험", "Data experiments"),
-      title: pick(lang, "데이터 품질 실험", "Data quality experiments"),
+      title: pick(lang, "실험 ① · 데이터 품질", "Experiment 1: Data quality"),
       sub: pick(lang, "데이터의 양과 라벨이 모델 실력을 어떻게 바꾸는지 직접 실험해요", "Experiment with how data volume and labels change the model's skill"),
       ready: qualityDone,
-      readyHint: pick(lang, "실험 A를 한 번 돌리면 다음으로 갈 수 있어요.", "Run experiment A once to move on."),
+      readyHint: pick(lang, "실험 ①-A를 한 번 돌리면 다음으로 갈 수 있어요.", "Run experiment 1-A once to move on."),
       content: (
         <div className="space-y-5">
           <ConceptCard
@@ -3212,10 +3214,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             </div>
           ) : (
             <>
-              {/* 실험 A — 데이터 양 */}
+              {/* 실험 ①-A: 데이터 양 */}
               <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                 <h3 className="text-base font-extrabold mb-1.5">
-                  {pick(lang, "실험 A: 데이터가 적으면 어떻게 될까?", "Experiment A: what if there's less data?")}
+                  {pick(lang, "실험 ①-A · 데이터가 적으면 어떻게 될까?", "Experiment 1-A: what if there's less data?")}
                 </h3>
                 <p className="text-sm text-txt2 mb-3">
                   {pick(
@@ -3237,14 +3239,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 <button
                   onClick={() => runQualityExp("A")}
                   disabled={running}
-                  className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                  className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <FlaskConical className="w-4 h-4 shrink-0" />
                   {expPhase === "A"
                     ? pick(lang, `비교 학습 중… epoch ${expProgress[0]}/${expProgress[1]}`, `Comparison training… epoch ${expProgress[0]}/${expProgress[1]}`)
                     : expA
-                    ? pick(lang, "실험 A 다시 돌리기", "Run experiment A again")
-                    : pick(lang, `실험 A 시작: 클래스당 ${expAPlannedLabel}장으로 학습`, `Start experiment A: train on ${expAPlannedLabel} per class`)}
+                    ? pick(lang, "실험 ①-A 다시 돌리기", "Run experiment 1-A again")
+                    : pick(lang, `실험 ①-A 시작: 클래스당 ${expAPlannedLabel}장으로 학습`, `Start experiment 1-A: train on ${expAPlannedLabel} per class`)}
                 </button>
                 {expA && finalAcc != null && (
                   <>
@@ -3308,14 +3310,21 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                             `This time less data actually did better. With only ${holdout.length} test questions, one photo swings the score by ${Math.round((100 / Math.max(1, holdout.length)) * 10) / 10} points. Run it several times and more data usually wins out.`
                           )}
                     </p>
+                    {finalAcc - expA.acc < 5 && expA.trainThumbs.length < trainCount && (
+                      <p className="text-sm text-txt2 mt-2 leading-relaxed">
+                        {pick(lang,
+                          "특징 추출기(MobileNet)는 이미 많은 사진으로 배워 두어서 적은 사진으로도 꽤 맞힐 수 있어요. 이를 전이학습이라고 해요. 정확도와 함께 판단보류, 라벨 오염(실험 ①-B), 반복 실험의 결과도 견주어 보세요.",
+                          "MobileNet has already learned from many photos, so it can classify fairly well with few new photos. This is transfer learning. Compare accuracy with held judgments, label contamination (Experiment 1-B), and repeated runs.")}
+                      </p>
+                    )}
                   </>
                 )}
               </div>
 
-              {/* 실험 B — 라벨 오염 */}
+              {/* 실험 ①-B: 라벨 오염 */}
               <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                 <h3 className="text-base font-extrabold mb-1.5">
-                  {pick(lang, "실험 B: 라벨이 틀리면 어떻게 될까?", "Experiment B: what if labels are wrong?")}
+                  {pick(lang, "실험 ①-B · 라벨이 틀리면 어떻게 될까?", "Experiment 1-B: what if labels are wrong?")}
                 </h3>
                 <p className="text-sm text-txt2 mb-3">
                   {pick(
@@ -3340,7 +3349,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       key={n}
                       onClick={() => runQualityExp("B", n)}
                       disabled={running}
-                      className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3 disabled:opacity-50"
+                      className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {expPhase === "B"
                         ? pick(lang, `비교 학습 중… epoch ${expProgress[0]}/${expProgress[1]}`, `Comparison training… epoch ${expProgress[0]}/${expProgress[1]}`)
@@ -3348,6 +3357,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     </button>
                   ))}
                 </div>
+                {expPhase === "A" && <p role="status" className="text-xs text-txt3 mt-2">{pick(lang, "실험 ①-A가 끝나면 라벨 오염 실험을 시작할 수 있어요.", "Start the label experiment after Experiment 1-A finishes.")}</p>}
                 {expB && finalAcc != null && (
                   <>
                     <div className="mt-4">
@@ -3445,7 +3455,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     {
       key: "threshold",
       label: pick(lang, "판단보류 실험", "Hold judgment experiment"),
-      title: pick(lang, "판단보류 기준 실험", "Hold judgment threshold experiment"),
+      title: pick(lang, "실험 ② · 판단보류 기준", "Experiment 2: Hold judgment threshold"),
       sub: pick(lang, "기준 신뢰도를 바꾸면 판정하는 장수와 정확도가 어떻게 달라지는지 봐요", "See how the judged count and accuracy change as you move the confidence threshold"),
       // 데이터가 있으면 슬라이더를 한 번 움직여야 다음으로 — 새로 고침 등으로 데이터가
       // 없으면 잠그지 않는다 (다시 하려면 어차피 학습부터 돌아가야 하므로)
@@ -3595,7 +3605,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               조건(thresholdMoved)에는 영향이 없다. */}
           <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
             <h3 className="text-base font-extrabold mb-1.5">
-              {pick(lang, "실험 ③ · AI는 어디를 봤을까", "Experiment C: Where did the AI look?")}
+              {pick(lang, "실험 ③ · AI는 어디를 봤을까", "Experiment 3: Where did the AI look?")}
             </h3>
             <p className="text-sm text-txt2 mb-3">
               {pick(
@@ -3641,7 +3651,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   type="button"
                   onClick={runExplain}
                   disabled={camPickId == null || camRunning}
-                  className="mt-3 w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                  className="mt-3 w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Eye className="w-4 h-4 shrink-0" />
                   {camRunning
@@ -3653,8 +3663,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         )
                       : pick(lang, "히트맵 만드는 중…", "Building the heatmap…")
                     : camResult
-                    ? pick(lang, "실험 ③ 다시 실행", "Run experiment C again")
-                    : pick(lang, "실험 ③ 실행 · 고른 사진으로 히트맵 만들기", "Run experiment C: build a heatmap from the photo")}
+                    ? pick(lang, "실험 ③ 다시 실행", "Run experiment 3 again")
+                    : pick(lang, "실험 ③ 실행 · 고른 사진으로 히트맵 만들기", "Run experiment 3: build a heatmap from the photo")}
                 </button>
 
                 {camResult && (
@@ -3670,7 +3680,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         `실험 ③ 결과: ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
                         }, 신뢰도 ${camResult.pred.confidence}%. 히트맵이 그려졌어요. AI가 가장 크게 본 자리는 ${hottestRegionLabel(camResult.grid, lang)}예요.`,
-                        `Experiment C result: ${
+                        `Experiment 3 result: ${
                           camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
                         }, confidence ${camResult.pred.confidence}%. Heatmap generated. The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}.`
                       )}
@@ -3780,7 +3790,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   <button
                     onClick={diagnose}
                     disabled={judging}
-                    className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                    className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Leaf className="w-4 h-4 shrink-0" />
                     {judging ? pick(lang, "판정 중…", "Judging…") : pick(lang, (isRipeness ? "새 딸기 사진 진단하기" : "새 잎 사진 진단하기"), (isRipeness ? "Diagnose a new strawberry photo" : "Diagnose a new leaf photo"))}
@@ -3936,7 +3946,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       ? pick(
                           lang,
                           <>
-                            이 PC 는 브라우저 저장(IndexedDB)이 막혀 있어 모델을{" "}
+                            이 PC는 브라우저 저장(IndexedDB)이 막혀 있어 모델을{" "}
                             <b>이 탭 안에만</b> 들고 있어요. <b>이 탭을 닫지 마세요</b>. 닫으면
                             모델이 사라져 STEP 4 에서 다시 학습해야 해요. 이대로{" "}
                             <b>STEP 4</b>로 가면 그대로 판정할 수 있어요.
@@ -4035,7 +4045,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     <button
                       onClick={() => runBiasTest("before", finalAcc)}
                       disabled={running}
-                      className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                      className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Leaf className="w-4 h-4 shrink-0" />
                       {biasBusy === "test" ? pick(lang, "판정 중…", "Judging…") : pick(lang, "내 모델로 판정하기", "Judge with my model")}
@@ -4165,7 +4175,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       <button
                         onClick={addBiasFix}
                         disabled={running || biasFixCount > 0}
-                        className="inline-flex items-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3 disabled:opacity-50"
+                        className="inline-flex items-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Upload className="w-4 h-4 shrink-0" />
                         {biasBusy === "fix"
@@ -4177,7 +4187,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       <button
                         onClick={retrainForBias}
                         disabled={running || biasFixCount === 0 || !canTrain}
-                        className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-4 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-50"
+                        className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-4 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <RefreshCw className="w-4 h-4 shrink-0" />
                         {phase === "train"
@@ -4325,6 +4335,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
       <StepWizard
         storageKey={wizardKey("yolo", room)}
+        onStepChange={() => setOpError(null)}
         steps={steps}
         finish={{
           href: "/control",

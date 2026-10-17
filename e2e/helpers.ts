@@ -26,7 +26,7 @@ export async function enableTestMode(page: Page, pin: string) {
   await page.goto("/teacher");
   await page.getByLabel("테스트 모드 비밀번호").fill(pin);
   await page.getByRole("button", { name: "테스트 모드 켜기" }).click();
-  await expect(page.getByText("이 PC 는 테스트 모드가 켜져 있습니다.")).toBeVisible();
+  await expect(page.getByText("이 PC는 테스트 모드가 켜져 있습니다.")).toBeVisible();
   if (back.startsWith("http")) await page.goto(back);
 }
 

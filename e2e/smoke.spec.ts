@@ -20,6 +20,24 @@ const DIAG_LABELS = ["건강한 잎", "병해 의심", "판단보류"];
 const CAMERA_NOTES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
 const HOLD_THRESHOLD = 75;
 
+// 실제 브라우저 빌드의 DB 설정을 확인한다. 테스트 실행기의 환경변수와 다를 수 있다.
+async function hasLeaderboardDatabase(page: Page): Promise<boolean> {
+  const probe = await page.context().newPage();
+  let requested = false;
+  await probe.route("**/rest/v1/room_scores**", (route) => {
+    requested = true;
+    return route.fulfill({ json: [] });
+  });
+  try {
+    await probe.goto("/teacher");
+    const unconfigured = probe.getByText("교육용 데이터베이스가 설정되지 않은 빌드예요", { exact: false });
+    await expect.poll(async () => requested || await unconfigured.isVisible()).toBe(true);
+    return requested;
+  } finally {
+    await probe.close();
+  }
+}
+
 // PIN은 서버(.env.local의 EDU_TEST_PIN)와 같은 값이어야 한다 — 미등록 환경에서만 코드 기본값 0526
 const TEST_PIN = process.env.EDU_TEST_PIN?.trim() || "0526";
 
@@ -262,6 +280,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("딸기 익음 모드: 3단계 학습·평가·진단", async ({ page }) => {
     test.setTimeout(300_000);
     await lockRoom(page);
+    const leaderboardConfigured = await hasLeaderboardDatabase(page);
+    if (!leaderboardConfigured) test.info().annotations.push({ type: "skip assertion", description: "DB 미설정: 익음 리더보드 요청 0건 검증 생략. 잎 경로도 요청하지 않는 환경이에요." });
     const scoreRequests: string[] = [];
     await page.route(/\/api\/score|\/rest\/v1\/room_scores/, (route) => {
       scoreRequests.push(route.request().url());
@@ -293,12 +313,12 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       expect(["익음", "아직"]).toContain(row.truth);
       expect(["익음", "아직"]).toContain(row.pred);
     }
-    expect(scoreRequests).toHaveLength(0);
+    if (leaderboardConfigured) expect(scoreRequests).toHaveLength(0);
     const meta = await page.evaluate((room) => JSON.parse(localStorage.getItem("dg_leaf_model_meta:" + room)!), ROOM);
     expect(meta.task).toBe("ripeness");
     expect(meta.classNames).toEqual(["덜 익음", "반쯤 익음", "다 익음"]);
     await next.click();
-    await page.getByRole("button", { name: /실험 A 시작/ }).click();
+    await page.getByRole("button", { name: /실험 ①-A 시작/ }).click();
     await expect(next).toBeEnabled({ timeout: 120_000 });
     await next.click();
     await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").press("End");
@@ -306,7 +326,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "새 딸기 사진 진단하기", exact: true }).click();
     await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toMatch(/^(덜 익음|반쯤 익음|다 익음|판단보류) · 익음 정도 \d+%$/);
     await expect(page.getByText(/익음 정도 약 \d+%/)).toBeVisible();
-    expect(scoreRequests).toHaveLength(0);
+    if (leaderboardConfigured) expect(scoreRequests).toHaveLength(0);
   });
 
   test("3. STEP 2 — 위저드 8단계 순회·진짜 전이학습·홀드아웃 평가·리더보드 upsert·품질 실험·판단보류 실험·진단", async ({
@@ -317,6 +337,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await lockRoom(page);
     // 리더보드 쓰기는 서버(/api/score)를 거친다 — 라우트 목으로 결정적으로 검증하고,
     // 실측 점수가 라이브 리더보드에 올라가는 것도 막는다(서버가 아예 돌지 않는다).
+    const leaderboardConfigured = await hasLeaderboardDatabase(page);
     const rsPosts: Record<string, unknown>[] = [];
     await page.route("**/api/score", (route) => {
       rsPosts.push(route.request().postDataJSON() as Record<string, unknown>);
@@ -432,7 +453,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 리더보드 upsert — 방 1의 실측 검증 정확도가 %(0~100)로 서버에 POST 된다
     //   (0~1 real 변환·최고 기록 비교는 이제 서버가 한다 — app/api/score/route.ts)
     //   (교육용 Supabase env 미설정 빌드는 요청 자체가 없으므로 이 검증만 생략)
-    if (rsPosts.length > 0) {
+    if (leaderboardConfigured) {
       expect(rsPosts).toHaveLength(1);
       expect(rsPosts[0].room).toBe(1);
       expect(rsPosts[0].valAccPct as number).toBeCloseTo(state.yolo_runs[0].accuracy, 5);
@@ -480,11 +501,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 위저드 6단계(데이터 품질 실험) — 실험 A를 돌리기 전에는 다음이 잠긴다
     await nextBtn.click();
-    await expect(page.getByRole("heading", { name: "데이터 품질 실험" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "실험 ① · 데이터 품질" })).toBeVisible();
     await expect(nextBtn).toBeDisabled();
 
     // 실험 A — 클래스당 4장으로 다시 학습(임시 헤드), 실측 비교 숫자가 나란히 뜬다
-    await page.getByRole("button", { name: /실험 A 시작/ }).click();
+    await page.getByRole("button", { name: /실험 ①-A 시작/ }).click();
     // 결론 문구는 결과에 따라 갈린다 — 정확도가 떨어졌으면 "배울 재료가 부족해요",
     // 올랐으면 "이번 판은 적은 데이터가 더 나았네요…", 같으면 "두 모델의 점수가 같았어요…". 홀드아웃이 24장뿐이라
     // 뒤의 둘도 나올 수 있으므로 셋 중 하나가 뜨는 것으로 검증한다.
@@ -511,7 +532,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
     await expect(
-      page.getByRole("heading", { name: "판단보류 기준 실험" })
+      page.getByRole("heading", { name: "실험 ② · 판단보류 기준" })
     ).toBeVisible();
     await expect(nextBtn).toBeDisabled(); // 슬라이더를 움직이기 전에는 잠김
 
@@ -648,7 +669,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toHaveAttribute("href", "/teacher");
   });
 
-  // 동점은 이 수업의 기본값이다 — 홀드아웃이 8장이라 점수가 12.5%p 단위로만 움직인다.
+  // 홀드아웃의 맞힌 장수가 같으면 여러 방의 정확도가 동점일 수 있다.
   //   인덱스를 등수로 쓰던 동안, 100.0% 가 둘이어도 한 방만 1등·초록이고 다른 방은 2등이었다.
   //   그리고 표가 떠 있는 채로 갱신만 멈추면(401·503·순단) 화면이 아무 말도 하지 않아,
   //   교사는 멈춘 표를 현재 상태로 읽었다.
@@ -767,7 +788,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // "모든 방 초기화" — 이 PC 의 4번 방 진행 상태가 실제로 비워지는지 확인
     page.on("dialog", (dialog) => dialog.accept());
     await localSection.getByRole("button", { name: "모든 방 초기화 (선생님용)" }).click();
-    await expect(page.getByText("이 PC 의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요", { exact: false })).toBeVisible();
+    await expect(page.getByText("이 PC의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요", { exact: false })).toBeVisible();
     await page.getByRole("link", { name: "실습실로 ›" }).click();
     await expect(page.getByText("0 / 4")).toBeVisible(); // 방 잠금(4번)은 유지, 진행만 초기화
     await expect(page.getByText("4번 방 · 보드 esp32-04").first()).toBeVisible();
@@ -797,7 +818,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
-    await expect(page.getByText("이 PC 는 테스트 모드예요", { exact: false })).toBeVisible();
+    await expect(page.getByText("이 PC는 테스트 모드예요", { exact: false })).toBeVisible();
 
     await page.getByRole("button", { name: "1단계 견본 데이터" }).click();
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
@@ -1831,7 +1852,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("비밀번호가 맞지 않아요.")).toBeVisible();
     await pinBox.fill(TEST_PIN);
     await page.getByRole("button", { name: "테스트 모드 켜기" }).click();
-    await expect(page.getByText("이 PC 는 테스트 모드가 켜져 있습니다.")).toBeVisible();
+    await expect(page.getByText("이 PC는 테스트 모드가 켜져 있습니다.")).toBeVisible();
 
     await page.goto("/control/sensor");
     await expect(nextBtn).toBeEnabled();
@@ -2013,7 +2034,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
-    await expect(page.getByText("이 PC 는 테스트 모드예요", { exact: false })).toBeVisible();
+    await expect(page.getByText("이 PC는 테스트 모드예요", { exact: false })).toBeVisible();
 
     // ── 게이트 상태 — 학습·평가 전에는 잠긴 안내만 보이고, 실행 버튼·사진 그리드는 없다 ──
     await page.getByRole("button", { name: "7단계 판단보류 실험" }).click();

@@ -12,7 +12,7 @@
 //         반드시 바꿔 두고, 교사용 문서(강사 가이드·1분 카드)에만 적는다 — 학생 배부물
 //         (student-help·활동지)에는 적지 않는다.
 //   ▸ "이 PC 정리" 구역(LocalCleanupSection)도 학생 허브에서 이리로 옮겨 왔다 — 지우는
-//     대상이 이 PC 의 localStorage 뿐이라 서버 초기화(위 ResetPanel)와 완전히 다른데,
+//     대상이 이 PC의 localStorage 뿐이라 서버 초기화(위 ResetPanel)와 완전히 다른데,
 //     학생 허브에 나란히 있으면 그 차이가 안 보였다. PIN 도 안 걸려 있다(어차피 서버를
 //     안 건드리는 조작이라 실수로 눌려도 이 PC 진행 상태만 사라진다 — 확인창 2회가 방어선).
 import Link from "next/link";
@@ -37,6 +37,13 @@ import { fmtTime, getLang, useLang, type Lang } from "@/lib/lang";
 import { Sprout, Trophy, RotateCcw, TriangleAlert, Eraser, Laptop, FlaskConical, Cpu } from "lucide-react";
 
 const POLL_MS = 10_000;
+function updatedTime(value: string, lang: Lang): string {
+  const date = new Date(value);
+  const today = new Date();
+  const prefix = date.toDateString() === today.toDateString()
+    ? "" : `${date.getMonth() + 1}/${date.getDate()} `;
+  return prefix + fmtTime(value, lang);
+}
 
 import type { ResetTarget, ResetCode } from "@/app/api/reset/types";
 type ResetResult = {
@@ -129,9 +136,9 @@ const COPY = {
     resetFailed: (status: number) => `초기화 요청이 실패했어요. (HTTP ${status})`,
     confirmReset: "리더보드·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?",
     // 체크박스가 켜져 있으면 확인창도 그 사실을 말해야 한다 — 확인창이 서버 세 가지만
-    //   열거하는 동안 네 번째(이 PC 의 학습 모델)가 조용히 함께 지워지고 있었다.
+    //   열거하는 동안 네 번째(이 PC의 학습 모델)가 조용히 함께 지워지고 있었다.
     confirmResetWithLocal:
-      "리더보드·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC 에 저장된 15개 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
+      "리더보드·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
     localTarget: "이 PC 진행 상태·학습 모델·테스트 모드",
     localCleared: "지웠어요",
     noServiceKey:
@@ -145,19 +152,19 @@ const COPY = {
     pinLabel: "비밀번호",
     running: "지우는 중…",
     runBtn: "초기화 실행",
-    alsoLocal: "이 PC 의 진행 상태와 학습 모델도 함께 지우기",
+    alsoLocal: "이 PC의 진행 상태와 학습 모델도 함께 지우기",
     perPcNote: (
-      <>학생 PC 각각에 쌓인 진행 상태는 서버가 지울 수 없어요. 그건 각 PC 에서 이 화면(/teacher)
+      <>학생 PC 각각에 쌓인 진행 상태는 서버가 지울 수 없어요. 그건 각 PC에서 이 화면(/teacher)
       아래 &lsquo;이 PC 정리 (선생님용)&rsquo;의 &lsquo;모든 방 초기화 (선생님용)&rsquo;를 눌러 주세요.</>
     ),
     localTitle: "이 PC 정리 (선생님용)",
     localDesc: (
-      <>여기 두 버튼은 지금 이 화면을 보고 있는 PC 의 저장 공간만 지웁니다. 리더보드와 실습
-      데이터 초기화 패널은 서버 기록이고, 이 구역은 이 PC 안에만 남은 기록이에요. 학생 PC 를 정리하려면
-      그 PC 에서 이 화면을 열어 눌러 주세요.</>
+      <>여기 두 버튼은 지금 이 화면을 보고 있는 PC의 저장 공간만 지웁니다. 리더보드와 실습
+      데이터 초기화 패널은 서버 기록이고, 이 구역은 이 PC 안에만 남은 기록이에요. 학생 PC를 정리하려면
+      그 PC에서 이 화면을 열어 눌러 주세요.</>
     ),
     resetAllBtn: "모든 방 초기화 (선생님용)",
-    resetAllDone: "이 PC 의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요.",
+    resetAllDone: "이 PC의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요.",
     resetAllConfirm1: "모든 방(1~15번)의 데이터를 초기화할까요?",
     resetAllConfirm2:
       "이 PC에 저장된 15개 방의 기록이 전부 지워집니다 (다른 PC와 서버 기록은 그대로예요). 되돌릴 수 없어요. 정말 진행할까요?",
@@ -187,7 +194,7 @@ const COPY = {
     roomsPosted: (n: number, total: number) => `${total}개 방 중 ${n}개 방이 기록을 올렸어요`,
     roomsMissing: (rooms: string) => ` · 아직 없는 방 ${rooms}번`,
     notConfiguredReset:
-      "교육용 데이터베이스가 없는 빌드라 서버 초기화는 할 수 없어요. 이 PC 에 쌓인 진행 상태는 아래 ‘이 PC 정리 (선생님용)’의 ‘모든 방 초기화 (선생님용)’로 지웁니다.",
+      "교육용 데이터베이스가 없는 빌드라 서버 초기화는 할 수 없어요. 이 PC에 쌓인 진행 상태는 아래 ‘이 PC 정리 (선생님용)’의 ‘모든 방 초기화 (선생님용)’로 지웁니다.",
     thRoom: "방",
     thAcc: "검증 정확도",
     thSamples: "표본 수",
@@ -220,10 +227,10 @@ const COPY = {
     lcdLine: (name: string) => `LCD 이름 ${name}`,
     noReading: "최근 3분 안에 받은 측정값이 없습니다. 보드 전원과 WiFi를 확인해 주세요.",
     testTitle: "테스트 모드 (단계 잠금 풀기)",
-    testDesc: "이 PC 의 세부 단계 잠금과 캡스톤 4/4 잠금을 풉니다. 리허설·화면 점검용이며 12시간 뒤 자동으로 꺼집니다. 끄기는 화면 위 노란 띠에서 합니다.",
+    testDesc: "이 PC의 세부 단계 잠금과 캡스톤 4/4 잠금을 풉니다. 리허설·화면 점검용이며 12시간 뒤 자동으로 꺼집니다. 끄기는 화면 위 노란 띠에서 합니다.",
     testPinLabel: "테스트 모드 비밀번호",
     testOnBtn: "테스트 모드 켜기",
-    testOnNow: "이 PC 는 테스트 모드가 켜져 있습니다.",
+    testOnNow: "이 PC는 테스트 모드가 켜져 있습니다.",
     testHttpFail: (status: number) => `확인에 실패했습니다. (HTTP ${status})`,
     testNetFail: "확인 중 문제가 생겼습니다. 인터넷을 확인해 주세요.",
   },
@@ -339,8 +346,8 @@ function ResetPanel() {
   const lang = useLang();
   const c = COPY[lang];
   const [pin, setPin] = useState("");
-  // 기본은 꺼짐. 켜져 있으면 이 PC 의 학습 모델(IndexedDB)까지 지우는데, /teacher 는 인증이
-  //   없고 학생 허브 하단 링크로 한 번에 열린다 — 학생 PC 에서 눌리면 그 학생의 STEP 2
+  // 기본은 꺼짐. 켜져 있으면 이 PC의 학습 모델(IndexedDB)까지 지우는데, /teacher 는 인증이
+  //   없고 학생 허브 하단 링크로 한 번에 열린다: 학생 PC에서 눌리면 그 학생의 STEP 2
   //   모델이 사라진다. 교사 PC 정리는 수업 뒤 한 번뿐이라 그때 체크하면 된다.
   const [alsoLocal, setAlsoLocal] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -411,7 +418,7 @@ function ResetPanel() {
         setMessage(cc.noServiceKey);
       }
       if (alsoLocal) {
-        await resetAllRoomsFully(); // 이 PC 의 진행 상태 + 학습 모델
+        await resetAllRoomsFully(); // 이 PC의 진행 상태 + 학습 모델
         setLocalDone(true); // 결과 목록에 흔적을 남긴다 — 지운 것을 사후에 확인할 수 있게
       }
       setPin("");
@@ -578,7 +585,7 @@ function TestModePanel() {
 }
 
 // ━━━ 보드 현황판 — 15개 방 보드가 살아 있는지 교탁에서 한눈에 (2026-10-16 화면 점검 D13) ━━━
-//   ▸ 실물 수업의 가장 큰 장애는 보드다. 예전에는 학생 PC 를 돌아야만 어느 방 보드가
+//   ▸ 실물 수업의 가장 큰 장애는 보드다. 예전에는 학생 PC를 돌아야만 어느 방 보드가
 //     조용한지 알 수 있었다. 이미 열려 있는 anon 읽기 GET 두 개만 쓴다(쓰기 경로 없음).
 //   ▸ 칸에는 세 가지만 크게(방·보드 상태·STEP 2 점수) — 프로젝터에서 읽히게. 나머지는 펼침.
 //   ▸ 기준은 학생 STEP 3 화면과 같다: 50초 안이면 응답(STALE_SEC), 120초 안이면 조용함
@@ -685,7 +692,7 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
 
 // ━━━ "이 PC 정리" — 학생 허브에 있던 두 버튼(선생님용)을 그대로 이식 ━━━
 //   ▸ 위 ResetPanel과 지우는 대상이 전혀 다르다 — 저건 서버(리더보드·측정값·보드 상태),
-//     이건 **지금 이 화면을 보고 있는 PC 의 localStorage** 뿐이다. 그래서 일부러 다르게
+//     이건 **지금 이 화면을 보고 있는 PC의 localStorage** 뿐이다. 그래서 일부러 다르게
 //     그린다 — 점선 테두리·중립색 텍스트 버튼(ResetPanel의 채운 빨간 버튼과 대비), PIN 없음.
 //   ▸ 확인 흐름·완료 메시지는 학생 허브(app/control/page.tsx)에 있던 것을 그대로 가져왔다.
 function LocalCleanupSection() {
@@ -760,6 +767,7 @@ export default function TeacherPage() {
   const lang = useLang();
   const c = COPY[lang];
   const [rows, setRows] = useState<RoomScoreRow[] | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [lastAt, setLastAt] = useState<string | null>(null);
   // room_scores 테이블이 없는 DB(migration-003 미적용)인가 —
   //   구분하지 않으면 방들이 이미 평가를 마쳤는데도 화면이 계속 "마치면 올라와요"라고 한다.
@@ -778,6 +786,7 @@ export default function TeacherPage() {
       // null(미설치·순단)은 표를 지우지 않는다 — 마지막으로 받은 표를 그대로 둔다.
       //   다만 "테이블이 없다"로 확정된 상태는 교사에게 알린다(할 일이 다르다).
       if (!alive) return;
+      setLoaded(true);
       if (r) {
         setRows(r);
         setLastAt(new Date().toISOString());
@@ -833,7 +842,7 @@ export default function TeacherPage() {
         </div>
       </header>
 
-      {/* 켜진 PC 는 어느 화면에서든 보여야 한다 — 교사가 /teacher 만 띄워 둔 교탁 PC 도 마찬가지다 */}
+      {/* 켜진 PC는 어느 화면에서든 보여야 한다: 교사가 /teacher 만 띄워 둔 교탁 PC 도 마찬가지다 */}
       <TestModeBanner />
 
       <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -872,7 +881,7 @@ export default function TeacherPage() {
                 )}
                 {scored.length === 0 ? (
                   <p className="text-sm text-txt3 py-6 text-center">
-                    {tableMissing ? c.tableMissing : readFailed ? c.readFailed : c.noScores}
+                    {!loaded ? (lang === "en" ? "Loading…" : "불러오는 중…") : tableMissing ? c.tableMissing : readFailed ? c.readFailed : c.noScores}
                   </p>
                 ) : (
                   // 띄워 두는 화면이라 투영용 크기 — 방 번호 순, 순위 열·1등 강조 없음
@@ -901,7 +910,7 @@ export default function TeacherPage() {
                               {r.samples != null ? c.samplesLabel(r.samples) : "—"}
                             </td>
                             <td className="px-3 py-2.5 font-mono text-txt3 whitespace-nowrap text-sm">
-                              {fmtTime(r.updated_at, lang)}
+                              {updatedTime(r.updated_at, lang)}
                             </td>
                           </tr>
                         ))}
@@ -918,7 +927,7 @@ export default function TeacherPage() {
                 {lastAt && (
                   <p className="mt-2 text-xs text-txt3 inline-flex items-center gap-1.5">
                     <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                    {c.lastUpdated(fmtTime(lastAt, lang))}
+                    {c.lastUpdated(updatedTime(lastAt, lang))}
                   </p>
                 )}
               </section>

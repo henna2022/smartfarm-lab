@@ -23,7 +23,7 @@ import { CodeView, useRequireRoom, CodeCell, SkipNote } from "../shared";
 import { StationShell } from "../stationShell";
 import { SKY_EN, AI_LABEL_EN } from "../displayMaps";
 import { parseRuleCell, isDeadRulePair } from "./parseRuleCell";
-import { FARM_VARS, checkVarName } from "./farmVars";
+import { FARM_VARS, RIPENESS_FARM_VARS, checkVarName } from "./farmVars";
 import { checkHysteresis } from "./checkHysteresis";
 import {
   CONDITIONS,
@@ -158,14 +158,14 @@ const RULE_BUILDER_COPY = {
       </>
     ),
     cellGuide:
-      "Write variable and action function names exactly as shown on the board. Join two conditions with and, and the rule fires only when both are true. The board example: if hum > 80 and temp > 30: fan_on()",
+      "Write variable and action function names exactly as shown on the whiteboard. Join two conditions with and, and the rule fires only when both are true. The whiteboard example: if hum > 80 and temp > 30: fan_on()",
     cellRun: "Add",
     cellAdded: "Rule added. Check the list below.",
     builderToggle: "If the code feels hard, build with buttons",
     varTitle: "① Name the data you made today",
     varGuide:
-      "Before writing rules, name the nine values you produced today. The values are already here; you just type the names on the left. Don't invent the names: find each meaning in the variable table on the board and copy the name exactly.",
-    varRule: "Copy the names from the variable table on the board: all lowercase, meaning visible (soil, not s), words joined with _.",
+      "Before writing rules, name the nine values you produced today. The values are already here; you just type the names on the left. Don't invent the names: find each meaning in the variable table on the whiteboard and copy the name exactly.",
+    varRule: "Copy the names from the variable table on the whiteboard: all lowercase, meaning visible (soil, not s), words joined with _.",
     varProgress: (n: number, total: number) => `Named ${n}/${total}`,
     varDone: "All nine are named. Now you'll write rules with those names.",
     ruleTitle: "② Write your rule",
@@ -237,6 +237,8 @@ function farmVarValue(name: string, s: Sit): string {
       return s.aiLabel === "병해 의심" ? "True" : "False";
     case "pest":
       return s.aiLabel === "해충 흔적" ? "True" : "False";
+    case "ripe":
+      return s.ripe ? "True" : "False";
     case "fruit":
       return s.fruit ? "True" : "False";
     case "wilting":
@@ -244,6 +246,23 @@ function farmVarValue(name: string, s: Sit): string {
     default:
       return "";
   }
+}
+
+function roomUsesRipeness(room: string): boolean {
+  if (safeGet(`dg_yolo_task:${room}`) === "ripeness") return true;
+  try {
+    return JSON.parse(safeGet(`dg_leaf_model_meta:${room}`) ?? "null")?.task === "ripeness";
+  } catch {
+    return false;
+  }
+}
+
+function ruleCopy(lang: Lang, isRipeness: boolean) {
+  const c = RULE_BUILDER_COPY[lang];
+  if (!isRipeness) return c;
+  const ten = (s: string) => s.replaceAll("아홉", "열").replaceAll("nine", "ten");
+  return { ...c, varGuide: ten(c.varGuide), varDone: ten(c.varDone),
+    ruleLocked: ten(c.ruleLocked), ruleLockedShort: ten(c.ruleLockedShort) };
 }
 
 function FarmDataCell({
@@ -256,7 +275,9 @@ function FarmDataCell({
   onDoneChange: (done: boolean) => void;
 }) {
   const lang = useLang();
-  const c = RULE_BUILDER_COPY[lang];
+  const isRipeness = roomUsesRipeness(room);
+  const c = ruleCopy(lang, isRipeness);
+  const farmVars = isRipeness ? RIPENESS_FARM_VARS : FARM_VARS;
   // 통과한 줄만 저장한다 (오답은 남기지 않는다 — 새로고침이 곧 새 시도)
   const [solved, setSolved] = useState<Record<string, boolean>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -280,7 +301,7 @@ function FarmDataCell({
         const parsed: unknown = raw ? JSON.parse(raw) : null;
         if (!parsed || typeof parsed !== "object") return {};
         const out: Record<string, boolean> = {};
-        for (const v of FARM_VARS) {
+        for (const v of farmVars) {
           if ((parsed as Record<string, unknown>)[v.name] === true) out[v.name] = true;
         }
         return out;
@@ -290,7 +311,7 @@ function FarmDataCell({
     });
     setDrafts({});
     setErrors({});
-  }, [room]);
+  }, [room, farmVars]);
 
   // 테스트 모드 정답 채우기 — 아홉 줄을 한 번에 채운다. 위 방 전환 효과 뒤에 두어야
   // 한다(먼저면 방 전환 효과의 setDrafts({})가 방금 채운 값을 지워 버린다).
@@ -298,17 +319,17 @@ function FarmDataCell({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 정답이 채워지거나 지워질 때만 반응한다(타이핑 중에는 발동하지 않는다)
     setDrafts((d) =>
       Object.fromEntries(
-        FARM_VARS.map((v) => {
+        farmVars.map((v) => {
           const a = ta?.[`app.farmVar.${v.name}`];
           const cur = d[v.name] ?? "";
           return [v.name, a !== undefined ? cur || a : cur === v.name ? "" : cur];
         })
       )
     );
-  }, [ta, room]);
+  }, [ta, room, farmVars]);
 
-  const doneCount = FARM_VARS.filter((v) => solved[v.name]).length;
-  const allDone = doneCount === FARM_VARS.length;
+  const doneCount = farmVars.filter((v) => solved[v.name]).length;
+  const allDone = doneCount === farmVars.length;
 
   useEffect(() => {
     onDoneChange(allDone);
@@ -323,7 +344,7 @@ function FarmDataCell({
     else document.getElementById(target)?.focus();
   }, [solved]);
 
-  const submit = (spec: (typeof FARM_VARS)[number]) => {
+  const submit = (spec: (typeof farmVars)[number]) => {
     const res = checkVarName(spec, drafts[spec.name] ?? "", lang);
     if (!res.ok) {
       setErrors((e) => ({ ...e, [spec.name]: res.error }));
@@ -341,9 +362,9 @@ function FarmDataCell({
     });
     // 다음 미완료 줄(순서상 아래쪽 우선, 없으면 처음부터)로 포커스를 옮긴다.
     // 없으면(=이번이 마지막) 완료 문구로 옮긴다. 위 useEffect가 solved 커밋 이후에 실행한다.
-    const idx = FARM_VARS.findIndex((f) => f.name === spec.name);
-    const remaining = FARM_VARS.filter((f) => f.name !== spec.name && !solved[f.name]);
-    const next = remaining.find((f) => FARM_VARS.indexOf(f) > idx) ?? remaining[0];
+    const idx = farmVars.findIndex((f) => f.name === spec.name);
+    const remaining = farmVars.filter((f) => f.name !== spec.name && !solved[f.name]);
+    const next = remaining.find((f) => farmVars.indexOf(f) > idx) ?? remaining[0];
     pendingFocusRef.current = next ? `farmvar-${next.name}` : "__done__";
   };
 
@@ -364,12 +385,12 @@ function FarmDataCell({
           }`}
           role="status"
         >
-          {c.varProgress(doneCount, FARM_VARS.length)}
+          {c.varProgress(doneCount, farmVars.length)}
         </span>
       </div>
 
       <div className="py-3 font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed overflow-x-auto thin-scroll">
-        {FARM_VARS.map((v, i) => {
+        {farmVars.map((v, i) => {
           const ok = !!solved[v.name];
           const err = errors[v.name];
           return (
@@ -458,7 +479,7 @@ const RULE_ORDER = [
 
 function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
   const lang = useLang();
-  const c = RULE_BUILDER_COPY[lang];
+  const c = ruleCopy(lang, roomUsesRipeness(room));
   const ta = useTestAnswers();
   const [condIdx, setCondIdx] = useState<number | "">("");
   // 결합 규칙(and)의 둘째 조건 — 비워 두면 조건 하나짜리 규칙이 된다
@@ -1350,7 +1371,7 @@ const REAL_APP_BRIDGE_COPY = {
     title: "실제 스마트팜 서비스는?",
     body: (
       <>
-        네가 연결한 4가지(<b className="text-txt">날씨·AI·센서·카메라</b>)가 실제 앱에서도 똑같이
+        여러분이 연결한 4가지(<b className="text-txt">날씨·AI·센서·카메라</b>)가 실제 앱에서도 똑같이
         작동해요. 실제 앱은 <b className="text-g1">진짜 기상청 API</b>·
         <b className="text-g1">진짜 AI 모델(HuggingFace)</b>·
         <b className="text-g1">진짜 ESP32 센서</b>를 써요. 여기서 배운 구조가 실제 서비스의
@@ -1463,7 +1484,9 @@ export default function AppPreviewPage() {
 
   return (
     <StationShell room={room} state={state}>
-      {locked ? (
+      {!mounted || !room ? (
+        <p role="status" className="py-10 text-center text-txt3">{pick(lang, "불러오는 중…", "Loading…")}</p>
+      ) : locked ? (
         <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
           <h1 className="text-2xl font-extrabold mb-1.5">{c.lockedTitle}</h1>
           <p className="text-sm text-txt2 leading-relaxed mb-4">{c.lockedBody(done)}</p>

@@ -166,7 +166,7 @@ const QUIZZES_EN: Quiz[] = [
     options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
     answer: "UPDATE",
     explain:
-      "UPDATE changes a row that already exists; INSERT adds a brand-new row. In STEP 3, when you typed a command to show your name on the LCD and test the GPIO pins, that statement was update ... set ... where ... (if your seat ran in virtual mode, you read the same statement from the board work). Readings piling up is INSERT; changing one state value is UPDATE.",
+      "UPDATE changes a row that already exists; INSERT adds a brand-new row. In STEP 3, when you typed a command to show your name on the LCD and test the GPIO pins, that statement was update ... set ... where ... (if your seat ran in practice mode, you read the same statement from the whiteboard). Readings piling up is INSERT; changing one state value is UPDATE.",
   },
   {
     type: "ox",

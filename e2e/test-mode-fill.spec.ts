@@ -351,7 +351,7 @@ test.describe("브라우저 — 실물 보드 차단", () => {
     await lockRoom(page);
     await enableTestMode(page, TEST_PIN); // 스위치는 /teacher 「이 PC 정리」에 있다
     await page.goto("/control");
-    await expect(page.getByText("이 PC 는 테스트 모드예요", { exact: false })).toBeVisible();
+    await expect(page.getByText("이 PC는 테스트 모드예요", { exact: false })).toBeVisible();
 
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: /이 방 초기화/ }).click();

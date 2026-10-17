@@ -393,7 +393,7 @@ function SqlSelectStep({
           {pick(
             lang,
             "판서의 SELECT 문장을 한 글자도 빠뜨리지 말고 그대로 옮겨 써요. 이 표에서 보드를 가리키는 칸은 device_id예요.",
-            "Copy the SELECT statement from the board exactly, character for character. In this table the board column is device_id."
+            "Copy the SELECT statement from the whiteboard exactly, character for character. In this table the board column is device_id."
           )}
         </p>
 
@@ -461,7 +461,7 @@ function SqlSelectStep({
             {lang === "en" ? (
               real ? (
                 <>
-                  Try <span className="font-mono">{countExample}</span>: it counts rows instead of
+                  Try <span className="font-mono">{countExample}</span> It counts rows instead of
                   listing them. Run it again in 30 seconds and count how many more rows appeared.
                   Proof that an INSERT lands every few seconds. It is set to every 2 seconds but
                   measures slower, because the board does{" "}
@@ -470,7 +470,7 @@ function SqlSelectStep({
                 </>
               ) : (
                 <>
-                  Try <span className="font-mono">{countExample}</span>: it counts rows instead of
+                  Try <span className="font-mono">{countExample}</span> It counts rows instead of
                   listing them. Run it, then go back to <b>② Measurement</b>, send a few more
                   readings, and count again. It grows by exactly what you sent. A real board does
                   this <b>by itself</b> every 2 seconds, so the number climbs on its own. Even then
@@ -512,7 +512,7 @@ export default function SensorStationPage() {
   const lang = useLang();
   const [room] = useRoom();
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
-  const deviceId = `esp32-${room.padStart(2, "0")}`;
+  const deviceId = room ? `esp32-${room.padStart(2, "0")}` : "…";
   const configured = eduConfigured();
 
   // checking: 실물 보드가 살아있는지 확인 중 / real: 실물 / virtual: 시뮬레이션
@@ -579,7 +579,7 @@ export default function SensorStationPage() {
             {pick(
               lang,
               "보드가 응답하지 않으면 체험 모드로 자동 전환돼요.",
-              "If the board doesn't answer, we'll switch to virtual mode automatically."
+              "If the board doesn't answer, we'll switch to practice mode automatically."
             )}
           </p>
         </div>
@@ -613,7 +613,7 @@ export default function SensorStationPage() {
               {lang === "en" ? (
                 probeFailed ? (
                   <>
-                    <b className="text-[#B45309]">Running in virtual mode</b>:{" "}
+                    <b className="text-[#B45309]">Running in practice mode</b>:{" "}
                     we couldn&apos;t reach the practice database, so we can&apos;t tell whether
                     your board (
                     <span className="font-mono">{deviceId}</span>) is alive. Check the internet
@@ -621,7 +621,7 @@ export default function SensorStationPage() {
                   </>
                 ) : (
                   <>
-                    <b className="text-[#B45309]">Running in virtual mode</b>: your board (
+                    <b className="text-[#B45309]">Running in practice mode</b>: your board (
                     <span className="font-mono">{deviceId}</span>) has no recent data. Check the
                     board’s power and WiFi, then look again. Meanwhile the activity continues as a
                     simulation.
@@ -1422,7 +1422,7 @@ function RealSensorLab({
                   {lang === "en" ? (
                     <>
                       The database connection keeps failing. Check your internet, or use
-                      &lsquo;Switch to virtual mode&rsquo; below to keep going.
+                      &lsquo;Switch to practice mode&rsquo; below to keep going.
                     </>
                   ) : (
                     <>
@@ -2184,7 +2184,7 @@ function RealSensorLab({
           className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-g3"
         >
           <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-          {pick(lang, "체험 모드로 전환 (시뮬레이션 실습)", "Switch to virtual mode (simulation practice)")}
+          {pick(lang, "체험 모드로 전환 (시뮬레이션 실습)", "Switch to practice mode (simulation practice)")}
         </button>
       </div>
     </StationShell>

@@ -59,10 +59,12 @@ export function StepWizard({
   storageKey,
   steps,
   finish,
+  onStepChange,
 }: {
   /** 방+스텝별 저장 키 — lib/sim 의 wizardKey(station, room) 사용 */
   storageKey: string;
   steps: WizardSubStep[];
+  onStepChange?: () => void;
   /** 마지막 단계에서 「다음 ›」 자리에 그리는 끝 버튼. 네 STEP 의 출구를 이 한 자리로 모은다
    *  (예전에는 STEP 마다 오른쪽 단 배너·중간 단계 배너로 갈려, STEP 2 ⑨ 는 출구가 없었다).
    *  ready=false 면 잠그고 hint 를 옆에 보인다 (테스트 모드는 예외). */
@@ -146,6 +148,7 @@ export function StepWizard({
   const go = (to: number, markDone = false) => {
     navigated.current = true;
     const next = Math.min(Math.max(0, to), steps.length - 1);
+    if (next !== nav.i) onStepChange?.();
     setFurthest((f) => (next > f ? next : f));
     setNav((n) => ({
       i: next,

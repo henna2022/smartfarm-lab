@@ -101,7 +101,7 @@ function noteDisplay(lang: Lang, note: string): string {
     const prediction = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(ripe[1]);
     return `${prediction ? aiLabelText(prediction[1], lang) + " " + prediction[2] + "%" : ripe[1]} · ${ripe[2]}% ripe`;
   }
-  const m = /^(.+?)\s(\d+)%$/.exec(note);
+  const m = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(note);
   if (m) {
     const label = AI_LABEL_EN[m[1]];
     if (label) return `${label} ${m[2]}%`;
@@ -140,7 +140,7 @@ type CamPhase = "idle" | "connecting" | "live";
 type FbPhase = "idle" | "connecting" | "ready";
 type Shot = { thumb: string; pred: Prediction | null };
 
-// ━━━ 화면 문구 — ko/en (lib/lang.ts COPY 패턴) ━━━
+// ━━━ 화면 문구: ko/en (getCopy에서 학습 모드별 문구 선택) ━━━
 //   저장 데이터(SCENES·HOLD_LABEL·판정 라벨 문자열)는 여기 포함하지 않는다 — 위쪽
 //   NOTE_DISPLAY_EN(장면 라벨)·AI_LABEL_EN(판정 라벨, ../displayMaps)이 표시 전용 매핑을 담당한다.
 const getCopy = (isRipeness = false) => ({
@@ -226,16 +226,16 @@ const getCopy = (isRipeness = false) => ({
       ),
       blockedTitle: (
         <>
-          <AlertTriangle className="w-4 h-4 shrink-0" /> 이 PC는 브라우저 저장(IndexedDB)이
-          제한돼 있어요. 같은 탭에서 STEP 2를 마치고 오면 돼요.
+          <AlertTriangle className="w-4 h-4 shrink-0" /><span> 이 PC는 브라우저 저장(IndexedDB)이
+          제한돼 있어요. 같은 탭에서 STEP 2를 마치고 오면 돼요.</span>
         </>
       ),
       blockedBody: "STEP 2 학습 기록은 있지만 모델을 다시 불러올 수 없었어요. 이 탭 그대로 STEP 2에서 학습·평가를 마친 뒤 돌아오면 AI 판정을 쓸 수 있어요.",
       blockedCta: "STEP 2로 가서 평가까지 마치기",
       noneTitle: (
         <>
-          <AlertTriangle className="w-4 h-4 shrink-0" /> 저장된 모델이 없어요. STEP 2의
-          홀드아웃 평가까지 마쳐야 모델이 저장돼요.
+          <AlertTriangle className="w-4 h-4 shrink-0" /><span> 저장된 모델이 없어요. STEP 2의
+          홀드아웃 평가까지 마쳐야 모델이 저장돼요.</span>
         </>
       ),
       noneBody: (
@@ -432,16 +432,16 @@ const getCopy = (isRipeness = false) => ({
       ),
       blockedTitle: (
         <>
-          <AlertTriangle className="w-4 h-4 shrink-0" /> This PC restricts browser storage
-          (IndexedDB): finish STEP 2 in this same tab to fix it.
+          <AlertTriangle className="w-4 h-4 shrink-0" /><span> This PC restricts browser storage
+          (IndexedDB): finish STEP 2 in this same tab to fix it.</span>
         </>
       ),
       blockedBody: "There's a training record from STEP 2, but the model couldn't be reloaded. Finish training and evaluation in STEP 2 in this same tab, then come back to use AI judgment.",
       blockedCta: "Go finish evaluation in STEP 2",
       noneTitle: (
         <>
-          <AlertTriangle className="w-4 h-4 shrink-0" />{" "}No saved model yet. Finish STEP
-          2&apos;s holdout evaluation to save one.
+          <AlertTriangle className="w-4 h-4 shrink-0" /><span>{" "}No saved model yet. Finish STEP
+          2&apos;s holdout evaluation to save one.</span>
         </>
       ),
       noneBody: (
@@ -495,8 +495,8 @@ const getCopy = (isRipeness = false) => ({
       ],
       codeSlotLabel: "judgment result",
       codeGateBody:
-        "The Shoot · AI judgment button turns on only after you type these two lines yourself and run them. Copy the two lines from the board exactly. Semicolons (;) included.",
-      codeGatePlaceholder: "Type the two lines of code from the board exactly",
+        "The Shoot · AI judgment button turns on only after you type these two lines yourself and run them. Copy the two lines from the whiteboard exactly. Semicolons (;) included.",
+      codeGatePlaceholder: "Type the two lines of code from the whiteboard exactly",
       codeRescueLabel: "Paste & run",
       codeGateDoneNote: "You ran the code! From now on, the button alone runs this same code.",
       captureGuidance:
@@ -655,7 +655,8 @@ export default function CameraStationPage() {
   const trainerRef = useRef<Trainer | null>(null);
   const modelRef = useRef<LoadedModel | null>(null); // 판정용 head (렌더링에는 안 씀)
   const [modelMeta, setModelMeta] = useState<LoadedModel["meta"] | null>(null);
-  const isRipeness = modelMeta?.task === "ripeness";
+  const [blockedTask, setBlockedTask] = useState<LoadedModel["meta"]["task"]>();
+  const isRipeness = (modelMeta?.task ?? blockedTask) === "ripeness";
   const c = getCopy(isRipeness)[lang];
   // "blocked": 학습 메타는 있는데 모델을 못 불러옴 — 브라우저 저장(IndexedDB)이 제한된 PC.
   //            (같은 탭에서 STEP 2를 마치고 오면 trainer의 메모리 폴백으로 "ready"가 된다)
@@ -720,6 +721,7 @@ export default function CameraStationPage() {
         if (!aliveFlag) return;
         setModelStatus("loading");
         setModelMeta(null);
+        setBlockedTask(undefined);
         const loaded = await t.loadHead(room);
         if (!aliveFlag) return;
         if (loaded) {
@@ -730,7 +732,9 @@ export default function CameraStationPage() {
           t.loadExtractor().catch(() => undefined);
         } else {
           // 메타는 있는데 모델 로드 실패 → IndexedDB가 제한된 PC (새 탭/새로고침 상태)
-          setModelStatus(t.getMeta(room) ? "blocked" : "none");
+          const meta = t.getMeta(room);
+          setBlockedTask(meta?.task);
+          setModelStatus(meta ? "blocked" : "none");
         }
       } catch {
         if (aliveFlag) setModelStatus("none");
@@ -1652,7 +1656,7 @@ export default function CameraStationPage() {
               ]}
               rows={state.camera_frames}
               emptyHint={c.record.supabaseEmptyHint}
-              format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "—"))}
+              format={(k, v) => (k === "created_at" ? new Date(String(v)).toLocaleTimeString("en-GB", { hour12: false }) : String(v ?? "…"))}
             />
 
             {/* 🔗 개념 연결 — STEP2 AI + 실물 카메라 = 자동 병해 감시 (캡스톤 예습) */}
@@ -1694,7 +1698,7 @@ export default function CameraStationPage() {
         <div className="mt-4 rounded-xl bg-[#fffbeb] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="text-sm font-bold text-[#B45309] flex items-center gap-2 flex-1 min-w-[220px]">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            {c.banner.text}
+            <span>{c.banner.text}</span>
           </p>
           <button
             onClick={retryReal}

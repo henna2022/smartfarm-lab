@@ -69,8 +69,8 @@ const ACTION_FNS: Record<string, string> = {
 
 const SEMI_KO = "파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요.";
 const SEMI_EN = "Python doesn't use semicolons. Unlike JavaScript.";
-const LOWER_KO = "파이썬은 소문자로 써요.";
-const LOWER_EN = "Python is written in lowercase.";
+const LOWER_KO = "if·and 같은 파이썬 낱말은 소문자로 써요. 변수·행동 이름도 이 수업에서는 소문자로 써요.";
+const LOWER_EN = "Python keywords such as if and and are lowercase. In this class, variable and action names are lowercase too.";
 
 type Matched = { source: Station; condition: string };
 
@@ -221,7 +221,7 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
         return pick(
           lang,
           `기준값은 판서대로 써요: ${varName} ${spec.op} ${spec.value}. ${tk}`,
-          `Use the threshold from the board: ${varName} ${spec.op} ${spec.value}. ${te}`
+          `Use the threshold from the whiteboard: ${varName} ${spec.op} ${spec.value}. ${te}`
         );
       }
       iRef.i += valTok.length;
@@ -331,7 +331,7 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
     return pick(
       lang,
       `「${condBare || condTok}」는 오늘 배운 변수가 아니에요. 판서의 변수 표에서 골라요.`,
-      `"${condBare || condTok}" isn't one of today's variables. Pick one from the board.`
+      `"${condBare || condTok}" isn't one of today's variables. Pick one from the whiteboard.`
     );
   };
 
@@ -482,7 +482,7 @@ export function parseRuleCell(input: string, lang: Lang): RuleParse {
       return m(`${LOWER_KO} 지금 입력: 「${actTok}」`, `${LOWER_EN} You typed: "${actTok}"`);
     return m(
       `「${actBare || actTok}」는 오늘 배운 행동 함수가 아니에요. 판서의 행동 표에서 골라요.`,
-      `"${actBare || actTok}" isn't one of today's action functions. Pick one from the board.`
+      `"${actBare || actTok}" isn't one of today's action functions. Pick one from the whiteboard.`
     );
   }
   if (actTok !== `${actBare}()`) {
