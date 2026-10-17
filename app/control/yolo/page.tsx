@@ -1390,6 +1390,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         savedOk = false;
       }
       setModelSaved(savedOk);
+      if (savedOk) setSavedMeta({ accuracy }); // ⑤·⑧·⑨ 저장 모델 안내가 옛 정확도를 보이지 않게
       activateStation(room, "yolo", { accuracy, images: totalSamples });
       setOpError(null); // 앞선 중단 안내가 남아 있었다면 성공과 함께 걷어낸다
       setEvaluated(true);
@@ -1871,6 +1872,38 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   };
 
   // ━━━ 세부 단계 구성 — 한 화면에 하나씩 (StepWizard) ━━━
+  // 새로 고침 뒤 — 화면의 학습 상태(견본·모델)는 메모리라 사라졌지만 저장된 모델은 남아 있다.
+  //   ⑤·⑧·⑨가 "아직 안 했어요"라고 사실과 다르게 말하지 않고, 지금 실제로 할 수 있는 일을 말한다.
+  //   ⑤·⑨는 이번 시간에 학습을 시작하면(phase 가 idle 이 아니면) 원래 안내로 돌아간다.
+  const savedModelCard = savedMeta && (
+    <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+      <p className="text-sm sm:text-base text-txt2 leading-relaxed">
+        {pick(
+          lang,
+          <>
+            학습해 둔 모델(홀드아웃 정확도 {savedMeta.accuracy}%)은 <b>STEP 4</b>에서 그대로 쓸 수 있어요.
+          </>,
+          <>
+            <b>STEP 4</b> can still use the trained model (holdout accuracy {savedMeta.accuracy}%).
+          </>
+        )}
+      </p>
+      <p className="text-sm text-txt3 leading-relaxed mt-2.5">
+        {pick(
+          lang,
+          <>
+            새로고침하면 견본과 학습 상태가 지워져요. 이 단계를 다시 하려면 <b>① 견본 데이터</b>부터
+            학습·평가를 다시 해요.
+          </>,
+          <>
+            Refreshing clears the samples and training. To redo this step, train and evaluate again
+            from <b>step 1 (Samples)</b>.
+          </>
+        )}
+      </p>
+    </div>
+  );
+
   const steps: WizardSubStep[] = [
     // ── ① 견본 데이터 불러오기 ──
     {
@@ -2359,9 +2392,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             </p>
           )}
 
-          {/* 심화 미션 — 정상 곡선을 한 번 본 뒤에만 띄운다. 첫 학습부터 0.1 로 돌리면
-              비교할 정상 판이 없어 "망가진 판"을 정상으로 오해한다. */}
-          {curve.length > 0 && (
+          {/* 심화 미션 — 정상 곡선을 한 번 끝까지 본 뒤에만 띄운다. 첫 학습부터 0.1 로 돌리면
+              비교할 정상 판이 없어 "망가진 판"을 정상으로 오해한다. 학습 도중(curve 만 있을 때)에는 안 띄운다. */}
+          {phase === "done" && (
           <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
             <Target className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
@@ -2639,7 +2672,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       readyHint: pick(lang, "홀드아웃 테스트를 마치면 다음으로 갈 수 있어요.", "Finish the holdout test to move on."),
       content:
         phase !== "done" ? (
-          <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+          (phase === "idle" && savedModelCard) || <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
             <p className="text-sm sm:text-base text-txt3">
               {pick(
                 lang,
@@ -3811,37 +3844,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   </div>
                 )}
               </div>
-            ) : savedMeta ? (
-              // 새로 고침 뒤 — 화면의 학습 상태(견본·모델)는 메모리라 사라졌지만
-              // 저장된 모델은 남아 있다. 같은 화면에 "아직 못 해요"와 "다 됐어요"가
-              // 같이 뜨던 모순을 없애고, 지금 실제로 할 수 있는 일을 말한다.
-              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                <p className="text-sm sm:text-base text-txt2 leading-relaxed">
-                  {pick(
-                    lang,
-                    <>
-                      학습해 둔 모델(홀드아웃 정확도 {savedMeta.accuracy}%)은 <b>STEP 4</b>에서
-                      그대로 쓸 수 있어요.
-                    </>,
-                    <>
-                      <b>STEP 4</b> can still use the trained model (holdout accuracy{" "}
-                      {savedMeta.accuracy}%).
-                    </>
-                  )}
-                </p>
-                <p className="text-sm text-txt3 leading-relaxed mt-2.5">
-                  {pick(
-                    lang,
-                    <>
-                      여기서 다시 진단하려면 <b>① 견본 데이터</b>부터 학습·평가를 다시 해요.
-                    </>,
-                    <>
-                      To diagnose here again, redo training and evaluation from{" "}
-                      <b>step 1 (Samples)</b>.
-                    </>
-                  )}
-                </p>
-              </div>
+            ) : savedModelCard ? (
+              savedModelCard
             ) : (
               <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                 <p className="text-sm sm:text-base text-txt3">
@@ -3941,11 +3945,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             title: pick(lang, "데이터 편향 찾기", "Find the data bias"),
             sub: pick(
               lang,
-              "건강한 잎인데 왜 병해라고 할까요? 이유를 찾고, 데이터를 고쳐 다시 학습해요",
-              "Why does it call a healthy leaf diseased? Find the reason, fix the data, and train again"
+              "새 사진으로 내 모델을 시험하고, 결과의 이유를 찾아 데이터를 고쳐 다시 학습해요",
+              "Test your model on new photos, find the reason behind the result, fix the data, and train again"
             ),
             content: !evaluated && !biasBefore ? (
-              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm text-sm text-txt2">
+              (phase === "idle" && savedModelCard) || <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm text-sm text-txt2">
                 {pick(lang, "⑤ 홀드아웃 평가를 마치면 열려요.", "Opens once step 5 (Evaluation) is done.")}
               </div>
             ) : (

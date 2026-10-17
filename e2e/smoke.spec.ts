@@ -661,6 +661,12 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 위저드 위치는 방별로 저장. 새로고침해도 9단계(편향 찾기)에서 이어진다
     await page.reload();
     await expect(page.getByRole("heading", { name: "데이터 편향 찾기" })).toBeVisible();
+    // 견본·학습 상태는 사라져도 저장된 모델은 남아 있다 — ⑨·⑤가 「아직 안 했어요」라고 하지 않는다
+    await expect(page.getByText("에서 그대로 쓸 수 있어요", { exact: false })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("⑤ 홀드아웃 평가를 마치면 열려요.")).toHaveCount(0);
+    await page.getByRole("button", { name: "5단계 홀드아웃 평가" }).click();
+    await expect(page.getByText("에서 그대로 쓸 수 있어요", { exact: false })).toBeVisible();
+    await expect(page.getByText("학습 단계를 마치면 시험을 볼 수 있어요.")).toHaveCount(0);
     // 완료한 단계는 상단 칩으로 되돌아갈 수 있다
     await page.getByRole("button", { name: "1단계 견본 데이터" }).click();
     await expect(
