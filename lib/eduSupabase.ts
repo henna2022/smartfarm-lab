@@ -456,6 +456,59 @@ export async function upsertRoomScoreIfBetter(
   }
 }
 
+// ━━━ 캡스톤 「자동 스마트팜 대결」 순위 (room_farm_scores, migration-008) ━━━
+//   리더보드와 같은 구조: 읽기는 anon 직접, 쓰기는 서버(/api/farm-score) 경유.
+//   "표가 없다" 판정도 같은 기간제(ROOM_SCORES_RETRY_MS)다.
+export interface FarmScoreRow {
+  room: number;
+  disease_score: number | null; // 병해 대결: 지킨 포기 − 헛걸음 (0~100)
+  growth_score: number | null; // 생육 대결: 가상 순수익(원)
+  updated_at: string;
+}
+let farmScoresMissingAt = 0;
+const farmScoresMissing = () =>
+  farmScoresMissingAt > 0 && Date.now() - farmScoresMissingAt < ROOM_SCORES_RETRY_MS;
+
+/** DB에 room_farm_scores 표가 있다고 알려져 있는가 — false면 migration-008 실행 필요 */
+export function farmScoresAvailable(): boolean {
+  return !farmScoresMissing();
+}
+
+export async function fetchFarmScores(): Promise<FarmScoreRow[] | null> {
+  if (!eduConfigured() || farmScoresMissing()) return null;
+  try {
+    return await rest<FarmScoreRow[]>(
+      "room_farm_scores?select=room,disease_score,growth_score,updated_at&order=room.asc&limit=15"
+    );
+  } catch (err) {
+    if (/HTTP (400|404|406)/.test(err instanceof Error ? err.message : "")) farmScoresMissingAt = Date.now();
+    return null;
+  }
+}
+
+/** 대결 한 판의 점수를 올린다. 실패·미설치는 조용히 false (학생 화면은 점수를 그대로 보여 준다) */
+export async function postFarmScore(
+  room: number,
+  kind: "disease" | "growth",
+  score: number
+): Promise<boolean> {
+  if (!eduConfigured() || farmScoresMissing()) return false;
+  try {
+    const res = await fetch("/api/farm-score", {
+      method: "POST",
+      signal: AbortSignal.timeout(12_000),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ room, kind, score }),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { posted?: boolean; tableMissing?: boolean };
+    if (data.tableMissing) farmScoresMissingAt = Date.now();
+    return data.posted === true;
+  } catch {
+    return false;
+  }
+}
+
 /** created_at → "몇 초 전인지" (음수 방지: PC와 서버 시계가 어긋나도 0으로 클램프) */
 export function secondsSince(createdAt: string, now: number = Date.now()): number {
   const t = new Date(createdAt).getTime();

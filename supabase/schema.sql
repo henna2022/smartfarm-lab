@@ -156,6 +156,23 @@ create policy "edu anon update room_scores"
 revoke insert, update, delete on public.room_scores from anon;
 grant  select, insert, update on public.room_scores to   anon;
 
+-- ━━━ 6-2) 캡스톤 「자동 스마트팜 대결」 순위표 (migration-008 과 같다) ━━━
+-- 방당 한 행, 쓰기는 서버(/api/farm-score)가 서비스 키로만 한다. anon 은 select 만.
+create table if not exists public.room_farm_scores (
+  room          int primary key check (room between 1 and 15),
+  disease_score int check (disease_score between 0 and 100),
+  growth_score  int check (growth_score between -1000000 and 1000000),
+  updated_at    timestamptz not null default now()
+);
+alter table public.room_farm_scores enable row level security;
+drop policy if exists "edu anon select room_farm_scores" on public.room_farm_scores;
+create policy "edu anon select room_farm_scores"
+  on public.room_farm_scores for select
+  to anon
+  using (true);
+revoke insert, update, delete on public.room_farm_scores from anon;
+grant  select on public.room_farm_scores to anon;
+
 -- ━━━ 7) 수업 후 초기화 ━━━
 -- 다음 수업 전에 측정값만 싹 비우고 싶으면 아래 한 줄의 주석을 풀어 실행:
 -- truncate sensor_readings;

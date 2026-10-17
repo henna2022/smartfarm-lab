@@ -39,6 +39,7 @@ import {
   initSit,
 } from "./ruleDefs";
 import { RealActuatorBridge } from "./RealActuatorBridge";
+import { FarmBattle } from "./FarmBattle";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { eduConfigured } from "@/lib/eduSupabase";
 import { rememberFilledRule, useTestAnswers, useTestFill, useTestMode } from "@/lib/testMode";
@@ -1352,8 +1353,8 @@ const APP_PAGE_COPY = {
     title: "캡스톤 · 스마트팜 자동화",
     sub: (
       <>
-        오늘 연결한 <b className="text-g1">날씨·AI·센서·카메라</b> 데이터로 스마트팜이 스스로
-        판단하는 규칙을 써요.
+        오늘 연결한 <b className="text-g1">날씨·AI·센서·카메라</b> 데이터로 딸기가 잘 자라는 환경을
+        스스로 지키는 규칙을 쓰고, 가상 농장 대결로 겨뤄요.
       </>
     ),
     lockedTitle: "캡스톤은 4단계를 모두 연결하면 열려요",
@@ -1364,14 +1365,14 @@ const APP_PAGE_COPY = {
     ),
     lockedLink: "허브로 돌아가기 →",
     jumpLabel: "바로가기",
-    jumps: { rules: "① 이름 · ② 규칙", sim: "시뮬레이터", combo: "결합 진단 미션", real: "실물 연동", service: "실제 서비스" },
+    jumps: { rules: "① 이름 · ② 규칙", sim: "시뮬레이터", combo: "결합 진단 미션", battle: "③·④ 대결", real: "실물 연동", service: "실제 서비스" },
   },
   en: {
     title: "Capstone · Smart farm automation",
     sub: (
       <>
-        Write rules that let the farm decide for itself, using the{" "}
-        <b className="text-g1">weather, AI, sensor and camera</b> data you connected today.
+        Use the <b className="text-g1">weather, AI, sensor and camera</b> data you connected today
+        to write rules that keep strawberries growing well on their own, then compete in a virtual farm battle.
       </>
     ),
     lockedTitle: "The capstone opens once all 4 steps are connected",
@@ -1382,7 +1383,7 @@ const APP_PAGE_COPY = {
     ),
     lockedLink: "Back to the hub →",
     jumpLabel: "Jump to",
-    jumps: { rules: "1 Names · 2 Rules", sim: "Simulator", combo: "Combined-diagnosis mission", real: "Real board", service: "Real services" },
+    jumps: { rules: "1 Names · 2 Rules", sim: "Simulator", combo: "Combined-diagnosis mission", battle: "3·4 Battle", real: "Real board", service: "Real services" },
   },
 } as const;
 
@@ -1430,6 +1431,7 @@ export default function AppPreviewPage() {
                 ["cap-rules", c.jumps.rules],
                 ["cap-sim", c.jumps.sim],
                 ["cap-combo", c.jumps.combo],
+                ["cap-battle", c.jumps.battle],
                 ...(eduConfigured() ? [["cap-real", c.jumps.real]] : []),
                 ["cap-service", c.jumps.service],
               ].map(([id, label]) => (
@@ -1452,6 +1454,11 @@ export default function AppPreviewPage() {
           {/* 검증: 만든 규칙이 시뮬레이션 상황에 반응하는지 확인 */}
           <div id="cap-sim" className="scroll-mt-[124px]">
             <RuleSimulator room={room} state={state} />
+          </div>
+
+          {/* ③·④ 대결: 같은 규칙으로 가상 농장을 돌려 겨룬다 (브라우저 안 계산, 실물 보드와 무관) */}
+          <div id="cap-battle" className="scroll-mt-[124px]">
+            <FarmBattle room={room} state={state} />
           </div>
 
           {/* 실물 모드일 때만: 규칙을 진짜 보드의 액추에이터에 적용하는 데모 (체험 모드 동작은 그대로) */}

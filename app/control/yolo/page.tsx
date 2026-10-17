@@ -1342,7 +1342,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         }
         const truth = key === taskDef.positiveKey ? taskDef.positive : taskDef.negative;
         const predLabel = CLASS_DEFS[pred.classIdx].key === taskDef.positiveKey ? taskDef.positive : taskDef.negative;
-        addYoloTest(room, { truth, pred: predLabel });
+        addYoloTest(room, { truth, pred: predLabel, hold: pred.hold });
         if (CLASS_DEFS.findIndex((c) => c.key === key) === pred.classIdx) correct++;
         results.push({ sample, truthKey: key, pred });
         setEvalResults([...results]);

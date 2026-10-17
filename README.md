@@ -31,7 +31,7 @@
 
 교육용 Supabase의 anon 키는 `NEXT_PUBLIC_`이라 브라우저 번들에 그대로 들어갑니다. 브라우저가 Supabase로 직접 PATCH 하는 구조에서는 개발자도구에서 같은 키로 **아무 방 보드나** 조작할 수 있습니다. 그래서 읽기(2초 폴링)는 Supabase로 직접 가지만, **쓰기는 전부 `/api/device`를 거칩니다**. 서버가 보드 이름·컬럼·GPIO 핀·LCD 규격을 검증하고 요청 수를 제한합니다.
 
-`EDU_SUPABASE_SERVICE_KEY`(서버 전용)를 넣고 [`supabase/migration-005-lockdown.sql`](supabase/migration-005-lockdown.sql)을 적용하면 DB 단에서도 anon 쓰기가 잠깁니다(보드의 자가 리셋만 허용). 키를 비워 두면 서버가 기존처럼 anon 키로 쓰므로 동작은 그대로입니다. 리더보드(`room_scores`)도 같은 구조입니다. 쓰기는 `app/api/score`를 거치고, [`supabase/migration-006-scores-lockdown.sql`](supabase/migration-006-scores-lockdown.sql)을 적용하면 anon 직접 쓰기가 잠깁니다(읽기는 그대로 열려 있어야 `/teacher` 리더보드가 보입니다). 둘 다 **서비스 키 등록 → 재배포 → SQL 실행** 순서를 지켜야 합니다.
+`EDU_SUPABASE_SERVICE_KEY`(서버 전용)를 넣고 [`supabase/migration-005-lockdown.sql`](supabase/migration-005-lockdown.sql)을 적용하면 DB 단에서도 anon 쓰기가 잠깁니다(보드의 자가 리셋만 허용). 키를 비워 두면 서버가 기존처럼 anon 키로 쓰므로 동작은 그대로입니다. 리더보드(`room_scores`)도 같은 구조입니다. 쓰기는 `app/api/score`를 거치고, [`supabase/migration-006-scores-lockdown.sql`](supabase/migration-006-scores-lockdown.sql)을 적용하면 anon 직접 쓰기가 잠깁니다(읽기는 그대로 열려 있어야 `/teacher` 리더보드가 보입니다). 둘 다 **서비스 키 등록 → 재배포 → SQL 실행** 순서를 지켜야 합니다. 캡스톤 「자동 스마트팜 대결」 순위표(`room_farm_scores`)는 [`supabase/migration-008-farm-scores.sql`](supabase/migration-008-farm-scores.sql)로 처음부터 잠근 채 만듭니다. 쓰기는 `app/api/farm-score`가 서비스 키로만 하고, 표가 없으면 학생 화면은 점수만 보여 주고 `/teacher`는 실행할 파일을 알려 줍니다.
 
 측정값(`sensor_readings`)만은 보드가 anon 키로 직접 INSERT 하는 구조라 같은 수를 쓸 수 없습니다. 대신 [`supabase/migration-007-readings-throttle.sql`](supabase/migration-007-readings-throttle.sql)이 보드당 최소 간격(1초)을 걸어 도배를 막습니다. 실측 전송 간격이 8초대라 정상 전송은 걸리지 않고, 앱·펌웨어 변경도 필요 없어 순서를 지킬 것이 없습니다.
 

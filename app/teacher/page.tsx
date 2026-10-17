@@ -22,12 +22,15 @@ import {
   fetchAllDevices,
   fetchRecentReadingsAll,
   fetchRoomScores,
+  fetchFarmScores,
+  farmScoresAvailable,
   roomScoresAvailable,
   secondsSince,
   serverNow,
   type EduDevice,
   type EduReading,
   type RoomScoreRow,
+  type FarmScoreRow,
 } from "@/lib/eduSupabase";
 import { resetAllRoomsFully } from "@/lib/resetLocal";
 import { ROOMS, clearRoom } from "@/lib/sim";
@@ -59,11 +62,13 @@ type ResetResult = {
 function resetTargetLabel(t: ResetTarget, lang: Lang): string {
   const ko: Record<ResetTarget, string> = {
     leaderboard: "리더보드",
+    farm: "대결 순위",
     readings: "측정값",
     devices: "보드 상태",
   };
   const en: Record<ResetTarget, string> = {
     leaderboard: "Leaderboard",
+    farm: "Farm battle scores",
     readings: "Readings",
     devices: "Board state",
   };
@@ -77,6 +82,7 @@ function resetDetail(r: ResetResult, lang: Lang): string {
   //   필요해 수업 중에는 따를 수 없는 조치다.
   const sqlFor: Record<ResetTarget, string> = {
     leaderboard: "truncate room_scores;",
+    farm: "truncate room_farm_scores;",
     readings: "truncate sensor_readings;",
     devices:
       "update devices set led_on=false, fan_on=false, pump_on=false, lcd_name=null, probe_pin=null;",
@@ -134,11 +140,11 @@ const COPY = {
     wrongPin: "비밀번호가 맞지 않아요.",
     tooManyTries: "시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.",
     resetFailed: (status: number) => `초기화 요청이 실패했어요. (HTTP ${status})`,
-    confirmReset: "리더보드·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?",
+    confirmReset: "리더보드·대결 순위·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?",
     // 체크박스가 켜져 있으면 확인창도 그 사실을 말해야 한다 — 확인창이 서버 세 가지만
     //   열거하는 동안 네 번째(이 PC의 학습 모델)가 조용히 함께 지워지고 있었다.
     confirmResetWithLocal:
-      "리더보드·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
+      "리더보드·대결 순위·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
     localTarget: "이 PC 진행 상태·학습 모델·테스트 모드",
     localCleared: "지웠어요",
     noServiceKey:
@@ -146,7 +152,7 @@ const COPY = {
     resetError: "초기화 중 문제가 생겼어요. 인터넷을 확인하고 다시 시도해 주세요.",
     panelTitle: "실습 데이터 초기화",
     panelDesc: (
-      <>리더보드·측정값·보드 제어 상태를 지웁니다. 되돌릴 수 없어요. 비밀번호를 넣어야
+      <>리더보드·대결 순위·측정값·보드 제어 상태를 지웁니다. 되돌릴 수 없어요. 비밀번호를 넣어야
       실행됩니다.</>
     ),
     pinLabel: "비밀번호",
@@ -238,9 +244,9 @@ const COPY = {
     wrongPin: "That password isn't right.",
     tooManyTries: "Too many attempts. Please try again in a minute.",
     resetFailed: (status: number) => `The reset request failed. (HTTP ${status})`,
-    confirmReset: "This clears the leaderboard, readings, and board state. It can't be undone. Continue?",
+    confirmReset: "This clears the leaderboard, farm battle scores, readings, and board state. It can't be undone. Continue?",
     confirmResetWithLocal:
-      "This clears the leaderboard, readings, and board state. It also clears the progress of all 15 rooms and the trained AI model stored on this PC, and turns test mode off. It can't be undone. Continue?",
+      "This clears the leaderboard, farm battle scores, readings, and board state. It also clears the progress of all 15 rooms and the trained AI model stored on this PC, and turns test mode off. It can't be undone. Continue?",
     localTarget: "This PC's progress, model, and test mode",
     localCleared: "Cleared",
     noServiceKey:
@@ -248,7 +254,7 @@ const COPY = {
     resetError: "Something went wrong during reset. Check your connection and try again.",
     panelTitle: "Reset practice data",
     panelDesc: (
-      <>This clears the leaderboard, readings, and board control state. It can&apos;t be undone.
+      <>This clears the leaderboard, farm battle scores, readings, and board control state. It can&apos;t be undone.
       A password is required to run it.</>
     ),
     pinLabel: "Password",
@@ -690,6 +696,132 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
   );
 }
 
+// ━━━ 캡스톤 「자동 스마트팜 대결」 순위 (room_farm_scores) ━━━
+//   위 리더보드(STEP 2)와 달리 순위를 매긴다 — 모든 방이 같은 날씨·같은 시드로 돌려
+//   조건이 같다(app/control/app/farmSim.ts). 생육 대결 순으로 줄 세우고, 병해 대결 순위는
+//   칸 안에 함께 적는다. 동점은 같은 순위(1, 1, 3).
+const FARM_COPY = {
+  ko: {
+    title: "자동 스마트팜 대결",
+    desc: "캡스톤 대결 두 판에서 방마다 마지막으로 돌린 점수예요. 모든 방이 같은 날씨에서 돌려 순위로 비교할 수 있어요. 생육 대결 순입니다.",
+    thRank: "순위",
+    thGrowth: "생육 대결 (가상 순수익)",
+    thDisease: "병해 대결 (100점)",
+    empty: "아직 올라온 점수가 없어요. 방에서 대결을 돌리면 여기에 올라와요.",
+    missing:
+      "대결 순위표(room_farm_scores)가 데이터베이스에 아직 없어요. migration-008-farm-scores.sql 을 실행하면 그때부터 점수가 올라옵니다. 학생 화면의 대결은 그대로 돌아가요.",
+    failed: "대결 순위를 읽지 못하고 있어요. 인터넷이나 교육용 데이터베이스 상태를 확인해 주세요. 아래 표는 마지막으로 받은 값이에요.",
+    rank: (n: number) => `${n}위`,
+    won: (v: number) => `${v.toLocaleString("ko-KR")}원`,
+    pts: (v: number) => `${v}점`,
+  },
+  en: {
+    title: "Automated farm battle",
+    desc: "Each room's latest score from the two capstone battles. Every room runs the same weather, so the ranking is a fair comparison. Sorted by the growth battle.",
+    thRank: "Rank",
+    thGrowth: "Growth battle (virtual net profit)",
+    thDisease: "Disease battle (of 100)",
+    empty: "No scores yet. They appear here once rooms run a battle.",
+    missing:
+      "The battle table (room_farm_scores) isn't in the database yet. Run migration-008-farm-scores.sql and scores will start appearing. Student battles still run.",
+    failed: "Can't read the battle scores right now. Check your internet or the practice database. The table below is the last snapshot.",
+    rank: (n: number) => `#${n}`,
+    won: (v: number) => `₩${v.toLocaleString("en-US")}`,
+    pts: (v: number) => `${v} pts`,
+  },
+} as const;
+
+/** 내림차순 동점 같은 순위 — 점수 없는 방은 순위 없음 */
+function ranksOf(rows: FarmScoreRow[], key: "growth_score" | "disease_score"): Map<number, number> {
+  const scored = rows.filter((r) => r[key] != null);
+  return new Map(scored.map((r) => [r.room, 1 + scored.filter((o) => o[key]! > r[key]!).length]));
+}
+
+function FarmBattleBoard() {
+  const lang = useLang();
+  const c = FARM_COPY[lang];
+  const t = COPY[lang];
+  const [rows, setRows] = useState<FarmScoreRow[] | null>(null);
+  const [state, setState] = useState<"loading" | "ok" | "missing" | "failed">("loading");
+
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      const r = await fetchFarmScores();
+      if (!alive) return;
+      if (r) {
+        setRows(r);
+        setState("ok");
+      } else setState(farmScoresAvailable() ? "failed" : "missing");
+    };
+    tick();
+    const id = setInterval(tick, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  const list = (rows ?? []).filter((r) => r.growth_score != null || r.disease_score != null);
+  const g = ranksOf(list, "growth_score");
+  const d = ranksOf(list, "disease_score");
+  const sorted = [...list].sort(
+    (a, b) => (g.get(a.room) ?? 99) - (g.get(b.room) ?? 99) || (d.get(a.room) ?? 99) - (d.get(b.room) ?? 99) || a.room - b.room
+  );
+
+  return (
+    <section className="mt-6 bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+      <h2 className="text-xl font-extrabold flex items-center gap-2">
+        <Sprout className="w-5 h-5 text-g1 shrink-0" />
+        {c.title}
+      </h2>
+      <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.desc}</p>
+      {state === "failed" && sorted.length > 0 && (
+        <p role="status" className="mt-4 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
+          <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{c.failed}</span>
+        </p>
+      )}
+      {sorted.length === 0 ? (
+        <p className="text-sm text-txt3 py-6 text-center">
+          {state === "loading" ? (lang === "en" ? "Loading…" : "불러오는 중…") : state === "missing" ? c.missing : state === "failed" ? c.failed : c.empty}
+        </p>
+      ) : (
+        <div className="mt-4 overflow-x-auto thin-scroll">
+          <table className="w-full text-base lg:text-lg">
+            <thead>
+              <tr className="text-txt3 bg-[#F7F7F4] text-sm">
+                <th className="text-left font-bold px-3 py-2.5">{c.thRank}</th>
+                <th className="text-left font-bold px-3 py-2.5">{t.thRoom}</th>
+                <th className="text-left font-bold px-3 py-2.5">{c.thGrowth}</th>
+                <th className="text-left font-bold px-3 py-2.5">{c.thDisease}</th>
+                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{t.thUpdated}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((r) => (
+                <tr key={r.room} className={`border-t border-brd ${g.get(r.room) === 1 ? "bg-g5" : ""}`}>
+                  <td className="px-3 py-2.5 font-extrabold text-g1 whitespace-nowrap">
+                    {g.has(r.room) ? c.rank(g.get(r.room)!) : "–"}
+                  </td>
+                  <td className="px-3 py-2.5 font-extrabold text-txt2 whitespace-nowrap">{t.roomLabel(r.room)}</td>
+                  <td className="px-3 py-2.5 font-mono font-extrabold text-xl lg:text-2xl text-g1 whitespace-nowrap">
+                    {r.growth_score != null ? c.won(r.growth_score) : "–"}
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-txt2 whitespace-nowrap">
+                    {r.disease_score != null ? `${c.pts(r.disease_score)} (${c.rank(d.get(r.room)!)})` : "–"}
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-txt3 whitespace-nowrap text-sm">{updatedTime(r.updated_at, lang)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ━━━ "이 PC 정리" — 학생 허브에 있던 두 버튼(선생님용)을 그대로 이식 ━━━
 //   ▸ 위 ResetPanel과 지우는 대상이 전혀 다르다 — 저건 서버(리더보드·측정값·보드 상태),
 //     이건 **지금 이 화면을 보고 있는 PC의 localStorage** 뿐이다. 그래서 일부러 다르게
@@ -932,6 +1064,7 @@ export default function TeacherPage() {
                 )}
               </section>
             )}
+            {configured && <FarmBattleBoard />}
           </div>
 
           {/* 리더보드 길이는 올라온 방 수에 따라 달라 두 단 높이를 맞출 수 없다 — 오른쪽 단을

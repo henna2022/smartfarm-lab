@@ -49,6 +49,7 @@ export interface YoloRun {
 export interface YoloTest {
   truth: "건강" | "병" | "익음" | "아직";
   pred: "건강" | "병" | "익음" | "아직";
+  hold?: boolean; // 판단보류였는가 — 캡스톤 대결의 카메라 탐지 확률에 쓴다(예전 기록에는 없음)
 } // STEP2 혼동행렬
 export interface YoloQualityRun {
   kind: "양" | "라벨"; // 실험 A(데이터 양) / 실험 B(라벨 오염)
