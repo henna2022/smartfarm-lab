@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
-import { isToken, readBody, tokenHash } from "@/lib/tokenHash";
+import { readBody } from "@/lib/tokenHash";
+import { verifyRoomToken } from "@/lib/roomCode";
 import { MIN_RANK_PER_CLASS, runFarm, skillFromCounts, type FarmRule, type ModelSkill } from "@/app/control/app/farmSim";
 import { ACTIONS, CONDITION_EVAL } from "@/app/control/app/ruleDefs";
 
@@ -9,13 +10,11 @@ import { ACTIONS, CONDITION_EVAL } from "@/app/control/app/ruleDefs";
 //   ▸ 점수를 받지 않는다. 규칙과 모델 성적을 받아 **서버가 같은 시뮬레이션(farmSim)으로 다시
 //     계산**해 저장한다 — 시뮬레이션이 결정적이라 학생 화면과 같은 값이 나오고, 개발자도구로
 //     다른 방을 −1,000,000 으로 덮는 식의 임의 점수는 들어갈 수 없다.
-//   ▸ 방 토큰(lib/roomToken.ts): 그 방에 처음 올린 PC의 토큰만 계속 받는다. 다른 토큰이면
-//     ROOM_TAKEN. 선생님이 /teacher 에서 방 기록을 비우면 다시 비어 있는 방이 된다.
+//   ▸ 방 확인: 자리 코드(lib/roomCode.ts)를 맞힌 PC가 받은 그 방·그날의 서명 토큰이 있어야 한다.
+//     다른 방 번호로는 그 방 코드를 모르니 낼 수 없다(예전 선착순 점유 방식을 대신한다).
 //   ▸ 모델 성적은 확률이 아니라 홀드아웃 장수(양성 pos 중 posHit, 음성 neg 중 negFalse)로 받아
 //     서버가 확률을 만든다. 양성·음성 각 MIN_RANK_PER_CLASS 장 미만이면 받지 않는다(1장으로 탐지 100%
 //     주장 금지). 남는 한계: 그 장수 자체는 학생 PC가 알려 주는 값이라 검증할 수 없다.
-//   ▸ 저장은 원자적으로: 빈 방이면 insert(이미 있으면 아무것도 안 함)로 차지하고, 아니면 내 토큰
-//     행만 조건부로 갱신한다(조회 뒤 쓰기로 나누면 빈 방에 두 PC가 동시에 낼 때 나중 쓰기가 덮었다).
 //   ▸ 모드(잎·익음)가 바뀌면 다른 종목 점수를 비운다 — 공용 mode 칸 하나라, 남은 점수가 바뀐 모드로
 //     잘못 분류되지 않게.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -84,7 +83,7 @@ export async function POST(req: NextRequest) {
   const { room, kind, token } = body;
   if (typeof room !== "number" || !Number.isInteger(room) || room < 1 || room > 15) return json({ error: "BAD_ROOM" }, 400);
   if (kind !== "disease" && kind !== "growth") return json({ error: "BAD_KIND" }, 400);
-  if (!isToken(token)) return json({ error: "BAD_TOKEN" }, 400);
+  if (!verifyRoomToken(token, room)) return json({ error: "BAD_TOKEN" }, 401);
   const rules = parseRules(body.rules);
   if (!rules) return json({ error: "BAD_RULES" }, 400);
   const skill = parseSkill(body.skill);
@@ -92,40 +91,28 @@ export async function POST(req: NextRequest) {
   if (ipLimit.over(clientIp(req))) return json({ error: "RATE_LIMITED" }, 429);
 
   const score = runFarm(kind, rules, skill).score;
-  const hash = await tokenHash(token);
   const col = `${kind}_score`;
   const other = kind === "disease" ? "growth_score" : "disease_score";
-  const updated_at = new Date().toISOString();
-  // 응답 행 수로 「내가 썼는가」를 판단한다
-  const wrote = async (res: Response) => {
-    if (!res.ok) throw new Upstream(res.status);
-    return ((await res.json()) as unknown[]).length > 0;
-  };
   try {
-    // ① 빈 방이면 차지 — 이미 행이 있으면 아무것도 쓰지 않는다(원자적)
-    //   mode: 이 방 모델이 무엇을 알아보는가(잎=disease, 익음=ripe) — 모드가 다르면 순위를 따로 매긴다
-    const claim = await db("room_farm_scores?select=room", {
+    const prev = await db(`room_farm_scores?room=eq.${room}&select=mode`);
+    if (!prev.ok) throw new Upstream(prev.status);
+    const prevMode = ((await prev.json()) as { mode: string | null }[])[0]?.mode;
+    // PostgREST upsert 는 보낸 칸만 갱신한다. mode: 이 방 모델이 무엇을 알아보는가(잎=disease, 익음=ripe)
+    const res = await db("room_farm_scores", {
       method: "POST",
-      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
-      body: JSON.stringify([{ room, [col]: score, mode: skill.target, token_hash: hash, updated_at }]),
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify([
+        {
+          room,
+          [col]: score,
+          ...(prevMode && prevMode !== skill.target ? { [other]: null } : {}),
+          mode: skill.target,
+          updated_at: new Date().toISOString(),
+        },
+      ]),
     });
-    if (await wrote(claim)) return json({ posted: true, score });
-    // ② 내 토큰 행이고 모드가 같으면 그 종목만 갱신. 토큰이 비어 있는 옛 행(토큰 도입 전)은 차지한다
-    const mine = `room=eq.${room}&or=(token_hash.eq.${hash},token_hash.is.null)&select=room`;
-    const same = await db(`room_farm_scores?${mine}&mode=eq.${skill.target}`, {
-      method: "PATCH",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ [col]: score, token_hash: hash, updated_at }),
-    });
-    if (await wrote(same)) return json({ posted: true, score });
-    // ③ 모드가 바뀌었으면 다른 종목 점수를 비우고 모드를 바꾼다
-    const changed = await db(`room_farm_scores?${mine}`, {
-      method: "PATCH",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ [col]: score, [other]: null, mode: skill.target, token_hash: hash, updated_at }),
-    });
-    if (await wrote(changed)) return json({ posted: true, score });
-    return json({ error: "ROOM_TAKEN" }, 409);
+    if (!res.ok) throw new Upstream(res.status);
+    return json({ posted: true, score });
   } catch (e) {
     if (e instanceof Upstream) {
       if (isMissingTable(e.status)) return json({ posted: false, tableMissing: true });

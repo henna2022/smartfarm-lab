@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
-import { isToken, readBody, tokenHash } from "@/lib/tokenHash";
+import { readBody } from "@/lib/tokenHash";
+import { verifyRoomToken } from "@/lib/roomCode";
 import {
   EXAM_CLASSES, EXAM_MAX_PHOTOS, EXAM_MIN_PHOTOS, scoreExam, type ExamMark, type ExamMode, type ExamPred,
 } from "@/lib/examScore";
@@ -12,9 +13,8 @@ import {
 //   공용      : status 진행 중이면 답안 낸 방 번호만, 마감 뒤에는 순위·사진별 맞힘 수·정답
 //   ▸ 점수·정답은 **마감 전에는 누구에게도 주지 않는다.** 답안을 내자마자 점수를 주면, 다른 방
 //     번호로 이것저것 내 보며 정답을 거꾸로 알아낼 수 있다(전자칠판에 띄운 선생님 화면도 마찬가지).
-//   ▸ 방 토큰: 그 방에 처음 답안을 낸 PC의 토큰만 그 방 답안으로 본다. 남이 먼저 낸 방은
-//     선생님이 clear_room 으로 비운다. 정답과 방별 판정은 anon 이 못 읽는 칸이라 이 라우트만
-//     서비스 키로 다룬다.
+//   ▸ 방 확인: 자리 코드(lib/roomCode.ts)를 맞힌 PC의 그 방·그날 서명 토큰이 있어야 답안을 내고
+//     점수를 받는다. 정답과 방별 판정은 anon 이 못 읽는 칸이라 이 라우트만 서비스 키로 다룬다.
 //   ▸ PIN 은 EDU_RESET_PIN 이 설정돼 있어야만 쓴다(기본값으로 열지 않는다).
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -66,7 +66,7 @@ async function rows<T>(path: string, init?: RequestInit): Promise<T[]> {
 type Challenge = { id: number; mode: ExamMode; answers: string[]; closed_at: string | null };
 const latest = async () => (await rows<Challenge>("class_challenge?select=id,mode,answers,closed_at&order=id.desc&limit=1"))[0] ?? null;
 
-type ResultRow = { room: number; score: number; correct: number; held: number; wrong: number; marks: ExamMark[]; token_hash: string | null; created_at: string };
+type ResultRow = { room: number; score: number; correct: number; held: number; wrong: number; marks: ExamMark[]; created_at: string };
 
 export async function POST(req: NextRequest) {
   if (!EDU_URL) return json({ error: "NOT_CONFIGURED" }, 503);
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
       const { room, challengeId, token, preds } = body;
       if (!isRoom(room)) return json({ error: "BAD_ROOM" }, 400);
       if (!isId(challengeId)) return json({ error: "BAD_CHALLENGE" }, 400);
-      if (!isToken(token)) return json({ error: "BAD_TOKEN" }, 400);
+      if (!verifyRoomToken(token, room)) return json({ error: "BAD_TOKEN" }, 401);
       const ch = await latest();
       // 새 시험이 나왔거나 마감됐으면 받지 않는다
       if (!ch || ch.id !== challengeId || ch.closed_at) return json({ error: "CLOSED" }, 409);
@@ -148,30 +148,26 @@ export async function POST(req: NextRequest) {
         return json({ error: "BAD_PREDS" }, 400);
       const clean: ExamPred[] = preds.map((p: ExamPred) => ({ cls: p.cls, hold: p.hold }));
       const r = scoreExam(ch.answers, clean);
-      const hash = await tokenHash(token);
       // 첫 답안만 — 이미 있으면 아무것도 쓰지 않는다(ignore-duplicates)
       const ins = await rows<{ room: number }>("challenge_results?select=room", {
         method: "POST",
         headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
         body: JSON.stringify([
-          { challenge_id: ch.id, room, preds: clean, marks: r.marks, score: r.score, correct: r.correct, held: r.held, wrong: r.wrong, token_hash: hash },
+          { challenge_id: ch.id, room, preds: clean, marks: r.marks, score: r.score, correct: r.correct, held: r.held, wrong: r.wrong },
         ]),
       });
-      if (ins.length > 0) return json({ submitted: true, already: false });
-      const [prev] = await rows<{ token_hash: string | null }>(`challenge_results?select=token_hash&challenge_id=eq.${ch.id}&room=eq.${room}`);
-      if (prev?.token_hash === hash) return json({ submitted: true, already: true });
-      return json({ error: "ROOM_TAKEN" }, 409);
+      return json({ submitted: true, already: ins.length === 0 });
     }
 
     if (action === "mine") {
       const { room, challengeId, token } = body;
-      if (!isRoom(room) || !isId(challengeId) || !isToken(token)) return json({ error: "BAD_REQUEST" }, 400);
+      if (!isRoom(room) || !isId(challengeId)) return json({ error: "BAD_REQUEST" }, 400);
+      if (!verifyRoomToken(token, room)) return json({ error: "BAD_TOKEN" }, 401);
       const [ch] = await rows<Challenge>(`class_challenge?select=id,mode,answers,closed_at&id=eq.${challengeId}`);
       if (!ch) return json({ error: "NOT_FOUND" }, 404);
       if (!ch.closed_at) return json({ error: "NOT_CLOSED" }, 409);
-      const [row] = await rows<ResultRow>(`challenge_results?select=score,correct,held,wrong,marks,token_hash&challenge_id=eq.${ch.id}&room=eq.${room}`);
+      const [row] = await rows<ResultRow>(`challenge_results?select=score,correct,held,wrong,marks&challenge_id=eq.${ch.id}&room=eq.${room}`);
       if (!row) return json({ answers: ch.answers, none: true });
-      if (row.token_hash !== (await tokenHash(token))) return json({ error: "ROOM_TAKEN" }, 403);
       const { score, correct, held, wrong, marks } = row;
       return json({ score, correct, held, wrong, marks, answers: ch.answers });
     }

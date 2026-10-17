@@ -1,0 +1,110 @@
+"use client";
+
+// ━━━ 자리 코드 — 캡스톤 공통 시험·대결 점수를 올리기 전에 한 번 넣는다 ━━━
+//   선생님이 /teacher/codes 에서 출력한 방별 4자리 코드를 맞히면 이 PC에 방 확인 표시가 남는다
+//   (lib/roomToken.ts). 코드는 날마다 바뀐다.
+import { useState } from "react";
+import { KeyRound } from "lucide-react";
+import { setRoomToken, useRoomToken } from "@/lib/roomToken";
+import { useLang } from "@/lib/lang";
+
+const COPY = {
+  ko: {
+    title: "자리 코드",
+    ask: "자리에 놓인 4자리 코드를 넣어요. 공통 시험과 대결 점수를 올릴 때 필요해요.",
+    label: (room: string) => `${room}번 방 코드`,
+    submit: "코드 확인",
+    ok: (room: string) => `${room}번 방으로 확인됐어요.`,
+    err: {
+      BAD_CODE: "코드가 맞지 않아요.",
+      RATE_LIMITED: "여러 번 틀렸어요. 1분 뒤 다시 넣어요.",
+      other: "확인하지 못했어요. 잠시 뒤 다시 넣어요.",
+    } as Record<string, string>,
+  },
+  en: {
+    title: "Seat code",
+    ask: "Enter the 4-digit code at your seat. You need it to post test and battle scores.",
+    label: (room: string) => `Room ${room} code`,
+    submit: "Check code",
+    ok: (room: string) => `Confirmed as room ${room}.`,
+    err: {
+      BAD_CODE: "Wrong code.",
+      RATE_LIMITED: "Too many wrong tries. Try again in a minute.",
+      other: "Couldn't check. Try again in a moment.",
+    } as Record<string, string>,
+  },
+} as const;
+
+export function RoomCodeGate({ room }: { room: string }) {
+  const c = COPY[useLang()];
+  const token = useRoomToken(room);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (token) {
+    return (
+      <p role="status" className="mt-8 flex items-center gap-2 rounded-2xl bg-g5 px-5 py-3 text-sm font-bold text-g1 break-keep">
+        <KeyRound className="h-4 w-4 shrink-0" /> {c.ok(room)}
+      </p>
+    );
+  }
+
+  const check = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/room-code", {
+        method: "POST",
+        signal: AbortSignal.timeout(12_000),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify", room: Number(room), code }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
+      if (res.ok && typeof data.token === "string") setRoomToken(room, data.token);
+      else setError(c.err[data.error ?? ""] ?? c.err.other);
+    } catch {
+      setError(c.err.other);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section
+      id="cap-code"
+      className="mt-8 flex min-w-0 flex-col gap-4 break-keep rounded-3xl bg-bg-card p-5 shadow-sm sm:p-8 md:flex-row md:items-end md:justify-between md:gap-8"
+    >
+      <div className="min-w-0">
+        <h2 className="mb-1.5 flex items-center gap-2 text-xl font-extrabold">
+          <KeyRound className="h-5 w-5 text-g1" /> {c.title}
+        </h2>
+        <p className="text-sm leading-relaxed text-txt2">{c.ask}</p>
+        {error && (
+          <p role="alert" className="mt-3 text-sm font-bold text-red">
+            {error}
+          </p>
+        )}
+      </div>
+      <form onSubmit={check} className="flex shrink-0 flex-wrap items-end gap-3">
+        <label className="block text-sm font-bold text-txt2">
+          {c.label(room)}
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            inputMode="numeric"
+            autoComplete="off"
+            className="mt-1 block min-h-11 w-32 rounded-xl border border-brd bg-bg-main px-3 py-2 text-center text-lg font-extrabold tracking-[0.3em]"
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={busy || code.length !== 4}
+          className="inline-flex min-h-11 items-center rounded-xl bg-g1 px-5 py-2.5 text-base font-extrabold text-bg-card transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {c.submit}
+        </button>
+      </form>
+    </section>
+  );
+}

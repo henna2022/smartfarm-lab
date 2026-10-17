@@ -11,7 +11,7 @@
 --       challenge_results : 하나도 못 읽는다. 답안 낸 방·순위·사진별 맞힘 수는 서버가
 --                           마감 여부를 보고 골라서 준다(/api/challenge status).
 --     쓰기·채점·사진별 통계는 서버(/api/challenge)가 서비스 키로만 한다. 시험 내기는 PIN.
---   ▸ 방 토큰(token_hash): 그 방에 처음 답안을 낸 PC만 그 방 답안으로 본다(SHA-256 만 저장).
+--   ▸ token_hash: 2026-10-18부터 쓰지 않는다(빈 칸으로 둠). 방 확인은 자리 코드 서명 토큰(lib/roomCode.ts)으로 바뀌었다.
 --   ▸ 2026-10-17 고침: closed_at·token_hash 칸, challenge_results anon 읽기 회수, 마감 뒤 답안을
 --     막는 트리거(challenge_results_open). 앞 판을 이미
 --     실행했어도 이 파일을 다시 Run 하면 된다.

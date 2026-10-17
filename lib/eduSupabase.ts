@@ -488,14 +488,14 @@ export async function fetchFarmScores(): Promise<FarmScoreRow[] | null> {
 }
 
 /** 대결 한 판을 올린다 — 점수가 아니라 규칙·모델 성적을 보내고 서버가 다시 계산한다.
- *  "posted" = 순위표에 올라감, "taken" = 다른 PC가 이 방을 먼저 차지함, "failed" = 실패·미설치(조용히) */
+ *  "posted" = 순위표에 올라감, "badToken" = 자리 코드 확인이 지났거나 틀림, "failed" = 실패·미설치(조용히) */
 export async function postFarmScore(body: {
   room: number;
   kind: "disease" | "growth";
   token: string;
   rules: { condition: string; condition2?: string; action: string }[];
   skill: { target: string; pos: number; posHit: number; neg: number; negFalse: number; holds: number };
-}): Promise<"posted" | "taken" | "failed"> {
+}): Promise<"posted" | "badToken" | "failed"> {
   if (!eduConfigured() || farmScoresMissing()) return "failed";
   try {
     const res = await fetch("/api/farm-score", {
@@ -506,7 +506,7 @@ export async function postFarmScore(body: {
     });
     const data = (await res.json().catch(() => ({}))) as { posted?: boolean; tableMissing?: boolean; error?: string };
     if (data.tableMissing) farmScoresMissingAt = Date.now();
-    if (data.error === "ROOM_TAKEN") return "taken";
+    if (data.error === "BAD_TOKEN") return "badToken";
     return res.ok && data.posted === true ? "posted" : "failed";
   } catch {
     return "failed";

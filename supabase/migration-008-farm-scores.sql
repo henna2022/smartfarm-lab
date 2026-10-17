@@ -8,7 +8,7 @@
 --   ▸ 쓰기는 처음부터 서버(/api/farm-score)만 한다 — room_scores 가 migration-006 으로
 --     뒤늦게 잠근 것(개발자도구 직접 upsert 차단)을 여기서는 처음부터 잠근 채로 만든다.
 --     서버는 점수를 받지 않고 규칙으로 다시 계산해 서비스 키(EDU_SUPABASE_SERVICE_KEY)로 쓴다.
---   ▸ token_hash: 그 방에 처음 올린 PC의 방 토큰(SHA-256). anon 은 이 칸을 못 읽는다(칸 단위 권한).
+--   ▸ token_hash: 2026-10-18부터 쓰지 않는다(빈 칸으로 둠). 방 확인은 자리 코드 서명 토큰(lib/roomCode.ts)으로 바뀌었다.
 --   ▸ 2026-10-17 고침: token_hash·mode 칸·칸 단위 권한 추가. 앞 판을 이미 실행했어도 이 파일을 다시 Run 하면 된다.
 --   ▸ 순서: ① 앱 배포(/api/farm-score 가 있는 코드) ② 이 파일을 SQL Editor 에서 Run.
 --     순서가 바뀌어도 망가지지 않는다 — 표가 없으면 학생 화면은 점수만 보여 주고

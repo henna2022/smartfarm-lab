@@ -72,6 +72,7 @@ const COPY = {
     answerIs: (a: string) => `정답 ${a}`,
     tools: "선생님 도구 · 시험 내기 · 마감 · 방 기록 비우기",
     board: "전자칠판 보기 ↗",
+    codes: "자리 코드표 ↗",
     pin: "비밀번호",
     close: "시험 마감하고 정답 공개",
     confirmClose: "마감하면 더는 답안을 받지 않고, 순위와 정답이 이 화면과 학생 화면에 나와요. 마감할까요?",
@@ -89,7 +90,7 @@ const COPY = {
     confirmReplace: "새 시험을 내면 지금 시험은 닫히고 결과는 이 화면에서 내려가요. 진행할까요?",
     created: "시험을 냈어요. 학생 화면 ③에 「시험 시작」이 켜져요.",
     clearTitle: "방 기록 비우기",
-    clearHelp: "다른 PC가 남의 방 번호로 먼저 답안·대결 점수를 올렸을 때 그 방을 비워요. 그러면 그 방 PC가 다시 낼 수 있어요.",
+    clearHelp: "그 방의 시험 답안과 대결 점수를 지워요. 그 방이 시험을 다시 낼 수 있어요.",
     clearRoom: "비울 방",
     clearBtn: "이 방 시험 답안·대결 순위 비우기",
     confirmClear: (n: string) => `${n}번 방의 지금 시험 답안과 대결 순위를 지워요. 진행할까요?`,
@@ -131,6 +132,7 @@ const COPY = {
     answerIs: (a: string) => `Answer: ${a}`,
     tools: "Teacher tools · set · close · clear a room",
     board: "Open board view ↗",
+    codes: "Seat codes ↗",
     pin: "Password",
     close: "Close test and show answers",
     confirmClose: "Closing stops new submissions and shows the ranking and answers here and on student screens. Close now?",
@@ -148,7 +150,7 @@ const COPY = {
     confirmReplace: "Setting a new test closes the current one and removes its results from this screen. Continue?",
     created: "Test set. Step 3 on student screens now shows Start test.",
     clearTitle: "Clear a room",
-    clearHelp: "If another PC submitted under someone else's room number first, clear that room so its own PC can submit again.",
+    clearHelp: "Deletes this room's test answer and battle score so it can take the test again.",
     clearRoom: "Room to clear",
     clearBtn: "Clear this room's test answer and battle score",
     confirmClear: (n: string) => `Delete room ${n}'s answer for the current test and its battle scores. Continue?`,
@@ -292,14 +294,24 @@ export function ChallengePanel() {
         {c.title}
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-txt2">{c.desc}</p>
-      <a
-        href="/teacher/board?view=exam"
-        target="_blank"
-        rel="noopener"
-        className="mt-3 inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
-      >
-        {c.board}
-      </a>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a
+          href="/teacher/board?view=exam"
+          target="_blank"
+          rel="noopener"
+          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+        >
+          {c.board}
+        </a>
+        <a
+          href="/teacher/codes"
+          target="_blank"
+          rel="noopener"
+          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+        >
+          {c.codes}
+        </a>
+      </div>
 
       {/* ── 현황 (전자칠판) ── */}
       {!meta && !challengeAvailable() ? (

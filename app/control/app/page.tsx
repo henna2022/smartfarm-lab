@@ -41,6 +41,7 @@ import {
 import { RealActuatorBridge } from "./RealActuatorBridge";
 import { FarmBattle } from "./FarmBattle";
 import { ModelExam } from "./ModelExam";
+import { RoomCodeGate } from "./RoomCodeGate";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { eduConfigured } from "@/lib/eduSupabase";
 import { rememberFilledRule, useTestAnswers, useTestFill, useTestMode } from "@/lib/testMode";
@@ -1476,6 +1477,9 @@ export default function AppPreviewPage() {
           <div id="cap-sim" className="scroll-mt-[124px]">
             <RuleSimulator room={room} state={state} />
           </div>
+
+          {/* 자리 코드: 시험 응시·대결 점수 올리기 전에 이 PC가 이 방인지 한 번 확인한다 */}
+          {eduConfigured() && <RoomCodeGate room={room} />}
 
           {/* ③ AI 공통 시험: 선생님이 낸 사진을 STEP 2 내 모델로 판정해 모든 방이 같은 조건에서 겨룬다 */}
           <div id="cap-exam" className="scroll-mt-[124px]">

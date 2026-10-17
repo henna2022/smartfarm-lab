@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { lockRoom, STATE_KEY, seededState, blockWrites, passWebcamStep } from "./helpers";
+import { lockRoom, STATE_KEY, seededState, blockWrites, passWebcamStep, fakeRoomToken, seedRoomToken } from "./helpers";
 import { scoreExam } from "../lib/examScore";
 
 // ━━━ 캡스톤 ③ AI 공통 시험 (lib/examScore.ts · app/api/challenge · ModelExam · ChallengePanel) ━━━
@@ -201,7 +201,7 @@ test("전자칠판 보기 — 공통 시험: 진행 중에는 답안 낸 방만,
   expect(fit).toBe(true);
 });
 
-test("공통 시험 — 모델이 없으면 응시할 수 없다 · 375px 가로 넘침 없음 · 접근성 위반 없음", async ({ page }) => {
+test("공통 시험 — 자리 코드 전·모델이 없으면 응시할 수 없다 · 375px 가로 넘침 없음 · 접근성 위반 없음", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await blockWrites(page);
   await mockExam(page, { id: 7, mode: "leaf" });
@@ -214,6 +214,11 @@ test("공통 시험 — 모델이 없으면 응시할 수 없다 · 375px 가로
   await expect(page.getByRole("heading", { name: "③ AI 공통 시험" })).toBeVisible();
   await skipIfNoDb(page);
   await expect(page.getByText("사진 4장 · 잎 모드", { exact: false })).toBeVisible();
+  // 자리 코드를 넣기 전에는 시작하지 못한다
+  await expect(page.getByRole("button", { name: "시험 시작" })).toBeDisabled();
+  await expect(page.getByText("위 「자리 코드」를 넣으면 시작할 수 있어요.")).toBeVisible();
+  await seedRoomToken(page);
+  await page.reload();
   await page.getByRole("button", { name: "시험 시작" }).click();
   await expect(page.locator("#cap-exam").getByRole("alert")).toHaveText("STEP 2 모델이 없어요. STEP 2에서 학습과 평가를 마쳐요.");
 
@@ -228,6 +233,7 @@ test("공통 시험 — STEP 2 에서 학습한 내 모델로 판정해 답안�
   test.setTimeout(300_000);
   await blockWrites(page);
   await lockRoom(page);
+  await seedRoomToken(page);
 
   // ── STEP 2: 잎 모드로 실제 학습·홀드아웃 평가 (모델이 이 PC 에 저장된다) ──
   await page.route(/\/api\/score|\/rest\/v1\/room_scores/, (route) => route.fulfill({ json: { posted: false } }));
@@ -283,7 +289,7 @@ test("공통 시험 — STEP 2 에서 학습한 내 모델로 판정해 답안�
 
   expect(submits).toHaveLength(1);
   expect(submits[0]).toMatchObject({ room: 1, challengeId: 7 });
-  expect(submits[0].token.length).toBeGreaterThanOrEqual(16);
+  expect(submits[0].token).toBe(fakeRoomToken());
   expect(submits[0].preds).toHaveLength(4);
   for (const p of submits[0].preds) {
     expect(["healthy", "diseased"]).toContain(p.cls);

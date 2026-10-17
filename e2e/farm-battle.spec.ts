@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { lockRoom, STATE_KEY, seededState, blockWrites } from "./helpers";
+import { lockRoom, STATE_KEY, seededState, blockWrites, fakeRoomToken, seedRoomToken } from "./helpers";
+import { roomCode, roomCodeReady, signRoomToken } from "../lib/roomCode";
 
 // ━━━ 캡스톤 ④·⑤ 자동 스마트팜 대결 (app/control/app/farmSim.ts · FarmBattle.tsx) ━━━
 //   ▸ 같은 규칙이면 같은 점수(결정적), 병해 대응 규칙이 병해 손실을 줄이는지, 선생님 순위표.
@@ -18,8 +19,9 @@ const TESTS = [
   { truth: "건강", pred: "병" },
 ];
 
-async function openBattle(page: Page, rules: object[], posts: string[] = []) {
+async function openBattle(page: Page, rules: object[], posts: string[] = [], { token = true } = {}) {
   await blockWrites(page);
+  if (token) await seedRoomToken(page);
   await page.route("**/api/farm-score", (route) => {
     posts.push(route.request().postData() ?? "");
     return route.fulfill({ json: { posted: true, score: 0 } });
@@ -71,7 +73,7 @@ test("대결 — 같은 규칙이면 몇 번을 돌려도, 새로 고쳐도 같�
   const post = JSON.parse(posts[0]);
   expect(post).toMatchObject({ room: 1, kind: "disease" });
   expect(post).not.toHaveProperty("score");
-  expect(post.token.length).toBeGreaterThanOrEqual(16);
+  expect(post.token).toBe(fakeRoomToken());
   expect(post.rules.map((r: { action: string }) => r.action)).toEqual(["물을 준다", "환기팬을 켠다", "농장주에게 알림을 보낸다"]);
   expect(post.skill).toMatchObject({ target: "disease", tests: 24, holds: 1 });
 
@@ -145,6 +147,7 @@ test("선생님 화면 — 대결 순위표: 생육 순, 동점 같은 순위, �
   if (await page.getByText("교육용 데이터베이스가 설정되지 않은").isVisible()) {
     test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
   }
+  await expect(page.getByRole("link", { name: "자리 코드표 ↗" }).first()).toHaveAttribute("href", "/teacher/codes");
   const table = page.locator("table", { has: page.getByRole("columnheader", { name: "생육 대결 (가상 순수익)" }) });
   const rows = table.locator("tbody tr");
   await expect(rows).toHaveCount(4);
@@ -209,24 +212,106 @@ test("대결·시험 API — 점수를 받지 않고, 잘못된 규칙·빈 본�
   expect(probe).toEqual({ status: 400, body: { error: "BAD_ROOM" } });
   expect((await call("/api/farm-score", "[1,2]")).status).toBe(400);
   const skill = { target: "disease", pos: 12, posHit: 11, neg: 12, negFalse: 1, holds: 1 };
+  // 자리 코드로 받은 방 확인 표시가 없거나 남의 방 것이면 받지 않는다
+  const rule = [{ condition: WATER.condition, action: WATER.action }];
+  const noToken = await call("/api/farm-score", JSON.stringify({ room: 1, kind: "growth", token: "t".repeat(32), rules: rule, skill }));
+  expect(noToken).toEqual({ status: 401, body: { error: "BAD_TOKEN" } });
+  test.skip(!roomCodeReady(), "테스트 쪽에 서버와 같은 비밀값(.env.local)이 없음");
+  const token = signRoomToken(1);
+  const other = await call("/api/farm-score", JSON.stringify({ room: 2, kind: "growth", token, rules: rule, skill }));
+  expect(other).toEqual({ status: 401, body: { error: "BAD_TOKEN" } });
   const bad = await call(
     "/api/farm-score",
-    JSON.stringify({ room: 1, kind: "disease", token: "t".repeat(32), rules: [{ condition: "없는 조건", action: "물을 준다" }], skill, score: 100 })
+    JSON.stringify({ room: 1, kind: "disease", token, rules: [{ condition: "없는 조건", action: "물을 준다" }], skill, score: 100 })
   );
   expect(bad).toEqual({ status: 400, body: { error: "BAD_RULES" } });
   const badSkill = await call(
     "/api/farm-score",
-    JSON.stringify({ room: 1, kind: "growth", token: "t".repeat(32), rules: [{ condition: WATER.condition, action: WATER.action }], skill: { ...skill, posHit: 99 } })
+    JSON.stringify({ room: 1, kind: "growth", token, rules: rule, skill: { ...skill, posHit: 99 } })
   );
   expect(badSkill).toEqual({ status: 400, body: { error: "BAD_SKILL" } });
   // 병해 잎 2장만 시험해 「탐지 100%」를 주장하는 성적은 받지 않는다(종류마다 4장 이상)
   const tooFew = await call(
     "/api/farm-score",
-    JSON.stringify({ room: 1, kind: "growth", token: "t".repeat(32), rules: [{ condition: WATER.condition, action: WATER.action }], skill: { ...skill, pos: 2, posHit: 2 } })
+    JSON.stringify({ room: 1, kind: "growth", token, rules: rule, skill: { ...skill, pos: 2, posHit: 2 } })
   );
   expect(tooFew).toEqual({ status: 400, body: { error: "BAD_SKILL" } });
   expect((await call("/api/challenge", "null")).body).toEqual({ error: "BAD_ACTION" });
-  expect((await call("/api/challenge", JSON.stringify({ action: "submit", room: 3, challengeId: 1, preds: [] }))).body).toEqual({ error: "BAD_TOKEN" });
+  expect(await call("/api/challenge", JSON.stringify({ action: "submit", room: 3, challengeId: 1, preds: [] }))).toEqual({ status: 401, body: { error: "BAD_TOKEN" } });
+  expect(await call("/api/challenge", JSON.stringify({ action: "mine", room: 3, challengeId: 1, token }))).toEqual({ status: 401, body: { error: "BAD_TOKEN" } });
+
+  // 자리 코드: 틀리면 403, 맞히면 그 방·오늘의 서명 토큰 (여분 방 15번만 쓴다)
+  const wrong = String((Number(roomCode(15)) + 1) % 10000).padStart(4, "0");
+  expect(await call("/api/room-code", JSON.stringify({ action: "verify", room: 15, code: wrong }))).toEqual({ status: 403, body: { error: "BAD_CODE" } });
+  expect(await call("/api/room-code", JSON.stringify({ action: "verify", room: 15, code: roomCode(15) }))).toEqual({ status: 200, body: { token: signRoomToken(15) } });
+  expect((await call("/api/room-code", JSON.stringify({ action: "sheet", pin: "" }))).status).toBeGreaterThanOrEqual(403);
+});
+
+test("자리 코드 — 넣기 전에는 대결 점수를 보내지 않고, 맞히면 그 방 표시를 붙여 보낸다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const posts: string[] = [];
+  const tries: unknown[] = [];
+  await page.route("**/api/room-code", (route) => {
+    const b = route.request().postDataJSON();
+    tries.push(b);
+    return b.code === "4821"
+      ? route.fulfill({ json: { token: fakeRoomToken() } })
+      : route.fulfill({ status: 403, json: { error: "BAD_CODE" } });
+  });
+  await openBattle(page, [WATER, NOTIFY], posts, { token: false });
+  await runDisease(page);
+  await expect(panel(page, DISEASE).getByText("자리 코드」를 넣고 다시 돌리면 순위표에 올라가요", { exact: false })).toBeVisible();
+  expect(posts).toHaveLength(0);
+
+  const gate = page.locator("section", { has: page.getByRole("heading", { name: "자리 코드" }) });
+  const axe = await new AxeBuilder({ page }).include("#cap-code").analyze();
+  expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => v.id)).toEqual([]);
+  const input = gate.getByLabel("1번 방 코드");
+  await input.fill("12ab345");
+  await expect(input).toHaveValue("1234"); // 숫자 4자리만
+  await gate.getByRole("button", { name: "코드 확인" }).click();
+  await expect(gate.getByRole("alert")).toHaveText("코드가 맞지 않아요.");
+  await input.fill("4821");
+  await gate.getByRole("button", { name: "코드 확인" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1번 방으로 확인됐어요." })).toBeVisible();
+  expect(tries).toEqual([
+    { action: "verify", room: 1, code: "1234" },
+    { action: "verify", room: 1, code: "4821" },
+  ]);
+
+  await runDisease(page);
+  await expect.poll(() => posts.length).toBe(1);
+  expect(JSON.parse(posts[0]).token).toBe(fakeRoomToken());
+  // 새로 고쳐도 이 PC는 그 방으로 남는다
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "1번 방으로 확인됐어요." })).toBeVisible();
+});
+
+test("자리 코드표 — 비밀번호를 넣으면 15개 방 코드가 인쇄용으로 뜬다", async ({ page }) => {
+  await blockWrites(page);
+  await page.route("**/api/room-code", (route) =>
+    route.request().postDataJSON().pin === "1111"
+      ? route.fulfill({ json: { day: "2026-10-18", codes: Array.from({ length: 15 }, (_, i) => ({ room: i + 1, code: String(1000 + i) })) } })
+      : route.fulfill({ status: 403, json: { error: "BAD_PIN" } })
+  );
+  await page.goto("/teacher/codes");
+  const pin = page.getByLabel("비밀번호");
+  await pin.fill("0000");
+  await page.getByRole("button", { name: "코드표 보기" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("비밀번호가 맞지 않아요.");
+  await pin.fill("1111");
+  await page.getByRole("button", { name: "코드표 보기" }).click();
+  await expect(page.getByRole("listitem")).toHaveCount(15);
+  await expect(page.getByRole("listitem").nth(14)).toContainText("15번 방");
+  await expect(page.getByRole("listitem").nth(14)).toContainText("1014");
+  await expect(page.getByText("2026-10-18 수업용")).toBeVisible();
+  await expect(page.getByRole("button", { name: "인쇄" })).toBeVisible();
+  const axe = await new AxeBuilder({ page }).analyze();
+  expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => v.id)).toEqual([]);
+  // 인쇄하면 비밀번호 칸·단추는 빠지고 코드 15칸만 남는다
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("button", { name: "코드표 보기" })).toBeHidden();
+  await expect(page.getByRole("listitem")).toHaveCount(15);
 });
 
 test("실물 연동 — 켤 때의 규칙만 쓰고, 규칙이 바뀌면 스스로 멈춘다(대결용 규칙이 펌프를 움직이지 않게)", async ({ page }) => {

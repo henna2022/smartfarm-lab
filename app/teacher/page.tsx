@@ -712,6 +712,7 @@ const FARM_COPY = {
     desc: "캡스톤 대결 두 판에서 방마다 마지막으로 돌린 점수예요. 모든 방이 같은 날씨에서 돌리고, 모델 모드(잎·익음)가 같은 방끼리 순위를 매겨요. 생육 대결 순입니다.",
     modeTag: (m: string) => (m === "ripe" ? " · 익음" : " · 잎"),
     board: "전자칠판 보기 ↗",
+    codes: "자리 코드표 ↗",
     thRank: "순위",
     thGrowth: "생육 대결 (가상 순수익)",
     thDisease: "병해 대결 (100점)",
@@ -728,6 +729,7 @@ const FARM_COPY = {
     desc: "Each room's latest score from the two capstone battles. Every room runs the same weather, and rooms are ranked against others with the same model mode (leaf or ripeness). Sorted by the growth battle.",
     modeTag: (m: string) => (m === "ripe" ? " · ripeness" : " · leaf"),
     board: "Open board view ↗",
+    codes: "Seat codes ↗",
     thRank: "Rank",
     thGrowth: "Growth battle (virtual net profit)",
     thDisease: "Disease battle (of 100)",
@@ -778,14 +780,24 @@ function FarmBattleBoard() {
         {c.title}
       </h2>
       <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.desc}</p>
-      <a
-        href="/teacher/board?view=farm"
-        target="_blank"
-        rel="noopener"
-        className="mt-3 inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
-      >
-        {c.board}
-      </a>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a
+          href="/teacher/board?view=farm"
+          target="_blank"
+          rel="noopener"
+          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+        >
+          {c.board}
+        </a>
+        <a
+          href="/teacher/codes"
+          target="_blank"
+          rel="noopener"
+          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+        >
+          {c.codes}
+        </a>
+      </div>
       {state === "failed" && sorted.length > 0 && (
         <p role="status" className="mt-4 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
           <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />

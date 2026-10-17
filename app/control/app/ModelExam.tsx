@@ -5,7 +5,7 @@
 //   ▸ 모델은 STEP 4 와 같은 방식으로 이 PC(IndexedDB)에서 불러온다. 판단보류·학습 범위 밖도 그대로.
 //   ▸ 정답은 서버만 안다. 답안은 한 번만 내고, 점수와 정답은 선생님이 마감한 뒤에만 받는다
 //     (내자마자 점수를 주면 다른 방 번호로 이것저것 내 보며 정답을 알아낼 수 있다).
-//   ▸ 답안에는 이 PC의 방 토큰(lib/roomToken.ts)을 붙인다 — 다른 PC가 내 방 번호로 먼저 내면 거절된다.
+//   ▸ 답안에는 자리 코드로 받은 방 토큰(lib/roomToken.ts)을 붙인다 — 코드를 넣기 전에는 시작하지 못한다.
 //   ▸ 낸 판정·결과는 방별 localStorage(dg_exam:<방>)에 두어 새로 고쳐도 그대로 보인다.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TASK_DEFS, type TaskKey } from "@/lib/leafModelConstants";
@@ -13,7 +13,7 @@ import {
   eduConfigured, fetchChallengeMeta, fetchChallengePhotos, callChallengeApi, type ChallengeMeta,
 } from "@/lib/eduSupabase";
 import { safeGet, safeSet } from "@/lib/sim";
-import { roomToken } from "@/lib/roomToken";
+import { roomToken, setRoomToken, useRoomToken } from "@/lib/roomToken";
 import { useLang, type Lang } from "@/lib/lang";
 import { EXAM_POINTS, type ExamMark, type ExamPred } from "@/lib/examScore";
 import { ClipboardCheck, Play, Send } from "lucide-react";
@@ -56,7 +56,8 @@ const COPY = {
     wrongMode: (exam: TaskKey) =>
       `이 시험은 ${exam === "leaf" ? "잎 모드" : "딸기 익음 모드"} 모델용이에요. 내 모델은 다른 모드예요.`,
     closed: "시험이 마감됐거나 새 시험이 나와 답안을 받지 않아요.",
-    taken: "이 방 답안은 다른 PC가 먼저 냈어요. 선생님께 알려 주세요.",
+    needCode: "위 「자리 코드」를 넣으면 시작할 수 있어요.",
+    badToken: "자리 코드를 다시 넣어요.",
     pending: "답안을 냈어요. 선생님이 시험을 마감하면 점수와 정답이 나와요.",
     closedNoAnswer: "시험이 마감됐어요.",
     sendFail: "답안을 보내지 못했어요. 인터넷을 확인하고 다시 보내요.",
@@ -83,7 +84,8 @@ const COPY = {
     wrongMode: (exam: TaskKey) =>
       `This test is for ${exam === "leaf" ? "leaf-mode" : "ripeness-mode"} models. Your model is in the other mode.`,
     closed: "The test is closed or a new one was set, so answers aren't accepted.",
-    taken: "Another PC already submitted for this room. Tell your teacher.",
+    needCode: "Enter the seat code above to start.",
+    badToken: "Enter the seat code again.",
     pending: "Answers sent. Your score and the answers appear when the teacher closes the test.",
     closedNoAnswer: "The test is closed.",
     sendFail: "Couldn't send your answers. Check the internet and send again.",
@@ -110,6 +112,7 @@ export function ModelExam({ room }: { room: string }) {
   const [judging, setJudging] = useState<Judged[] | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const token = useRoomToken(room);
   const metaKey = useRef<string | undefined>(undefined);
   const photosId = useRef<number | null>(null);
 
@@ -141,15 +144,19 @@ export function ModelExam({ room }: { room: string }) {
       }
       // 마감됐고 이 PC가 낸 답안이 있으면 점수와 정답을 받아 온다
       const s = readSaved(room, m.id);
-      if (m.closed_at && s?.submitted && !s.result) {
+      const tok = roomToken(room);
+      if (m.closed_at && s?.submitted && !s.result && tok) {
         const r = await callChallengeApi<Result & { none?: boolean }>({
-          action: "mine", room: Number(room), challengeId: m.id, token: roomToken(room),
+          action: "mine", room: Number(room), challengeId: m.id, token: tok,
         });
         if (!alive) return;
         if (r.ok && !r.data.none) {
           safeSet(storeKey(room), JSON.stringify({ ...s, result: r.data }));
           setVersion((v) => v + 1);
-        } else if (!r.ok && r.error === "ROOM_TAKEN") setError(c.taken);
+        } else if (!r.ok && r.error === "BAD_TOKEN") {
+          setRoomToken(room, null);
+          setError(c.badToken);
+        }
       }
     };
     tick();
@@ -158,23 +165,25 @@ export function ModelExam({ room }: { room: string }) {
       alive = false;
       clearInterval(id);
     };
-  }, [configured, room, c.taken]);
+  }, [configured, room, c.badToken, token]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- version 은 저장분을 다시 읽으라는 신호다
   const saved = useMemo(() => readSaved(room, meta?.id), [room, meta?.id, version]);
   const list = photos && meta && photos.id === meta.id ? photos.list : null;
 
   const send = async (id: number, judged: Judged[]) => {
+    if (!token) return setError(c.badToken);
     setSending(true);
     const r = await callChallengeApi<{ submitted: boolean }>({
       action: "submit",
       room: Number(room),
       challengeId: id,
-      token: roomToken(room),
+      token,
       preds: judged.map(({ cls, hold }) => ({ cls, hold })),
     });
     setSending(false);
-    if (!r.ok) return setError(r.error === "CLOSED" ? c.closed : r.error === "ROOM_TAKEN" ? c.taken : c.sendFail);
+    if (!r.ok && r.error === "BAD_TOKEN") setRoomToken(room, null);
+    if (!r.ok) return setError(r.error === "CLOSED" ? c.closed : r.error === "BAD_TOKEN" ? c.badToken : c.sendFail);
     persist({ id, judged, submitted: true, result: null });
   };
 
@@ -230,7 +239,7 @@ export function ModelExam({ room }: { room: string }) {
                 <button
                   type="button"
                   onClick={start}
-                  disabled={!list || busy}
+                  disabled={!list || busy || !token}
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-g1 px-5 py-2.5 text-base font-extrabold text-bg-card transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Play className="h-4 w-4" /> {c.start}
@@ -240,7 +249,7 @@ export function ModelExam({ room }: { room: string }) {
                 <button
                   type="button"
                   onClick={() => meta && send(meta.id, judged)}
-                  disabled={sending}
+                  disabled={sending || !token}
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-g1 px-5 py-2.5 text-base font-extrabold text-bg-card transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" /> {c.resend}
@@ -249,9 +258,10 @@ export function ModelExam({ room }: { room: string }) {
               {judging && list && <p className="text-base font-extrabold text-g1">{c.judging(judging.length, list.length)}</p>}
               {sending && <p className="text-sm font-bold text-txt2">{c.sending}</p>}
               {closed && !submitted && <p className="text-base font-bold text-txt2">{c.closedNoAnswer}</p>}
+              {!token && !closed && !submitted && !busy && <p className="text-sm font-bold text-orange">{c.needCode}</p>}
             </div>
           </div>
-          {error && (
+          {error && !(token && error === c.badToken) && (
             <p role="alert" className="mt-3 text-sm font-bold text-red">
               {error}
             </p>

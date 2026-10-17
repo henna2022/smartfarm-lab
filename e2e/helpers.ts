@@ -161,3 +161,11 @@ export const WRITE_PATHS = ["**/api/score", "**/api/farm-score", "**/api/challen
 export async function blockWrites(page: Page) {
   for (const p of WRITE_PATHS) await page.route(p, (route) => route.abort());
 }
+
+/** 자리 코드를 맞힌 것처럼 그 방·오늘의 방 확인 표시를 넣어 둔다(서버 검증은 각 테스트의 목이 받는다).
+ *  형식은 lib/roomCode.ts 의 v1.<방>.<날짜>.<서명> — 화면은 방·날짜만 본다. */
+export const fakeRoomToken = (room = "1") =>
+  `v1.${room}.${new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}.e2e-not-signed`;
+export async function seedRoomToken(page: Page, room = "1") {
+  await page.addInitScript(([r, t]) => localStorage.setItem("dg_room_tokens", JSON.stringify({ [r]: t })), [room, fakeRoomToken(room)] as const);
+}

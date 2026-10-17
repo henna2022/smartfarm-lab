@@ -158,7 +158,7 @@ grant  select, insert, update on public.room_scores to   anon;
 
 -- ━━━ 6-2) 캡스톤 「자동 스마트팜 대결」 순위표 (migration-008 과 같다) ━━━
 -- 방당 한 행, 쓰기는 서버(/api/farm-score)가 규칙으로 다시 계산해 서비스 키로만 한다.
--- token_hash(방 토큰 SHA-256)는 anon 이 못 읽는다.
+-- token_hash 는 2026-10-18부터 쓰지 않는다(방 확인은 자리 코드 서명 토큰, lib/roomCode.ts).
 create table if not exists public.room_farm_scores (
   room          int primary key check (room between 1 and 15),
   disease_score int check (disease_score between 0 and 100),

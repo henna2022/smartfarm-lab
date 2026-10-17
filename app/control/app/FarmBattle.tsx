@@ -10,8 +10,8 @@ import {
 } from "recharts";
 import type { RoomState } from "@/lib/sim";
 import { roomUsesRipeness } from "@/lib/leafModelConstants";
-import { postFarmScore } from "@/lib/eduSupabase";
-import { roomToken } from "@/lib/roomToken";
+import { eduConfigured, postFarmScore } from "@/lib/eduSupabase";
+import { roomToken, setRoomToken } from "@/lib/roomToken";
 import { useLang, type Lang } from "@/lib/lang";
 import { runFarm, modelSkill, rankable, DEFAULT_SKILL, MIN_RANK_PER_CLASS, SCENARIOS, type BattleKind, type FarmResult } from "./farmSim";
 import { Bug, Sprout, Play, Trophy } from "lucide-react";
@@ -53,7 +53,7 @@ const COPY = {
     stale: "규칙이 바뀌었어요. 다시 돌려요.",
     posted: "선생님 화면 순위표에 올렸어요.",
     practice: `연습 점수예요. STEP 2 시험 사진이 종류마다 ${MIN_RANK_PER_CLASS}장 이상 있어야 순위표에 올라가요.`,
-    taken: "이 방 순위는 다른 PC가 먼저 올렸어요. 선생님께 알려 주세요.",
+    noCode: "위 「자리 코드」를 넣고 다시 돌리면 순위표에 올라가요.",
     diseaseScore: (n: number) => `${n}점`,
     growthScore: won,
     rows: {
@@ -107,7 +107,7 @@ const COPY = {
     stale: "Your rules changed. Run it again.",
     posted: "Posted to the teacher's ranking.",
     practice: `Practice score. It goes on the ranking once STEP 2 tested at least ${MIN_RANK_PER_CLASS} photos of each kind.`,
-    taken: "Another PC already posted for this room. Tell your teacher.",
+    noCode: "Enter the seat code above and run again to post to the ranking.",
     diseaseScore: (n: number) => `${n} pts`,
     growthScore: won,
     rows: {
@@ -251,7 +251,7 @@ function ResultRows({ result, lang }: { result: FarmResult; lang: Lang }) {
   );
 }
 
-type Run = { result: FarmResult; rulesKey: string; shown: number; done: boolean; post: "posted" | "taken" | "practice" | null };
+type Run = { result: FarmResult; rulesKey: string; shown: number; done: boolean; post: "posted" | "noCode" | "practice" | null };
 
 function BattlePanel({
   kind,
@@ -282,15 +282,19 @@ function BattlePanel({
       // 시험 기록이 없거나 모자라면 연습 판이라 올리지 않는다(평가를 건너뛰거나 1~2장으로 「100%」를 낸 쪽이
       // 유리해지지 않게 — 서버도 같은 기준으로 거절한다)
       if (!rankable(skill)) return setRun((r) => (r && r.result === result ? { ...r, post: "practice" } : r));
+      if (!eduConfigured()) return; // 데이터베이스 없는 수업은 순위표가 없다
+      const token = roomToken(room);
+      if (!token) return setRun((r) => (r && r.result === result ? { ...r, post: "noCode" } : r));
       // 점수가 아니라 규칙·모델 성적을 보낸다 — 서버가 같은 시뮬레이션으로 다시 계산한다
       postFarmScore({
         room: Number(room),
         kind,
-        token: roomToken(room),
+        token,
         rules: rules.map(({ condition, condition2, action }) => (condition2 ? { condition, condition2, action } : { condition, action })),
         skill,
       }).then((p) => {
-        if (p !== "failed") setRun((r) => (r && r.result === result ? { ...r, post: p } : r));
+        if (p === "badToken") setRoomToken(room, null);
+        if (p !== "failed") setRun((r) => (r && r.result === result ? { ...r, post: p === "badToken" ? "noCode" : p } : r));
       });
     };
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -344,7 +348,7 @@ function BattlePanel({
                 )}
                 {run.post === "posted" && <span className="text-sm text-txt3">{c.posted}</span>}
                 {run.post === "practice" && <span className="text-sm font-bold text-orange">{c.practice}</span>}
-                {run.post === "taken" && <span role="alert" className="text-sm font-bold text-red">{c.taken}</span>}
+                {run.post === "noCode" && <span className="text-sm font-bold text-orange">{c.noCode}</span>}
               </div>
             </div>
           ) : (
