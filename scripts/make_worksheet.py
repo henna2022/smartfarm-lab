@@ -895,7 +895,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # 빈 좌표축: 위 표를 채운 다섯 점을 손으로 직접 찍어 곡선을 눈으로 본다(FIX-SPEC r2 §2-SHEET-11).
     figure(doc, "axes.png", 14.0, before=14, label="판정 기준과 정확도")
     A("기준을 올리면 판정한 비율은 내려가고 정확도는 대체로 오름(왼쪽 위로). 보류는 늘고 틀림은 줄어듦. "
-      f"5{WJ}0%에서는 보류 0장. 점이 매끈하지 않아도 정상.")
+      f"5{WJ}0%에서도 학습 범위 밖 사진은 보류로 남을 수 있음. 점이 매끈하지 않아도 정상.")
     _p_cost = para(doc, "⑤ 비용으로 기준 고르기. ⑥ 발산 실험 전에 끝내세요. "
               "다시 학습하면 화면의 숫자가 사라집니다",
          size=11, before=14, after=8, indent=0.35)
@@ -913,7 +913,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # ⑥ 앞 강제 나눔을 없애 앞의 도전 문항만 별도 쪽에 남지 않게 한다.
     bullet(doc, f"⑥ learningRate 를 0.1 로 올려 다시 학습했을 때 loss 는?{NBSP}{BLANK*6}")
     A("큰 값에서 내려가지 않고 평평해짐(검증 점수 50%). "
-      "「널뛴다」는 정답 아님(실측 30번: loss 8 안팎에서 평평, 검증 점수 30번 모두 50%).")
+      "「널뛴다」는 정답 아님(실측: loss 4.6 근처에서 평평, 검증 점수 50%).")
     _p_err = para(doc, "⑦ 점수의 오차 범위",
          size=11, before=14, after=8, indent=0.35)
     # 활동지는 ⑥과 ⑦을 자연스럽게 이어 한두 줄짜리 넘침 쪽을 흡수한다.
