@@ -231,6 +231,19 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
   useEffect(() => {
     activeRef.current = active;
   }, [active]);
+  // 평가 세대 — 연동을 켜고 끄거나 규칙이 바뀌거나 화면을 떠나면 올라간다. 평가는 시작할 때의
+  //   세대를 들고 센서 조회 등을 기다린 뒤 다시 본다: 그 사이 바뀌었으면 명령을 보내지 않는다.
+  //   (인터벌을 정리해도 이미 진행 중인 평가는 취소되지 않아, 끈 뒤에 팬·펌프가 움직일 수 있었다)
+  const genRef = useRef(0);
+  useEffect(() => {
+    genRef.current++;
+  }, [active, rulesKey]);
+  useEffect(
+    () => () => {
+      genRef.current++;
+    },
+    []
+  );
   const busyRef = useRef(false); // 평가 중복 실행 방지
   const pumpCountRef = useRef(0); // 이번 연동에서 보낸 급수 횟수 (총량 상한)
   // 직전에 "전송 성공한" LED·팬 값 — 변화가 있을 때만 PATCH 한다.
@@ -251,12 +264,15 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
     busyRef.current = true;
     setBusy(true);
     setError(null);
+    const gen = genRef.current;
+    const stale = () => genRef.current !== gen;
     try {
       const s = stateRef.current;
       const rules = ((activeRef.current ? linkedRulesRef.current : null) ?? s.automation_rules).filter(
         (r) => actuatorKind(r.action) !== null
       );
       const rows = await fetchRecentReadings(deviceId, 1);
+      if (stale()) return; // 조회를 기다리는 사이 연동을 끄거나 규칙을 바꿨다 — 명령을 보내지 않는다
       // 보드가 아직 살아 있는가 — 마운트 프로브(probeBoard)와 **같은 판정**을 매 평가마다 한다.
       //   이 검사가 없던 동안, 연동을 켠 뒤 보드가 죽으면(전원·WiFi) 10초마다 헛평가가 계속됐다.
       //   화면은 세 시간 전 값을 「실제 최신 센서값」으로 제시하고 「발동! → 급수 1회」를 단정하며
@@ -320,6 +336,7 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
         fanOn = lastSentRef.current.fan ?? want;
       }
       await Promise.all(ops);
+      if (stale()) return; // 펌프는 LED·팬 전송을 기다린 뒤에 다시 본다
 
       // 펌프: 발동 시 1회 급수(보드가 4초 후 스스로 끔) — 단, 60초 쿨다운(물넘침 방지)
       //   + 연동 한 번당 PUMP_MAX_PER_LINK 회까지만 (총량 상한 — 방치 급수 차단)

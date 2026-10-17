@@ -494,7 +494,7 @@ export async function postFarmScore(body: {
   kind: "disease" | "growth";
   token: string;
   rules: { condition: string; condition2?: string; action: string }[];
-  skill: { target: string; detect: number; falseAlarm: number; tests: number; holds: number };
+  skill: { target: string; pos: number; posHit: number; neg: number; negFalse: number; holds: number };
 }): Promise<"posted" | "taken" | "failed"> {
   if (!eduConfigured() || farmScoresMissing()) return "failed";
   try {

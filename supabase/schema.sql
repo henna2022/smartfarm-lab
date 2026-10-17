@@ -203,6 +203,24 @@ create table if not exists public.challenge_results (
   primary key (challenge_id, room)
 );
 alter table public.challenge_results add column if not exists token_hash text;
+
+-- 마감과 제출을 한 번에 — 마감된 시험에는 답안이 들어가지 않게 DB 가 막는다.
+--   서버가 「열렸나」를 본 뒤 따로 넣으면, 그 사이 선생님이 마감해 공개된 순위가 바뀔 수 있었다.
+--   시험 행을 FOR SHARE 로 잡아 마감(UPDATE)과 차례를 정한다.
+create or replace function public.challenge_results_open() returns trigger
+language plpgsql as $$
+begin
+  perform 1 from public.class_challenge
+    where id = new.challenge_id and closed_at is null
+    for share;
+  if not found then
+    raise exception 'challenge closed' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists challenge_results_open on public.challenge_results;
+create trigger challenge_results_open before insert on public.challenge_results
+  for each row execute function public.challenge_results_open();
 alter table public.class_challenge   enable row level security;
 alter table public.challenge_results enable row level security;
 drop policy if exists "edu anon select class_challenge" on public.class_challenge;

@@ -12,7 +12,8 @@
 --                           마감 여부를 보고 골라서 준다(/api/challenge status).
 --     쓰기·채점·사진별 통계는 서버(/api/challenge)가 서비스 키로만 한다. 시험 내기는 PIN.
 --   ▸ 방 토큰(token_hash): 그 방에 처음 답안을 낸 PC만 그 방 답안으로 본다(SHA-256 만 저장).
---   ▸ 2026-10-17 고침: closed_at·token_hash 칸, challenge_results anon 읽기 회수. 앞 판을 이미
+--   ▸ 2026-10-17 고침: closed_at·token_hash 칸, challenge_results anon 읽기 회수, 마감 뒤 답안을
+--     막는 트리거(challenge_results_open). 앞 판을 이미
 --     실행했어도 이 파일을 다시 Run 하면 된다.
 --   ▸ 순서: ① 앱 배포(/api/challenge 가 있는 코드) ② 이 파일을 SQL Editor 에서 Run.
 --     순서가 바뀌어도 망가지지 않는다 — 표가 없으면 학생 화면은 「시험이 아직 없어요」,
@@ -43,6 +44,24 @@ create table if not exists public.challenge_results (
   primary key (challenge_id, room)
 );
 alter table public.challenge_results add column if not exists token_hash text;
+
+-- 마감과 제출을 한 번에 — 마감된 시험에는 답안이 들어가지 않게 DB 가 막는다.
+--   서버가 「열렸나」를 본 뒤 따로 넣으면, 그 사이 선생님이 마감해 공개된 순위가 바뀔 수 있었다.
+--   시험 행을 FOR SHARE 로 잡아 마감(UPDATE)과 차례를 정한다.
+create or replace function public.challenge_results_open() returns trigger
+language plpgsql as $$
+begin
+  perform 1 from public.class_challenge
+    where id = new.challenge_id and closed_at is null
+    for share;
+  if not found then
+    raise exception 'challenge closed' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists challenge_results_open on public.challenge_results;
+create trigger challenge_results_open before insert on public.challenge_results
+  for each row execute function public.challenge_results_open();
 
 alter table public.class_challenge   enable row level security;
 alter table public.challenge_results enable row level security;

@@ -208,7 +208,7 @@ test("대결·시험 API — 점수를 받지 않고, 잘못된 규칙·빈 본�
   if (probe.status === 503) test.skip(true, "교육용 DB·서비스 키 미설정 빌드");
   expect(probe).toEqual({ status: 400, body: { error: "BAD_ROOM" } });
   expect((await call("/api/farm-score", "[1,2]")).status).toBe(400);
-  const skill = { target: "disease", detect: 0.9, falseAlarm: 0.1, tests: 24, holds: 1 };
+  const skill = { target: "disease", pos: 12, posHit: 11, neg: 12, negFalse: 1, holds: 1 };
   const bad = await call(
     "/api/farm-score",
     JSON.stringify({ room: 1, kind: "disease", token: "t".repeat(32), rules: [{ condition: "없는 조건", action: "물을 준다" }], skill, score: 100 })
@@ -216,9 +216,15 @@ test("대결·시험 API — 점수를 받지 않고, 잘못된 규칙·빈 본�
   expect(bad).toEqual({ status: 400, body: { error: "BAD_RULES" } });
   const badSkill = await call(
     "/api/farm-score",
-    JSON.stringify({ room: 1, kind: "growth", token: "t".repeat(32), rules: [{ condition: WATER.condition, action: WATER.action }], skill: { ...skill, detect: 7 } })
+    JSON.stringify({ room: 1, kind: "growth", token: "t".repeat(32), rules: [{ condition: WATER.condition, action: WATER.action }], skill: { ...skill, posHit: 99 } })
   );
   expect(badSkill).toEqual({ status: 400, body: { error: "BAD_SKILL" } });
+  // 병해 잎 2장만 시험해 「탐지 100%」를 주장하는 성적은 받지 않는다(종류마다 4장 이상)
+  const tooFew = await call(
+    "/api/farm-score",
+    JSON.stringify({ room: 1, kind: "growth", token: "t".repeat(32), rules: [{ condition: WATER.condition, action: WATER.action }], skill: { ...skill, pos: 2, posHit: 2 } })
+  );
+  expect(tooFew).toEqual({ status: 400, body: { error: "BAD_SKILL" } });
   expect((await call("/api/challenge", "null")).body).toEqual({ error: "BAD_ACTION" });
   expect((await call("/api/challenge", JSON.stringify({ action: "submit", room: 3, challengeId: 1, preds: [] }))).body).toEqual({ error: "BAD_TOKEN" });
 });
@@ -288,4 +294,57 @@ test("전자칠판 보기 — 15개 방이 스크롤 없이 한 화면, 모드(�
   await expect(rows.nth(15)).toContainText("15번");
   const fit = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight);
   expect(fit).toBe(true);
+});
+
+test("시험 API — 틀린 PIN 이 한도에 닿으면 그 동안은 맞는 PIN 도 거절한다(무차별 대입 차단)", async ({ page }) => {
+  const pin = process.env.EDU_RESET_PIN?.trim();
+  test.skip(!pin, "EDU_RESET_PIN 미설정 환경");
+  await page.goto("/control");
+  // 맞는 PIN 이 통과해도 사진 검사(400 BAD_PHOTOS)에서 멈추는 요청이라 DB 에는 닿지 않는다
+  const create = (p: string) =>
+    page.evaluate(async (pp) => {
+      const r = await fetch("/api/challenge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create", pin: pp, mode: "leaf", photos: [], answers: [] }),
+      });
+      return r.status;
+    }, p);
+  const first = await create(pin!);
+  if (first === 503) test.skip(true, "교육용 DB·서비스 키 미설정 빌드");
+  if (first === 429) test.skip(true, "다른 실행이 이미 한도를 채움 — 1분 뒤 다시");
+  expect(first).toBe(400); // 맞는 PIN → 사진 검사에서 거절
+  for (let i = 0; i < 8; i++) expect(await create(`wrong-${i}`)).toBe(403);
+  expect(await create(pin!)).toBe(429); // 한도 동안은 맞는 PIN 도 거절
+});
+
+test("실물 연동 — 센서 응답을 기다리는 사이 연동을 끄면 그 평가는 명령을 보내지 않는다", async ({ page }) => {
+  test.setTimeout(120_000);
+  await lockRoom(page);
+  await page.addInitScript(
+    ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
+    [STATE_KEY, { ...seededState(), automation_rules: [WATER] }] as const
+  );
+  const patches: unknown[] = [];
+  await page.route("**/api/device", (route) => {
+    patches.push(route.request().postDataJSON());
+    return route.fulfill({ json: [{ id: "esp32-01", pump_on: true }] });
+  });
+  let slow = false;
+  await page.route("**/rest/v1/sensor_readings**", async (route) => {
+    if (slow) await new Promise((r) => setTimeout(r, 4000)); // 평가 중 센서 조회가 느린 순간
+    return route.fulfill({ json: [{ id: 3, device_id: "esp32-01", temp: 31, hum: 40, soil: 12, created_at: new Date(Date.now() - 3000).toISOString() }] });
+  });
+  await page.goto("/control/app");
+  await expect(page.getByRole("heading", { name: "자동 스마트팜 대결" })).toBeVisible();
+  if (!(await page.getByRole("heading", { name: "실물 연동: 내 규칙이 진짜 기계를 움직여요" }).isVisible()))
+    test.skip(true, "교육용 Supabase 환경변수 미설정 빌드");
+  const linkOn = page.getByRole("button", { name: /실물 연동 켜기/ });
+  await expect(linkOn).toBeVisible({ timeout: 30_000 });
+  slow = true;
+  await linkOn.click(); // 첫 평가가 시작되고 센서 조회에서 4초 기다린다
+  await page.waitForTimeout(800);
+  await page.getByRole("button", { name: "실물 연동 끄기" }).click(); // 기다리는 사이 끈다
+  await page.waitForTimeout(6000);
+  expect(patches).toHaveLength(0);
 });

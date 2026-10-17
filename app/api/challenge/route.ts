@@ -50,9 +50,13 @@ function db(path: string, init: RequestInit = {}) {
 }
 
 class Missing extends Error {}
+class ClosedNow extends Error {}
 async function rows<T>(path: string, init?: RequestInit): Promise<T[]> {
   const res = await db(path, init);
   if (!res.ok) {
+    // 마감된 시험에 답안을 넣으려 하면 DB 트리거(challenge_results_open)가 막는다 — 표 없음(400)과 구분
+    const text = await res.text().catch(() => "");
+    if (text.includes("challenge closed")) throw new ClosedNow();
     if (isMissingTable(res.status)) throw new Missing();
     throw new Error(`upstream ${res.status}`);
   }
@@ -76,8 +80,11 @@ export async function POST(req: NextRequest) {
   // ── 선생님 동작: PIN 먼저 ──
   if (action === "create" || action === "close" || action === "clear_room") {
     if (!PIN) return json({ error: "NO_PIN" }, 503);
+    // 틀린 시도가 상한에 닿으면 그 창 동안은 맞는 PIN 도 거절한다 — 맞는 값만 통과시키면
+    //   「429 = 틀림, 성공 = 맞음」으로 읽혀 제한이 무차별 대입을 막지 못한다.
+    if (pinLimit.blocked(ip)) return json({ error: "RATE_LIMITED" }, 429);
     if (typeof body.pin !== "string" || body.pin !== PIN) {
-      if (pinLimit.over(ip)) return json({ error: "RATE_LIMITED" }, 429);
+      pinLimit.over(ip);
       return json({ error: "BAD_PIN" }, 403);
     }
   }
@@ -190,6 +197,7 @@ export async function POST(req: NextRequest) {
 
     return json({ error: "BAD_ACTION" }, 400);
   } catch (e) {
+    if (e instanceof ClosedNow) return json({ error: "CLOSED" }, 409);
     if (e instanceof Missing) return json({ tableMissing: true });
     return json({ error: "FETCH_FAILED" }, 502);
   }

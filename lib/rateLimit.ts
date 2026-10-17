@@ -35,6 +35,9 @@ export function clientIp(req: Request): string {
 export interface RateLimiter {
   /** 이번 요청까지 세었을 때 상한을 넘었는가 (넘었어도 기록은 남는다) */
   over(key: string): boolean;
+  /** 세지 않고 지금 상한에 걸려 있는지만 본다 — PIN 처럼 「틀린 시도만 세되, 걸린 동안은
+   *  맞는 값도 거절」해야 할 때 쓴다(맞는 값만 통과시키면 429/성공 차이로 무차별 대입이 된다) */
+  blocked(key: string): boolean;
 }
 
 export function createRateLimiter(opts: {
@@ -58,6 +61,10 @@ export function createRateLimiter(opts: {
         }
       }
       return recent.length > max;
+    },
+    blocked(key: string): boolean {
+      const now = Date.now();
+      return (hits.get(key) ?? []).filter((t) => now - t < windowMs).length >= max;
     },
   };
 }

@@ -26,6 +26,30 @@ export interface ModelSkill {
   /** 홀드아웃 시험 장수 (0이면 기록이 없어 기본값을 쓴 것) */
   tests: number;
   holds: number;
+  /** 확률을 만든 장수 — 양성(병해·다 익음) pos 장 중 posHit 장을, 음성 neg 장 중 negFalse 장을 「있다」고 판정 */
+  pos: number;
+  posHit: number;
+  neg: number;
+  negFalse: number;
+}
+
+/** 순위표에 오르려면 양성·음성을 각각 이만큼은 시험해 봤어야 한다 — 1~2장으로 「탐지 100%」를
+ *  주장하는 모델이 순위를 가져가지 않게(서버 /api/farm-score 도 같은 기준으로 거절한다) */
+export const MIN_RANK_PER_CLASS = 4;
+export const rankable = (s: Pick<ModelSkill, "pos" | "neg">) => s.pos >= MIN_RANK_PER_CLASS && s.neg >= MIN_RANK_PER_CLASS;
+
+/** 장수 → 확률. 장수가 0이면 기본값 */
+export function skillFromCounts(
+  target: ModelSkill["target"],
+  c: { pos: number; posHit: number; neg: number; negFalse: number; holds: number }
+): ModelSkill {
+  return {
+    target,
+    detect: c.pos ? c.posHit / c.pos : DEFAULT_SKILL.detect,
+    falseAlarm: c.neg ? c.negFalse / c.neg : DEFAULT_SKILL.falseAlarm,
+    tests: c.pos + c.neg,
+    ...c,
+  };
 }
 
 /** 모델 기록이 없을 때와 익음 모드 방의 병해 탐지에 쓰는 기본값 */
@@ -39,13 +63,13 @@ export function modelSkill(state: RoomState, isRipeness: boolean): ModelSkill {
   const P = tests.filter((t) => t.truth === pos);
   const N = tests.filter((t) => t.truth === neg);
   const says = (t: (typeof tests)[number]) => t.pred === pos && !t.hold;
-  return {
-    target: isRipeness ? "ripe" : "disease",
-    detect: P.length ? P.filter(says).length / P.length : DEFAULT_SKILL.detect,
-    falseAlarm: N.length ? N.filter(says).length / N.length : DEFAULT_SKILL.falseAlarm,
-    tests: tests.length,
+  return skillFromCounts(isRipeness ? "ripe" : "disease", {
+    pos: P.length,
+    posHit: P.filter(says).length,
+    neg: N.length,
+    negFalse: N.filter(says).length,
     holds: tests.filter((t) => t.hold).length,
-  };
+  });
 }
 
 // ━━━ 시나리오 — 대결은 모두 같은 날씨에서 겨룬다 ━━━

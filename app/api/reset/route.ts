@@ -127,18 +127,21 @@ export async function POST(req: NextRequest) {
   //   교실은 전원이 하나의 공인 IP(NAT)로 나간다. 맞는 비밀번호까지 같은 카운터를
   //   쓰면, 학생이 틀린 비밀번호를 분당 8번씩 계속 던지는 것만으로 선생님의 초기화를
   //   수업 내내 막을 수 있다 — 제한이 곧 공격 도구가 된다.
-  //   맞는 비밀번호를 아는 사람은 어차피 지울 수 있으므로 통과시켜도 잃는 것이 없고,
-  //   전수 대입은 틀린 시도를 세는 것만으로 그대로 끊긴다.
+  //   단, 틀린 시도가 상한에 닿은 동안에는 **맞는 비밀번호도 거절**한다. 예전에는 맞는 값만
+  //   통과시켜, 상한을 넘긴 뒤에도 「429 = 틀림, 성공 = 맞음」으로 읽으며 후보를 계속 보낼 수
+  //   있었다(2026-10-17 검토). 대가로 학생이 틀린 값을 연달아 던지면 선생님도 1분 기다려야 한다.
+  const ip = clientIp(req);
+  const rateLimited = () =>
+    NextResponse.json(
+      {
+        error: "RATE_LIMITED",
+        friendly: "시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.",
+      },
+      { status: 429 }
+    );
+  if (pinLimit.blocked(ip)) return rateLimited();
   if (typeof body.pin !== "string" || !body.pin || body.pin !== RESET_PIN) {
-    if (pinLimit.over(clientIp(req))) {
-      return NextResponse.json(
-        {
-          error: "RATE_LIMITED",
-          friendly: "시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.",
-        },
-        { status: 429 }
-      );
-    }
+    pinLimit.over(ip);
     return NextResponse.json({ error: "BAD_PIN" }, { status: 403 });
   }
 

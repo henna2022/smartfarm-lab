@@ -13,7 +13,7 @@ import { roomUsesRipeness } from "@/lib/leafModelConstants";
 import { postFarmScore } from "@/lib/eduSupabase";
 import { roomToken } from "@/lib/roomToken";
 import { useLang, type Lang } from "@/lib/lang";
-import { runFarm, modelSkill, DEFAULT_SKILL, SCENARIOS, type BattleKind, type FarmResult } from "./farmSim";
+import { runFarm, modelSkill, rankable, DEFAULT_SKILL, MIN_RANK_PER_CLASS, SCENARIOS, type BattleKind, type FarmResult } from "./farmSim";
 import { Bug, Sprout, Play, Trophy } from "lucide-react";
 
 const PLAY_MS = 6000;
@@ -52,7 +52,7 @@ const COPY = {
     playing: (d: number, total: number) => `가상 ${d}일째 / ${total}일`,
     stale: "규칙이 바뀌었어요. 다시 돌려요.",
     posted: "선생님 화면 순위표에 올렸어요.",
-    practice: "연습 점수예요. STEP 2 시험 기록이 있어야 순위표에 올라가요.",
+    practice: `연습 점수예요. STEP 2 시험 사진이 종류마다 ${MIN_RANK_PER_CLASS}장 이상 있어야 순위표에 올라가요.`,
     taken: "이 방 순위는 다른 PC가 먼저 올렸어요. 선생님께 알려 주세요.",
     diseaseScore: (n: number) => `${n}점`,
     growthScore: won,
@@ -106,7 +106,7 @@ const COPY = {
     playing: (d: number, total: number) => `Virtual day ${d} / ${total}`,
     stale: "Your rules changed. Run it again.",
     posted: "Posted to the teacher's ranking.",
-    practice: "Practice score. It goes on the ranking once there's a STEP 2 test record.",
+    practice: `Practice score. It goes on the ranking once STEP 2 tested at least ${MIN_RANK_PER_CLASS} photos of each kind.`,
     taken: "Another PC already posted for this room. Tell your teacher.",
     diseaseScore: (n: number) => `${n} pts`,
     growthScore: won,
@@ -278,8 +278,9 @@ function BattlePanel({
     const total = result.series.length;
     const finish = () => {
       setRun((r) => (r ? { ...r, shown: total, done: true } : r));
-      // 시험 기록이 없으면 기본 확률로 돈 연습 판이라 올리지 않는다(평가를 건너뛴 쪽이 유리해지지 않게)
-      if (skill.tests === 0) return setRun((r) => (r && r.result === result ? { ...r, post: "practice" } : r));
+      // 시험 기록이 없거나 모자라면 연습 판이라 올리지 않는다(평가를 건너뛰거나 1~2장으로 「100%」를 낸 쪽이
+      // 유리해지지 않게 — 서버도 같은 기준으로 거절한다)
+      if (!rankable(skill)) return setRun((r) => (r && r.result === result ? { ...r, post: "practice" } : r));
       // 점수가 아니라 규칙·모델 성적을 보낸다 — 서버가 같은 시뮬레이션으로 다시 계산한다
       postFarmScore({
         room: Number(room),

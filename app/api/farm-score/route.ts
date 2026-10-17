@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
 import { isToken, readBody, tokenHash } from "@/lib/tokenHash";
-import { runFarm, type FarmRule, type ModelSkill } from "@/app/control/app/farmSim";
+import { MIN_RANK_PER_CLASS, runFarm, skillFromCounts, type FarmRule, type ModelSkill } from "@/app/control/app/farmSim";
 import { ACTIONS, CONDITION_EVAL } from "@/app/control/app/ruleDefs";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -11,7 +11,13 @@ import { ACTIONS, CONDITION_EVAL } from "@/app/control/app/ruleDefs";
 //     다른 방을 −1,000,000 으로 덮는 식의 임의 점수는 들어갈 수 없다.
 //   ▸ 방 토큰(lib/roomToken.ts): 그 방에 처음 올린 PC의 토큰만 계속 받는다. 다른 토큰이면
 //     ROOM_TAKEN. 선생님이 /teacher 에서 방 기록을 비우면 다시 비어 있는 방이 된다.
-//   ▸ 남는 한계: 모델 성적(탐지·오경보 확률)은 학생 PC가 알려 주는 값이라 검증할 수 없다(0~1만 확인).
+//   ▸ 모델 성적은 확률이 아니라 홀드아웃 장수(양성 pos 중 posHit, 음성 neg 중 negFalse)로 받아
+//     서버가 확률을 만든다. 양성·음성 각 MIN_RANK_PER_CLASS 장 미만이면 받지 않는다(1장으로 탐지 100%
+//     주장 금지). 남는 한계: 그 장수 자체는 학생 PC가 알려 주는 값이라 검증할 수 없다.
+//   ▸ 저장은 원자적으로: 빈 방이면 insert(이미 있으면 아무것도 안 함)로 차지하고, 아니면 내 토큰
+//     행만 조건부로 갱신한다(조회 뒤 쓰기로 나누면 빈 방에 두 PC가 동시에 낼 때 나중 쓰기가 덮었다).
+//   ▸ 모드(잎·익음)가 바뀌면 다른 종목 점수를 비운다 — 공용 mode 칸 하나라, 남은 점수가 바뀐 모드로
+//     잘못 분류되지 않게.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
@@ -23,7 +29,6 @@ const MAX_RULES = 20; // lib/sim addRule 의 보관 상한과 같다
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status });
 const isMissingTable = (status: number) => status === 404 || status === 400 || status === 406;
-const isProb = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 const isCount = (v: unknown, max: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max;
 
 function db(path: string, init: RequestInit = {}) {
@@ -38,6 +43,12 @@ function db(path: string, init: RequestInit = {}) {
       ...(init.headers ?? {}),
     },
   });
+}
+
+class Upstream extends Error {
+  constructor(public status: number) {
+    super(`upstream ${status}`);
+  }
 }
 
 function parseRules(v: unknown): FarmRule[] | null {
@@ -56,12 +67,12 @@ function parseRules(v: unknown): FarmRule[] | null {
 
 function parseSkill(v: unknown): ModelSkill | null {
   if (!v || typeof v !== "object") return null;
-  const { target, detect, falseAlarm, tests, holds } = v as Record<string, unknown>;
+  const { target, pos, posHit, neg, negFalse, holds } = v as Record<string, unknown>;
   if (target !== "disease" && target !== "ripe") return null;
-  if (!isProb(detect) || !isProb(falseAlarm)) return null;
-  // 시험 기록이 없는 방은 연습 점수라 올리지 않는다(학생 화면이 보내지도 않는다)
-  if (!isCount(tests, 1000) || tests < 1 || !isCount(holds, tests)) return null;
-  return { target, detect, falseAlarm, tests, holds };
+  // 시험 기록이 모자란 방은 연습 점수라 올리지 않는다(학생 화면이 보내지도 않는다)
+  if (!isCount(pos, 1000) || !isCount(neg, 1000) || pos < MIN_RANK_PER_CLASS || neg < MIN_RANK_PER_CLASS) return null;
+  if (!isCount(posHit, pos) || !isCount(negFalse, neg) || !isCount(holds, pos + neg)) return null;
+  return skillFromCounts(target, { pos, posHit, neg, negFalse, holds });
 }
 
 export async function POST(req: NextRequest) {
@@ -82,24 +93,45 @@ export async function POST(req: NextRequest) {
 
   const score = runFarm(kind, rules, skill).score;
   const hash = await tokenHash(token);
+  const col = `${kind}_score`;
+  const other = kind === "disease" ? "growth_score" : "disease_score";
+  const updated_at = new Date().toISOString();
+  // 응답 행 수로 「내가 썼는가」를 판단한다
+  const wrote = async (res: Response) => {
+    if (!res.ok) throw new Upstream(res.status);
+    return ((await res.json()) as unknown[]).length > 0;
+  };
   try {
-    const prev = await db(`room_farm_scores?room=eq.${room}&select=token_hash`);
-    if (!prev.ok) return isMissingTable(prev.status) ? json({ posted: false, tableMissing: true }) : json({ error: "UPSTREAM_ERROR" }, 502);
-    const owner = ((await prev.json()) as { token_hash: string | null }[])[0]?.token_hash;
-    if (owner && owner !== hash) return json({ error: "ROOM_TAKEN" }, 409);
-
-    // PostgREST upsert 는 보낸 칸만 갱신한다 — 같은 방의 다른 대결 칸은 그대로
-    const res = await db("room_farm_scores", {
+    // ① 빈 방이면 차지 — 이미 행이 있으면 아무것도 쓰지 않는다(원자적)
+    //   mode: 이 방 모델이 무엇을 알아보는가(잎=disease, 익음=ripe) — 모드가 다르면 순위를 따로 매긴다
+    const claim = await db("room_farm_scores?select=room", {
       method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      // mode: 이 방 모델이 무엇을 알아보는가(잎=disease, 익음=ripe) — 모드가 다르면 조건이 달라 순위를 따로 매긴다
-      body: JSON.stringify([{ room, [`${kind}_score`]: score, mode: skill.target, token_hash: hash, updated_at: new Date().toISOString() }]),
+      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+      body: JSON.stringify([{ room, [col]: score, mode: skill.target, token_hash: hash, updated_at }]),
     });
-    if (res.ok) return json({ posted: true, score });
-    if (isMissingTable(res.status)) return json({ posted: false, tableMissing: true });
-    console.error("farm-score proxy: upstream status", res.status);
-    return json({ error: "UPSTREAM_ERROR" }, 502);
-  } catch {
+    if (await wrote(claim)) return json({ posted: true, score });
+    // ② 내 토큰 행이고 모드가 같으면 그 종목만 갱신. 토큰이 비어 있는 옛 행(토큰 도입 전)은 차지한다
+    const mine = `room=eq.${room}&or=(token_hash.eq.${hash},token_hash.is.null)&select=room`;
+    const same = await db(`room_farm_scores?${mine}&mode=eq.${skill.target}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ [col]: score, token_hash: hash, updated_at }),
+    });
+    if (await wrote(same)) return json({ posted: true, score });
+    // ③ 모드가 바뀌었으면 다른 종목 점수를 비우고 모드를 바꾼다
+    const changed = await db(`room_farm_scores?${mine}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ [col]: score, [other]: null, mode: skill.target, token_hash: hash, updated_at }),
+    });
+    if (await wrote(changed)) return json({ posted: true, score });
+    return json({ error: "ROOM_TAKEN" }, 409);
+  } catch (e) {
+    if (e instanceof Upstream) {
+      if (isMissingTable(e.status)) return json({ posted: false, tableMissing: true });
+      console.error("farm-score proxy: upstream status", e.status);
+      return json({ error: "UPSTREAM_ERROR" }, 502);
+    }
     return json({ error: "FETCH_FAILED" }, 502);
   }
 }
