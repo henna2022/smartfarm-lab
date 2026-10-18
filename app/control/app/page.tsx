@@ -400,7 +400,7 @@ function FarmDataCell({
                   role="alert"
                   className="ml-8 mb-1 text-[11.5px] text-[#fca5a5] whitespace-normal max-w-[60ch]"
                 >
-                  ERROR: {err}
+                  {pick(lang, "오류:", "ERROR:")} {err}
                 </p>
               )}
             </div>
