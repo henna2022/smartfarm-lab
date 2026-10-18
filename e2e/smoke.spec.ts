@@ -2265,6 +2265,23 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("AI 엔진 준비 중", { exact: false })).toHaveCount(0);
   });
 
+  // ① 내 사진 올리기도 ② 촬영과 같은 견본 거르기(captureGate)를 거친다 — 견본과 너무 다른 사진(여기서는 교실
+  // 키트 사진)은 학습 데이터에 넣지 않고 장수를 한 줄로 알린다. 견본을 안 불러온 채라 견본 파일을 따로 받아 기준을 만든다.
+  test("13d. STEP 2 ① — 견본과 너무 다른 사진(키트 사진)은 올려도 학습 데이터에 안 들어간다", async ({ page }) => {
+    test.setTimeout(180_000);
+    await lockRoom(page);
+    await page.goto("/control/yolo");
+    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
+    const healthyCard = page.locator("div").filter({ hasText: /^\u25cf건강한 잎/ }).first();
+    await page
+      .locator('input[type="file"]')
+      .first()
+      .setInputFiles(["public/deck/assets/img/kit-front.jpg", "public/train-samples/healthy/healthy_01.jpg"]);
+    await expect(page.getByText("1장을 넣었어요. 1장은 견본과 너무 달라 넣지 않았어요.")).toBeVisible({ timeout: 120_000 });
+    await expect(healthyCard.getByText("1장")).toBeVisible();
+    await expect(page.getByText("내", { exact: true })).toHaveCount(1);
+  });
+
   // ② 웹캠은 전원이 하는 필수 단계다. getUserMedia 가 실패하면 camBlocked 로 잠금이 풀리지만,
   // "열리기는 했는데 프레임이 안 오는" 자리(다른 앱이 카메라를 잡고 있는 PC, 가상 카메라 장치)는
   // 성공 경로로 들어와 놓고 첫 프레임이 없어 캡처 버튼이 끝내 안 열린다 — 학생이 영구히 멈춘다.

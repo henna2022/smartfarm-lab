@@ -1193,35 +1193,48 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     setUploadProgress([0, list.length]);
     let added = 0;
     let failed = 0;
+    let rejected = 0;
     try {
       const t = await ensureTrainer();
+      // ② 촬영과 같은 기준 — 견본과 너무 다른 사진(빈 화면·키트·다른 과제 사진)이 섞이면 학습 범위가 넓어진다
+      const gate = await ensureCaptureGate();
       for (const file of list) {
         const url = URL.createObjectURL(file);
         try {
           const img = await t.loadImageEl(url);
           const canvas = t.snapshotToCanvas(img); // 중앙 정사각형 224×224
           const emb = await t.embedImage(canvas);
-          const thumb = canvas.toDataURL("image/jpeg", 0.85);
-          const sample: Sample = { id: ++idSeq.current, thumb, emb, source: "업로드" };
-          setSamples((s) => ({ ...s, [key]: [...s[key], sample] }));
-          added++;
+          if (gate(emb)) {
+            const thumb = canvas.toDataURL("image/jpeg", 0.85);
+            const sample: Sample = { id: ++idSeq.current, thumb, emb, source: "업로드" };
+            setSamples((s) => ({ ...s, [key]: [...s[key], sample] }));
+            added++;
+          } else rejected++;
         } catch {
           failed++; // 깨진 파일 한 장 때문에 나머지를 멈추지 않는다
         } finally {
           URL.revokeObjectURL(url);
         }
-        setUploadProgress([added + failed, list.length]);
+        setUploadProgress([added + failed + rejected, list.length]);
         await t.nextFrame();
       }
     } catch {
       setOpError(pick(lang, "사진을 불러오지 못했어요. 다시 시도해 보세요.", "Couldn't load the photos: try again."));
     }
-    if (failed > 0) {
-      setOpError(
-        added > 0
-          ? pick(lang, `${added}장을 넣었어요. ${failed}장은 열지 못해 건너뛰었어요.`, `Added ${added}. Skipped ${failed} that couldn't be opened.`)
-          : pick(lang, "고른 사진을 열지 못했어요. 다른 파일로 시도해 보세요.", "Couldn't open the photos you picked: try different files.")
-      );
+    if (failed > 0 && added === 0 && rejected === 0) {
+      setOpError(pick(lang, "고른 사진을 열지 못했어요. 다른 파일로 시도해 보세요.", "Couldn't open the photos you picked: try different files."));
+    } else if (failed > 0 || rejected > 0) {
+      const ko = [
+        added > 0 && `${added}장을 넣었어요.`,
+        rejected > 0 && `${rejected}장은 견본과 너무 달라 넣지 않았어요.`,
+        failed > 0 && `${failed}장은 열지 못해 건너뛰었어요.`,
+      ];
+      const en = [
+        added > 0 && `Added ${added}.`,
+        rejected > 0 && `Left out ${rejected} that looked too different from the samples.`,
+        failed > 0 && `Skipped ${failed} that couldn't be opened.`,
+      ];
+      setOpError(pick(lang, ko.filter(Boolean).join(" "), en.filter(Boolean).join(" ")));
     }
     setUploadingCls(null);
   };
