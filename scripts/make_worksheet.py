@@ -397,10 +397,10 @@ def cell_shade(cell, hex_fill):
 
 def deeper(doc, text):
     """활동 안의 '한 걸음 더' 소제목. 부록이 아니라 그 활동의 마지막 칸이다.
-    왼쪽 세로 막대로 본문과 구분하고, 앱과 같은 문장으로 '건너뛰어도 된다'를 알린다."""
+    왼쪽 세로 막대로 본문과 구분하고, 앱(「한 걸음 더 (심화 · 전원)」)·교안처럼 전원이 한다고 알린다."""
     p = para(doc, f"한 걸음 더: {text}", size=12, bold=True, color=INK, before=20, after=8, indent=0.0)
     _heading_border(p, "left", ACCENT, 12)
-    n = para(doc, "심화 · 시간이 없으면 건너뛰어도 돼요.",
+    n = para(doc, "심화 · 전원이 합니다. 시간이 끝나면 못 한 칸은 비워 둡니다.",
              size=10, color=GREY, after=10)
     # 소제목과 안내가 쪽 끝에 홀로 남지 않게 다음 문단과 붙여 둔다
     p.paragraph_format.keep_with_next = True
@@ -816,7 +816,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     term_note(doc, "loss: 정답과 다른 정도(낮을수록 좋음) · "
                    "epochs: 사진 전체를 몇 바퀴 돌며 배울지 · "
                    "learningRate: 한 번에 값을 바꾸는 보폭")
-    _t_acc = term_note(doc, "검증 정확도: 학습 중 바퀴마다 매기는 점수 · "
+    _t_acc = term_note(doc, "검증 정확도: 학습 중 바퀴마다 시험 문제로 매기는 점수 · "
                    "홀드아웃 정확도: 학습 뒤 시험 문제로 매긴 최종 점수")
     # 답지는 답 줄이 더해져 낱말 풀이~실험 ④ 표 묶음이 통째로 다음 쪽으로 넘어가며 두 쪽이 60%씩만 찼다.
     # 답지에서만 낱말 풀이를 앞 쪽에 남긴다(학생 활동지는 한 쪽에 다 들어가 그대로).
@@ -831,12 +831,13 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"가장 낮은 loss {BLANK}")
     A("표의 훈련 loss 최솟값(학생마다 다름).")
     bullet(doc, "그때 검증 점수도 가장 높았나요? ( 예 / 아니요 )")
-    A("최저 loss 배지와 최고 검증 정확도 배지가 다른 줄이면 ‘아니요’(과적합 발견), 같은 줄이면 ‘예’.")
+    A("최저 loss 배지와 최고 검증 정확도 배지가 같은 줄이면 ‘예’, 다른 줄이면 ‘아니요’. "
+      "다른 줄이면 훈련 loss만으로 실력을 알 수 없다는 증거(과적합이거나 시험 24장의 오차, 한 장이 약 4.2%p).")
     # 그림은 학생이 표를 채우고 반전을 스스로 찾은 뒤, 정리 상자 앞에서 확인하는 순서로 둔다
     # (교안 설계: 실험 ④는 학생이 먼저 발견하게 한다 · 그림을 표보다 앞에 두면 정답을 먼저 보여준다).
     guide_figure(doc, "overfit.png", 16.8, label="외우기와 실력은 다르다")
     write_box(doc, "이 실험에서 알게 된 것 한 줄", height_cm=1.5)
-    A("‘loss가 낮아도 검증 정확도가 늘 높지는 않다(과적합)’ 또는 "
+    A("‘loss가 낮아도 검증 정확도가 늘 높지는 않다’ 또는 "
       "‘learningRate가 너무 크면 학습이 무너진다’면 정답.")
 
     para(doc, "혼동행렬(홀드아웃 시험): 화면의 표를 옮겨 적습니다", size=11, before=20, after=8)
@@ -856,13 +857,13 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
          size=10, color=GREY, after=8, indent=0.35)
     term_note(doc, "정밀도(precision): AI가 병이라 한 것 중 진짜 병의 비율 · "
                    "판단보류: 확신이 75% 미만이거나 학습한 사진과 많이 달라(학습 범위 밖) 답하지 않는 것")
-    bullet(doc, f"검증(홀드아웃) 정확도 {BLANK} %")
+    bullet(doc, f"홀드아웃 정확도 {BLANK} %")
     bullet(doc, f"정밀도 = TP ÷ (TP + FP) = {BLANK} %")
     bullet(doc, f"판단보류가 나온 장수 {BLANK} 장")
-    A("정확도 = (TP+TN) ÷ 전체 시험 장수, 정밀도 = TP ÷ (TP+FP). 판단보류는 화면에 없으면 0장.")
+    A("홀드아웃 정확도 = (TP+TN) ÷ 전체 시험 장수, 정밀도 = TP ÷ (TP+FP). 판단보류는 화면에 없으면 0장.")
     term_note(doc, "%p(퍼센트포인트): 두 퍼센트의 차이(80% → 90%는 10%p)")
     bullet(doc, f"실험 A(데이터 양): 전체 학습 {BLANK} % → 클래스당 4장 {BLANK} % (변화 {BLANK} %p)")
-    A("대체로 떨어짐(실측 30번 평균: 90.3% → 69.4%, 한 번 돌리면 ±6~9%p 흔들림). 오르거나 그대로여도 정상(시험 24장이면 한 장에 약 4%p).")
+    A("대체로 떨어짐(실측 90번 평균: 91.0% → 67.4%, 한 번 돌리면 ±6~9%p 흔들림). 오르거나 그대로여도 정상(시험 24장이면 한 장에 약 4%p).")
     term_note(doc, "라벨(정답표): 사진마다 붙인 정답(건강/병해)")
     bullet(doc, f"실험 B(라벨 오염): {BLANK} 장 오염 시 {BLANK} % (라벨이 전부 맞을 때 {BLANK} %)")
     A("대체로 떨어짐. 연습판 실험이라 저장된 내 모델은 바뀌지 않음.")
@@ -925,8 +926,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("70% · 2.5점. (1 − p) × 10 = 3 → p = 0.7, (1 − 0.75) × 10 = 2.5. 표에서 고른 기준과 달라도 정상.")
     # ⑥ 앞 강제 나눔을 없애 앞의 도전 문항만 별도 쪽에 남지 않게 한다.
     bullet(doc, f"⑥ learningRate 를 0.1 로 올려 다시 학습했을 때 loss 는?{NBSP}{BLANK*6}")
-    A("큰 값에서 내려가지 않고 평평해짐(검증 점수 50%). "
-      "「널뛴다」는 정답 아님(실측: loss 4.6 근처에서 평평, 검증 점수 50%).")
+    A("큰 값에서 내려가지 않고 조금 오른 뒤 평평해짐(검증 점수 50%). "
+      "「널뛴다」는 정답 아님(실측 30번 평균: loss 6.3 → 7.8 → 8.0, 검증 점수 30번 모두 50%).")
     _p_err = para(doc, "⑦ 점수의 오차 범위",
          size=11, before=14, after=8, indent=0.35)
     # 활동지는 ⑥과 ⑦을 자연스럽게 이어 한두 줄짜리 넘침 쪽을 흡수한다.
@@ -942,12 +943,12 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     write_box(doc, f"· 실험 A 점수 {BLANK} % 는 이 범위 ( 안 / 밖 ). 이 한 번으로 「데이터가 줄어 실력이 떨어졌다」고 "
                    f"단정할 수 있을까? ({NBSP}O{NBSP}/{NBSP}X{NBSP}) 이유 한 줄", height_cm=2.2,
               page_break=key)
-    A("범위 안이면 X, 밖이면 O. ‘이 시험지로는 판정할 수 없다’는 이유면 정답. 참고: 30번 평균은 90.3% → 69.4%로 실제로 떨어짐(여러 번 재야 보임).")
+    A("범위 안이면 X, 밖이면 O. ‘이 시험지로는 판정할 수 없다’는 이유면 정답. 참고: 90번 평균은 91.0% → 67.4%로 실제로 떨어짐(여러 번 재야 보임).")
     bullet(doc, f"범위를 ± 5%p 로 좁히려면 시험 사진이 몇 장 필요할까? {BLANK} 장")
     A("400장. 1 ÷ √n = 0.05 → √n = 20 → n = 400.")
 
     # ⑨ 데이터 편향 찾기(슬라이드 19-a, 잎 모드만). 수업에서는 19장 '한 걸음 더' 뒤에 오므로 활동 2 맨 끝에 둔다.
-    # 위 '한 걸음 더' 띠(건너뛰어도 됨)와 섞이지 않게 전원 활동 소제목을 따로 단다. 앱에서 정답을 열기 전에 적는 칸.
+    # 위 '한 걸음 더' 띠와 섞이지 않게 전원 활동 소제목을 따로 단다. 앱에서 정답을 열기 전에 적는 칸.
     _p_bias = para(doc, "데이터 편향 찾기 (전원)", size=12, bold=True, color=GREEN, before=18, after=8, indent=0.0)
     _p_bias.paragraph_format.keep_with_next = True
     _p_bias_note = para(doc, "건강한 잎 10장을 판정해 본 뒤, 정답을 보기 전에 적습니다",
@@ -987,7 +988,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"① count(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄 "
                 f"→ 늘어난 수 ÷ 30 = 초당 {BLANK} 개")
     write_box(doc, "설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유", height_cm=1.6, indent=0.7)
-    A("예) 11,300 → 11,310이면 10 ÷ 30 ≈ 0.33/초. 이유에 ‘보드가 한 번에 한 가지 일만 한다(블로킹)’가 있으면 정답.")
+    A("예) 11,300 → 11,303이면 3 ÷ 30 ≈ 0.1/초(8~10초에 한 줄). 이유에 ‘보드가 한 번에 한 가지 일만 한다(블로킹)’ "
+      "또는 ‘보낼 때마다 서버와 새로 연결한다’가 있으면 정답.")
     bullet(doc, f"② 표가 두 개인 이유: sensor_readings 는{NBSP}{BLANK*3}, devices 는{NBSP}{BLANK*3}")
     A("sensor_readings = 측정값을 계속 쌓음 · devices = 현재 상태를 덮어씀.")
     bullet(doc, f"③ 앱이 2초마다 ‘새 거 있어요?’ 하고 묻는 방식의 이름{NBSP}{BLANK*2}  ·  서버가 먼저 알려주는 방식의 이름{NBSP}{BLANK*2}")
@@ -1046,7 +1048,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"오늘 친 세 언어의 끝맺음 (슬라이드 32): 자바스크립트는{NBSP}{BLANK*2} · SQL{WJ}은{NBSP}{BLANK*3} · 파이썬은{NBSP}{BLANK*3}")
     A("자바스크립트 = 문장 끝 세미콜론 · SQL = 완성된 문장에 세미콜론 · 파이썬 = 콜론과 들여쓰기(세미콜론 없음).")
     bullet(doc, "내 규칙이 실물을 움직였다면 체크:  □ LED   □ 환기팬   □ 펌프(급수 1회)")
-    A("실물 행동은 LED·환기팬·급수 세 가지. 실물 연동에서 카메라 조건(fruit·wilting)만 늘 거짓이라 "
+    A("실물 행동은 LED·환기팬·급수 세 가지. 실물 연동에서 fruit·wilting·pest는 늘 거짓이라 "
       "그 규칙은 「대기」로 남음(고장 아님, 시뮬레이터에서 확인). 나머지 조건은 실제로 평가됨.")
 
     deeper(doc, "시스템으로 보기")
@@ -1066,7 +1068,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     write_box(doc, "③ 펌프는 왜 앱이 아니라 보드가 스스로 멈출까?", height_cm=2.2,
               page_break=not key)
     bullet(doc, f"이 설계의 이름:{NBSP}{BLANK*2}", indent=0.7)
-    A("fail-safe. ‘앱·인터넷이 끊겨도 보드가 스스로 멈춘다’면 정답(4초 급수·60초 쿨다운·연동당 5회 상한·자가 리셋).")
+    A("fail-safe. ‘앱·인터넷이 끊겨도 보드가 스스로 멈춘다’면 정답. "
+      "보드: 4초 뒤 스스로 끄기 · 55초 안 재급수 거부 · 명령 자가 리셋. 앱: 60초 간격 · 연동 한 번에 5회.")
     _p_and = para(doc, "④ 조건 두 개를 and 로 묶은 규칙 (예: 습도도 높고 온도도 높으면)",
          size=11, after=8, indent=0.35)
     _p_and.paragraph_format.keep_with_next = True
@@ -1122,7 +1125,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("정해진 조합표(규칙) / 생성형 AI.")
     bullet(doc, "⑥ AI를 믿을 수 있게 만드는 규칙 세 가지")
     bullet(doc, f"모를 땐 {BLANK*2}      · 없는 값은 {BLANK*2}      · 오래된 센서값은 {BLANK*2}", indent=0.7)
-    A("판단보류한다 · 지어내지 않는다(환각 방지) · 밝힌다(마지막 측정 후 50초가 지나면 ‘오래된 값’ 표시)")
+    A("판단보류한다 · 지어내지 않는다(환각 방지) · 밝힌다(STEP 3 화면도 50초 넘게 새 값이 없으면 "
+      "「50초 넘게 새 값이 없어요. 보드의 전원과 화면(LCD)을 확인해 보세요.」를 띄움)")
 
     # ── 활동 7: 캡스톤 대결(덱 40-a ③ AI 공통 시험 · 40-b ④·⑤ 자동 스마트팜 대결) ──
     #   점수는 방마다 달라 답지에 예시 숫자를 쓰지 않는다. 2시간판은 대결을 한 판만 하므로

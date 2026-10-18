@@ -264,7 +264,7 @@ function aiFlowHtml() {
     { n: "①", ic: "images", t: "사진 모으기", s: "견본 사진 + 내가 찍은 사진" },
     { n: "②", ic: "lock", t: "시험지 따로 떼어 두기", s: "「시험 문제」 · 홀드아웃" },
     { n: "③", ic: "refresh", t: "공부시키기", s: "학습 · <span style='white-space:nowrap'>여러 바퀴(epoch)</span>" },
-    { n: "④", ic: "target", t: "처음 보는 사진으로 시험", s: "검증 정확도" },
+    { n: "④", ic: "target", t: "처음 보는 사진으로 시험", s: "홀드아웃 정확도" },
     { n: "⑤", ic: "clipboard", t: "성적표 읽기", s: "혼동행렬" },
   ];
   const boxes = steps.map((s, i) => `
