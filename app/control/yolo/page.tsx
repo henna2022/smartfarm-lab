@@ -138,6 +138,12 @@ function diagnosisOf(pred: Prediction, isRipeness: boolean, classNames: readonly
 //   (2026-10-17 측정 30회, ⑨ 뒤 모델, 웹캠처럼 바꾼 AI Hub 건강한 잎: 모종을 건강으로 46~57% → 87~89%,
 //   병해 오판 7.5~14.8% → 0.3~1.2%. docs/reports/잎_병해_모종판정_측정_20261017.md)
 const camQuota = (isRipeness: boolean, key: ClassKey) => (isRipeness ? 2 : key === "healthy" ? 4 : 0);
+// ② 견본과 너무 다른 사진(빈 화면·키트 등)이 연속으로 이만큼 막히면 견본으로 이어 가게 잠금을 푼다 — 수업이 멈추지 않게.
+//   진짜 사진이 연속 5번 막힐 확률은 측정상 0.3% 남짓(잎이 많이 섞인 먼 딸기 사진이 한 번 막힐 확률 32%)
+const CAM_MISS_LIMIT = 5;
+// ② 촬영 거르기는 모드의 견본(고정 파일)으로만 정해져 방·새로 그리기와 상관없이 같다 — 모드별로 한 번 만든다.
+//   (함수를 담은 useRef 를 부르면 React Compiler 가 이 화면 메모이제이션을 포기해 모듈에 둔다)
+const captureGates = new Map<TaskKey, (emb: Float32Array) => boolean>();
 // AI 엔진 로딩이 이만큼 넘으면 "오래 걸린다"고 알리고 다시 받을 길을 준다 (로딩은 계속 돈다)
 const AI_SLOW_MS = 20_000;
 const EXP_PER_CLASS = 4; // 실험 ①-A(데이터 양): 클래스당 이만큼만 남기고 학습
@@ -666,6 +672,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // ② 웹캠 단계는 전원이 하는 필수 단계지만, 기자재 고장으로 반 전체가 멈추면 안 되므로
   // 이 경우에만 잠금이 풀린다. 학생이 스스로 고르는 '건너뛰기'는 없다.
   const [camBlocked, setCamBlocked] = useState(false);
+  // ② 견본과 너무 다른 사진(lib/trainer.ts captureGate)은 학습에 넣지 않는다 — 연속으로 막힌 수, 그래서 견본으로 이어 가는가
+  const [camMiss, setCamMiss] = useState(0);
+  const [camGaveUp, setCamGaveUp] = useState(false);
 
   // ── ③ 시험 문제 고르기 — 학습 전에 학생이 직접 고른 홀드아웃(Sample.id 기준) ──
   //   ▸ 메모리만(새로고침에 안 남음) — 어차피 샘플 임베딩 자체가 새로고침에 안 남는다.
@@ -1150,6 +1159,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       const t = await ensureTrainer();
       const canvas = t.snapshotToCanvas(video); // 중앙 정사각형 224×224
       const emb = await t.embedImage(canvas);
+      if (!(await ensureCaptureGate())(emb)) {
+        // 견본과 너무 다르다 — 넣으면 학습 범위가 넓어져 엉뚱한 사진까지 판정한다
+        const miss = camMiss + 1;
+        setCamMiss(miss);
+        if (miss >= CAM_MISS_LIMIT) setCamGaveUp(true);
+        return;
+      }
+      setCamMiss(0);
       const thumb = canvas.toDataURL("image/jpeg", 0.85);
       setSamples((s) => ({
         ...s,
@@ -1157,8 +1174,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       }));
     } catch {
       setOpError(pick(lang, "웹캠 캡처에 실패했어요. 다시 눌러보세요.", "Webcam capture failed: try again."));
+    } finally {
+      setCapturing(false);
     }
-    setCapturing(false);
   };
 
   // ━━━ 내 사진 올리기 — 파일을 골라 학습 데이터에 넣는다 ━━━
@@ -1595,7 +1613,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // ━━━ ⑧ 진단 체험 — 시험 문제 중 한 장을 무작위로 진단해 DB 에 기록 ━━━
   // ━━━ ⑨ 데이터 편향 찾기 ━━━
   //   bias_test(판정만)와 bias_fix(학습에 더함)는 서로 다른 사진이다. 공부한 사진으로 시험 보지 않게.
-  const loadBiasImages = async (key: "bias_test" | "bias_fix") => {
+  //   ② 촬영 거르기도 이 함수로 견본(클래스 키)을 받는다.
+  const loadManifestImages = async (key: string) => {
     const t = await ensureTrainer();
     const res = await fetch("/train-samples/manifest.json");
     if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
@@ -1610,6 +1629,29 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     return out;
   };
 
+  // ② 촬영 거르기 — 이 모드의 견본만으로 만든다. 견본을 다 불러오지 않은 클래스는 따로 받아 쓴다(학습 데이터에는 안 넣음).
+  const ensureCaptureGate = async () => {
+    const cached = captureGates.get(task);
+    if (cached) return cached;
+    const t = await ensureTrainer();
+    const embs: Float32Array[] = [];
+    const labels: number[] = [];
+    for (let i = 0; i < CLASS_DEFS.length; i++) {
+      const c = CLASS_DEFS[i];
+      const list =
+        bundled[c.key] === "done"
+          ? samples[c.key].filter((s) => s.source === "견본").map((s) => s.emb)
+          : (await loadManifestImages(c.sampleKey)).map((x) => x.emb);
+      list.forEach((e) => {
+        embs.push(e);
+        labels.push(i);
+      });
+    }
+    const gate = t.captureGate(embs, labels, CLASS_DEFS.length);
+    captureGates.set(task, gate);
+    return gate;
+  };
+
   const runBiasTest = async (which: "before" | "after", acc: number | null) => {
     const head = headRef.current;
     if (!head) return;
@@ -1617,7 +1659,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     setOpError(null);
     try {
       const t = await ensureTrainer();
-      biasTestSet.current ??= await loadBiasImages("bias_test");
+      biasTestSet.current ??= await loadManifestImages("bias_test");
       const healthyIdx = CLASS_DEFS.findIndex((c) => c.key === "healthy");
       const results: ExpResult[] = [];
       for (const s of biasTestSet.current) {
@@ -1639,7 +1681,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     setBiasBusy("fix");
     setOpError(null);
     try {
-      const fix = await loadBiasImages("bias_fix");
+      const fix = await loadManifestImages("bias_fix");
       setSamples((s) => ({
         ...s,
         healthy: [
@@ -1833,7 +1875,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const camShots = (key: ClassKey) =>
     samples[key].filter((s) => s.source === "웹캠").length;
   const webcamReady =
-    camBlocked || CLASS_DEFS.every((c) => camShots(c.key) >= camQuota(isRipeness, c.key));
+    camBlocked || camGaveUp || CLASS_DEFS.every((c) => camShots(c.key) >= camQuota(isRipeness, c.key));
   // 직접 찍는 클래스만(잎 모드는 건강한 잎 하나) — 진행 배지·캡처 버튼이 이것만 보여 준다
   const camClasses = CLASS_DEFS.filter((c) => camQuota(isRipeness, c.key) > 0);
 
@@ -2264,6 +2306,23 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 </button>
               </div>
             </>
+          )}
+          {camGaveUp ? (
+            <p role="status" className="text-xs text-txt3 mt-3">
+              {pick(
+                lang,
+                "다음 단계는 열려 있어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
+                "The next step is unlocked. Continue with the sample photos and let your teacher know."
+              )}
+            </p>
+          ) : (
+            camMiss > 0 && (
+              <p role="status" className="text-sm font-bold text-[#B45309] mt-3">
+                {isRipeness
+                  ? pick(lang, "딸기가 화면을 채우게 다시 찍어요.", "Fill the frame with the strawberry and shoot again.")
+                  : pick(lang, "잎이 화면을 채우게 다시 찍어요.", "Fill the frame with the leaf and shoot again.")}
+              </p>
+            )
           )}
         </div>
       ),

@@ -127,6 +127,8 @@ export function seededState() {
  * STEP 2 ② — 내 사진 찍기(필수) 단계를 실제로 통과한다.
  * 웹캠 샘플이 camQuota 만큼 모여야 다음 버튼이 열린다: 잎 모드는 건강한 잎 버튼 하나로 4장,
  * 익음 모드는 단계마다 2장 (playwright 는 --use-fake-device-for-media-stream 으로 가짜 카메라를 쓴다).
+ * 가짜 카메라 화면은 견본과 너무 달라 학습에 들어가지 않는다 — 연속으로 막혀(CAM_MISS_LIMIT 5)
+ * 「다음 단계는 열려 있어요」가 뜰 때까지 찍는다. 그래서 이 도우미를 거친 학습은 견본만 쓴다.
  */
 export async function passWebcamStep(page: Page) {
   await expect(
@@ -136,13 +138,13 @@ export async function passWebcamStep(page: Page) {
   const shots = page.getByRole("button", { name: /으로 캡처$/ });
   await expect(shots.first()).toBeEnabled({ timeout: 30_000 });
   const n = await shots.count();
-  for (let round = 0; round < (n === 1 ? 4 : 2); round++) {
-    for (let i = 0; i < n; i++) {
-      await shots.nth(i).click();
-      // 임베딩 추출이 끝나야 배지 숫자가 오른다
-      await expect(shots.nth(i)).toBeEnabled({ timeout: 30_000 });
-    }
+  const unlocked = page.getByText("다음 단계는 열려 있어요", { exact: false });
+  for (let i = 0; i < 10 && !(await unlocked.isVisible()); i++) {
+    await shots.nth(i % n).click();
+    // 임베딩 추출·견본 비교가 끝나야 다음 촬영이 열린다
+    await expect(shots.nth(i % n)).toBeEnabled({ timeout: 60_000 });
   }
+  await expect(unlocked).toBeVisible();
 }
 
 export const WRITE_PATHS = ["**/api/score", "**/api/farm-score", "**/api/challenge", "**/api/device", "**/api/reset"];

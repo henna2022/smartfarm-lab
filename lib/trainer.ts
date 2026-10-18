@@ -96,6 +96,21 @@ function buildScope(embeddings: Float32Array[], labels: number[], numClasses: nu
   return scope;
 }
 
+/** ② 촬영 거르기 폭 — 견본만으로 만든 학습 범위 문턱에서 이만큼 아래까지 받는다. 웹캠 빈 화면이 학습에 섞이면
+ *  울타리가 넓어져 엉뚱한 사진이 확신 판정됐다(2026-10-18 e2e: 잎 사진을 「다 익음 97%」). 측정(scratch gate_check,
+ *  견본 중심과 닮은 정도): 빈 화면·가짜 카메라·키트 조각 0.47 이하, 익음 모드의 잎 사진 0.55 이하, 웹캠처럼 바꾼 진짜
+ *  잎 0.59 이상, 진짜 딸기는 대부분 0.5 이상. 폭 0.10(문턱 약 0.56): 엉뚱한 화면·잎(익음 모드) 0% 통과, 진짜 잎 100%,
+ *  딸기 웹캠 느낌 97.5%·인쇄물 재촬영 느낌 90%·잎이 많이 섞인 먼 사진 68%.
+ *  docs/reports/②_촬영거르기_측정_20261018.md */
+export const CAPTURE_GATE_MARGIN = 0.1;
+
+/** 견본 사진만으로 ② 촬영 거르기를 만든다 — 돌려준 함수가 거짓이면 그 사진은 학습 데이터에 넣지 않는다 */
+export function captureGate(embeddings: Float32Array[], labels: number[], numClasses: number) {
+  const scope = buildScope(embeddings, labels, numClasses);
+  const threshold = scope.threshold - CAPTURE_GATE_MARGIN;
+  return (emb: ArrayLike<number>) => scopeSimilarity(scope, emb) >= threshold;
+}
+
 // 학습한 head 마다 학습 범위를 붙여 둔다(저장·불러오기 때 메타로 오간다)
 const scopes = new WeakMap<tf.LayersModel, ModelScope>();
 

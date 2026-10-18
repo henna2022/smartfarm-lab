@@ -279,7 +279,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
   // 학습 범위(lib/trainer.ts ModelScope): 익음 모델은 딸기 잎처럼 학습한 사진들과 너무 다른 사진을
   // 신뢰도와 상관없이 판단보류로 돌리고 익음 정도도 보이지 않는다. ②에서 딸기가 아닌 화면(여기서는 가짜
-  // 카메라 화면)을 찍어 넣어도 범위가 그만큼 넓어지지 않아야 한다 — 최솟값 문턱일 때는 이 경우 통과해 버렸다.
+  // 카메라 화면)을 찍으면 학습에 넣지 않는다(captureGate) — 예전에는 단계마다 2장씩 들어가 범위가 넓어져
+  // 드물게 이 잎 사진이 「다 익음 97%」로 확신 판정됐다(2026-10-18).
   test("딸기 익음 모드: 학습한 사진과 너무 다른 사진은 판정하지 않는다", async ({ page }) => {
     test.setTimeout(240_000);
     await lockRoom(page);
@@ -295,6 +296,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const next = page.getByRole("button", { name: "다음 ›" });
     await next.click();
     await passWebcamStep(page);
+    for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) await expect(page.getByText(`${name} 0/2`)).toBeVisible();
     await next.click();
     await next.click();
     await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
@@ -313,6 +315,71 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toBe("판단보류 · 학습 범위 밖");
     await expect(page.getByText("학습 사진과 충분히 닮지 않아", { exact: false })).toBeVisible();
     await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
+  });
+
+  // ② 촬영 거르기(captureGate): 견본과 너무 다른 사진은 학습에 넣지 않고 다시 찍게 하고, 연속 5번 막히면
+  // 수업이 멈추지 않게 견본으로 이어 간다(막힌 사진은 끝까지 안 들어간다)
+  test("② 견본과 너무 다른 사진(가짜 카메라 화면)은 학습에 넣지 않고, 연속으로 막히면 견본으로 이어 간다", async ({ page }) => {
+    test.setTimeout(240_000);
+    await lockRoom(page);
+    await page.goto("/control/yolo");
+    for (const name of ["건강한 잎", "병해 잎"]) {
+      const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
+      await expect(load).toBeEnabled({ timeout: 90_000 });
+      await load.click();
+      await expect(load).toContainText("견본 불러오기 완료", { timeout: 120_000 });
+    }
+    const next = page.getByRole("button", { name: "다음 ›" });
+    await next.click();
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    const shot = page.getByRole("button", { name: /건강한 잎으로 캡처$/ });
+    for (let i = 1; i <= 5; i++) {
+      await expect(shot).toBeEnabled({ timeout: 60_000 });
+      await shot.click();
+      if (i < 5) {
+        await expect(page.getByText("잎이 화면을 채우게 다시 찍어요.")).toBeVisible({ timeout: 60_000 });
+        await expect(next).toBeDisabled();
+      }
+    }
+    await expect(page.getByText("다음 단계는 열려 있어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("건강한 잎 0/4")).toBeVisible();
+    await expect(page.getByText("건강한 잎 50장", { exact: false })).toBeVisible();
+    await expect(next).toBeEnabled();
+  });
+
+  test("② 견본과 닮은 사진(견본에 없는 딸기 잎)은 학습 데이터에 들어간다", async ({ page }) => {
+    test.setTimeout(240_000);
+    // 카메라 대신 ⑨ 시험용 건강한 잎(견본이 아닌 AI Hub 사진)을 흘려보낸다 — 앱은 가운데 정사각형을 자른다
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const img = new Image();
+        img.src = "/train-samples/bias_test/leaf_01.jpg";
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = 640;
+        c.height = 480;
+        const ctx = c.getContext("2d")!;
+        const draw = () => ctx.drawImage(img, 80, 0, 480, 480);
+        draw();
+        setInterval(draw, 100);
+        return c.captureStream(10);
+      };
+    });
+    await lockRoom(page);
+    await page.goto("/control/yolo");
+    for (const name of ["건강한 잎", "병해 잎"]) {
+      const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
+      await expect(load).toBeEnabled({ timeout: 90_000 });
+      await load.click();
+      await expect(load).toContainText("견본 불러오기 완료", { timeout: 120_000 });
+    }
+    await page.getByRole("button", { name: "다음 ›" }).click();
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    const shot = page.getByRole("button", { name: /건강한 잎으로 캡처$/ });
+    await expect(shot).toBeEnabled({ timeout: 60_000 });
+    await shot.click();
+    await expect(page.getByText("건강한 잎 1/4")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("잎이 화면을 채우게 다시 찍어요.")).toHaveCount(0);
   });
 
   // 카메라가 막힌 자리(견본만 학습)는 견본 시험 사진의 14%가 범위 밖으로 걸렸다. 견본에서 뗀 시험 사진은 학습 사진과
@@ -540,9 +607,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.yolo_runs[0].epoch).toBe(15);
     expect(state.yolo_runs[0].accuracy).toBeGreaterThanOrEqual(0);
     expect(state.yolo_runs[0].accuracy).toBeLessThanOrEqual(100);
-    // 스테이션 연결(완료) 확인 — 견본 100장 + ②에서 직접 찍은 4장(클래스당 2장)
+    // 스테이션 연결(완료) 확인 — 견본 100장만(가짜 카메라 화면은 ②에서 견본과 너무 달라 막히고 견본으로 이어 갔다)
     expect(state.stations.yolo.active).toBe(true);
-    expect(state.stations.yolo.payload.images).toBe(104);
+    expect(state.stations.yolo.payload.images).toBe(100);
 
     // 리더보드 upsert — 방 1의 실측 검증 정확도가 %(0~100)로 서버에 POST 된다
     //   (0~1 real 변환·최고 기록 비교는 이제 서버가 한다 — app/api/score/route.ts)
@@ -551,7 +618,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       expect(rsPosts).toHaveLength(1);
       expect(rsPosts[0].room).toBe(1);
       expect(rsPosts[0].valAccPct as number).toBeCloseTo(state.yolo_runs[0].accuracy, 5);
-      expect(rsPosts[0].samples).toBe(80); // 104장(견본 100 + 내가 찍은 4) 중 홀드아웃 24장 제외
+      expect(rsPosts[0].samples).toBe(76); // 견본 100장 중 홀드아웃 24장 제외
       await expect(
         page.getByText("우리 방 기록이 리더보드에 올라갔어요", { exact: false })
       ).toBeVisible();
@@ -608,7 +675,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         .getByText(/데이터가 적으면 모델이 배울 재료가 부족해요|이번 판은 적은 데이터가 더 나았네요|이번 판은 두 모델의 점수가 같았어요/)
         .first()
     ).toBeVisible({ timeout: 120_000 });
-    await expect(page.getByText("전체 데이터 80장")).toBeVisible();
+    await expect(page.getByText("전체 데이터 76장")).toBeVisible(); // 견본 100장 − 시험 24장(②에서 가짜 카메라 화면은 막힘)
     // 나란히 비교 라벨 — 실험 기록 표에도 같은 문구가 있어 first()로 짚는다
     await expect(page.getByText("클래스당 4장", { exact: true }).first()).toBeVisible();
 
