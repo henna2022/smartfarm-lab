@@ -761,30 +761,36 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
           ["VEC", "VECtor = 방향", "", ""],
           ["WSD", "Wind SpeeD", "", ""]],
          widths=[2.4, 5.6, 2.8, 6.8])
-    A("PTY=강수형태(0이면 없음) · RN1=1시간 강수량(mm) · UUU=동서 바람 성분(m/s) · "
-      "VVV=남북 바람 성분(m/s) · VEC=풍향(도, 270=서풍) · WSD=풍속(m/s). "
-      "앱은 여덟 칸 중 T1H(기온)·PTY(강수 형태)만 씀.")
+    # 「성분(m/s)」처럼 괄호 앞에서 줄이 갈리지 않게 WJ 로 붙인다(어절 중간 줄바꿈 금지)
+    A(f"PTY=강수형태{WJ}(0이면 없음) · RN1=1시간 강수량{WJ}(mm) · UUU=동서 바람 성분{WJ}(m/s) · "
+      f"VVV=남북 바람 성분{WJ}(m/s) · VEC=풍향{WJ}(도, 270=서풍) · WSD=풍속{WJ}(m/s). "
+      "여섯 칸은 원문 여덟 칸 중 화면이 풀어 준 T1H·REH를 뺀 나머지. "
+      "앱은 T1H·PTY로 날씨 카드를 만듦.")
     # 지시 순서를 실제로 하는 순서(화면에서 먼저 → 종이에 옮겨 적기)에 맞춘다(FIX-SPEC r2 §2-SHEET-13).
     _p_url = para(doc, "㉡ 요청 주소를 네 부위로 자릅니다. "
               "화면의 “한 걸음 더: 요청 URL 해부” 셀에서 통과시킨 뒤 옮겨 적습니다",
          size=11, after=8, indent=0.35)
     _p_url.paragraph_format.keep_with_next = True
     figure(doc, "url.png", 16.8, after=8, label="요청 URL 해부")
-    bullet(doc, f"① 프로토콜{NBSP}{BLANK*2}")
-    A("https")
-    bullet(doc, f"② 호스트{NBSP}{BLANK*5}")
-    A("apis.data.go.kr")
-    bullet(doc, f"③ 경로의 마지막 조각{NBSP}{BLANK*5}")
-    A("getUltraSrtNcst")
-    bullet(doc, f"④ 쿼리스트링을 여는 글자{NBSP}{BLANK}")
-    A("?")
+    # 네 부위는 한 묶음이다. 쪽 경계에서 ①~③과 ④가 갈리지 않게 서로 붙이고 간격을 좁힌다.
+    # 답지는 답을 사이사이에 넣으면 묶음이 길어지므로 ④ 뒤에 한 줄로 모은다.
+    url_parts = [bullet(doc, f"① 프로토콜{NBSP}{BLANK*2}"),
+                 bullet(doc, f"② 호스트{NBSP}{BLANK*5}"),
+                 bullet(doc, f"③ 경로의 마지막 조각{NBSP}{BLANK*5}"),
+                 bullet(doc, f"④ 쿼리스트링을 여는 글자{NBSP}{BLANK}")]
+    for p in url_parts[1:]:
+        p.paragraph_format.space_before = Pt(4)
+    for p in url_parts[:-1]:
+        p.paragraph_format.keep_with_next = True
+    A("① https  ·  ② apis.data.go.kr  ·  ③ getUltraSrtNcst  ·  ④ ?")
     bullet(doc, "화면에 「찾은 부위 4/4」가 떴나?  ( O / X )")
     para(doc, "㉢ 응답 상태 번호: “응답 원문 보기” 맨 위에 있습니다",
          size=11, after=8, indent=0.35)
     bullet(doc, f"오늘 내 화면의 번호 ={NBSP}{BLANK*2}")
-    bullet(doc, f"200 ={NBSP}{BLANK*3}    ·    401 ={NBSP}{BLANK*3}    ·    404 ={NBSP}{BLANK*3}")
+    # 한 줄에 셋을 늘어놓으면 404 칸만 다음 줄로 떨어졌다. 번호마다 한 칸씩 표로 둔다.
+    grid(doc, ["번호", "뜻"], [["200", ""], ["401", ""], ["404", ""]], widths=[3.0, 14.6])
     A("오늘은 200. 200 = 성공 · 401 = 인증키 문제 · 404 = 주소 없음.")
-    write_box(doc, f"㉣ 열쇠를 코드가 아니라 {ENV_LOCAL} 에 둔 이유")
+    write_box(doc, f"㉣ 열쇠를 코드가 아니라 {ENV_LOCAL} 에 둔 이유", height_cm=2.2 if key else 3.2)
     A("‘비밀을 코드에서 떼어 놓는다’는 뜻이면 정답(코드를 공개하면 키도 유출됨).")
 
     # ── 활동 2 ─────────────────────────────────────────
@@ -794,19 +800,27 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
             page_break=True),
         "icon-ai.png")
     guide_figure(doc, "ai-flow.png", 16.8, label="AI를 가르치는 다섯 단계")
+    # 수업 순서대로 슬라이드 12(전이학습) → 슬라이드 13(내 사진·시험 문제)
+    bullet(doc, f"사진 100장 정도로도 되는 이유(슬라이드 12): 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델{WJ}(MobileNet) 위에 "
+                f"내 {BLANK*2}만 얹어 배웁니다.\n이 방식의 이름:{NBSP}{BLANK*2}")
+    # 「이 방식의 이름:」 앞은 줄을 직접 바꾼다. 저절로 갈리게 두면 「이름:」 뒤에서 빈칸만 다음 줄로
+    # 떨어졌다(밑줄 칸 앞은 NBSP·WJ 로도 LibreOffice 가 줄을 가른다)
+    A("특징 / 판별기 / 전이학습.")
     bullet(doc, f"내 딸기 모종을 건강한 잎으로 찍은 사진:  {BLANK} 장")
     A("잎 모드는 건강한 잎 4장이면 통과(병해 잎은 견본으로 배움). 익음 모드는 단계마다 2장.")
     bullet(doc, f"내가 고른 시험 문제(홀드아웃, 클래스마다 약 25%):  건강 {BLANK} 장 · 병해 {BLANK} 장")
-    A("클래스마다 1장 이상, 학습용은 3장 이상 남아야 다음이 열림.")
-    bullet(doc, f"사진 100장 정도로도 되는 이유(슬라이드 12): 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델(MobileNet) 위에 "
-                f"내 {BLANK*2}만 얹어 배웁니다. 이 방식의 이름: {BLANK*2}")
-    A("특징 / 판별기 / 전이학습.")
+    # 앱 기본 선택: defaultHoldCount(50) = floor(50 × 0.25) = 12 (app/control/yolo/parseCells.ts)
+    A("기본 선택은 견본 50장의 약 25%로 건강 12장 · 병해 12장(합계 24장). 학생이 직접 바꿨으면 그 장수. "
+      "클래스마다 1장 이상, 학습용은 3장 이상 남아야 다음이 열림.")
 
     term_note(doc, "loss: 정답과 다른 정도(낮을수록 좋음) · "
                    "epochs: 사진 전체를 몇 바퀴 돌며 배울지 · "
                    "learningRate: 한 번에 값을 바꾸는 보폭")
-    term_note(doc, "검증 정확도: 학습 중 바퀴마다 매기는 점수 · "
+    _t_acc = term_note(doc, "검증 정확도: 학습 중 바퀴마다 매기는 점수 · "
                    "홀드아웃 정확도: 학습 뒤 시험 문제로 매긴 최종 점수")
+    # 답지는 답 줄이 더해져 낱말 풀이~실험 ④ 표 묶음이 통째로 다음 쪽으로 넘어가며 두 쪽이 60%씩만 찼다.
+    # 답지에서만 낱말 풀이를 앞 쪽에 남긴다(학생 활동지는 한 쪽에 다 들어가 그대로).
+    _t_acc.paragraph_format.keep_with_next = not key
     _p_exp4 = para(doc, "실험 ④ · loss를 더 낮춰 보기 (전원 필수). epochs·learningRate를 "
                "바꿔 세 번 이상 다시 학습합니다",
          size=11, before=14, after=8)
@@ -986,9 +1000,14 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     section_icon(section(doc, act_title(4, "활동 4. STEP 4: 웹캠 촬영과 AI 판정"),
             page_break=True),
         "icon-camera.png")
-    bullet(doc, f"가까이·밝게 찍었을 때 신뢰도 {BLANK} %  ·  멀리·어둡게 찍었을 때 {BLANK} %")
+    # 활동 4는 칸이 셋뿐이라 한 쪽의 30%만 차고 나머지가 비었다. 칸 수는 그대로 두고
+    # 손으로 쓸 자리를 넓힌다: 신뢰도 둘은 표로, 「어떻게 했더니」는 쓰기 칸으로.
+    grid(doc, ["찍은 방법", "신뢰도(%)"],
+         [["가까이 · 밝게 찍었을 때", ""], ["멀리 · 어둡게 찍었을 때", ""]],
+         widths=[8.5, 8.5])
     A("대체로 가까이·밝게 쪽이 높음.")
-    bullet(doc, f"‘판단보류’가 나온 적이 있나? ( O / X )  ·  어떻게 했더니 판정이 됐나 {BLANK*4}")
+    bullet(doc, "‘판단보류’가 나온 적이 있나? ( O / X )")
+    write_box(doc, "어떻게 했더니 판정이 됐나", height_cm=2.2 if key else 3.2, indent=0.7)
     A("신뢰도 75% 미만이면 판단보류. 가까이·밝게·초점을 맞춰 다시 찍으면 대개 판정됨. 학습 범위 밖이면 잎이 화면을 가득 채우게 찍음.")
     # (한 걸음 더, 선택): 이 칸은 저장·채점 기준(75%)을 바꾸지 않는 손쉬운 실험이라 본 활동과 구분한다.
     bullet(doc, f"(한 걸음 더, 선택) “한 걸음 더” 칸의 HOLD 를{NBSP}{BLANK} 로 바꾸니 같은 사진의 "
@@ -1060,8 +1079,9 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     _p_loop_diagram.paragraph_format.keep_with_next = True
     # 좌우 2cm 여백에 맞춰 본문 폭 17cm 안에 배치한다. 빈 칸의 인쇄 크기는 렌더 때 확인한다.
     figure(doc, "loop.png", 16.8, label="오늘의 순환도")
-    A("보드→DB: 측정값(INSERT) · DB→앱: 조회한 값(SELECT) · 앱→모델: 사진 · 모델→규칙: 판정(disease 등) · 규칙→보드: 명령(pump_on 등). "
-      "낱말이 달라도 흐름의 종류가 맞으면 정답.")
+    # 「규칙→보드」가 화살표 뒤에서 갈리지 않게 화살표 양옆을 WJ 로 붙인다
+    A(("보드→DB: 측정값(INSERT) · DB→앱: 조회한 값(SELECT) · 앱→모델: 사진 · 모델→규칙: 판정(disease 등) · 규칙→보드: 명령(pump_on 등). "
+       "낱말이 달라도 흐름의 종류가 맞으면 정답.").replace("→", f"{WJ}→{WJ}"))
 
     # ── 활동 6: 심화 모듈(학생 실습) ────────────────────
     #   활동 5 의 순환도 상자 바로 뒤에 이어 붙인다. 예전에는 새 쪽에서 시작했지만,
