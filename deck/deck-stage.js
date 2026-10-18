@@ -63,7 +63,9 @@
  *      a `dc-op` CustomEvent on the element (see docs/dc-ops.md) and do
  *      NOT touch the DOM: the host applies the op and re-renders;
  *      structural rail input is locked until the host posts
- *      {__dc_op_ack: true, applied}.
+ *      {__dc_op_ack: true, applied}. With no editor host (a classroom tab
+ *      or the presenter iframe, see _editorHost) Skip/Unskip apply locally
+ *      and persist per page in localStorage, keyed by slide label.
  *  (h) typographic defaults — a zero-specificity stylesheet injected into
  *      the document gives headings `text-wrap: balance` and body text
  *      (p, li, blockquote, figcaption) `text-wrap: pretty`, so slides
@@ -1449,6 +1451,7 @@
 
         slide.setAttribute('data-deck-slide', String(i));
       });
+      this._restoreSkips();
 
       if (this._index >= this._slides.length) this._index = Math.max(0, this._slides.length - 1);
       this._markLastVisible();
@@ -1623,6 +1626,10 @@
 
     _onMessage(e) {
       const d = e.data;
+      // Only the editor host sends these; see _editorHost().
+      if (d && (d.__dc_op_ack || typeof d.__omelette_presenting === 'boolean'
+          || typeof d.__omelette_preview_mode === 'boolean'
+          || d.type === '__omelette_rail_enabled')) this._hostSeen = true;
       if (d && typeof d.__omelette_presenting === 'boolean') {
         // Unchanged value → idempotent re-delivery (the guest bundle
         // re-posts when a deck mounts mid-presentation, and host + bundle
@@ -2887,13 +2894,49 @@
       const slide = this._slides[i];
       if (!slide) return;
       const on = !slide.hasAttribute('data-deck-skip');
-      if (this._emitDcOp(
+      const local = !this._editorHost();
+      if (!local && this._emitDcOp(
         on ? { op: 'setAttr', attr: 'data-deck-skip', value: '' }
            : { op: 'removeAttr', attr: 'data-deck-skip' },
         slide, false
       )) return;
       if (on) slide.setAttribute('data-deck-skip', '');
       else slide.removeAttribute('data-deck-skip');
+      if (local) this._saveSkips();
+    }
+
+    /** True when an editor host owns the light DOM (applies dc-ops and
+     *  re-renders). support.js always defines window.__dcUpdate, so that
+     *  can't tell a classroom tab from the editor. A top-level tab, or a
+     *  same-origin page iframing the deck (presenter-0912.html), has no
+     *  host: skip toggles are applied here and kept in localStorage. */
+    _editorHost() {
+      if (this._hostSeen) return true;
+      if (window.parent === window) return false;
+      try { return !window.parent.document; } catch (e) { return true; }
+    }
+
+    _skipKey() { return 'deck-stage.skip:' + location.pathname; }
+
+    /** Re-apply locally saved skips (keyed by slide label, so a reorder
+     *  keeps them). No saved list → leave authored data-deck-skip alone. */
+    _restoreSkips() {
+      if (this._editorHost()) return;
+      let ids = null;
+      try { ids = JSON.parse(localStorage.getItem(this._skipKey()) || 'null'); } catch (e) {}
+      if (!Array.isArray(ids)) return;
+      const set = new Set(ids);
+      this._slides.forEach((s) => {
+        if (set.has(getSlideLabel(s))) s.setAttribute('data-deck-skip', '');
+        else s.removeAttribute('data-deck-skip');
+      });
+    }
+
+    _saveSkips() {
+      try {
+        localStorage.setItem(this._skipKey(), JSON.stringify(
+          this._slides.filter((s) => s.hasAttribute('data-deck-skip')).map(getSlideLabel)));
+      } catch (e) {}
     }
 
     _skippedIndices() {
