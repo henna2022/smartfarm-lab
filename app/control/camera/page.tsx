@@ -963,14 +963,14 @@ export default function CameraStationPage() {
                 {lastShot.pred.outOfScope ? (
                   lang === "en" ? (
                     mode === "fallback" ? (
-                      <>This sample looks too different from the photos the model learned, so it did not judge it. Press &ldquo;{c.judge.btnMoreShot}&rdquo; to judge another sample.</>
+                      <>This photo isn&apos;t similar enough to the training photos, so it did not judge it. Press &ldquo;{c.judge.btnMoreShot}&rdquo; to judge another sample.</>
                     ) : (
-                      <>This scene looks too different from the photos the model learned, so it did not judge it. Fill the frame with the {isRipeness ? "strawberry" : "leaf"} and shoot again.</>
+                      <>This photo isn&apos;t similar enough to the training photos, so it did not judge it. Fill the frame with the {isRipeness ? "strawberry" : "leaf"} and shoot again.</>
                     )
                   ) : mode === "fallback" ? (
-                    <>학습한 사진들과 많이 달라서 판정하지 않았어요. 「{c.judge.btnMoreShot}」로 다른 견본을 판정해 보세요.</>
+                    <>학습 사진과 충분히 닮지 않아 판정하지 않았어요. 「{c.judge.btnMoreShot}」로 다른 견본을 판정해 보세요.</>
                   ) : (
-                    <>학습한 사진들과 많이 달라서 판정하지 않았어요. {isRipeness ? "딸기가" : "잎이"} 화면을 가득 채우게 찍어 보세요.</>
+                    <>학습 사진과 충분히 닮지 않아 판정하지 않았어요. {isRipeness ? "딸기가" : "잎이"} 화면을 가득 채우게 찍어 보세요.</>
                   )
                 ) : lang === "en" ? (
                   <>
