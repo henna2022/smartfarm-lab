@@ -44,7 +44,7 @@ import {
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, judgementName, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   StationTitle,
@@ -125,9 +125,7 @@ function diagnosisOf(pred: Prediction, isRipeness: boolean, classNames: readonly
     ? OUT_OF_SCOPE_LABEL
     : pred.hold
     ? HOLD_LABEL
-    : isRipeness ? pred.className : pred.classIdx === 0
-    ? "건강한 잎"
-    : "병해 의심";
+    : judgementName(isRipeness, pred.classIdx, pred.className);
   const percent = isRipeness && (!pred.hold || pred.range) ? ripenessPercent(pred.probs) : null; // 판단보류면 익음 정도를 보이지 않는다
   return { label: percent === null ? label : `${label} · 익음 정도 ${percent}%`, percent };
 }
@@ -684,7 +682,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [holdoutNotice, setHoldoutNotice] = useState<string | null>(null);
 
   // ── ④ 학습 ──
-  const [epochs, setEpochs] = useState(TASK_DEFS[chosenTask ?? "leaf"].reference.epochs); // 모드마다 기본 epoch 가 다르다(잎 15, 익음 30)
+  const [epochs, setEpochs] = useState(TASK_DEFS[chosenTask ?? "leaf"].reference.epochs); // 모드마다 기본 epoch 를 따로 둔다(지금은 잎·익음 모두 15)
   // F3 — 코드 셀에서 편집하는 학습률. trainer.ts의 createHead(numClasses, learningRate)로
   // 그대로 전달된다(고정값 tf.train.adam(0.001) 대신 파라미터화).
   const [learningRate, setLearningRate] = useState(LR_DEFAULT);
@@ -1840,6 +1838,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // ⑤ 참고 수치(같은 견본 30회 평균)와 견줄 수 있는가 — 측정과 다른 점을 하나만 골라 말한다.
   //   필수 웹캠 사진(camQuota 장)은 평소 흐름이라 같은 조건으로 본다(보고서에 적힌 차이).
   const ref = taskDef.reference;
+  // ⑤ 채점 전 경고: 검증 점수가 같은 견본으로 ref.runs 번 잰 가장 낮은 값보다 낮다(반반 수준이 아니어도 반쯤 망가진 판).
+  //   원인 안내는 학습률을 올렸는가 → 설정이 기본값과 다른가 → 그 밖(시험 문제) 순으로 하나만 고른다.
+  const lastValAccLow = lastValAcc != null && !lastValAccNearChance && lastValAcc < ref.min;
+  const setupDiffers = trainedSetup.epochs !== ref.epochs || trainedSetup.learningRate !== ref.learningRate;
   const refDiff =
     trainedSetup.epochs !== ref.epochs || trainedSetup.learningRate !== ref.learningRate
       ? "settings"
@@ -2002,7 +2004,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 if (key === task) return;
                 const hasSavedModel = !!trainerRef.current?.getMeta(room);
                 if ((totalSamples > 0 || hasSavedModel || state.yolo_tests.length > 0 || state.yolo_runs.length > 0 || state.yolo_quality.length > 0 || state.yolo_loss_runs.length > 0) &&
-                  !window.confirm(pick(lang, "모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워져요. 바꿀까요?", "Changing modes clears collected photos, training and evaluation records, and this room's saved model. Continue?"))) return;
+                  !window.confirm(pick(lang, "모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워져요. ⑧ 진단 기록은 남아요. 바꿀까요?", "Changing modes clears collected photos, training and evaluation records, and this room's saved model. Step 8 diagnosis records stay. Continue?"))) return;
                 clearYoloRuns(room);
                 clearYoloTests(room);
                 clearYoloQuality(room);
@@ -2484,9 +2486,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             </p>
           )}
 
-          {/* 심화 미션 — 정상 곡선을 한 번 끝까지 본 뒤에만 띄운다. 첫 학습부터 0.1 로 돌리면
-              비교할 정상 판이 없어 "망가진 판"을 정상으로 오해한다. 학습 도중(curve 만 있을 때)에는 안 띄운다. */}
-          {phase === "done" && (
+          {/* 심화 미션 — ⑤ 채점까지 마친 뒤에만 띄운다(대본 19장 순서). 그때 learningRate 를 올리면 임시 학습이라
+              채점·저장한 내 모델이 그대로다. ⑤ 전에 띄우면 0.1 로 망가진 판이 진짜 모델이 되고, 비교할 정상 판도 없다. */}
+          {evaluated && (
           <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
             <Target className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
@@ -2803,7 +2805,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               {/* 미션(심화)의 learningRate=0.1 발산을 겪은 채로 곧장 채점을 누르면 그 결과가
                   그대로 저장된다 — 막지는 않고(정말 어려운 데이터일 수도 있으므로) 되돌아가
                   다시 학습할 수 있다는 것만 알려준다. */}
-              {!evaluating && !evaluated && (lastValAccNearChance || lastValAccUnstable) && (
+              {!evaluating && !evaluated && (lastValAccNearChance || lastValAccUnstable || lastValAccLow) && (
                 <div
                   role="status"
                   className="rounded-xl bg-[#fffbeb] border border-[#fde68a] px-4 py-3 mb-4 flex items-start gap-2"
@@ -2825,34 +2827,56 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                             learningRate 0.001.
                           </>
                         )
-                      : lastValAccLrElevated
-                      ? pick(
-                          lang,
-                          <>
-                            방금 학습의 검증 점수가 {lastValAcc}%로 {isRipeness ? "무작위 선택 수준이에요." : "반반 수준이에요."}{" "}
-                            learningRate가 너무 컸을 수 있어요. 지금 채점하면 이 점수가 그대로 저장돼요.{" "}
-                            <b>학습</b> 단계에서 learningRate를 0.001로 바꿔 다시 학습해 보세요.
-                          </>,
-                          <>
-                            This run&apos;s validation score is {lastValAcc}%: {isRipeness ? "close to random guessing." : "close to a coin flip."}{" "}
-                            learningRate may be too high. Grading now saves this score as is. Go back
-                            to <b>Training</b> and retrain with learningRate 0.001.
-                          </>
-                        )
-                      : pick(
-                          lang,
-                          <>
-                            방금 학습의 검증 점수가 {lastValAcc}%로 {isRipeness ? "무작위 선택 수준이에요." : "반반 수준이에요."}{" "}
-                            시험 문제가 적거나 유난히 어려우면 이렇게 나오기도 해요. 지금 채점하면 이 점수가 그대로 저장돼요.{" "}
-                            <b>시험 문제 고르기</b> 단계에서 사진을 바꾸거나 견본을 더 모아 다시
-                            학습해 볼 수 있어요.
-                          </>,
-                          <>
-                            This run&apos;s validation score is {lastValAcc}%: {isRipeness ? "close to random guessing." : "close to a coin flip."}{" "}
-                            Few or unusually hard test questions can do this. Grading now saves this score as is. Try different photos in
-                            the <b>Pick test questions</b> step, or gather more samples and retrain.
-                          </>
-                        )}
+                      : (
+                        <>
+                          {lastValAccNearChance
+                            ? pick(
+                                lang,
+                                `방금 학습의 검증 점수가 ${lastValAcc}%로 ${isRipeness ? "무작위 선택 수준이에요." : "반반 수준이에요."}`,
+                                `This run's validation score is ${lastValAcc}%: ${isRipeness ? "close to random guessing." : "close to a coin flip."}`
+                              )
+                            : pick(
+                                lang,
+                                `방금 학습의 검증 점수가 ${lastValAcc}%로, 같은 견본으로 ${ref.runs}번 잰 가장 낮은 값(${ref.min}%)보다 낮아요.`,
+                                `This run's validation score is ${lastValAcc}%, below the lowest of ${ref.runs} runs on the same samples (${ref.min}%).`
+                              )}{" "}
+                          {lastValAccLrElevated
+                            ? pick(
+                                lang,
+                                <>
+                                  learningRate가 너무 컸을 수 있어요. 지금 채점하면 이 점수가 그대로 저장돼요.{" "}
+                                  <b>학습</b> 단계에서 learningRate를 0.001로 바꿔 다시 학습해 보세요.
+                                </>,
+                                <>
+                                  learningRate may be too high. Grading now saves this score as is. Go back to <b>Training</b>{" "}
+                                  and retrain with learningRate 0.001.
+                                </>
+                              )
+                            : setupDiffers
+                            ? pick(
+                                lang,
+                                <>
+                                  학습 설정이 기본값(epochs {ref.epochs}, learningRate {ref.learningRate})과 달라요. 지금 채점하면 이
+                                  점수가 그대로 저장돼요. <b>학습</b> 단계에서 기본값으로 다시 학습해 보세요.
+                                </>,
+                                <>
+                                  The training settings differ from the defaults (epochs {ref.epochs}, learningRate {ref.learningRate}).
+                                  Grading now saves this score as is. Go back to <b>Training</b> and retrain with the defaults.
+                                </>
+                              )
+                            : pick(
+                                lang,
+                                <>
+                                  시험 문제가 적거나 유난히 어려우면 이렇게 나오기도 해요. 지금 채점하면 이 점수가 그대로 저장돼요.{" "}
+                                  <b>시험 문제 고르기</b> 단계에서 사진을 바꾸거나 견본을 더 모아 다시 학습해 볼 수 있어요.
+                                </>,
+                                <>
+                                  Few or unusually hard test questions can do this. Grading now saves this score as is. Try different
+                                  photos in the <b>Pick test questions</b> step, or gather more samples and retrain.
+                                </>
+                              )}
+                        </>
+                      )}
                   </p>
                 </div>
               )}

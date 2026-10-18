@@ -24,6 +24,10 @@ export const RANGE_MASS = 0.9;
 export const rangeLabel = (names: readonly string[], range: readonly [number, number]) =>
   `${names[range[0]]}~${names[range[1]]} 사이`;
 export const RANGE_LABEL_RE = /^(.+)~(.+) 사이$/;
+/** 판정 기록에 남기는 이름 — ⑧ 진단과 STEP 4 카메라가 같은 이름을 쓴다. 잎 모드의 병해 클래스는 클래스 이름(「병해 잎」)
+ *  대신 「병해 의심」(AI 는 의심까지만 말한다, 캡스톤 「병해가 의심되면」). 예전 STEP 4 기록의 「병해 잎」도 ruleDefs 가 받는다. */
+export const judgementName = (isRipeness: boolean, classIdx: number, className: string) =>
+  isRipeness ? className : classIdx === 0 ? "건강한 잎" : "병해 의심";
 
 
 export type TaskKey = "leaf" | "ripeness";

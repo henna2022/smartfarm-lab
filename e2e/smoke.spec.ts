@@ -574,6 +574,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(epochLog).toBeVisible();
     await expect(epochLog).toContainText("Epoch 15/15");
     await expect(epochLog).toContainText("val_acc");
+    // 발산 미션(learningRate 0.1)은 ⑤ 채점 전에는 안 보인다 — 이때 0.1 로 학습하면 그게 진짜 모델이 된다
+    await expect(page.getByText("미션(심화)", { exact: false })).toHaveCount(0);
 
     // 대표 숫자는 검증(홀드아웃) 정확도 — 훈련 정확도는 보조 표기
     await expect(page.getByText("검증(홀드아웃) 정확도").first()).toBeVisible();
@@ -758,6 +760,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 19장 발산 실험: ⑤까지 마친 뒤 learningRate 0.1 로 다시 학습해도 임시 학습이라 ⑤ 결과·⑨ 잠금은 그대로
     await page.getByRole("button", { name: "4단계 학습" }).click();
+    await expect(page.getByText("미션(심화)", { exact: false })).toBeVisible(); // ⑤ 채점 뒤라 이제 보인다
     await configCell.fill("const config = { epochs: 5, learningRate: 0.1 };");
     await page.getByRole("button", { name: "다시 실행" }).click();
     await expect(page.getByText("실험 학습이라 ⑤에서 채점한 내 모델은 그대로예요.")).toBeVisible({ timeout: 60_000 });

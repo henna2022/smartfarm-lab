@@ -50,8 +50,8 @@ export function SkyIcon({ sky, className }: { sky: string; className?: string })
 }
 
 // AI 진단 라벨(diag.label·aiLabel) 표시 전용 en 맵 — 값 자체(데이터 키)는 그대로 두고
-// 화면 표시만 바꾼다. "병해 잎"은 카메라 STEP(내 모델 판정 결과)의 라벨, "병해 의심"은
-// 규칙 기반 AI STEP의 라벨 — 두 화면이 쓰는 라벨 집합이 서로 달라 함께 모아 둔다.
+// 화면 표시만 바꾼다. 판정 기록은 ⑧·STEP 4 모두 "병해 의심"(judgementName)이고, "병해 잎"은 클래스 이름이자
+// 2026-10-18 이전 STEP 4 기록의 라벨이라 함께 둔다.
 export const AI_LABEL_EN: Record<string, string> = {
   "덜 익음": "Unripe",
   "반쯤 익음": "Half-ripe",

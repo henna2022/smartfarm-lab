@@ -41,7 +41,7 @@ import {
 } from "../shared";
 import { aiLabelText, noteDisplay } from "../displayMaps";
 import { useLang, pick, fmtTime } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, TASK_DEFS, ripenessPercent, savedModelTask, roomUsesRipeness } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, TASK_DEFS, ripenessPercent, savedModelTask, roomUsesRipeness, judgementName } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   checkCameraCode,
@@ -81,7 +81,7 @@ const SCENES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포�
 function frameNote(pred: Prediction, isRipe: boolean): string {
   if (pred.outOfScope) return OUT_OF_SCOPE_LABEL;
   if (pred.hold) return `${HOLD_LABEL} ${pred.confidence}%`;
-  return `${pred.className} ${pred.confidence}%` + (isRipe ? ` · 익음 정도 ${ripenessPercent(pred.probs)}%` : "");
+  return `${judgementName(isRipe, pred.classIdx, pred.className)} ${pred.confidence}%` + (isRipe ? ` · 익음 정도 ${ripenessPercent(pred.probs)}%` : "");
 }
 
 // 다음 스냅샷 파일명 — 마지막 행의 번호에서 이어 붙인다.
@@ -867,7 +867,7 @@ export default function CameraStationPage() {
         ? `"${aiLabelText(HOLD_LABEL, lang)}" (${pick(lang, "학습 범위 밖", "outside what it learned")})`
         : dispHold
         ? `"${aiLabelText(HOLD_LABEL, lang)}" (${lastShot.pred.confidence}%)`
-        : `"${aiLabelText(lastShot.pred.className, lang)}" (${lastShot.pred.confidence}%)`
+        : `"${aiLabelText(judgementName(modelMeta?.task === "ripeness", lastShot.pred.classIdx, lastShot.pred.className), lang)}" (${lastShot.pred.confidence}%)`
       : null
     : null;
 
@@ -1001,7 +1001,7 @@ export default function CameraStationPage() {
                     TASK_DEFS[modelMeta?.task ?? "leaf"].classes[lastShot.pred.classIdx]?.color ?? "#C0392B",
                 }}
               >
-                {aiLabelText(lastShot.pred.className, lang)}
+                {aiLabelText(judgementName(modelMeta?.task === "ripeness", lastShot.pred.classIdx, lastShot.pred.className), lang)}
               </span>
               <p className="text-sm font-extrabold text-g1 mt-1.5">
                 {lang === "en" ? "Confidence" : "신뢰도"} {lastShot.pred.confidence}%

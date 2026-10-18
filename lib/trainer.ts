@@ -321,7 +321,8 @@ export async function predictEmbedding(
   probs.forEach((p, i) => {
     if (p > probs[classIdx]) classIdx = i;
   });
-  const confidence = Math.round(probs[classIdx] * 1000) / 10;
+  // 99.9% 가 상한 — 반올림해 「100%」로 보이면 틀릴 수 없는 판정처럼 읽힌다
+  const confidence = Math.min(99.9, Math.round(probs[classIdx] * 1000) / 10);
   const scope = scopes.get(head);
   const similarity = scope ? scopeSimilarity(scope, emb) : undefined;
   // 범위를 모르는 헤드, 유사도가 NaN 인 경우도 판정하지 않는다(비교가 거짓이면 범위 밖)
