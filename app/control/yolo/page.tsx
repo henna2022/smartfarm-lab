@@ -1374,7 +1374,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       let correct = 0;
       const results: EvalResult[] = [];
       for (const { key, sample } of holdoutList) {
-        const pred = await t.predictEmbedding(head, sample.emb, classNames);
+        const pred = await t.predictEmbedding(head, sample.emb, classNames, { skipScope: sample.source === "견본" });
         if (!alive()) {
           // 채점 도중 다른 실행(재학습·실험)이 끼어들면 여기서 빠져나온다. 부분 결과를
           // 그대로 두면 O/X 그리드는 반쯤 찬 채 '다음'이 잠겨 있고 이유는 어디에도 없다.
@@ -1535,7 +1535,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       const results: ExpResult[] = [];
       let correct = 0;
       for (const h of heldList) {
-        const pred = await t.predictEmbedding(head, h.sample.emb, classNames);
+        const pred = await t.predictEmbedding(head, h.sample.emb, classNames, { skipScope: h.sample.source === "견본" });
         if (!alive()) break;
         const ok = CLASS_DEFS.findIndex((c) => c.key === h.key) === pred.classIdx;
         if (ok) correct++;
@@ -1671,7 +1671,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     try {
       const t = await ensureTrainer();
       const { sample } = holdout[Math.floor(Math.random() * holdout.length)];
-      const pred = await t.predictEmbedding(head, sample.emb, classNames);
+      const pred = await t.predictEmbedding(head, sample.emb, classNames, { skipScope: sample.source === "견본" });
       const d = diagnosisOf(pred, isRipeness, classNames);
       setDiagPercent(d.percent);
       setDiagOutOfScope(!!pred.outOfScope);
@@ -3855,8 +3855,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                             {diagOutOfScope || lastDiag.confidence >= HOLD_THRESHOLD
                               ? pick(
                                   lang,
-                                  "학습한 사진들과 많이 달라서 판정하지 않았어요. AI는 배운 것과 비슷한 사진만 판정할 수 있어요.",
-                                  "This photo looks too different from the ones the model learned, so it did not judge it. The AI can only judge photos like the ones it learned."
+                                  "학습 사진과 충분히 닮지 않아 판정하지 않았어요.",
+                                  "This photo isn't similar enough to the training photos, so it did not judge it."
                                 )
                               : pick(
                                   lang,

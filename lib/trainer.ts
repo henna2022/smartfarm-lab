@@ -288,10 +288,14 @@ export function nextFrame(): Promise<void> {
 }
 
 // ━━━ 판정 ━━━
+//   skipScope — 학습 범위 검사를 건너뛴다. 견본에서 뗀 시험 사진처럼 학습 사진과 같은 데이터에서 온 것이 확실한
+//   사진만 넘긴다(2026-10-18: 견본만 학습하면 그 시험 사진의 14.2%가 범위 밖으로 걸렸다). 웹캠·업로드 사진, STEP 4,
+//   공통 시험은 넘기지 않는다(엉뚱한 장면을 거르는 검사라서).
 export async function predictEmbedding(
   head: tf.LayersModel,
   emb: Float32Array,
-  classNames: readonly string[] = CLASS_NAMES
+  classNames: readonly string[] = CLASS_NAMES,
+  opts: { skipScope?: boolean } = {}
 ): Promise<Prediction> {
   const out = tf.tidy(
     () => head.predict(tf.tensor2d(emb, [1, EMBED_DIM])) as tf.Tensor
@@ -306,7 +310,7 @@ export async function predictEmbedding(
   const scope = scopes.get(head);
   const similarity = scope ? scopeSimilarity(scope, emb) : undefined;
   // 범위를 모르는 헤드, 유사도가 NaN 인 경우도 판정하지 않는다(비교가 거짓이면 범위 밖)
-  const outOfScope = scope ? !(similarity! >= scope.threshold) : true;
+  const outOfScope = opts.skipScope ? false : scope ? !(similarity! >= scope.threshold) : true;
   // 3단계(덜~반쯤~다 익음) 모델: 확신도는 낮아도 이웃 두 단계에 확률이 몰렸으면 구간으로 답한다.
   // 두 구간의 합이 모두 0.9 이상이면 반쯤 확률이 0.8 이상이라 확신도 미달이 아니므로 둘 중 하나만 걸린다.
   // ponytail: 클래스 3개면 순서형(익음)이라고 본다. 다른 3클래스 모델이 생기면 task 로 가를 것.
