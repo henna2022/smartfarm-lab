@@ -102,12 +102,13 @@ const QUIZZES_KO: Quiz[] = [
     explain: "확신이 낮으면 보류하고 사람이 다시 확인하는 게 안전해요.",
   },
   {
+    // 모든 판(기본·2시간·3시간)에서 하는 STEP 2 「데이터 편향 찾기」 — 익음 확장은 기본판·2시간판에서 안 해서 바꿨다(2026-10-18)
     type: "ox",
-    q: "딸기 익음 모드에서 '익음 정도 52%'와 '신뢰도 96%'는 같은 것을 나타내는 숫자다.",
+    q: "시험 문제 정확도가 높으면, 농장에서 새로 찍은 사진도 항상 잘 맞힌다.",
     options: OX,
     answer: "X",
     explain:
-      "신뢰도는 AI가 고른 단계를 얼마나 확신하는지, 익음 정도는 세 단계 확률에 0·50·100점을 매겨 평균 낸 값이에요.",
+      "시험 문제도 같은 견본에서 골랐다면 같은 편향이 들어 있어 점수만 높게 나올 수 있어요. 데이터 편향 찾기에서 AI는 병 대신 사진을 찍은 구도를 보고 판정했어요.",
   },
   {
     type: "mc",
@@ -179,11 +180,11 @@ const QUIZZES_EN: Quiz[] = [
   },
   {
     type: "ox",
-    q: "In strawberry ripeness mode, '52% ripe' and '96% confidence' are two numbers for the same thing.",
+    q: "If the test-question accuracy is high, the model will always do well on new photos from the farm too.",
     options: OX,
     answer: "X",
     explain:
-      "Confidence is how sure the AI is of the stage it picked; ripeness scores the three stage probabilities as 0, 50 and 100 and averages them.",
+      "If the test questions come from the same samples, they carry the same bias, so only the score looks high. In Find the bias, the AI judged by how the photos were framed, not by the disease.",
   },
   {
     type: "mc",
