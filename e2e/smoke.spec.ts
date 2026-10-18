@@ -2276,7 +2276,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page
       .locator('input[type="file"]')
       .first()
-      .setInputFiles(["public/deck/assets/img/kit-front.jpg", "public/train-samples/healthy/healthy_01.jpg"]);
+      // public/deck 은 빌드 때 deck/ 에서 복사되는 생성물(.gitignore)이라 git 원본 deck/ 를 쓴다
+      .setInputFiles(["deck/assets/img/kit-front.jpg", "public/train-samples/healthy/healthy_01.jpg"]);
     await expect(page.getByText("1장을 넣었어요. 1장은 견본과 너무 달라 넣지 않았어요.")).toBeVisible({ timeout: 120_000 });
     await expect(healthyCard.getByText("1장")).toBeVisible();
     await expect(page.getByText("내", { exact: true })).toHaveCount(1);
