@@ -12,7 +12,7 @@ import { TASK_DEFS, type TaskKey } from "@/lib/leafModelConstants";
 import {
   eduConfigured, fetchChallengeMeta, fetchChallengePhotos, callChallengeApi, type ChallengeMeta,
 } from "@/lib/eduSupabase";
-import { safeGet, safeSet } from "@/lib/sim";
+import { safeGet, safeSet, TEACHER_ROOM } from "@/lib/sim";
 import { roomToken, setRoomToken, useRoomToken } from "@/lib/roomToken";
 import { useLang, type Lang } from "@/lib/lang";
 import { EXAM_POINTS, type ExamMark, type ExamPred } from "@/lib/examScore";
@@ -46,6 +46,7 @@ const COPY = {
     title: "③ AI 공통 시험",
     noDb: "공통 시험은 교육용 데이터베이스가 연결된 수업에서 열려요.",
     none: "선생님이 시험을 내면 여기서 열려요.",
+    teacherRoom: "교사용 방에서는 답안을 내지 않아요.",
     info: (n: number, mode: TaskKey) =>
       `사진 ${n}장 · ${mode === "leaf" ? "잎 모드" : "딸기 익음 모드"} · 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점 · 답안은 한 번만 내고, 점수는 선생님이 마감하면 나와요.`,
     start: "시험 시작",
@@ -74,6 +75,7 @@ const COPY = {
     title: "3 Common AI test",
     noDb: "The common test opens in classes connected to the education database.",
     none: "It opens here once the teacher sets a test.",
+    teacherRoom: "The teacher room doesn't submit answers.",
     info: (n: number, mode: TaskKey) =>
       `${n} photos · ${mode === "leaf" ? "leaf mode" : "ripeness mode"} · correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong} · one submission; scores appear when the teacher closes the test.`,
     start: "Start test",
@@ -105,7 +107,7 @@ const MARK_TONE: Record<ExamMark, string> = { ok: "text-g1", hold: "text-orange"
 export function ModelExam({ room }: { room: string }) {
   const lang = useLang();
   const c = COPY[lang];
-  const configured = eduConfigured();
+  const configured = eduConfigured() && room !== TEACHER_ROOM; // 교사용 방은 시험 표를 읽지도 않는다
   const [meta, setMeta] = useState<ChallengeMeta | null | undefined>(undefined);
   const [photos, setPhotos] = useState<{ id: number; list: string[] } | null>(null);
   const [version, setVersion] = useState(0); // localStorage 저장분을 다시 읽게 하는 신호
@@ -227,7 +229,7 @@ export function ModelExam({ room }: { room: string }) {
         <ClipboardCheck className="h-5 w-5 text-g1" /> {c.title}
       </h2>
       {!configured ? (
-        <p className="text-sm text-txt2 leading-relaxed">{c.noDb}</p>
+        <p className="text-sm text-txt2 leading-relaxed">{room === TEACHER_ROOM && eduConfigured() ? c.teacherRoom : c.noDb}</p>
       ) : !meta ? (
         <p className="text-sm text-txt2 leading-relaxed">{c.none}</p>
       ) : (

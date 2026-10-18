@@ -18,6 +18,7 @@ import {
   safeRemove,
   Station,
   RoomState,
+  TEACHER_ROOM,
 } from "@/lib/sim";
 import { CodeView, useRequireRoom, CodeCell } from "../shared";
 import { StationShell } from "../stationShell";
@@ -1479,7 +1480,7 @@ export default function AppPreviewPage() {
           </div>
 
           {/* 자리 코드: 시험 응시·대결 점수 올리기 전에 이 PC가 이 방인지 한 번 확인한다 */}
-          {eduConfigured() && <RoomCodeGate room={room} />}
+          {eduConfigured() && room !== TEACHER_ROOM && <RoomCodeGate room={room} />}
 
           {/* ③ AI 공통 시험: 선생님이 낸 사진을 STEP 2 내 모델로 판정해 모든 방이 같은 조건에서 겨룬다 */}
           <div id="cap-exam" className="scroll-mt-[124px]">

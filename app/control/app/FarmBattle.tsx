@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, ResponsiveContainer, CartesianGrid, ReferenceLine,
 } from "recharts";
-import type { RoomState } from "@/lib/sim";
+import { TEACHER_ROOM, type RoomState } from "@/lib/sim";
 import { roomUsesRipeness } from "@/lib/leafModelConstants";
 import { eduConfigured, postFarmScore } from "@/lib/eduSupabase";
 import { roomToken, setRoomToken } from "@/lib/roomToken";
@@ -282,7 +282,7 @@ function BattlePanel({
       // 시험 기록이 없거나 모자라면 연습 판이라 올리지 않는다(평가를 건너뛰거나 1~2장으로 「100%」를 낸 쪽이
       // 유리해지지 않게 — 서버도 같은 기준으로 거절한다)
       if (!rankable(skill)) return setRun((r) => (r && r.result === result ? { ...r, post: "practice" } : r));
-      if (!eduConfigured()) return; // 데이터베이스 없는 수업은 순위표가 없다
+      if (!eduConfigured() || room === TEACHER_ROOM) return; // DB 없는 수업·교사용 방은 순위표에 올리지 않는다
       const token = roomToken(room);
       if (!token) return setRun((r) => (r && r.result === result ? { ...r, post: "noCode" } : r));
       // 점수가 아니라 규칙·모델 성적을 보낸다 — 서버가 같은 시뮬레이션으로 다시 계산한다

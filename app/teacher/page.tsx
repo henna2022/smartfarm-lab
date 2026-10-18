@@ -33,7 +33,7 @@ import {
   type FarmScoreRow,
 } from "@/lib/eduSupabase";
 import { resetAllRoomsFully } from "@/lib/resetLocal";
-import { ROOMS, clearRoom } from "@/lib/sim";
+import { ROOMS, TEACHER_ROOM, clearRoom } from "@/lib/sim";
 import { ChallengePanel } from "./ChallengePanel";
 import { mixedModes, modeOf, sortFarm } from "./farmRanking";
 import { unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
@@ -219,6 +219,8 @@ const COPY = {
     pageDesc: "보드 상태와 STEP 2 기록을 10초마다 새로 고칩니다. 학생 실습실과 분리된 화면이라 그대로 띄워 두셔도 됩니다.",
     boardTitle: "보드 현황",
     boardDesc: "각 방 보드가 클라우드 데이터베이스에 측정값을 마지막으로 보낸 시각입니다. 칸을 누르면 최근 값과 장치 상태가 보입니다.",
+    teacherRoom: "교사용 방 열기 (보드 esp32-00) ↗",
+    teacherRoomNote: "교탁 보드로 STEP 3과 캡스톤 실물 연동을 시연합니다. 보드는 테스트 모드를 켠 PC에서만 움직이고, 이 PC의 방 배정이 교사용 방으로 바뀝니다.",
     boardOk: (s: number) => `응답 ${s}초 전`,
     boardQuiet: (s: number) => `조용함 ${s}초`,
     boardNone: "응답 없음",
@@ -323,6 +325,8 @@ const COPY = {
     pageDesc: "Board status and STEP 2 records refresh every 10 seconds. This screen is separate from the student lab, so you can leave it on display.",
     boardTitle: "Boards",
     boardDesc: "When each room's board last sent a reading to the cloud database. Press a cell to see the latest values and device state.",
+    teacherRoom: "Open the teacher room (board esp32-00) ↗",
+    teacherRoomNote: "Demo STEP 3 and the capstone real-board link on the desk board. The board only moves from a PC in test mode, and this PC's room switches to the teacher room.",
     boardOk: (s: number) => `Seen ${s}s ago`,
     boardQuiet: (s: number) => `Quiet ${s}s`,
     boardNone: "No response",
@@ -657,6 +661,17 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
         {c.boardTitle}
       </h2>
       <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.boardDesc}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <a
+          href={`/control?room=${TEACHER_ROOM}`}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+        >
+          {c.teacherRoom}
+        </a>
+        <span className="text-xs text-txt3 leading-relaxed">{c.teacherRoomNote}</span>
+      </div>
       {failed && (
         <p role="status" className="mt-3 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
           <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />

@@ -100,6 +100,13 @@ export interface RoomState {
 
 // ━━━ 방 번호 1~15 ━━━
 export const ROOMS: string[] = Array.from({ length: 15 }, (_, i) => String(i + 1));
+// ━━━ 교사용 방 0번 (교탁 시연 보드 esp32-00) ━━━
+//   학생 15자리가 다 차도 선생님이 STEP 3 실물 수신·SQL·LED/팬/펌프와 캡스톤 실물 연동을 시연하는 방.
+//   ROOMS 에 넣지 않는다 — 방 고르기 화면·보드 현황·순위표·자리 코드·공통 시험은 ROOMS(1~15)만 돈다.
+//   들어가는 길은 /teacher 「교사용 방 열기」(= /control?room=0)이고, 보드 명령은 테스트 모드인
+//   PC에서만 서버가 받는다(app/api/device).
+export const TEACHER_ROOM = "0";
+const isRoomId = (r: string) => ROOMS.includes(r) || r === TEACHER_ROOM;
 /** 방 미배정 상태 — 허브가 방 선택(진입) 화면을 보여주는 기준 */
 export const NO_ROOM = "";
 
@@ -617,19 +624,19 @@ function getRoomSnapshot(): string {
     //   ▸ 보드 이름이 esp32-02 라 교사는 자연스럽게 `?room=02` 를 친다. 예전에는 그 값이
     //     ROOMS("1"~"15")에 없어 **조용히 무시**되고 주소에는 그대로 남았다 — 주소창은
     //     02번을 가리키는데 PC 는 앞 시간 방인 상태로 수업이 시작된다. 숫자로 읽어 정규화한다.
-    //   ▸ 그래도 범위 밖(0·16·문자)이면 주소에서 지운다. 남겨 두면 새로고침할 때마다
+    //   ▸ 그래도 범위 밖(16·문자)이면 주소에서 지운다. 0 은 교사용 방(TEACHER_ROOM)이다. 남겨 두면 새로고침할 때마다
     //     같은 거짓말이 반복되고, 교사가 「방 배정 다시 하기」로 고친 것도 되돌아간다.
     const rawQuery = new URLSearchParams(window.location.search).get("room");
     const fromQuery =
       rawQuery && /^\d+$/.test(rawQuery.trim()) ? String(Number(rawQuery.trim())) : rawQuery;
-    if (fromQuery && ROOMS.includes(fromQuery)) {
+    if (fromQuery && isRoomId(fromQuery)) {
       currentRoom = fromQuery;
       safeSet(ROOM_KEY, fromQuery);
       stripRoomParam(); // 소비 완료 — 주소에 남은 ?room이 이후 재배정을 되돌리지 않게
     } else {
       if (rawQuery != null) stripRoomParam(); // 못 알아들은 값은 주소에 남기지 않는다
       const saved = safeGet(ROOM_KEY);
-      currentRoom = saved && ROOMS.includes(saved) ? saved : NO_ROOM;
+      currentRoom = saved && isRoomId(saved) ? saved : NO_ROOM;
     }
   }
   return currentRoom;
@@ -641,7 +648,7 @@ export function getLockedRoom(): string {
 }
 
 export function setRoom(r: string) {
-  if (!ROOMS.includes(r)) return; // 유효하지 않은 값은 무시 (잠금 유지)
+  if (!isRoomId(r)) return; // 유효하지 않은 값은 무시 (잠금 유지)
   currentRoom = r;
   safeSet(ROOM_KEY, currentRoom);
   stripRoomParam(); // 주소에 옛 ?room이 남아 있으면 새 배정이 새로고침에 되돌아간다

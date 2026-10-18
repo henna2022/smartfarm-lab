@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Check, ClipboardCheck, X } from "lucide-react";
-import { depthSummary, RoomState, Station, StationState } from "@/lib/sim";
+import { depthSummary, RoomState, Station, StationState, TEACHER_ROOM } from "@/lib/sim";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { TestModeBanner } from "./shared";
 import { useWizardPos } from "./stepWizard";
@@ -40,7 +40,7 @@ export function ProgressBadge({
   return (
     <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap text-base sm:text-xl leading-none">
       <span className="font-extrabold text-g1 whitespace-nowrap">
-        {pick(lang, "방", "Room")} {room.padStart(2, "0")}
+        {room === TEACHER_ROOM ? pick(lang, "교사용", "Teacher") : `${pick(lang, "방", "Room")} ${room.padStart(2, "0")}`}
       </span>
       {/* 영어 모바일은 방 번호 아래에 목록을 놓는다. */}
       <span className={`text-txt3 ${lang === "en" ? "hidden sm:inline" : ""}`}>·</span>
@@ -185,7 +185,9 @@ export function TeacherCheckButton({
             가린다 — 교사가 순회 대신 훑는 화면이 정작 그것만 못 보여 주고 있었다 */}
         <TestModeBanner />
         <p className="text-[clamp(64px,16vw,160px)] leading-none font-extrabold text-g1">
-          {pick(lang, `${room.padStart(2, "0")}번`, `Room ${room.padStart(2, "0")}`)}
+          {room === TEACHER_ROOM
+            ? pick(lang, "교사용", "Teacher")
+            : pick(lang, `${room.padStart(2, "0")}번`, `Room ${room.padStart(2, "0")}`)}
         </p>
         <div className="flex items-center gap-5 flex-wrap justify-center">
           {PROGRESS_STATIONS.map(({ key, label }) => {

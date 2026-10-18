@@ -24,6 +24,7 @@ import {
   isStorageLimited,
   NO_ROOM,
   SimRow,
+  TEACHER_ROOM,
   useRoom,
   useStorageLimited,
 } from "@/lib/sim";
@@ -213,7 +214,7 @@ export function RoomBadge({ room }: { room: string }) {
   if (!room) return null;
   return (
     <span className="text-sm font-extrabold text-white bg-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap">
-      {pick(lang, `${room}번 방`, `Room ${room}`)}
+      {room === TEACHER_ROOM ? pick(lang, "교사용 방", "Teacher room") : pick(lang, `${room}번 방`, `Room ${room}`)}
       {/* 좁은 화면(< md)에서는 보드 번호를 숨겨 헤더가 가로로 넘치지 않게 한다 */}
       <span className="hidden md:inline">
         {pick(lang, ` · 보드 esp32-${room.padStart(2, "0")}`, ` · Board esp32-${room.padStart(2, "0")}`)}

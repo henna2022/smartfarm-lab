@@ -8,7 +8,7 @@
 //   trainer 는 tfjs 를 끌고 오므로 정적 import 하지 않고, 초기화를 실제로 누른
 //   순간에만 동적으로 불러온다 (초기 번들에 tfjs 가 들어가지 않게).
 
-import { ROOMS, resetRoom } from "@/lib/sim";
+import { ROOMS, TEACHER_ROOM, resetRoom } from "@/lib/sim";
 import { turnOffTestMode } from "@/lib/testMode";
 
 /** 방 하나 — 진행 상태(localStorage) + 학습 모델(IndexedDB). 테스트 모드는 건드리지 않는다 */
@@ -34,10 +34,10 @@ export async function resetRoomFully(room: string): Promise<void> {
   await Promise.all([resetRoomData(room), turnOffTestMode()]);
 }
 
-/** 이 PC 의 모든 방 (1~15) + 테스트 모드 해제 — resetRoomFully 를 15번 부르면 turnOffTestMode
+/** 이 PC 의 모든 방 (1~15 + 교사용 방) + 테스트 모드 해제 — resetRoomFully 를 15번 부르면 turnOffTestMode
  *  도 15번 POST 하므로, 방 데이터만 지우는 내부 함수를 15번 돌리고 마지막에 한 번만 끈다. */
 export async function resetAllRoomsFully(): Promise<void> {
-  for (const room of ROOMS) {
+  for (const room of [...ROOMS, TEACHER_ROOM]) {
     await resetRoomData(room);
   }
   await turnOffTestMode();

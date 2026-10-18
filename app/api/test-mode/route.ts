@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHmac, timingSafeEqual } from "crypto";
 import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
 import { TEST_ANSWERS } from "./answers";
+import { TEST_COOKIE as COOKIE, signTestCookie, testSecretReady, validTestCookie as validToken } from "@/lib/testModeCookie";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 테스트 모드 잠금 해제 (세부 단계 잠금 우회 + 「정답 채우기」 — 교사·검수자용)
@@ -31,13 +31,7 @@ import { TEST_ANSWERS } from "./answers";
 
 const TEST_PIN = pinFromEnv(process.env.EDU_TEST_PIN, "0526");
 
-// 서명 비밀. EDU_TEST_SECRET 이 없으면 테스트 모드를 켜지 않는다(NO_SECRET).
-//   예전에는 비밀번호에서 만들었는데, 그러면 비밀번호를 아는 사람이 서명을 직접 계산해
-//   POST 없이(분당 8회 제한도 거치지 않고) 쿠키를 만들 수 있었다. EDU_TEST_PIN 을 등록하지
-//   않은 배포는 그 비밀번호가 저장소에 적힌 기본값이라 사실상 공개 값이다.
-const SECRET = process.env.EDU_TEST_SECRET?.trim() || null;
-
-const COOKIE = "dg_tm";
+// 서명 비밀(EDU_TEST_SECRET)과 쿠키 검사는 lib/testModeCookie.ts — 비밀값이 없으면 켜지 않는다(NO_SECRET).
 const MAX_AGE_S = 12 * 60 * 60; // 수업 하루치 — 다음 날에는 다시 비밀번호를 묻는다
 
 const tryLimit = createRateLimiter({ windowMs: 60_000, max: 8, maxKeys: 500 });
@@ -53,20 +47,6 @@ const COOKIE_OPTS = {
   path: "/",
   secure: process.env.NODE_ENV === "production",
 };
-
-const sign = (secret: string, exp: string) => createHmac("sha256", secret).update(exp).digest("hex");
-
-/** 서명·만료가 모두 성립하는 토큰인가 (형식이 조금이라도 어긋나면 false) */
-function validToken(raw: string | undefined): boolean {
-  if (!raw || !SECRET) return false;
-  const [exp, sig] = raw.split(".");
-  if (!exp || !sig || !/^\d+$/.test(exp)) return false;
-  if (Number(exp) < Date.now()) return false;
-  const expected = sign(SECRET, exp);
-  // 길이가 다르면 timingSafeEqual 이 던진다 — 먼저 확인하고 같은 길이일 때만 비교
-  if (sig.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
-}
 
 // 정답표가 실리는 응답을 포함해 이 라우트의 모든 JSON 응답에 붙인다 — 교실 프록시나
 // 공유 캐시가 정답이 담긴 응답을 다른 학생에게 그대로 돌려주는 일이 없게 한다.
@@ -109,7 +89,7 @@ export async function POST(req: NextRequest) {
     return noStore(NextResponse.json({ ok: true, answers: TEST_ANSWERS }));
   }
 
-  if (!SECRET) {
+  if (!testSecretReady()) {
     return noStore(NextResponse.json({ error: "NO_SECRET" }, { status: 503 }));
   }
 
@@ -133,6 +113,6 @@ export async function POST(req: NextRequest) {
 
   const exp = String(Date.now() + MAX_AGE_S * 1000);
   const res = NextResponse.json({ ok: true, on: true });
-  res.cookies.set(COOKIE, `${exp}.${sign(SECRET, exp)}`, { ...COOKIE_OPTS, maxAge: MAX_AGE_S });
+  res.cookies.set(COOKIE, signTestCookie(exp), { ...COOKIE_OPTS, maxAge: MAX_AGE_S });
   return noStore(res);
 }

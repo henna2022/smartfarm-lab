@@ -3,7 +3,7 @@
 // ━━━ 실습실 허브 (PC 레이아웃) ━━━
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import { ROOMS, Station, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
+import { ROOMS, Station, TEACHER_ROOM, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
 import { roomUsesRipeness } from "@/lib/leafModelConstants";
 import { diagCellText, noteDisplay } from "./displayMaps";
@@ -86,7 +86,7 @@ const COPY = {
     capstoneBtn: "캡스톤 시작 →",
     startStep: (n: number) => `STEP ${n} 시작 →`,
     nextBadge: "다음",
-    roomLine: (room: string) => `${room}번 방`,
+    roomLine: (room: string) => (room === TEACHER_ROOM ? "교사용 방" : `${room}번 방`),
     boardLine: (room: string) => `보드 esp32-${room.padStart(2, "0")}`,
     connected: "연결됨",
     notConnected: "미연결",
@@ -122,7 +122,7 @@ const COPY = {
     capstoneBtn: "Start the capstone →",
     startStep: (n: number) => `Start STEP ${n} →`,
     nextBadge: "Next",
-    roomLine: (room: string) => `Room ${room}`,
+    roomLine: (room: string) => (room === TEACHER_ROOM ? "Teacher room" : `Room ${room}`),
     boardLine: (room: string) => `Board esp32-${room.padStart(2, "0")}`,
     connected: "Connected",
     notConnected: "Not connected",

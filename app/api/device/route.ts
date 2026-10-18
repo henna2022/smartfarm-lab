@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, createCooldownGate, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
+import { TEST_COOKIE, validTestCookie } from "@/lib/testModeCookie";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 보드 제어 프록시 (STEP 3 원격 제어 · SQL 콘솔 · 캡스톤 실물 연동)
@@ -22,10 +23,12 @@ const ANON_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
 const SERVICE_KEY = process.env.EDU_SUPABASE_SERVICE_KEY;
 
 // 앱이 실제로 여는 보드만 — 방 번호 1~15(+예비 16)가 esp32-01~16 에 1:1로 붙는다.
-// 교사 테스트 보드 esp32-00 은 뺀다: 앱에 0번 방이 없어(lib/sim 의 ROOMS) 정상 흐름에서는
-// 절대 이 값이 오지 않고, 열어 두면 학생이 교탁 보드를 원격으로 켜고 끌 수 있을 뿐이다.
-// 교사는 00 번을 SQL·시리얼로 다룬다 (docs/beta-test-checklist.md 머리말).
-const DEVICE_ID = /^esp32-(0[1-9]|1[0-6])$/;
+// 교탁 시연 보드 esp32-00 은 교사용 방(lib/sim 의 TEACHER_ROOM, 2026-10-18 본인 결정)이 쓴다.
+// 주소(?room=0)만 알면 누구나 그 방에 들어올 수 있어, 00 번 명령은 테스트 모드 쿠키
+// (선생님 비밀번호로 켠 PC, lib/testModeCookie.ts)가 있을 때만 받는다(TEACHER_ONLY).
+// 아래 분당 제한·보드별 제한·펌프 쿨다운은 00 번도 똑같이 받는다.
+const DEVICE_ID = /^esp32-(0[0-9]|1[0-6])$/;
+const TEACHER_DEVICE = "esp32-00";
 // firmware/src/main.cpp 화이트리스트 · supabase/migration-004 제약과 같은 목록
 const PROBE_PINS = [18, 19, 23, 26, 27];
 // 1602 LCD 1행에 표시할 수 있는 값 (앱 SQL 검사기와 같은 규격)
@@ -128,6 +131,9 @@ export async function POST(req: NextRequest) {
   const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
   if (!DEVICE_ID.test(deviceId)) {
     return NextResponse.json({ error: "BAD_DEVICE_ID" }, { status: 400 });
+  }
+  if (deviceId === TEACHER_DEVICE && !validTestCookie(req.cookies.get(TEST_COOKIE)?.value)) {
+    return NextResponse.json({ error: "TEACHER_ONLY" }, { status: 403 });
   }
   const checked = validatePatch(body.patch);
   if (!checked.ok) {
