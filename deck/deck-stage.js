@@ -241,6 +241,8 @@
       z-index: 2147483000;
       user-select: none;
     }
+    /* 발표자 화면 미리보기(?_snthumb=)에서는 탐색 막대가 다음 장을 가리지 않게 숨긴다 */
+    :host([data-snthumb]) .overlay { display: none !important; }
     .overlay[data-visible] {
       opacity: 1;
       pointer-events: auto;
@@ -706,7 +708,7 @@
       // Presenter-view popup loads deckUrl?_snthumb=...#N for its prev/cur/
       // next thumbnails — the rail has no business rendering inside those
       // (wrong scale, and it offsets the stage so the thumb shows a gutter).
-      if (/[?&]_snthumb=/.test(location.search)) this.setAttribute('no-rail', '');
+      if (/[?&]_snthumb=/.test(location.search)) { this.setAttribute('no-rail', ''); this.setAttribute('data-snthumb', ''); }
       this._render();
       this._loadNotes();
       this._syncPrintPageRule();
