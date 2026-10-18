@@ -3,6 +3,7 @@
 // 스마트팜 실습의 MobileNet 특징 추출 + 작은 분류층 성능을 반복 측정한다.
 // 실행법 (저장소 루트에서):
 //   node scripts/benchmark_models.mjs --runs 30 [--modes leaf,ripeness] [--out result.json]
+//   여러 번 잰 결과를 합쳐 평균·범위를 내기(브라우저 없이): node scripts/benchmark_models.mjs --merge a.json,b.json,c.json [--out merged.json]
 //
 // 브라우저 하네스는 이 파일 안에만 두고, 모델과 견본은 임시 로컬 서버로 제공한다.
 
@@ -18,20 +19,21 @@ const publicRoot = path.join(repoRoot, "public");
 
 function usage(message) {
   if (message) console.error(`오류: ${message}\n`);
-  console.error("사용법: node scripts/benchmark_models.mjs --runs 30 [--out result.json] [--modes leaf,ripeness]");
+  console.error("사용법: node scripts/benchmark_models.mjs --runs 30 [--out result.json] [--modes leaf,ripeness] | --merge a.json,b.json [--out merged.json]");
   process.exit(message ? 1 : 0);
 }
 
 function parseArgs(argv) {
-  const opts = { runs: 30, modes: ["leaf", "ripeness"], out: null };
+  const opts = { runs: 30, modes: ["leaf", "ripeness"], out: null, merge: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") usage();
-    if (!["--runs", "--modes", "--out"].includes(arg)) usage(`알 수 없는 옵션: ${arg}`);
+    if (!["--runs", "--modes", "--out", "--merge"].includes(arg)) usage(`알 수 없는 옵션: ${arg}`);
     const value = argv[++i];
     if (!value || value.startsWith("--")) usage(`${arg} 값이 없습니다.`);
     if (arg === "--runs") opts.runs = Number(value);
     if (arg === "--out") opts.out = path.resolve(value);
+    if (arg === "--merge") opts.merge = value.split(",").map((v) => path.resolve(v.trim())).filter(Boolean);
     if (arg === "--modes") opts.modes = [...new Set(value.split(",").map((v) => v.trim()).filter(Boolean))];
   }
   if (!Number.isInteger(opts.runs) || opts.runs < 1) usage("--runs는 1 이상의 정수여야 합니다.");
@@ -53,8 +55,8 @@ const HOLD_THRESHOLD = 0.75;
 const RANGE_MASS = 0.9; // 출처: lib/leafModelConstants.ts RANGE_MASS (익음 구간 판정)
 // 출처: lib/leafModelConstants.ts TASK_DEFS[모드].reference.epochs — 학생 흐름의 기본 epoch.
 // 비교 epoch 는 기본값 말고 학생 미션(5, 15, 30)의 나머지 둘.
-const BASE_EPOCHS = { leaf: 15, ripeness: 30 };
-const COMPARE_EPOCHS = { leaf: [5, 30], ripeness: [5, 15] };
+const BASE_EPOCHS = { leaf: 15, ripeness: 15 };
+const COMPARE_EPOCHS = { leaf: [5, 30], ripeness: [5, 30] };
 const progress = (text) => { document.querySelector("#status").textContent = text; return window.reportProgress(text); };
 const shuffle = (values) => {
   const a = values.slice();
@@ -370,6 +372,22 @@ function markdown(summary) {
 }
 
 const opts = parseArgs(process.argv.slice(2));
+if (opts.merge) {
+  // 이미 잰 결과 파일(--out 으로 저장한 JSON)의 회차들을 이어 붙여 같은 표를 다시 만든다
+  const parts = opts.merge.map((f) => JSON.parse(fs.readFileSync(f, "utf8")));
+  const raw = { backend: parts[0].backend, modes: {} };
+  for (const mode of Object.keys(parts[0].modes)) {
+    raw.modes[mode] = { classes: parts[0].modes[mode].classes, baseEpochs: parts[0].modes[mode].baseEpochs, runs: parts.flatMap((p) => p.modes[mode].rawRuns) };
+  }
+  const total = raw.modes[Object.keys(raw.modes)[0]].runs.length;
+  const merged = summarize(raw, parts.reduce((s, p) => s + p.elapsedMs, 0), total);
+  if (opts.out) {
+    fs.mkdirSync(path.dirname(opts.out), { recursive: true });
+    fs.writeFileSync(opts.out, JSON.stringify(merged, null, 2) + "\n", "utf8");
+  }
+  console.log(markdown(merged));
+  process.exit(0);
+}
 if (!fs.existsSync(tfPath)) usage("node_modules의 tf.min.js를 찾을 수 없습니다. 먼저 의존성을 설치하세요.");
 const server = createServer();
 let browser;

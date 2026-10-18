@@ -36,8 +36,11 @@ export interface ClassDef {
   sampleKey: string;
 }
 /** ⑤ 평가 아래 참고 수치 — 같은 견본·같은 방식으로 runs 번 학습·채점한 기본 시험 정확도(%).
- *  출처: docs/reports/모델_성능_측정_20261017.md (scripts/benchmark_models.mjs, 2026-10-17)
- *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out 결과.json (약 7분, 익음만은 --modes ripeness 약 5분), 바뀌면 여기 값을 고친다.
+ *  출처: docs/reports/모델_성능_측정_20261017.md (scripts/benchmark_models.mjs, 30번씩 3회 합쳐 90번, 2026-10-18)
+ *  min~max 는 90번에서 실제로 나온 최저~최고라서, 기본 조건으로 학습한 학생이 「범위 아래」를 보는 일은 드물다. 한 번 돌린 30번 평균은 시험 문제가
+ *  잎 24장, 익음 15장뿐이라 ±3%p 흔들린다(익음 84.2~87.8%, 2026-10-18 세 번).
+ *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out a.json 을 세 번 돌리고(각 약 8분, 잎·익음 함께)
+ *  node scripts/benchmark_models.mjs --merge a.json,b.json,c.json 으로 합친다. 바뀌면 여기 값을 고친다.
  *  epochs 는 그 모드의 기본 epoch 이기도 하다(코드 셀 빈칸 안내·슬라이더 초깃값·테스트 모드 정답이 이 값을 따른다) */
 export interface ReferenceScore {
   mean: number;
@@ -62,7 +65,7 @@ export const TASK_DEFS: Record<TaskKey, {
       { key: "diseased", sampleKey: "diseased", name: "병해 잎", nameEn: "Diseased leaf", color: "#C0392B", glyph: "▲" },
     ],
     positiveKey: "diseased", positive: "병", negative: "건강",
-    reference: { mean: 90.3, min: 79.2, max: 100, sd: 5.9, tests: 24, runs: 30, epochs: 15, learningRate: 0.001 },
+    reference: { mean: 91, min: 75, max: 100, sd: 5.6, tests: 24, runs: 90, epochs: 15, learningRate: 0.001 },
   },
   ripeness: {
     classes: [
@@ -71,7 +74,7 @@ export const TASK_DEFS: Record<TaskKey, {
       { key: "ripe", sampleKey: "ripe", name: "다 익음", nameEn: "Ripe", color: "#C0392B", glyph: "▲" },
     ],
     positiveKey: "ripe", positive: "익음", negative: "아직",
-    reference: { mean: 90.2, min: 80, max: 100, sd: 6.6, tests: 15, runs: 30, epochs: 30, learningRate: 0.001 }, // 익음 기본 epoch 30(2026-10-17 15 → 30)
+    reference: { mean: 86.1, min: 66.7, max: 100, sd: 7.7, tests: 15, runs: 90, epochs: 15, learningRate: 0.001 }, // 익음도 기본 epoch 15(30으로 바꿔 봤으나 정확도 이득이 없고 학습 시간만 2배라 되돌림, 2026-10-18)
   },
 };
 /** 잎 클래스 이름: 인덱스가 곧 라벨 (0=건강, 1=병해) */

@@ -339,9 +339,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await passWebcamStep(page);
     await next.click();
     await next.click();
-    // 빈칸(___) 그대로 실행하면 익음 모드의 기본 권장 epoch(30)를 안내한다
+    // 빈칸(___) 그대로 실행하면 익음 모드의 기본 권장 epoch(15)를 안내한다
     await page.getByRole("button", { name: "실행", exact: true }).click();
-    await expect(page.getByText("기본 권장은 30이에요", { exact: false })).toBeVisible();
+    await expect(page.getByText("기본 권장은 15예요", { exact: false })).toBeVisible();
     await page.locator("#yolo-config-cell").fill("const config = { epochs: 5, learningRate: 0.001 };");
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
@@ -349,7 +349,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
     // ⑤ 참고 수치(30회 평균) — epoch 5 로 학습했으니 같은 조건이 아니라고 말한다
-    await expect(page.getByText("30번 재면 평균 90.2%예요(80~100%)", { exact: false })).toBeVisible();
+    await expect(page.getByText("90번 재면 평균 86.1%예요(66.7~100%)", { exact: false })).toBeVisible();
     await expect(page.getByText("학습 설정(epoch·learningRate)을 바꿔서 조건이 달라", { exact: false })).toBeVisible();
     const state = await readState(page);
     expect(state.yolo_tests.length).toBeGreaterThan(0);
@@ -482,7 +482,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("실제 \\ 판정")).toBeVisible();
     await expect(page.getByText("검증(홀드아웃) 정확도")).toBeVisible();
     // ⑤ 참고 수치(30회 평균) — 기본 설정·필수 웹캠 2장씩이면 같은 조건으로 견준다
-    await expect(page.getByText("30번 재면 평균 90.3%예요(79.2~100%)", { exact: false })).toBeVisible();
+    await expect(page.getByText("90번 재면 평균 91%예요(75~100%)", { exact: false })).toBeVisible();
     await expect(page.getByText(/^내 점수 [\d.]+%(도 이 범위 안이에요|는 이 범위보다 낮아요)/)).toBeVisible();
 
     let state = await readState(page);
