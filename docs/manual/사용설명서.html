@@ -515,7 +515,7 @@
 <table class="doc-table">
 <tr><th style="width:34%">구성 요소</th><th>역할</th></tr>
 <tr><td><b>웹앱</b> (Vercel)</td><td>학생 실습 화면, 선생님 화면(<span class="chip-code">/teacher</span>)</td></tr>
-<tr><td><b>스마트팜 보드(ESP32)</b> <span class="nowrap">(15대 + 예비 1대)</span></td><td>온도·습도·토양수분 측정, LED·환기팬·물펌프 원격 제어</td></tr>
+<tr><td><b>스마트팜 보드(ESP32)</b> <span class="nowrap">(학생 15 · 예비 1 · 교사 1)</span></td><td>온도·습도·토양수분 측정, LED·환기팬·물펌프 원격 제어</td></tr>
 <tr><td><b>교육용 데이터 저장소</b> (Supabase)</td><td>측정값·제어 상태·방별 리더보드·대결 순위·공통 시험 저장</td></tr>
 <tr><td><b>기상청 API</b></td><td>STEP 1 실제 날씨 제공, 인증키는 서버에 저장</td></tr>
 <tr><td><b>브라우저 AI 학습</b></td><td>학생 PC 크롬 안에서 전이학습(MobileNet), 사진은 서버로 보내지 않음</td></tr>
@@ -604,10 +604,10 @@
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>기술 담당자가 할 일</div>
 <ul class="checklist">
-<li><span class="mark">✓</span><span><b>서버에 기상청 인증키 등록.</b> Vercel 환경변수에 <span class="chip-code">KMA_SERVICE_KEY</span>를 등록하고 재배포합니다. 미등록이면 전 학생이 체험 모드 날씨로 진행합니다.</span></li>
-<li><span class="mark">✓</span><span><b>migration 003 · 007 실행 (필수).</b> Supabase SQL Editor에서 <span class="chip-code">migration-003-explore.sql</span>과 <span class="chip-code">migration-007-readings-throttle.sql</span>을 실행합니다. 004·006(권장)·005(선택)는 <span class="nowrap">8장 「기술 담당자 카드」</span>를 보고 검토합니다.</span></li>
-<li><span class="mark">✓</span><span><b>migration 008 · 009 실행 (필수).</b> <span class="chip-code">migration-008-farm-scores.sql</span>(대결 순위표)과 <span class="chip-code">migration-009-challenge.sql</span>(공통 시험)을 실행합니다. 이미 실행했어도 고친 파일을 한 번 더 실행합니다(여러 번 실행해도 안전). 없으면 대결 점수가 순위표에 오르지 않고 공통 시험을 낼 수 없습니다.</span></li>
-<li><span class="mark">✓</span><span><b>환경변수 확인.</b> 시험 내기·마감·방 기록 비우기·자리 코드표에는 <span class="chip-code">EDU_RESET_PIN</span>·<span class="chip-code">EDU_SUPABASE_SERVICE_KEY</span>가 있어야 합니다.</span></li>
+<li><span class="mark">✓</span><span><b>기상청 인증키 등록.</b> Vercel 환경변수 <span class="chip-code">KMA_SERVICE_KEY</span> → 재배포. 없으면 날씨가 체험 모드.</span></li>
+<li><span class="mark">✓</span><span><b>migration 003 · 007 실행 (필수).</b> 004·006 권장, 005 선택은 8장 카드를 보고.</span></li>
+<li><span class="mark">✓</span><span><b>migration 008 · 009 실행 (필수).</b> 대결 순위표 · 공통 시험 표. 고친 파일이면 다시 실행.</span></li>
+<li><span class="mark">✓</span><span><b>환경변수 확인.</b> <span class="chip-code">EDU_RESET_PIN</span> · <span class="chip-code">EDU_SUPABASE_SERVICE_KEY</span>(시험 · 자리 코드표).</span></li>
 <li><span class="mark">✓</span><span><b>(전날) 테스트 모드·초기화 비밀번호를 선생님에게 전달.</b></span></li>
 </ul>
 <div class="section-title"><span class="bar"></span>선생님 화면 여는 법</div>
@@ -637,9 +637,9 @@
 <div class="section-title"><span class="bar"></span>선생님이 할 일 (수업 전날까지)</div>
 <ul class="checklist">
 <li><span class="mark">✓</span><span><b>이 PC 초기화.</b> <span class="chip-code">/teacher</span> 「이 PC 정리」에서 "모든 방 초기화"를 실행합니다(6장).</span></li>
-<li><span class="mark">✓</span><span><b>공통 시험 사진·정답 준비.</b> 학생 견본에 없는 사진 4~10장, 건강·병해를 섞고 사진마다 정답을 정합니다.</span></li>
-<li><span class="mark">✓</span><span><b>보드 15대 확인(리허설).</b> 부팅 몇 초 뒤 LCD 1행에 <span class="chip-code">esp32-NN</span>이 떴다가 2행에 "RAIM Smart Farm"과 온습도가 나오면 정상입니다.</span></li>
-<li><span class="mark">✓</span><span><b>학생 인증키 사전 과제.</b> data.go.kr 발급 후 기상청 서버 반영에 최대 1시간이 걸릴 수 있어 미리 받아 오게 합니다.</span></li>
+<li><span class="mark">✓</span><span><b>공통 시험 사진·정답 준비.</b> 견본에 없는 사진 4~10장, 건강·병해 섞기.</span></li>
+<li><span class="mark">✓</span><span><b>보드 17대 확인</b>(학생 15 · 예비 1 · 교사 1). LCD에 「RAIM Smart Farm」과 온습도가 뜨면 정상.</span></li>
+<li><span class="mark">✓</span><span><b>학생 인증키 사전 과제.</b> 발급 뒤 기상청 반영까지 최대 1시간.</span></li>
 <li><span class="mark">✓</span><span><b>시크릿 모드 금지, 최신 크롬 권장.</b> STEP 2 모델이 브라우저(IndexedDB)에 저장됩니다.</span></li>
 </ul>
 <div class="section-title"><span class="bar"></span>수업 직전 (선생님)</div>
@@ -649,7 +649,7 @@
 <li>「자리 코드표」에서 그날 코드표를 뽑아 잘라 자리마다 둡니다(6장). 코드는 날마다 바뀝니다</li>
 </ol>
 <div class="section-title"><span class="bar"></span>그 밖의 준비</div><ul class="dot-list">
-<li>학생 1인당 PC(또는 노트북) 1대입니다. 태블릿·스마트폰은 화면 배치가 깨져 쓰지 않습니다. 웹캠은 USB로 연결합니다.</li>
+<li>학생 1인당 PC 1대(태블릿·스마트폰은 쓰지 않음). 웹캠은 USB.</li>
 <li><b>앱 설치(전날, PC마다 한 번).</b> 크롬으로 <span class="chip-code">doctor-green-edu.vercel.app</span>을 열고 주소창 오른쪽 설치 아이콘을 누릅니다. 또는 크롬 메뉴(⋮)에서<br/>① 저장 및 공유<br/>② 페이지를 앱으로 설치<br/>바탕화면에 「스마트팜 실습실」 아이콘이 생깁니다. 인터넷은 계속 필요합니다.</li>
 <li>방 번호(1~15 = 보드 스티커 번호) 배정표를 준비합니다.</li>
 <li>자리마다 딸기 모종(STEP 2 ② 잎 모드·STEP 4 촬영 대상). 병해 잎 인쇄물은 필요 없습니다.</li>
@@ -675,8 +675,8 @@
       아이콘 창에는 주소창이 없으니 주소 입력(<span class="chip-code">/teacher</span>, 재배정)은 <b>크롬 탭</b>에서 합니다.
     </p>
 <div class="capture-card cap-auto mt-2">
-<img alt="방 번호 고르기 화면, ① 방 번호 버튼 ② 한 번 고르면 고정된다는 안내" src="../guide-img/cap/cap-room.png"/>
-<p class="capture-caption">① 방 번호 버튼 ② 한 번 고르면 고정된다는 안내</p>
+<img alt="방 번호 고르기 화면, ① 방 번호 버튼 ② 보드 스티커 번호와 같다는 안내" src="../guide-img/cap/cap-room.png"/>
+<p class="capture-caption">① 방 번호 버튼 ② 보드 스티커 번호와 같다는 안내</p>
 </div>
 
 </div>
@@ -749,13 +749,13 @@
 <p class="capture-caption">③ 「선생님 확인」 버튼<br/>④ 언어 토글</p>
 </div>
 <div class="capture-card">
-<img alt="캡스톤까지 진행도, ① 2/4" src="../guide-img/cap/cap-hub-progress.png"/>
-<p class="capture-caption">① 진행도(x/4)</p>
+<img alt="캡스톤까지 진행도 2/4와 STEP 3 시작 버튼" src="../guide-img/cap/cap-hub-progress.png"/>
+<p class="capture-caption">① 진행도(x/4) · 다음 STEP 시작 버튼</p>
 </div>
 </div>
 <div class="capture-card cap-auto mt-3">
-<img alt="STEP 카드, ② 미연결·연결됨 상태" src="../guide-img/cap/cap-hub-steps.png"/>
-<p class="capture-caption">② STEP 카드(미연결·연결됨)</p>
+<img alt="STEP 카드, ② 연결됨과 다음 상태" src="../guide-img/cap/cap-hub-steps.png"/>
+<p class="capture-caption">② STEP 카드(연결됨 · 다음 · 미연결)</p>
 </div>
 <div class="capture-card cap-auto mt-3">
 <img alt="허브 아래쪽 화면, ⑤ 이 방 초기화 ⑥ 방별 리더보드 링크" src="../guide-img/cap/cap-hub-bottom.png"/>
@@ -841,7 +841,7 @@
 <span class="step-label">STEP 1 · 공공데이터 날씨</span>
 <ul class="dot-list">
 <li><b>3단계 안내</b>:<br/>① 인증키 발급 안내<br/>② <span class="chip-code">.env.local</span> 만들기<br/>③ 진짜 날씨 받아오기</li>
-<li>학생은 <span class="chip-code">KMA_SERVICE_KEY=&lt;인증키&gt;</span> 한 줄을 직접 칩니다. 실제 호출은 서버에 저장된 키로 합니다.</li>
+<li>학생이 <span class="chip-code">KMA_SERVICE_KEY=&lt;인증키&gt;</span> 한 줄을 칩니다. 호출은 서버 키로.</li>
 </ul>
 </div>
 <div class="step-block">
@@ -849,7 +849,7 @@
 <ul class="dot-list">
 <li><b>9단계 안내</b>:<br/>① 견본<br/>② 내 사진 찍기<br/>③ 시험 문제 고르기<br/>④ 학습<br/>⑤ 홀드아웃 평가<br/>⑥ 데이터 실험<br/>⑦ 판단보류 실험<br/>⑧ 진단<br/>⑨ 편향 찾기(잎 모드만)<br/>(그림 7 참고)</li>
 <li><b>모드 버튼 두 개</b>(① 맨 위): <span class="chip-btn">잎 질병 (2가지)</span> <span class="chip-btn">딸기 익음 (3단계)</span>. 기본은 잎 질병입니다.</li>
-<li><b>② 내 사진</b>: 잎 모드는 책상 위 내 딸기 모종을 「건강한 잎으로 캡처」로 4장(배지 「건강한 잎 n/4」). 병해 잎은 견본 50장으로 배웁니다. 익음 모드는 단계마다 2장. 잎(익음은 딸기)이 화면을 채우게 가까이 찍어야 학습에 들어갑니다.</li>
+<li><b>② 내 사진</b>: 내 모종을 「건강한 잎으로 캡처」로 4장(익음은 단계마다 2장). 화면을 채우게 가까이 찍어야 들어갑니다.</li>
 
 
 
@@ -874,7 +874,7 @@
 <span class="chapter-title">화면 구성: STEP 1 · STEP 2 (계속)</span>
 </div>
 <div class="hairline"></div>
-<div class="step-block"><ul class="dot-list"><li><b>⑨ 편향 찾기</b>: 건강한 잎 새 사진을 병해로 틀리는 까닭(견본 사진의 구도)을 찾고, 건강한 잎 20장을 더해 다시 학습합니다.</li><li><b>실험 A·B</b>: 데이터 양과 라벨 오염을 같은 시험 문제로 비교합니다. 실험 A 1회가 다음 단계 조건입니다.</li><li><b>「AI는 어디를 봤을까」</b>: AI가 본 부분을 색으로 보여 주는 히트맵입니다.</li></ul><p class="body-text mt-4">
+<div class="step-block"><ul class="dot-list"><li><b>⑨ 편향 찾기</b>: 새 건강한 잎을 병해로 틀리는 까닭(견본 구도)을 찾고, 건강한 잎 20장을 더해 다시 학습.</li><li><b>실험 A·B</b>: 데이터 양과 라벨 오염을 같은 시험 문제로 비교합니다.</li><li><b>다음 버튼 잠금</b>: ① 4장 ② 내 모종 4장 ③ 시험 1·학습 3장 ④ 학습 끝 ⑤ 평가 끝 ⑥ 실험 A 1회 ⑦ 슬라이더 한 번</li><li><b>⑤ 참고 수치</b>: 90번 평균 잎 91%(75~100%) · 익음 86.1%(66.7~100%), 아래 줄에 「이 범위 안이에요」 등</li><li><b>「AI는 어디를 봤을까」</b>: AI가 본 부분을 색으로 보여 주는 히트맵입니다.</li></ul><p class="body-text mt-4">
 <b>「loss를 더 낮춰 보기」(전원 필수)</b>: 훈련 loss는 계속 내려가는데 검증 정확도는 떨어지는 <b>과적합</b>(그림 6)을 확인합니다.
         </p>
 <p class="body-text">
@@ -906,15 +906,15 @@
 <ul class="dot-list">
 <li><b>실물 6단계</b>:<br/>① 내 보드 확인<br/>② LCD 이름 SQL<br/>③ GPIO 탐구<br/>④ 센서 실험<br/>⑤ 원격 제어<br/>⑥ SELECT 조회<br/>(체험 모드는 4단계: 전원·측정 실험·이상치 탐정·SQL 조회)</li>
 <li>SQL 콘솔에 UPDATE·SELECT 문장을 직접 칩니다(그림 11). 앱은 오류 지점만 짚어 줍니다.</li>
-<li><b>GPIO 정답(교사용)</b>: 18 LED 조명 · 19 환기팬 · 23 물 펌프 · 26·27 미배선(채점 전까지 학생에게 비공개). 23번은 침수 방지 쿨다운이 있습니다.</li>
+<li><b>GPIO 정답(교사용, 채점 전 비공개)</b>: 18 LED · 19 환기팬 · 23 펌프(침수 방지 쿨다운) · 26·27 미배선</li>
 </ul>
 </div>
 <div class="step-block">
 <span class="step-label">STEP 4 · 카메라(영상) 연결</span>
 <ul class="dot-list">
 <li><b>3단계</b>:<br/>① 웹캠 연결<br/>② 내 모델로 판정(판정 전 코드 2줄 직접 타이핑)<br/>③ DB 기록 확인</li>
-<li>STEP 2에서 학습한 모델을 자동으로 불러옵니다(「내 AI 모델 불러오기」는 단계 제목). STEP 2를 먼저 마치길 권장합니다.</li>
-<li>촬영 대상은 내 모종입니다. 대부분 「건강한 잎」, 몇 장은 「판단보류 · 학습 범위 밖」일 수 있습니다.</li>
+<li>STEP 2 모델을 자동으로 불러옵니다(STEP 2를 먼저 마칠 것).</li>
+<li>촬영 대상은 내 모종. 대부분 「건강한 잎」, 몇 장은 「판단보류 · 학습 범위 밖」.</li>
 <li>웹캠 권한을 거부하면 바로 「카메라 연결하기 (체험 모드)」로 이어집니다.</li>
 <li>끝 버튼: 4/4면 「STEP 4 끝 · 캡스톤으로」, 아니면 「STEP 4 끝 · 실습실로」.</li>
 </ul>
@@ -1153,6 +1153,7 @@
 <li><b>캡스톤 대결 12</b> = ③ 공통 시험 3 · ④ 병해 대결 3 · ⑤ 생육 대결 4 · 순위표 2</li>
 <li><b>딸기 익음 확장 9</b> = 모드 전환·견본 2 · ② 내 사진 2 · ③~⑤ 학습·평가 3 · ⑥~⑧ 2</li>
 <li><b>익음 정도 %</b> = 세 단계 확률 × 0·50·100을 더한 값. AI가 고른 단계를 얼마나 확신하는지(신뢰도)와 다른 숫자입니다</li>
+<li><b>구간 판정</b> = 확신도 75% 미만이어도 이웃 두 단계 확률 합이 90% 이상이면 판단보류 대신 「반쯤 익음~다 익음 사이 · 익음 정도 n%」로 답합니다</li>
 </ul>
 </div>
 <div class="footer">
@@ -1233,7 +1234,7 @@
 <div class="section-title"><span class="bar"></span>④ 「이 PC 정리」(이 PC에만 남은 기록)</div>
 <ul class="dot-list">
 <li><b>모든 방 초기화</b>: 확인 창 2회, 되돌릴 수 없음. 이 PC의 15개 방 기록과 STEP 1 인증키가 지워집니다.</li>
-<li><b>테스트 모드 끄기</b>: 켜진 PC는 위쪽에 노란 띠 「이 PC 는 테스트 모드예요. 단계 잠금이 풀려 있어요」가 뜹니다. 끄는 버튼은 셋이고, 셋 다 채운 정답도 지웁니다.
+<li><b>테스트 모드 끄기</b>: 켜진 PC는 위쪽에 노란 띠 「이 PC는 테스트 모드예요. 단계 잠금이 풀려 있어요」가 뜹니다. 끄는 버튼은 셋이고, 셋 다 채운 정답도 지웁니다.
 <ol class="steps">
 <li>띠의 <span class="chip-btn">테스트 모드 끄기</span></li>
 <li>허브의 <span class="chip-btn">이 방 초기화 (처음부터 다시)</span></li>
@@ -1484,7 +1485,7 @@
 <div class="page-inner"><div class="chapter-head">
 <span class="chapter-chip">7.</span>
 <span class="chapter-title">문제 해결 (계속)</span>
-</div><div class="hairline"></div><table class="doc-table"><tr><th style="width:30%">증상</th><th>조치</th></tr><tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;  ">STEP 1 · 날씨</td></tr><tr><td><span class="chip-code">.env.local</span> <b>저장 안 됨</b></td><td>오류 문구를 읽게 함(예: 「변수 이름과 등호(=) 사이는 붙여 써요.」 「등호(=) 뒤도 붙여 써요.」 「따옴표를 빼고 인증키만 남겨요.」 「.env 파일에는 세미콜론(;)을 붙이지 않아요.」). 이름은 대문자 <span class="chip-code">KMA_SERVICE_KEY</span>, 값은 공백 없이 16자 이상.</td></tr><tr><td><b>날씨가 체험 모드로만</b></td><td>서버 키·네트워크 문제(학생 잘못 아님). 자동 전환됐으니 그대로 진행.</td></tr><tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;  ">STEP 2 · AI 비전</td></tr><tr><td><b>"AI 엔진 준비 중…"이 오래 감</b></td><td>20초 뒤 뜨는 <span class="nowrap">"AI 엔진 다시 받기"</span> 버튼 사용. F5는 다운로드를 처음부터 다시 함.</td></tr><tr><td><b>② 다음으로 못 감</b></td><td>「건강한 잎을 4장 찍으면 다음으로 갈 수 있어요.」 내 모종을 「건강한 잎으로 캡처」로 4장(익음 모드는 단계마다 2장). 「잎이 화면을 채우게 다시 찍어요.」면 가까이 다시. 5번 연속 막히면 다음이 열림.</td></tr><tr><td><b>진단이 판단보류</b></td><td style="text-wrap:wrap">정상. 확신이 75% 미만이거나 학습한 사진과 많이 다르면(학습 범위 밖) 답하지 않는 규칙. 잎이 화면을 채우게, 밝게 다시 찍기.</td></tr><tr><td><b>결과가 지워지고 "다시 학습해요"</b></td><td>정상. ③ 시험 문제 선택을 바꾸면 이전 학습·평가가 무효화됨. 같은 문제로 비교하려면 ③을 그대로 둠.</td></tr><tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;  ">STEP 3 · IoT 센서</td></tr><tr><td><b>SQL 실행이 계속 오류</b></td><td>정상 학습 과정. <b>3분 룰</b>: 혼자 3분간 오류창을 읽고 고치게 하고, 안 되면 손을 들게 해 위치만 가리킴.</td></tr><tr><td><b>LCD·GPIO에 <span class="nowrap">"선생님 준비 후 열려요"</span></b></td><td>기술 담당자에게 migration-003 실행 요청. 실행 후 새로고침하면 <span class="nowrap">그 자리에서</span> 이어짐.</td></tr><tr><td><b>GPIO 실행 버튼이 잠김</b></td><td>정상. 보드가 신호를 처리할 때까지 잠김(보통 10~16초, 최대 30초). 상태줄이 풀리면 다음 핀으로.</td></tr><tr><td><b>23번(펌프)인데 아무 반응 없음</b></td><td>침수 방지 쿨다운. 화면이 알려 주는 초만큼 기다렸다 재시험.</td></tr></table></div>
+</div><div class="hairline"></div><table class="doc-table"><tr><th style="width:30%">증상</th><th>조치</th></tr><tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;  ">STEP 1 · 날씨</td></tr><tr><td><span class="chip-code">.env.local</span> <b>저장 안 됨</b></td><td>오류 문구를 읽게 함(예: 「변수 이름과 등호(=) 사이는 붙여 써요.」 「등호(=) 뒤도 붙여 써요.」 「따옴표를 빼고 인증키만 남겨요.」 「.env 파일에는 세미콜론(;)을 붙이지 않아요.」). 이름은 대문자 <span class="chip-code">KMA_SERVICE_KEY</span>, 값은 공백 없이 16자 이상.</td></tr><tr><td><b>날씨가 체험 모드로만</b></td><td>서버 키·네트워크 문제(학생 잘못 아님). 자동 전환됐으니 그대로 진행.</td></tr><tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;  ">STEP 2 · AI 비전</td></tr><tr><td><b>"AI 엔진 준비 중…"이 오래 감</b></td><td>20초 뒤 뜨는 <span class="nowrap">"AI 엔진 다시 받기"</span> 버튼 사용. F5는 다운로드를 처음부터 다시 함.</td></tr><tr><td><b>② 다음으로 못 감</b></td><td>「건강한 잎을 4장 찍으면 다음으로 갈 수 있어요.」 내 모종을 「건강한 잎으로 캡처」로 4장(익음 모드는 단계마다 2장). 「잎이 화면을 채우게 다시 찍어요.」면 가까이 다시. 5번 연속 막히면 다음이 열림.</td></tr><tr><td><b>진단이 판단보류</b></td><td style="text-wrap:wrap">정상. 확신이 75% 미만이거나 학습한 사진과 많이 다르면(학습 범위 밖) 답하지 않는 규칙. 잎이 화면을 채우게, 밝게 다시 찍기. 익음 모드는 이웃 두 단계 합이 90% 이상이면 「…~… 사이」 구간으로 답함.</td></tr><tr><td><b>결과가 지워지고 "다시 학습해요"</b></td><td>정상. ③ 시험 문제 선택을 바꾸면 이전 학습·평가가 무효화됨. 같은 문제로 비교하려면 ③을 그대로 둠.</td></tr><tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;  ">STEP 3 · IoT 센서</td></tr><tr><td><b>SQL 실행이 계속 오류</b></td><td>정상 학습 과정. <b>3분 룰</b>: 혼자 3분간 오류창을 읽고 고치게 하고, 안 되면 손을 들게 해 위치만 가리킴.</td></tr><tr><td><b>LCD·GPIO에 <span class="nowrap">"선생님 준비 후 열려요"</span></b></td><td>기술 담당자에게 migration-003 실행 요청. 실행 후 새로고침하면 <span class="nowrap">그 자리에서</span> 이어짐.</td></tr><tr><td><b>GPIO 실행 버튼이 잠김</b></td><td>정상. 보드가 신호를 처리할 때까지 잠김(보통 10~16초, 최대 30초). 상태줄이 풀리면 다음 핀으로.</td></tr><tr><td><b>23번(펌프)인데 아무 반응 없음</b></td><td>침수 방지 쿨다운. 화면이 알려 주는 초만큼 기다렸다 재시험.</td></tr></table></div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
 <span class="right"><span class="page-num">32</span> / <span class="page-total">36</span></span>

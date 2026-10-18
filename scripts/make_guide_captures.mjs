@@ -27,7 +27,7 @@
 // 만드는 파일과 번호 주석 (FIX-SPEC-r2.md §1-2 cap-hub·cap-room·cap-wizard·cap-check·
 //   cap-teacher 행과 같은 번호를 쓴다. 폭 예산 때문에 표 한 줄을 여러 PNG로 나눴다 —
 //   같은 표의 "두 조각으로 나눠도 된다" 허용 범위 안)
-//   cap-room.png          방 선택 화면      ① 방 번호 버튼(7)  ② 한 번 고르면 고정된다는 안내
+//   cap-room.png          방 선택 화면      ① 방 번호 버튼(7)  ② 보드 스티커 번호와 같다는 안내
 //   cap-hub-top.png       허브 헤더 버튼 줄  ③ 선생님 확인 버튼  ④ 언어 토글
 //   cap-hub-progress.png  허브 진행도 카드   ① 진행도(x/4)
 //                          (헤더와 진행도 카드 사이에 빈 연녹색 sticky 띠가 끼어 있어
@@ -487,7 +487,7 @@ async function main() {
     const page = await ctx.newPage();
     await page.goto(`${BASE_URL}/control`, { waitUntil: "networkidle" });
     await hideDevIndicator(page);
-    await page.waitForFunction(() => /고정돼요/.test(document.body.innerText));
+    await page.waitForFunction(() => /스티커/.test(document.body.innerText));
     await ready(page);
 
     const r = await page.evaluate(() => {
@@ -508,7 +508,7 @@ async function main() {
       const room6 = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "6");
       const room2 = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "2");
       const grid = document.querySelector(".grid.grid-cols-5");
-      const entrySub = [...document.querySelectorAll("p")].find((p) => p.textContent.includes("고정돼요"));
+      const entrySub = [...document.querySelectorAll("p")].find((p) => p.textContent.includes("스티커"));
       const heading = document.querySelector("h1");
       return {
         room7: rect(room7),
@@ -653,7 +653,8 @@ async function main() {
           const b = el.getBoundingClientRect();
           return { x: b.x, y: b.y, w: b.width, h: b.height };
         };
-        const cardOf = (href) => document.querySelector(`a[href="${href}"]`);
+        // 위 「STEP n 시작 →」 주 버튼도 같은 주소라, 배지(span.rounded-full)가 있는 카드만 고른다
+        const cardOf = (href) => [...document.querySelectorAll(`a[href="${href}"]`)].find((a) => a.querySelector("span.rounded-full"));
         const pillOf = (card) => card?.querySelector("span.rounded-full");
         const yolo = cardOf("/control/yolo");
         const sensor = cardOf("/control/sensor");
