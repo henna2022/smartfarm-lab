@@ -11,7 +11,7 @@
 | `스마트팜실습실_활동지_답지.docx` / `.pdf` | 교사용 답지 | 위와 같음 |
 | `worksheet-img/` | 활동지에 실리는 그림(오늘의 지도 · URL 해부 · 순환도 · 잎/흙 아이콘). 덱과 같은 Paperlogy 서체 | `node scripts/make_worksheet_figs.mjs` (활동지를 다시 만들기 전에) |
 | `스마트팜실습실_사용설명서.pdf` | 강사용 수업 진행·사용 설명서 | `manual/사용설명서.html` → `node scripts/make_manual.mjs` |
-| `guide-img/cap/` | 교안·설명서에 실리는 앱 화면 캡처 | 개발 서버를 띄운 뒤 `E2E_BASE_URL=… node scripts/make_guide_captures.mjs [그림 이름]`, 캡스톤 ③·④⑤와 선생님 시험·대결 화면은 `BASE=… node scripts/make_capstone_captures.mjs`(쓰기 차단, 점수는 화면 예시) |
+| `guide-img/cap/` | 교안·설명서에 실리는 앱 화면 캡처 | 개발 서버를 띄운 뒤 `E2E_BASE_URL=… node scripts/make_guide_captures.mjs [그림 이름]`, 캡스톤 ③·④⑤, 선생님 시험·대결 화면, 자리 코드표·자리 코드 칸은 `BASE=… node scripts/make_capstone_captures.mjs [student teacher tools board codes]`(쓰기 차단, 점수·코드는 화면 예시) |
 | `스마트팜실습실_방배정표_인쇄용.pdf` | 좌석·방(보드) 배정표(2쪽) | 교안 PDF에서 부록 D 쪽을 뽑음: `python3 scripts/make_roomsheet.py` (교안 PDF를 다시 만든 뒤) |
 | `스마트팜실습실_딸기익음_사진.pdf` | 3시간판 딸기 익음 확장용 A4 한 장(자리마다) | `print/딸기익음_사진.html` → `node scripts/make_ripe_sheet.mjs` (사진은 `public/train-samples/{unripe,half,ripe}`) |
 | `스마트팜실습실_수업대본.md` | 읽고 진행하는 줄글 대본 | `scripts/make_daebon_docx.py`로 docx 변환 |
