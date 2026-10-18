@@ -587,6 +587,11 @@
 <div class="capture-card">
 <img alt="수업 전 준비 시간표 그림" src="../guide-img/prep.png"/>
 </div>
+<div class="callout mt-6">
+<span class="callout-title">테스트 모드 · 교사용 방 시연에 필요한 값</span>
+      배포 환경변수 <span class="chip-code">EDU_TEST_PIN</span>(테스트 모드 비밀번호)과 <span class="chip-code">EDU_TEST_SECRET</span>(서명 비밀, 필수)입니다. SECRET이 없으면 테스트 모드를 켤 수 없고 교사용 방 보드도 움직이지 않습니다.<br/>
+      테스트 모드는 켠 뒤 12시간이 지나면 저절로 꺼집니다. 전날 켜 두면 수업 날에는 꺼져 있으니 수업 날 켭니다.
+    </div>
 
 </div>
 <div class="footer">
@@ -608,6 +613,7 @@
 <li><span class="mark">✓</span><span><b>migration 003 · 007 실행 (필수).</b> 004·006 권장, 005 선택은 8장 카드를 보고.</span></li>
 <li><span class="mark">✓</span><span><b>migration 008 · 009 실행 (필수).</b> 대결 순위표 · 공통 시험 표. 고친 파일이면 다시 실행.</span></li>
 <li><span class="mark">✓</span><span><b>환경변수 확인.</b> <span class="chip-code">EDU_RESET_PIN</span> · <span class="chip-code">EDU_SUPABASE_SERVICE_KEY</span>(시험 · 자리 코드표).</span></li>
+<li><span class="mark">✓</span><span><b>테스트 모드 값 확인.</b> <span class="chip-code">EDU_TEST_PIN</span> · <span class="chip-code">EDU_TEST_SECRET</span>(필수, 없으면 테스트 모드 · 교사용 방 시연 불가). 등록 뒤 재배포.</span></li>
 <li><span class="mark">✓</span><span><b>(전날) 테스트 모드·초기화 비밀번호를 선생님에게 전달.</b></span></li>
 </ul>
 <div class="section-title"><span class="bar"></span>선생님 화면 여는 법</div>
@@ -647,7 +653,7 @@
 <li><span class="chip-code">/teacher</span> 「실습 데이터 초기화」: 리더보드·대결 순위·공통 시험·측정값·보드 상태가 지워집니다</li>
 <li>초기화가 끝난 뒤 「AI 공통 시험」에서 「시험 내기」(6장). 초기화 전에 내면 시험도 지워집니다</li>
 <li>「자리 코드표」에서 그날 코드표를 뽑아 잘라 자리마다 둡니다(6장). 코드는 날마다 바뀝니다</li>
-<li>시연용 교사용 방: <span class="chip-code">/teacher</span> 「교사용 방 열기 (보드 esp32-00)」 → 테스트 모드를 켠 PC에서 LED 한 번</li>
+<li>시연용 교사용 방: <span class="chip-code">/teacher</span> 「교사용 방 열기 (보드 esp32-00)」 → 테스트 모드를 켠 PC에서 LED 한 번. 테스트 모드는 12시간 뒤 꺼지니 수업 날 켭니다</li>
 </ol>
 <div class="section-title"><span class="bar"></span>그 밖의 준비</div><ul class="dot-list">
 <li>학생 1인당 PC 1대(태블릿·스마트폰은 쓰지 않음). 웹캠은 USB.</li>
@@ -859,7 +865,7 @@
 </div>
 <div class="callout warn mt-6">
 <span class="callout-title">모드를 바꾸면 지워집니다</span>
-      확인창: 「모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워져요. ⑧ 진단 기록은 남아요. 바꿀까요?」
+      확인창: 「모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워지고 STEP 2 완료도 풀려요. ⑧ 진단 기록은 남아요. 바꿀까요?」
     </div>
 
 </div>
@@ -1201,11 +1207,11 @@
 </div>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>리더보드 읽는 법</div><p class="body-text">
-      방별 최고 검증 정확도가 10초마다 갱신됩니다. 홀드아웃 기본 24장이라 점수가 한 장에 약 4%p씩 움직여
-      동점이 나올 수 있고, 동점은 같은 등수로 묶입니다.</p>
+      방별 최고 검증 정확도가 방 번호 순으로 10초마다 갱신됩니다. 순위 열은 없습니다. 화면 안내대로 숫자는 등수가 아니라 실험 기록입니다.
+      홀드아웃 기본 24장이라 점수가 한 장에 약 4%p씩 움직여 같은 점수가 자주 나옵니다.</p>
 <div class="capture-card cap-auto mt-3">
 <img alt="선생님 화면 리더보드, ① 방별 리더보드 표 ② N개 방 기록 줄" src="../guide-img/cap/cap-teacher-table.png"/>
-<p class="capture-caption">① 방별 리더보드 표<br/>② "N개 방이 기록을 올렸어요" 줄</p>
+<p class="capture-caption">화면 예시 · ① 방별 리더보드 표(방 번호 순)<br/>② "N개 방이 기록을 올렸어요" 줄</p>
 </div>
 </div>
 <div class="footer">
@@ -1224,7 +1230,7 @@
 <ol class="steps">
 <li>표 아래 「15개 방 중 N개 방이 기록을 올렸어요」 줄을 봅니다. 표에 없는 방은 아직 ⑤ 평가 전입니다</li>
 <li>「리더보드 갱신이 멈췄어요」 배너가 뜨면 인터넷·DB 문제입니다. 표는 마지막 값을 유지합니다</li>
-<li>배너 없이 갱신 시각만 그대로면 동점이라 정상입니다</li>
+<li>갱신 시각은 그 방이 새 최고 기록을 올렸을 때만 바뀝니다. 같거나 낮은 점수는 올라가지 않으니 배너 없이 시각이 그대로여도 정상입니다</li>
 </ol><div class="section-title"><span class="bar"></span>③ 「실습 데이터 초기화」(서버 쪽, 비밀번호 필요)</div>
 <p class="body-text">
       리더보드·대결 순위·공통 시험·측정값·보드 상태를 서버에서 통째로 지웁니다. 되돌릴 수 없습니다. 공통 시험은 초기화 뒤에 냅니다.
@@ -1235,7 +1241,7 @@
 <div class="section-title"><span class="bar"></span>④ 「이 PC 정리」(이 PC에만 남은 기록)</div>
 <ul class="dot-list">
 <li><b>모든 방 초기화</b>: 확인 창 2회, 되돌릴 수 없음. 이 PC의 15개 방 기록과 STEP 1 인증키가 지워집니다.</li>
-<li><b>테스트 모드 끄기</b>: 켜진 PC는 위쪽에 노란 띠 「이 PC는 테스트 모드예요. 단계 잠금이 풀려 있어요」가 뜹니다. 끄는 버튼은 셋이고, 셋 다 채운 정답도 지웁니다.
+<li><b>테스트 모드 끄기</b>: 켜진 PC는 위쪽에 노란 띠 「이 PC는 테스트 모드예요. 단계 잠금이 풀려 있어요」가 뜹니다. 끄는 버튼은 셋이고, 셋 다 채운 정답도 지웁니다. 켠 뒤 12시간이 지나면 저절로 꺼집니다.
 <ol class="steps">
 <li>띠의 <span class="chip-btn">테스트 모드 끄기</span></li>
 <li>허브의 <span class="chip-btn">이 방 초기화 (처음부터 다시)</span></li>
@@ -1469,12 +1475,10 @@
 <tr><td><b>화면 멈춤 / 이상</b></td><td>화면의 안내·버튼부터 사용, 없으면 F5(진행 기록 유지). 단, STEP 2 <span class="nowrap">①~④(평가 전)는</span> F5로 사라지니 기다림.</td></tr>
 <tr><td><b>기다리라는 초가 화면마다 다르다</b> (55·60·95)</td><td>정상(재는 시작점이 다름). 화면이 알려 주는 초만 지키면 됨.</td></tr>
 <tr><td><b>잠금만 풀려고 테스트 모드를 켰어요</b></td><td>「정답 채우기」는 누르지 않음(정답이 모두 보임). 확인 후 바로 「테스트 모드 끄기」.</td></tr>
+<tr><td><b>테스트 모드가 켜지지 않음</b></td><td>「서버에 EDU_TEST_SECRET(테스트 모드 서명 비밀)이 등록되지 않아 켤 수 없습니다.」 → 기술 담당자가 등록하고 재배포. 그전에는 교사용 방 보드 시연 불가.</td></tr>
+<tr><td><b>교사용 방 보드가 안 움직임</b></td><td>「교사용 방 보드는 테스트 모드를 켠 PC에서만 움직여요. /teacher에서 테스트 모드를 다시 켜 주세요.」 → /teacher에서 다시 켬(켠 뒤 12시간이면 꺼짐).</td></tr>
+<tr><td><b>「50초 넘게 새 값이 없어요」</b></td><td>보드 전원·LCD 확인. 50초 전의 들쭉날쭉한 간격은 정상.</td></tr>
 </table>
-<div class="callout mt-8">
-<span class="callout-title">「오래된 값」 50초 기준</span>
-      측정값 간격이 10초 안팎으로 들쭉날쭉한 것은 정상입니다. <b>50초를 넘겨야</b> "오래된 값이에요" 경고가 뜹니다.
-      그전에는 보드를 재부팅하거나 학생을 재촉하지 않습니다.
-    </div>
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
@@ -1550,7 +1554,7 @@
 <div class="mini-card-title">배포 환경변수 (Vercel)</div>
 <div class="mini-row"><span class="mini-label"><span class="chip-code">KMA_SERVICE_KEY</span></span><span>기상청 실제 날씨 호출 키</span></div>
 <div class="mini-row"><span class="mini-label"><span class="chip-code">EDU_RESET_PIN</span></span><span>「실습 데이터 초기화」·공통 시험 비밀번호</span></div>
-<div class="mini-row"><span class="mini-label"><span class="chip-code">EDU_TEST_PIN</span> · <span class="chip-code">EDU_TEST_SECRET</span></span><span>테스트 모드 비밀번호</span></div>
+<div class="mini-row"><span class="mini-label"><span class="chip-code">EDU_TEST_PIN</span> · <span class="chip-code">EDU_TEST_SECRET</span></span><span>테스트 모드 비밀번호 · 서명 비밀(SECRET 필수, 없으면 테스트 모드 · 교사용 방 보드 불가)</span></div>
 <div class="mini-row"><span class="mini-label"><span class="chip-code">EDU_SUPABASE_SERVICE_KEY</span></span><span>서버 초기화·공통 시험·대결 순위 쓰기 권한</span></div>
 </div><div class="mini-card mt-4">
 <div class="mini-card-title">그 밖</div>
