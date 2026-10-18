@@ -244,6 +244,7 @@ const COPY = {
     testOnBtn: "테스트 모드 켜기",
     testOnNow: "이 PC는 테스트 모드가 켜져 있습니다.",
     testHttpFail: (status: number) => `확인에 실패했습니다. (HTTP ${status})`,
+    testNoSecret: "서버에 EDU_TEST_SECRET(테스트 모드 서명 비밀)이 등록되지 않아 켤 수 없습니다.",
     testNetFail: "확인 중 문제가 생겼습니다. 인터넷을 확인해 주세요.",
   },
   en: {
@@ -346,6 +347,7 @@ const COPY = {
     testOnBtn: "Turn test mode on",
     testOnNow: "Test mode is on for this PC.",
     testHttpFail: (status: number) => `Verification failed. (HTTP ${status})`,
+    testNoSecret: "The server has no EDU_TEST_SECRET (test-mode signing secret), so test mode can't be turned on.",
     testNetFail: "Something went wrong while verifying. Please check your internet.",
   },
 } as const;
@@ -539,6 +541,8 @@ function TestModePanel() {
       ? c.wrongPin
       : f.code === "RATE_LIMITED"
       ? c.tooManyTries
+      : f.code === "NO_SECRET"
+      ? c.testNoSecret
       : f.code === "HTTP"
       ? c.testHttpFail(f.status)
       : c.testNetFail;

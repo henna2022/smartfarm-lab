@@ -31,12 +31,11 @@ import { TEST_ANSWERS } from "./answers";
 
 const TEST_PIN = pinFromEnv(process.env.EDU_TEST_PIN, "0526");
 
-// 서명 비밀. 따로 넣지 않으면 비밀번호에서 만든다.
-//   ⚠️ 이 폴백은 **비밀번호를 아는 사람에게는 시도 제한이 없는 길**을 준다 — 비밀번호로
-//   서명을 직접 계산해 쿠키를 만들면 POST 를 한 번도 보내지 않고 켤 수 있다(분당 8회
-//   제한도, 로그도 남지 않는다). EDU_TEST_PIN 을 등록하지 않으면 그 비밀번호는 저장소에
-//   적힌 기본값이라 사실상 공개 값이다. 배포에는 **EDU_TEST_SECRET 을 무작위로 등록**할 것.
-const SECRET = process.env.EDU_TEST_SECRET?.trim() || `dg-test-mode:${TEST_PIN}`;
+// 서명 비밀. EDU_TEST_SECRET 이 없으면 테스트 모드를 켜지 않는다(NO_SECRET).
+//   예전에는 비밀번호에서 만들었는데, 그러면 비밀번호를 아는 사람이 서명을 직접 계산해
+//   POST 없이(분당 8회 제한도 거치지 않고) 쿠키를 만들 수 있었다. EDU_TEST_PIN 을 등록하지
+//   않은 배포는 그 비밀번호가 저장소에 적힌 기본값이라 사실상 공개 값이다.
+const SECRET = process.env.EDU_TEST_SECRET?.trim() || null;
 
 const COOKIE = "dg_tm";
 const MAX_AGE_S = 12 * 60 * 60; // 수업 하루치 — 다음 날에는 다시 비밀번호를 묻는다
@@ -55,15 +54,15 @@ const COOKIE_OPTS = {
   secure: process.env.NODE_ENV === "production",
 };
 
-const sign = (exp: string) => createHmac("sha256", SECRET).update(exp).digest("hex");
+const sign = (secret: string, exp: string) => createHmac("sha256", secret).update(exp).digest("hex");
 
 /** 서명·만료가 모두 성립하는 토큰인가 (형식이 조금이라도 어긋나면 false) */
 function validToken(raw: string | undefined): boolean {
-  if (!raw) return false;
+  if (!raw || !SECRET) return false;
   const [exp, sig] = raw.split(".");
   if (!exp || !sig || !/^\d+$/.test(exp)) return false;
   if (Number(exp) < Date.now()) return false;
-  const expected = sign(exp);
+  const expected = sign(SECRET, exp);
   // 길이가 다르면 timingSafeEqual 이 던진다 — 먼저 확인하고 같은 길이일 때만 비교
   if (sig.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
@@ -110,6 +109,10 @@ export async function POST(req: NextRequest) {
     return noStore(NextResponse.json({ ok: true, answers: TEST_ANSWERS }));
   }
 
+  if (!SECRET) {
+    return noStore(NextResponse.json({ error: "NO_SECRET" }, { status: 503 }));
+  }
+
   // 세는 것은 **틀린 시도만**이다 — /api/reset 과 같은 이유다. 교실이 하나의 공인
   // IP 로 나가므로, 맞는 비밀번호까지 같은 카운터를 쓰면 학생이 틀린 값을 계속
   // 던지는 것만으로 선생님이 리허설 중에 테스트 모드를 못 켜게 만들 수 있다.
@@ -130,6 +133,6 @@ export async function POST(req: NextRequest) {
 
   const exp = String(Date.now() + MAX_AGE_S * 1000);
   const res = NextResponse.json({ ok: true, on: true });
-  res.cookies.set(COOKIE, `${exp}.${sign(exp)}`, { ...COOKIE_OPTS, maxAge: MAX_AGE_S });
+  res.cookies.set(COOKIE, `${exp}.${sign(SECRET, exp)}`, { ...COOKIE_OPTS, maxAge: MAX_AGE_S });
   return noStore(res);
 }

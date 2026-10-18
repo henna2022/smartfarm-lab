@@ -252,6 +252,7 @@ export async function turnOffTestMode(): Promise<void> {
 export type UnlockFail =
   | { code: "WRONG_PIN" }
   | { code: "RATE_LIMITED" }
+  | { code: "NO_SECRET" }
   | { code: "HTTP"; status: number }
   | { code: "NETWORK" };
 
@@ -269,6 +270,7 @@ export async function unlockTestMode(pin: string): Promise<UnlockFail | null> {
     });
     if (res.status === 403) return { code: "WRONG_PIN" };
     if (res.status === 429) return { code: "RATE_LIMITED" };
+    if (res.status === 503) return { code: "NO_SECRET" };
     if (!res.ok) return { code: "HTTP", status: res.status };
     seq++;
     state = true; // 서버가 쿠키를 심어 줬다 — 다시 물어볼 필요 없이 바로 반영
