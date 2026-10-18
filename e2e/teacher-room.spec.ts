@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { lockRoom, seededState, blockWrites } from "./helpers";
+import { lockRoom, seededState, blockWrites, deviceRow, freshReadings } from "./helpers";
 
 // ━━━ 교사용 방 0번 (교탁 시연 보드 esp32-00, lib/sim 의 TEACHER_ROOM) ━━━
 //   ▸ /teacher 「교사용 방 열기」(?room=0)로만 들어가고, 학생 방 고르기·순위표·자리 코드·공통 시험에는 없다.
@@ -80,4 +80,23 @@ test("교탁 보드 — esp32-00 명령은 테스트 모드 PC 에서만 받는�
   expect(await device("esp32-00")).toEqual({ status: 400, error: "BAD_PATCH" });
   await page.evaluate(() => fetch("/api/test-mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off: true }) }));
   expect(await device("esp32-00")).toEqual({ status: 403, error: "TEACHER_ONLY" });
+});
+
+test("교사용 방 — 테스트 모드가 없어 보드 명령이 거절되면(TEACHER_ONLY) 인터넷 대신 테스트 모드 안내를 보인다", async ({ page }) => {
+  await lockRoom(page, "0");
+  await page.route("**/rest/v1/sensor_readings**", (route) => route.fulfill({ json: freshReadings("esp32-00") }));
+  await page.route("**/rest/v1/devices**", (route) => route.fulfill({ json: [deviceRow({ id: "esp32-00" })] }));
+  await page.route("**/api/device", (route) => route.fulfill({ status: 403, json: { error: "TEACHER_ONLY" } }));
+  await page.goto("/control/sensor");
+  const realBadge = page.getByText("실물 모드");
+  await expect(realBadge.or(page.getByRole("button", { name: /전원 (켜|끄)기/ })).first()).toBeVisible({ timeout: 30_000 });
+  test.skip(!(await realBadge.isVisible()), "교육용 DB 미설정 빌드");
+
+  await page.getByRole("button", { name: "다음 ›" }).click();
+  await page.getByLabel("LCD 이름 변경 SQL 입력").fill("update public.devices set lcd_name = 'HANA' where id = 'esp32-00';");
+  await page.getByRole("button", { name: "실행" }).click();
+  await expect(
+    page.getByText("교사용 방 보드는 테스트 모드를 켠 PC에서만 움직여요. /teacher에서 테스트 모드를 다시 켜 주세요.")
+  ).toBeVisible();
+  await expect(page.getByText("인터넷을 확인하고", { exact: false })).toHaveCount(0);
 });

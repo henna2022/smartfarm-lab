@@ -11,6 +11,8 @@
 //   ▸ 스키마: supabase/schema.sql · 펌웨어: firmware/src/main.cpp
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+import type { Lang } from "./lang";
+
 // NEXT_PUBLIC_* 은 빌드 시점에 번들에 인라인된다 (동적 접근 불가 — 반드시 풀네임으로)
 const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
 const EDU_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
@@ -278,6 +280,15 @@ export class DeviceApiError extends Error {
     this.code = code;
     this.waitMs = waitMs;
   }
+}
+
+/** 교사용 방 보드(esp32-00)를 테스트 모드가 없는 PC에서 움직이려다 거절(TEACHER_ONLY)됐을 때의 안내.
+ *  인터넷 문제가 아니므로 화면은 「인터넷 확인」 대신 이 문구를 보인다. 다른 오류면 null. */
+export function teacherOnlyText(e: unknown, lang: Lang): string | null {
+  if (!(e instanceof DeviceApiError) || e.code !== "TEACHER_ONLY") return null;
+  return lang === "en"
+    ? "The teacher-room board only moves on a PC with test mode on. Turn test mode on again in /teacher."
+    : "교사용 방 보드는 테스트 모드를 켠 PC에서만 움직여요. /teacher에서 테스트 모드를 다시 켜 주세요.";
 }
 
 async function patchDevice(

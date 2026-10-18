@@ -277,6 +277,32 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("찾은 부위 4/4")).toBeVisible();
   });
 
+  // 모드를 바꾸면 모델·기록이 지워지니 STEP 2 연결도 풀린다(허브 4/4·「STEP 2 끝」이 모델 없이 남지 않게)
+  test("STEP 2 모드 전환 — 확인창 문구대로 STEP 2 완료가 풀린다", async ({ page }) => {
+    await lockRoom(page);
+    await page.addInitScript(
+      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
+      [STATE_KEY, seededState()] as const
+    );
+    await page.goto("/control/yolo");
+    const ripe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
+    await expect(ripe).toBeEnabled({ timeout: 90_000 });
+    let asked = "";
+    page.once("dialog", (d) => {
+      asked = d.message();
+      return d.accept();
+    });
+    await ripe.click();
+    await expect.poll(async () => (await readState(page)).stations.yolo.active).toBe(false);
+    expect(asked).toBe(
+      "모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워지고 STEP 2 완료도 풀려요. ⑧ 진단 기록은 남아요. 바꿀까요?"
+    );
+    const s = await readState(page);
+    expect(s.yolo_runs).toEqual([]);
+    expect(s.diagnoses).toHaveLength(1); // ⑧ 진단 기록은 남는다
+    expect(s.stations.weather.active).toBe(true); // 다른 STEP 은 그대로
+  });
+
   // 학습 범위(lib/trainer.ts ModelScope): 익음 모델은 딸기 잎처럼 학습한 사진들과 너무 다른 사진을
   // 신뢰도와 상관없이 판단보류로 돌리고 익음 정도도 보이지 않는다. ②에서 딸기가 아닌 화면(여기서는 가짜
   // 카메라 화면)을 찍으면 학습에 넣지 않는다(captureGate) — 예전에는 단계마다 2장씩 들어가 범위가 넓어져

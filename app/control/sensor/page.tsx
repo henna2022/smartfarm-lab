@@ -49,6 +49,7 @@ import {
   serverNow,
   hasFreshReading,
   DeviceApiError,
+  teacherOnlyText,
   EduReading,
   EduDevice,
 } from "@/lib/eduSupabase";
@@ -883,9 +884,9 @@ function RealSensorLab({
       } else {
         setLedMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
-    } catch {
+    } catch (e) {
       setLedMsg(
-        pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+        teacherOnlyText(e, lang) ?? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
       );
     } finally {
       setLedPending(false);
@@ -913,9 +914,9 @@ function RealSensorLab({
       } else {
         setFanMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
-    } catch {
+    } catch (e) {
       setFanMsg(
-        pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+        teacherOnlyText(e, lang) ?? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
       );
     } finally {
       setFanPending(false);
@@ -992,13 +993,14 @@ function RealSensorLab({
         );
       } else {
         setPumpMsg(
-          pumpColumnAvailable()
-            ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
-            : pick(
-                lang,
-                "데이터베이스에 아직 펌프 준비가 안 됐어요. 선생님께 알려주세요. (migration-002 실행 필요)",
-                "The database isn't set up for the pump yet. Please tell your teacher. (Run migration-002.)"
-              )
+          teacherOnlyText(e, lang) ??
+            (pumpColumnAvailable()
+              ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+              : pick(
+                  lang,
+                  "데이터베이스에 아직 펌프 준비가 안 됐어요. 선생님께 알려주세요. (migration-002 실행 필요)",
+                  "The database isn't set up for the pump yet. Please tell your teacher. (Run migration-002.)"
+                ))
         );
       }
     } finally {
@@ -1061,15 +1063,16 @@ function RealSensorLab({
       } else {
         setLcdMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
-    } catch {
+    } catch (e) {
       setLcdMsg(
-        exploreColumnsAvailable()
-          ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
-          : pick(
-              lang,
-              "데이터베이스에 아직 이 실습 준비가 안 됐어요. 선생님께 알려주세요. (migration-003 실행 필요)",
-              "The database isn't set up for this activity yet. Please tell your teacher. (Run migration-003.)"
-            )
+        teacherOnlyText(e, lang) ??
+          (exploreColumnsAvailable()
+            ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+            : pick(
+                lang,
+                "데이터베이스에 아직 이 실습 준비가 안 됐어요. 선생님께 알려주세요. (migration-003 실행 필요)",
+                "The database isn't set up for this activity yet. Please tell your teacher. (Run migration-003.)"
+              ))
       );
     } finally {
       setLcdPending(false);
@@ -1096,9 +1099,9 @@ function RealSensorLab({
       } else {
         setLcdMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
-    } catch {
+    } catch (e) {
       setLcdMsg(
-        pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+        teacherOnlyText(e, lang) ?? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
       );
     } finally {
       setLcdPending(false);
@@ -1160,15 +1163,16 @@ function RealSensorLab({
         setProbeMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
         setProbeCooling(false);
       }
-    } catch {
+    } catch (e) {
       setProbeMsg(
-        exploreColumnsAvailable()
-          ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
-          : pick(
-              lang,
-              "데이터베이스에 아직 이 실습 준비가 안 됐어요. 선생님께 알려주세요. (migration-003 실행 필요)",
-              "The database isn't set up for this activity yet. Please tell your teacher. (Run migration-003.)"
-            )
+        teacherOnlyText(e, lang) ??
+          (exploreColumnsAvailable()
+            ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+            : pick(
+                lang,
+                "데이터베이스에 아직 이 실습 준비가 안 됐어요. 선생님께 알려주세요. (migration-003 실행 필요)",
+                "The database isn't set up for this activity yet. Please tell your teacher. (Run migration-003.)"
+              ))
       );
       setProbeCooling(false);
     }

@@ -16,6 +16,7 @@ import {
   setDeviceLed,
   setDeviceFan,
   DeviceApiError,
+  teacherOnlyText,
   EduReading,
 } from "@/lib/eduSupabase";
 import { markPumpSent, pumpWaitLeftMs } from "@/lib/pumpClock";
@@ -389,13 +390,13 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
         pump,
         cooldownLeft,
       });
-    } catch {
-      setError(c.fetchError);
+    } catch (e) {
+      setError(teacherOnlyText(e, lang) ?? c.fetchError);
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [deviceId, room, c.fetchError]);
+  }, [deviceId, room, lang, c.fetchError]);
 
   // 연동을 껐다 켜면(=linked 자체가 바뀌면) 규칙 상태를 재확립한다 — 급수 총량 상한도
   // 이때만 다시 센다. board 는 여기 의존성에 넣지 않는다: 넣으면 "연동은 계속 켠 채로

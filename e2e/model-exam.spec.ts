@@ -201,6 +201,67 @@ test("전자칠판 보기 — 공통 시험: 진행 중에는 답안 낸 방만,
   expect(fit).toBe(true);
 });
 
+test("공통 시험 — 6장이면 선생님 화면(1440)에서 3장씩 두 줄로 선다", async ({ page }) => {
+  await blockWrites(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const six = [...PHOTOS, PHOTOS[0], PHOTOS[1]];
+  await page.route("**/rest/v1/class_challenge**", (route) =>
+    route.fulfill({
+      json: route.request().url().includes("select=photos")
+        ? [{ photos: six }]
+        : [{ id: 7, mode: "leaf", created_at: new Date().toISOString(), closed_at: null }],
+    })
+  );
+  await page.route("**/api/challenge", (route) => route.fulfill({ json: { closed: false, rooms: [] } }));
+  await page.goto("/teacher");
+  await expect(page.getByRole("heading", { name: "AI 공통 시험" })).toBeVisible();
+  await skipIfNoDb(page);
+  const imgs = examPanel(page).getByRole("img", { name: /^시험 사진/ });
+  await expect(imgs).toHaveCount(6);
+  const tops = await imgs.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(2);
+  expect(tops.filter((t) => t === tops[0])).toHaveLength(3);
+});
+
+test("공통 시험 — 선생님이 「방 기록 비우기」로 서버 답안을 지우면 같은 PC에서 다시 낼 수 있다", async ({ page }) => {
+  await blockWrites(page);
+  await mockExam(page, { id: 7, mode: "leaf" });
+  await lockRoom(page);
+  await seedRoomToken(page);
+  await page.addInitScript(
+    ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
+    [STATE_KEY, seededState()] as const
+  );
+  let rooms = [1];
+  const actions: string[] = [];
+  await page.route("**/api/challenge", (route) => {
+    const body = route.request().postDataJSON();
+    actions.push(body.action);
+    return route.fulfill({ json: { closed: false, rooms } });
+  });
+  await page.goto("/control/app");
+  await expect(page.getByRole("heading", { name: "③ AI 공통 시험" })).toBeVisible();
+  await skipIfNoDb(page);
+  const judged = Array.from({ length: 4 }, () => ({ cls: "healthy", hold: false, conf: 0.9, outOfScope: false }));
+  await page.evaluate((j) => localStorage.setItem("dg_exam:1", JSON.stringify({ id: 7, judged: j, submitted: true, result: null })), judged);
+
+  // 서버에 이 방 답안이 있으면 그대로 「냈어요」
+  await page.reload();
+  const exam = page.locator("#cap-exam");
+  await expect(exam.getByRole("status")).toContainText("답안을 냈어요");
+  await expect.poll(() => actions.filter((a) => a === "status").length).toBeGreaterThan(0);
+  await expect(exam.getByRole("status")).toContainText("답안을 냈어요");
+  await expect(page.getByRole("button", { name: "시험 시작" })).toHaveCount(0);
+
+  // 선생님이 이 방 기록을 비웠다 → 이 PC 기록도 풀려 다시 시작할 수 있다
+  rooms = [];
+  await page.reload();
+  await expect(page.getByRole("button", { name: "시험 시작" })).toBeEnabled();
+  await expect(exam.getByText("답안을 냈어요")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("dg_exam:1"))).toBeNull();
+  expect(actions.filter((a) => a !== "status")).toEqual([]); // 점수·정답 요청(mine)은 없다
+});
+
 test("공통 시험 — 자리 코드 전·모델이 없으면 응시할 수 없다 · 375px 가로 넘침 없음 · 접근성 위반 없음", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await blockWrites(page);
@@ -278,7 +339,7 @@ test("공통 시험 — STEP 2 에서 학습한 내 모델로 판정해 답안�
       mines.push(body);
       return route.fulfill({ json: { ...scoreExam(ANS, submits[0].preds), answers: ANS } });
     }
-    return route.fulfill({ json: { closed: exam.closed, rooms: [] } });
+    return route.fulfill({ json: { closed: exam.closed, rooms: submits.map((x) => x.room) } });
   });
   await page.goto("/control/app");
   await skipIfNoDb(page);

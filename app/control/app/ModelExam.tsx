@@ -12,7 +12,7 @@ import { TASK_DEFS, type TaskKey } from "@/lib/leafModelConstants";
 import {
   eduConfigured, fetchChallengeMeta, fetchChallengePhotos, callChallengeApi, type ChallengeMeta,
 } from "@/lib/eduSupabase";
-import { safeGet, safeSet, TEACHER_ROOM } from "@/lib/sim";
+import { safeGet, safeRemove, safeSet, TEACHER_ROOM } from "@/lib/sim";
 import { roomToken, setRoomToken, useRoomToken } from "@/lib/roomToken";
 import { useLang, type Lang } from "@/lib/lang";
 import { EXAM_POINTS, type ExamMark, type ExamPred } from "@/lib/examScore";
@@ -147,6 +147,16 @@ export function ModelExam({ room }: { room: string }) {
       // 마감됐고 이 PC가 낸 답안이 있으면 점수와 정답을 받아 온다
       const s = readSaved(room, m.id);
       const tok = roomToken(room);
+      // 마감 전인데 서버 답안 목록에 이 방이 없으면 선생님이 「방 기록 비우기」로 지운 것이다 —
+      //   이 PC 기록도 지워 다시 응시하게 한다(status 는 마감 전에는 방 번호만 준다).
+      if (!m.closed_at && s?.submitted) {
+        const r = await callChallengeApi<{ closed: boolean; rooms: number[] }>({ action: "status", challengeId: m.id });
+        if (!alive) return;
+        if (r.ok && !r.data.closed && !r.data.rooms.includes(Number(room))) {
+          safeRemove(storeKey(room));
+          setVersion((v) => v + 1);
+        }
+      }
       if (m.closed_at && s?.submitted && !s.result && tok) {
         const r = await callChallengeApi<Result & { none?: boolean }>({
           action: "mine", room: Number(room), challengeId: m.id, token: tok,

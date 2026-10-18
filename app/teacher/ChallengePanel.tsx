@@ -381,7 +381,7 @@ export function ChallengePanel() {
           )}
 
           {list && (
-            <ul className="mt-6 flex flex-wrap gap-4 border-t border-brd pt-6">
+            <ul className="mt-6 flex flex-wrap gap-3 border-t border-brd pt-6">
               {list.map((src, i) => {
                 const n = st?.photos?.[i];
                 const a = closed ? st?.answers?.[i] : undefined;

@@ -2017,7 +2017,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 if (key === task) return;
                 const hasSavedModel = !!trainerRef.current?.getMeta(room);
                 if ((totalSamples > 0 || hasSavedModel || state.yolo_tests.length > 0 || state.yolo_runs.length > 0 || state.yolo_quality.length > 0 || state.yolo_loss_runs.length > 0) &&
-                  !window.confirm(pick(lang, "모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워져요. ⑧ 진단 기록은 남아요. 바꿀까요?", "Changing modes clears collected photos, training and evaluation records, and this room's saved model. Step 8 diagnosis records stay. Continue?"))) return;
+                  !window.confirm(pick(lang, "모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워지고 STEP 2 완료도 풀려요. ⑧ 진단 기록은 남아요. 바꿀까요?", "Changing modes clears collected photos, training and evaluation records, and this room's saved model, and STEP 2 is marked not done. Step 8 diagnosis records stay. Continue?"))) return;
+                // 모델이 지워지니 STEP 2 연결도 푼다 — 남겨 두면 허브 4/4·「STEP 2 끝」이 모델 없이 남는다
+                deactivateStation(room, "yolo");
                 clearYoloRuns(room);
                 clearYoloTests(room);
                 clearYoloQuality(room);
