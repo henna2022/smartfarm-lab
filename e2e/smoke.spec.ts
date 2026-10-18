@@ -2267,7 +2267,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
   // ① 내 사진 올리기도 ② 촬영과 같은 견본 거르기(captureGate)를 거친다 — 견본과 너무 다른 사진(여기서는 교실
   // 키트 사진)은 학습 데이터에 넣지 않고 장수를 한 줄로 알린다. 견본을 안 불러온 채라 견본 파일을 따로 받아 기준을 만든다.
-  test("13d. STEP 2 ① — 견본과 너무 다른 사진(키트 사진)은 올려도 학습 데이터에 안 들어간다", async ({ page }) => {
+  test("13e. STEP 2 ① — 견본과 너무 다른 사진(키트 사진)은 올려도 학습 데이터에 안 들어간다", async ({ page }) => {
     test.setTimeout(180_000);
     await lockRoom(page);
     await page.goto("/control/yolo");
