@@ -940,7 +940,7 @@ async function main() {
         );
         // 표를 감싸는 카드(bg-bg-card rounded-2xl) — 배지①을 카드 위 테두리보다 위로
         // 올리지 않기 위한 기준(올리면 카드 왼쪽 위 둥근 모서리가 걸린다).
-        const outerCard = [...document.querySelectorAll("div")]
+        const outerCard = [...document.querySelectorAll("div, section")]
           .filter((d) => d.className.includes("bg-bg-card") && d.className.includes("rounded-2xl") && d.contains(table))
           .sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width)[0];
         return {
@@ -966,7 +966,8 @@ async function main() {
       // 걸린다 — 네 변 잘림 기계 검사로 확인된 실제 위반). 배지 자체(반지름+흰테두리
       // 14px)가 카드 위 테두리보다 아래에 있도록 +18 여유를 준다. 리더보드는 10초마다
       // 새로고쳐 표 폭이 살짝 흔들릴 수 있어 오른쪽 여백을 넉넉히 둔다(16 → 40).
-      const badge1Y = Math.max(r.outerCard.y + 18, r.table.y - 16);
+      // 표 위 안내 문장(과열 안내)이 표에 바짝 붙어 있어 위쪽 배지는 글자와 겹친다 → 표 머리 줄 왼쪽 바깥.
+      const badge1Y = r.table.y + 20;
       await shoot(
         page,
         "cap-teacher-table.png",
@@ -974,12 +975,12 @@ async function main() {
         // 정해져 이 줄이 반만 걸린다(실제 위반으로 확인됨).
         [r.table, r.roomsPosted, r.lastUpdated],
         [
-          { x: r.table.x + 14, y: badge1Y, n: 1 },
+          { x: r.table.x - 18, y: badge1Y, n: 1 },
           { ...besideLeft(r.roomsPosted), n: 2 },
         ],
         // minY: 크롭 위쪽이 카드 실제 위 테두리보다 위로 못 올라가게(=카드 왼쪽 위
         // 둥근 모서리가 걸리지 않게) 하는 안전판.
-        { pad: { left: 16, right: 40, top: 16, bottom: 16 }, minY: r.outerCard.y + 2 }
+        { pad: { left: 40, right: 40, top: 16, bottom: 16 }, minY: r.outerCard.y + 2 }
       );
     }
     {
