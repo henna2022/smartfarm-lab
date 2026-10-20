@@ -28,7 +28,7 @@ export interface WeatherRow extends SimRow {
 export interface DiagnosisRow extends SimRow {
   crop: string;
   label: string; // 건강한 잎 / 병해 의심 / 해충 흔적
-  confidence: number;
+  confidence: number | null; // 학습 범위 밖 보류는 신뢰도 없이 null
 }
 export interface SensorRow extends SimRow {
   device_id: string;

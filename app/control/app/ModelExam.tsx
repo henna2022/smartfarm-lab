@@ -8,7 +8,8 @@
 //   ▸ 답안에는 자리 코드로 받은 방 토큰(lib/roomToken.ts)을 붙인다 — 코드를 넣기 전에는 시작하지 못한다.
 //   ▸ 낸 판정·결과는 방별 localStorage(dg_exam:<방>)에 두어 새로 고쳐도 그대로 보인다.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { TASK_DEFS, type TaskKey } from "@/lib/leafModelConstants";
+import { TASK_DEFS, judgementLabel, type TaskKey } from "@/lib/leafModelConstants";
+import { aiLabelText } from "../displayMaps";
 import {
   eduConfigured, fetchChallengeMeta, fetchChallengePhotos, callChallengeApi, type ChallengeMeta,
 } from "@/lib/eduSupabase";
@@ -21,7 +22,8 @@ import { ClipboardCheck, Play, Send } from "lucide-react";
 const POLL_MS = 10_000;
 const STEP_MS = 500; // 한 장씩 판정되는 게 보이게
 
-type Judged = ExamPred & { conf: number; outOfScope: boolean };
+// range: 익음 구간 판정(화면 이름만 ⑧ 진단과 같게 쓰고, 채점은 hold 그대로 판단보류)
+type Judged = ExamPred & { conf: number; outOfScope: boolean; range?: [number, number] };
 type Result = { score: number; correct: number; held: number; wrong: number; marks: ExamMark[]; answers: string[] };
 type Saved = { id: number; judged: Judged[]; submitted: boolean; result: Result | null };
 const storeKey = (room: string) => `dg_exam:${room}`;
@@ -36,6 +38,18 @@ function readSaved(room: string, id: number | undefined): Saved | null {
   }
 }
 
+// 내 모델의 판정 이름 — ⑧ 진단·STEP 4 와 같다(「병해 의심」, 구간 「반쯤 익음~다 익음 사이」, 신뢰도 상한 99.9%)
+const judgedText = (mode: TaskKey, j: Judged, lang: Lang) => {
+  const classes = TASK_DEFS[mode].classes;
+  const idx = classes.findIndex((x) => x.key === j.cls);
+  const names = classes.map((x) => x.name);
+  const label = aiLabelText(
+    judgementLabel({ classIdx: idx, className: names[idx] ?? j.cls, hold: j.hold, range: j.range, outOfScope: j.outOfScope }, mode === "ripeness", names),
+    lang
+  );
+  return j.hold ? label : `${label} ${j.conf}%`;
+};
+
 const className = (mode: TaskKey, key: string, lang: Lang) => {
   const c = TASK_DEFS[mode].classes.find((x) => x.key === key);
   return c ? (lang === "en" ? c.nameEn : c.name) : key;
@@ -47,8 +61,9 @@ const COPY = {
     noDb: "공통 시험은 교육용 데이터베이스가 연결된 수업에서 열려요.",
     none: "선생님이 시험을 내면 여기서 열려요.",
     teacherRoom: "교사용 방에서는 답안을 내지 않아요.",
-    info: (n: number, mode: TaskKey) =>
-      `사진 ${n}장 · ${mode === "leaf" ? "잎 모드" : "딸기 익음 모드"} · 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점 · 답안은 한 번만 내고, 점수는 선생님이 마감하면 나와요.`,
+    info: (n: number, mode: TaskKey, scored: boolean) =>
+      `사진 ${n}장 · ${mode === "leaf" ? "잎 모드" : "딸기 익음 모드"} · 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점` +
+      (scored ? "" : " · 답안은 한 번만 내고, 점수는 선생님이 마감하면 나와요."),
     start: "시험 시작",
     resend: "답안 다시 보내기",
     judging: (i: number, n: number) => `판정 중 ${i} / ${n}`,
@@ -66,8 +81,6 @@ const COPY = {
     score: (s: number, max: number) => `${s}점 / ${max}점`,
     counts: (a: number, b: number, c: number) => `맞힘 ${a} · 판단보류 ${b} · 틀림 ${c}`,
     photoAlt: (i: number) => `시험 사진 ${i}`,
-    hold: "판단보류",
-    holdScope: "판단보류 · 학습 범위 밖",
     mark: { ok: "○ 맞힘", hold: "△ 판단보류", wrong: "× 틀림" } as Record<ExamMark, string>,
     answer: (a: string) => `정답 ${a}`,
   },
@@ -76,8 +89,9 @@ const COPY = {
     noDb: "The common test opens in classes connected to the education database.",
     none: "It opens here once the teacher sets a test.",
     teacherRoom: "The teacher room doesn't submit answers.",
-    info: (n: number, mode: TaskKey) =>
-      `${n} photos · ${mode === "leaf" ? "leaf mode" : "ripeness mode"} · correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong} · one submission; scores appear when the teacher closes the test.`,
+    info: (n: number, mode: TaskKey, scored: boolean) =>
+      `${n} photos · ${mode === "leaf" ? "leaf mode" : "ripeness mode"} · correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}` +
+      (scored ? "" : " · one submission; scores appear when the teacher closes the test."),
     start: "Start test",
     resend: "Send answers again",
     judging: (i: number, n: number) => `Judging ${i} / ${n}`,
@@ -95,8 +109,6 @@ const COPY = {
     score: (s: number, max: number) => `${s} / ${max} pts`,
     counts: (a: number, b: number, c: number) => `correct ${a} · hold ${b} · wrong ${c}`,
     photoAlt: (i: number) => `Test photo ${i}`,
-    hold: "Hold judgment",
-    holdScope: "Hold · outside training range",
     mark: { ok: "○ Correct", hold: "△ Hold", wrong: "× Wrong" } as Record<ExamMark, string>,
     answer: (a: string) => `Answer: ${a}`,
   },
@@ -213,7 +225,7 @@ export function ModelExam({ room }: { room: string }) {
       for (const url of list) {
         const canvas = t.snapshotToCanvas(await t.loadImageEl(url));
         const p = await t.predictImage(loaded.head, canvas, loaded.meta.classNames);
-        out.push({ cls: classes[p.classIdx].key, hold: p.hold, conf: p.confidence, outOfScope: !!p.outOfScope });
+        out.push({ cls: classes[p.classIdx].key, hold: p.hold, conf: p.confidence, outOfScope: !!p.outOfScope, ...(p.range && { range: p.range }) });
         setJudging([...out]);
         await new Promise((r) => setTimeout(r, STEP_MS));
       }
@@ -245,7 +257,7 @@ export function ModelExam({ room }: { room: string }) {
       ) : (
         <>
           <div className="mt-5 rounded-2xl border border-brd bg-bg-main p-4 sm:p-5">
-            <p className="text-base text-txt2 leading-relaxed">{c.info(list?.length ?? 0, mode)}</p>
+            <p className="text-base text-txt2 leading-relaxed">{c.info(list?.length ?? 0, mode, !!result)}</p>
             <div className="mt-4 flex flex-wrap items-center gap-3 empty:hidden">
               {!judged && !closed && (
                 <button
@@ -300,7 +312,7 @@ export function ModelExam({ room }: { room: string }) {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={src} alt={c.photoAlt(i + 1)} className="aspect-square w-full rounded-lg object-cover" />
                     <p className="mt-3 text-sm font-medium leading-relaxed text-txt2">
-                      {j ? (j.hold ? (j.outOfScope ? c.holdScope : c.hold) : `${className(mode, j.cls, lang)} ${Math.round(j.conf)}%`) : " "}
+                      {j ? judgedText(mode, j, lang) : " "}
                     </p>
                     {mark && result && (
                       <p className="mt-3 order-1 border-t border-brd pt-3 leading-relaxed">

@@ -366,6 +366,9 @@ test("공통 시험 — STEP 2 에서 학습한 내 모델로 판정해 답안�
   expect(mines[0].token).toBe(submits[0].token); // 같은 PC의 같은 방 토큰
   await expect(page.locator("#cap-exam").getByText("정답 건강한 잎")).toHaveCount(2);
   await expect(page.locator("#cap-exam").getByText("정답 병해 잎")).toHaveCount(2);
+  // 판정은 ⑧·STEP 4 와 같은 이름·상한(「병해 의심」, 99.9%)이고, 점수가 나온 뒤에는 「마감하면 나와요」가 없다
+  await expect(page.locator("#cap-exam").getByText(/^병해 잎 |100%$/)).toHaveCount(0);
+  await expect(page.locator("#cap-exam").getByText("점수는 선생님이 마감하면", { exact: false })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "시험 시작" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "답안 다시 보내기" })).toHaveCount(0);
   expect(submits).toHaveLength(1);

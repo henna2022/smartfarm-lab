@@ -1974,8 +1974,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
   });
 
-  // 구간 판정(「반쯤 익음~다 익음 사이」)은 다 익음이라고 단정한 게 아니다 — 그 앞의 「다 익음」을 잇지 않고 ripe 는 거짓이다
-  test("6e-2b. 캡스톤 — 가장 최근 판정이 구간 판정이면 예전 다 익음은 작동하지 않는다", async ({ page }) => {
+  // 구간 판정(「반쯤 익음~다 익음 사이」)은 다 익음이라고 단정한 게 아니다 — 그 앞의 「다 익음」·「병해 의심」을 잇지 않고 ripe·disease 둘 다 거짓이다.
+  //   ⑧ 진단 label 과 STEP 4 note 가 같은 이름이라, 가장 늦은 기록이 STEP 4 구간 판정이어도 같다
+  test("6e-2b. 캡스톤 — 가장 최근 판정이 구간 판정이면 예전 다 익음·병해 의심은 작동하지 않는다", async ({ page }) => {
     await lockRoom(page);
     const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
     await page.addInitScript(
@@ -1985,17 +1986,22 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         {
           ...seededState(),
           diagnoses: [
+            { id: 1, created_at: ago(90), crop: "딸기", label: "병해 의심", confidence: 96 },
             { id: 2, created_at: ago(60), crop: "딸기", label: "다 익음 · 익음 정도 92%", confidence: 96 },
-            { id: 3, created_at: ago(10), crop: "딸기", label: "반쯤 익음~다 익음 사이 · 익음 정도 72%", confidence: 61 },
+            { id: 3, created_at: ago(30), crop: "딸기", label: "반쯤 익음~다 익음 사이 · 익음 정도 72%", confidence: 61 },
           ],
+          camera_frames: [{ id: 4, created_at: ago(10), file: "frame_0001.jpg", note: "덜 익음~반쯤 익음 사이 · 익음 정도 31%" }],
         },
       ] as const
     );
     await page.goto("/control/app");
     await nameFarmVars(page);
-    await page.getByPlaceholder("if soil < 40: give_water()").fill("if ripe: notify()");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
+    for (const rule of ["if ripe: notify()", "if disease: notify()"]) {
+      await page.getByPlaceholder("if soil < 40: give_water()").fill(rule);
+      await page.getByRole("button", { name: "추가", exact: true }).click();
+    }
     await expect(page.getByText("만약 딸기가 다 익으면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
+    await expect(page.getByText("만약 병해가 의심되면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
     await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
   });
 

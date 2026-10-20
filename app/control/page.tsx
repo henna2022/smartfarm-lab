@@ -6,7 +6,7 @@ import { useEffect, useState, useRef } from "react";
 import { ROOMS, Station, TEACHER_ROOM, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
 import { roomUsesRipeness } from "@/lib/leafModelConstants";
-import { diagCellText, noteDisplay } from "./displayMaps";
+import { diagCellText, noteDisplay, REGION_EN, SKY_EN } from "./displayMaps";
 import { useTestMode } from "@/lib/testMode";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
 import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
@@ -362,7 +362,13 @@ export default function ControlHubPage() {
             rows={state.weather_cache}
             emptyHint={c.emptyWeather}
             maxRows={5}
-            format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "-"))}
+            format={(k, v) =>
+              k === "created_at"
+                ? fmtTime(v, lang)
+                : lang === "en" && (k === "sky" || k === "region") && typeof v === "string"
+                ? ((k === "sky" ? SKY_EN : REGION_EN)[v] ?? v)
+                : String(v ?? "-")
+            }
           />
           <SupabasePanel
             table="diagnoses"

@@ -225,6 +225,11 @@ test("대결·시험 API — 점수를 받지 않고, 잘못된 규칙·빈 본�
     JSON.stringify({ room: 1, kind: "disease", token, rules: [{ condition: "없는 조건", action: "물을 준다" }], skill, score: 100 })
   );
   expect(bad).toEqual({ status: 400, body: { error: "BAD_RULES" } });
+  // 상속 키(constructor 등)는 조건 목록에 「있는」 것처럼 보여도 조건이 아니다
+  for (const condition of ["constructor", "__proto__"]) {
+    const inherited = await call("/api/farm-score", JSON.stringify({ room: 1, kind: "growth", token, rules: [{ condition, action: "물을 준다" }], skill }));
+    expect(inherited).toEqual({ status: 400, body: { error: "BAD_RULES" } });
+  }
   const badSkill = await call(
     "/api/farm-score",
     JSON.stringify({ room: 1, kind: "growth", token, rules: rule, skill: { ...skill, posHit: 99 } })

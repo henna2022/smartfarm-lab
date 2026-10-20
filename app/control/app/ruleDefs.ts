@@ -207,7 +207,7 @@ export const CONDITION_EVAL: Record<string, (s: Sit) => boolean> = {
 };
 
 export function evalCondition(label: string, s: Sit): boolean {
-  const fn = CONDITION_EVAL[label];
+  const fn = Object.hasOwn(CONDITION_EVAL, label) ? CONDITION_EVAL[label] : undefined; // 「constructor」 같은 상속 키는 조건이 아니다
   return fn ? fn(s) : false;
 }
 

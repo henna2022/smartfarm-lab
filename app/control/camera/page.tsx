@@ -13,6 +13,7 @@ import Link from "next/link";
 import {
   useRoom,
   useRoomState,
+  getLockedRoom,
   insertCameraFrame,
   activateStation,
   deactivateStation,
@@ -41,7 +42,7 @@ import {
 } from "../shared";
 import { aiLabelText, noteDisplay } from "../displayMaps";
 import { useLang, pick, fmtTime } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, TASK_DEFS, ripenessPercent, savedModelTask, roomUsesRipeness, judgementName } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, savedModelTask, roomUsesRipeness, judgementName } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   checkCameraCode,
@@ -78,8 +79,10 @@ const SCENES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포�
 
 // camera_frames 에 남기는 판정 note. 학습 범위 밖 보류는 신뢰도가 높아도 보류라, 숫자 대신 이유를 남긴다
 //   (「판단보류 99.2%」는 「75% 미만이면 판단보류」 설명과 어긋나 보였다). 판단보류면 익음 정도도 없다.
-function frameNote(pred: Prediction, isRipe: boolean): string {
+//   구간 판정은 ⑧ 진단과 같은 이름(「반쯤 익음~다 익음 사이 · 익음 정도 72%」) — 「다 익음 」으로 시작하지 않아 캡스톤 ripe 는 거짓이다.
+function frameNote(pred: Prediction, isRipe: boolean, classNames: readonly string[]): string {
   if (pred.outOfScope) return OUT_OF_SCOPE_LABEL;
+  if (pred.range) return `${rangeLabel(classNames, pred.range)} · 익음 정도 ${ripenessPercent(pred.probs)}%`;
   if (pred.hold) return `${HOLD_LABEL} ${pred.confidence}%`;
   return `${judgementName(isRipe, pred.classIdx, pred.className)} ${pred.confidence}%` + (isRipe ? ` · 익음 정도 ${ripenessPercent(pred.probs)}%` : "");
 }
@@ -100,6 +103,7 @@ function noteMeta(note: string): NoteMeta {
   if (note.includes("건강")) return { Icon: Leaf, badge: "bg-g5 border-g4 text-g1" };
   if (note.includes("병해")) return { Icon: AlertTriangle, badge: "bg-[#fef2f2] border-[#f7c9c9] text-[#c23a3a]" };
   if (note.includes(HOLD_LABEL)) return { Icon: AlertTriangle, badge: "bg-[#fffbeb] border-[#fde68a] text-[#B45309]" };
+  if (RANGE_LABEL_RE.test(note.split(" · ")[0])) return { Icon: Clock, badge: "bg-amber-50 border-amber-200 text-amber-700" };
   if (note.startsWith("덜 익음 ")) return { Icon: Sprout, badge: "bg-g5 border-g4 text-g2" };
   if (note.startsWith("반쯤 익음 ")) return { Icon: Clock, badge: "bg-amber-50 border-amber-200 text-amber-700" };
   if (note.startsWith("다 익음 ")) return { Icon: CheckCircle2, badge: "bg-red/10 border-red/30 text-red" };
@@ -492,6 +496,12 @@ export default function CameraStationPage() {
 
   // ── 촬영·판정 ──
   const [lastShot, setLastShot] = useState<Shot | null>(null);
+  // 다른 탭에서 방이 바뀌면(lib/sim storage 이벤트) 옛 방의 썸네일·판정을 내린다 — 렌더 중에 이전 값과 비교해 맞춘다
+  const [shotRoom, setShotRoom] = useState(room);
+  if (shotRoom !== room) {
+    setShotRoom(room);
+    setLastShot(null);
+  }
   const [judging, setJudging] = useState(false);
   const [shotError, setShotError] = useState<string | null>(null);
 
@@ -726,6 +736,9 @@ export default function CameraStationPage() {
   const capture = async () => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || judging) return;
+    // 촬영을 시작한 방과 모델을 붙잡아 둔다 — 판정하는 사이 다른 탭에서 방이 바뀌면 옛 방 결과는 버린다
+    const startRoom = room;
+    const model = modelRef.current;
     setJudging(true);
     setShotError(null);
     try {
@@ -734,10 +747,11 @@ export default function CameraStationPage() {
       const thumb = canvas.toDataURL("image/jpeg", 0.85);
       let pred: Prediction | null = null;
       let note = "스냅샷"; // 저장 데이터 — 언어와 무관하게 고정
-      if (modelRef.current) {
-        pred = await t.predictImage(modelRef.current.head, canvas, modelRef.current.meta.classNames);
-        note = frameNote(pred, modelRef.current.meta.task === "ripeness");
+      if (model) {
+        pred = await t.predictImage(model.head, canvas, model.meta.classNames);
+        note = frameNote(pred, model.meta.task === "ripeness", model.meta.classNames);
       }
+      if (getLockedRoom() !== startRoom) return;
       insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       setLastShot({ thumb, pred });
       // 스테이션 완료는 "웹캠이 연결됐다"가 아니라 **학생이 한 장 찍었다**로 잡는다.
@@ -748,8 +762,9 @@ export default function CameraStationPage() {
       activateStation(room, "camera", { url: `usb://${camLabel}` });
     } catch {
       setShotError(c.judge.shotError);
+    } finally {
+      setJudging(false);
     }
-    setJudging(false);
   };
 
   // ━━━ F10: 판정 코드 2줄 검사 → 통과해야 위 촬영·AI 판정 버튼이 열린다 ━━━
@@ -808,41 +823,46 @@ export default function CameraStationPage() {
   //     실물 경로와 같은 규칙으로 나오고, HOLD 셀 실험도 그대로 할 수 있다.
   const fbCapture = async () => {
     if (judging) return;
+    const startRoom = room; // capture() 와 같은 이유 — 판정 중 방이 바뀌면 옛 방 결과는 버린다
+    const model = modelRef.current;
     setJudging(true);
     setShotError(null);
     try {
       let note = SCENES[Math.floor(Math.random() * SCENES.length)]; // 모델이 없을 때의 기존 동작
       let thumb: string | null = null;
       let pred: Prediction | null = null;
-      if (modelRef.current) {
+      if (model) {
         const t = await ensureTrainer();
         const res = await fetch("/train-samples/manifest.json");
         const manifest = (await res.json()) as Record<string, string[]>;
-        const keys = TASK_DEFS[modelRef.current.meta.task ?? "leaf"].classes.map((c) => c.sampleKey).filter((k) => manifest[k]?.length);
+        const keys = TASK_DEFS[model.meta.task ?? "leaf"].classes.map((c) => c.sampleKey).filter((k) => manifest[k]?.length);
         const key = keys[Math.floor(Math.random() * keys.length)];
         const files = manifest[key];
         const url = `/train-samples/${key}/${files[Math.floor(Math.random() * files.length)]}`;
         const img = await t.loadImageEl(url);
         const canvas = t.snapshotToCanvas(img, 320);
         thumb = canvas.toDataURL("image/jpeg", 0.85);
-        pred = await t.predictImage(modelRef.current.head, canvas, modelRef.current.meta.classNames);
-        note = frameNote(pred, modelRef.current.meta.task === "ripeness");
+        pred = await t.predictImage(model.head, canvas, model.meta.classNames);
+        note = frameNote(pred, model.meta.task === "ripeness", model.meta.classNames);
       }
+      if (getLockedRoom() !== startRoom) return;
       insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note });
       if (thumb) setLastShot({ thumb, pred });
     } catch {
       // 견본을 못 불러온 자리는 기존 동작으로 되돌아간다 — 게이트가 막히지 않게
+      if (getLockedRoom() !== startRoom) return;
       insertCameraFrame(room, {
         file: nextFrameName(state.camera_frames),
         note: SCENES[Math.floor(Math.random() * SCENES.length)],
       });
+    } finally {
+      setJudging(false);
     }
-    setJudging(false);
   };
 
   const fbGoLive = async () => {
     await fbCapture();
-    activateStation(room, "camera", { url: camUrl });
+    if (getLockedRoom() === room) activateStation(room, "camera", { url: camUrl });
   };
 
   const retryReal = () => {
@@ -861,10 +881,15 @@ export default function CameraStationPage() {
   // capture()가 이미 진짜 기준(HOLD_THRESHOLD=75)으로 정해 놓았으니 그대로 둔다.
   // 학습 범위 밖(학습한 사진들과 너무 다른 장면)은 신뢰도와 상관없이 보류한다(lib/trainer.ts ModelScope)
   const dispHold = !!(lastShot?.pred && (lastShot.pred.outOfScope || lastShot.pred.confidence < holdPct));
+  // 구간 판정(기준 미만이지만 이웃 두 단계에 몰림) — ⑧ 진단과 같은 「A~B 사이」 이름. 기록(frameNote)도 같은 이름이다
+  const dispRange = dispHold && lastShot?.pred && !lastShot.pred.outOfScope ? lastShot.pred.range : undefined;
+  const rangeText = dispRange && modelMeta ? aiLabelText(rangeLabel(modelMeta.classNames, dispRange), lang) : null;
   const lastPredText = lastShot
     ? lastShot.pred
       ? lastShot.pred.outOfScope
         ? `"${aiLabelText(HOLD_LABEL, lang)}" (${pick(lang, "학습 범위 밖", "outside what it learned")})`
+        : rangeText
+        ? `"${rangeText}" (${lastShot.pred.confidence}%)`
         : dispHold
         ? `"${aiLabelText(HOLD_LABEL, lang)}" (${lastShot.pred.confidence}%)`
         : `"${aiLabelText(judgementName(modelMeta?.task === "ripeness", lastShot.pred.classIdx, lastShot.pred.className), lang)}" (${lastShot.pred.confidence}%)`
@@ -933,9 +958,9 @@ export default function CameraStationPage() {
     );
 
   const ripenessInfo = (
-    isRipeness && lastShot?.pred && !dispHold && <div className="mt-2">
+    isRipeness && lastShot?.pred && (!dispHold || rangeText) && <div className="mt-2">
       <p className="text-sm text-txt2">{lang === "en" ? `About ${ripenessPercent(lastShot.pred.probs)}% ripe` : `익음 정도 약 ${ripenessPercent(lastShot.pred.probs)}%`}</p>
-      <p className="text-xs text-txt3">{lang === "en" ? "This adds stage probabilities weighted by 0, 50 and 100; it differs from confidence." : "단계별 확률에 0·50·100을 곱해 더한 값으로, 신뢰도와는 다른 숫자예요."}</p>
+      {!rangeText && <p className="text-xs text-txt3">{lang === "en" ? "This adds stage probabilities weighted by 0, 50 and 100; it differs from confidence." : "단계별 확률에 0·50·100을 곱해 더한 값으로, 신뢰도와는 다른 숫자예요."}</p>}
     </div>
   );
 
@@ -953,7 +978,14 @@ export default function CameraStationPage() {
       />
       <div className="min-w-0">
         {lastShot.pred ? (
-          dispHold ? (
+          rangeText && dispRange ? (
+            <span
+              className="text-[12px] font-extrabold px-2.5 py-1 rounded-full text-white"
+              style={{ backgroundColor: TASK_DEFS[modelMeta?.task ?? "leaf"].classes[dispRange[0]]?.color ?? "#B45309" }}
+            >
+              {rangeText}
+            </span>
+          ) : dispHold ? (
             <>
               <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{" "}

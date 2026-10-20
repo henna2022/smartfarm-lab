@@ -565,6 +565,8 @@ export default function SensorStationPage() {
     );
   }
 
+  // 학생이 「체험 모드로 전환」을 직접 골랐으면 보드를 확인하지 않았다 — 배너가 「데이터가 없어요」라고 하지 않게
+  const chosenVirtual = safeGet(modeKey) === "virtual";
   return (
     <VirtualSensorLab
       room={room}
@@ -575,7 +577,21 @@ export default function SensorStationPage() {
           <div className="rounded-2xl bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">
             <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0" />
             <p className="text-sm text-txt2 leading-relaxed flex-1 min-w-[220px]">
-              {lang === "en" ? (
+              {chosenVirtual ? (
+                lang === "en" ? (
+                  <>
+                    <b className="text-[#B45309]">Running in practice mode</b>: you switched to
+                    practice mode. To use your board (<span className="font-mono">{deviceId}</span>),
+                    press &ldquo;Look for the real board again&rdquo;.
+                  </>
+                ) : (
+                  <>
+                    <b className="text-[#B45309]">체험 모드로 진행 중</b>: 체험 모드를 직접 골랐어요. 내
+                    보드(<span className="font-mono">{deviceId}</span>)로 하려면 「실물 보드 다시 찾기」를
+                    눌러요.
+                  </>
+                )
+              ) : lang === "en" ? (
                 probeFailed ? (
                   <>
                     <b className="text-[#B45309]">Running in practice mode</b>:{" "}

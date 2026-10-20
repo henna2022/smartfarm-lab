@@ -56,8 +56,9 @@ function parseRules(v: unknown): FarmRule[] | null {
   for (const r of v) {
     if (!r || typeof r !== "object") return null;
     const { condition, condition2, action } = r as Record<string, unknown>;
-    if (typeof condition !== "string" || !(condition in CONDITION_EVAL)) return null;
-    if (condition2 !== undefined && (typeof condition2 !== "string" || !(condition2 in CONDITION_EVAL))) return null;
+    // in 은 상속 키(constructor·__proto__)도 통과시킨다 — 자기 키만 받는다
+    if (typeof condition !== "string" || !Object.hasOwn(CONDITION_EVAL, condition)) return null;
+    if (condition2 !== undefined && (typeof condition2 !== "string" || !Object.hasOwn(CONDITION_EVAL, condition2))) return null;
     if (typeof action !== "string" || !ACTIONS.includes(action)) return null;
     out.push(condition2 === undefined ? { condition, action } : { condition, condition2, action });
   }

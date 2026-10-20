@@ -340,7 +340,7 @@ export async function predictEmbedding(
     className: classNames[classIdx] ?? `클래스 ${classIdx}`,
     confidence,
     probs,
-    hold: confidence < HOLD_THRESHOLD || outOfScope,
+    hold: !(confidence >= HOLD_THRESHOLD) || outOfScope, // NaN 이면 보류(실패 시 닫힘)
     range,
     outOfScope,
     similarity: similarity == null ? undefined : Math.round(similarity * 1000) / 1000,

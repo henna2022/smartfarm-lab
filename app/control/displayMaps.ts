@@ -78,7 +78,7 @@ export function aiLabelText(label: string, lang: Lang): string {
 // diagnoses 표(STEP 2 ⑧·허브)의 칸 표시 — 저장값(crop "딸기", 한국어 라벨)은 그대로 두고 화면만 바꾼다
 export function diagCellText(k: string, v: unknown, lang: Lang): string {
   if (k === "created_at") return fmtTime(v, lang);
-  if (k === "confidence") return `${v}%`;
+  if (k === "confidence") return v == null ? "-" : `${v}%`; // 학습 범위 밖 보류는 신뢰도 없음
   if (k === "label") return aiLabelText(String(v ?? "-"), lang).replace(/ · /g, "\u00a0· ");
   if (k === "crop" && lang === "en" && v === "딸기") return "Strawberry";
   return String(v ?? "-");
@@ -106,7 +106,8 @@ export function noteDisplay(lang: Lang, note: string): string {
   const ripe = /^(.*) · 익음 정도 (\d+(?:\.\d+)?)%$/.exec(note);
   if (ripe) {
     const prediction = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(ripe[1]);
-    return `${prediction ? aiLabelText(prediction[1], lang) + " " + prediction[2] + "%" : ripe[1]} · ${ripe[2]}% ripe`;
+    // 구간 판정(「반쯤 익음~다 익음 사이 · 익음 정도 72%」)은 신뢰도 없이 이름만 있다
+    return `${prediction ? aiLabelText(prediction[1], lang) + " " + prediction[2] + "%" : aiLabelText(ripe[1], lang)} · ${ripe[2]}% ripe`;
   }
   const m = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(note);
   if (m) {

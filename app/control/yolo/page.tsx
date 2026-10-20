@@ -44,7 +44,7 @@ import {
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, judgementName, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, judgementLabel, modelMetaKey, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 import {
   StationTitle,
@@ -119,13 +119,7 @@ const holdLabelText = (lang: Lang) => (lang === "en" ? HOLD_LABEL_EN : HOLD_LABE
 /** ⑧ 진단 한 건의 저장 라벨과 익음 정도(%). 익음 모드는 확신도가 낮아도 이웃 두 단계에 몰렸으면
  *  판단보류 대신 「A~B 사이」+ 익음 정도로 남긴다(pred.range). 학습 범위 밖·그 밖의 보류는 그대로 보류. */
 function diagnosisOf(pred: Prediction, isRipeness: boolean, classNames: readonly string[]) {
-  const label = pred.range
-    ? rangeLabel(classNames, pred.range)
-    : pred.outOfScope
-    ? OUT_OF_SCOPE_LABEL
-    : pred.hold
-    ? HOLD_LABEL
-    : judgementName(isRipeness, pred.classIdx, pred.className);
+  const label = judgementLabel(pred, isRipeness, classNames);
   const percent = isRipeness && (!pred.hold || pred.range) ? ripenessPercent(pred.probs) : null; // 판단보류면 익음 정도를 보이지 않는다
   return { label: percent === null ? label : `${label} · 익음 정도 ${percent}%`, percent };
 }
@@ -489,7 +483,8 @@ const EvalResultsGrid = memo(function EvalResultsGrid({
             </span>
             {r.pred.hold && (
               <span className="absolute bottom-0 inset-x-0 bg-[#B45309]/90 text-white text-[7px] font-bold text-center leading-3">
-                {holdLabelText(lang)}
+                {/* 구간 판정은 ⑧ 진단과 같은 이름으로 보인다(점수·장수는 보류로 센다) */}
+                {r.pred.range ? aiLabelText(rangeLabel(CLASS_DEFS.map((c) => c.name), r.pred.range), lang) : holdLabelText(lang)}
               </span>
             )}
           </div>
@@ -1728,7 +1723,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       const d = diagnosisOf(pred, isRipeness, classNames);
       setDiagPercent(d.percent);
       setDiagOutOfScope(!!pred.outOfScope);
-      insertDiagnosis(room, { crop: "딸기", label: d.label, confidence: pred.confidence });
+      insertDiagnosis(room, { crop: "딸기", label: d.label, confidence: pred.outOfScope ? null : pred.confidence });
       setLastDiagThumb(sample.thumb);
     } catch {
       setOpError(pick(lang, "판정에 실패했어요. 다시 눌러보세요.", "Diagnosis failed: try again."));
@@ -1757,7 +1752,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       const d = diagnosisOf(pred, isRipeness, classNames);
       setDiagPercent(d.percent);
       setDiagOutOfScope(!!pred.outOfScope);
-      insertDiagnosis(room, { crop: "딸기", label: d.label, confidence: pred.confidence });
+      insertDiagnosis(room, { crop: "딸기", label: d.label, confidence: pred.outOfScope ? null : pred.confidence });
       setLastDiagThumb(canvas.toDataURL("image/jpeg", 0.85));
     } catch {
       setOpError(pick(lang, "판정에 실패했어요. 다른 사진으로 다시 시도해 보세요.", "Diagnosis failed: try a different photo."));
@@ -1800,6 +1795,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     }
   }, [camPool, camPickId, camRunning, ensureTrainer, ensureExplainer, lang, classNames]);
 
+  // 실험 ③ 판정 이름 — 구간 판정은 ⑧ 진단과 같은 「A~B 사이」로 보인다
+  const camPredText = !camResult
+    ? ""
+    : camResult.pred.range
+    ? aiLabelText(rangeLabel(classNames, camResult.pred.range), lang)
+    : camResult.pred.hold
+    ? holdLabelText(lang)
+    : clsName(CLASS_DEFS[camResult.pred.classIdx], lang);
   const lastDiag = state.diagnoses[state.diagnoses.length - 1];
   const lastDiagRange = !!lastDiag && RANGE_LABEL_RE.test(lastDiag.label.split(" · 익음 정도 ")[0]); // 구간 판정(「반쯤 익음~다 익음 사이」)
   const lastLoss = curve.length ? curve[curve.length - 1].loss : 0;
@@ -1881,6 +1884,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const TN = tests.filter((t) => t.truth === taskDef.negative && t.pred === taskDef.negative).length;
   const precision = TP + FP > 0 ? Math.round((TP / (TP + FP)) * 100) : null;
   const holdCount = evalResults.filter((r) => r.pred.hold).length;
+  const rangeCount = evalResults.filter((r) => r.pred.range).length; // 판단보류 장수에 들어 있는 구간 판정
 
   const samplesReady = CLASS_DEFS.every((c) => samples[c.key].length >= MIN_PER_CLASS);
 
@@ -2055,7 +2059,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epoch"
                   desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "20여 장으로도" : "100장 정도로도"} 학습이 돼요.
+                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "단계마다 20장, 모두 60장으로도" : "100장 정도로도"} 학습이 돼요.
               </>,
               <>
                 <b>MobileNet</b>, already trained on millions of photos, turns each photo&apos;s
@@ -2069,7 +2073,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epochs"
                   desc="The number of times AI is shown the labeled photos, over and over."
                 />
-                . That&apos;s why training works with just {isRipeness ? "20" : "100"}-ish samples.
+                . That&apos;s why training works with just {isRipeness ? "20 samples per stage, 60 in all" : "about 100 samples"}.
               </>
             )}
           </ConceptCard>
@@ -2376,7 +2380,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             </p>
           )}
 
-          <div className="grid sm:grid-cols-2 gap-5 items-start">
+          <div className={`grid gap-5 items-start ${isRipeness ? "lg:grid-cols-3" : "sm:grid-cols-2"}`}>
             {CLASS_DEFS.map((cls) => {
               const list = samples[cls.key];
               const heldCount = list.filter((s) => heldSel.has(s.id)).length;
@@ -3027,6 +3031,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       <span>
                         {holdLabelText(lang)}{" "}
                         <b className="text-[#B45309]">{pick(lang, `${holdCount}장`, String(holdCount))}</b>
+                        {rangeCount > 0 && pick(lang, ` (구간 판정 ${rangeCount}장 포함)`, ` (incl. ${rangeCount} range)`)}
                       </span>
                     )}
                   </div>
@@ -3792,10 +3797,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       {pick(
                         lang,
                         `실험 ③ 결과: ${
-                          camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
+                          camPredText
                         }, 신뢰도 ${camResult.pred.confidence}%. 히트맵이 그려졌어요. AI가 가장 크게 본 자리는 ${withIeyo(hottestRegionLabel(camResult.grid, lang))}.`,
                         `Experiment 3 result: ${
-                          camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
+                          camPredText
                         }, confidence ${camResult.pred.confidence}%. Heatmap generated. The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}.`
                       )}
                     </p>
@@ -3806,22 +3811,22 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       label={pick(
                         lang,
                         `히트맵이 그려진 사진 · ${
-                          camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
+                          camPredText
                         }, 신뢰도 ${camResult.pred.confidence}% · AI가 가장 크게 본 자리는 ${withIeyo(hottestRegionLabel(camResult.grid, lang))}`,
                         `Photo with heatmap overlay: ${
-                          camResult.pred.hold ? holdLabelText(lang) : clsName(CLASS_DEFS[camResult.pred.classIdx], lang)
+                          camPredText
                         }, confidence ${camResult.pred.confidence}% · The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}`
                       )}
                     />
                     <div className="min-w-0">
                       <p className="text-sm font-extrabold">
-                        {camResult.pred.hold ? (
+                        {camResult.pred.hold && !camResult.pred.range ? (
                           <span className="inline-flex items-center gap-1 text-txt2">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {holdLabelText(lang)}
                           </span>
                         ) : (
-                          <span style={{ color: CLASS_DEFS[camResult.pred.classIdx].color }}>
-                            {clsName(CLASS_DEFS[camResult.pred.classIdx], lang)}
+                          <span style={{ color: CLASS_DEFS[camResult.pred.range?.[0] ?? camResult.pred.classIdx].color }}>
+                            {camPredText}
                           </span>
                         )}
                         <span className="text-txt3 font-bold">
@@ -3950,7 +3955,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                           </span>
                           <p className="text-sm text-txt2 mt-1.5">
                             {/* 학습 범위 밖(학습한 사진들과 너무 다른 사진)이면 신뢰도와 상관없이 그 이유를 먼저 말한다 */}
-                            {diagOutOfScope || lastDiag.confidence >= HOLD_THRESHOLD
+                            {diagOutOfScope || lastDiag.label === OUT_OF_SCOPE_LABEL || (lastDiag.confidence ?? 0) >= HOLD_THRESHOLD
                               ? pick(
                                   lang,
                                   "학습 사진과 충분히 닮지 않아 판정하지 않았어요.",
@@ -4376,7 +4381,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             {pick(lang, "AI 준비 완료", "AI ready")}
           </div>
         )}
-        {refreshLostSamples && (
+        {/* 저장 모델이 있으면 ⑤·⑧·⑨의 저장 모델 안내가 할 일을 말한다 — 「다시 찍어요」와 「그대로 쓸 수 있어요」가 같이 뜨지 않게.
+            savedMeta 는 AI 엔진을 받은 뒤에 채워지므로, 그 전에도 깜빡이지 않게 저장 메타를 바로 본다 */}
+        {refreshLostSamples && !savedMeta && !safeGet(modelMetaKey(room)) && (
           <div className="rounded-xl bg-[#fffbeb] px-4 py-3 text-sm font-bold text-[#B45309] flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             {pick(

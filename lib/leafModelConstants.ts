@@ -28,6 +28,20 @@ export const RANGE_LABEL_RE = /^(.+)~(.+) 사이$/;
  *  대신 「병해 의심」(AI 는 의심까지만 말한다, 캡스톤 「병해가 의심되면」). 예전 STEP 4 기록의 「병해 잎」도 ruleDefs 가 받는다. */
 export const judgementName = (isRipeness: boolean, classIdx: number, className: string) =>
   isRipeness ? className : classIdx === 0 ? "건강한 잎" : "병해 의심";
+/** 판정 한 건의 이름 — ⑧ 진단·STEP 4 기록과 ⑤ 채점·실험 ③·공통 시험 화면이 같은 이름을 쓴다. 구간이면 「A~B 사이」,
+ *  학습 범위 밖이면 OUT_OF_SCOPE_LABEL, 그 밖의 보류는 HOLD_LABEL. 점수·집계는 구간도 보류로 센다(pred.hold). */
+export const judgementLabel = (
+  pred: { classIdx: number; className: string; hold: boolean; range?: readonly [number, number]; outOfScope?: boolean },
+  isRipeness: boolean,
+  classNames: readonly string[]
+) =>
+  pred.range
+    ? rangeLabel(classNames, pred.range)
+    : pred.outOfScope
+    ? OUT_OF_SCOPE_LABEL
+    : pred.hold
+    ? HOLD_LABEL
+    : judgementName(isRipeness, pred.classIdx, pred.className);
 
 
 export type TaskKey = "leaf" | "ripeness";

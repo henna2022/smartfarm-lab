@@ -1195,7 +1195,7 @@ export default function WeatherStationPage() {
                 <SkyIcon sky={latest.sky} className="w-9 h-9 text-g1 shrink-0" />
                 <div>
                   <p className="text-base font-extrabold">
-                    {latest.region} {latest.temp}°C · {pick(lang, latest.sky, SKY_EN[latest.sky] ?? latest.sky)}
+                    {pick(lang, latest.region, REGION_EN[latest.region] ?? latest.region)} {latest.temp}°C · {pick(lang, latest.sky, SKY_EN[latest.sky] ?? latest.sky)}
                   </p>
                   <p className="text-xs text-txt3">
                     {usedSim
@@ -1280,6 +1280,7 @@ export default function WeatherStationPage() {
               format={(k, v) => {
                 if (k === "created_at") return fmtTime(v, lang);
                 if (k === "sky" && typeof v === "string") return pick(lang, v, SKY_EN[v] ?? v);
+                if (k === "region" && typeof v === "string") return pick(lang, v, REGION_EN[v] ?? v);
                 return String(v ?? "—");
               }}
             />
