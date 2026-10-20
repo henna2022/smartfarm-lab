@@ -96,6 +96,7 @@ def fix_line_breaks(text: str) -> str:
         "「AI 종합 소견」은", "(값은 적지 않습니다)",
         "(활동 4에서 적은 값)", "판정? 명령?)", "(강수 형태)",
         "비용(점) = 틀림 × 10 + 보류 × 3", "비용(점) =", "÷ 30 = 초당", "2 * precision * recall",
+        "병해 (+과습 경고)",
     ):
         text = text.replace(phrase, bind(phrase))
     text = re.sub(r"\((?:변화|라벨이 전부 맞을 때) [^()]+\)",
@@ -927,7 +928,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"비용이 가장 작은 기준: {BLANK} %  ·  앱 기준 75%와 ( 같다 / 다르다 )")
     A("자기 표에서 비용이 가장 작은 기준이면 정답. "
       "예(가정한 숫자): 보류 0·1·4·9·16장, 틀림 6·5·3·1·0장 → 비용 60·53·42·37·48점 → 85%. "
-      "다섯 칸이 모두 같으면 '어느 기준이든 같다'.")
+      "다섯 칸이 모두 같으면 ‘어느 기준이든 같다’.")
     write_box(doc, "보류 1장이 6점이면 가장 좋은 기준은 ( 올라간다 / 내려간다 ). 이유 한 줄",
               height_cm=2.2)
     A("내려간다. 보류가 비싸지면 기준을 낮춰야 비용이 줄어듦. 위 예로는 60·56·54·64·96점 → 75%.")
@@ -1115,7 +1116,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
             page_break=True)
     # 한 줄로 이으면 「만 압니다」만 다음 줄로 떨어졌다. 둘째 문장 앞에서 줄을 직접 바꾼다
     bullet(doc, f"① 잎만 보면 {BLANK*2} 만 알고, 흙만 보면 {BLANK*2} 만 압니다.\n"
-                f"둘을 합치면 {BLANK*2} 라고 말할 수 있습니다")
+                f"둘을 합치면 {BLANK*2} 라고 말할 수 있습니다.")
     A("잎만 보면 ‘노랗다(황화)’만, 흙만 보면 ‘젖었다’만. 둘을 합치면 ‘과습’.")
     _p_leaf_matrix = para(doc, "② 같은 노란 잎, 흙 상태에 따라 달라지는 결론", size=11, before=14, after=8, indent=0.35)
     _p_leaf_matrix.paragraph_format.keep_with_next = True
@@ -1130,7 +1131,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("젖음 → 과습 · 적정 → 영양·기타 의심 · 마름 → 판단보류(신호가 엇갈려 단정하지 않음).")
     # 활동지는 ③ 앞 나눔을 해제해 두 짧은 쪽을 합친다.
     # 답지는 해설 분량이 있으므로 ③ 앞 나눔을 유지한다.
-    para(doc, "③ 캡스톤 화면의 「심화: 결합 진단」 미션 ①을 만듭니다(②는 다 한 학생만). 변수 이름은 판서의 표에 있습니다",
+    para(doc, "③ 캡스톤 「한 걸음 더: 결합 진단」 미션 ①을 만듭니다(②는 다 한 학생만). 변수 이름은 판서의 표에 있습니다",
          size=11, before=14, after=8, indent=0.35, page_break=key)
     grid(doc, ["미션", "내가 친 규칙 한 줄", "완성?"],
          [["① 젖은 흙 + 병해 의심", "if", "O / X"],
