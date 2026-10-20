@@ -391,12 +391,12 @@
   .manual-tools .dot-list > li { line-height: 1.8; }
   .manual-tools .chip-btn { white-space: normal; }
   .manual-tools .capture-card { margin-top: 0; margin-bottom: 0; }
-  /* A026: 세 쪽의 캡처만 원본 픽셀 좌표로 자른다. */
-  .manual-air .cap-crop {
+  /* 캡처를 원본 픽셀 좌표로 잘라 키운다(A026). 캡처를 다시 찍으면 쪽마다 주석의 자르기 범위를 다시 잰다. */
+  .cap-crop {
     position: relative; overflow: hidden;
     aspect-ratio: var(--crop-w) / var(--crop-h);
   }
-  .manual-air .cap-crop img {
+  .cap-crop img {
     position: absolute; left: 0; top: 0;
     width: calc(100% * var(--source-w) / var(--crop-w));
     max-width: none; border-radius: 0;
@@ -581,7 +581,7 @@
 <div class="toc-row" data-toc-target="ch6">
 <span class="toc-num">6.</span>
 <span class="toc-title-txt">선생님 화면</span>
-<span class="toc-desc">보드 현황 · 리더보드 · 이 PC 정리 · 공통 시험 · 자리 코드 · 순위표</span>
+<span class="toc-desc">보드 현황 · 스마트팜 관리 · 리더보드 · 이 PC 정리 · 공통 시험 · 자리 코드 · 순위표</span>
 <span class="toc-leader"></span>
 <span class="toc-page">25</span>
 </div>
@@ -1261,7 +1261,7 @@
 <tr><th style="width:8%">순서</th><th>무엇을</th><th class="num">회수</th></tr>
 <tr><td>1</td><td>STEP 2 실험 ①-B를 교사 시연 1회로</td><td class="num">2분</td></tr>
 <tr><td>2</td><td>GPIO 23번을 교사용 방 보드로 시연</td><td class="num">2분</td></tr>
-<tr><td>3</td><td>STEP 4 촬영 3회 → 2회(가까이·밝게, 멀리·어둡게 두 장은 남김)</td><td class="num">1분</td></tr>
+<tr><td>3</td><td>STEP 4 촬영 3회 → 2회(<span class="nowrap">가까이·밝게,</span> <span class="nowrap">멀리·어둡게</span> 두 장은 남김)</td><td class="num">1분</td></tr>
 <tr><td>4</td><td>캡스톤 규칙 3개 → 2개</td><td class="num">1.5분</td></tr>
 <tr><td>5</td><td>대결 「다시 돌리기」 생략, 순위표 1분</td><td class="num">2분</td></tr>
 <tr><td>6</td><td>(최후) 실물 연동을 교사용 방 보드로 시연</td><td class="num">2분</td></tr>
@@ -1288,12 +1288,13 @@
 <ul class="dot-list">
 <li>15개 방 보드가 측정값을 마지막으로 보낸 시각을 칸마다 보여 줍니다. 10초마다 갱신</li>
 <li>칸 위 요약 줄: 「보드 응답 n대 · 조용함 n대(…번) · 응답 없음 n대(…번)」</li>
+<li>「스마트팜 관리」(<span class="chip-code">/teacher/care</span>): 흙 수분·물 준 흔적을 급한 방부터. 보기 전용, 물은 보드 앞에서</li>
 </ul>
 <div class="mini-card state-grid">
 <div class="mini-card-title">칸 읽는 법</div>
 <div class="mini-row"><span class="mini-label">● 응답 n초 전</span><span>50초 안에 값이 들어옴. 정상</span></div>
 <div class="mini-row"><span class="mini-label">! 조용함 n초</span><span>50~120초째 새 값이 없음. 보드 전원·WiFi 확인</span></div>
-<div class="mini-row"><span class="mini-label">– 응답 없음</span><span>120초 넘게 값이 없음. 그 방 보드 전원·WiFi 확인</span></div>
+<div class="mini-row"><span class="mini-label">- 응답 없음</span><span>120초 넘게 값이 없음. 그 방 보드 전원·WiFi 확인</span></div>
 <div class="mini-row"><span class="mini-label">칸 누르기</span><span>최근 온도·습도·흙 값, LED·팬·펌프 상태</span></div>
 <div class="mini-row"><span class="mini-label">흙 0%</span><span>「흙 0%: 센서가 흙에 꽂혀 있는지 확인」. 토양수분 센서를 흙에 꽂음</span></div>
 </div>
@@ -1304,7 +1305,7 @@
 <li>열면 이 PC의 방 배정이 교사용 방으로 바뀝니다. 끝나면 <span class="nowrap"><span class="chip-btn">방 배정 다시 하기</span>로</span> 되돌립니다</li>
 </ol>
 <div class="section-title"><span class="bar"></span>리더보드 읽는 법</div><ul class="dot-list">
-<li>방별 최고 검증 정확도가 방 번호 순으로 10초마다 갱신됩니다</li>
+<li>방별 최고 홀드아웃 정확도(⑤ 평가 값)가 방 번호 순으로 10초마다 갱신됩니다</li>
 <li>순위 열은 없습니다. 화면 안내대로 숫자는 등수가 아니라 실험 기록입니다</li>
 <li>홀드아웃 기본 24장이라 한 장에 약 4%p씩 움직여 같은 점수가 자주 나옵니다</li>
 </ul></div>
@@ -1320,7 +1321,7 @@
 <span class="chapter-title">선생님 화면 (계속)</span>
 </div>
 <div class="hairline"></div>
-<div class="capture-card cap-auto" data-max-width="125">
+<div class="capture-card cap-auto" data-max-width="132">
 <img alt="선생님 화면 리더보드, ① 방별 리더보드 표 ② N개 방 기록 줄" src="../guide-img/cap/cap-teacher-table.png"/>
 <p class="capture-caption">화면 예시 · ① 방별 리더보드 표(방 번호 순)<br/>② 「15개 방 중 N개 방이 기록을 올렸어요」 줄</p>
 </div>
@@ -1396,8 +1397,12 @@
 <li>학생 PC에서는 켜지 않습니다. 넘길 길이 없는 고장일 때만 선생님이 켜서 그 단계만 넘기고 바로 끕니다(7장 「학생 PC가 단계에서 막힘」)</li>
 </ol>
 </div>
-<div class="capture-card cap-auto" data-max-width="72">
-<img alt="④ 이 PC 정리·방 배정 다시 하기" src="../guide-img/cap/cap-teacher-local.png"/>
+<div class="capture-card cap-auto" data-max-width="83" data-crop-w="730">
+<!-- 원본 cap-teacher-local.png 794×1182. 두 초기화 버튼과 테스트 모드 칸만 자르기(px): x=40, y=385, 폭=730, 높이=740. 캡처를 다시 찍으면 자르는 범위도 다시 맞춤 -->
+<div class="cap-crop" style="--source-w:794; --crop-x:40; --crop-y:385; --crop-w:730; --crop-h:740">
+<img alt="④ 이 PC 정리 아래쪽. 모든 방 초기화, 방 배정 다시 하기, 테스트 모드 칸" src="../guide-img/cap/cap-teacher-local.png"/>
+</div>
+<p class="capture-caption">④ 「이 PC 정리」 아래쪽<br/>두 버튼과 테스트 모드 칸</p>
 </div>
 </div></div>
 <div class="footer">
@@ -1416,7 +1421,7 @@
 <div>
 <div class="section-title"><span class="bar"></span>시험 내기 (수업 직전, 초기화 뒤)</div>
 <ol class="steps">
-<li>「AI 공통 시험」 아래 접힌 「선생님 도구 · 시험 내기 · 마감 · 방 기록 비우기」를 엽니다</li>
+<li>「AI 공통 시험」 아래 접힌 「선생님 도구」를 엽니다</li>
 <li>① 「비밀번호」(초기화 비밀번호와 같음)</li>
 <li>③ 「모델 모드」: <span class="nowrap">「잎 모드」(3시간판 포함)</span></li>
 <li>④ 「사진 고르기 (4~10장)」 → ⑤ 사진마다 「정답」(사진 기준은 2장)</li>
@@ -1429,27 +1434,32 @@
 </ul>
 <div class="section-title"><span class="bar"></span>⑦ 방 기록 비우기</div>
 <ol class="steps">
-<li>그 방의 시험 답안과 대결 점수를 지울 때 씁니다</li>
+<li>그 방 시험 답안·대결 점수를 지웁니다</li>
 <li>「비울 방」 → <span class="chip-btn">이 방 시험 답안·대결 점수 비우기</span></li>
-<li>마감 전이면 그 방 PC가 10초 안에 처음 상태로 돌아가 「시험 시작」(대결은 「다시 돌리기」)이 다시 보입니다</li>
-<li>마감 뒤에는 기록만 지워지고 다시 낼 수 없습니다</li>
+<li>마감 전이면 10초 안에 그 방 PC에 「시험 시작」이 다시 뜹니다</li>
+<li>대결 점수는 그 방이 「다시 돌리기」를 누르면 다시 오릅니다</li>
+<li>마감 뒤에는 기록만 지워지고 다시 못 냅니다</li>
 </ol>
 </div>
 <div class="capture-card" data-max-width="100" data-crop-w="1016">
-<!-- 위 조각 자르기(px): x=20, y=90, 폭=680, 높이=950. 캡처를 다시 찍으면 자르는 범위와 cap-mark % 도 다시 맞춤 -->
-<div class="cap-fig cap-crop" style="--source-w:1056; --crop-x:20; --crop-y:90; --crop-w:680; --crop-h:950">
+<!-- 원본 cap-teacher-exam-tools.png 1056×1994(e5c5217). 위 조각 자르기(px): x=20, y=90, 폭=680, 높이=995. 캡처를 다시 찍으면 자르는 범위와 cap-mark % 도 다시 맞춤 -->
+<div class="cap-fig cap-crop" style="--source-w:1056; --crop-x:20; --crop-y:90; --crop-w:680; --crop-h:995">
 <img alt="선생님 도구 위쪽 화면. 비밀번호, 시험 마감하고 정답 공개, 모델 모드, 사진 고르기, 첫 줄 사진 두 장의 정답" src="../guide-img/cap/cap-teacher-exam-tools.png"/>
-<span class="cap-mark" style="left:45.59%; top:8%">1</span>
-<span class="cap-mark" style="left:45.59%; top:18.74%">2</span>
-<span class="cap-mark" style="left:51.47%; top:37.89%">3</span>
-<span class="cap-mark" style="left:51.47%; top:47.37%">4</span>
-<span class="cap-mark" style="left:22.06%; top:88.95%">5</span>
+<span class="cap-mark" style="left:45%; top:7.8%">1</span>
+<span class="cap-mark" style="left:45%; top:22.4%">2</span>
+<span class="cap-mark" style="left:50%; top:41.1%">3</span>
+<span class="cap-mark" style="left:48.5%; top:49.8%">4</span>
+<span class="cap-mark" style="left:18%; top:89.6%">5</span>
 </div>
-<!-- 아래 조각 자르기(px): x=20, y=1505, 폭=680, 높이=390. 캡처를 다시 찍으면 자르는 범위와 cap-mark % 도 다시 맞춤 -->
-<div class="cap-fig cap-crop" style="--source-w:1056; --crop-x:20; --crop-y:1505; --crop-w:680; --crop-h:390">
-<img alt="선생님 도구 아래쪽 화면. 시험 내기, 방 기록 비우기" src="../guide-img/cap/cap-teacher-exam-tools.png"/>
-<span class="cap-mark" style="left:26.47%; top:10.77%">6</span>
-<span class="cap-mark" style="left:28.68%; top:51.54%">7</span>
+<!-- 가운데 조각 자르기(px): x=20, y=1550, 폭=680, 높이=130 -->
+<div class="cap-fig cap-crop" style="--source-w:1056; --crop-x:20; --crop-y:1550; --crop-w:680; --crop-h:130">
+<img alt="선생님 도구 시험 내기 버튼" src="../guide-img/cap/cap-teacher-exam-tools.png"/>
+<span class="cap-mark" style="left:26.5%; top:32%">6</span>
+</div>
+<!-- 아래 조각 자르기(px): x=20, y=1725, 폭=990, 높이=250 -->
+<div class="cap-fig cap-crop" style="--source-w:1056; --crop-x:20; --crop-y:1725; --crop-w:990; --crop-h:250">
+<img alt="선생님 도구 방 기록 비우기. 도움말, 비울 방, 이 방 시험 답안·대결 점수 비우기 버튼" src="../guide-img/cap/cap-teacher-exam-tools.png"/>
+<span class="cap-mark" style="left:18.5%; top:10%">7</span>
 </div>
 <p class="capture-caption">① 비밀번호 ② 「시험 마감하고 정답 공개」<br/>③ 모델 모드 ④ 사진 고르기 ⑤ 정답<br/>⑥ 「시험 내기」 ⑦ 방 기록 비우기</p>
 </div>
@@ -1480,9 +1490,12 @@
 <li>코드로 방을 확인한 PC만 그 방의 시험 답안과 대결 점수를 올립니다</li>
 </ul>
 </div>
-<div class="capture-card" data-max-width="84">
-<img alt="자리 코드표 화면. 비밀번호 칸, 코드표 보기와 인쇄 버튼, 1번부터 15번 방까지 4자리 코드 카드" src="../guide-img/cap/cap-teacher-codes.png"/>
-<p class="capture-caption">화면 예시 · 15개 방 코드<br/>점선대로 잘라 자리마다</p>
+<div class="capture-card" data-max-width="84" data-crop-w="853">
+<!-- 원본 cap-teacher-codes.png 1500×1598(DPR 1.5). 자르기(px): x=20, y=165, 폭=640, 높이=435. data-crop-w 는 DPR 2 기준으로 환산(640×2/1.5). 캡처를 다시 찍으면 자르는 범위도 다시 맞춤 -->
+<div class="cap-crop" style="--source-w:1500; --crop-x:20; --crop-y:165; --crop-w:640; --crop-h:435">
+<img alt="자리 코드표 화면. 비밀번호 칸, 코드표 보기와 인쇄 버튼, 날짜, 1번 방 4자리 코드 카드" src="../guide-img/cap/cap-teacher-codes.png"/>
+</div>
+<p class="capture-caption">화면 예시 · 「코드표 보기」 「인쇄」<br/>방마다 코드 카드, 점선대로 잘라 자리마다</p>
 </div>
 </div>
 <div class="section-title"><span class="bar"></span>학생: 자리 코드 넣기 (40-a 시작)</div>
@@ -1568,12 +1581,16 @@
 <ul class="dot-list">
 <li>15개 방이 스크롤 없이 한 화면에 나옵니다</li>
 </ul>
-<div class="capture-card cap-auto mt-2" data-max-width="140">
+<div class="capture-card cap-auto mt-2" data-max-width="104">
 <div class="cap-fig">
 <img alt="전자칠판 보기 화면. 자동 스마트팜 대결 순위가 15개 방 한 화면에, 오른쪽 위에 자동 스마트팜 대결과 AI 공통 시험 전환 버튼" src="../guide-img/cap/cap-teacher-board.png"/>
-<span class="cap-mark" style="left:73.6%; top:11.4%">1</span>
 </div>
-<p class="capture-caption">화면 예시 · ① 「자동 스마트팜 대결」 · 「AI 공통 시험」 화면 바꾸기</p>
+<!-- 원본 cap-teacher-board.png 1536×864. 오른쪽 위 전환 버튼만 자르기(px): x=1100, y=35, 폭=410, 높이=80. 캡처를 다시 찍으면 자르는 범위와 cap-mark % 도 다시 맞춤 -->
+<div class="cap-fig cap-crop" style="width:62mm; margin:3mm auto 0; --source-w:1536; --crop-x:1100; --crop-y:35; --crop-w:410; --crop-h:80">
+<img alt="전자칠판 오른쪽 위 자동 스마트팜 대결과 AI 공통 시험 전환 버튼" src="../guide-img/cap/cap-teacher-board.png"/>
+<span class="cap-mark" style="left:6%; top:50%">1</span>
+</div>
+<p class="capture-caption">화면 예시 · ① 오른쪽 위 화면 바꾸기 버튼(아래 확대)</p>
 </div>
 </div>
 <div class="footer">
@@ -1666,7 +1683,7 @@
 </table>
 <div class="mini-card mt-4">
 <div class="mini-card-title">종합 점검 명령 (저장소 폴더에서)</div>
-<div class="mini-row"><span class="mini-label"><span class="chip-code">npm run preflight</span></span><span>코드 검사·빌드·서버 키·회귀 테스트·접근성 일괄 확인</span></div>
+<div class="mini-row"><span class="mini-label"><span class="chip-code">npm run preflight</span></span><span>코드 검사·빌드·서버 키·회귀 테스트·접근성·375px(모바일 폭) 일괄 확인</span></div>
 </div></div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
