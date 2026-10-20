@@ -530,14 +530,23 @@ def _widths(grid: list[list[str]], total: float = WIDE, minw: float = 1.5) -> li
         for j in rest:
             w[j] -= debt * w[j] / pool
     # 짧은 칸은 가장 긴 글이 한 줄에 들어갈 만큼(표 폭의 30%까지) 넓혀 어절 중간·꼬리 줄바꿈을 막는다
-    # (「47 → 3/8」「.env.local / 이 저장이 안 / 된다」). 가장 넓은 칸에서 빼되 표 폭의 40% 밑으로는 안 줄인다.
-    big = max(range(cols), key=lambda j: w[j])
-    for j in range(cols):
-        need = min(0.3 * total, max(_disp(re.sub(r"[*`]", "", r[j])) for r in grid) * 0.17 + 0.6)
-        gain = min(need - w[j], w[big] - 0.4 * total)
-        if j != big and gain > 0:
-            w[j] += gain
-            w[big] -= gain
+    # (「47 → 3/8」「.env.local / 이 저장이 안 / 된다」「활동지 / 칸」). 모자란 폭은 자기 몫보다 넓은 칸들의
+    # 남는 폭에서 비례로 빼고, 다 못 채우면 몫이 작은 칸부터 채운다.
+    want = [max(minw, min(0.3 * total, max(_disp(re.sub(r"[*`]", "", r[j])) for r in grid) * 0.17 + 0.6))
+            for j in range(cols)]
+    spare = sum(max(0.0, w[j] - want[j]) for j in range(cols))
+    give, left = {}, spare
+    for j in sorted((j for j in range(cols) if w[j] < want[j]), key=lambda j: want[j]):
+        give[j] = min(want[j] - w[j], left)
+        left -= give[j]
+    if spare - left > 0:
+        taken = spare - left
+        w = [x - taken * (x - want[j]) / spare if x > want[j] else x for j, x in enumerate(w)]
+        for j, g in give.items():
+            w[j] += g
+    assert abs(sum(w) - total) < 0.01, (w, total)
+    if sum(want) <= total:   # 다 들어갈 수 있는 표는 모든 칸이 한 줄 몫 이상이어야 한다
+        assert all(w[j] >= want[j] - 0.01 for j in range(cols)), (w, want)
     return [round(x, 2) for x in w]
 
 
