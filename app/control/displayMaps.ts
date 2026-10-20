@@ -76,9 +76,11 @@ export function aiLabelText(label: string, lang: Lang): string {
 }
 
 // diagnoses 표(STEP 2 ⑧·허브)의 칸 표시 — 저장값(crop "딸기", 한국어 라벨)은 그대로 두고 화면만 바꾼다
-export function diagCellText(k: string, v: unknown, lang: Lang): string {
+export function diagCellText(k: string, v: unknown, lang: Lang, row?: object): string {
   if (k === "created_at") return fmtTime(v, lang);
-  if (k === "confidence") return v == null ? "-" : `${v}%`; // 학습 범위 밖 보류는 신뢰도 없음
+  // 학습 범위 밖 보류는 신뢰도 없음. 구간 판정의 신뢰도는 한 단계 확률(75% 미만)이라 「왜 판정했나」로 읽혀 숨긴다(저장값은 그대로)
+  if (k === "confidence")
+    return v == null || (row && "label" in row && RANGE_LABEL_RE.test(String(row.label).split(" · 익음 정도 ")[0])) ? "-" : `${v}%`;
   if (k === "label") return aiLabelText(String(v ?? "-"), lang).replace(/ · /g, "\u00a0· ");
   if (k === "crop" && lang === "en" && v === "딸기") return "Strawberry";
   return String(v ?? "-");

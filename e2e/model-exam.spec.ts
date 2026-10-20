@@ -303,7 +303,7 @@ test("공통 시험 — STEP 2 에서 학습한 내 모델로 판정해 답안�
   for (const name of ["건강한 잎", "병해 잎"]) {
     const load = page.getByRole("button", { name: `${name} 견본 불러오기`, exact: true });
     await load.click();
-    await expect(load).toContainText("견본 불러오기 완료", { timeout: 120_000 });
+    await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
   }
   const next = page.getByRole("button", { name: "다음 ›" });
   await next.click();

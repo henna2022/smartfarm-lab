@@ -61,9 +61,9 @@ const COPY = {
     noDb: "공통 시험은 교육용 데이터베이스가 연결된 수업에서 열려요.",
     none: "선생님이 시험을 내면 여기서 열려요.",
     teacherRoom: "교사용 방에서는 답안을 내지 않아요.",
-    info: (n: number, mode: TaskKey, scored: boolean) =>
+    info: (n: number, mode: TaskKey, short: boolean) =>
       `사진 ${n}장 · ${mode === "leaf" ? "잎 모드" : "딸기 익음 모드"} · 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점` +
-      (scored ? "" : " · 답안은 한 번만 내고, 점수는 선생님이 마감하면 나와요."),
+      (short ? "" : " · 답안은 한 번만 내고, 점수는 선생님이 마감하면 나와요."),
     start: "시험 시작",
     resend: "답안 다시 보내기",
     judging: (i: number, n: number) => `판정 중 ${i} / ${n}`,
@@ -72,6 +72,7 @@ const COPY = {
     wrongMode: (exam: TaskKey) =>
       `이 시험은 ${exam === "leaf" ? "잎 모드" : "딸기 익음 모드"} 모델용이에요. 내 모델은 다른 모드예요.`,
     closed: "시험이 마감됐거나 새 시험이 나와 답안을 받지 않아요.",
+    newExam: "새 시험이 나왔어요. 「시험 시작」을 다시 눌러요.",
     needCode: "위 「자리 코드」를 넣으면 시작할 수 있어요.",
     badToken: "자리 코드를 다시 넣어요.",
     pending: "답안을 냈어요. 선생님이 시험을 마감하면 점수와 정답이 나와요.",
@@ -89,9 +90,9 @@ const COPY = {
     noDb: "The common test opens in classes connected to the education database.",
     none: "It opens here once the teacher sets a test.",
     teacherRoom: "The teacher room doesn't submit answers.",
-    info: (n: number, mode: TaskKey, scored: boolean) =>
+    info: (n: number, mode: TaskKey, short: boolean) =>
       `${n} photos · ${mode === "leaf" ? "leaf mode" : "ripeness mode"} · correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}` +
-      (scored ? "" : " · one submission; scores appear when the teacher closes the test."),
+      (short ? "" : " · one submission; scores appear when the teacher closes the test."),
     start: "Start test",
     resend: "Send answers again",
     judging: (i: number, n: number) => `Judging ${i} / ${n}`,
@@ -100,6 +101,7 @@ const COPY = {
     wrongMode: (exam: TaskKey) =>
       `This test is for ${exam === "leaf" ? "leaf-mode" : "ripeness-mode"} models. Your model is in the other mode.`,
     closed: "The test is closed or a new one was set, so answers aren't accepted.",
+    newExam: "A new test was set. Press Start test again.",
     needCode: "Enter the seat code above to start.",
     badToken: "Enter the seat code again.",
     pending: "Answers sent. Your score and the answers appear when the teacher closes the test.",
@@ -131,6 +133,7 @@ export function ModelExam({ room }: { room: string }) {
   const token = useRoomToken(room);
   const metaKey = useRef<string | undefined>(undefined);
   const photosId = useRef<number | null>(null);
+  const refresh = useRef<(() => Promise<void>) | null>(null); // 폴링을 기다리지 않고 시험 정보를 바로 다시 읽는다
 
   const persist = (s: Saved) => {
     safeSet(storeKey(room), JSON.stringify(s));
@@ -179,16 +182,22 @@ export function ModelExam({ room }: { room: string }) {
         if (r.ok && !r.data.none) {
           safeSet(storeKey(room), JSON.stringify({ ...s, result: r.data }));
           setVersion((v) => v + 1);
+        } else if (r.ok) {
+          // 마감 뒤 「방 기록 비우기」로 지워진 답안: 이 PC 기록도 지운다. 남기면 「마감하면 나와요」를 띄운 채 10초마다 다시 묻는다
+          safeRemove(storeKey(room));
+          setVersion((v) => v + 1);
         } else if (!r.ok && r.error === "BAD_TOKEN") {
           setRoomToken(room, null);
           setError(c.badToken);
         }
       }
     };
+    refresh.current = tick;
     tick();
     const id = setInterval(tick, POLL_MS);
     return () => {
       alive = false;
+      refresh.current = null;
       clearInterval(id);
     };
   }, [configured, room, c.badToken, token]);
@@ -209,7 +218,13 @@ export function ModelExam({ room }: { room: string }) {
     });
     setSending(false);
     if (!r.ok && r.error === "BAD_TOKEN") setRoomToken(room, null);
-    if (!r.ok) return setError(r.error === "CLOSED" ? c.closed : r.error === "BAD_TOKEN" ? c.badToken : c.sendFail);
+    if (!r.ok && r.error === "CLOSED") {
+      // 판정하는 사이 선생님이 새 시험을 냈으면 바로 갈아탄다: 옛 시험으로 다시 보내도 계속 거절돼 「다시 보내기」를 남기지 않는다
+      await refresh.current?.();
+      const now = Number(metaKey.current?.split(":")[0]);
+      return setError(now && now !== id ? c.newExam : c.closed);
+    }
+    if (!r.ok) return setError(r.error === "BAD_TOKEN" ? c.badToken : c.sendFail);
     persist({ id, judged, submitted: true, result: null });
   };
 
@@ -259,7 +274,8 @@ export function ModelExam({ room }: { room: string }) {
       ) : (
         <>
           <div className="mt-5 rounded-2xl border border-brd bg-bg-main p-4 sm:p-5">
-            <p className="text-base text-txt2 leading-relaxed">{c.info(list?.length ?? 0, mode, !!result)}</p>
+            {/* 사진을 받기 전에는 그리지 않는다: 「사진 0장」이 시험 사진이 없다는 뜻으로 읽힌다. 답안을 낸 뒤에는 아래 상자가 같은 말을 해 뒷부분을 뺀다 */}
+            {list && <p className="text-base text-txt2 leading-relaxed">{c.info(list.length, mode, !!result || submitted)}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-3 empty:hidden">
               {!judged && !closed && (
                 <button
@@ -304,13 +320,14 @@ export function ModelExam({ room }: { room: string }) {
             </div>
           )}
           {list && (
-            <ul className="mt-6 flex flex-wrap gap-3 sm:gap-4">
+            <ul className="mt-6 flex flex-wrap justify-center gap-3 sm:gap-4">
               {list.map((src, i) => {
                 const j = judged?.[i];
                 const mark = result?.marks[i];
                 const MarkIcon = mark ? MARK_ICON[mark] : null;
                 return (
-                  <li key={i} className={`flex min-w-0 grow basis-[calc((100%-0.75rem)/2)] flex-col rounded-2xl border border-brd bg-bg-main p-2 sm:basis-[calc((100%-2rem)/3)] sm:p-3 ${list.length <= 4 || list.length === 7 || list.length === 8 ? "lg:basis-[calc((100%-3rem)/4)]" : list.length === 6 ? "lg:basis-[calc((100%-2rem)/3)]" : "lg:basis-[calc((100%-4rem)/5)]"}`}>
+                  // 카드는 같은 폭(grow 없음): 덜 찬 마지막 줄은 가운데에 모인다(전자칠판과 같은 규칙). 4장은 sm 에서 2+2
+                  <li key={i} className={`flex min-w-0 basis-[calc((100%-0.75rem)/2)] flex-col rounded-2xl border border-brd bg-bg-main p-2 sm:p-3 ${list.length === 4 ? "sm:basis-[calc((100%-1rem)/2)]" : "sm:basis-[calc((100%-2rem)/3)]"} ${list.length <= 4 || list.length === 7 || list.length === 8 ? "lg:basis-[calc((100%-3rem)/4)]" : list.length === 6 ? "lg:basis-[calc((100%-2rem)/3)]" : "lg:basis-[calc((100%-4rem)/5)]"}`}>
                     {/* data URL 이라 next/image 최적화가 필요 없다 */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={src} alt={c.photoAlt(i + 1)} className="aspect-square w-full rounded-lg object-cover" />

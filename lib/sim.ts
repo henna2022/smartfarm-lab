@@ -11,6 +11,7 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import { useCallback, useSyncExternalStore } from "react";
+import { ACTIONS, CONDITION_EVAL } from "@/app/control/app/ruleDefs";
 
 export type Station = "weather" | "yolo" | "sensor" | "camera";
 
@@ -277,6 +278,10 @@ function migrateRules(rules: AutoRule[]): AutoRule[] {
     // (순서만 바꾼 결합 규칙은 같은 규칙 — 화면 ruleKey 와 같은 규칙으로 정렬해 비교한다)
     const key = `${r.source}|${[condition, condition2 ?? ""].sort().join("|")}|${r.action}`;
     if (seen.has(key)) continue;
+    // 조건·행동이 표에 없는 규칙은 버린다: 예전 코드 셀이 「if constructor: notify()」를 받아 저장한
+    // 방은 이 규칙 때문에 화면이 오류에 머물렀다. 버리면 새로고침만으로 풀린다.
+    const known = (c: string | undefined) => typeof c === "string" && Object.hasOwn(CONDITION_EVAL, c);
+    if (!known(condition) || (condition2 !== undefined && !known(condition2)) || !ACTIONS.includes(r.action)) continue;
     seen.add(key);
     out.push(
       condition === r.condition && condition2 === r.condition2 ? r : { ...r, condition, ...(condition2 === undefined ? {} : { condition2 }) }

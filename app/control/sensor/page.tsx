@@ -81,7 +81,6 @@ import {
   Wind,
   Search,
   RotateCcw,
-  PartyPopper,
   Eye,
   Power,
   PowerOff,
@@ -98,6 +97,8 @@ import {
   Lock,
   Check,
   X,
+  Pause,
+  Play,
 } from "lucide-react";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -233,7 +234,7 @@ function SelectResultTable({
                 <tr key={idx} className="border-t border-brd">
                   {columns.map((c) => (
                     <td key={c} className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">
-                      {c === "created_at" ? fmtTime(String(r[c]), lang) : String(r[c] ?? "—")}
+                      {c === "created_at" ? fmtTime(String(r[c]), lang) : String(r[c] ?? "-")}
                     </td>
                   ))}
                 </tr>
@@ -407,7 +408,7 @@ function SqlSelectStep({
 
         {note && (
           <p
-            className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+            className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
             style={{ animation: "fadeIn 0.3s ease-out" }}
           >
             {note}
@@ -426,9 +427,9 @@ function SqlSelectStep({
       <div className="rounded-2xl bg-[#FFF8E7] p-4 flex items-start gap-3">
         <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
         <div>
-          <p className="text-sm font-extrabold text-[#B45309]">
+          <h3 className="text-sm font-extrabold text-[#B45309]">
             {pick(lang, "한 걸음 더 (심화 · 전원)", "One step further (advanced · everyone)")}
-          </p>
+          </h3>
           {/* 체험 모드에는 스스로 보내는 보드가 없다 — 30초를 기다려도 행이 늘지 않으므로
               「30초 뒤 다시 세어 보라」를 그대로 시키면 학생은 아무 변화도 못 보고 실패로 읽는다.
               같은 개념(쌓이는 표)을 학생이 직접 만들 수 있는 방식으로 바꿔 준다. */}
@@ -666,19 +667,19 @@ function SensorStatCards({ last, lang }: { last: SensorSample; lang: Lang }) {
       <div className="flex-1 bg-[#FFF3E6] rounded-2xl p-4 text-center">
         <p className="text-xs text-txt3">{pick(lang, "실시간 온도", "Live temperature")}</p>
         <p className="text-3xl font-extrabold text-orange">
-          {last.temp != null ? `${last.temp}°C` : "—"}
+          {last.temp != null ? `${last.temp}°C` : "-"}
         </p>
       </div>
       <div className="flex-1 bg-[#E9F2FC] rounded-2xl p-4 text-center">
         <p className="text-xs text-txt3">{pick(lang, "실시간 습도", "Live humidity")}</p>
         <p className="text-3xl font-extrabold text-blue">
-          {last.hum != null ? `${last.hum}%` : "—"}
+          {last.hum != null ? `${last.hum}%` : "-"}
         </p>
       </div>
       <div className="flex-1 bg-g5 rounded-2xl p-4 text-center">
         <p className="text-xs text-txt3">{pick(lang, "실시간 토양수분", "Live soil moisture")}</p>
         <p className="text-3xl font-extrabold text-g1">
-          {last.soil != null ? `${last.soil}%` : "—"}
+          {last.soil != null ? `${last.soil}%` : "-"}
         </p>
       </div>
     </div>
@@ -892,10 +893,10 @@ function RealSensorLab({
         setLedMsg(
           want
             ? withStaleNote(
-                "명령 전송 완료! 보통 10초쯤 뒤에 실제 보드의 LED가 켜져요",
-                "Command sent! The real board's LED turns on in about 10 seconds"
+                "명령을 보냈어요. 보통 10초쯤 뒤에 실제 보드의 LED가 켜져요",
+                "Command sent. The real board's LED turns on in about 10 seconds"
               )
-            : withStaleNote("명령 전송 완료! 실제 보드의 LED가 꺼집니다", "Command sent! The real board's LED turns off")
+            : withStaleNote("명령을 보냈어요. 실제 보드의 LED가 꺼져요", "Command sent. The real board's LED turns off")
         );
       } else {
         setLedMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
@@ -922,10 +923,10 @@ function RealSensorLab({
         setFanMsg(
           want
             ? withStaleNote(
-                "명령 전송 완료! 보통 10초쯤 뒤에 실제 보드의 환기팬이 돌아가요",
-                "Command sent! The real board's vent fan starts in about 10 seconds"
+                "명령을 보냈어요. 보통 10초쯤 뒤에 실제 보드의 환기팬이 돌아가요",
+                "Command sent. The real board's vent fan starts in about 10 seconds"
               )
-            : withStaleNote("명령 전송 완료! 실제 보드의 환기팬이 멈춰요", "Command sent! The real board's vent fan stops")
+            : withStaleNote("명령을 보냈어요. 실제 보드의 환기팬이 멈춰요", "Command sent. The real board's vent fan stops")
         );
       } else {
         setFanMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
@@ -989,7 +990,7 @@ function RealSensorLab({
         markPumpSent(room); // 23번 탐구·캡스톤 연동이 같은 시각을 보고 쿨다운을 안내한다
         setPumpForceUnlocked(false); // 새로 보낸 시도이니 강제 해제 상태는 다시 잠근다
         armPumpTimer(); // 이번 시도도 PUMP_MAX_LOCK_MS 안에 안 풀리면 다시 강제로 푼다
-        setPumpMsg(pick(lang, "급수 명령 전송! 보드가 4초 동안 물을 주고 스스로 멈춰요…", "Watering command sent! The board waters for 4 seconds, then stops on its own…"));
+        setPumpMsg(pick(lang, "급수 명령을 보냈어요. 보드가 4초 동안 물을 주고 스스로 멈춰요…", "Watering command sent. The board waters for 4 seconds, then stops on its own…"));
       } else {
         setPumpMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
@@ -1038,7 +1039,7 @@ function RealSensorLab({
         pumpTimer.current = null;
       }
       setPumpForceUnlocked(false);
-      setPumpMsg(pick(lang, "급수 완료! 보드가 스스로 펌프를 껐어요.", "Watering done! The board turned the pump off by itself."));
+      setPumpMsg(pick(lang, "급수를 마쳤어요. 보드가 스스로 펌프를 껐어요.", "Watering done. The board turned the pump off by itself."));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- armPumpTimer는 이 렌더의 최신 lang을 이미 캡처한다(재실행 대상 아님)
   }, [pumpOn, lang]);
@@ -1264,7 +1265,7 @@ function RealSensorLab({
         { key: "created_at", label: "created_at" },
       ]}
       rows={readings}
-      format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : v == null ? "—" : String(v))}
+      format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : v == null ? "-" : String(v))}
       emptyHint={pick(
         lang,
         "아직 도착한 측정값이 없어요. 보드가 켜져 있는지 확인해 보세요.",
@@ -1515,7 +1516,7 @@ function RealSensorLab({
 
               {lcdMsg && (
                 <p
-                  className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+                  className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
                   style={{ animation: "fadeIn 0.3s ease-out" }}
                 >
                   {lcdMsg}
@@ -1639,7 +1640,7 @@ function RealSensorLab({
                     펄스가 생략되어 "무반응"으로 보이므로, 오답 기록을 막는 안내. */}
                 <div className="mt-3 rounded-xl bg-[#FFF8E7] px-4 py-3 flex items-start gap-2.5">
                   <Droplets className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
-                  <p className="text-[11px] text-txt2 leading-relaxed">
+                  <p className="text-sm text-txt2 leading-relaxed">
                     {pick(
                       lang,
                       "물 펌프가 연결된 핀은 물넘침을 막으려고 한 번 돌고 나면 1분 35초쯤 쉬어요. 화면이 알려주는 초만큼 기다렸다 다시 시험해요.",
@@ -1649,7 +1650,7 @@ function RealSensorLab({
                 </div>
                 {probeMsg && (
                   <p
-                    className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+                    className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
                     style={{ animation: "fadeIn 0.3s ease-out" }}
                   >
                     {probeMsg}
@@ -1886,7 +1887,7 @@ function RealSensorLab({
               </div>
               {ledMsg && (
                 <p
-                  className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+                  className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
                   style={{ animation: "fadeIn 0.3s ease-out" }}
                 >
                   {ledMsg}
@@ -1922,7 +1923,7 @@ function RealSensorLab({
               </div>
               {fanMsg && (
                 <p
-                  className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+                  className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
                   style={{ animation: "fadeIn 0.3s ease-out" }}
                 >
                   {fanMsg}
@@ -1960,7 +1961,7 @@ function RealSensorLab({
               {pumpMsg && (
                 <p
                   role="status"
-                  className="mt-2 text-[11px] font-bold text-txt2 leading-relaxed"
+                  className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
                   style={{ animation: "fadeIn 0.3s ease-out" }}
                 >
                   {pumpMsg}
@@ -2511,7 +2512,17 @@ function VirtualSensorLab({
                     auto ? "bg-red text-white" : "bg-g3 text-g1"
                   }`}
                 >
-                  {auto ? pick(lang, "⏸ 자동측정 정지", "⏸ Stop auto-measure") : pick(lang, "▶ 자동측정 시작", "▶ Start auto-measure")}
+                  {auto ? (
+                    <>
+                      <Pause className="inline w-4 h-4 mr-1 align-[-0.15em]" aria-hidden="true" />
+                      {pick(lang, "자동측정 정지", "Stop auto-measure")}
+                    </>
+                  ) : (
+                    <>
+                      <Play className="inline w-4 h-4 mr-1 align-[-0.15em]" aria-hidden="true" />
+                      {pick(lang, "자동측정 시작", "Start auto-measure")}
+                    </>
+                  )}
                 </button>
                 <button
                   onClick={() => send(true)}
@@ -2552,7 +2563,7 @@ function VirtualSensorLab({
               ]}
               rows={rows}
               emptyHint={pick(lang, "'측정값 1회 전송'을 누르면 행이 쌓여요.", "Press 'Send one reading' and rows start piling up.")}
-              format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "—"))}
+              format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "-"))}
             />
             {active && (
               // ③ 이상치 탐정·④ SQL 조회가 남아 있다 — 예전 배너는 여기서 허브로 내보냈다
@@ -2653,19 +2664,13 @@ function VirtualSensorLab({
                   >
                     <p className="text-sm font-extrabold flex items-center gap-1.5">
                       {detExact ? (
-                        <>
-                          <PartyPopper className="w-4 h-4 shrink-0" />
-                          {pick(lang, `정답! ${spikeSeq}번째에서 습도가 확 튀었어요`, `Correct! Humidity spiked on reading #${spikeSeq}`)}
-                        </>
+                        pick(lang, `정답: ${spikeSeq}번째에서 습도가 확 튀었어요`, `Correct: humidity spiked on reading #${spikeSeq}`)
                       ) : detCorrect ? (
-                        <>
-                          <PartyPopper className="w-4 h-4 shrink-0" />
-                          {pick(
-                            lang,
-                            `거의 정답! 실제로 튄 건 ${spikeSeq}번째예요. 한 칸 차이는 맞은 것으로 봐요`,
-                            `Almost! It actually spiked on #${spikeSeq}. Being off by one counts as correct`
-                          )}
-                        </>
+                        pick(
+                          lang,
+                          `거의 정답: 실제로 튄 건 ${spikeSeq}번째예요. 한 칸 차이는 맞은 것으로 봐요`,
+                          `Almost: it actually spiked on #${spikeSeq}. Being off by one counts as correct`
+                        )
                       ) : (
                         pick(lang, `오답: 실제로 튄 건 ${spikeSeq}번째예요`, `Wrong: it actually spiked on #${spikeSeq}`)
                       )}

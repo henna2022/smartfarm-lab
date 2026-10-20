@@ -13,6 +13,7 @@ import {
   Landmark,
   KeyRound,
   Link2,
+  ExternalLink,
   CircleCheckBig,
   TriangleAlert,
   Lock,
@@ -82,8 +83,8 @@ const KEY_STEPS: { title: Record<Lang, string>; desc?: Record<Lang, string> }[] 
       en: "Go to data.go.kr → [Log in] at the top right (or [Sign up] first)",
     },
     desc: {
-      ko: "간편인증(네이버·카카오 등)이 가장 빨라요.",
-      en: "Simple auth (Naver, Kakao, etc.) is the fastest.",
+      ko: "간편인증(네이버·카카오 등)으로 로그인할 수 있어요.",
+      en: "You can log in with simple auth (Naver, Kakao, etc.).",
     },
   },
   {
@@ -588,7 +589,7 @@ export default function WeatherStationPage() {
         "Get a KMA API key from the Public Data Portal (data.go.kr)"
       ),
       content: (
-        <div className="grid min-w-0 gap-5 break-keep lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="grid min-w-0 gap-5 break-keep lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
           <ConceptCard
             emoji={<Landmark className="w-5 h-5 text-g1" />}
             title={pick(lang, "이번엔 진짜 공공데이터예요", "This time it's real public data")}
@@ -652,7 +653,7 @@ export default function WeatherStationPage() {
               className="inline-flex items-center gap-1.5 mt-4 bg-g1 text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition"
             >
               <Link2 className="w-4 h-4 shrink-0" />
-              {pick(lang, "data.go.kr 열기 (새 탭)", "Open data.go.kr (new tab)")}
+              {pick(lang, "data.go.kr 열기 (새 창)", "Open data.go.kr (new window)")}
             </a>
           </div>
         </div>
@@ -804,7 +805,8 @@ export default function WeatherStationPage() {
                       rel="noreferrer"
                       className="font-bold text-g1 underline underline-offset-2"
                     >
-                      data.go.kr ↗
+                      data.go.kr
+                      <ExternalLink className="inline w-3.5 h-3.5 ml-0.5 align-[-0.1em]" role="img" aria-label="새 창" />
                     </a>
                     에서
                   </span>{" "}
@@ -1212,6 +1214,10 @@ export default function WeatherStationPage() {
                           )
                         : pick(lang, "가장 최근에 받아온 날씨", "Most recently fetched weather")}
                   </p>
+                  {/* 내 위치로 받은 지역 이름은 OpenStreetMap(Nominatim)에서 온다(/api/geocode): 법적 출처 표기 */}
+                  {!REGIONS.some((r) => r.name === latest.region) && latest.region !== "내 위치" && (
+                    <p className="text-xs text-txt3">{pick(lang, "지역 이름 © OpenStreetMap 기여자", "Place name © OpenStreetMap contributors")}</p>
+                  )}
                 </div>
               </div>
             )}
@@ -1281,7 +1287,7 @@ export default function WeatherStationPage() {
                 if (k === "created_at") return fmtTime(v, lang);
                 if (k === "sky" && typeof v === "string") return pick(lang, v, SKY_EN[v] ?? v);
                 if (k === "region" && typeof v === "string") return pick(lang, v, REGION_EN[v] ?? v);
-                return String(v ?? "—");
+                return String(v ?? "-");
               }}
             />
             {active && (

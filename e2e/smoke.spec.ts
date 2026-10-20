@@ -319,7 +319,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await load.click();
-      await expect(load).toContainText("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
     }
     const next = page.getByRole("button", { name: "다음 ›" });
     await next.click();
@@ -355,7 +355,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 90_000 });
       await load.click();
-      await expect(load).toContainText("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
     }
     const next = page.getByRole("button", { name: "다음 ›" });
     await next.click();
@@ -399,7 +399,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 90_000 });
       await load.click();
-      await expect(load).toContainText("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
     }
     await page.getByRole("button", { name: "다음 ›" }).click();
     await page.getByRole("button", { name: "웹캠 켜기" }).click();
@@ -425,7 +425,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await load.click();
-      await expect(load).toContainText("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
     }
     const next = page.getByRole("button", { name: "다음 ›" });
     await next.click();
@@ -470,7 +470,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled();
       await load.click();
-      await expect(load).toContainText("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
     }
     const next = page.getByRole("button", { name: "다음 ›" });
     await next.click();
@@ -605,8 +605,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 발산 미션(learningRate 0.1)은 ⑤ 채점 전에는 안 보인다 — 이때 0.1 로 학습하면 그게 진짜 모델이 된다
     await expect(page.getByText("미션(심화)", { exact: false })).toHaveCount(0);
 
-    // 대표 숫자는 검증(홀드아웃) 정확도 — 훈련 정확도는 보조 표기
-    await expect(page.getByText("검증(홀드아웃) 정확도").first()).toBeVisible();
+    // 대표 숫자는 검증 정확도: 훈련 정확도는 보조 표기(「홀드아웃」은 ⑤에서만)
+    await expect(page.getByText("검증 정확도", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("훈련 정확도", { exact: true })).toBeVisible();
 
     // 위저드 5단계(홀드아웃 평가) → 혼동행렬 표시 + 스테이션 연결
@@ -620,7 +620,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       timeout: 60_000,
     });
     await expect(page.getByText("실제 \\ 판정")).toBeVisible();
-    await expect(page.getByText("검증(홀드아웃) 정확도")).toBeVisible();
+    await expect(page.getByText(/^홀드아웃 정확도 [\d.]+%$/)).toBeVisible();
     // ⑤ 참고 수치(30회 평균) — 기본 설정·필수 웹캠 2장씩이면 같은 조건으로 견준다
     await expect(page.getByText("90번 재면 평균 91%예요(75~100%)", { exact: false })).toBeVisible();
     await expect(page.getByText(/^내 점수 [\d.]+%(도 이 범위 안이에요|는 이 범위보다 낮아요)/)).toBeVisible();
@@ -1266,7 +1266,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // (오류 1) 대문자 키워드 거부
     await lcdInput.fill(`UPDATE public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
     await runBtn.click();
-    await expect(page.getByText("SQL 키워드는 소문자로 써요")).toBeVisible();
+    await expect(page.getByText("이 수업에서는 SQL 키워드를 소문자로 써요")).toBeVisible();
     // (오류 2) 세미콜론 누락 거부
     await lcdInput.fill(`update public.devices set lcd_name = 'HANA' where id = '${deviceId}'`);
     await runBtn.click();
@@ -1469,6 +1469,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "웹캠 연결하기" }).click();
     // 폴백 배너 명시
     await expect(page.getByText("체험 모드", { exact: false }).first()).toBeVisible();
+    // 권한 거부로 넘어왔으면 배너에 권한 줄이 붙는다(G3-1)
+    await expect(page.getByText("카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.").first()).toBeVisible();
 
     // 기존 체험 모드 흐름: 연결(~1초) → 게이트 해제 → 다음 → 라이브 켜기 → LIVE + 프레임 저장
     await expect(nextBtn).toBeDisabled();
@@ -1484,6 +1486,38 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.camera_frames[0].file).toBe("frame_0001.jpg");
     expect(CAMERA_NOTES).toContain(state.camera_frames[0].note);
   });
+
+  // 권한 줄은 권한 거부(NotAllowedError)일 때만: 카메라가 없으면(NotFoundError) 붙지 않는다. STEP 4 배너는 새로고침 뒤에도
+  // 까닭을 기억하고(V09), STEP 2 ② 오류 줄도 같은 규칙이다(G3-1)
+  for (const [err, denied] of [["NotAllowedError", true], ["NotFoundError", false]] as const) {
+    test(`5b-2. 웹캠 ${err}: STEP 4 배너와 STEP 2 ② 오류에 권한 줄이 ${denied ? "있다" : "없다"}`, async ({ page }) => {
+      await lockRoom(page, "12");
+      await page.addInitScript((name) => {
+        navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("e2e", name as string));
+        // STEP 2 는 ② 에서 연다: ② 의 「웹캠 켜기」는 견본과 상관없이 눌린다
+        localStorage.setItem("dg_wizard:yolo:12", JSON.stringify({ i: 1, done: ["samples"] }));
+      }, err);
+      const deniedLine = page.getByText("카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.");
+      await page.goto("/control/camera");
+      await page.getByRole("button", { name: "웹캠 연결하기" }).click();
+      const banner = page.getByText("체험 모드로 진행 중이에요", { exact: false });
+      await expect(banner).toBeVisible();
+      if (denied) await expect(deniedLine.first()).toBeVisible();
+      else await expect(deniedLine).toHaveCount(0);
+      await page.reload();
+      await expect(banner).toBeVisible();
+      if (denied) await expect(deniedLine.first()).toBeVisible();
+      else await expect(deniedLine).toHaveCount(0);
+
+      await page.goto("/control/yolo");
+      await page.getByRole("button", { name: "웹캠 켜기" }).click();
+      if (denied) await expect(deniedLine.first()).toBeVisible();
+      else {
+        await expect(page.getByText("웹캠을 열 수 없어요. 선생님께 알려 주세요.", { exact: true })).toBeVisible();
+        await expect(deniedLine).toHaveCount(0);
+      }
+    });
+  }
 
   // STEP 2 ②(13b)와 같은 고장이 STEP 4 ②에도 있었다 — getUserMedia 가 성공했는데 첫 프레임이
   // 안 오면 videoReady 가 끝내 false 라 「촬영 · AI 판정」이 영구히 잠기고, ② 게이트가
@@ -1607,7 +1641,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 시뮬레이터: soil<40 프리셋("맑고 건조" — soil 22)에서 규칙 "작동!" 표시
     // (결합 규칙 soil>60 and disease 는 이 프리셋에서 발동하지 않는다 — 1개 그대로)
     await page.getByRole("button", { name: "맑고 건조" }).click();
-    await expect(page.getByText("작동!")).toBeVisible();
+    await expect(page.getByText("작동", { exact: true })).toBeVisible();
     await expect(page.getByText("규칙 1개가 작동해요")).toBeVisible();
 
     // ━━━ 심화 미션 — 결합 규칙 하나를 만들었으니 1/2, 나머지 하나를 채우면 2/2 ━━━
@@ -1736,7 +1770,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const linkOn = page.getByRole("button", { name: /실물 연동 켜기/ });
     await expect(linkOn).toBeVisible({ timeout: 30_000 });
     await linkOn.click();
-    await expect(page.getByText("발동! → 급수 1회")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("발동 → 급수 1회")).toBeVisible({ timeout: 30_000 });
     const sentWhileLive = patches.length;
     expect(sentWhileLive).toBeGreaterThan(0);
 

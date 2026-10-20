@@ -142,8 +142,8 @@ const getCopy = (isRipeness: boolean | null = false) => ({
     },
     preview: {
       videoAria: "웹캠 라이브 프리뷰",
-      notConnectedReal: "아직 웹캠이 연결되지 않았어요",
-      notConnectedFallback: "아직 카메라가 연결되지 않았어요",
+      notConnectedReal: "「웹캠 연결하기」를 눌러요",
+      notConnectedFallback: "「카메라 연결하기」를 눌러요",
       connectedFallback: "카메라가 연결됐어요. 라이브는 아직 꺼져 있어요",
       practiceBadge: "체험 모드",
       framesBadge: (n: number) => `프레임 ${n}장`,
@@ -209,7 +209,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
           <AlertTriangle className="w-4 h-4 shrink-0" /><span> 이 PC는 브라우저 저장이 제한돼 있어요.</span>
         </>
       ),
-      blockedBody: "이 탭 그대로 STEP 2에서 학습·평가를 마친 뒤 돌아오면 AI 판정을 쓸 수 있어요.",
+      blockedBody: "이 창 그대로 STEP 2에서 학습·평가를 마친 뒤 돌아오면 AI 판정을 쓸 수 있어요.",
       blockedCta: "STEP 2로 가서 평가까지 마치기",
       noneTitle: (
         <>
@@ -304,8 +304,8 @@ const getCopy = (isRipeness: boolean | null = false) => ({
     },
     preview: {
       videoAria: "Webcam live preview",
-      notConnectedReal: "The webcam isn't connected yet",
-      notConnectedFallback: "The camera isn't connected yet",
+      notConnectedReal: "Press Connect webcam",
+      notConnectedFallback: "Press Connect the camera",
       connectedFallback: "Camera connected. Live view is still off",
       practiceBadge: "Practice mode",
       framesBadge: (n: number) => (n === 1 ? "1 frame" : `${n} frames`),
@@ -371,7 +371,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
           <AlertTriangle className="w-4 h-4 shrink-0" /><span> This PC restricts browser storage.</span>
         </>
       ),
-      blockedBody: "Finish training and evaluation in STEP 2 in this same tab, then come back to use AI judgment.",
+      blockedBody: "Finish training and evaluation in STEP 2 in this same window, then come back to use AI judgment.",
       blockedCta: "Go finish evaluation in STEP 2",
       noneTitle: (
         <>
@@ -529,8 +529,11 @@ export default function CameraStationPage() {
   }, [codeGateKey]);
 
   useEffect(() => {
+    // 값 「denied」는 권한 거부로 넘어간 체험 모드. 새로고침 뒤에도 배너의 권한 줄을 남겨 USB 탓으로 읽히지 않게 한다
+    const saved = safeGet(camModeKey);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
-    setMode(safeGet(camModeKey) === "fallback" ? "fallback" : "real");
+    setMode(saved === "fallback" || saved === "denied" ? "fallback" : "real");
+    setCamDenied(saved === "denied");
   }, [camModeKey]);
 
   // ── F11(심화): HOLD 상수 셀 — 이 화면 한정 판단보류 기준 (저장 기준 75%는 불변) ──
@@ -704,12 +707,13 @@ export default function CameraStationPage() {
       setCamDenied(false);
     } catch (e) {
       // 권한 거부·카메라 없음 → 수업이 멈추지 않게 체험 모드 시뮬레이션으로
-      setCamDenied(e instanceof DOMException && e.name === "NotAllowedError");
+      const denied = e instanceof DOMException && e.name === "NotAllowedError";
+      setCamDenied(denied);
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
       setCamPhase("idle");
       setMode("fallback");
-      safeSet(camModeKey, "fallback");
+      safeSet(camModeKey, denied ? "denied" : "fallback");
     }
   };
 
@@ -848,7 +852,7 @@ export default function CameraStationPage() {
         const img = await t.loadImageEl(url);
         const canvas = t.snapshotToCanvas(img, 320);
         thumb = canvas.toDataURL("image/jpeg", 0.85);
-        pred = await t.predictImage(model.head, canvas, model.meta.classNames);
+        pred = await t.predictImage(model.head, canvas, model.meta.classNames, { skipScope: true }); // 견본 사진이라 범위 검사를 하지 않는다
         note = frameNote(pred, model.meta.task === "ripeness", model.meta.classNames);
       }
       if (getLockedRoom() !== startRoom) return;
@@ -895,7 +899,7 @@ export default function CameraStationPage() {
       ? lastShot.pred.outOfScope
         ? `"${aiLabelText(HOLD_LABEL, lang)}" (${pick(lang, "학습 범위 밖", "outside what it learned")})`
         : rangeText
-        ? `"${rangeText}" (${lastShot.pred.confidence}%)`
+        ? `"${rangeText}"` // 구간 판정의 신뢰도는 한 단계 확률이라 숨긴다
         : dispHold
         ? `"${aiLabelText(HOLD_LABEL, lang)}" (${lastShot.pred.confidence}%)`
         : `"${aiLabelText(judgementName(modelMeta?.task === "ripeness", lastShot.pred.classIdx, lastShot.pred.className), lang)}" (${lastShot.pred.confidence}%)`
@@ -931,9 +935,9 @@ export default function CameraStationPage() {
           </>
         ) : (
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="text-center text-white/40">
+            <div className="text-center text-white/70">
               <Camera className="w-8 h-8 mb-1 mx-auto block" />
-              <p className="text-xs">{c.preview.notConnectedReal}</p>
+              <p className="text-sm font-bold">{c.preview.notConnectedReal}</p>
             </div>
           </div>
         )}
@@ -955,9 +959,9 @@ export default function CameraStationPage() {
             </div>
           </>
         ) : (
-          <div className={`text-center ${fbConnected ? "text-white/70" : "text-white/40"}`}>
+          <div className="text-center text-white/70">
             <Camera className="w-8 h-8 mb-1 mx-auto block" />
-            <p className="text-xs">{fbConnected ? c.preview.connectedFallback : c.preview.notConnectedFallback}</p>
+            <p className="text-sm font-bold">{fbConnected ? c.preview.connectedFallback : c.preview.notConnectedFallback}</p>
           </div>
         )}
       </div>

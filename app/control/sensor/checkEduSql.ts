@@ -53,8 +53,8 @@ export function checkEduSql(
     if (w !== "update") {
       if (w.toLowerCase() === "update")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(
         `「${w}」는 알 수 없는 명령이에요. update로 시작해야 해요.`,
@@ -74,8 +74,8 @@ export function checkEduSql(
     if (w !== "public.devices") {
       if (w.toLowerCase() === "public.devices")
         return m(
-          `테이블 이름은 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write the table name in lowercase. You typed: "${w}"`
+          `이 수업에서는 테이블 이름을 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, table names are lowercase. You typed: "${w}"`
         );
       if (w.toLowerCase() === "devices")
         return m(
@@ -100,8 +100,8 @@ export function checkEduSql(
     if (w !== "set") {
       if (w.toLowerCase() === "set")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(
         `public.devices 다음에는 set이 와야 해요. 지금 입력: 「${w}」`,
@@ -166,8 +166,8 @@ export function checkEduSql(
         iRef.i += wBare.length;
       } else if (w.toLowerCase() === "null") {
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       } else if (/^null[^;\s]/.test(w)) {
         // null 바로 뒤에 빈칸 없이 다음 글자(주로 where)가 붙은 경우 — "따옴표로 감싸라"고
@@ -275,8 +275,8 @@ export function checkEduSql(
     if (w !== "where") {
       if (w.toLowerCase() === "where")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(
         `값 다음에는 where가 와야 해요. 지금 입력: 「${w}」`,
@@ -415,8 +415,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w !== "select") {
       if (w.toLowerCase() === "select")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(
         `「${w}」는 알 수 없는 명령이에요. select로 시작해야 해요.`,
@@ -438,8 +438,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w0.toLowerCase() === "count(*)") {
       if (w0 !== "count(*)")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w0}」`,
-          `Write SQL keywords in lowercase. You typed: "${w0}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w0}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w0}"`
         );
       kind = "count";
       iRef.i += w0.length;
@@ -529,8 +529,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w !== "from") {
       if (w.toLowerCase() === "from")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       // 컬럼 사이 콤마를 빠뜨리면 다음 컬럼이 여기까지 흘러온다 — 그대로 두면 판서에서
       // 그대로 옮겨 적은 유효 컬럼을 짚어 "여기에 from 을 쓰라"고 하고, 시킨 대로 고치면
@@ -566,8 +566,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w !== "public.sensor_readings") {
       if (w.toLowerCase() === "public.sensor_readings")
         return m(
-          `테이블 이름은 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write the table name in lowercase. You typed: "${w}"`
+          `이 수업에서는 테이블 이름을 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, table names are lowercase. You typed: "${w}"`
         );
       if (w.toLowerCase() === "sensor_readings")
         return m(
@@ -592,8 +592,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w !== "where") {
       if (w.toLowerCase() === "where")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(
         `public.sensor_readings 다음에는 where가 와야 해요. 지금 입력: 「${w}」`,
@@ -724,8 +724,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w !== "order") {
       if (w.toLowerCase() === "order")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(
         `'${deviceId}' 다음에는 order by가 와야 해요. 지금 입력: 「${w}」`,
@@ -743,8 +743,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w !== "by") {
       if (w.toLowerCase() === "by")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(`order 다음에는 by가 와야 해요. 지금 입력: 「${w}」`, `by should come after order. You typed: "${w}"`);
     }
@@ -759,8 +759,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w !== "created_at") {
       if (w.toLowerCase() === "created_at")
         return m(
-          `컬럼 이름은 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write the column name in lowercase. You typed: "${w}"`
+          `이 수업에서는 컬럼 이름을 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, column names are lowercase. You typed: "${w}"`
         );
       return m(
         `order by 다음에는 created_at이 와야 해요. 지금 입력: 「${w}」`,
@@ -785,8 +785,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         );
       if (w.toLowerCase() === "desc")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(
         `created_at 다음에는 desc가 와야 해요 (최신 순). 지금 입력: 「${w}」`,
@@ -804,8 +804,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w !== "limit") {
       if (w.toLowerCase() === "limit")
         return m(
-          `SQL 키워드는 소문자로 써요. 지금 입력: 「${w}」`,
-          `Write SQL keywords in lowercase. You typed: "${w}"`
+          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
+          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(`desc 다음에는 limit이 와야 해요. 지금 입력: 「${w}」`, `limit should come after desc. You typed: "${w}"`);
     }

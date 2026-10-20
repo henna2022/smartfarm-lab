@@ -23,7 +23,6 @@ import {
   Flag,
   CheckCircle2,
   RotateCcw,
-  PartyPopper,
   Lightbulb,
   Target,
   Home,
@@ -81,10 +80,10 @@ const QUIZZES_KO: Quiz[] = [
   {
     type: "mc",
     q: "데이터베이스에 이미 있는 줄의 값을 바꾸는 명령은?",
-    options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
-    answer: "UPDATE",
+    options: ["insert", "update", "select", "delete"], // 수업 약속(키워드는 소문자)과 같게 쓴다
+    answer: "update",
     explain:
-      "UPDATE는 이미 있는 줄의 값을 바꾸고, INSERT는 새 줄을 넣어요. STEP 3의 update ... set ... where ... 문장이 UPDATE예요.",
+      "update는 이미 있는 줄의 값을 바꾸고, insert는 새 줄을 넣어요. STEP 3의 update ... set ... where ... 문장이 update예요.",
   },
   {
     type: "ox",
@@ -158,10 +157,10 @@ const QUIZZES_EN: Quiz[] = [
   {
     type: "mc",
     q: "Which command changes the value of a row that's already in the database?",
-    options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
-    answer: "UPDATE",
+    options: ["insert", "update", "select", "delete"],
+    answer: "update",
     explain:
-      "UPDATE changes a row that already exists; INSERT adds a new row. The update ... set ... where ... in STEP 3 was an UPDATE.",
+      "update changes a row that already exists; insert adds a new row. The update ... set ... where ... in STEP 3 was an update.",
   },
   {
     type: "ox",
@@ -215,7 +214,7 @@ const QUIZ_PAGE_COPY = {
     mcPrefix: "객관식 · ",
     correctAnswer: "✓ 정답",
     myAnswer: "✕ 내 답",
-    correctBanner: "정답이에요!",
+    correctBanner: "정답이에요",
     wrongBanner: (answer: string) => `정답은 '${answer}'`,
     grade: "채점하기",
     retry: "다시 풀기",
@@ -244,7 +243,7 @@ const QUIZ_PAGE_COPY = {
     mcPrefix: "Multiple choice · ",
     correctAnswer: "✓ Correct",
     myAnswer: "✕ My answer",
-    correctBanner: "Correct!",
+    correctBanner: "Correct",
     wrongBanner: (answer: string) => `The answer is '${answer}'`,
     grade: "Grade it",
     retry: "Try again",
@@ -423,7 +422,7 @@ export default function QuizPage() {
                       <p className={`text-sm font-extrabold flex items-center gap-1.5 ${correct ? "text-g1" : "text-red"}`}>
                         {correct ? (
                           <>
-                            {c.correctBanner} <PartyPopper className="w-4 h-4 shrink-0" />
+                            {c.correctBanner}
                           </>
                         ) : (
                           c.wrongBanner(quiz.answer)

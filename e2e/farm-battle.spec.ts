@@ -197,7 +197,47 @@ test("대결 — STEP 2 시험 기록이 없으면 연습 점수라 순위표로
   expect(posts).toHaveLength(0);
 });
 
-test("대결·시험 API — 점수를 받지 않고, 잘못된 규칙·빈 본문은 DB 에 닿기 전에 거절한다", async ({ page }) => {
+test("규칙 코드 셀: 상속 키(constructor·toString)는 조건·행동이 아니고, 예전에 저장된 깨진 규칙은 새로고침으로 풀린다", async ({ page }) => {
+  const { parseRuleCell } = await import("../app/control/app/parseRuleCell");
+  expect(parseRuleCell("if constructor: notify()", "ko").ok).toBe(false);
+  expect(parseRuleCell("if soil < 40: toString()", "ko").ok).toBe(false);
+  // 고치기 전 파서가 「if constructor: notify()」로 저장하던 꼴(조건이 표에 없고 source 도 없음): 이 규칙 하나로 화면이 오류에 머물렀다
+  const broken = { id: 9, condition: "constructor", action: "농장주에게 알림을 보낸다" };
+  await blockWrites(page);
+  await lockRoom(page, "12");
+  await page.addInitScript(
+    ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
+    ["dg_sim_state:12", { ...seededState(), automation_rules: [WATER, broken] }] as const
+  );
+  await page.goto("/control/app");
+  await expect(page.getByRole("heading", { name: "자동 스마트팜 대결" })).toBeVisible();
+  await expect(page.getByText("give_water()", { exact: false }).first()).toBeVisible();
+});
+
+// 대결 점수 검사는 Node 에서 함수로 시험한다: HTTP 로 시험하면 검사가 무너진 날 그 요청이 운영 DB 에 써진다(G4-3)
+test("대결 점수 검사: 잘못된 방·토큰·규칙·성적은 DB 에 닿기 전에 거절한다 (서버에 보내지 않음)", async () => {
+  const { checkFarmScore } = await import("../app/api/farm-score/check");
+  const skill = { target: "disease", pos: 12, posHit: 11, neg: 12, negFalse: 1, holds: 1 };
+  const rule = [{ condition: WATER.condition, action: WATER.action }];
+  expect(checkFarmScore({})).toMatchObject({ ok: false, error: "BAD_ROOM", status: 400 });
+  expect(checkFarmScore({ room: 1, kind: "score" })).toMatchObject({ ok: false, error: "BAD_KIND" });
+  // 자리 코드로 받은 방 확인 표시가 없거나 남의 방 것이면 받지 않는다
+  expect(checkFarmScore({ room: 1, kind: "growth", token: "t".repeat(32), rules: rule, skill })).toMatchObject({ ok: false, error: "BAD_TOKEN", status: 401 });
+  test.skip(!roomCodeReady(), "테스트 쪽에 서버와 같은 비밀값(.env.local)이 없음");
+  const token = signRoomToken(1);
+  expect(checkFarmScore({ room: 2, kind: "growth", token, rules: rule, skill })).toMatchObject({ ok: false, error: "BAD_TOKEN" });
+  expect(checkFarmScore({ room: 1, kind: "disease", token, rules: [{ condition: "없는 조건", action: "물을 준다" }], skill, score: 100 })).toMatchObject({ ok: false, error: "BAD_RULES" });
+  // 상속 키(constructor 등)는 조건 목록에 「있는」 것처럼 보여도 조건이 아니다
+  for (const condition of ["constructor", "__proto__"])
+    expect(checkFarmScore({ room: 1, kind: "growth", token, rules: [{ condition, action: "물을 준다" }], skill })).toMatchObject({ ok: false, error: "BAD_RULES" });
+  expect(checkFarmScore({ room: 1, kind: "growth", token, rules: rule, skill: { ...skill, posHit: 99 } })).toMatchObject({ ok: false, error: "BAD_SKILL" });
+  // 병해 잎 2장만 시험해 「탐지 100%」를 주장하는 성적은 받지 않는다(종류마다 4장 이상)
+  expect(checkFarmScore({ room: 1, kind: "growth", token, rules: rule, skill: { ...skill, pos: 2, posHit: 2 } })).toMatchObject({ ok: false, error: "BAD_SKILL" });
+  expect(checkFarmScore({ room: 1, kind: "growth", token, rules: rule, skill })).toMatchObject({ ok: true, room: 1, kind: "growth" });
+});
+
+// 서버 배선만 확인한다. 요청마다 잘못된 칸을 둘 이상 넣어, 검사 하나가 무너져도 다음 검사에서 막혀 쓰기가 나가지 않는다
+test("대결·시험 API: 서버가 DB 에 닿기 전에 거절한다 (요청마다 잘못된 칸 둘 이상)", async ({ page }) => {
   await page.goto("/control");
   const call = (path: string, body: string) =>
     page.evaluate(
@@ -211,41 +251,16 @@ test("대결·시험 API — 점수를 받지 않고, 잘못된 규칙·빈 본�
   if (probe.status === 503) test.skip(true, "교육용 DB·서비스 키 미설정 빌드");
   expect(probe).toEqual({ status: 400, body: { error: "BAD_ROOM" } });
   expect((await call("/api/farm-score", "[1,2]")).status).toBe(400);
-  const skill = { target: "disease", pos: 12, posHit: 11, neg: 12, negFalse: 1, holds: 1 };
-  // 자리 코드로 받은 방 확인 표시가 없거나 남의 방 것이면 받지 않는다
-  const rule = [{ condition: WATER.condition, action: WATER.action }];
-  const noToken = await call("/api/farm-score", JSON.stringify({ room: 1, kind: "growth", token: "t".repeat(32), rules: rule, skill }));
+  // 토큰이 틀리고 규칙·성적도 없다: 토큰 검사가 무너져도 규칙 검사에서 막힌다
+  const noToken = await call("/api/farm-score", JSON.stringify({ room: 1, kind: "growth", token: "t".repeat(32), rules: [{ condition: "constructor", action: "물을 준다" }] }));
   expect(noToken).toEqual({ status: 401, body: { error: "BAD_TOKEN" } });
-  test.skip(!roomCodeReady(), "테스트 쪽에 서버와 같은 비밀값(.env.local)이 없음");
-  const token = signRoomToken(1);
-  const other = await call("/api/farm-score", JSON.stringify({ room: 2, kind: "growth", token, rules: rule, skill }));
-  expect(other).toEqual({ status: 401, body: { error: "BAD_TOKEN" } });
-  const bad = await call(
-    "/api/farm-score",
-    JSON.stringify({ room: 1, kind: "disease", token, rules: [{ condition: "없는 조건", action: "물을 준다" }], skill, score: 100 })
-  );
-  expect(bad).toEqual({ status: 400, body: { error: "BAD_RULES" } });
-  // 상속 키(constructor 등)는 조건 목록에 「있는」 것처럼 보여도 조건이 아니다
-  for (const condition of ["constructor", "__proto__"]) {
-    const inherited = await call("/api/farm-score", JSON.stringify({ room: 1, kind: "growth", token, rules: [{ condition, action: "물을 준다" }], skill }));
-    expect(inherited).toEqual({ status: 400, body: { error: "BAD_RULES" } });
-  }
-  const badSkill = await call(
-    "/api/farm-score",
-    JSON.stringify({ room: 1, kind: "growth", token, rules: rule, skill: { ...skill, posHit: 99 } })
-  );
-  expect(badSkill).toEqual({ status: 400, body: { error: "BAD_SKILL" } });
-  // 병해 잎 2장만 시험해 「탐지 100%」를 주장하는 성적은 받지 않는다(종류마다 4장 이상)
-  const tooFew = await call(
-    "/api/farm-score",
-    JSON.stringify({ room: 1, kind: "growth", token, rules: rule, skill: { ...skill, pos: 2, posHit: 2 } })
-  );
-  expect(tooFew).toEqual({ status: 400, body: { error: "BAD_SKILL" } });
   expect((await call("/api/challenge", "null")).body).toEqual({ error: "BAD_ACTION" });
+  // 답안 preds 가 비어 있어 토큰 검사가 무너져도 BAD_PREDS(시험은 4장 이상)에서 막힌다
   expect(await call("/api/challenge", JSON.stringify({ action: "submit", room: 3, challengeId: 1, preds: [] }))).toEqual({ status: 401, body: { error: "BAD_TOKEN" } });
-  expect(await call("/api/challenge", JSON.stringify({ action: "mine", room: 3, challengeId: 1, token }))).toEqual({ status: 401, body: { error: "BAD_TOKEN" } });
+  expect(await call("/api/challenge", JSON.stringify({ action: "mine", room: 3, challengeId: 1, token: "t".repeat(32) }))).toEqual({ status: 401, body: { error: "BAD_TOKEN" } });
 
-  // 자리 코드: 틀리면 403, 맞히면 그 방·오늘의 서명 토큰 (여분 방 15번만 쓴다)
+  // 자리 코드는 DB 를 쓰지 않는다: 틀리면 403, 맞히면 그 방·오늘의 서명 토큰 (여분 방 15번만 쓴다)
+  test.skip(!roomCodeReady(), "테스트 쪽에 서버와 같은 비밀값(.env.local)이 없음");
   const wrong = String((Number(roomCode(15)) + 1) % 10000).padStart(4, "0");
   expect(await call("/api/room-code", JSON.stringify({ action: "verify", room: 15, code: wrong }))).toEqual({ status: 403, body: { error: "BAD_CODE" } });
   expect(await call("/api/room-code", JSON.stringify({ action: "verify", room: 15, code: roomCode(15) }))).toEqual({ status: 200, body: { token: signRoomToken(15) } });
@@ -341,7 +356,7 @@ test("실물 연동 — 켤 때의 규칙만 쓰고, 규칙이 바뀌면 스스�
   const linkOn = page.getByRole("button", { name: /실물 연동 켜기/ });
   await expect(linkOn).toBeVisible({ timeout: 30_000 });
   await linkOn.click();
-  await expect(page.getByText("발동! → 급수 1회")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("발동 → 급수 1회")).toBeVisible({ timeout: 30_000 });
 
   // 대결용으로 규칙을 하나 더 만든다(버튼 빌더) → 연동이 멈추고, 보드로 더는 명령이 나가지 않는다
   await page.getByText("코드가 어려우면 버튼으로 만들기").click();
@@ -390,20 +405,20 @@ test("시험 API — 틀린 PIN 이 한도에 닿으면 그 동안은 맞는 PIN
   const pin = process.env.EDU_RESET_PIN?.trim();
   test.skip(!pin, "EDU_RESET_PIN 미설정 환경");
   await page.goto("/control");
-  // 맞는 PIN 이 통과해도 사진 검사(400 BAD_PHOTOS)에서 멈추는 요청이라 DB 에는 닿지 않는다
+  // 맞는 PIN 이 통과해도 모드·사진·정답 검사가 모두 틀린 요청이라(400) 검사 하나가 무너져도 DB 에는 닿지 않는다
   const create = (p: string) =>
     page.evaluate(async (pp) => {
       const r = await fetch("/api/challenge", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create", pin: pp, mode: "leaf", photos: [], answers: [] }),
+        body: JSON.stringify({ action: "create", pin: pp, mode: "e2e-none", photos: [], answers: ["e2e"] }),
       });
       return r.status;
     }, p);
   const first = await create(pin!);
   if (first === 503) test.skip(true, "교육용 DB·서비스 키 미설정 빌드");
   if (first === 429) test.skip(true, "다른 실행이 이미 한도를 채움 — 1분 뒤 다시");
-  expect(first).toBe(400); // 맞는 PIN → 사진 검사에서 거절
+  expect(first).toBe(400); // 맞는 PIN → 모드 검사에서 거절
   for (let i = 0; i < 8; i++) expect(await create(`wrong-${i}`)).toBe(403);
   expect(await create(pin!)).toBe(429); // 한도 동안은 맞는 PIN 도 거절
 });

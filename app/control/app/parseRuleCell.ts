@@ -67,6 +67,9 @@ const ACTION_FNS: Record<string, string> = {
   log_event: "기록을 남긴다",
 };
 
+// 세 표는 프로토타입 없이 둔다: 대괄호 조회가 「constructor」「toString」 같은 상속 키를 조건·행동으로 받지 않게
+for (const t of [NUMERIC_CONDS, BOOL_CONDS, ACTION_FNS]) Object.setPrototypeOf(t, null);
+
 const SEMI_KO = "파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요.";
 const SEMI_EN = "Python doesn't use semicolons. Unlike JavaScript.";
 const LOWER_KO = "if·and 같은 파이썬 낱말은 소문자로 써요. 변수·행동 이름도 이 수업에서는 소문자로 써요.";

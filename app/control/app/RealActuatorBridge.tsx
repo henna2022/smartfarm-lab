@@ -20,6 +20,7 @@ import {
   EduReading,
 } from "@/lib/eduSupabase";
 import { markPumpSent, pumpWaitLeftMs } from "@/lib/pumpClock";
+import { roomUsesRipeness } from "@/lib/leafModelConstants";
 import { fmtTime, useLang } from "@/lib/lang";
 import { RoomState } from "@/lib/sim";
 import { AlertTriangle, Droplets, Fan, Lightbulb, RefreshCw } from "lucide-react";
@@ -83,9 +84,9 @@ const REAL_BRIDGE_COPY = {
     liveReading: (r: { temp: number | null; hum: number | null; soil: number | null; at: string }) => (
       <>
         실제 최신 센서값:{" "}
-        <span className="text-orange">온도 {r.temp ?? "—"}°C</span> ·{" "}
-        <span className="text-blue">습도 {r.hum ?? "—"}%</span> ·{" "}
-        <span className="text-g1">토양수분 {r.soil ?? "—"}%</span>{" "}
+        <span className="text-orange">온도 {r.temp ?? "-"}°C</span> ·{" "}
+        <span className="text-blue">습도 {r.hum ?? "-"}%</span> ·{" "}
+        <span className="text-g1">토양수분 {r.soil ?? "-"}%</span>{" "}
         <span className="text-txt3">({r.at} 수신)</span>
       </>
     ),
@@ -93,9 +94,9 @@ const REAL_BRIDGE_COPY = {
       "내 보드의 측정값이 아직 없어요. 보드 전원과 WiFi를 확인해 보세요. (센서 조건은 시뮬레이터 값으로 평가했어요)",
     idle: "대기",
     then: "만약",
-    firedLed: "발동! → LED ON",
-    firedFan: "발동! → 팬 ON",
-    firedPump: "발동! → 급수 1회",
+    firedLed: "발동 → LED ON",
+    firedFan: "발동 → 팬 ON",
+    firedPump: "발동 → 급수 1회",
     firedPumpHeld: "발동 · 급수는 대기 중",
     fetchError: "보드·데이터베이스와 통신하지 못했어요. 인터넷 확인 후 다시 시도해 보세요.",
     // 보드가 응답하지 않는 방 — STEP 3 과 같은 신선도 판정(hasFreshReading)을 쓴다
@@ -156,9 +157,9 @@ const REAL_BRIDGE_COPY = {
     liveReading: (r: { temp: number | null; hum: number | null; soil: number | null; at: string }) => (
       <>
         Latest real sensor values:{" "}
-        <span className="text-orange">temp {r.temp ?? "—"}°C</span> ·{" "}
-        <span className="text-blue">humidity {r.hum ?? "—"}%</span> ·{" "}
-        <span className="text-g1">soil moisture {r.soil ?? "—"}%</span>{" "}
+        <span className="text-orange">temp {r.temp ?? "-"}°C</span> ·{" "}
+        <span className="text-blue">humidity {r.hum ?? "-"}%</span> ·{" "}
+        <span className="text-g1">soil moisture {r.soil ?? "-"}%</span>{" "}
         <span className="text-txt3">(received {r.at})</span>
       </>
     ),
@@ -166,9 +167,9 @@ const REAL_BRIDGE_COPY = {
       "No reading from your board yet. Check its power and WiFi. (Sensor conditions were evaluated with the simulator values.)",
     idle: "Idle",
     then: "If",
-    firedLed: "Fired! → LED ON",
-    firedFan: "Fired! → Fan ON",
-    firedPump: "Fired! → 1 watering",
+    firedLed: "Fired → LED ON",
+    firedFan: "Fired → Fan ON",
+    firedPump: "Fired → 1 watering",
     firedPumpHeld: "Fired · watering on hold",
     fetchError: "Couldn't reach the board or database. Check your internet and try again.",
     introNoBoard: (deviceId: string) => (
@@ -289,7 +290,7 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
       }
       const reading = rows[rows.length - 1] ?? null;
       // 시뮬레이터와 똑같은 판정 함수를 재사용하되, 센서 항목만 실제 값으로 덮어쓴다
-      const sit = initSit(s);
+      const sit = initSit(s, roomUsesRipeness(room));
       if (reading) {
         if (reading.temp != null) sit.temp = reading.temp;
         if (reading.hum != null) sit.hum = reading.hum;

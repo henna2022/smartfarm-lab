@@ -304,8 +304,8 @@ export function nextFrame(): Promise<void> {
 
 // ━━━ 판정 ━━━
 //   skipScope — 학습 범위 검사를 건너뛴다. 견본에서 뗀 시험 사진처럼 학습 사진과 같은 데이터에서 온 것이 확실한
-//   사진만 넘긴다(2026-10-18: 견본만 학습하면 그 시험 사진의 14.2%가 범위 밖으로 걸렸다). 웹캠·업로드 사진, STEP 4,
-//   공통 시험은 넘기지 않는다(엉뚱한 장면을 거르는 검사라서).
+//   사진만 넘긴다(2026-10-18: 견본만 학습하면 그 시험 사진의 14.2%가 범위 밖으로 걸렸다). 실험 ③(학습 묶음 사진)과
+//   STEP 4 체험 모드(견본 사진)도 넘긴다. 웹캠·업로드 사진, STEP 4 실물, 공통 시험은 넘기지 않는다(엉뚱한 장면을 거르는 검사라서).
 export async function predictEmbedding(
   head: tf.LayersModel,
   emb: Float32Array,
@@ -350,9 +350,10 @@ export async function predictEmbedding(
 export async function predictImage(
   head: tf.LayersModel,
   src: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap,
-  classNames: readonly string[] = CLASS_NAMES
+  classNames: readonly string[] = CLASS_NAMES,
+  opts: { skipScope?: boolean } = {}
 ): Promise<Prediction> {
-  return predictEmbedding(head, await embedImage(src), classNames);
+  return predictEmbedding(head, await embedImage(src), classNames, opts);
 }
 
 // ━━━ 방 번호별 모델 저장/불러오기 (IndexedDB) ━━━

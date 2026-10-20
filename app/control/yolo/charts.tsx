@@ -25,7 +25,7 @@ export const LossChart = memo(function LossChart({ curve, lang }: { curve: Curve
         <XAxis dataKey="epoch" tick={CHART_TICK} />
         <YAxis tick={CHART_TICK} width={32} />
         <Tooltip />
-        <Line type="monotone" dataKey="loss" name={pick(lang, "학습 loss", "train loss")} stroke="#C0392B" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="loss" name={pick(lang, "훈련 loss", "train loss")} stroke="#C0392B" strokeWidth={2} dot={false} isAnimationActive={false} />
         <Line type="monotone" dataKey="valLoss" name={pick(lang, "검증 loss", "val loss")} stroke="#E08E79" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
@@ -41,7 +41,7 @@ export const AccChart = memo(function AccChart({ curve, lang }: { curve: Curve[]
         <XAxis dataKey="epoch" tick={CHART_TICK} />
         <YAxis tick={CHART_TICK} width={32} domain={ACC_DOMAIN} />
         <Tooltip />
-        <Line type="monotone" dataKey="acc" name={pick(lang, "학습 acc", "train acc")} stroke="#2D7A5F" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="acc" name={pick(lang, "훈련 acc", "train acc")} stroke="#2D7A5F" strokeWidth={2} dot={false} isAnimationActive={false} />
         <Line type="monotone" dataKey="valAcc" name={pick(lang, "검증 acc", "val acc")} stroke="#4ECAA0" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>

@@ -53,7 +53,6 @@ import {
   Settings,
   X,
   Target,
-  PartyPopper,
   Lightbulb,
   CheckCircle2,
   Sprout,
@@ -385,7 +384,7 @@ function FarmDataCell({
                   </>
                 )}
                 <span className="text-[#e2e8f0] shrink-0">= {farmVarValue(v.name, sit)}</span>
-                <span className="order-last col-span-full pl-7 text-[#94a3b8] xl:min-w-0 xl:order-none xl:pl-0">
+                <span className="order-last col-span-full pl-7 text-[#94a3b8] [text-wrap:pretty] xl:min-w-0 xl:order-none xl:pl-0">
                   # {v.meaning[lang]} · {v.origin[lang]}
                 </span>
                 {!ok && (
@@ -461,7 +460,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
   const [action, setAction] = useState<string>("");
   // ① 변수 이름 붙이기 완료 여부 — ② 규칙 셀의 잠금을 푼다
   const [varsDone, setVarsDone] = useState(false);
-  const varSit = useMemo(() => initSit(state), [state]);
+  const varSit = useMemo(() => initSit(state, roomUsesRipeness(room)), [state, room]);
   // farm_rules.py 코드 셀(기본 입력) 상태 — 드롭다운 빌더와 같은 규칙 목록에 추가한다
   const [ruleCode, setRuleCode] = useState("");
   const [ruleError, setRuleError] = useState<string | null>(null);
@@ -768,7 +767,6 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
           className="mt-5 rounded-2xl bg-g1 text-white p-5"
           style={{ animation: "fadeIn 0.4s" }}
         >
-          <PartyPopper className="w-6 h-6 mb-1" />
           <p className="text-sm font-bold leading-relaxed">{c.goalMet}</p>
         </div>
       )}
@@ -829,14 +827,14 @@ const RULE_SIM_COPY = {
         규칙 <b className="text-g1">{n}개</b>가 작동해요
       </>
     ),
-    fired: "작동!",
+    fired: "작동",
     idle: "대기",
     then: "만약",
-    deepDive: "심화",
+    // 심화 머리는 STEP 화면과 같은 꼴 「한 걸음 더: 주제 (심화 · 대상)」
+    deepDive: "한 걸음 더: 결합 진단 (심화 · 미션 ①은 전원)",
     deepDiveBody: (
       <>
-        <b className="text-g1">심화: 결합 진단</b>
-        {" · "}잎 사진만으로는 원인을 몰라 흙 상태를 <b className="text-g1">함께</b>{" "}봐요. 위 코드
+        잎 사진만으로는 원인을 몰라 흙 상태를 <b className="text-g1">함께</b>{" "}봐요. 위 코드
         셀에서 조건 두 개를 <b className="text-g1">and</b>로 묶어 아래 두 규칙을 만들어요.
         행동은 스스로 골라요.
       </>
@@ -845,7 +843,7 @@ const RULE_SIM_COPY = {
     comboMissionLabel: "미션",
     comboMade: "완성",
     comboTodo: "아직",
-    hystTitle: "한 걸음 더: 채터링과 이중 경계 (심화)", // 시간표상 전원은 결합 미션 ①까지, 여기는 다 한 학생만
+    hystTitle: "한 걸음 더: 채터링과 이중 경계 (심화 · 다 한 학생만)", // 시간표상 전원은 결합 미션 ①까지
     hystBody: (
       <>
         토양수분이 <b className="text-txt2">40% 근처</b>에서 오르내리면 규칙이 켜졌다 꺼졌다를
@@ -884,13 +882,13 @@ const RULE_SIM_COPY = {
         <b className="text-g1">{n}</b> rule{n === 1 ? "" : "s"} fired
       </>
     ),
-    fired: "Fired!",
+    fired: "Fired",
     idle: "Idle",
     then: "If",
-    deepDive: "Deeper look",
+    deepDive: "One step further: combined diagnosis (advanced · mission 1 for everyone)",
     deepDiveBody: (
       <>
-        <b className="text-g1">Deeper look: combined diagnosis</b>{" "}· A leaf photo alone can&apos;t
+        A leaf photo alone can&apos;t
         tell you why, so look at the soil <b className="text-g1">together with</b>{" "}it. In the
         code cell above, join two conditions with <b className="text-g1">and</b> to build the two
         rules below. Pick the action yourself.
@@ -900,7 +898,7 @@ const RULE_SIM_COPY = {
     comboMissionLabel: "Mission",
     comboMade: "Done",
     comboTodo: "Not yet",
-    hystTitle: "One step further: chattering and two thresholds (advanced)",
+    hystTitle: "One step further: chattering and two thresholds (advanced · if you finish early)",
     hystBody: (
       <>
         When soil moisture wobbles <b className="text-txt2">around 40%</b>, the rule keeps switching
@@ -926,7 +924,7 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
   const lang = useLang();
   const c = RULE_SIM_COPY[lang];
   const ta = useTestAnswers();
-  const [sit, setSit] = useState<Sit>(() => initSit(state));
+  const [sit, setSit] = useState<Sit>(() => initSit(state, roomUsesRipeness(room)));
   const set = <K extends keyof Sit>(k: K, v: Sit[K]) => setSit((s) => ({ ...s, [k]: v }));
 
   // 하이드레이션 첫 렌더에서 useRoomState 는 서버 스냅샷(빈 상태)을 준다 → 위 초기값이
@@ -943,8 +941,8 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
     if (!hasRoomData) return; // 아직 아무 데이터도 없으면 기본값이 곧 정답이다
     seeded.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 하이드레이션 이후에만 신뢰할 수 있는 방 데이터로 초기 상황을 1회 채우는 게 설계 의도
-    setSit(initSit(state));
-  }, [state]);
+    setSit(initSit(state, roomUsesRipeness(room)));
+  }, [state, room]);
 
   const rules = state.automation_rules;
   const firedCount = rules.filter((r) => evalRule(r, sit)).length;
@@ -1219,9 +1217,10 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
           정답 코드는 적어 두지 않는다: 판서의 변수 표를 보고 스스로 옮겨 써야 실습이 된다.
           테스트 모드에서 교사가 「정답 채우기」를 누를 때만 서버가 준 정답을 채운다. */}
       <div id="cap-combo" className="mt-6 rounded-2xl bg-g5 p-4 sm:p-5 scroll-mt-[124px]">
-        <p className="text-sm text-txt2 leading-relaxed mb-3">
-          <Lightbulb className="inline w-4 h-4 align-[-0.15em] text-g1" /> {c.deepDiveBody}
-        </p>
+        <h3 className="text-sm font-extrabold mb-1.5 flex items-center gap-1.5">
+          <Lightbulb className="w-4 h-4 text-g1 shrink-0" /> {c.deepDive}
+        </h3>
+        <p className="text-sm text-txt2 leading-relaxed mb-3">{c.deepDiveBody}</p>
         <ul className="space-y-2">
           {COMBO_MISSIONS.map((mi, i) => (
             <li

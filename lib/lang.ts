@@ -190,8 +190,8 @@ export function numJosa(
 // lang 은 선택 인자다(기본 ko) — 기존 호출부(각 화면, 다음 단계에서 번역)를 깨지 않으면서
 // 화면이 준비되면 자기 lang 을 넘겨 로케일만 맞출 수 있게 한다.
 export function fmtTime(v: unknown, lang: Lang = "ko"): string {
-  if (typeof v !== "string") return "—";
+  if (typeof v !== "string") return "-";
   const d = new Date(v);
-  if (isNaN(d.getTime())) return "—";
+  if (isNaN(d.getTime())) return "-";
   return d.toLocaleTimeString(lang === "en" ? "en-US" : "ko-KR", { hour12: false });
 }

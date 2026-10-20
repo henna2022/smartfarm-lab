@@ -253,7 +253,7 @@ test.describe("axe-core 접근성 감사", () => {
       .getByLabel("LCD 이름 변경 SQL 입력")
       .fill(`UPDATE public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
     await page.getByRole("button", { name: "실행" }).click();
-    await expect(page.getByText("SQL 키워드는 소문자로 써요")).toBeVisible();
+    await expect(page.getByText("이 수업에서는 SQL 키워드를 소문자로 써요")).toBeVisible();
     await scan(page, "07e-sensor-lcd-sql");
 
     // 오류를 고쳐 한 번 성공해야 다음 단계가 열린다 (단계 잠금)

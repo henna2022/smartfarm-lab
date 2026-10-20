@@ -218,9 +218,13 @@ export function evalRule(r: { condition: string; condition2?: string }, s: Sit):
 }
 
 const AI_JUDGEMENT = /^(건강한 잎|병해 의심|병해 잎|해충 흔적|덜 익음|반쯤 익음|다 익음|판단보류)/;
+const LEAF_JUDGEMENT = /^(건강한 잎|병해 의심|병해 잎|해충 흔적)/;
+const RIPE_JUDGEMENT = /^(덜 익음|반쯤 익음|다 익음)/;
 
 // 방의 최신 데이터에서 시뮬레이터 초기 상황을 채운다 (없으면 기본값).
-export function initSit(state: RoomState): Sit {
+//   ripeness: 이 방의 지금 STEP 2 모드(roomUsesRipeness). 3시간판에서 모드를 바꾼 방은 옛 모드의
+//   마지막 판정(「병해 의심」 등)이 최신으로 남아 실물 연동을 움직이지 않게, 다른 모드의 판정은 건너뛴다.
+export function initSit(state: RoomState, ripeness: boolean): Sit {
   const w = state.weather_cache[state.weather_cache.length - 1];
   const sr = state.sensor_readings[state.sensor_readings.length - 1];
   const sky: Sit["sky"] = w && isSkyOption(w.sky) ? w.sky : "맑음";
@@ -233,7 +237,7 @@ export function initSit(state: RoomState): Sit {
     ...state.diagnoses.map((d) => ({ at: d.created_at, text: d.label })),
     ...state.camera_frames.map((f) => ({ at: f.created_at, text: f.note })),
   ]
-    .filter((r) => AI_JUDGEMENT.test(r.text))
+    .filter((r) => AI_JUDGEMENT.test(r.text) && !(ripeness ? LEAF_JUDGEMENT : RIPE_JUDGEMENT).test(r.text))
     .sort((a, b) => a.at.localeCompare(b.at))
     .at(-1)?.text ?? "";
   const aiLabel: Sit["aiLabel"] = /^(병해 의심|병해 잎)/.test(latest)

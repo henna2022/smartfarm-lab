@@ -18,7 +18,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useId, useRef, useState } from "react";
-import { Sprout, Database, FlaskConical, Languages, Play, Wifi, WifiOff, CloudOff } from "lucide-react";
+import { Sprout, Database, FlaskConical, Languages, Play, Wifi, WifiOff, CloudOff, AlertTriangle, Check } from "lucide-react";
 import {
   getLockedRoom,
   isStorageLimited,
@@ -286,11 +286,12 @@ function StorageLimitedBanner() {
       role="status"
       className="border-b border-[#fde68a] bg-[#FFF8E7] px-4 sm:px-6 lg:px-8 py-2"
     >
-      <p className="max-w-[1200px] mx-auto text-sm font-extrabold text-[#B45309]">
+      <p className="max-w-[1200px] mx-auto text-sm font-extrabold text-[#B45309] flex items-center gap-2">
+        <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
         {pick(
           lang,
-          "⚠️ 이 PC는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요",
-          "⚠️ Saving is limited on this PC. Your progress may disappear on refresh"
+          "이 PC는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요",
+          "Saving is limited on this PC. Your progress may disappear on refresh"
         )}
       </p>
     </div>
@@ -601,7 +602,7 @@ export const CodeCell = memo(function CodeCell({
         <div className="flex py-3">
           <span
             aria-hidden="true"
-            className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8] select-none font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed whitespace-pre"
+            className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8] select-none font-mono text-sm max-sm:text-[11px] leading-relaxed whitespace-pre"
           >
             {Array.from({ length: gutterRows }, (_, i) => i + 1).join("\n")}
           </span>
@@ -622,7 +623,7 @@ export const CodeCell = memo(function CodeCell({
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
+            className="w-full resize-none bg-transparent font-mono text-sm max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
           />
         </div>
       ) : (
@@ -630,7 +631,7 @@ export const CodeCell = memo(function CodeCell({
           {prefixLines?.map((line, idx) => (
             <p
               key={idx}
-              className="font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#7d97a6] select-none"
+              className="font-mono text-sm max-sm:text-[11px] leading-relaxed text-[#7d97a6] select-none"
             >
               {line}
             </p>
@@ -652,7 +653,7 @@ export const CodeCell = memo(function CodeCell({
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="w-full resize-none bg-transparent font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
+            className="w-full resize-none bg-transparent font-mono text-sm max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
           />
         </div>
       )}
@@ -730,7 +731,7 @@ export function SupabasePanel({
   columns: Column[];
   rows: readonly SimRow[];
   emptyHint?: string;
-  format?: (key: string, value: unknown) => string;
+  format?: (key: string, value: unknown, row?: SimRow) => string;
   maxRows?: number;
   /** 헤더 좌측 라벨 — 기본은 source 에 따라 "실습용 데이터베이스" / "클라우드 데이터베이스 (Supabase)" */
   headerLabel?: string;
@@ -763,8 +764,8 @@ export function SupabasePanel({
       }[status.tone]
     : "";
   const view = [...rows].reverse().slice(0, maxRows);
-  const fmt = (k: string, v: unknown) =>
-    format ? format(k, v) : v == null ? "—" : String(v);
+  const fmt = (k: string, v: unknown, r?: SimRow) =>
+    format ? format(k, v, r) : v == null ? "-" : String(v);
 
   const latest = rows[rows.length - 1];
   // 최신 행에 값이 없는 컬럼(예: 구 저장분의 soil)은 INSERT 연출에서 컬럼 자체를 생략
@@ -838,7 +839,7 @@ export function SupabasePanel({
           tabIndex={0}
           role="region"
           aria-label={pick(lang, `${table} 에 방금 들어간 INSERT 문`, `INSERT statement just added to ${table}`)}
-          className="px-4 py-3 bg-[#0f172a] text-[#7ee2b8] font-mono text-[11.5px] leading-snug overflow-x-auto whitespace-pre thin-scroll focus-visible:outline-2 focus-visible:outline-[#7ee2b8]"
+          className="px-4 py-3 bg-[#0f172a] text-[#7ee2b8] font-mono text-[11.5px] leading-snug overflow-x-auto whitespace-pre-wrap thin-scroll focus-visible:outline-2 focus-visible:outline-[#7ee2b8]"
           style={{ animation: "fadeIn 0.3s ease-out" }}
         >
           {insertSql}
@@ -870,7 +871,7 @@ export function SupabasePanel({
                   style={idx === 0 ? { animation: "simPop 0.5s ease-out" } : undefined}
                 >
                   {columns.map((c) => {
-                    const text = fmt(c.key, cell(r, c.key));
+                    const text = fmt(c.key, cell(r, c.key), r);
                     return (
                       <td
                         key={c.key}
@@ -936,7 +937,12 @@ export function DoneBanner({
       style={{ animation: "fadeIn 0.4s" }}
     >
       <p className="text-sm font-bold leading-relaxed flex-1 min-w-[200px]">
-        {warn ? "⚠️" : "✓"} {children}
+        {warn ? (
+          <AlertTriangle className="inline w-4 h-4 mr-1 align-[-0.15em]" aria-hidden="true" />
+        ) : (
+          <Check className="inline w-4 h-4 mr-1 align-[-0.15em]" strokeWidth={3} aria-hidden="true" />
+        )}
+        {children}
       </p>
       <Link
         href={href}
