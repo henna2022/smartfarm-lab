@@ -670,6 +670,7 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
         {c.boardTitle}
       </h2>
       <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.boardDesc}</p>
+      <Link href="/teacher/care" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-g1 underline underline-offset-4">{lang === "en" ? "Farm care: soil moisture and watering for all 15 boards" : "스마트팜 관리: 15대 흙 수분과 물 줄 방 보기"}</Link>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <a
           href={`/control?room=${TEACHER_ROOM}`}
