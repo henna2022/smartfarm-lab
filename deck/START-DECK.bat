@@ -55,7 +55,7 @@ echo.
 echo    [!] Python is not installed.
 echo.
 echo        Option 1: install Python from Microsoft Store, run again
-echo        Option 2: see README.md for the backup slide file
+echo        Option 2: double-click index.html (presenter view needs Python)
 echo.
 pause
 
