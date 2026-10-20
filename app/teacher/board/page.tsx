@@ -97,7 +97,11 @@ const className = (mode: TaskKey, key: string, lang: Lang) => {
 const T_ROW = "text-[min(3.6vh,2.025vw)]";
 const T_FARM = "text-[min(5.65vh,3.18vw)]";
 const T_FARM_HEAD = "text-[3.6vh]";
-const T_HEAD = "text-[3.6vh]";
+// 표 머리는 낱말 안에서 꺾지 않는다(globals 의 overflow-wrap:break-word 가 「Ran/k」로 끊었다).
+//   영어 머리는 더 길어 칸 폭에 묶는다: 시험 「OK · hold · wrong」(8.9em)이 37% 칸 한 줄, 대결 「Room」이 16% 칸 한 줄
+const HEAD_WRAP = "[overflow-wrap:normal]";
+const T_HEAD = { ko: "text-[min(3.6vh,2vw)]", en: "text-[min(3.6vh,1.45vw)]" } as const;
+const T_FARM_HEAD_EN4 = "text-[min(3.6vh,1.7vw)]";
 const T_UI = "text-[min(2.2vh,1.4vw)]";
 
 /** 머리 글자는 「·」 뒤에서만 꺾는다(「·」는 앞 줄 끝에 남고, 공백은 보이는 글자 노드로) */
@@ -189,7 +193,7 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
             <div
               role={columnIndex === 0 ? "row" : undefined}
               aria-hidden={columnIndex === 1 ? true : undefined}
-              className={`grid ${cols} items-center bg-bg-main font-bold leading-tight text-txt2 ${T_FARM_HEAD}`}
+              className={`grid ${cols} items-center bg-bg-main font-bold leading-tight text-txt2 ${HEAD_WRAP} ${lang === "en" && g.size ? T_FARM_HEAD_EN4 : T_FARM_HEAD}`}
             >
               {heads.map((h, i) => (
                 <span key={h} role={columnIndex === 0 ? "columnheader" : undefined} className={`py-[1vh] ${i < 2 ? "px-[1vw] text-left" : "px-[0.6vw] text-right"}`}>
@@ -340,19 +344,19 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   return (
     <div
       className="grid h-full min-h-0 gap-[1.4vw]"
-      style={{ gridTemplateColumns: photoCount <= 4 ? "minmax(0, 1fr) 49vw" : photoCount >= 9 ? "minmax(0, 1fr) 55vw" : "minmax(0, 1fr) 53vw" }}
+      style={{ gridTemplateColumns: photoCount <= 4 ? "minmax(0, 1fr) 49vw" : "minmax(0, 1fr) 53vw" }}
     >
-      <div role="table" className="grid min-h-0 grid-cols-[18%_18%_32%_32%] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
-        <div role="row" className={`contents font-bold text-txt2 ${T_HEAD}`}>
+      <div role="table" className="grid min-h-0 grid-cols-[16%_16%_31%_37%] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
+        <div role="row" className={`contents font-bold text-txt2 ${HEAD_WRAP} ${T_HEAD[lang]}`}>
           {[c.rank, c.room, c.score, c.counts].map((h, i) => (
-            <span key={h} role="columnheader" className={`bg-bg-main py-[1vh] ${i < 2 ? "px-[1vw] text-left" : `px-[0.5vw] text-right ${i === 3 ? "border-l border-brd" : ""}`}`}>
+            <span key={h} role="columnheader" className={`bg-bg-main py-[1vh] ${i < 2 ? "px-[0.8vw] text-left" : `px-[0.5vw] text-right ${i === 3 ? "border-l border-brd" : ""}`}`}>
               {breakAtDots(h)}
             </span>
           ))}
         </div>
         {[...sorted.map((r) => ({ room: r.room, r })), ...missing.map((room) => ({ room, r: null as ResultRow | null }))].map(({ room, r }, index) => {
           const first = r && rankOf(r) === 1;
-          const cell = `flex items-center whitespace-nowrap border-t-2 border-brd px-[1vw] leading-none ${T_ROW} ${first ? "bg-g5" : index % 2 === 1 ? "bg-bg-main" : ""}`;
+          const cell = `flex items-center whitespace-nowrap border-t-2 border-brd px-[0.8vw] leading-none ${T_ROW} ${first ? "bg-g5" : index % 2 === 1 ? "bg-bg-main" : ""}`;
           return (
             <div role="row" key={room} className="contents">
               <span role="cell" className={`${cell} justify-start font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>{r ? c.rankN(rankOf(r)) : "-"}</span>

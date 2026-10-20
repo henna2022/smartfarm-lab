@@ -17,7 +17,7 @@ const skipIfNoDb = async (page: Page) => {
     test.skip(true, "교육용 Supabase 환경변수 미설정 빌드");
 };
 
-/** 칸 글자가 칸 밖으로 나가거나 화면이 스크롤되면 그 칸 글자를 돌려준다 */
+/** 칸 글자가 칸 밖으로 나가거나, 머리 낱말이 중간에서 꺾이거나(「Ran/k」), 화면이 스크롤되면 그 글자를 돌려준다 */
 const overflowing = (page: Page) =>
   page.evaluate(() => {
     const out: string[] = [];
@@ -31,6 +31,13 @@ const overflowing = (page: Page) =>
         r.selectNodeContents(n);
         const t = r.getBoundingClientRect();
         if (t.width && (t.left < b.left - 1 || t.right > b.right + 1)) out.push(e.textContent ?? "");
+        if (e.getAttribute("role") !== "columnheader") continue;
+        for (const m of (n.textContent ?? "").matchAll(/\S+/g)) {
+          const w = document.createRange();
+          w.setStart(n, m.index!);
+          w.setEnd(n, m.index! + m[0].length);
+          if (new Set([...w.getClientRects()].map((x) => Math.round(x.top))).size > 1) out.push(`낱말 꺾임 ${m[0]}`);
+        }
       }
     }
     return out;
@@ -183,7 +190,10 @@ test("전자칠판 시험(영어): 마감 15방 표는 방 칸이 숫자만, 사
     route.fulfill({
       json: {
         closed: true, rooms: Array.from({ length: 15 }, (_, i) => i + 1), answers: answers(),
-        results: Array.from({ length: 15 }, (_, i) => ({ room: i + 1, score: n * 10 - i * 3, correct: n - 1, held: 1, wrong: i % 3, created_at: now })),
+        // 1번 방은 만점 — 10장이면 「100 / 100」과 「10 · 0 · 0」이 이웃 칸에 붙는 가장 넓은 줄
+        results: Array.from({ length: 15 }, (_, i) =>
+          i === 0 ? { room: 1, score: n * 10, correct: n, held: 0, wrong: 0, created_at: now }
+            : { room: i + 1, score: n * 10 - i * 3, correct: n - 1, held: 1, wrong: i % 3, created_at: now }),
         // 15개 방 합이 15 — 두 자리 숫자가 한 칸에 들어가는 가장 긴 경우
         photos: answers().map((_, i) => (i % 2 ? { ok: 12, hold: 2, wrong: 1 } : { ok: 2, hold: 1, wrong: 12 })),
       },
@@ -206,6 +216,23 @@ test("전자칠판 시험(영어): 마감 15방 표는 방 칸이 숫자만, 사
       expect(await overflowing(page), where).toEqual([]);
       expect(await cardsOverflowing(page), where).toEqual([]);
     }
+  }
+
+  // 영어 대결 칠판(모드 섞임 4열): 머리 「Room」이 꺾이지 않는다
+  await page.route("**/rest/v1/room_farm_scores**", (route) =>
+    route.fulfill({
+      json: [
+        { room: 10, disease_score: 88, growth_score: 104320, mode: "disease", updated_at: now },
+        { room: 5, disease_score: 64, growth_score: -12450, mode: "disease", updated_at: now },
+        { room: 9, disease_score: 100, growth_score: 50000, mode: "ripe", updated_at: now },
+      ],
+    })
+  );
+  for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 3840, height: 2160 }]) {
+    await page.setViewportSize(size);
+    await page.goto("/teacher/board?view=farm");
+    await expect(page.getByRole("row").nth(3)).toBeVisible();
+    expect(await overflowing(page), `대결 ${size.width}×${size.height}`).toEqual([]);
   }
 });
 
@@ -239,6 +266,11 @@ test("시험 내기: 꺼져 있으면 무엇이 빠졌는지 버튼 옆에 한 �
   const panel = page.locator("section", { has: page.getByRole("heading", { name: "AI 공통 시험" }) });
   await panel.locator("summary", { hasText: "선생님 도구" }).click();
   const create = panel.getByRole("button", { name: "시험 내기" });
+  // 읽지 못한 사진: 안내는 「사진 고르기」 바로 밑(시험 내기 버튼보다 위)에
+  await panel.getByLabel(/사진 고르기/).setInputFiles({ name: "broken.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a photo") });
+  const readFail = panel.getByRole("alert").filter({ hasText: "읽지 못한 사진이 있어요" });
+  await expect(readFail).toBeVisible();
+  expect((await readFail.boundingBox())!.y).toBeLessThan((await create.boundingBox())!.y);
   await panel.getByLabel(/사진 고르기/).setInputFiles([join(DIR, "healthy/healthy_01.jpg"), join(DIR, "diseased/blight_01.jpg")]);
   await expect(create).toBeDisabled();
   await expect(create).toHaveAccessibleDescription("아직 낼 수 없어요: 사진 2장 더 · 정답 안 고른 사진 2장 · 비밀번호");
@@ -266,7 +298,8 @@ test("시험 내기: 꺼져 있으면 무엇이 빠졌는지 버튼 옆에 한 �
   expect(b2!.y).toBeLessThan((await clear.boundingBox())!.y);
 });
 
-test("시험 내기: 진행 중 시험을 바꾸면 확인창이 답안 낸 방 수와 버려지는 것을 말하고, 취소하면 아무것도 보내지 않는다", async ({ page }) => {
+for (const statusFails of [false, true])
+test(`시험 내기: 진행 중 시험을 바꾸면 확인창이 ${statusFails ? "현황을 못 읽었다고(방 수를 단정하지 않고)" : "답안 낸 방 수와 버려지는 것을"} 말하고, 취소하면 아무것도 보내지 않는다`, async ({ page }) => {
   await blockWrites(page);
   const now = new Date().toISOString();
   const posts: string[] = [];
@@ -278,13 +311,14 @@ test("시험 내기: 진행 중 시험을 바꾸면 확인창이 답안 낸 방 
   await page.route("**/api/challenge", (route) => {
     const body = route.request().postDataJSON() as { action: string };
     if (body.action !== "status") posts.push(body.action);
+    if (statusFails) return route.fulfill({ status: 500, json: { error: "FETCH_FAILED" } });
     return route.fulfill({ json: { closed: false, rooms: [2, 5] } });
   });
   await page.goto("/teacher");
   await expect(page.getByRole("heading", { name: "AI 공통 시험" })).toBeVisible();
   await skipIfNoDb(page);
   const panel = page.locator("section", { has: page.getByRole("heading", { name: "AI 공통 시험" }) });
-  await expect(panel.getByText("답안 낸 방 2 / 15")).toBeVisible();
+  await expect(panel.getByText(statusFails ? "시험 현황을 읽지 못하고 있어요" : "답안 낸 방 2 / 15", { exact: false }).first()).toBeVisible();
   await panel.locator("summary", { hasText: "선생님 도구" }).click();
   await panel.getByLabel(/사진 고르기/).setInputFiles(
     ["healthy/healthy_01.jpg", "diseased/blight_01.jpg", "healthy/healthy_02.jpg", "diseased/blight_02.jpg"].map((f) => join(DIR, f))
@@ -297,7 +331,39 @@ test("시험 내기: 진행 중 시험을 바꾸면 확인창이 답안 낸 방 
     return d.dismiss();
   });
   await panel.getByRole("button", { name: "시험 내기" }).click();
-  await expect.poll(() => message).toContain("답안을 낸 2개 방의 답안은 버려지고 점수도 공개되지 않아요");
+  await expect.poll(() => message).toContain(
+    statusFails ? "시험 현황을 읽지 못했어요. 이미 낸 방이 있으면" : "답안을 낸 2개 방의 답안은 버려지고 점수도 공개되지 않아요"
+  );
   await page.waitForTimeout(300);
   expect(posts).toEqual([]);
+});
+
+test("/teacher 대결 표: 모드가 섞이면 모드마다 머리 행이 하나씩, 각 모드 첫 줄이 1위", async ({ page }) => {
+  await blockWrites(page);
+  const now = new Date().toISOString();
+  await page.route("**/rest/v1/room_scores**", (route) => route.fulfill({ json: [] }));
+  await page.route("**/rest/v1/room_farm_scores**", (route) =>
+    route.fulfill({
+      json: [
+        { room: 3, disease_score: 70, growth_score: 30000, mode: "ripe", updated_at: now },
+        { room: 2, disease_score: 90, growth_score: 41000, mode: "disease", updated_at: now },
+        { room: 9, disease_score: 80, growth_score: 50000, mode: "ripe", updated_at: now },
+        { room: 10, disease_score: 88, growth_score: 104320, mode: "disease", updated_at: now },
+      ],
+    })
+  );
+  await page.goto("/teacher");
+  await expect(page.getByRole("heading", { name: "자동 스마트팜 대결" })).toBeVisible();
+  await skipIfNoDb(page);
+  const rows = page.locator("table", { has: page.getByRole("columnheader", { name: "생육 대결 (가상 순수익)" }) }).locator("tbody tr");
+  await expect(rows).toHaveCount(6);
+  const texts = await rows.allTextContents();
+  expect(texts.filter((t) => t === "잎 모드")).toHaveLength(1);
+  expect(texts.filter((t) => t === "익음 모드")).toHaveLength(1);
+  expect(texts[0]).toBe("잎 모드");
+  expect(texts[1]).toContain("1위");
+  expect(texts[1]).toContain("10번 방");
+  expect(texts[3]).toBe("익음 모드");
+  expect(texts[4]).toContain("1위");
+  expect(texts[4]).toContain("9번 방");
 });

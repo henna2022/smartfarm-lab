@@ -101,10 +101,13 @@ const COPY = {
     morePhotos: (n: number) => `사진 ${n}장 더`,
     unanswered: (n: number) => `정답 안 고른 사진 ${n}장`,
     // 앞 시험은 마감되지 않은 채 버려진다(마감은 최신 시험만 받는다): 낸 방의 답안은 점수를 받을 길이 없다
-    confirmReplace: (open: boolean, n: number) =>
+    // n 이 null 이면 시험 현황을 아직 못 받은 것 — 낸 방이 없다고 단정하지 않는다
+    confirmReplace: (open: boolean, n: number | null) =>
       !open
         ? "새 시험을 내면 지금 시험의 순위표와 정답이 이 화면과 전자칠판에서 내려가고 다시 볼 수 없어요. 진행할까요?"
-        : n
+        : n === null
+          ? "시험 현황을 읽지 못했어요. 이미 낸 방이 있으면 그 답안은 버려지고 점수도 공개되지 않아요. 진행할까요?"
+          : n
           ? `지금 시험에 답안을 낸 ${n}개 방의 답안은 버려지고 점수도 공개되지 않아요. 그 방들은 새 시험을 다시 봐요. 진행할까요?`
           : "아직 답안을 낸 방이 없어요. 지금 시험을 버리고 새 시험을 낼까요?",
     created: "시험을 냈어요. 학생 화면 ③에 「시험 시작」이 켜져요.",
@@ -128,7 +131,7 @@ const COPY = {
   },
   en: {
     title: "Common AI test",
-    desc: `Every room judges the same photos with its STEP 2 model. Correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}, one submission per room. Scores and answers appear when you close the test.`,
+    desc: `Every room judges the same photos with its STEP 2 model. OK ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}, one submission per room. Scores and answers appear when you close the test.`,
     stateOpen: "Open",
     stateClosed: "Closed · answers shown",
     current: (n: number | null, mode: TaskKey, at: string) =>
@@ -171,10 +174,12 @@ const COPY = {
     notReady: "Not ready yet: ",
     morePhotos: (n: number) => `${n} more photo(s)`,
     unanswered: (n: number) => `${n} photo(s) without an answer`,
-    confirmReplace: (open: boolean, n: number) =>
+    confirmReplace: (open: boolean, n: number | null) =>
       !open
         ? "Setting a new test takes the current ranking and answers off this screen and the board, and they can't be shown again. Continue?"
-        : n
+        : n === null
+          ? "Couldn't read the test status. If any room already submitted, its answers are dropped and its score is never shown. Continue?"
+          : n
           ? `The answers of the ${n} room(s) that already submitted are dropped and their scores are never shown. Those rooms take the new test again. Continue?`
           : "No room has submitted yet. Drop the current test and set a new one?",
     created: "Test set. Step 3 on student screens now shows Start test.",
@@ -216,7 +221,7 @@ export function ChallengePanel() {
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   // 결과 문구는 누른 버튼 바로 밑에 — 한 자리에 모으면 「시험을 냈어요」가 비우기 칸 아래에 붙었다
-  const [msg, setMsg] = useState<{ ok: boolean; text: string; at: "create" | "close" | "clear" } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; at: "pick" | "create" | "close" | "clear" } | null>(null);
   const [clearRoom, setClearRoom] = useState(ROOMS[0]);
   const [meta, setMeta] = useState<ChallengeMeta | null | undefined>(undefined);
   const [photos, setPhotos] = useState<{ id: number; list: string[] } | null>(null);
@@ -280,7 +285,7 @@ export function ChallengePanel() {
     const picked = [...files].slice(0, Math.max(0, room));
     const read = await Promise.allSettled(picked.map(toSquareJpeg));
     const ok = read.flatMap((r) => (r.status === "fulfilled" ? [{ src: r.value, answer: "" }] : []));
-    if (ok.length < picked.length) setMsg({ ok: false, text: c.photoReadFail, at: "create" });
+    if (ok.length < picked.length) setMsg({ ok: false, text: c.photoReadFail, at: "pick" }); // 고른 자리 바로 밑에
     setDrafts((d) => [...d, ...ok].slice(0, EXAM_MAX_PHOTOS));
   };
 
@@ -311,7 +316,7 @@ export function ChallengePanel() {
 
   const create = async () => {
     if (!canCreate) return;
-    if (meta && !window.confirm(c.confirmReplace(!meta.closed_at, submitted.size))) return;
+    if (meta && !window.confirm(c.confirmReplace(!meta.closed_at, st ? submitted.size : null))) return;
     const done = await teacherCall<{ id: number }>(
       "create",
       { action: "create", mode, photos: drafts.map((d) => d.src), answers: drafts.map((d) => d.answer) },
@@ -330,7 +335,7 @@ export function ChallengePanel() {
     await teacherCall("clear", { action: "clear_room", room: Number(clearRoom) }, c.cleared(clearRoom));
   };
 
-  const note = (at: "create" | "close" | "clear") =>
+  const note = (at: "pick" | "create" | "close" | "clear") =>
     msg?.at === at && (
       <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-sm font-bold ${msg.ok ? "text-g1" : "text-red"}`}>
         {msg.text}
@@ -535,6 +540,7 @@ export function ChallengePanel() {
                 }}
               />
             </label>
+            {note("pick")}
 
             {drafts.length > 0 && (
               <ul className="mt-4 flex flex-wrap justify-center gap-3">
@@ -581,7 +587,7 @@ export function ChallengePanel() {
             </button>
             {showCreateHelp && (
               <p id="challenge-create-help" className="mt-2 text-sm leading-relaxed text-txt2">
-                {c.notReady}{missingRequirements.join(" · ")}
+                {c.notReady}{missingRequirements.join("\u00a0· ")}
               </p>
             )}
             {note("create")}

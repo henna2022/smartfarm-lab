@@ -5,7 +5,7 @@
 //   ▸ 읽기 전용(anon GET 만). 물은 보드 앞에서 준다. 데이터 읽기·판정은 ./care.ts.
 //   ▸ 휴대폰에 띄워 둘 화면이라 탭이 가려져 있는 동안은 새로 고치지 않는다.
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { Droplets, Sprout, TriangleAlert } from "lucide-react";
 import { eduConfigured, secondsSince, serverNow, type EduReading } from "@/lib/eduSupabase";
 import { safeGet, safeSet } from "@/lib/sim";
@@ -319,19 +319,19 @@ export default function CarePage() {
                         } as CSSProperties}
                       >
                         {cards.filter((card) => card.status === "off").map((card) => (
-                          <li key={card.room} className="min-w-0 basis-[calc((100%-0.75rem)/3)] sm:basis-[calc((100%-1.5rem)/3)] lg:basis-[calc((100%-(var(--off-columns)-1)*0.75rem)/var(--off-columns))] flex-1">
+                          <li key={card.room} className="min-w-0 basis-[calc((100%-0.375rem)/2)] sm:basis-[calc((100%-1.5rem)/3)] lg:basis-[calc((100%-(var(--off-columns)-1)*0.75rem)/var(--off-columns))]">
                             <article aria-labelledby={`care-${card.room}`} className="h-full rounded-xl border border-brd bg-bg-card px-2 py-2 sm:p-4 shadow-sm">
                               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                                 <h2 id={`care-${card.room}`} className="text-sm sm:text-base font-extrabold text-txt whitespace-nowrap">{c.room(card.room)}</h2>
-                                <span className={`rounded-full px-1.5 py-0.5 sm:px-2 sm:py-1 text-[10px] sm:text-xs font-bold ${TONE.off.chip}`}>
+                                <span className={`rounded-full px-1.5 py-0.5 sm:px-2 sm:py-1 text-xs font-bold ${TONE.off.chip}`}>
                                   {TONE.off.mark} {c.status.off}
                                 </span>
                               </div>
-                              <p className="mt-1 sm:mt-2 text-[11px] sm:text-xs text-txt2 leading-snug sm:leading-relaxed">
+                              <p className="mt-1 sm:mt-2 text-xs text-txt2 leading-snug sm:leading-relaxed">
                                 {card.board === "never" ? c.board.never : c.board[card.board](c.ago(card.age ?? 0))}
                               </p>
                               {card.soil != null && (
-                                <p className="mt-1 text-[11px] sm:text-xs text-txt3 leading-snug sm:leading-relaxed">
+                                <p className="mt-1 text-xs text-txt3 leading-snug sm:leading-relaxed">
                                   <span className="inline-block">{c.soil}</span> <span className="inline-block">({c.lastKnown})</span> <span className="inline-block font-mono font-bold tabular-nums">{card.soil}%</span>
                                 </p>
                               )}
@@ -343,7 +343,7 @@ export default function CarePage() {
                   );
                 }
                 return (
-                  <li key={x.room} className="@container min-w-0 basis-full md:basis-[calc(50%-0.5rem)] xl:basis-[calc(33.333%-0.667rem)] flex-1">
+                  <li key={x.room} className="@container min-w-0 basis-full md:basis-[calc(50%-0.5rem)] xl:basis-[calc(33.333%-0.667rem)]">
                     <article aria-labelledby={`care-${x.room}`} className="h-full bg-bg-card rounded-2xl p-4 sm:p-5 shadow-sm border border-brd grid content-start gap-2 @[600px]:grid-cols-[260px_minmax(0,1fr)] @[600px]:gap-x-8">
                       <div className="min-w-0 grid grid-cols-2 content-start gap-x-3 gap-y-2">
                         <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
@@ -363,7 +363,12 @@ export default function CarePage() {
                         </p>
                         {x.last && (
                           <p className="self-end text-xs sm:text-sm text-txt2 leading-relaxed">
-                            {c.airLine(String(x.last.temp ?? "-"), String(x.last.hum ?? "-"))}
+                            {c.airLine(String(x.last.temp ?? "-"), String(x.last.hum ?? "-")).split(" · ").map((part, i, all) => (
+                              <Fragment key={i}>
+                                {i > 0 && " "}
+                                <span className="inline-block whitespace-nowrap">{part}{i < all.length - 1 ? " ·" : ""}</span>
+                              </Fragment>
+                            ))}
                           </p>
                         )}
                         <p className="text-xs sm:text-sm text-txt2 leading-relaxed">
@@ -438,7 +443,7 @@ function Sparkline({
         {d && <path d={d} fill="none" stroke="#0F4636" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
         {dots && <path d={dots} fill="none" stroke="#0F4636" strokeWidth={5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
       </svg>
-      <figcaption className="flex justify-between text-[11px] text-txt3 mt-0.5">
+      <figcaption className="flex justify-between text-xs text-txt3 mt-0.5">
         <span>{label.start(rangeName)}</span>
         <span>{label.now}</span>
       </figcaption>

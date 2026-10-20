@@ -149,7 +149,7 @@ const COPY = {
     // 체크박스가 켜져 있으면 확인창도 그 사실을 말해야 한다 — 확인창이 서버 세 가지만
     //   열거하는 동안 네 번째(이 PC의 학습 모델)가 조용히 함께 지워지고 있었다.
     confirmResetWithLocal:
-      "리더보드·대결 순위·공통 시험·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
+      "리더보드·대결 순위·공통 시험·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방과 교사용 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
     localTarget: "이 PC 진행 상태·학습 모델·테스트 모드",
     localCleared: "지웠어요",
     noServiceKey:
@@ -176,7 +176,7 @@ const COPY = {
     ),
     resetAllBtn: "모든 방 초기화 (선생님용)",
     resetAllDone: "이 PC의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요.",
-    resetAllConfirm1: "모든 방(1~15번)의 데이터를 초기화할까요?",
+    resetAllConfirm1: "모든 방(1~15번과 교사용 방)의 데이터를 초기화할까요?",
     resetAllConfirm2:
       "이 PC에 저장된 15개 방과 교사용 방의 진행 기록, STEP 2 학습 모델이 지워지고 테스트 모드도 꺼집니다 (다른 PC와 서버 기록은 그대로예요). 되돌릴 수 없어요. 정말 진행할까요?",
     reassignBtn: "방 배정 다시 하기 (선생님용)",
@@ -258,7 +258,7 @@ const COPY = {
     resetFailed: (status: number) => `The reset request failed. (HTTP ${status})`,
     confirmReset: "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It can't be undone. Continue?",
     confirmResetWithLocal:
-      "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It also clears the progress of all 15 rooms and the trained AI model stored on this PC, and turns test mode off. It can't be undone. Continue?",
+      "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It also clears the progress and trained AI models of all 15 rooms and the teacher room stored on this PC, and turns test mode off. It can't be undone. Continue?",
     localTarget: "This PC's progress, model, and test mode",
     localCleared: "Cleared",
     noServiceKey:
@@ -286,7 +286,7 @@ const COPY = {
     ),
     resetAllBtn: "Reset all rooms (for teachers)",
     resetAllDone: "Cleared this PC's 15 rooms, the trained model, and test mode.",
-    resetAllConfirm1: "Reset data for all rooms (1–15)?",
+    resetAllConfirm1: "Reset data for all rooms (1-15 and the teacher room)?",
     resetAllConfirm2:
       "This wipes the progress and STEP 2 trained models of all 15 rooms and the teacher room stored on this PC, and turns test mode off (other PCs and the server are untouched). It can't be undone. Continue?",
     reassignBtn: "Reassign room (for teachers)",
