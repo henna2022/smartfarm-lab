@@ -417,6 +417,11 @@ async function shoot(
   if (maxX != null) x1 = Math.min(x1, maxX);
   if (maxY != null) y1 = Math.min(y1, maxY);
   const clip = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  // 화면(뷰포트) 밖으로 걸친 크롭은 잘린 띠로 찍힌다 — 조용히 쓰지 말고 멈춘다.
+  const vp = page.viewportSize();
+  if (vp && (y1 > vp.height + 1 || x1 > vp.width + 1)) {
+    fail(`${file}: 크롭(${Math.round(x1)}×${Math.round(y1)})이 화면 ${vp.width}×${vp.height} 밖으로 넘칩니다 — 이 캡처의 뷰포트를 키우세요`);
+  }
   if (clip.width > 762) {
     console.warn(`[make_guide_captures] ${file}: 크롭 폭 ${clip.width}px — 760px 예산 초과`);
   }
@@ -882,7 +887,7 @@ async function main() {
     // "이 PC 정리" 구역이 리더보드 15행 아래 y~1560까지 내려간다 — page.screenshot({clip})는
     // 클립이 현재 뷰포트 높이를 넘으면 뷰포트 경계에서 그냥 잘라 버리므로(스크롤해 주지
     //않는다), 뷰포트를 그 구역 아래까지 넉넉히 잡아야 한다.
-    const ctx = await newCtx(browser, { width: 1440, height: 1700 });
+    const ctx = await newCtx(browser, { width: 1440, height: 2800 });
     const page = await ctx.newPage();
     await page.goto(`${BASE_URL}/teacher`, { waitUntil: "networkidle" });
     await hideDevIndicator(page);
@@ -1089,7 +1094,9 @@ async function main() {
     // 1440px에서는 이 칼럼이 1072px라 "왼쪽 끝만 고정하고 오른쪽은 자른다"는 편법을
     // 썼는데, 그러면 박스 오른쪽 테두리가 크롭 밖에서 잘려 "네 변 잘림 금지"를 어긴다.
     // 800px 뷰포트에서는 칼럼이 688px로 줄어 박스 두 개를 완전한 채로 담을 수 있다.
-    const ctx = await newCtx(browser, { width: 800, height: 1400 });
+    // 높이는 넉넉히 — farm_data 주석이 길어지면(4f8dfd8) 규칙 칸이 1400px 아래로 밀려
+    // 화면 밖이 잘린 띠만 찍혔다(0364867, 1504×38). shoot() 의 화면 밖 검사가 막는다.
+    const ctx = await newCtx(browser, { width: 800, height: 2600 });
     await seedRoom(ctx, {
       room: CAPSTONE_ROOM,
       active: { weather: true, yolo: true, sensor: true, camera: true },
