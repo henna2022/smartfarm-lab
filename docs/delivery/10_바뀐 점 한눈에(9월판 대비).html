@@ -43,7 +43,7 @@
   }
   .page-inner > * { flex-shrink: 0; }
   .footer {
-    flex: 0 0 11mm; padding: 0 12mm; display: flex;
+    flex: 0 0 11mm; padding: 0 12mm 3mm; display: flex;
     justify-content: space-between; align-items: center;
     border-top: 1px solid var(--border); font-size: 9.5pt; color: var(--ink3);
   }
@@ -86,7 +86,7 @@
   .reference-grid table { font-size: 10pt; line-height: 1.6; }
   .reference-grid th, .reference-grid td { padding: 2.2mm 2mm; }
   .reference-grid thead { height: 8mm; }
-  .reference-grid tbody th, .reference-grid tbody td { border-bottom-color: #EFEFEF; }
+  .reference-grid tbody th, .reference-grid tbody td { border-bottom-color: #CCCCCC; }
   .mat-table tbody tr { height: 16.4mm; }
   .app-table tbody tr { height: calc(164mm / 7); }
   .mat-table col:first-child { width: 43mm; }
@@ -111,32 +111,32 @@
       </thead>
       <tbody>
         <tr><th scope="row">시간표 세 판</th>
-          <td>156분 한 가지, <span class="keep-tail">휴식 없음</span></td>
-          <td>기본판 162분 · 2시간판 120분 · <span class="keep-tail">3시간판 180분,</span> 휴식은 3시간판만 <span class="keep-tail">7분(19-a장 뒤)</span></td>
+          <td>156분 한 가지(STEP 2 41분), <span class="keep-tail">휴식 없음</span></td>
+          <td>기본판 162분(STEP 2 47분) · 2시간판 120분 · <span class="keep-tail">3시간판 180분,</span> 휴식은 3시간판만 <span class="keep-tail">7분(STEP 2 직후)</span></td>
           <td>회차 시간에 맞는 판 사전 선택, 2시간판은 처음부터 <span class="keep-tail">줄여 진행</span></td></tr>
         <tr><th scope="row">STEP 2 <span class="keep-tail">사진 ·</span> 판단보류</th>
-          <td>견본 32장, 보류는 <span class="keep-tail">75% 미만만</span></td>
-          <td>견본 100장, 내 모종 <span class="keep-tail">「건강한 잎으로 캡처」</span> 4장, 범위 밖 <span class="keep-tail">사진도 판단보류</span></td>
+          <td>견본 32장, 내 사진 클래스당 <span class="keep-tail">2장(병해 잎 포함),</span> 보류는 <span class="keep-tail">75% 미만만</span></td>
+          <td>견본 100장, 내 사진은 건강한 잎만 4장(병해 촬영 없음), <span class="keep-tail">학습 범위 밖 사진도</span> 판단보류</td>
           <td>책상마다 모종 비치, <span class="keep-tail">「다시 찍어요」</span>는 가까이 <span class="keep-tail">재촬영 안내</span></td></tr>
         <tr><th scope="row">⑨ 데이터 편향 찾기</th>
-          <td>8단계, ⑧ 진단 뒤 <span class="keep-tail">STEP 4로</span></td>
-          <td>⑧ 진단은 19-1장 뒤, 잎 모드에 <span class="keep-tail">⑨ 추가(9단계)</span></td>
+          <td>8단계, ⑧ 진단(17장) 뒤 <span class="keep-tail">STEP 4로</span></td>
+          <td>⑧ 진단은 19-1장(한 걸음 더) 뒤, 잎 모드에 <span class="keep-tail">⑨ 추가(9단계)</span></td>
           <td>⑨까지 진행, <span class="keep-tail">「정답 보기」</span> 전 생각 시간, 정확도 <span class="keep-tail">하락은 정상</span></td></tr>
         <tr><th scope="row">STEP 4 마무리</th>
-          <td>웹캠 연결로 완료, 한 문장 <span class="keep-tail">요약</span></td>
+          <td>한 문장 요약 활동 있음<span class="keep-tail">(완료는 그때도 첫 촬영)</span></td>
           <td>첫 <span class="keep-tail">「촬영 · AI 판정」</span>으로 완료, 판정 기록이 저장돼야 <span class="keep-tail">캡스톤 열림</span></td>
           <td>비교 촬영 2~3회(가까이·밝게 / 멀리·어둡게)는 그대로, 요약 문장 <span class="keep-tail">활동 생략</span></td></tr>
         <tr><th scope="row">캡스톤 대결</th>
           <td>공통 시험·대결 없음</td>
           <td>③ AI 공통 시험, ④ 병해·⑤ 생육 대결, 4자리 <span class="keep-tail">자리 코드</span></td>
-          <td>답안 확인 뒤 <span class="keep-tail">「시험 마감하고 정답 공개」</span>, 공통 시험 <span class="keep-tail">점수·정답은</span> 그 뒤 공개(대결 점수는 <span class="keep-tail">바로 보임)</span></td></tr>
+          <td>답안 낸 방 확인 뒤 <span class="keep-tail">「시험 마감하고 정답 공개」</span>, 공통 시험 <span class="keep-tail">점수·정답은</span> 그 뒤 공개(대결 점수는 <span class="keep-tail">바로 보임)</span></td></tr>
         <tr><th scope="row">교사용 <span class="keep-tail">방 ·</span> 테스트 모드</th>
           <td>학생 화면에 테스트 모드 버튼</td>
-          <td>테스트 모드는 /teacher, /teacher/test에서 <span class="keep-tail">켬(12시간</span> 뒤 꺼짐), 0번 방은 <span class="keep-tail">/teacher에서만</span></td>
+          <td>교사용 방(교탁 보드 esp32-00 시연) 신설, <span class="keep-tail">테스트 모드는</span> /teacher·/teacher/test에서 <span class="keep-tail">켬(12시간 뒤 꺼짐)</span></td>
           <td>당일 교탁 PC /teacher에서 테스트 모드 켠 뒤 <span class="keep-tail">「교사용 방 열기 (보드 esp32-00)」로 시연</span></td></tr>
-        <tr><th scope="row">개인 <span class="keep-tail">활동 ·</span> <span class="keep-tail">캡스톤 심화</span></th>
+        <tr><th scope="row">개인 <span class="keep-tail">활동 ·</span> <span class="keep-tail">심화 모듈</span></th>
           <td>짝꿍 묻기·규칙 발표, 심화는 미션 두 개와 이중 경계 <span class="keep-tail">전원(10분)</span></td>
-          <td>짝·발표 없음, 심화는 미션 ①만 전원(미션 ②·이중 경계는 <span class="keep-tail">다 한 학생만)</span></td>
+          <td>짝·발표 없음, 심화는 미션 ①만 <span class="keep-tail">전원(미션 ②·이중 경계는</span> 먼저 끝낸 <span class="keep-tail">학생만)</span></td>
           <td>막히면 짝꿍 대신 손 들기 <span class="keep-tail">안내(3분 룰)</span></td></tr>
       </tbody>
     </table>
@@ -144,13 +144,14 @@
     <section class="block preflight">
       <h2>수업 전 확인</h2>
       <ul class="checklist">
-        <li>자리마다 딸기 모종·웹캠, 보드 17대 전원(교사 <span class="keep-tail">00 포함)</span></li>
+        <li>자리마다 딸기 모종·웹캠, 보드 17대(학생 15·예비 1·교사용 1) <span class="keep-tail">전원</span></li>
         <li>AI 공통 시험 사진 4~10장과 정답 <span class="keep-tail">확보(꾸러미에 없음)</span></li>
         <li>초기화·테스트 모드 비밀번호 두 개 <span class="keep-tail">사전 수령</span></li>
-        <li>06 폴더 통째 교체, 옛 presenter.html 사용 <span class="keep-tail">안 함</span></li>
-        <li>수업 직전 <span class="keep-tail">「실습 데이터 초기화」</span> 뒤 <span class="keep-tail">「시험 내기」,</span> 당일 <span class="keep-tail">「자리 코드표」 인쇄</span></li>
-        <li>2시간판은 교사 PC 다른 방에서 익음 모드 미리 학습, 끝나면 <span class="keep-tail">0번 방 복귀</span></li>
-        <li>학생 PC 모드 전환은 3시간판 대결 뒤에만(잎 모델 <span class="keep-tail">지워짐)</span></li>
+        <li>06 폴더 통째 교체, 발표자 화면은 presenter-0912.html(옛 presenter.html <span class="keep-tail">아님)</span></li>
+        <li>2시간판 익음 시연 모델은 교사 PC 다른 방에서 미리 학습, 끝나면 <span class="keep-tail">「교사용 방 열기」로 복귀</span></li>
+        <li>3시간판도 익음 확장을 교사 시연으로 줄일 대비면 같은 방법으로 <span class="keep-tail">미리 학습</span></li>
+        <li>수업 직전 <span class="keep-tail">「실습 데이터 초기화」(이 PC 지우기는 끈 채)</span> 뒤 <span class="keep-tail">「시험 내기」,</span> <span class="keep-tail">「자리 코드표」 인쇄</span></li>
+        <li>3시간판 딸기 익음 확장은 대결 뒤에만(전환하면 잎 모델 <span class="keep-tail">지워짐)</span></li>
       </ul>
     </section>
   </div>
@@ -167,13 +168,13 @@
       <colgroup><col/><col/></colgroup>
         <thead><tr><th>자료</th><th>바뀐 점</th></tr></thead>
         <tbody>
-          <tr><th scope="row">00 먼저 읽어주세요</th><td>3쪽, 09·10 추가, 공통 시험 사진·자리 코드 안내 추가, 테스트 모드 켜는 <span class="keep-tail">곳(/teacher/test)</span> 변경·당일 학생 PC <span class="keep-tail">규칙 보강</span></td></tr>
-          <tr><th scope="row">01 사용설명서</th><td>38쪽, 공통 시험·대결·교사용 방·자리 코드표 쪽 추가, 문제 <span class="keep-tail">해결은 7장</span></td></tr>
-          <tr><th scope="row">02 수업교안(상세)</th><td>이름 <span class="keep-tail">「수업 교안」</span>, 59쪽, 기호를 말로 풀이, 4절 세 판 시간표, 12절 <span class="keep-tail">캡스톤 대결</span></td></tr>
-          <tr><th scope="row">03 활동지</th><td>22쪽, 활동 7 캡스톤 대결 신설, 윤리 질문은 활동 8, 편향 찾기 <span class="keep-tail">칸 추가</span></td></tr>
-          <tr><th scope="row">04 활동지 답지</th><td>27쪽, 비용·오차 범위·편향·공통 시험·대결 점수식 <span class="keep-tail">정답 추가</span></td></tr>
-          <tr><th scope="row">05 방배정표</th><td>단독 1쪽, esp32-00은 교사용 방(학생 <span class="keep-tail">배정 금지)</span></td></tr>
-          <tr><th scope="row">06 수업슬라이드</th><td>61장에서 66장으로, 새 장 19-1·19-a·40-a·40-b·40-c, index.html <span class="keep-tail">더블클릭으로 열기</span></td></tr>
+          <tr><th scope="row">00 먼저 읽어주세요</th><td>3쪽, 09·10 추가, 공통 시험 사진·자리 코드 안내 추가, 테스트 모드 <span class="keep-tail">켜는 곳(/teacher/test)</span> 변경·당일 학생 PC <span class="keep-tail">규칙 보강</span></td></tr>
+          <tr><th scope="row">01 사용설명서</th><td>22→38쪽, 공통 시험·대결·교사용 방·자리 코드표 쪽 추가, 7장 <span class="keep-tail">문제 해결 16→30가지</span></td></tr>
+          <tr><th scope="row">02 수업교안(상세)</th><td>표지 이름 <span class="keep-tail">「수업 가이드라인」→「수업 교안」,</span> 67→59쪽, 4절 세 판 시간표, 12절 <span class="keep-tail">캡스톤 대결</span></td></tr>
+          <tr><th scope="row">03 활동지</th><td>15→22쪽, 활동 7 캡스톤 대결 신설, 윤리 질문은 활동 8, 편향 찾기 <span class="keep-tail">칸 추가</span></td></tr>
+          <tr><th scope="row">04 활동지 답지</th><td>16→27쪽, 비용·오차 범위·편향·공통 시험·대결 점수식 <span class="keep-tail">정답 추가</span></td></tr>
+          <tr><th scope="row">05 방배정표</th><td>장 번호 없는 1쪽, esp32-00은 리허설용에서 <span class="keep-tail">교사용 방으로(테스트 모드 PC만 제어)</span></td></tr>
+          <tr><th scope="row">06 수업슬라이드</th><td>61→66장(19-1 한 걸음 더, 19-a 편향, 40-a~c 공통 시험·대결·익음), index.html <span class="keep-tail">더블클릭으로 열기</span></td></tr>
           <tr><th scope="row">07 수업대본</th><td>세 판 시간표, 새 장 멘트, 교사용 방 시연 안내, 짝·발표 <span class="keep-tail">활동 삭제</span></td></tr>
           <tr><th scope="row">08 1분 문제해결카드</th><td>5쪽, 7묶음으로 정리, 자리 코드·공통 시험·교사용 방 <span class="keep-tail">대응 추가</span></td></tr>
           <tr><th scope="row">09 딸기익음 사진</th><td>새 자료 1쪽, 3시간판 익음 확장용, 자리 수만큼 <span class="keep-tail">컬러 인쇄</span></td></tr>
@@ -188,12 +189,12 @@
         <thead><tr><th>화면</th><th>바뀐 점</th></tr></thead>
         <tbody>
           <tr><th scope="row">STEP 2</th><td>실험 A·B는 ①-A·①-B로 이름만 변경, <span class="keep-tail">「딸기 익음 (3단계)」</span> <span class="keep-tail">모드 추가</span></td></tr>
-          <tr><th scope="row">STEP 3</th><td>보드는 8~10초마다 저장, 화면은 <span class="keep-tail">2초마다 확인</span></td></tr>
+          <tr><th scope="row">STEP 3</th><td>보드 전송 간격 표기 2초→약 3~10초<span class="keep-tail">(보드·와이파이마다 다름,</span> 느려도 정상), 화면은 <span class="keep-tail">2초마다 확인</span></td></tr>
           <tr><th scope="row">STEP 4</th><td>10월 17일 전에 학습한 모델은 <span class="keep-tail">사용 불가</span></td></tr>
           <tr><th scope="row">캡스톤</th><td>규칙을 바꾸면 실물 연동이 <span class="keep-tail">멈춤</span></td></tr>
-          <tr><th scope="row">마무리 골든벨</th><td>10문항, 새 9번 편향 O/X(정답 X), 자동화 <span class="keep-tail">규칙은 10번</span></td></tr>
-          <tr><th scope="row">공통</th><td>끝 버튼은 <span class="keep-tail">「STEP 1 끝 · 실습실로 ›」</span>처럼 STEP마다(STEP 4는 4/4면 <span class="keep-tail">「캡스톤으로 ›」)</span></td></tr>
-          <tr><th scope="row">교사 화면 /teacher</th><td>보드 현황, 공통 시험, 대결 순위, <span class="keep-tail">「자리 코드표」,</span> <span class="keep-tail">「전자칠판 보기」 추가</span></td></tr>
+          <tr><th scope="row">마무리 퀴즈</th><td>10문항, 새 9번 편향 O/X(정답 X), 자동화 <span class="keep-tail">규칙은 10번</span></td></tr>
+          <tr><th scope="row">공통</th><td>끝 버튼은 <span class="keep-tail">「STEP 1 끝 · 실습실로 ›」</span>처럼 STEP마다(STEP 4는 네 STEP을 다 마치면 <span class="keep-tail">「STEP 4 끝 · 캡스톤으로 ›」)</span></td></tr>
+          <tr><th scope="row">교사 화면 /teacher</th><td>보드 현황, <span class="keep-tail">「스마트팜 관리」,</span> 공통 시험, 대결 순위, <span class="keep-tail">「자리 코드표」,</span> <span class="keep-tail">「전자칠판 보기」 추가</span></td></tr>
         </tbody>
       </table>
     </section>
