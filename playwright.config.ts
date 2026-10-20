@@ -14,14 +14,13 @@ loadEnvConfig(process.cwd());
 //   ▸ 로컬 서버도 .env.local 의 서비스 키로 운영 교육용 DB 에 붙는다. 그래서 어느 쪽이든 쓰기 경로
 //     (/api/score·farm-score·challenge·device·reset, e2e/helpers.ts WRITE_PATHS)는 스펙마다
 //     blockWrites 로 끊어야 운영 데이터가 안전하다. 테스트 모드 켜기(/api/test-mode)는 이 PC 쿠키만 바꾼다.
-//   ▸ 예외: 서버 검증 시험 셋(farm-battle 대결·시험 API 거절, 시험 PIN 무차별 대입 차단, teacher-room
+//   ▸ 예외: 서버 검증 시험 셋(farm-battle 대결·시험 API 배선, 시험 PIN 무차별 대입 차단, teacher-room
 //     교탁 보드 esp32-00)은 서버가 DB 에 닿기 전에 거절하는지 보려고 막지 않은 POST 를 보낸다.
 //     거절 로직이 회귀하면 그 POST 가 그대로 쓰기가 되므로 운영 서버(E2E_BASE_URL)에는 보내지 않는다.
+//     (대결 점수 검사 자체는 Node 함수 시험이라 서버에 보내지 않으므로 여기서 빼지 않는다.)
 //     제목으로 고르므로 셋의 제목을 바꾸면 SERVER_PROBES 도 함께 고친다.
-//     (로컬도 운영 DB 키를 쓰는 한계는 남는다. 키를 가짜로 둔 서버에서만 돌리려면 스펙에 태그를 달고
-//      next.config 의 distDir 을 나눈 두 번째 서버가 필요하다.)
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
-const SERVER_PROBES = /DB 에 닿기 전에 거절한다|무차별 대입 차단|esp32-00 명령은 테스트 모드 PC 에서만 받는다/;
+const SERVER_PROBES = /서버가 DB 에 닿기 전에 거절한다|무차별 대입 차단|esp32-00 명령은 테스트 모드 PC 에서만 받는다/;
 
 export default defineConfig({
   testDir: "./e2e",

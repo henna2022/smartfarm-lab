@@ -54,9 +54,9 @@ vercel --prod     # 배포
 
 - **`npm run preflight`(e2e 회귀 포함)는 `/teacher` 「실습 데이터 초기화」보다 먼저 돌립니다.** 수업 전 순서는 preflight → 초기화 → 시험 내기입니다. 초기화 뒤에 돌리면 회귀 시험 점수가 운영 리더보드에 남을 수 있었습니다.
 
-- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 검증합니다. 2026-10-20 9983c07 기준 9개 파일 112개입니다. `test:e2e`는 smoke·대결·공통 시험·정답 채우기·교사용 방·교사 화면·테스트 모드 페이지 88개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 개수는 `npx playwright test --list`로 다시 셉니다.
+- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 검증합니다. 2026-10-20 29ad8a3 기준 10개 파일 122개입니다. `test:e2e`는 smoke·대결·공통 시험·정답 채우기·교사용 방·교사 화면·관리 화면·테스트 모드 페이지 98개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 개수는 `npx playwright test --list`로 다시 셉니다.
 
-- **서버 검증 시험 3개**(`e2e/farm-battle.spec.ts`의 대결·시험 API 거절, 시험 PIN 무차별 대입 차단, `e2e/teacher-room.spec.ts`의 교탁 보드 esp32-00 명령)는 막을 수 없는 진짜 POST 를 보내 서버가 DB 에 닿기 전에 거절하는지 봅니다. 로컬 서버도 운영 교육용 DB 키를 쓰므로, 거절 로직이 회귀하면 쓰기가 운영 DB·보드로 나갈 수 있습니다. 프로덕션 상대 실행(`E2E_BASE_URL`)에서는 `playwright.config.ts`가 이 셋을 뺍니다.
+- **서버 검증 시험 3개**(`e2e/farm-battle.spec.ts`의 대결·시험 API 배선, 시험 PIN 무차별 대입 차단, `e2e/teacher-room.spec.ts`의 교탁 보드 esp32-00 명령)는 막을 수 없는 진짜 POST 를 보내 서버가 DB 에 닿기 전에 거절하는지 봅니다. 로컬 서버도 운영 교육용 DB 키를 쓰므로, 거절 로직이 회귀하면 쓰기가 운영 DB·보드로 나갈 수 있습니다. 대결 점수 검사 자체는 서버에 보내지 않는 Node 함수 시험(`app/api/farm-score/check`)으로 따로 봅니다. 프로덕션 상대 실행(`E2E_BASE_URL`)에서는 `playwright.config.ts`가 이 셋을 뺍니다.
 
 - **환경변수** (모두 `vercel env add` 후 **재배포**해야 반영됩니다)
 

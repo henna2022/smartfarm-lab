@@ -17,7 +17,7 @@
 #   04_활동지_답지(교사용).pdf       ← docs/스마트팜실습실_활동지_답지.pdf
 #   05_방배정표(인쇄용).pdf          ← docs/스마트팜실습실_방배정표_인쇄용.pdf
 #   06_수업슬라이드/                 ← deck/ (_sections 빼고 그대로, 원본에 없는 파일·_sections 는 지움)
-#   06_수업슬라이드/README.md        ← deck/README.md 의 「## 6-a」 앞까지(교사용 판, 수정 이력·개발 메모 뺌)
+#   (deck/README.md 는 교사용 판이다. 수정 이력·개발 메모가 들어가면 멈춘다)
 #   07_수업대본.docx                 ← docs/스마트팜실습실_수업대본.md            (make_daebon_docx.py, 낱말 대조)
 #   08_수업중_1분_문제해결카드.pdf    ← docs/delivery/08_수업중_1분_문제해결카드.md (make_docpdf.mjs)
 #   09_딸기익음_사진(3시간판).pdf     ← docs/스마트팜실습실_딸기익음_사진.pdf
@@ -88,13 +88,10 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
-echo "▶ 생성: 00·08 PDF, 07 docx, 06 README (임시 폴더)"
-grep -q '^## 6-a' deck/README.md || die "deck/README.md 에 「## 6-a」 머리글이 없어 06 교사용 README 를 자를 수 없습니다"
-awk '/^## 6-a/{exit} /^\*\*덱 원본 주의\*\*/{next} {print}' deck/README.md \
-  | sed 's/`deck` 폴더를 통째로/`06_수업슬라이드` 폴더를 통째로/' > "$TMP/06_README.md"
-devword="$(grep -nE 'Codex|gpt-|수정 이력|_sections|docs/|`deck` 폴더' "$TMP/06_README.md" || true)"
-[ -z "$devword" ] || die "06 교사용 README 에 개발 메모가 남았습니다(deck/README.md 1~6절 확인):
+devword="$(grep -nE 'Codex|gpt-|수정 이력|_sections|docs/|`deck` 폴더' deck/README.md || true)"
+[ -z "$devword" ] || die "deck/README.md(꾸러미 06 에 그대로 들어감)에 개발 메모가 있습니다:
 $devword"
+echo "▶ 생성: 00·08 PDF, 07 docx (임시 폴더)"
 node scripts/make_docpdf.mjs "$DOC00" "$TMP/00_먼저 읽어주세요.pdf"
 node scripts/make_docpdf.mjs "$DOC08" "$TMP/08_수업중_1분_문제해결카드.pdf"
 "$PY" scripts/make_daebon_docx.py --src "$DAEBON" --out "$TMP/07_수업대본.docx" \
@@ -119,20 +116,18 @@ if [ -d "$SLIDES" ]; then
   [ -z "$gone" ] || printf '  06 에서 지움(덱 원본에 없음):\n%s\n' "$gone"
 fi
 mkdir -p "$SLIDES"
-rsync -a --delete --delete-excluded --exclude _sections --exclude .DS_Store --exclude README.md deck/ "$SLIDES/"
-cp "$TMP/06_README.md" "$SLIDES/README.md"
+rsync -a --delete --delete-excluded --exclude _sections --exclude .DS_Store deck/ "$SLIDES/"
 
 echo "▶ 검사"
 fail=0
 same() { if cmp -s "$1" "$2"; then echo "  같음  $3"; else echo "  다름  $3"; fail=1; fi; }
 while IFS='|' read -r name src; do same "$src" "$DEST/$name" "$name ← $src"; done <<< "$COPIES"
 while read -r name; do same "$TMP/$name" "$DEST/$name" "$name ← 생성"; done <<< "$GENERATED"
-if d="$(diff -rq -x _sections -x .DS_Store -x README.md deck "$SLIDES")" && [ ! -e "$SLIDES/_sections" ]; then
+if d="$(diff -rq -x _sections -x .DS_Store deck "$SLIDES")" && [ ! -e "$SLIDES/_sections" ]; then
   echo "  같음  06_수업슬라이드/ ← deck/ ($(find "$SLIDES" -type f | wc -l | tr -d ' ')개 파일, _sections 없음)"
 else
   echo "  다름  06_수업슬라이드/ ← deck/"; echo "$d"; [ ! -e "$SLIDES/_sections" ] || echo "  _sections/ 가 남아 있음"; fail=1
 fi
-same "$TMP/06_README.md" "$SLIDES/README.md" "06_수업슬라이드/README.md ← deck/README.md 1~6절"
 for f in "$DEST"/0*.pdf; do
   echo "  $(pdfinfo "$f" 2>/dev/null | awk '/^Pages:/{print $2}')쪽  $(basename "$f")"
 done
