@@ -87,6 +87,9 @@ const COPY = {
     remove: (i: number) => `사진 ${i} 빼기`,
     create: "시험 내기",
     creating: "내는 중…",
+    notReady: "아직 낼 수 없어요: ",
+    morePhotos: (n: number) => `사진 ${n}장 더`,
+    unanswered: (n: number) => `정답 안 고른 사진 ${n}장`,
     confirmReplace: "새 시험을 내면 지금 시험은 닫히고 결과는 이 화면에서 내려가요. 진행할까요?",
     created: "시험을 냈어요. 학생 화면 ③에 「시험 시작」이 켜져요.",
     clearTitle: "방 기록 비우기",
@@ -147,6 +150,9 @@ const COPY = {
     remove: (i: number) => `Remove photo ${i}`,
     create: "Set test",
     creating: "Setting…",
+    notReady: "Not ready yet: ",
+    morePhotos: (n: number) => `${n} more photo(s)`,
+    unanswered: (n: number) => `${n} photo(s) without an answer`,
     confirmReplace: "Setting a new test closes the current one and removes its results from this screen. Continue?",
     created: "Test set. Step 3 on student screens now shows Start test.",
     clearTitle: "Clear a room",
@@ -257,6 +263,14 @@ export function ChallengePanel() {
     drafts.length >= EXAM_MIN_PHOTOS && drafts.length <= EXAM_MAX_PHOTOS && drafts.every((d) => d.answer) && !!pin.trim() && !busy &&
     challengeAvailable();
 
+  const unanswered = drafts.filter((d) => !d.answer).length;
+  const missingRequirements = [
+    drafts.length < EXAM_MIN_PHOTOS ? c.morePhotos(EXAM_MIN_PHOTOS - drafts.length) : null,
+    unanswered ? c.unanswered(unanswered) : null,
+    !pin.trim() ? (lang === "en" ? "password" : c.pin) : null,
+  ].filter(Boolean);
+  const showCreateHelp = !busy && challengeAvailable() && missingRequirements.length > 0;
+
   const create = async () => {
     if (!canCreate) return;
     if (meta && !meta.closed_at && !window.confirm(c.confirmReplace)) return;
@@ -288,7 +302,7 @@ export function ChallengePanel() {
   const submitted = new Set(st?.rooms ?? []);
 
   return (
-    <section className="mt-6 min-w-0 rounded-3xl bg-bg-card p-5 shadow-sm sm:p-8 break-keep">
+    <section className="mt-6 min-w-0 rounded-2xl bg-bg-card p-5 shadow-sm sm:p-6 break-keep">
       <h2 className="flex items-center gap-2 text-xl font-extrabold">
         <ClipboardCheck className="h-5 w-5 shrink-0 text-g1" />
         {c.title}
@@ -323,7 +337,7 @@ export function ChallengePanel() {
       ) : (
         <div className="mt-6">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base font-extrabold leading-relaxed text-g1">
-            <span className={`rounded-full px-3 py-1 text-sm ${meta.closed_at ? "bg-g1 text-bg-card" : "bg-g5 text-orange"}`}>
+            <span className={`rounded-full px-3 py-1 text-sm ${meta.closed_at ? "bg-g1 text-bg-card" : "bg-[#FFF8E7] text-[#B45309]"}`}>
               {meta.closed_at ? c.stateClosed : c.stateOpen}
             </span>
             {c.current(list?.length ?? 0, meta.mode, fmtTime(meta.created_at, lang))}
@@ -508,10 +522,16 @@ export function ChallengePanel() {
               type="button"
               onClick={create}
               disabled={!canCreate}
+              aria-describedby={showCreateHelp ? "challenge-create-help" : undefined}
               className="mt-4 rounded-xl bg-g1 px-5 py-2.5 text-sm font-extrabold text-bg-card disabled:cursor-not-allowed disabled:opacity-40"
             >
               {busy ? c.creating : c.create}
             </button>
+            {showCreateHelp && (
+              <p id="challenge-create-help" className="mt-2 text-sm leading-relaxed text-txt2">
+                {c.notReady}{missingRequirements.join(" · ")}
+              </p>
+            )}
           </div>
 
           <div className="border-t border-brd pt-5">

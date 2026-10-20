@@ -685,7 +685,7 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
             <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer p-3 rounded-2xl hover:bg-bg-main">
               <span className="block text-2xl font-extrabold text-g1 leading-none">{c.roomShort(x.room)}</span>
               <span
-                className={`mt-2 block text-sm font-bold whitespace-nowrap ${
+                className={`mt-2 block text-sm lg:text-lg font-bold whitespace-nowrap ${
                   x.tone === "ok" ? "text-g1" : x.tone === "quiet" ? "text-[#B45309]" : "text-txt3"
                 }`}
               >
@@ -840,10 +840,10 @@ function FarmBattleBoard() {
           <table className="w-full text-base lg:text-lg">
             <thead>
               <tr className="text-txt3 bg-[#F7F7F4] text-sm">
-                <th className="text-left font-bold px-3 py-2.5">{c.thRank}</th>
-                <th className="text-left font-bold px-3 py-2.5">{t.thRoom}</th>
-                <th className="text-left font-bold px-3 py-2.5">{c.thGrowth}</th>
-                <th className="text-left font-bold px-3 py-2.5">{c.thDisease}</th>
+                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thRank}</th>
+                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{t.thRoom}</th>
+                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thGrowth}</th>
+                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thDisease}</th>
                 <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{t.thUpdated}</th>
               </tr>
             </thead>
@@ -857,7 +857,7 @@ function FarmBattleBoard() {
                     {t.roomLabel(r.room)}
                     {mixed && <span className="text-sm font-bold text-txt3">{c.modeTag(modeOf(r))}</span>}
                   </td>
-                  <td className="px-3 py-2.5 font-mono font-extrabold text-xl lg:text-2xl text-g1 whitespace-nowrap">
+                  <td className={`px-3 py-2.5 font-mono font-extrabold text-xl lg:text-2xl whitespace-nowrap ${r.growth_score != null && r.growth_score < 0 ? "text-red" : "text-g1"}`}>
                     {r.growth_score != null ? c.won(r.growth_score) : "-"}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-txt2 whitespace-nowrap">
@@ -1073,9 +1073,9 @@ export default function TeacherPage() {
                     <table className="w-full text-base lg:text-lg">
                       <thead>
                         <tr className="text-txt3 bg-[#F7F7F4] text-sm">
-                          <th className="text-left font-bold px-3 py-2.5">{c.thRoom}</th>
-                          <th className="text-left font-bold px-3 py-2.5">{c.thAcc}</th>
-                          <th className="text-left font-bold px-3 py-2.5">{c.thSamples}</th>
+                          <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thRoom}</th>
+                          <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thAcc}</th>
+                          <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thSamples}</th>
                           <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">
                             {c.thUpdated}
                           </th>
@@ -1122,7 +1122,7 @@ export default function TeacherPage() {
 
           {/* 리더보드 길이는 올라온 방 수에 따라 달라 두 단 높이를 맞출 수 없다 — 오른쪽 단을
               스크롤에 따라오게 해 옆이 비어 보이지 않게 한다 (헤더 64px 아래) */}
-          <div className="mt-6 lg:mt-0 lg:sticky lg:top-24 space-y-6 min-w-0">
+          <div className="mt-6 lg:-m-2 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto thin-scroll lg:p-2 space-y-6 min-w-0">
             {/* 미설정 빌드에는 지울 서버 데이터가 없다 — 패널을 띄우면 눌러 봐야 HTTP 503 만 남는다 */}
             {configured ? (
               <ResetPanel />

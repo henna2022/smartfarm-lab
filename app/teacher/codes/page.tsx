@@ -119,7 +119,7 @@ export default function RoomCodesPage() {
             {sheet.codes.map(({ room, code }) => (
               <li
                 key={room}
-                className="flex flex-col items-center rounded-2xl border-2 border-dashed border-brd bg-bg-card px-3 py-5 print:break-inside-avoid print:rounded-none print:py-6"
+                className="flex flex-col items-center rounded-2xl border-2 border-dashed border-brd bg-bg-card px-3 py-5 print:border-[#8A8A8A] print:break-inside-avoid print:rounded-none print:py-6"
               >
                 <span className="text-lg font-extrabold text-txt">{c.room(room)}</span>
                 <span className="mt-1 font-mono text-5xl font-extrabold tracking-[0.15em] text-g1">{code}</span>

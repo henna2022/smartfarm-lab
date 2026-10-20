@@ -1,9 +1,10 @@
 "use client";
 
 // ━━━ 전자칠판 보기 — 캡스톤 대결·공통 시험 순위판 (/teacher/board?view=farm|exam) ━━━
-//   교실 앞 전자칠판(1920×1080·3840×2160)에 4~6 m 떨어져 읽는 화면. /teacher 는 본문 폭 1200px 에
+//   교실 앞 전자칠판(1920×1080·3840×2160)을 교실 뒤 6~8 m 에서 읽는 화면. /teacher 는 본문 폭 1200px 에
 //   다른 칸과 함께 길게 이어져 순위표가 몇 화면 아래에 있었다. 여기는 15개 방이 스크롤 없이
-//   한 화면에 들어가고, 글자는 화면 높이에 맞춰 커진다. 읽기만 한다(쓰기 경로 없음).
+//   한 화면에 들어가고, 글자는 화면 높이에 맞춰 커진다. 대결은 두 단(8+7)으로 나눠 행 글자를
+//   1080 에서 약 61px 로 키웠다(2026-10-20). 읽기만 한다(쓰기 경로 없음).
 //   ▸ 공통 시험은 마감 전에는 답안 낸 방 번호만, 마감하면 순위와 정답(/api/challenge status).
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -34,6 +35,8 @@ const COPY = {
     won: (v: number) => `${v.toLocaleString("ko-KR")}원`,
     pts: (v: number) => `${v}점`,
     mode: (m: string) => (m === "ripe" ? "익음" : "잎"),
+    group: (m: string) => m === "ripe" ? "익음 모드" : "잎 모드",
+    unposted: "아직 안 올린 방",
     farmPosted: (n: number) => `15개 방 중 ${n}개 방이 점수를 올렸어요`,
     examOpen: "진행 중",
     examClosed: "마감 · 정답 공개",
@@ -45,7 +48,7 @@ const COPY = {
     farmMissing: "대결 순위표가 아직 없어요. migration-008-farm-scores.sql 을 실행해 주세요.",
     examMissing: "공통 시험 표가 아직 없어요. migration-009-challenge.sql 을 실행해 주세요.",
     answer: (a: string) => `정답 ${a}`,
-    photoStat: (ok: number, hold: number, wrong: number) => `○ ${ok} · △ ${hold} · × ${wrong}`,
+    photoStat: (ok: number, hold: number, wrong: number) => `맞힘 ${ok} · 보류 ${hold} · 틀림 ${wrong}`,
     photoAlt: (i: number) => `시험 사진 ${i}`,
   },
   en: {
@@ -62,6 +65,8 @@ const COPY = {
     won: (v: number) => `₩${v.toLocaleString("en-US")}`,
     pts: (v: number) => `${v} pts`,
     mode: (m: string) => (m === "ripe" ? "ripeness" : "leaf"),
+    group: (m: string) => m === "ripe" ? "Ripeness mode" : "Leaf mode",
+    unposted: "Rooms not posted yet",
     farmPosted: (n: number) => `${n} of 15 rooms have posted`,
     examOpen: "Open",
     examClosed: "Closed · answers shown",
@@ -73,7 +78,7 @@ const COPY = {
     farmMissing: "The battle table isn't there yet. Run migration-008-farm-scores.sql.",
     examMissing: "The common test table isn't there yet. Run migration-009-challenge.sql.",
     answer: (a: string) => `Answer: ${a}`,
-    photoStat: (ok: number, hold: number, wrong: number) => `○ ${ok} · △ ${hold} · × ${wrong}`,
+    photoStat: (ok: number, hold: number, wrong: number) => `correct ${ok} · hold ${hold} · wrong ${wrong}`,
     photoAlt: (i: number) => `Test photo ${i}`,
   },
 } as const;
@@ -84,8 +89,10 @@ const className = (mode: TaskKey, key: string, lang: Lang) => {
   return c ? (lang === "en" ? c.nameEn : c.name) : key;
 };
 
-// 화면 높이·폭에 맞춰 커지는 글자 — 1080 에서 행 글자 약 36px, 2160 에서 약 72px
-const T_ROW = "text-[min(3.4vh,2.1vw)]";
+// 화면 높이·폭에 비례해 확대한다. 시험은 15행, 대결은 두 단에 맞춘다.
+const T_ROW = "text-[min(3.6vh,2.025vw)]";
+const T_FARM = "text-[min(5.65vh,3.18vw)]";
+const T_FARM_HEAD = "text-[min(3vh,1.69vw)]";
 const T_HEAD = "text-[min(2.2vh,1.4vw)]";
 
 function Banner({ text }: { text: string }) {
@@ -119,52 +126,84 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
     };
   }, []);
   const list = (rows ?? []).filter((r) => r.growth_score != null || r.disease_score != null);
-  const { sorted, g, d } = sortFarm(list);
+  const { sorted, g } = sortFarm(list);
   const mixed = mixedModes(list);
   const missing = ROOMS.map(Number).filter((n) => !list.some((r) => r.room === n));
   const status = `${c.farmPosted(list.length)}${at ? ` · ${c.updated(fmtTime(at, lang))}` : ""}`;
   useEffect(() => onStatus(status), [status, onStatus]);
 
+  type Slot = { kind: "group"; label: string } | { kind: "room"; room: number; r: FarmScoreRow | null };
+  const slots: Slot[] = [];
+  sorted.forEach((r, i) => {
+    if (mixed && (i === 0 || modeOf(sorted[i - 1]) !== modeOf(r))) {
+      slots.push({ kind: "group", label: c.group(modeOf(r)) });
+    }
+    slots.push({ kind: "room", room: r.room, r });
+  });
+  if (mixed && missing.length) slots.push({ kind: "group", label: c.unposted });
+  missing.forEach((room) => slots.push({ kind: "room", room, r: null }));
+  let split = Math.ceil(slots.length / 2);
+  if (slots[split - 1]?.kind === "group") split -= 1;
+  const columns = [slots.slice(0, split), slots.slice(split)];
+  // 둘째 단이 그룹 중간에서 시작해도 해당 모드를 바로 읽을 수 있게 한다.
+  if (mixed && columns[1][0]?.kind === "room") {
+    const group = slots.slice(0, split).reverse().find((slot) => slot.kind === "group");
+    if (group) columns[1].unshift(group);
+  }
+  const slotCount = Math.max(...columns.map((column) => column.length));
+
   if (failed && !rows) return <Banner text={farmScoresAvailable() ? c.failed : c.farmMissing} />;
   return (
     <div className="flex h-full min-h-0 flex-col gap-[1.2vh]">
       {failed && <Banner text={c.failed} />}
-      <div role="table" className="grid min-h-0 flex-1 grid-cols-[0.85fr_1.15fr_1.45fr_1.3fr] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
-        <div role="row" className={`contents font-bold text-txt2 ${T_HEAD}`}>
-          {[c.rank, c.room, c.growth, c.disease].map((h) => (
-            <span key={h} role="columnheader" className="bg-bg-main px-[2vw] py-[1vh] text-right">
-              {h}
-            </span>
-          ))}
-        </div>
-        {[...sorted.map((r) => ({ room: r.room, r })), ...missing.map((room) => ({ room, r: null }))].map(({ room, r }) => {
-          const first = r && g.get(room) === 1;
-          const cell = `flex items-center whitespace-nowrap border-t border-brd px-[2vw] ${T_ROW} ${first ? "bg-g5" : ""}`;
-          return (
-            <div role="row" key={room} className="contents">
-              <span role="cell" className={`${cell} justify-end font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>
-                {r && g.has(room) ? c.rankN(g.get(room)!) : "-"}
-              </span>
-              <span role="cell" className={`${cell} justify-end font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>
-                {c.roomN(room)}
-                {mixed && r && <span className={`ml-[0.6vw] font-bold text-txt3 ${T_HEAD}`}>{c.mode(modeOf(r))}</span>}
-              </span>
-              <span role="cell" className={`${cell} justify-end font-mono font-extrabold tabular-nums ${r?.growth_score != null ? "text-g1" : "text-txt3"}`}>
-                {r?.growth_score != null ? c.won(r.growth_score) : "-"}
-              </span>
-              <span role="cell" className={`${cell} justify-end gap-[0.8vw] font-mono tabular-nums ${r?.disease_score != null ? "text-txt" : "text-txt3"}`}>
-                {r?.disease_score != null ? (
-                  <>
-                    <span className="font-extrabold">{c.pts(r.disease_score)}</span>
-                    <span className={`font-bold text-txt3 ${T_HEAD}`}>{c.rankN(d.get(room)!)}</span>
-                  </>
-                ) : (
-                  "-"
-                )}
-              </span>
+      <div role="table" className="grid min-h-0 flex-1 grid-cols-2 gap-[1.2vw]">
+        {columns.map((column, columnIndex) => (
+          <div
+            key={columnIndex}
+            role="rowgroup"
+            className="grid min-h-0 min-w-0 overflow-hidden rounded-3xl border border-brd bg-bg-card"
+            style={{ gridTemplateRows: `auto repeat(${slotCount}, minmax(0, 1fr))` }}
+          >
+            <div
+              role={columnIndex === 0 ? "row" : undefined}
+              aria-hidden={columnIndex === 1 ? true : undefined}
+              className={`grid grid-cols-[21%_18%_39%_22%] items-center bg-bg-main font-bold leading-tight text-txt2 ${T_FARM_HEAD}`}
+            >
+              {[c.rank, c.room, c.growth, c.disease].map((h, i) => (
+                <span key={h} role={columnIndex === 0 ? "columnheader" : undefined} className={`py-[1vh] ${i < 2 ? "px-[1vw] text-left" : "px-[0.6vw] text-right"}`}>
+                  {h}
+                </span>
+              ))}
             </div>
-          );
-        })}
+            {column.map((slot, index) => {
+              if (slot.kind === "group") return (
+                <div key={`group-${columnIndex}-${index}`} aria-hidden="true" className={`flex items-center border-t-2 border-g2 bg-g5 px-[1vw] font-extrabold text-g1 ${T_FARM_HEAD}`}>
+                  {slot.label}
+                </div>
+              );
+              const { room, r } = slot;
+              const first = r && g.get(room) === 1;
+              const cell = "flex min-w-0 items-center whitespace-nowrap px-[1vw]";
+              return (
+                <div role="row" key={room} className={`grid min-h-0 grid-cols-[21%_18%_39%_22%] border-t-2 border-brd leading-none tabular-nums ${lang === "en" ? T_ROW : T_FARM} ${first ? "bg-g5" : (index + (columnIndex ? split : 0)) % 2 === 1 ? "bg-bg-main" : "bg-bg-card"}`}>
+                  <span role="cell" className={`${cell} font-extrabold ${first ? "bg-g1 text-bg-card" : "text-txt2"}`}>
+                    {r && g.has(room) ? c.rankN(g.get(room)!) : "-"}
+                  </span>
+                  <span role="cell" className={`${cell} font-extrabold ${r ? "text-txt" : "text-txt3"}`}>
+                    {c.roomN(room)}
+                    {mixed && <span className="sr-only"> {r ? c.mode(modeOf(r)) : c.unposted}</span>}
+                  </span>
+                  <span role="cell" className={`${cell} px-[0.6vw]! justify-end font-mono font-extrabold ${r?.growth_score != null ? r.growth_score < 0 ? "text-red" : "text-g1" : "text-txt3"}`}>
+                    {r?.growth_score != null ? c.won(r.growth_score) : "-"}
+                  </span>
+                  <span role="cell" className={`${cell} px-[0.6vw]! justify-end font-mono font-extrabold ${r?.disease_score != null ? "text-txt" : "text-txt3"}`}>
+                    {r?.disease_score != null ? c.pts(r.disease_score) : "-"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -217,7 +256,7 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   const closed = !!meta?.closed_at && !!st?.closed;
   const submitted = new Set(st?.rooms ?? []);
   const statusLine = meta
-    ? `${meta.closed_at ? c.examClosed : c.examOpen} · ${c.examSubmitted(submitted.size)}${at ? ` · ${c.updated(fmtTime(at, lang))}` : ""}`
+    ? `${meta.closed_at ? `${c.examClosed} · ${c.examSubmitted(submitted.size)}` : c.examOpen}${at ? ` · ${c.updated(fmtTime(at, lang))}` : ""}`
     : "";
   useEffect(() => onStatus(statusLine), [statusLine, onStatus]);
 
@@ -256,29 +295,42 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   const rankOf = (r: ResultRow) => 1 + results.filter((o) => o.score > r.score).length;
   const sorted = [...results].sort((a, b) => b.score - a.score || a.wrong - b.wrong || a.room - b.room);
   const missing = ROOMS.map(Number).filter((n) => !results.some((r) => r.room === n));
-  const photoRows = Math.ceil((list?.length ?? 0) / 2);
-  const compactPhotos = (list?.length ?? 0) > 6;
+  const photoCount = list?.length ?? 0;
+  const compactPhotos = photoCount > 6;
+  const photoColumns = photoCount <= 4 || compactPhotos ? 2 : 3;
+  const photoRows = Math.max(1, Math.ceil(photoCount / photoColumns));
+  // 마지막 줄이 덜 차면(5·7·9장) 그 줄 카드가 남는 폭을 나눠 가진다. 격자 한 칸을 lastRow 로 쪼갠다
+  const lastRow = photoCount % photoColumns;
+  const unit = lastRow || 1;
+  const wide = (i: number) => lastRow > 0 && i >= photoCount - lastRow;
+  // 사진 한 변은 목록 상자(ul) 기준으로 한 번만 정해 모든 카드가 같은 크기, 넓은 카드도 사진은 같고 글자가 옆으로
+  const side = compactPhotos
+    ? `calc((100cqh - ${photoRows - 1} * 0.8vw) / ${photoRows} - 1.2vw)`
+    : `min(calc((100cqw - ${photoColumns - 1} * 0.8vw) / ${photoColumns} - 1.2vw), calc((100cqh - ${photoRows - 1} * 0.8vw) / ${photoRows} - 1.2vw - 8vh))`;
   return (
-    <div className="grid h-full min-h-0 grid-cols-[1.2fr_1fr] gap-[1.4vw]">
-      <div role="table" className="grid min-h-0 grid-cols-[0.75fr_0.85fr_1.5fr_1.5fr] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
+    <div
+      className="grid h-full min-h-0 gap-[1.4vw]"
+      style={{ gridTemplateColumns: photoCount <= 4 ? "minmax(0, 1fr) 37vw" : "minmax(0, 1fr) 53vw" }}
+    >
+      <div role="table" className="grid min-h-0 grid-cols-[18%_16%_33%_33%] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
         <div role="row" className={`contents font-bold text-txt2 ${T_HEAD}`}>
-          {[c.rank, c.room, c.score, c.counts].map((h) => (
-            <span key={h} role="columnheader" className="bg-bg-main px-[0.8vw] py-[1vh] text-right">
+          {[c.rank, c.room, c.score, c.counts].map((h, i) => (
+            <span key={h} role="columnheader" className={`bg-bg-main py-[1vh] ${i < 2 ? "px-[1vw] text-left" : `px-[0.5vw] text-right ${i === 3 ? "border-l border-brd" : ""}`}`}>
               {h}
             </span>
           ))}
         </div>
-        {[...sorted.map((r) => ({ room: r.room, r })), ...missing.map((room) => ({ room, r: null as ResultRow | null }))].map(({ room, r }) => {
+        {[...sorted.map((r) => ({ room: r.room, r })), ...missing.map((room) => ({ room, r: null as ResultRow | null }))].map(({ room, r }, index) => {
           const first = r && rankOf(r) === 1;
-          const cell = `flex items-center whitespace-nowrap border-t border-brd px-[0.8vw] ${T_ROW} ${first ? "bg-g5" : ""}`;
+          const cell = `flex items-center whitespace-nowrap border-t-2 border-brd px-[1vw] leading-none ${T_ROW} ${first ? "bg-g5" : index % 2 === 1 ? "bg-bg-main" : ""}`;
           return (
             <div role="row" key={room} className="contents">
-              <span role="cell" className={`${cell} justify-end font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>{r ? c.rankN(rankOf(r)) : "-"}</span>
-              <span role="cell" className={`${cell} justify-end font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>{c.roomN(room)}</span>
-              <span role="cell" className={`${cell} justify-end font-mono font-extrabold tabular-nums ${r ? "text-g1" : "text-txt3"}`}>
+              <span role="cell" className={`${cell} justify-start font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>{r ? c.rankN(rankOf(r)) : "-"}</span>
+              <span role="cell" className={`${cell} justify-start font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>{c.roomN(room)}</span>
+              <span role="cell" className={`${cell} px-[0.5vw]! justify-end font-mono font-extrabold tabular-nums ${r ? "text-g1" : "text-txt3"}`}>
                 {r ? `${r.score} / ${max}` : "-"}
               </span>
-              <span role="cell" className={`${cell} justify-end font-mono tabular-nums text-txt2`}>
+              <span role="cell" className={`${cell} border-l px-[0.5vw]! justify-end font-mono tabular-nums text-txt2`}>
                 {r ? `${r.correct} · ${r.held} · ${r.wrong}` : "-"}
               </span>
             </div>
@@ -287,24 +339,39 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
       </div>
       {list && (
         <ul
-          className="grid min-h-0 grid-cols-2 gap-[0.8vw]"
-          style={{ gridTemplateRows: `repeat(${photoRows}, minmax(0, 1fr))` }}
+          className="[container-type:size] grid min-h-0 min-w-0 gap-[0.8vw]"
+          style={{
+            gridTemplateColumns: `repeat(${photoColumns * unit}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${photoRows}, minmax(0, 1fr))`,
+          }}
         >
           {list.map((src, i) => {
             const a = st?.answers?.[i];
             const n = st?.photos?.[i];
+            const row = compactPhotos || wide(i);
             return (
               <li
                 key={i}
-                className={`flex min-h-0 min-w-0 items-center justify-center gap-[0.7vw] rounded-2xl border border-brd bg-bg-card p-[0.6vw] ${
-                  list.length % 2 === 1 && i === list.length - 1 ? "col-span-2" : ""
-                } ${compactPhotos ? "" : "flex-col"}`}
+                style={{ gridColumn: `span ${wide(i) ? photoColumns : unit}` }}
+                className={`flex min-h-0 min-w-0 gap-[0.7vw] rounded-2xl border border-brd bg-bg-card p-[0.6vw] ${row ? "flex-row items-center" : "flex-col items-start"}`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={c.photoAlt(i + 1)} className={`aspect-square shrink-0 rounded-xl object-cover ${compactPhotos ? "h-[min(10vh,5.6vw)]" : list.length <= 4 ? "h-[min(20vh,11vw)]" : "h-[min(14vh,8vw)]"}`} />
-                <div className="min-w-0">
-                  {a && <p className={`whitespace-nowrap font-extrabold text-txt ${T_HEAD}`}>{c.answer(className(meta.mode, a, lang))}</p>}
-                  {n && <p className={`mt-[0.5vh] whitespace-nowrap text-right font-mono font-bold tabular-nums text-txt2 ${T_HEAD}`}>{c.photoStat(n.ok, n.hold, n.wrong)}</p>}
+                <div className="aspect-square shrink-0" style={{ width: side }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={c.photoAlt(i + 1)} className="h-full w-full rounded-xl object-contain" />
+                </div>
+                <div className={`min-w-0 ${row ? "flex-1" : "w-full"}`}>
+                  {/* 좁으면 「정답」 뒤에서만 꺾인다(「건강한 / 잎」처럼 이름 중간에서 꺾이지 않게) */}
+                  {a && <p className="flex flex-wrap gap-x-[0.3em] font-extrabold leading-tight text-txt text-[min(2.6vh,1.4625vw)]">
+                    {c.answer(className(meta.mode, a, lang)).split(/ (.*)/).filter(Boolean).map((part, index) => (
+                      <span key={index} className="whitespace-nowrap">{index > 0 ? " " : ""}{part}</span>
+                    ))}
+                  </p>}
+                  {/* 넓은 카드(5장의 아랫줄)는 글자 칸이 좁아 맞힘·보류·틀림을 한 줄씩 */}
+                  {n && <p className={`mt-[0.5vh] flex text-left font-bold leading-tight tabular-nums text-txt2 text-[min(2.2vh,1.2375vw)] ${row && !compactPhotos ? "flex-col" : "flex-wrap gap-x-[0.3em]"}`}>
+                    {c.photoStat(n.ok, n.hold, n.wrong).split(" · ").map((part, index) => (
+                      <span key={index} className="whitespace-nowrap">{index > 0 ? (row && !compactPhotos ? " " : " · ") : ""}{part}</span>
+                    ))}
+                  </p>}
                 </div>
               </li>
             );
@@ -326,7 +393,7 @@ function Board() {
       <header className="mb-[2vh] flex items-center justify-between gap-[2vw]">
         <div className="min-w-0">
           <h1 className="text-[min(4.8vh,3vw)] font-extrabold leading-tight text-g1">{view === "exam" ? c.exam : c.farm}</h1>
-          <p className={`mt-[0.5vh] font-bold text-txt2 ${T_HEAD}`}>{statusLine}</p>
+          <p className={`mt-[0.5vh] font-bold text-txt2 text-[min(2.8vh,1.575vw)]`}>{statusLine}</p>
         </div>
         <nav className="flex shrink-0 gap-[0.8vw]">
           {(["farm", "exam"] as const).map((v) => (
