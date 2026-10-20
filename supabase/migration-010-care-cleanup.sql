@@ -1,0 +1,156 @@
+-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+-- 마이그레이션 010 · 측정값 정리와 남은 1회성 명령 정리 (2026-10-20)
+--
+--   ▸ 배경 1 (용량): 2026-10-20 실측 보드 전송 간격은 약 3초다(esp32-07 중앙값).
+--     15대를 밤낮으로 켜 두면 하루 약 76MB 가 쌓여 약 6일이면 무료 플랜 한도 500MB 에 닿는다.
+--     그 순간 DB 가 읽기 전용이 되어 수업이 멈춘다. 지금까지는 지우는 작업이 없었다.
+--   ▸ 배경 2 (펌프): 꺼진 보드에 남은 pump_on=true·probe_pin 은 보드가 켜지자마자, 측정값을
+--     보내기도 전에 읽혀 4초(23번 탐구는 1초) 급수된다. firmware/src/main.cpp 의 loop 는
+--     pollControl 을 postReading 보다 먼저 돌고, 보드 쿨다운은 RAM 에만 있어 재부팅하면 사라진다.
+--     지금까지 되돌리는 주체는 보드 자신뿐이었다.
+--   ▸ 배경 3 (시각 위조): anon 은 sensor_readings 에 created_at 까지 적어 넣을 수 있었다.
+--     미래 시각 한 행이면 그 보드는 화면마다 「켜짐」으로 보이고, migration-007 간격 검사가
+--     max(created_at) 를 믿어 진짜 측정값을 그 시각까지 조용히 버린다. 과거 시각 행은 간격
+--     검사에 걸리지 않아 한 번에 수천 행씩 밀어 넣을 수 있다. 펌웨어는 device_id·temp·hum·soil
+--     네 칸만, 요청마다 한 행씩 보내므로(schema.sql) 시각을 DB 가 정해도 달라지는 것이 없다.
+--     (한 요청에 같은 보드 여러 행을 넣으면 모두 같은 시각이 되어 migration-007 이 첫 행만 남긴다.)
+--
+--   ▸ 하는 일
+--     0) sensor_readings_stamp_now: INSERT 때 created_at 을 언제나 now() 로 덮는다.
+--        이미 들어간 미래 시각 행(지금보다 5분 넘게 뒤)은 이 파일을 실행할 때 지운다.
+--     1) prune_sensor_readings(): 매일 03:30(KST)
+--        · 3시간 넘은 측정값은 UTC 30분 경계마다 첫 30초 안의 행만 남긴다.
+--          /teacher/care 흐름 그래프가 읽는 창 그대로다(app/teacher/care/care.ts sampleTimes·WINDOW_SEC 30).
+--          3시간 경계는 30분 경계에 들어 있어 7일 보기도 그대로 나온다. 둘을 바꾸면 이 함수도 고친다.
+--        · 14일 넘은 행은 지운다.
+--        · 보드마다 가장 최근 1행은 기간과 상관없이 남긴다(관리 화면 「꺼짐 n일 전」과 마지막 값).
+--     2) expire_device_commands(): 매분. pump_on·probe_pin 이 2분 넘게 그대로면 지운다.
+--        살아 있는 보드는 5~16초(길어도 45초) 안에 가져가 스스로 되돌린다.
+--        보드는 자가 리셋 말고는 devices 에 쓰지 않으므로, 꺼진 보드의 updated_at 은 마지막 명령 시각이다.
+--        이 파일을 실행하는 순간에도 한 번 돈다.
+--     3) cron 실행 기록은 이틀치만 남긴다.
+--   ▸ 바꾸지 않는 것: migration-007 의 측정 간격(1초), 보드·펌웨어, 수업 화면.
+--   ▸ 지우기는 파일 크기를 줄이지 않는다. 지운 자리를 다음 날 다시 써서 더 커지지 않게 할 뿐이다.
+--     15대 상시 켜짐, 3초 간격 기준 정상 상태는 약 200MB 다.
+--   ▸ 사용법: 수업이 없을 때, 보드 전원을 켜기 전에 SQL Editor 에 전체를 붙여 넣고 Run.
+--     매일 정리는 한 번에 수십만 행을 지워 몇 초~수십 초 걸릴 수 있어 새벽에 돈다.
+--     여러 번 실행해도 안전하다. 앱 배포와 순서 상관없다.
+--     마지막 결과 줄의 「pg_cron 켜짐」이 false 면 대시보드 Integrations → Cron
+--     (또는 Database → Extensions)에서 pg_cron 을 켜고 다시 Run 한다.
+--     0)~2)의 함수와 지금 남은 명령 지우기는 그와 상관없이 이미 적용된다.
+-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+-- 0) 측정 시각은 DB 가 정한다 (같은 시점 트리거는 이름순: stamp_now 가 throttle 보다 먼저 돈다)
+create or replace function public.sensor_readings_stamp_now()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.created_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists sensor_readings_stamp_now on public.sensor_readings;
+create trigger sensor_readings_stamp_now
+  before insert on public.sensor_readings
+  for each row execute function public.sensor_readings_stamp_now();
+
+-- 이미 들어간 미래 시각 행. 남아 있으면 그 보드의 진짜 측정값이 계속 버려진다
+delete from public.sensor_readings where created_at > now() + interval '5 minutes';
+
+-- 1) 측정값 솎기·보관
+create or replace function public.prune_sensor_readings()
+returns integer
+language sql
+as $$
+  with gone as (
+    delete from public.sensor_readings r
+     where r.created_at < now() - interval '3 hours'
+       and (r.created_at < now() - interval '14 days'
+            or mod(extract(epoch from r.created_at)::numeric, 1800) >= 30)
+       and r.created_at < (select max(s.created_at)
+                             from public.sensor_readings s
+                            where s.device_id = r.device_id)
+    returning 1
+  )
+  select count(*)::integer from gone;
+$$;
+
+-- 2) 남은 1회성 명령 지우기
+create or replace function public.expire_device_commands()
+returns integer
+language sql
+as $$
+  with done as (
+    update public.devices
+       set pump_on = false, probe_pin = null
+     where (pump_on or probe_pin is not null)
+       and updated_at < now() - interval '2 minutes'
+    returning 1
+  )
+  select count(*)::integer from done;
+$$;
+
+-- PostgREST RPC 로 부를 수 없게 한다(예약 작업은 postgres 로 돈다)
+revoke all on function public.prune_sensor_readings()  from public, anon, authenticated;
+revoke all on function public.expire_device_commands() from public, anon, authenticated;
+
+-- 지금 남아 있는 명령을 바로 한 번 지운다(보드가 모두 꺼져 있어 남은 것은 전부 묵은 명령)
+select public.expire_device_commands();
+
+-- 3) 예약 작업. 실패하면 이 블록만 취소되고 위 내용은 그대로 적용된다
+do $$
+begin
+  create extension if not exists pg_cron with schema pg_catalog;
+  grant usage on schema cron to postgres;
+  grant all privileges on all tables in schema cron to postgres;
+  -- 같은 이름이면 덮어쓴다(여러 번 실행해도 작업이 늘지 않는다). 시각은 UTC 기준
+  perform cron.schedule('edu-expire-device-commands', '* * * * *',
+                        'select public.expire_device_commands()');
+  perform cron.schedule('edu-prune-sensor-readings', '30 18 * * *',   -- 매일 03:30 KST
+                        'select public.prune_sensor_readings()');
+  perform cron.schedule('edu-prune-cron-log', '40 18 * * *',          -- 매일 03:40 KST
+                        $c$delete from cron.job_run_details where end_time < now() - interval '2 days'$c$);
+exception when others then
+  raise warning 'pg_cron 예약을 걸지 못했습니다: %', sqlerrm;
+end
+$$;
+
+-- 결과 (SQL Editor 는 마지막 결과만 보여 준다)
+select
+  exists (select 1 from pg_extension where extname = 'pg_cron')               as "pg_cron 켜짐",
+  pg_size_pretty(pg_database_size(current_database()))                         as "DB 크기",
+  (select count(*) from public.sensor_readings)                                as "측정값 행 수",
+  (select count(*) from public.devices where pump_on or probe_pin is not null) as "남은 명령";
+
+-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+-- 검증
+--   1) 예약 작업 3개: select jobname, schedule, active from cron.job where jobname like 'edu-%';
+--   2) 2분 뒤, 그리고 다음 날 실행 기록:
+--        select j.jobname, d.status, d.return_message, d.start_time
+--          from cron.job_run_details d join cron.job j using (jobid)
+--         order by d.start_time desc limit 10;          → succeeded
+--   3) 첫 정리를 바로 하려면(수업 밖에서): select public.prune_sensor_readings();
+--   4) 크기: select pg_size_pretty(pg_total_relation_size('public.sensor_readings'));
+--   5) /teacher/care 7일 보기: 꺼진 보드의 「꺼짐 n일 전」과 흐름 선이 그대로인지
+--   6) 보드를 켠 뒤 측정값이 계속 쌓이는지(STEP 3 그래프가 평소대로 움직이면 정상).
+--      시각 덮어쓰기 확인: insert into sensor_readings (device_id, temp, created_at)
+--      values ('esp32-16', 20, '2099-01-01'); → 들어간 행의 created_at 이 지금 시각
+--
+-- (되돌리기) 구조만 되돌린다. 이미 지운 측정값·지운 명령·실행 기록은 돌아오지 않는다.
+--   예약을 먼저 지운 뒤 함수를 지운다. pg_cron 이 켜진 적 없으면 첫 문장은 건너뛴다.
+--   pg_cron 확장 자체는 다른 예약이 쓸 수 있으니 지우지 않는다.
+-- select cron.unschedule(jobname) from cron.job
+--  where jobname in ('edu-expire-device-commands','edu-prune-sensor-readings','edu-prune-cron-log');
+-- drop function if exists public.expire_device_commands();
+-- drop function if exists public.prune_sensor_readings();
+-- drop trigger if exists sensor_readings_stamp_now on public.sensor_readings;
+-- drop function if exists public.sensor_readings_stamp_now();
+--
+-- (한도를 넘어 읽기 전용이 됐을 때, Supabase 문서 절차)
+-- set session characteristics as transaction read write;
+-- truncate public.sensor_readings;          -- 파일 크기가 바로 줄어드는 확실한 방법(전부 지움)
+-- set default_transaction_read_only = 'off';
+-- (일부만 지우려면 prune 뒤 vacuum full public.sensor_readings; 표를 잠그므로 수업 밖에서)
+-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
