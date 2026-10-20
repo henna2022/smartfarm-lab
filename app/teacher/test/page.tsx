@@ -95,7 +95,7 @@ export default function TestModePage() {
       </div>
       <p className="mt-2 text-base leading-relaxed text-txt2">{c.desc}</p>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-2 lg:items-start">
+      <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <section className="rounded-2xl bg-bg-card p-6 shadow-sm">
           <p role="status" className={`text-lg font-extrabold ${on ? "text-g1" : "text-txt2"}`}>
             {on ? c.on : c.off}
