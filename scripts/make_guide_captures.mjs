@@ -1175,7 +1175,8 @@ async function main() {
     // 테두리 없는 평범한 텍스트라 걸치는 요소가 없다.
     // ① 규칙 칸 — placeholder 문장("if soil < 40: give_water()") 글자를 가리지 않게
     // 그 문장이 끝난 뒤 빈 배경 쪽에 둔다.
-    const mark1 = { x: r.ta.x + 230, y: r.ta.y + r.ta.h / 2, n: 1 };
+    // 글자 크기가 바뀌면(0bb6de2 코드 14px) 문장 끝 위치도 바뀌므로, 고정 거리 대신 칸 오른쪽 끝 빈 곳에.
+    const mark1 = { x: r.ta.x + r.ta.w - 28, y: r.ta.y + r.ta.h / 2, n: 1 };
     const mark2 = { x: r.addBtn.x + r.addBtn.w / 2, y: r.addBtn.y - 14, n: 2 };
     // ③ 추가된 규칙 카드 — "센서" 칩(카드 왼쪽 위)을 덮지 않게 카드 왼쪽 바깥
     // 여백(감싸는 section의 안쪽 패딩, 빈 배경)에 둔다.
