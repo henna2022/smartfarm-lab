@@ -21,9 +21,9 @@
 | 마무리 퀴즈 | 골든벨 퀴즈 | 클라이언트 |
 | 선생님 확인 | 방 번호·스테이션 진행 코드(예: `R07-…`)를 전체화면으로 표시. 교사가 순회 없이 일괄 확인 | 로컬 (무서버) |
 
-선생님 전용 화면 `/teacher`에는 방별 리더보드(10초 갱신)와 실습 데이터 초기화 패널이 있습니다. 방 배정 없이 열립니다.
+선생님 전용 화면 `/teacher`에는 방별 리더보드(10초 갱신)·캡스톤 대결 순위표·AI 공통 시험(시험 내기·마감·방 기록 비우기)·테스트 모드 칸·「교사용 방 열기」(0번 방, 교탁 보드 esp32-00)·실습 데이터 초기화 패널이 있습니다. 방 배정 없이 열립니다. 딸린 화면은 `/teacher/board`(전자칠판 보기, 대결·시험 순위), `/teacher/codes`(자리 코드표), `/teacher/care`(15대 흙 수분 관리, 읽기 전용), `/teacher/test`(테스트 모드 켜기·끄기)입니다.
 
-보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 격자 범위 검사 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요 · 요청 제한), `app/api/device`(보드 제어 쓰기 프록시 · IP/보드별 제한), `app/api/score`(리더보드 기록 쓰기 프록시), `app/api/reset`(실습 데이터 초기화 · PIN 서버 검사 · 분당 8회), `app/api/test-mode`(단계 잠금 해제 비밀번호 검사).
+보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 격자 범위 검사 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요 · 요청 제한), `app/api/device`(보드 제어 쓰기 프록시 · IP/보드별 제한), `app/api/score`(리더보드 기록 쓰기 프록시), `app/api/reset`(실습 데이터 초기화 · PIN 서버 검사 · 분당 8회), `app/api/test-mode`(단계 잠금 해제 비밀번호 검사), `app/api/farm-score`(캡스톤 대결 점수 · 규칙으로 서버가 다시 계산 · 서비스 키로만 씀), `app/api/challenge`(AI 공통 시험 내기·답안·마감·채점 · 서비스 키로만 씀), `app/api/room-code`(자리 코드표·코드 확인 · 틀린 코드는 방마다 분당 8회). 모두 9개입니다.
 
 요청 제한의 기준이 되는 요청자 IP는 [`lib/rateLimit.ts`](lib/rateLimit.ts)의 `clientIp()` 한 곳에서 정한다. `x-forwarded-for`의 맨 왼쪽 값은 클라이언트가 직접 써 보낼 수 있어(요청마다 바꾸면 제한이 통째로 무력화된다) 쓰지 않고, 앞단이 채우는 `x-vercel-forwarded-for` → `x-real-ip` → `x-forwarded-for`의 맨 오른쪽 순으로 읽는다.
 
@@ -44,19 +44,20 @@
 ```bash
 npm run dev       # 개발 서버
 npm run build     # 프로덕션 빌드
-npm run test:e2e       # Playwright 회귀 (로컬 dev 서버 자동 기동, 접근성·375px 은 건너뜀)
+npm run test:e2e       # Playwright 회귀 (로컬 dev 서버 자동 기동, 접근성·375px·서버 검증 시험 셋은 건너뜀)
 npm run test:a11y      # 접근성 (critical/serious 0)
 npm run test:mobile    # 375px 폭
-npm run test:e2e:prod  # test:e2e 를 배포된 프로덕션 상대로 실행 (서버 검증 시험 3개는 빼고)
+npm run test:e2e:prod  # test:e2e 를 배포된 프로덕션 상대로 실행
+npm run test:probes    # 서버 검증 시험 셋만 (서버 검사 코드를 고친 날, 로컬에서만)
 npm run preflight      # 수업 전 원커맨드 점검 (lint·build·서버 키·프로덕션 회귀·접근성·375px)
 vercel --prod     # 배포
 ```
 
 - **`npm run preflight`(e2e 회귀 포함)는 `/teacher` 「실습 데이터 초기화」보다 먼저 돌립니다.** 수업 전 순서는 preflight → 초기화 → 시험 내기입니다. 초기화 뒤에 돌리면 회귀 시험 점수가 운영 리더보드에 남을 수 있었습니다.
 
-- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 검증합니다. 2026-10-20 29ad8a3 기준 10개 파일 122개입니다. `test:e2e`는 smoke·대결·공통 시험·정답 채우기·교사용 방·교사 화면·관리 화면·테스트 모드 페이지 98개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 개수는 `npx playwright test --list`로 다시 셉니다.
+- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 검증합니다. 2026-10-20 e5c5217 기준 10개 파일 123개입니다. `test:e2e`는 smoke·대결·공통 시험·정답 채우기·교사용 방·교사 화면·관리 화면·테스트 모드 페이지 96개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 아래 서버 검증 시험 3개는 `test:probes`로만 돕니다. 개수는 `npx playwright test --list`(서버 검증 셋을 뺀 수)로 다시 셉니다.
 
-- **서버 검증 시험 3개**(`e2e/farm-battle.spec.ts`의 대결·시험 API 배선, 시험 PIN 무차별 대입 차단, `e2e/teacher-room.spec.ts`의 교탁 보드 esp32-00 명령)는 막을 수 없는 진짜 POST 를 보내 서버가 DB 에 닿기 전에 거절하는지 봅니다. 로컬 서버도 운영 교육용 DB 키를 쓰므로, 거절 로직이 회귀하면 쓰기가 운영 DB·보드로 나갈 수 있습니다. 대결 점수 검사 자체는 서버에 보내지 않는 Node 함수 시험(`app/api/farm-score/check`)으로 따로 봅니다. 프로덕션 상대 실행(`E2E_BASE_URL`)에서는 `playwright.config.ts`가 이 셋을 뺍니다.
+- **서버 검증 시험 3개**(`e2e/farm-battle.spec.ts`의 대결·시험 API 배선, 시험 PIN 무차별 대입 차단, `e2e/teacher-room.spec.ts`의 교탁 보드 esp32-00 명령)는 막을 수 없는 진짜 POST 를 보내 서버가 DB 에 닿기 전에 거절하는지 봅니다. 로컬 서버도 운영 교육용 DB 키를 쓰므로, 거절 로직이 회귀하면 쓰기가 운영 DB·보드로 나갈 수 있습니다. 대결 점수 검사 자체는 서버에 보내지 않는 Node 함수 시험(`app/api/farm-score/check`)으로 따로 봅니다. 그래서 `playwright.config.ts`가 이 셋을 기본 실행(로컬·운영 모두)에서 빼고, `npm run test:probes`(`SERVER_PROBES=1`)일 때만 이 셋만 돌립니다. `app/api/challenge`·`device`·`test-mode`의 거절 검사를 고친 날, 로컬에서만 돌립니다.
 
 - **환경변수** (모두 `vercel env add` 후 **재배포**해야 반영됩니다)
 

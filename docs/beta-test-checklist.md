@@ -32,7 +32,7 @@
 
 - [x] 커밋·푸시 완료(2026-07-26, `real-lab`): 보안(서버 경유 쓰기·migration 004·005), `/teacher` 분리, 캡스톤 온도 조건 분리, QA 반영 수정 2건
 - [x] **프로덕션 배포 완료**(2026-07-26): 배포본 상대 회귀 42종 통과, `/teacher`·`/api/device`·`/api/reset`·`/api/test-mode` 정상 응답 확인
-- [x] 검증 통과: tsc·lint·build, 로컬·프로덕션 회귀 각각 전량(2026-07-26 당시 42종), 접근성 위반 0건. 지금 회귀 시험은 9개 파일 112개(smoke 48 · 대결 13 · 공통 시험 8 · 정답 채우기 8 · 교사용 방 4 · 교사 화면 5 · 테스트 모드 페이지 2 · a11y 12 · mobile 12, 기준: 2026-10-20 · f715ad7). `npm run test:e2e`는 a11y·mobile을 뺀 88개만 돌린다(둘은 `A11Y=1`·`MOBILE=1`이 없으면 건너뜀). 접근성·375px는 `npm run test:a11y`·`npm run test:mobile`로 따로 돌린다
+- [x] 검증 통과: tsc·lint·build, 로컬·프로덕션 회귀 각각 전량(2026-07-26 당시 42종), 접근성 위반 0건. 지금 회귀 시험은 10개 파일 123개(smoke 51 · 대결 15 · 공통 시험 8 · 정답 채우기 8 · 관리 화면 4 · 교사용 방 4 · 교사 화면 7 · 테스트 모드 페이지 2 · a11y 12 · mobile 12, 기준: 2026-10-20 · e5c5217). `npm run test:e2e`는 a11y·mobile과 서버 검증 시험 셋을 뺀 96개만 돌린다(a11y·mobile은 `A11Y=1`·`MOBILE=1`이 없으면 건너뜀). 접근성·375px는 `npm run test:a11y`·`npm run test:mobile`로 따로 돌린다. 서버 검증 셋(대결·시험 API 배선, 시험 PIN 무차별 대입 차단, 교탁 보드 esp32-00)은 막지 않은 POST 가 운영 DB 키를 가진 서버로 나가므로, `app/api/challenge`·`device`·`test-mode`의 거절 검사를 고친 날에만 로컬에서 `npm run test:probes`로 돌린다
 - [x] 배포 후 `npm run test:e2e:prod` 재실행: 전량 통과(당시 42종)
 - [ ] 배포본에서 신규 화면 육안 확인: `/teacher` 접속, 리더보드 표시, 초기화 패널 PIN 입력
 
@@ -223,6 +223,7 @@ npm run test:e2e         # 로컬 회귀
 npm run test:e2e:prod    # 배포본 회귀
 npm run test:a11y        # 접근성
 npm run test:mobile      # 375px
+npm run test:probes      # 서버 검증 시험 셋(서버 검사 코드를 고친 날, 로컬에서만)
 vercel --prod            # 배포 (사용자가 직접 실행)
 ```
 

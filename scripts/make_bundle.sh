@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # 배포 꾸러미(경기공유학교) 00~09 를 저장소 원본에서 한 번에 다시 만든다.
 #
-#   scripts/make_bundle.sh <꾸러미 폴더> [--no-backup]
+#   scripts/make_bundle.sh <꾸러미 폴더> [--no-backup] [--allow-dirty]
 #
-# 꾸러미 폴더는 미리 있어야 하고, 맨 위에는 00~09 로 시작하는 꾸러미 파일만 있어야 한다(빈 폴더는 됨).
+# 꾸러미 폴더는 미리 있어야 하고, 맨 위에는 아래 꾸러미 이름(00~09)만 있어야 한다(빈 폴더는 됨).
+# 다른 것(「05_… 2.pdf」 같은 iCloud 충돌 사본 포함)이 있으면 백업·복사 전에 멈춘다.
+# docs·deck 에 커밋 안 된 변경이 있어도 멈춘다. 그대로 넣으려면 --allow-dirty.
 # 덮어쓰기 전에 상위 폴더의 _백업/ 아래 「<폴더>_날짜-시각」으로 통째 복사해 둔다. 성공하면 지워도 된다.
 # --no-backup 은 시험 빌드(빈 폴더·스크래치 폴더)에만 쓴다. 실제 꾸러미 폴더에 쓰면 중간에 실패했을 때
 # 되돌릴 곳이 없다.
@@ -30,26 +32,21 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="${PYTHON:-python3}"
 BACKUP=1
+DIRTY_OK=0
 DEST=""
 for a in "$@"; do
   case "$a" in
     --no-backup) BACKUP=0 ;;
+    --allow-dirty) DIRTY_OK=1 ;;
     -*) echo "모르는 옵션: $a" >&2; exit 2 ;;
     *) [ -z "$DEST" ] || { echo "꾸러미 폴더는 하나만 줍니다." >&2; exit 2; }; DEST="$a" ;;
   esac
 done
 die() { echo "멈춤: $*" >&2; exit 1; }
-[ -n "$DEST" ] || die "사용법: scripts/make_bundle.sh <꾸러미 폴더> [--no-backup]"
+[ -n "$DEST" ] || die "사용법: scripts/make_bundle.sh <꾸러미 폴더> [--no-backup] [--allow-dirty]"
 [ -d "$DEST" ] || die "꾸러미 폴더가 없습니다: $DEST (새로 만들 때는 빈 폴더를 먼저 만듭니다)"
 DEST="$(cd "$DEST" && pwd -P)"
 case "$DEST/" in "$(cd "$ROOT" && pwd -P)/"*) die "꾸러미 폴더가 저장소 안입니다: $DEST" ;; esac
-odd=""
-for e in "$DEST"/* "$DEST"/.[!.]*; do
-  [ -e "$e" ] || continue
-  case "$(basename "$e")" in 0[0-9]_*|.DS_Store) ;; *) odd="$odd\n  $(basename "$e")" ;; esac
-done
-[ -z "$odd" ] || die "꾸러미가 아닌 것이 들어 있습니다(00~09 로 시작하지 않음):$(printf '%b' "$odd")"
-
 # 꾸러미 이름|원본(저장소 기준). 복사만 하는 것들.
 COPIES="01_사용설명서(교사용).pdf|docs/스마트팜실습실_사용설명서.pdf
 02_수업교안(상세).pdf|docs/스마트팜실습실_수업_가이드라인.pdf
@@ -64,6 +61,19 @@ GENERATED="00_먼저 읽어주세요.pdf
 07_수업대본.docx
 08_수업중_1분_문제해결카드.pdf"
 
+# 맨 위 이름 대조는 덮어쓰기 전에 한다(-ef 는 한글 NFC·NFD 차이를 같은 파일로 본다).
+odd=""
+for e in "$DEST"/* "$DEST"/.[!.]*; do
+  [ -e "$e" ] || continue
+  [ "$(basename "$e")" = .DS_Store ] && continue
+  known=0
+  while IFS='|' read -r name _; do if [ "$e" -ef "$DEST/$name" ]; then known=1; fi; done <<< "$COPIES
+$GENERATED
+06_수업슬라이드"
+  [ "$known" = 1 ] || odd="$odd\n  $(basename "$e")"
+done
+[ -z "$odd" ] || die "꾸러미 이름이 아닌 것이 들어 있습니다(옮기거나 지운 뒤 다시):$(printf '%b' "$odd")"
+
 cd "$ROOT"
 while IFS='|' read -r _ src; do [ -f "$src" ] || die "원본이 없습니다: $src"; done <<< "$COPIES"
 for src in "$DOC00" "$DOC08" "$DAEBON"; do [ -f "$src" ] || die "원본이 없습니다: $src"; done
@@ -74,7 +84,11 @@ $conflict"
 
 echo "▶ 원본: $(git rev-parse --short HEAD 2>/dev/null || echo '?') ($ROOT)"
 dirty="$(git status --porcelain -- docs deck 2>/dev/null || true)"
-[ -z "$dirty" ] || printf '  주의: 커밋 안 된 원본 변경이 그대로 들어갑니다:\n%s\n' "$dirty"
+if [ -n "$dirty" ]; then
+  [ "$DIRTY_OK" = 1 ] || die "docs·deck 에 커밋 안 된 변경이 있습니다(커밋한 뒤 다시, 그대로 넣으려면 --allow-dirty):
+$dirty"
+  printf '  주의: 커밋 안 된 원본 변경이 그대로 들어갑니다(--allow-dirty):\n%s\n' "$dirty"
+fi
 
 TMP="$(mktemp -d)"
 touched=0; bk=""
@@ -131,14 +145,7 @@ fi
 for f in "$DEST"/0*.pdf; do
   echo "  $(pdfinfo "$f" 2>/dev/null | awk '/^Pages:/{print $2}')쪽  $(basename "$f")"
 done
-for e in "$DEST"/0*; do
-  known=0
-  while IFS='|' read -r name _; do if [ "$e" -ef "$DEST/$name" ]; then known=1; fi; done <<< "$COPIES
-$GENERATED
-06_수업슬라이드"
-  [ "$known" = 1 ] || { echo "  원본 없음(지우지 않음, 옮기거나 지운 뒤 다시)  $(basename "$e")"; fail=1; }
-done
-[ "$fail" = 0 ] || { echo "▶ 실패: 위 「다름」·「원본 없음」을 확인하세요." >&2; exit 1; }
+[ "$fail" = 0 ] || { echo "▶ 실패: 위 「다름」을 확인하세요." >&2; exit 1; }
 
 # 폴더 이름의 날짜를 오늘(안 파일의 판)로 맞춘다. 같은 이름이 이미 있으면 바꾸지 않는다.
 today="$(date +%Y-%m-%d)"

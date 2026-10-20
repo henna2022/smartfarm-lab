@@ -16,11 +16,14 @@ loadEnvConfig(process.cwd());
 //     blockWrites 로 끊어야 운영 데이터가 안전하다. 테스트 모드 켜기(/api/test-mode)는 이 PC 쿠키만 바꾼다.
 //   ▸ 예외: 서버 검증 시험 셋(farm-battle 대결·시험 API 배선, 시험 PIN 무차별 대입 차단, teacher-room
 //     교탁 보드 esp32-00)은 서버가 DB 에 닿기 전에 거절하는지 보려고 막지 않은 POST 를 보낸다.
-//     거절 로직이 회귀하면 그 POST 가 그대로 쓰기가 되므로 운영 서버(E2E_BASE_URL)에는 보내지 않는다.
+//     로컬 서버도 운영 키를 쓰므로 거절 로직이 회귀하면 그 POST 가 그대로 운영 쓰기가 된다. 그래서
+//     기본 실행(로컬·운영 모두)에서는 빼고, SERVER_PROBES=1(npm run test:probes)일 때만 이 셋만 돌린다.
+//     서버 검사 코드(app/api/challenge·device·test-mode)를 고친 날 로컬에서만 돌린다.
 //     (대결 점수 검사 자체는 Node 함수 시험이라 서버에 보내지 않으므로 여기서 빼지 않는다.)
 //     제목으로 고르므로 셋의 제목을 바꾸면 SERVER_PROBES 도 함께 고친다.
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const SERVER_PROBES = /서버가 DB 에 닿기 전에 거절한다|무차별 대입 차단|esp32-00 명령은 테스트 모드 PC 에서만 받는다/;
+const runProbes = !!process.env.SERVER_PROBES;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -29,7 +32,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1, // dev 서버 최초 컴파일 경합을 피해 순차 실행 (전체 ~1분대)
   retries: 0, // 재시도 없이 green이어야 통과로 본다
-  grepInvert: process.env.E2E_BASE_URL ? SERVER_PROBES : undefined,
+  grep: runProbes ? SERVER_PROBES : undefined,
+  grepInvert: runProbes ? undefined : SERVER_PROBES,
   reporter: [["list"]],
   use: {
     baseURL,
