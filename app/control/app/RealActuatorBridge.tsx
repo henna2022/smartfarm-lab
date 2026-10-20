@@ -80,6 +80,7 @@ const REAL_BRIDGE_COPY = {
     pumpSent: "급수 1회 (4초) 보냄",
     pumpCooldown: (n: number) => `급수 대기 · 물넘침 방지 ${n}초 남음`,
     pumpIdle: "펌프 대기 (조건 미충족)",
+    pumpRefused: "물 주기 명령을 보내지 않았어요",
     pumpCapped: (n: number) => `급수 ${n}회를 다 썼어요. 연동을 껐다 켜면 다시 시작해요`,
     evaluatedAt: (t: string) => `${t} 평가`,
     liveReading: (r: { temp: number | null; hum: number | null; soil: number | null; at: string }) => (
@@ -152,6 +153,7 @@ const REAL_BRIDGE_COPY = {
     pumpSent: "Sent 1 watering (4s)",
     pumpCooldown: (n: number) => `Watering on hold · anti-overflow cooldown, ${n}s left`,
     pumpIdle: "Pump idle (condition not met)",
+    pumpRefused: "Watering command not sent",
     pumpCapped: (n: number) =>
       `All ${n} waterings for this link are used. Turn the link off and on to start over`,
     evaluatedAt: (t: string) => `Evaluated ${t}`,
@@ -220,7 +222,7 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
     firedIds: number[];
     ledOn: boolean | null; // null = LED 규칙이 없어서 건드리지 않음
     fanOn: boolean | null; // null = 환기팬 규칙이 없어서 건드리지 않음
-    pump: "sent" | "cooldown" | "capped" | "idle" | null; // null = 물 주기 규칙 없음
+    pump: "sent" | "cooldown" | "capped" | "refused" | "idle" | null; // null = 물 주기 규칙 없음 · refused = 서버 거절(이유는 error 줄)
     cooldownLeft: number; // pump가 "cooldown"일 때 남은 초
   } | null>(null);
 
@@ -345,8 +347,9 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
 
       // 펌프: 발동 시 1회 급수(보드가 4초 후 스스로 끔) — 단, 60초 쿨다운(물넘침 방지)
       //   + 연동 한 번당 PUMP_MAX_PER_LINK 회까지만 (총량 상한 — 방치 급수 차단)
-      let pump: "sent" | "cooldown" | "capped" | "idle" | null = null;
+      let pump: "sent" | "cooldown" | "capped" | "refused" | "idle" | null = null;
       let cooldownLeft = 0;
+      let refusedWhy: string | null = null;
       if (hasKind("pump")) {
         if (firedOf("pump").length > 0) {
           // 마지막 급수 시각은 화면 밖(방 스코프 저장소)에 둔다 — useRef 로 들고 있으면
@@ -369,11 +372,15 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
               // 아래 setResult가 이번 사이클에 이미 성공한 LED·팬 결과까지 함께 남긴다
               // (여기서 바깥 catch로 던지면 그 결과까지 통째로 사라지고 setResult 자체가
               // 건너뛰어진다).
+              // 보드 꺼짐·잠금(BOARD_OFF·PUMP_LOCKED)도 같은 이유로 이번 사이클의 펌프 결과로 받는다.
+              // 거절 이유는 아래 error 줄에 따로 남긴다.
               if (e instanceof DeviceApiError && e.code === "PUMP_COOLDOWN") {
                 pump = "cooldown";
                 cooldownLeft = Math.ceil((e.waitMs ?? PUMP_COOLDOWN_MS) / 1000);
               } else {
-                throw e;
+                refusedWhy = pumpRefusalText(e, lang);
+                if (!refusedWhy) throw e;
+                pump = "refused";
               }
             }
           } else {
@@ -394,6 +401,7 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
         pump,
         cooldownLeft,
       });
+      if (refusedWhy) setError(refusedWhy);
     } catch (e) {
       setError(teacherOnlyText(e, lang) ?? pumpRefusalText(e, lang) ?? c.fetchError);
     } finally {
@@ -465,7 +473,7 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
       ? c.firedLed
       : kind === "fan"
         ? c.firedFan
-        : result?.pump === "cooldown" || result?.pump === "capped"
+        : result?.pump === "cooldown" || result?.pump === "capped" || result?.pump === "refused"
           ? c.firedPumpHeld
           : c.firedPump;
 
@@ -557,7 +565,7 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
                   className={`inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full ${
                     result.pump === "sent"
                       ? "bg-[#E9F2FC] text-[#2B6CB0]"
-                      : result.pump === "cooldown" || result.pump === "capped"
+                      : result.pump === "cooldown" || result.pump === "capped" || result.pump === "refused"
                         ? "bg-[#FFF8E7] text-[#B45309]"
                         : "bg-[#F2F2EE] text-txt3"
                   }`}
@@ -569,7 +577,9 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
                       ? c.pumpCooldown(result.cooldownLeft)
                       : result.pump === "capped"
                         ? c.pumpCapped(PUMP_MAX_PER_LINK)
-                        : c.pumpIdle}
+                        : result.pump === "refused"
+                          ? c.pumpRefused
+                          : c.pumpIdle}
                 </span>
               )}
               <span className="text-xs font-bold text-txt3">{c.evaluatedAt(fmtTime(result.at, lang))}</span>

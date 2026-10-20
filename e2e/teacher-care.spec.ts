@@ -54,6 +54,7 @@ async function mockCare(page: Page, { testOn = false } = {}) {
 
 const rooms = (page: Page) => page.locator("article h2").allTextContents();
 const WATER = "물 주기 (4초)";
+const WAITING = "기다리는 중";
 
 /** /api/device 목. 방마다 정한 응답을 주고 받은 본문을 모은다(등록 순서상 위 차단보다 먼저 걸린다) */
 async function mockDevice(page: Page, reply: (deviceId: string) => { status: number; json: unknown } | "abort") {
@@ -86,13 +87,13 @@ async function open(page: Page) {
   await expect(card(page, 1)).toContainText("22%");
 }
 
-test("스마트팜 관리: 급한 방부터 줄 세우고 상태를 글자로, 교탁 보드는 읽지 않고 쓰기 요청도 없다", async ({ page }) => {
+test("스마트팜 관리: 급한 방부터 줄 세우고(꺼진 방 묶음은 맨 아래) 상태를 글자로, 교탁 보드는 읽지 않고 쓰기 요청도 없다", async ({ page }) => {
   const { asked, nonGet } = await mockCare(page);
   await open(page);
   await expect(card(page, 3)).toContainText("물 준 흔적");
 
   expect(await rooms(page)).toEqual(
-    ["1", "5", "2", "4", "8", "9", "10", "11", "12", "13", "14", "15", "3", "6", "7"].map((n) => `${n}번 방`)
+    ["1", "5", "2", "3", "6", "7", "4", "8", "9", "10", "11", "12", "13", "14", "15"].map((n) => `${n}번 방`)
   );
   await expect(card(page, 1)).toContainText("물 필요");
   await expect(card(page, 2)).toContainText("센서 확인");
@@ -135,12 +136,16 @@ test("스마트팜 관리 물 주기: 테스트 모드면 켜진 방에만 버�
   expect(texts[0]).toContain("1번 방에 4초 동안 물을 줍니다.");
   expect(texts[0]).toContain("22%");
   expect(sent).toEqual([{ deviceId: "esp32-01", patch: { pump_on: true } }]);
-  await expect(card(page, 1).getByRole("button", { name: WATER })).toBeDisabled();
+  // 2분 잠금: 버튼 이름이 바뀌고, 풀리는 시각을 글로 알린다
+  await expect(card(page, 1).getByRole("button", { name: WAITING })).toBeDisabled();
+  await expect(card(page, 1).getByRole("status")).toContainText("부터 다시 누를 수 있습니다.");
   await expect(card(page, 5).getByRole("button", { name: WATER })).toBeEnabled();
+  // 조용함(50~120초) 방은 버튼 대신 감춘 이유를 한 줄로 알린다
+  await expect(card(page, 6).getByRole("status")).toContainText("보드 응답이 늦어 물 주기를 잠시 감췄습니다.");
 
   await card(page, 3).getByRole("button", { name: WATER }).click();
   await expect.poll(() => texts.length).toBe(2);
-  expect(texts[1]).toContain("20%p 넘게 높습니다");
+  expect(texts[1]).toContain("20%p 이상 높습니다");
   await card(page, 2).getByRole("button", { name: WATER }).click();
   await expect.poll(() => texts.length).toBe(3);
   expect(texts[2]).toContain("알 수 없습니다");
@@ -156,7 +161,9 @@ test("스마트팜 관리 물 주기: 서버가 거절한 이유를 방마다 �
         ? { status: 403, json: { error: "PUMP_LOCKED" } }
         : id === "esp32-07"
           ? { status: 429, json: { error: "PUMP_COOLDOWN", waitMs: 30_000 } }
-          : "abort"
+          : id === "esp32-02"
+            ? { status: 200, json: [] }
+            : "abort"
   );
   onDialogs(page, true);
   await open(page);
@@ -172,9 +179,14 @@ test("스마트팜 관리 물 주기: 서버가 거절한 이유를 방마다 �
   await card(page, 7).getByRole("button", { name: WATER }).click();
   await expect(card(page, 7).getByRole("status")).toContainText("30초 뒤에 다시 눌러 주세요.");
 
+  // 200 인데 바뀐 행이 없음(devices 에 그 보드가 없음): 성공으로 보지 않고 잠그지도 않는다
+  await card(page, 2).getByRole("button", { name: WATER }).click();
+  await expect(card(page, 2).getByRole("status")).toContainText("보드 정보를 찾지 못했습니다.");
+  await expect(card(page, 2).getByRole("button", { name: WATER })).toBeEnabled();
+
   await card(page, 3).getByRole("button", { name: WATER }).click();
   await expect(card(page, 3).getByRole("status")).toContainText("명령이 전달됐는지 확인하지 못했습니다.");
-  await expect(card(page, 3).getByRole("button", { name: WATER })).toBeDisabled();
+  await expect(card(page, 3).getByRole("button", { name: WAITING })).toBeDisabled();
 });
 
 test("스마트팜 관리: 물 필요 기준을 바꾸면 판정과 순서가 바뀌고, 다시 열어도 남는다", async ({ page }) => {

@@ -147,3 +147,12 @@ export function sameOrigin(req: Request): boolean {
 export function pinFromEnv(raw: string | undefined, fallback: string): string {
   return (raw ?? "").trim() || fallback;
 }
+
+// ━━━ 수업 밖 보드 잠금(EDU_PUMP_LOCK) — /api/device 와 /api/test-mode 가 같이 쓴다 ━━━
+//   비어 있거나 끄는 낱말(0·false·off·no)일 때만 꺼짐이다. 그 밖의 값("1"·"true"·"yes"·오타)은 모두 잠금으로 본다.
+//   "1" 만 잠금으로 보면 EDU_PUMP_LOCK=true 로 넣은 운영자는 잠겼다고 믿는데 실제로는 열려 있다(fail-open).
+//   시험이 켜고 끄므로 요청마다 읽는다.
+export function pumpLocked(): boolean {
+  const v = process.env.EDU_PUMP_LOCK?.trim().toLowerCase() ?? "";
+  return v !== "" && !["0", "false", "off", "no"].includes(v);
+}

@@ -30,10 +30,25 @@ export const BOARD_PUMP_COOLDOWN_MS = 55_000;
 
 const key = (room: string) => `dg_pumpat:${room}`;
 
-/** 실물 급수(또는 23번 탐구 펄스) 명령을 보낸 시각을 기록한다 */
-export function markPumpSent(room: string) {
-  if (!room) return;
+/** 실물 급수(또는 23번 탐구 펄스) 명령을 보낸 시각을 기록한다. 찍기 전 값을 돌려준다(undoPumpSent 용) */
+export function markPumpSent(room: string): string | null {
+  if (!room) return null;
+  const prev = safeGet(key(room));
   safeSet(key(room), String(Date.now()));
+  return prev;
+}
+
+/** 보내기 전에 찍은 기록을 되돌린다. 서버가 상류에 보내기 전에 거절해(lib/eduSupabase refusedBeforeSend) 물이 확실히
+ *  안 나갔을 때만 부른다. 그러지 않으면 물이 안 나왔는데 95초 동안 「방금 물이 나온 뒤라 쉬는 중」이 뜬다 */
+export function undoPumpSent(room: string, prev: string | null) {
+  if (!room) return;
+  safeSet(key(room), prev ?? "0");
+}
+
+/** 다음 급수가 열리는 시각(ms). 기록이 없으면 0 */
+export function pumpReadyAt(room: string, waitMs: number): number {
+  const at = Number(safeGet(key(room)) ?? 0);
+  return Number.isFinite(at) && at > 0 ? at + waitMs : 0;
 }
 
 /** 이 방에서 다음 급수까지 남은 시간(ms). 기록이 없거나 다 지났으면 0. */

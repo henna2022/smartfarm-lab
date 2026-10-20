@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
+import { clientIp, createRateLimiter, pinFromEnv, pumpLocked } from "@/lib/rateLimit";
 import { TEST_ANSWERS } from "./answers";
 import { TEST_COOKIE as COOKIE, signTestCookie, testSecretReady, validTestCookie as validToken } from "@/lib/testModeCookie";
 
@@ -29,12 +29,20 @@ import { TEST_COOKIE as COOKIE, signTestCookie, testSecretReady, validTestCookie
 //   인증이 있어야 하는 이야기이고, 이 수업의 범위 밖이다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const TEST_PIN = pinFromEnv(process.env.EDU_TEST_PIN, "0526");
+// 요청마다 읽는다(시험이 짧은 비밀번호로 바꿔 WEAK_PIN 을 확인한다)
+const testPin = () => pinFromEnv(process.env.EDU_TEST_PIN, "0526");
 
 // 서명 비밀(EDU_TEST_SECRET)과 쿠키 검사는 lib/testModeCookie.ts — 비밀값이 없으면 켜지 않는다(NO_SECRET).
 const MAX_AGE_S = 12 * 60 * 60; // 수업 하루치 — 다음 날에는 다시 비밀번호를 묻는다
 
+// 틀린 시도 제한은 두 겹이다.
+//   ▸ 1분 8회: 틀린 시도만 늦춘다(넘으면 틀린 값에 429). 맞는 비밀번호는 그대로 통과한다.
+//     교실은 공인 IP 하나를 함께 쓰므로, 여기서 맞는 값까지 막으면 학생 몇 명이 한두 번씩 넣어 본 것만으로
+//     선생님이 테스트 모드를 못 켠다.
+//   ▸ 1시간 40회: 넘으면 맞는 비밀번호도 거절한다. 그러지 않으면 「틀리면 403·429, 맞으면 200」으로 끝까지
+//     대입해 볼 수 있다. IP 하나로는 시간당 40개라 네 자리 전부에 250시간이 걸린다.
 const tryLimit = createRateLimiter({ windowMs: 60_000, max: 8, maxKeys: 500 });
+const hourLimit = createRateLimiter({ windowMs: 60 * 60_000, max: 40, maxKeys: 500 });
 // GET 은 서명 검사만 하는 값싼 경로지만(상류 호출 없음), 그래도 상한은 둔다.
 // 화면마다 마운트 때 한 번 부르므로 넉넉해야 한다.
 const checkLimit = createRateLimiter({ windowMs: 60_000, max: 600 });
@@ -60,7 +68,8 @@ export async function GET(req: NextRequest) {
   if (checkLimit.over(clientIp(req))) {
     return noStore(NextResponse.json({ on: false }, { status: 429 }));
   }
-  return noStore(NextResponse.json({ on: validToken(req.cookies.get(COOKIE)?.value) }));
+  // pumpLocked: 수업 전 점검이 「EDU_PUMP_LOCK 이 꺼져 있나」를 이것으로 본다(켜져 있으면 학생 물 주기가 막힌다)
+  return noStore(NextResponse.json({ on: validToken(req.cookies.get(COOKIE)?.value), pumpLocked: pumpLocked() }));
 }
 
 export async function POST(req: NextRequest) {
@@ -93,18 +102,24 @@ export async function POST(req: NextRequest) {
     return noStore(NextResponse.json({ error: "NO_SECRET" }, { status: 503 }));
   }
 
-  // 제한에 걸린 동안은 맞는 비밀번호도 거절한다(/api/reset 과 같은 규칙). 그러지 않으면
-  // 「틀리면 403·429, 맞으면 200」으로 네 자리 비밀번호를 끝까지 대입해 볼 수 있다.
-  // EDU_PUMP_LOCK 이 이 쿠키에 기대므로 수업 밖 원격 급수의 실제 잠금이기도 하다.
-  const ip = clientIp(req);
-  if (tryLimit.blocked(ip)) {
-    return noStore(NextResponse.json({ error: "RATE_LIMITED", friendly: "시도가 너무 잦아요. 1분 뒤에 다시 해주세요." }, { status: 429 }));
+  // 수업 밖 잠금(EDU_PUMP_LOCK) 중에는 이 쿠키가 원격 급수의 유일한 열쇠다. 짧은 비밀번호로는 굽지 않는다.
+  // 503 은 /teacher/test 가 「EDU_TEST_SECRET 없음」으로 읽으므로 409 로 돌려준다(화면에는 「확인에 실패했습니다. (HTTP 409)」).
+  const pinNow = testPin();
+  if (pumpLocked() && pinNow.length < 8) {
+    return noStore(NextResponse.json({ error: "WEAK_PIN" }, { status: 409 }));
   }
 
-  // 세는 것은 **틀린 시도만**이다 — /api/reset 과 같은 이유다. 교실이 하나의 공인
-  // IP 로 나가므로, 맞는 비밀번호까지 같은 카운터를 쓰면 학생이 틀린 값을 계속
-  // 던지는 것만으로 선생님이 리허설 중에 테스트 모드를 못 켜게 만들 수 있다.
-  if (typeof body.pin !== "string" || !body.pin || body.pin !== TEST_PIN) {
+  // 1시간 한도에 걸린 동안은 맞는 비밀번호도 거절한다(위 tryLimit 주석).
+  const ip = clientIp(req);
+  if (hourLimit.blocked(ip)) {
+    return noStore(
+      NextResponse.json({ error: "RATE_LIMITED", friendly: "이 네트워크에서 틀린 시도가 많아 잠시 막혔습니다. 한 시간 안에 풀립니다." }, { status: 429 })
+    );
+  }
+
+  // 세는 것은 **틀린 시도만**이다.
+  if (typeof body.pin !== "string" || !body.pin || body.pin !== pinNow) {
+    hourLimit.over(ip);
     if (tryLimit.over(ip)) {
       return noStore(
         NextResponse.json(

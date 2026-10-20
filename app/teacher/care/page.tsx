@@ -9,11 +9,11 @@ import Link from "next/link";
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { Droplets, Sprout, TriangleAlert } from "lucide-react";
 import { DeviceApiError, eduConfigured, secondsSince, serverNow, startDevicePump, type EduReading } from "@/lib/eduSupabase";
-import { markPumpSent, pumpWaitLeftMs } from "@/lib/pumpClock";
+import { markPumpSent, pumpReadyAt, pumpWaitLeftMs } from "@/lib/pumpClock";
 import { safeGet, safeSet } from "@/lib/sim";
 import { useTestMode } from "@/lib/testMode";
 import { useLang } from "@/lib/lang";
-import { LangToggle } from "../../control/shared";
+import { LangToggle, TestModeBanner } from "../../control/shared";
 import {
   CARE_ROOMS,
   DEFAULT_THRESHOLD,
@@ -39,7 +39,7 @@ const THRESHOLD_KEY = "dg_care_threshold";
 // 보드 쿨다운 55초는 물이 나오기 시작한 순간부터 세고, 명령이 닿기까지 실측 최대 45초가 걸린다.
 // 요청 시각부터 120초를 두어야 두 번째 명령이 보드에서 조용히 건너뛰어지지 않는다.
 const CARE_GAP_MS = 120_000;
-const WARN_OVER = 20; // 흙 수분이 기준보다 이만큼(%p) 넘게 높으면 확인창에 알린다
+const WARN_OVER = 20; // 흙 수분이 기준보다 이만큼(%p) 이상 높으면 확인창에 알린다
 
 type PumpNote = { busy?: boolean; ok?: boolean; text: string; testLink?: boolean };
 
@@ -49,7 +49,7 @@ const COPY = {
     badge: "선생님용",
     back: "수업 현황으로",
     title: "스마트팜 관리",
-    desc: "15개 방의 흙 수분과 보드 상태입니다. 지금 값은 30초마다 새로 고칩니다. 흐름은 24시간 보기에서 30분, 7일 보기에서 3시간 간격의 표본입니다. 테스트 모드를 켠 기기에서는 켜져 있는 방에 4초 동안 물을 줄 수 있습니다.",
+    desc: "15개 방의 흙 수분과 보드 상태입니다. 지금 값은 30초마다 새로 고칩니다. 흐름은 24시간 보기에서 30분, 7일 보기에서 3시간 간격의 표본입니다.",
     notConfigured: "교육용 데이터베이스가 설정되지 않은 빌드라 보드 값을 읽을 수 없습니다.",
     readFailed: "일부 방의 값을 읽지 못했습니다. 인터넷과 교육용 데이터베이스 상태를 확인해 주세요. 칸에는 마지막으로 받은 값이 남아 있습니다.",
     status: { water: "물 필요", sensor: "센서 확인", off: "보드 꺼짐", ok: "괜찮음" } as Record<CareStatus, string>,
@@ -84,14 +84,17 @@ const COPY = {
       [
         `${r}번 방에 4초 동안 물을 줍니다.`,
         soil != null && `지금 흙 수분 ${soil}% (${ago} 측정)`,
-        soil != null && soil >= th + WARN_OVER && `흙 수분이 물 필요 기준(${th}%)보다 ${WARN_OVER}%p 넘게 높습니다.`,
+        soil != null && soil >= th + WARN_OVER && `흙 수분이 물 필요 기준(${th}%)보다 ${WARN_OVER}%p 이상 높습니다.`,
         !soil && "흙 수분 값이 없거나 0%라 흙 상태를 알 수 없습니다.",
         "보낼까요?",
       ].filter(Boolean).join("\n"),
-    pumpSent: "급수 명령을 보냈습니다. 보드가 가져가면 4초 동안 물을 줍니다. 2분 뒤 다시 누를 수 있습니다.",
-    pumpWait: "다음 물 주기까지 2분 안쪽으로 기다리는 중입니다.",
-    boardOff: "보드가 2분 넘게 측정값을 보내지 않아 명령을 보내지 않았습니다. 보드 전원과 와이파이를 확인해 주세요.",
-    locked: "테스트 모드가 꺼져 있어 보내지 않았습니다. 테스트 모드를 다시 켜 주세요.",
+    pumpSent: "급수 명령을 보냈습니다. 보드가 2분 안에 가져가면 4초 동안 물을 주고, 가져가지 않으면 명령이 취소됩니다.",
+    pumpWait: (t: string) => `${t}부터 다시 누를 수 있습니다.`,
+    pumpWaiting: "기다리는 중",
+    quietHint: "보드 응답이 늦어 물 주기를 잠시 감췄습니다. 30초 뒤 다시 확인합니다.",
+    noDevice: "보드 정보를 찾지 못했습니다. 보드 설정을 확인해 주세요.",
+    boardOff: "보드가 2분 넘게 측정값을 보내지 않아 명령을 보내지 않았습니다. 보드 전원과 와이파이, 온습도 센서 선을 확인해 주세요.",
+    locked: "테스트 모드가 꺼져 있어 보내지 않았습니다.",
     cooldown: (s: number) => `이 방은 방금 물을 받았습니다. ${s}초 뒤에 다시 눌러 주세요.`,
     rateLimited: "요청이 잦습니다. 1분 뒤에 다시 눌러 주세요.",
     pumpUnknown: "명령이 전달됐는지 확인하지 못했습니다. 2분쯤 뒤 흙 수분이 오르지 않았으면 다시 눌러 주세요.",
@@ -103,7 +106,7 @@ const COPY = {
     badge: "Teacher",
     back: "Back to class status",
     title: "Farm care",
-    desc: "Soil moisture and board status for the 15 rooms. Current values refresh every 30 seconds. Trends are sampled every 30 minutes (24 hours) or every 3 hours (7 days). On a device with test mode on, you can water rooms whose board is on for 4 seconds.",
+    desc: "Soil moisture and board status for the 15 rooms. Current values refresh every 30 seconds. Trends are sampled every 30 minutes (24 hours) or every 3 hours (7 days).",
     notConfigured: "This build has no practice database, so board values can't be read.",
     readFailed: "Some rooms couldn't be read. Check your internet and the practice database. Cards keep the last values received.",
     status: { water: "Needs water", sensor: "Check sensor", off: "Board off", ok: "OK" } as Record<CareStatus, string>,
@@ -138,14 +141,17 @@ const COPY = {
       [
         `Water room ${r} for 4 seconds.`,
         soil != null && `Soil moisture now ${soil}% (measured ${ago})`,
-        soil != null && soil >= th + WARN_OVER && `Soil moisture is already over ${WARN_OVER} points above the needs-water level (${th}%).`,
+        soil != null && soil >= th + WARN_OVER && `Soil moisture is already at least ${WARN_OVER} points above the needs-water level (${th}%).`,
         !soil && "No soil reading or 0%, so the soil state is unknown.",
         "Send?",
       ].filter(Boolean).join("\n"),
-    pumpSent: "Watering command sent. The board waters for 4 seconds when it picks it up. You can press again in 2 minutes.",
-    pumpWait: "Waiting up to 2 minutes before the next watering.",
-    boardOff: "The board hasn't sent readings for over 2 minutes, so nothing was sent. Check its power and Wi-Fi.",
-    locked: "Test mode is off, so nothing was sent. Turn test mode on again.",
+    pumpSent: "Watering command sent. If the board picks it up within 2 minutes it waters for 4 seconds; otherwise the command is cancelled.",
+    pumpWait: (t: string) => `You can press again from ${t}.`,
+    pumpWaiting: "Waiting",
+    quietHint: "Watering is hidden while the board responds slowly. Checking again in 30 seconds.",
+    noDevice: "Couldn't find this board's info. Check the board setup.",
+    boardOff: "The board hasn't sent readings for over 2 minutes, so nothing was sent. Check its power, Wi-Fi and temperature sensor wire.",
+    locked: "Test mode is off, so nothing was sent.",
     cooldown: (s: number) => `This room was just watered. Try again in ${s} s.`,
     rateLimited: "Too many requests. Try again in a minute.",
     pumpUnknown: "Couldn't confirm the command was delivered. If soil moisture hasn't risen in about 2 minutes, press again.",
@@ -253,6 +259,24 @@ export default function CarePage() {
     };
   }, [configured, range]);
 
+  // 같은 브라우저의 다른 창에서 물을 주면 이 창의 2분 잠금도 바로 맞춘다(다른 기기 사이는 서버 쿨다운 55초뿐)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key?.startsWith("dg_pumpat:")) setNow(serverNow());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // 2분 잠금이 풀리는 순간 한 번 다시 그린다(30초 갱신을 기다리지 않게)
+  useEffect(() => {
+    if (!now) return;
+    const left = CARE_ROOMS.map((r) => pumpWaitLeftMs(r.room, CARE_GAP_MS)).filter((ms) => ms > 0);
+    if (left.length === 0) return;
+    const t = setTimeout(() => setNow(serverNow()), Math.min(...left) + 100);
+    return () => clearTimeout(t);
+  }, [now, pumpNote]);
+
   const changeThreshold = (n: number) => {
     setThreshold(n);
     safeSet(THRESHOLD_KEY, String(n));
@@ -263,7 +287,8 @@ export default function CarePage() {
     const note = (n: PumpNote) => setPumpNote((p) => ({ ...p, [room]: n }));
     note({ busy: true, text: c.pumpBusy });
     try {
-      await startDevicePump(deviceId);
+      // 200 인데 바뀐 행이 없으면(devices 에 그 보드가 없음) 아무 명령도 저장되지 않았다
+      if (!(await startDevicePump(deviceId))) return note({ text: c.noDevice });
       markPumpSent(room);
       note({ ok: true, text: c.pumpSent });
     } catch (e) {
@@ -295,6 +320,8 @@ export default function CarePage() {
     s,
     n: cards.filter((x) => x.status === s).length,
   }));
+  const activeCards = cards.filter((card) => card.status !== "off");
+  const offCards = cards.filter((card) => card.status === "off");
   const rangeName = c.rangeName[range];
 
   return (
@@ -314,6 +341,9 @@ export default function CarePage() {
           </div>
         </div>
       </header>
+
+      {/* 켜진 기기는 이 화면에서도 켜짐 표시와 끄기가 보여야 한다(/teacher 와 같은 띠) */}
+      <TestModeBanner />
 
       <main className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 [word-break:keep-all]">
         <h1 className="text-2xl font-extrabold mb-1.5 flex items-center gap-2">
@@ -363,7 +393,8 @@ export default function CarePage() {
                 ))}
               </div>
               {now > 0 && <span className="ml-auto text-xs text-txt3 whitespace-nowrap">{c.updated(when(now))}</span>}
-              {!testOn && (
+              {/* 첫 값을 받은 뒤에만 그린다: 테스트 모드 확인 전에 그렸다가 지우면 목록이 위로 튄다 */}
+              {now > 0 && !testOn && (
                 <p className="w-full min-w-0 border-t border-brd pt-3 text-sm text-txt2 leading-7">
                   {c.testHint}{" "}
                   <Link href="/teacher/test" className="inline-block font-bold text-g1 underline underline-offset-4 whitespace-nowrap">
@@ -380,55 +411,29 @@ export default function CarePage() {
               </p>
             )}
 
-            <ul className="mt-5 flex flex-wrap gap-3 sm:gap-4">
-              {cards.map((x, index) => {
+            <ul className="mt-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+              {activeCards.map((x, index) => {
                 const tone = TONE[x.status];
                 const stale = x.board === "off";
                 const note = pumpNote[x.room];
                 const canWater = testOn && x.board === "on";
-                // 마운트 뒤에만 잰다(now 가 0 이면 서버 렌더). 다시 열리는 것은 30초 갱신이 맡는다
+                // 마운트 뒤에만 잰다(now 가 0 이면 서버 렌더). 풀리는 순간은 위 타이머가 다시 그린다
                 const waiting = now > 0 && pumpWaitLeftMs(x.room, CARE_GAP_MS) > 0;
-                const noteText = note && !note.busy ? note.text : canWater && waiting ? c.pumpWait : "";
-                if (x.status === "off") {
-                  if (index > 0 && cards[index - 1].status === "off") return null;
-                  return (
-                    <li key="off-rooms" className="w-full min-w-0">
-                      <ul
-                        className="flex flex-wrap gap-1.5 sm:gap-3"
-                        style={{
-                          "--off-columns": Math.ceil(
-                            cards.filter((card) => card.status === "off").length /
-                            Math.ceil(cards.filter((card) => card.status === "off").length / 7),
-                          ),
-                        } as CSSProperties}
-                      >
-                        {cards.filter((card) => card.status === "off").map((card) => (
-                          <li key={card.room} className="min-w-0 basis-[calc((100%-0.375rem)/2)] sm:basis-[calc((100%-1.5rem)/3)] lg:basis-[calc((100%-(var(--off-columns)-1)*0.75rem)/var(--off-columns))]">
-                            <article aria-labelledby={`care-${card.room}`} className="h-full rounded-xl border border-brd bg-bg-card px-2 py-2 sm:p-4 shadow-sm">
-                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                <h2 id={`care-${card.room}`} className="text-sm sm:text-base font-extrabold text-txt whitespace-nowrap">{c.room(card.room)}</h2>
-                                <span className={`rounded-full px-1.5 py-0.5 sm:px-2 sm:py-1 text-xs font-bold ${TONE.off.chip}`}>
-                                  {TONE.off.mark} {c.status.off}
-                                </span>
-                              </div>
-                              <p className="mt-1 sm:mt-2 text-xs text-txt2 leading-snug sm:leading-relaxed">
-                                {card.board === "never" ? c.board.never : c.board[card.board](c.ago(card.age ?? 0))}
-                              </p>
-                              {card.soil != null && (
-                                <p className="mt-1 text-xs text-txt3 leading-snug sm:leading-relaxed">
-                                  <span className="inline-block">{c.soil}</span> <span className="inline-block">({c.lastKnown})</span> <span className="inline-block font-mono font-bold tabular-nums">{card.soil}%</span>
-                                </p>
-                              )}
-                            </article>
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  );
-                }
+                const statusText = [
+                  note && !note.busy ? note.text : "",
+                  canWater && waiting ? c.pumpWait(hm(pumpReadyAt(x.room, CARE_GAP_MS))) : "",
+                  // 조용함(50~120초)은 버튼을 감춘다. 왜 없는지 한 줄로 알린다
+                  testOn && x.board === "quiet" ? c.quietHint : "",
+                ].filter(Boolean).join(" ");
+                // 마지막 카드가 각 화면 폭에서 남는 열을 채운다.
+                const lastCard = index === activeCards.length - 1;
+                const mdSpan = lastCard && activeCards.length % 2 === 1 ? "md:col-span-2" : "";
+                const xlSpan = !lastCard || activeCards.length % 3 === 0
+                  ? "xl:col-span-1"
+                  : activeCards.length % 3 === 1 ? "xl:col-span-3" : "xl:col-span-2";
                 return (
-                  <li key={x.room} className="@container min-w-0 basis-full md:basis-[calc(50%-0.5rem)] xl:basis-[calc(33.333%-0.667rem)]">
-                    <article aria-labelledby={`care-${x.room}`} className="h-full bg-bg-card rounded-2xl p-4 sm:p-5 shadow-sm border border-brd grid content-start gap-2 @[600px]:grid-cols-[260px_minmax(0,1fr)] @[600px]:gap-x-8">
+                  <li key={x.room} className={`min-w-0 row-span-3 grid grid-rows-subgrid ${mdSpan} ${xlSpan}`}>
+                    <article aria-labelledby={`care-${x.room}`} className="min-w-0 row-span-3 grid grid-rows-subgrid bg-bg-card rounded-2xl p-4 sm:p-5 shadow-sm border border-brd">
                       <div className="min-w-0 grid grid-cols-2 content-start gap-x-3 gap-y-2">
                         <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
                           <h2 id={`care-${x.room}`} className="text-lg font-extrabold text-txt whitespace-nowrap">
@@ -464,20 +469,22 @@ export default function CarePage() {
                             <span>{x.last?.soil === 0 || x.last?.soil == null ? c.soilZero : c.airMissing}</span>
                           </p>
                         )}
+                      </div>
+                      <div className="min-w-0 flex flex-col items-start gap-2">
                         {canWater && (
                           <button
                             type="button"
                             disabled={note?.busy || waiting}
                             onClick={() => water(x.room, x.deviceId, x.soil, x.age)}
-                            className="col-span-2 mt-3 mb-1 min-h-12 w-full rounded-xl border border-g1 bg-g1 px-4 py-3 text-sm font-bold text-bg-card whitespace-nowrap inline-flex items-center justify-center gap-2 disabled:border-brd disabled:bg-bg-main disabled:text-txt3 disabled:cursor-not-allowed"
+                            className={`w-full rounded-xl border border-g1 px-4 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-2 ${x.status === "water" ? "min-h-12 bg-g1 py-3 text-bg-card" : "min-h-11 bg-bg-card py-2 text-g1"} disabled:border-brd disabled:bg-bg-main disabled:text-txt3 disabled:cursor-not-allowed`}
                           >
                             <Droplets aria-hidden="true" className="w-4 h-4 shrink-0" />
-                            {note?.busy ? c.pumpBusy : c.pumpButton}
+                            {note?.busy ? c.pumpBusy : waiting ? c.pumpWaiting : c.pumpButton}
                           </button>
                         )}
-                        {(canWater || note) && (
+                        {(canWater || note || statusText) && (
                           <p role="status" className={`col-span-2 min-w-0 mb-2 text-sm leading-6 empty:hidden ${note && !note.busy && !note.ok ? "rounded-lg bg-[#FFF8E7] px-3 py-2.5 font-bold text-orange" : "text-txt2"}`}>
-                            {noteText}
+                            {statusText}
                             {note?.testLink && (
                               <>
                                 {" "}
@@ -489,7 +496,7 @@ export default function CarePage() {
                           </p>
                         )}
                       </div>
-                      <div className="min-w-0 grid content-start gap-2 @[600px]:[&_figure]:mt-0 @[600px]:[&_svg]:h-32">
+                      <div className="min-w-0 grid content-start gap-2">
                         <Sparkline points={x.points} range={range} now={now} threshold={threshold} label={c} rangeName={rangeName} />
                         <p className="col-span-2 text-xs text-txt2 leading-relaxed">
                           {x.water
@@ -504,6 +511,38 @@ export default function CarePage() {
                 );
               })}
             </ul>
+            {offCards.length > 0 && (
+              <ul
+                className="mt-4 flex flex-wrap gap-1.5 sm:gap-3"
+                style={{
+                  "--off-columns": Math.ceil(
+                    offCards.length /
+                    Math.ceil(offCards.length / 7),
+                  ),
+                } as CSSProperties}
+              >
+                {offCards.map((card) => (
+                  <li key={card.room} className="min-w-0 basis-[calc((100%-0.375rem)/2)] sm:basis-[calc((100%-1.5rem)/3)] lg:basis-[calc((100%-(var(--off-columns)-1)*0.75rem)/var(--off-columns))]">
+                    <article aria-labelledby={`care-${card.room}`} className="h-full rounded-xl border border-brd bg-bg-card px-2 py-2 sm:p-4 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <h2 id={`care-${card.room}`} className="text-sm sm:text-base font-extrabold text-txt whitespace-nowrap">{c.room(card.room)}</h2>
+                        <span className={`rounded-full px-1.5 py-0.5 sm:px-2 sm:py-1 text-xs font-bold ${TONE.off.chip}`}>
+                          {TONE.off.mark} {c.status.off}
+                        </span>
+                      </div>
+                      <p className="mt-1 sm:mt-2 text-xs text-txt2 leading-snug sm:leading-relaxed">
+                        {card.board === "never" ? c.board.never : c.board[card.board](c.ago(card.age ?? 0))}
+                      </p>
+                      {card.soil != null && (
+                        <p className="mt-1 text-xs text-txt3 leading-snug sm:leading-relaxed">
+                          <span className="inline-block">{c.soil}</span> <span className="inline-block">({c.lastKnown})</span> <span className="inline-block font-mono font-bold tabular-nums">{card.soil}%</span>
+                        </p>
+                      )}
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </main>

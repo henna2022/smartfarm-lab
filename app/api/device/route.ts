@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, createCooldownGate, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
+import { clientIp, createCooldownGate, createRateLimiter, pumpLocked, sameOrigin } from "@/lib/rateLimit";
 import { TEST_COOKIE, validTestCookie } from "@/lib/testModeCookie";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -13,8 +13,11 @@ import { TEST_COOKIE, validTestCookie } from "@/lib/testModeCookie";
 //   ▸ 인증이 없는 수업용 구조라 "요청한 브라우저가 정말 그 방인지"는 서버도 알 수
 //     없다. 이 라우트가 없애는 건 임의 값·임의 핀·무제한 반복이지, 방 사칭이 아니다.
 //     방 사칭까지 막으려면 학생 인증이 필요하다 (수업 범위 밖).
-//   ▸ 수업 밖에 보드를 켜 둘 때는 EDU_PUMP_LOCK=1 로 펌프 명령을 테스트 모드 기기에만 연다.
+//   ▸ 수업 밖에 보드를 켜 둘 때는 EDU_PUMP_LOCK=1 로 켜는 쪽 명령(펌프·탐구 핀·LED·팬·LCD 글자)을 테스트 모드 기기에만 연다.
 //     꺼진 보드(마지막 측정값이 120초보다 오래됨)에는 펌프 명령을 보내지 않는다(BOARD_OFF).
+//     BOARD_OFF 는 안전장치일 뿐 인증이 아니다: 측정값은 공개 anon 키로 누구나 한 행 넣을 수 있어, 위조한 행 하나면
+//     꺼진 보드도 120초 동안 켜진 것으로 보인다. 그렇게 남은 명령은 migration-010 이 2분 뒤 지운다(cmd_at 기준).
+//     위조까지 막으려면 펌웨어 후속(보드 인증, 또는 부팅 직후 묵은 명령 무시)이 필요하다.
 //   ▸ 서비스 키(EDU_SUPABASE_SERVICE_KEY)가 설정돼 있으면 그 키로, 없으면 기존처럼
 //     anon 키로 상류에 쓴다. 덕분에 이 라우트를 먼저 배포해도 동작이 그대로다
 //     (migration-005 는 서비스 키를 넣은 뒤에 적용한다).
@@ -68,10 +71,9 @@ const deviceLimit = createRateLimiter({ windowMs: 60_000, max: 40, maxKeys: 500 
 const PUMP_COOLDOWN_MS = 55_000;
 const pumpCooldown = createCooldownGate({ windowMs: PUMP_COOLDOWN_MS, maxKeys: 100 });
 
-// 수업 기간이 끝나고 보드를 켜 둔 채 식물만 돌볼 때 Vercel 에 EDU_PUMP_LOCK=1 을 넣는다. 그러면 펌프를 움직이는
-// 명령(pump_on:true·23번 탐구)은 테스트 모드 쿠키가 있는 기기에서만 받는다. 수업 기간에는 비워 둔다
-// (켜 두면 학생 STEP 3 물 주기·23번 탐구·캡스톤 실물 급수가 막힌다). 시험이 켜고 끄므로 요청마다 읽는다.
-const pumpLocked = () => process.env.EDU_PUMP_LOCK?.trim() === "1";
+// 수업 기간이 끝나고 보드를 켜 둔 채 식물만 돌볼 때 Vercel 에 EDU_PUMP_LOCK=1 을 넣는다(판정은 lib/rateLimit pumpLocked).
+// 그러면 켜는 쪽 명령은 테스트 모드 쿠키가 있는 기기에서만 받는다. 수업 기간에는 비워 둔다
+// (켜 두면 학생 STEP 3 물 주기·23번 탐구·LED·팬·LCD·캡스톤 실물 연동이 막힌다).
 const PUMP_PIN = 23;
 // 펌프 명령 직전 「보드가 살아 있나」 기준. lib/eduSupabase hasFreshReading(STEP 3 실물 판정·캡스톤 연동)과 같은 120초.
 // 서버 시계보다 1분 넘게 앞선 측정값은 위조로 보고 꺼진 것으로 친다(migration-010 이 시각을 DB 에서 정하기 전 행).
@@ -156,9 +158,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "BAD_PATCH", why: checked.why }, { status: 400 });
   }
 
-  // 펌프를 움직이는 명령. 잠금은 상류로 안 나갈 요청이라 아래 요청 제한보다 먼저 거른다
+  // 펌프를 움직이는 명령(물 주기·23번 탐구). 꺼진 보드 확인과 쿨다운은 이것만 본다
   const movesPump = checked.patch.pump_on === true || checked.patch.probe_pin === PUMP_PIN;
-  if (movesPump && pumpLocked() && !validTestCookie(req.cookies.get(TEST_COOKIE)?.value)) {
+  // 잠금은 켜는 쪽 명령 전부에 건다. 펌프만 잠그면 아무도 없는 밤에 밖에서 15대 환기팬을 켜 두거나 LCD 에 글자를
+  // 남길 수 있다(팬은 연속 동작). 끄는 명령(false·LCD 지우기)은 열어 둔다. 상류로 안 나갈 요청이라 요청 제한보다 먼저 거른다
+  const turnsOn = Object.entries(checked.patch).some(([k, v]) => v === true || (k === "lcd_name" && v !== null) || k === "probe_pin");
+  if (turnsOn && pumpLocked() && !validTestCookie(req.cookies.get(TEST_COOKIE)?.value)) {
     return NextResponse.json({ error: "PUMP_LOCKED" }, { status: 403 });
   }
 
@@ -181,11 +186,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
-  // pump_on:true 요청만 쿨다운을 본다 — 끄는 요청(pump_on:false)·펌프와 무관한
-  // patch(LED·팬·LCD·핀)는 그대로 통과시킨다. 위 lib/pumpClock.ts 주석 참고.
-  // 통과하면 곧바로 start()로 자리를 잡고, 상류가 실패하면 아래 catch·실패 분기에서 cancel()로 되돌린다.
-  const isPumpOn = checked.patch.pump_on === true;
-  if (isPumpOn) {
+  // 펌프 명령(pump_on:true·23번 탐구)만 쿨다운을 본다 — 끄는 요청(pump_on:false)·펌프와 무관한
+  // patch(LED·팬·LCD·다른 핀)는 그대로 통과시킨다. 위 lib/pumpClock.ts 주석 참고.
+  // 23번도 같이 잡는다: 보드는 탐구 펄스도 급수 이력으로 세므로(firmware/src/main.cpp) 23번 직후의 물 주기는
+  // 보드가 조용히 건너뛰고, 화면은 물 없이 「급수 완료」가 된다.
+  // 통과하면 곧바로 start()로 자리를 잡고, 확실히 안 나갔을 때만 아래 finally 에서 cancel()로 되돌린다.
+  if (movesPump) {
     const leftMs = pumpCooldown.remaining(deviceId);
     if (leftMs > 0) {
       return NextResponse.json({ error: "PUMP_COOLDOWN", waitMs: leftMs }, { status: 429 });
@@ -193,18 +199,18 @@ export async function POST(req: NextRequest) {
     pumpCooldown.start(deviceId);
   }
   let sent = false;
+  let unsure = false; // PATCH 를 보낸 뒤 응답 전에 끊겼다 — DB 에 이미 들어갔을 수 있다
 
   // 서비스 키가 있으면 그것으로 — anon 쓰기를 DB에서 잠근 뒤에도 이 경로만 살아 있다
   const key = SERVICE_KEY || ANON_KEY;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
   try {
     // 꺼진 보드에는 펌프 명령을 보내지 않는다. 보드는 켜지자마자, 측정값을 하나도 보내기 전에 남은 pump_on 을
     // 읽고 4초 급수한다(firmware/src/main.cpp loop). 이미 남은 명령은 migration-010 매분 정리가 지운다.
     if (movesPump) {
       const lastRes = await fetch(
         `${EDU_URL}/rest/v1/sensor_readings?device_id=eq.${encodeURIComponent(deviceId)}&select=created_at&order=created_at.desc&limit=1`,
-        { signal: controller.signal, cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${key}` } }
+        // 측정값 확인은 따로 2초. 둘이 한도 하나를 나눠 쓰면 상류가 느릴 때 PATCH 가 도중에 끊긴다
+        { signal: AbortSignal.timeout(2000), cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${key}` } }
       );
       if (!lastRes.ok) {
         console.error("device proxy: readings status", lastRes.status);
@@ -216,11 +222,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "BOARD_OFF" }, { status: 409 });
       }
     }
+    unsure = true;
     const res = await fetch(
       `${EDU_URL}/rest/v1/devices?id=eq.${encodeURIComponent(deviceId)}`,
       {
         method: "PATCH",
-        signal: controller.signal,
+        signal: AbortSignal.timeout(5000),
         cache: "no-store",
         headers: {
           apikey: key,
@@ -231,21 +238,22 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify(checked.patch),
       }
     );
+    unsure = false;
     if (!res.ok) {
       // 상류 본문에는 키가 없지만, 그대로 흘려보내지 않고 상태코드만 전한다
       console.error("device proxy: upstream status", res.status);
       return NextResponse.json({ error: "UPSTREAM_ERROR", status: res.status }, { status: 502 });
     }
     // 실제로 물이 나가라는 명령이 상류까지 전달됐을 때만 미리 잡은 쿨다운을 남긴다.
-    // 상류가 실패했는데(네트워크 오류·5xx·보드 꺼짐) 남기면 물은 안 나갔는데 슬롯만
+    // 확실히 안 나갔는데(측정값 확인 실패·보드 꺼짐·PATCH 오류 응답) 남기면 슬롯만
     // 소비되어, 곧바로 오는 정당한 재시도까지 PUMP_COOLDOWN 으로 거절하게 된다.
+    // PATCH 도중 끊겨 전달 여부를 모르면(unsure) 남긴다: 들어갔다면 다시 보내도 보드가 건너뛴다.
     sent = true;
     // PostgREST 는 배열로 돌려준다 — 클라이언트가 기대하는 형태 그대로 전달
     return NextResponse.json(await res.json());
   } catch {
     return NextResponse.json({ error: "FETCH_FAILED" }, { status: 502 });
   } finally {
-    clearTimeout(timer);
-    if (isPumpOn && !sent) pumpCooldown.cancel(deviceId);
+    if (movesPump && !sent && !unsure) pumpCooldown.cancel(deviceId);
   }
 }

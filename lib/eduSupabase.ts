@@ -291,24 +291,34 @@ export function teacherOnlyText(e: unknown, lang: Lang): string | null {
     : "교사용 방 보드는 테스트 모드를 켠 PC에서만 움직여요. /teacher에서 테스트 모드를 다시 켜 주세요.";
 }
 
-/** 펌프 명령이 서버에서 거절된 이유(보드 꺼짐·물 주기 잠금) 안내. 다른 오류면 null */
+/** 명령이 서버에서 거절된 이유(보드 꺼짐·수업 밖 잠금) 안내. 다른 오류면 null.
+ *  보드 꺼짐에 온습도 센서 선을 함께 적는 이유: 펌웨어는 DHT 읽기에 실패하면 측정값을 아예 보내지 않아,
+ *  보드가 켜져 있어도 서버에는 꺼진 보드로 보인다(firmware/src/main.cpp loop, 펌웨어 후속 과제). */
 export function pumpRefusalText(e: unknown, lang: Lang): string | null {
   if (!(e instanceof DeviceApiError)) return null;
   if (e.code === "BOARD_OFF")
     return lang === "en"
-      ? "The board hasn't sent readings for over 2 minutes, so the command wasn't sent. Check the board's power and Wi-Fi."
-      : "보드가 2분 넘게 측정값을 보내지 않아 명령을 보내지 않았어요. 보드 전원과 와이파이를 확인해 주세요.";
+      ? "The board hasn't sent readings for over 2 minutes, so the command wasn't sent. Check the board's power, Wi-Fi and temperature sensor wire."
+      : "보드가 2분 넘게 측정값을 보내지 않아 명령을 보내지 않았어요. 보드 전원과 와이파이, 온습도 센서 선을 확인해 주세요.";
+  // EDU_PUMP_LOCK 은 펌프뿐 아니라 LED·팬·LCD·탐구 핀처럼 켜는 쪽 명령을 모두 잠근다
   if (e.code === "PUMP_LOCKED")
-    return lang === "en" ? "Watering is locked right now. Please tell your teacher." : "지금은 물 주기가 잠겨 있어요. 선생님께 알려 주세요.";
+    return lang === "en" ? "Board controls are locked right now. Please tell your teacher." : "지금은 보드 조작이 잠겨 있어요. 선생님께 알려 주세요.";
   return null;
 }
+
+// 서버(/api/device)가 상류에 보내기 전에 거절한 이유들. 이때는 물·펄스가 확실히 안 나갔다.
+// 시간 초과·네트워크 오류·상류 오류는 나갔는지 모르므로 넣지 않는다
+const REFUSED_BEFORE_SEND = new Set(["BOARD_OFF", "PUMP_LOCKED", "TEACHER_ONLY", "RATE_LIMITED", "BAD_PATCH"]);
+export const refusedBeforeSend = (e: unknown) => e instanceof DeviceApiError && REFUSED_BEFORE_SEND.has(e.code ?? "");
 
 async function patchDevice(
   deviceId: string,
   body: Partial<Pick<EduDevice, "led_on" | "fan_on" | "pump_on" | "lcd_name" | "probe_pin">>
 ): Promise<EduDevice | null> {
+  // 서버는 펌프 명령 때 측정값 확인(2초)과 PATCH(5초)를 차례로 한다. 브라우저가 먼저 끊으면 실제로는 나간 명령을
+  // 「전송 실패」로 보이므로 둘을 합친 것보다 길게 기다린다
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch("/api/device", {
       method: "POST",

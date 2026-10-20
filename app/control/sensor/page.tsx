@@ -51,6 +51,7 @@ import {
   DeviceApiError,
   teacherOnlyText,
   pumpRefusalText,
+  refusedBeforeSend,
   EduReading,
   EduDevice,
 } from "@/lib/eduSupabase";
@@ -71,7 +72,7 @@ import {
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
 import { useLang, pick, numJosa, fmtTime, type Lang } from "@/lib/lang";
-import { markPumpSent, pumpWaitLeftMs, BOARD_PUMP_COOLDOWN_MS } from "@/lib/pumpClock";
+import { markPumpSent, undoPumpSent, pumpWaitLeftMs, BOARD_PUMP_COOLDOWN_MS } from "@/lib/pumpClock";
 import { GPIO_PINS, stablePinOrder } from "./stablePinOrder";
 import { checkEduSql, checkEduSelectSql, type SelectColumn } from "./checkEduSql";
 import {
@@ -803,6 +804,7 @@ function RealSensorLab({
   const activatedRef = useRef(active);
   const pumpRunningRef = useRef(false); // pump_on=true를 한 번이라도 봤는가 (완료 감지용)
   const pumpTimer = useRef<ReturnType<typeof setTimeout> | null>(null); // PUMP_MAX_LOCK_MS 강제 해제용
+  const pumpSentAtRef = useRef(0); // 이 탭이 물 주기를 보낸 로컬 시각(자동 취소 판정용)
 
   // 신선도 배지용 1초 시계
   useEffect(() => {
@@ -904,7 +906,7 @@ function RealSensorLab({
       }
     } catch (e) {
       setLedMsg(
-        teacherOnlyText(e, lang) ?? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+        teacherOnlyText(e, lang) ?? pumpRefusalText(e, lang) ?? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
       );
     } finally {
       setLedPending(false);
@@ -934,7 +936,7 @@ function RealSensorLab({
       }
     } catch (e) {
       setFanMsg(
-        teacherOnlyText(e, lang) ?? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+        teacherOnlyText(e, lang) ?? pumpRefusalText(e, lang) ?? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
       );
     } finally {
       setFanPending(false);
@@ -957,8 +959,8 @@ function RealSensorLab({
       setPumpMsg(
         pick(
           lang,
-          `보드가 ${Math.round(PUMP_MAX_LOCK_MS / 1000)}초 넘게 응답하지 않아요. 보드가 나중에 연결되면 그때 급수될 수 있어요. 계속 이러면 선생님께 알려주세요.`,
-          `The board hasn't responded in over ${Math.round(PUMP_MAX_LOCK_MS / 1000)}s. If it reconnects later, it may still water then. Tell your teacher if this keeps happening.`
+          `보드가 ${Math.round(PUMP_MAX_LOCK_MS / 1000)}초 넘게 응답하지 않아요. 2분 안에 연결되면 그때 급수되고, 그 뒤에는 명령이 자동으로 취소돼요. 계속 이러면 선생님께 알려주세요.`,
+          `The board hasn't responded in over ${Math.round(PUMP_MAX_LOCK_MS / 1000)}s. If it reconnects within 2 minutes it waters then; after that the command is cancelled automatically. Tell your teacher if this keeps happening.`
         )
       );
     }, PUMP_MAX_LOCK_MS);
@@ -989,6 +991,7 @@ function RealSensorLab({
       if (updated) {
         setDevice(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
         markPumpSent(room); // 23번 탐구·캡스톤 연동이 같은 시각을 보고 쿨다운을 안내한다
+        pumpSentAtRef.current = Date.now();
         setPumpForceUnlocked(false); // 새로 보낸 시도이니 강제 해제 상태는 다시 잠근다
         armPumpTimer(); // 이번 시도도 PUMP_MAX_LOCK_MS 안에 안 풀리면 다시 강제로 푼다
         setPumpMsg(pick(lang, "급수 명령을 보냈어요. 보드가 4초 동안 물을 주고 스스로 멈춰요…", "Watering command sent. The board waters for 4 seconds, then stops on its own…"));
@@ -1040,8 +1043,19 @@ function RealSensorLab({
         clearTimeout(pumpTimer.current);
         pumpTimer.current = null;
       }
+      // 되돌린 주체가 보드가 아닐 수 있다: migration-010 매분 정리가 2분 넘게 안 가져간 명령을 지운다.
+      // 30초 강제 해제 뒤이고 보낸 뒤로 측정값이 하나도 안 왔으면 꺼진 보드에서 취소된 것으로 본다(물은 안 나왔다)
+      const cancelled = pumpForceUnlocked && !(lastArrivalAt != null && lastArrivalAt > pumpSentAtRef.current);
       setPumpForceUnlocked(false);
-      setPumpMsg(pick(lang, "급수를 마쳤어요. 보드가 스스로 펌프를 껐어요.", "Watering done. The board turned the pump off by itself."));
+      setPumpMsg(
+        cancelled
+          ? pick(
+              lang,
+              "보드가 2분 안에 명령을 가져가지 않아 자동으로 취소됐어요. 전원과 와이파이를 확인하고 다시 눌러 주세요.",
+              "The board didn't pick up the command within 2 minutes, so it was cancelled. Check its power and Wi-Fi, then press again."
+            )
+          : pick(lang, "급수를 마쳤어요. 보드가 스스로 펌프를 껐어요.", "Watering done. The board turned the pump off by itself.")
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- armPumpTimer는 이 렌더의 최신 lang을 이미 캡처한다(재실행 대상 아님)
   }, [pumpOn, lang]);
@@ -1085,6 +1099,7 @@ function RealSensorLab({
     } catch (e) {
       setLcdMsg(
         teacherOnlyText(e, lang) ??
+          pumpRefusalText(e, lang) ??
           (exploreColumnsAvailable()
             ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
             : pick(
@@ -1142,6 +1157,7 @@ function RealSensorLab({
     setProbeOk(null);
     setProbeMsg(null);
     // 23번은 쿨다운 중이면 보드가 조용히 건너뛴다 → 보내기 전에 막고 이유를 말한다
+    let prevPumpAt: string | null | undefined; // 23번이면 찍기 전 급수 시각(서버가 거절하면 되돌린다)
     if (n === 23) {
       const left = pumpWaitLeftMs(room, PUMP_COOLDOWN_GUARD_MS);
       if (left > 0) {
@@ -1155,7 +1171,7 @@ function RealSensorLab({
         );
         return;
       }
-      markPumpSent(room);
+      prevPumpAt = markPumpSent(room);
     }
     // 보낸 시각은 잠그기 **전에** 찍는다 — 아래 해제 효과가 이 값으로 "아직 이른 해제"를
     // 걸러내는데, PATCH 응답을 기다린 뒤에 찍으면 그 사이에 효과가 먼저 돌아
@@ -1180,12 +1196,25 @@ function RealSensorLab({
         probeTimer.current = setTimeout(() => setProbeCooling(false), PROBE_MAX_LOCK_MS);
       } else {
         setProbeMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
+        if (prevPumpAt !== undefined) undoPumpSent(room, prevPumpAt); // 바뀐 행이 없다 = 보드가 받은 명령도 없다
         setProbeCooling(false);
       }
     } catch (e) {
+      // 서버가 보내기 전에 거절했으면(보드 꺼짐·잠금 등) 물이 안 나왔으니 찍어 둔 급수 시각을 되돌린다.
+      // 시간 초과·네트워크 오류는 나갔는지 모르므로 남긴다
+      if (prevPumpAt !== undefined && refusedBeforeSend(e)) undoPumpSent(room, prevPumpAt);
+      const cooldownSec =
+        e instanceof DeviceApiError && e.code === "PUMP_COOLDOWN" ? Math.ceil((e.waitMs ?? BOARD_PUMP_COOLDOWN_MS) / 1000) : 0;
       setProbeMsg(
         teacherOnlyText(e, lang) ??
           pumpRefusalText(e, lang) ??
+          (cooldownSec > 0
+            ? pick(
+                lang,
+                `23번은 방금 물이 나온 뒤라 보드가 쉬는 중이에요(다른 화면에서 방금 눌렀을 수 있어요). ${cooldownSec}초 뒤에 다시 시험해 주세요.`,
+                `Pin 23 just watered, so the board is resting (another screen may have just triggered it). Try again in ${cooldownSec} seconds.`
+              )
+            : null) ??
           (exploreColumnsAvailable()
             ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
             : pick(
