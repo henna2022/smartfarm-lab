@@ -20,7 +20,10 @@
 //   ▸ 디자인 토큰: 앱 팔레트(app/globals.css)를 따른다. 표면 4ECAA0(잉크 글자) · 글자색 2D7A5F ·
 //     짙은 색 0F4636/175E48 · 연한 바탕 E8F4EE. 네이비 계열은 쓰지 않는다. 폰트 Paperlogy.
 //   ▸ 앱 캡처: docs/capstone-img/*.png (2026-10-18, 개발 서버 12번 방, 쓰기 요청 전부 차단, 체험 모드).
-//     capstone-exam·capstone-battle 은 docs/guide-img/cap 의 기존 캡처를 잘라 쓴 것(공통 시험 점수는 화면 예시).
+//     capstone-exam 은 docs/guide-img/cap 의 기존 캡처를 잘라 쓴 것(공통 시험 점수는 화면 예시).
+//     capstone-battle 은 docs/guide-img/cap/cap-capstone-battle.png(bb982d6)에서 ④ 병해 대결 제목~점수~자리 코드 안내만
+//     (66,321)-(730,648) 로 잘라 19쪽 같은 상자에서 크게 보이게 한 것(PDF 실측 제목 약 15pt · 설명 11pt · 점수 38pt).
+//     5·9·12·14쪽 캡처는 상자 폭이 정해져 있어 의미 있는 범위를 남기면 본문이 10pt 아래라 자르지 않았다.
 //   ▸ 카피 규칙: 제목은 핵심 낱말만, 본문은 개조식, 한 장에 강조 하나, 엠대시·이모지 금지,
 //     브랜드는 「스마트팜 실습실」, 총 수업 시간 주장 금지, 폴백은 「체험 모드」.
 //   ▸ 수치 출처: 회귀 시험 수 `npx playwright test --list`, 코드 줄 수는 git HEAD 의 app/·lib/ .ts·.tsx,
