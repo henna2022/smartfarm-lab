@@ -245,6 +245,7 @@ const COPY = {
     testPinLabel: "테스트 모드 비밀번호",
     testOnBtn: "테스트 모드 켜기",
     testOnNow: "이 PC는 테스트 모드가 켜져 있습니다.",
+    testPage: "테스트 모드 페이지 따로 열기 ↗",
     testHttpFail: (status: number) => `확인에 실패했습니다. (HTTP ${status})`,
     testNoSecret: "서버에 EDU_TEST_SECRET(테스트 모드 서명 비밀)이 등록되지 않아 켤 수 없습니다.",
     testNetFail: "확인 중 문제가 생겼습니다. 인터넷을 확인해 주세요.",
@@ -350,6 +351,7 @@ const COPY = {
     testPinLabel: "Test mode password",
     testOnBtn: "Turn test mode on",
     testOnNow: "Test mode is on for this PC.",
+    testPage: "Open the test mode page ↗",
     testHttpFail: (status: number) => `Verification failed. (HTTP ${status})`,
     testNoSecret: "The server has no EDU_TEST_SECRET (test-mode signing secret), so test mode can't be turned on.",
     testNetFail: "Something went wrong while verifying. Please check your internet.",
@@ -558,6 +560,9 @@ function TestModePanel() {
         {c.testTitle}
       </h3>
       <p className="mt-1 text-sm text-txt3 leading-relaxed">{c.testDesc}</p>
+      <a href="/teacher/test" target="_blank" rel="noopener" className="mt-2 inline-flex text-sm font-bold text-g1 underline underline-offset-4">
+        {c.testPage}
+      </a>
       {on ? (
         <p role="status" className="mt-3 text-sm font-bold text-g1">
           ✓ {c.testOnNow}
