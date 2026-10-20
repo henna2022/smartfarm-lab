@@ -77,7 +77,7 @@ vercel --prod     # 배포
 - 강사용 운영 가이드: [`docs/instructor-guide.md`](docs/instructor-guide.md)
 - 수업 중 1분 문제해결 카드(교사용): [`docs/quick-troubleshooting.md`](docs/quick-troubleshooting.md)
 - 막혔을 때 5줄 가이드(학생용): [`docs/student-help.md`](docs/student-help.md)
-- 슬라이드(정본): [`deck/slides.dc.html`](deck/slides.dc.html)(실행·안내는 [`deck/README.md`](deck/README.md). 서버가 안 뜨면 `deck/index.html` 직접 열기. 폴백 pptx는 없앰)
+- 슬라이드(정본): [`deck/slides-0912.dc.html`](deck/slides-0912.dc.html)(실행·안내는 [`deck/README.md`](deck/README.md). 서버가 안 뜨면 `deck/index.html` 직접 열기. 폴백 pptx는 없앰)
 - 상세 교안·활동지·설명서 등 배부 정본은 `docs/` 바로 아래, 베타테스트·검증 리포트와 인수인계는 `docs/reports/`, 설계 문서는 `docs/design/`. 폴더 안내는 [`docs/README.md`](docs/README.md)
 
 ## 관련 문서

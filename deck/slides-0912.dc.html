@@ -66,7 +66,7 @@
     .sf-r2-16-a .sf-r2-end-loss{transform:translateY(3px);}
     .sf-r2-16-a .sf-r2-end-accuracy{transform:translateY(-6px);}
     .sf-r2-16 .sf-r2-overfit-label{font-size:24px!important;}
-    .sf-r2-16-a .sf-r2-curve-legend{display:none;}
+    .sf-r2-16-a .sf-r2-curve-legend{display:flex;}
     .sf-r2-17-a .sf-label::after,.sf-r2-12-a .sf-label::after,.sf-r2-13-a .sf-label::after,.sf-r2-13-b .sf-label::after,.sf-r2-16-a .sf-label::after{content:'보강';display:inline-flex;align-items:center;margin-left:12px;padding:5px 12px;border-radius:999px;background:#E8F8F0;color:#175E48;font-size:24px;line-height:1.2;white-space:nowrap;}
     
 
@@ -128,7 +128,6 @@
     .sf-r3-34 .sf-app-chips span{padding:10px 16px;border:2px solid #2D7A5F;border-radius:999px;font-size:24px;color:#175E48;background:#FAFAF7;}
     .sf-r3-34 .sf-warning{color:#5C776B!important;font-size:24px!important;}
     .sf-r3-34 p[style*="#C97B3D"]{color:#5C776B!important;font-size:24px!important;}
-    .sf-r3-34 .sf-r3-rule::after{content:'실물 연동 켜기 (10초마다 자동)   지금 바로 평가하기';display:block;width:max-content;margin-top:22px;padding:10px 16px;border:2px solid #2D7A5F;border-radius:999px;background:#FAFAF7;color:#175E48;font:600 24px/1.2 Paperlogy,sans-serif;}
     .sf-r4 .sf-operator{background:transparent!important;padding:0!important;border:0!important;}
     .sf-r3-23 .sf-subtitle,    .sf-r3-28 .sf-subtitle,    .sf-r3-29 .sf-subtitle,    .sf-r3-30 .sf-subtitle,    .sf-r3-31 .sf-subtitle,    .sf-r3-32 .sf-subtitle,    .sf-r3-33 .sf-subtitle,.sf-r4-37 .sf-subtitle,.sf-r4-41 .sf-subtitle,.sf-r4-42 .sf-subtitle,.sf-r4-43 .sf-subtitle,.sf-r4-44 .sf-subtitle,.sf-r4-45 .sf-subtitle,.sf-r4-46 .sf-subtitle,.sf-r4-47 .sf-subtitle{margin-top:20px!important;}
     .sf-r4-45 .sf-code-legend-colon{color:#A8E6C7!important;}
@@ -250,7 +249,7 @@
 .sf-r3-26 .sf-r3-columns{grid-template-columns:930px 720px!important;gap:50px!important;align-items:start!important;}
 .sf-r3-26 .sf-r3-stack{gap:20px!important;}
 .sf-r3-26 .sf-r3-stack>p{font-size:27px!important;line-height:1.5!important;margin:0!important;}
-.sf-r3-26 .sf-r3-stack>p:nth-of-type(2){font-weight:500!important;color:#2D7A5F!important;}
+.sf-r3-26 .sf-r3-stack>p:nth-of-type(2){font-weight:400!important;color:#2D7A5F!important;}
 .sf-r3-26 .sf-r3-stack>h3:not(:first-child){margin-top:10px!important;}
 .sf-r3-26 li>span:last-child{font-size:26px!important;line-height:1.45!important;}
 .sf-r3-26 ol{gap:16px!important;}
@@ -262,9 +261,8 @@
 .sf-r3-28 .sf-r3-shot{width:520px!important;height:auto!important;object-fit:contain!important;max-height:none!important;}
 .sf-r3-28 .sf-caption{margin:0 0 12px!important;}
 .sf-r3-34 .sf-r3-task-strip{background:transparent!important;border-top:2px solid #DCE6DE;border-radius:0!important;padding-top:26px!important;}
-.sf-r3-34 .sf-r3-task-strip b{font-weight:500!important;color:#5C776B!important;}
+.sf-r3-34 .sf-r3-task-strip b{font-weight:400!important;color:#5C776B!important;}
 .sf-r3-34 .sf-r3-task-strip p{color:#5C776B!important;}
-.sf-r3-34 .sf-r3-rule::after{color:#2D7A5F!important;font-weight:400!important;border-color:#DCE6DE!important;}
 .fix-39 .sf-body{top:335px!important;bottom:140px!important;}
 .fix-39 .sf-body>div{height:100%;gap:36px!important;}
 .fix-39 .sf-body>div>div{padding:56px!important;justify-content:center;gap:40px!important;}
@@ -308,6 +306,32 @@
 .sf-r3-34 .sf-r3-task-strip{top:710px;bottom:auto;grid-template-columns:1.35fr 1fr 1fr;gap:16px 36px;padding:22px 0 0!important;font-size:26px;line-height:1.5;border-color:#E7F1EA;}
 .sf-r3-34 .sf-r3-task-strip>b{grid-column:1 / -1;font-size:28px;}
 .sf-r3-34 .sf-r3-task-strip p{min-width:0;word-break:keep-all;}
+
+/* Requested capture-based refinements, scoped by slide. */
+section[data-label^="09 "] .sf-body>div:first-child{display:grid!important;grid-template-columns:1fr auto .8fr auto 1.25fr;align-items:stretch;}
+section[data-label^="09 "] .sf-body>div:first-child>div{display:flex;align-items:center;justify-content:center;text-align:center;}
+section[data-label^="09 "] .sf-body>div:first-child>span{align-self:center;}
+section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:center;}
+.sf-r2-15-a .sf-r2-experiment{display:flex;flex-direction:column;justify-content:center;gap:24px;}
+.sf-r2-15-a .sf-r2-settings{flex-direction:row;align-items:stretch;}
+.sf-r2-15-a .sf-r2-settings>div{min-width:0;}
+.sf-r2-15-a .sf-r2-question{width:100%;align-self:stretch!important;height:auto!important;}
+.sf-r2-15-a .sf-r2-answer{display:grid;grid-template-columns:360px 1fr;column-gap:28px;align-items:center;}
+.sf-r2-15-a .sf-r2-answer>svg{grid-row:1/3;width:100%;}
+.sf-r2-15-a .sf-r2-answer>div{margin-top:0!important;}
+.sf-r2-15-a .sf-r2-answer>p{margin-bottom:0;}
+.fix-39 .sf-body{top:350px!important;bottom:190px!important;}
+.fix-39 .sf-body>div{height:auto;}
+.fix-39 .sf-body>div>div{justify-content:flex-start;padding:44px 48px!important;gap:28px!important;}
+.fix-39 .sf-body>div>div>.sf-chip{margin-top:auto;}
+:is(.sf-r2-19-a,.sf-r2-40-c) .sf-body>div:last-child>div:last-child:has(details:not([open])){flex:0 0 auto!important;width:fit-content;padding:0!important;background:transparent!important;}
+:is(.sf-r2-19-a,.sf-r2-40-c) details:not([open]) summary{padding:18px 24px!important;}
+:is(.sf-r2-19-a,.sf-r2-40-c) .sf-body>div:last-child:has(details:not([open])){align-items:center!important;}
+:is(.sf-r2-17,.sf-r3-21,.sf-r3-26) .sf-header :is(.sf-chip,.sf-r3-status){font-family:Paperlogy,sans-serif;font-size:24px;font-weight:700;padding:10px 20px;border-radius:999px;background:#E8F8F0;color:#175E48!important;line-height:1.25;}
+.sf-r3-34 .sf-app-chips span{font-family:Paperlogy,sans-serif;font-weight:600;border-color:#DCE6DE;border-radius:14px;}
+.sf-r3-34 .sf-app-chips span:first-child{background:#0F4636;color:#FAFAF7;border-color:#0F4636;}
+.sf-r2-16-a .sf-body>div:last-child>div:first-child{flex-direction:column;gap:20px;}
+.sf-r2-16-a .sf-body>div:last-child>div:first-child>svg{flex:1;min-height:0;}
 </style>
 </helmet>
 
@@ -411,22 +435,22 @@
 </div><div class="sf-footer">스마트팜 실습실</div></section>
 
 <section data-label="02-b 통계 · 지금 농촌의 숫자"
-  data-speaker-notes="출처: 국가데이터처(옛 통계청), 「2025년 농림어업총조사」 결과(확정), 2026년 9월 29일 발표(기준일 2025년 12월 1일. 4월 28일 잠정 발표와 농가 수치는 같음). 농가인구 250만 7천 명(2020년 조사보다 19만 3천 명 많지만, 국가데이터처는 조사 명부를 행정자료로 넓힌 영향이 크고 실제 반등인지는 더 지켜봐야 한다고 설명함. 그래서 화면에서는 '늘었다'고 말하지 않음) · 농가인구 중 65세 이상 51.3% · 39세 이하 12.9% · 농가경영주 60대 이상 78.8%·40세 미만 1.1%. 1차 출처: affcensus.go.kr(농림어업총조사 누리집)·mods.go.kr(국가데이터처 새소식). 2차 확인: 농민신문 「농가인구, 5년 전보다 19만명 늘었지만 고령화 가속」(2026.4.29).&#10;참고(교사용, 헷갈리지 않게): 5년마다 하는 총조사(위 수치)와 매년 하는 표본조사인 「농림어업조사」의 최근 값(2024년 기준, 2025.4.17 발표: 농가인구 200.4만 명, 65세 이상 55.8%)은 조사 방식이 달라 수치가 다르다. 이 슬라이드는 가장 최근의 5년 주기 총조사(확정치) 기준.&#10;▶ 멘트 제안: “우리나라 전체는 다섯 명 중 한 명이 고령 인구인데, 농가는 두 명 중 한 명입니다. 오늘 우리가 만드는 앱은 이 빈자리를 기술로 채우는 연습이에요.”&#10;【화면에서 옮김】 02-b · 한 걸음 더 (통계)&#10;화면의 '100명 중 약 5명'은 전체 인구 대비 농가 인구 비중 4.8%(확정 결과, KDI 경제정보센터 요약)입니다.&#10;【2시간판】 도입이 4분이라 30초 안에 짚고 넘어가거나 레일에서 건너뜁니다."
+  data-speaker-notes="출처: 국가데이터처(옛 통계청), 「2025년 농림어업총조사」 결과. 농가인구·65세 이상은 2026년 9월 29일 확정 발표(기준일 2025년 12월 1일. 4월 28일 잠정 발표와 농가 수치는 같음), 39세 이하는 4월 28일 잠정 발표에만 있음. 농가인구 250만 7천 명(2020년 조사보다 19만 3천 명 많지만, 국가데이터처는 조사 명부를 행정자료로 넓힌 영향이 크고 실제 반등인지는 더 지켜봐야 한다고 설명함. 그래서 화면에서는 '늘었다'고 말하지 않음) · 농가인구 중 65세 이상 51.3% · 39세 이하 12.9%(잠정) · 농가경영주 60대 이상 78.8%·40세 미만 1.1%. 1차 출처: affcensus.go.kr(농림어업총조사 누리집)·mods.go.kr(국가데이터처 새소식). 2차 확인: 농민신문 「농가인구, 5년 전보다 19만명 늘었지만 고령화 가속」(2026.4.29).&#10;참고(교사용, 헷갈리지 않게): 5년마다 하는 총조사(위 수치)와 매년 하는 표본조사인 「농림어업조사」의 최근 값(2024년 기준, 2025.4.17 발표: 농가인구 200.4만 명, 65세 이상 55.8%)은 조사 방식이 달라 수치가 다르다. 이 슬라이드는 가장 최근의 5년 주기 총조사 기준(39세 이하만 잠정치).&#10;▶ 멘트 제안: “우리나라 전체는 다섯 명 중 한 명이 고령 인구인데, 농가는 두 명 중 한 명입니다. 오늘 우리가 만드는 앱은 이 빈자리를 기술로 채우는 연습이에요.”&#10;【화면에서 옮김】 02-b · 한 걸음 더 (통계)&#10;화면의 '100명 중 약 5명'은 전체 인구 대비 농가 인구 비중 4.8%(확정 결과, KDI 경제정보센터 요약)입니다.&#10;【2시간판】 도입이 4분이라 30초 안에 짚고 넘어가거나 레일에서 건너뜁니다."
   class="sf-slide"><div class="sf-header"><div class="sf-label">도입</div><h2 class="sf-title">숫자로 보는 지금의 농촌</h2></div><div class="sf-body">
 
 
 <div style="display:flex;gap:36px;margin-top:0;align-items:stretch;justify-content:center;width:100%;">
-<div class="sf-card" style="width:400px;padding:40px 34px;border-radius:26px;background:var(--mint);text-align:left;">
+<div class="sf-card" style="flex:1;min-width:0;box-sizing:border-box;padding:40px 34px;border-radius:26px;background:var(--mint);text-align:left;">
 <div class="sf-body-md" style="font-size:28px;font-weight:600;color:#0F4636;">농가인구</div>
 <div style="font-size:50px;font-weight:800;color:#0F4636;margin-top:10px;white-space:nowrap;">250만 7천 명</div>
-<div class="sf-body-md" style="font-size:28px;font-weight:400;color:#0F4636;margin-top:12px;word-break:keep-all;white-space:nowrap;">우리나라 사람 100명 중 약 5명입니다</div>
+<div class="sf-body-md" style="font-size:28px;font-weight:400;color:#0F4636;margin-top:12px;word-break:keep-all;">우리나라 사람 100명 중 약 5명입니다</div>
 </div>
-<div style="width:400px;padding:40px 34px;border-radius:26px;background:#4ECAA0;text-align:left;">
+<div style="flex:1;min-width:0;box-sizing:border-box;padding:40px 34px;border-radius:26px;background:#4ECAA0;text-align:left;">
 <div class="sf-body-md" style="font-size:28px;font-weight:600;color:#0F4636;">65세 이상 비율</div>
 <div style="font-size:64px;font-weight:800;color:#0F4636;margin-top:10px;">51.3%</div>
 <div class="sf-body-md" style="font-size:28px;font-weight:400;color:#0F4636;margin-top:12px;word-break:keep-all;">농가인구 두 명 중 한 명은 고령인구입니다</div>
 </div>
-<div class="sf-card" style="width:400px;padding:40px 34px;border-radius:26px;background:var(--mint);text-align:left;">
+<div class="sf-card" style="flex:1;min-width:0;box-sizing:border-box;padding:40px 34px;border-radius:26px;background:var(--mint);text-align:left;">
 <div class="sf-body-md" style="font-size:28px;font-weight:600;color:#0F4636;">39세 이하 비율</div>
 <div style="font-size:50px;font-weight:800;color:#0F4636;margin-top:10px;">12.9%</div>
 <div class="sf-body-md" style="font-size:28px;font-weight:400;color:#0F4636;margin-top:12px;word-break:keep-all;">농가인구 열 명 중 한 명 남짓입니다</div>
@@ -436,7 +460,7 @@
     이 통계가 오늘 스마트팜을 배우는 이유 중 하나입니다.
   </p>
 <p class="sf-body-md" style="margin:0;font-size:28px;font-weight:400;color:var(--ink);text-align:left;">
-    출처: 국가데이터처, 2025 농림어업총조사(확정), 2026.9 발표
+    출처: 국가데이터처, 2025 농림어업총조사. 농가인구·65세 이상은 확정(2026년 9월), 39세 이하는 잠정(2026년 4월)
   </p>
 </div><div class="sf-footer">스마트팜 실습실</div></section>
 
@@ -462,7 +486,7 @@
 <div class="sf-body-md" style="font-size:28px;font-weight:400;color:var(--ink);margin-top:8px;word-break:keep-all;">필요할 때 빛을 더해 줍니다</div>
 </div>
 <div class="sf-card" style="padding:30px;border-radius:22px;background:var(--mint);text-align:left;">
-<svg fill="none" height="34" stroke="#0F4636" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" viewbox="0 0 48 48" width="34"><circle cx="24" cy="24" r="16"></circle><path d="M24 24 L24 12 M24 24 L33 30"></path></svg>
+<svg fill="none" height="34" stroke="#0F4636" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" viewbox="0 0 48 48" width="34"><circle cx="24" cy="24" r="3"></circle><path d="M22 21C12 13 19 4 26 8C31 11 28 17 26 21M27 24C39 19 43 30 36 34C31 37 27 31 25 27M22 26C21 39 10 37 10 29C10 23 17 23 21 23"></path></svg>
 <div style="font-size:28px;font-weight:700;color:var(--ink);margin-top:16px;">환기팬</div>
 <div class="sf-body-md" style="font-size:28px;font-weight:400;color:var(--ink);margin-top:8px;word-break:keep-all;">더울 때 공기를 내보냅니다</div>
 </div>
@@ -719,7 +743,7 @@
 <div style="flex:1;background:#FAFAF7;border:2px solid #DCE6DE;border-radius:28px;padding:48px;">
 <h2 style="margin:0 0 20px;font-size:36px;font-weight:800;color:#0F4636;">공공데이터</h2><div style="width:64px;height:64px;border-radius:18px;background:#E8F8F0;display:flex;align-items:center;justify-content:center;"><svg fill="none" height="34" stroke="#0F4636" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="34"><path d="M3 9.5 12 4l9 5.5"></path><path d="M5 9.5V19M9.5 9.5V19M14.5 9.5V19M19 9.5V19"></path><path d="M3.5 19h17"></path></svg></div>
 
-<p class="sf-body-md" style="margin:16px 0 0;font-size:28px;font-weight:400;line-height:1.6;color:#0F4636;word-break:keep-all;">정부·공공기관이 누구나 쓰도록 무료로 공개한 데이터. 예) 기상청 날씨</p>
+<p class="sf-body-md" style="margin:16px 0 0;font-size:28px;font-weight:400;line-height:1.6;color:#0F4636;word-break:keep-all;">정부·공공기관이 누구나 쓰도록 무료로 공개한 데이터. <span style="white-space:nowrap">예) 기상청 날씨</span></p>
 <div class="sf-body-md" style="display:inline-flex;width:fit-content;margin-top:20px;padding:8px 18px;border-radius:10px;background:#E8F8F0;color:#0F4636;font-size:28px;font-weight:700;font-family:'SF Mono',SFMono-Regular,Menlo,'Paperlogy',monospace;">data.go.kr</div>
 </div>
 <div style="flex:1;background:#FAFAF7;border:2px solid #DCE6DE;border-radius:28px;padding:48px;">
@@ -744,9 +768,9 @@
 <span class="sf-body-md" style="flex:none;width:40px;height:40px;border-radius:12px;background:#E8F8F0;color:#175E48;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;">1</span>
 <p class="sf-body-md" style="margin:0;font-size:28px;font-weight:700;line-height:1.35;color:#0F4636;word-break:keep-all;">첫 화면 오른쪽 위 로그인 · 계정이 없으면 회원가입</p>
 </div>
-<!-- 1440×900 캡처 중 720×640 영역(x 720, y 0)을 2배 확대해 보여준다 -->
-<div style="position:relative;width:100%;aspect-ratio:720/510;border-radius:12px;overflow:hidden;border:1px solid #DCE6DE;background:#E7F1EA;margin-top:10px;">
-<img alt="data.go.kr 첫 화면 오른쪽 위. 로그인·회원가입 버튼" src="assets/img/datago-1-home.png" style="position:absolute;display:block;width:200%;height:auto;left:-100.0%;top:0.0%;"/><span aria-hidden="true" style="position:absolute;left:68.3%;top:12.5%;width:27.8%;height:5.6%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span>
+<!-- 1440×900 캡처 중 720×590 영역(x 720, y 0)을 2배 확대해 보여준다 -->
+<div style="position:relative;width:100%;aspect-ratio:720/590;border-radius:12px;overflow:hidden;border:1px solid #DCE6DE;background:#E7F1EA;margin-top:10px;">
+<img alt="data.go.kr 첫 화면 오른쪽 위. 로그인·회원가입 버튼" src="assets/img/datago-1-home.png" style="position:absolute;display:block;width:200%;height:auto;left:-100%;top:0%;"/><span aria-hidden="true" style="position:absolute;left:67.8%;top:13.6%;width:28.9%;height:6.4%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span>
 </div>
 </div>
 <div style="background:#FAFAF7;border:2px solid #DCE6DE;border-radius:22px;padding:18px 18px 16px;">
@@ -754,9 +778,9 @@
 <span class="sf-body-md" style="flex:none;width:40px;height:40px;border-radius:12px;background:#E8F8F0;color:#175E48;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;">2</span>
 <p class="sf-body-md" style="margin:0;font-size:28px;font-weight:700;line-height:1.35;color:#0F4636;word-break:keep-all;">간편인증 선택 · <span style="white-space:nowrap">네이버·카카오가</span> 제일 빠릅니다</p>
 </div>
-<!-- 1440×900 캡처 중 720×640 영역(x 240, y 260)을 2배 확대해 보여준다 -->
-<div style="position:relative;width:100%;aspect-ratio:720/510;border-radius:12px;overflow:hidden;border:1px solid #DCE6DE;background:#E7F1EA;margin-top:10px;">
-<img alt="data.go.kr 로그인 방식 선택 화면. 간편인증과 아이디 로그인" src="assets/img/datago-4-login.png" style="position:absolute;display:block;width:200%;height:auto;left:-33.3%;top:-40.6%;"/><span aria-hidden="true" style="position:absolute;left:48.5%;top:21.9%;width:43.2%;height:21.4%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span><span aria-hidden="true" style="position:absolute;left:2.2%;top:81.9%;width:42.9%;height:18.1%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span>
+<!-- 1440×900 캡처 중 720×590 영역(x 215, y 310)을 2배 확대해 보여준다 -->
+<div style="position:relative;width:100%;aspect-ratio:720/590;border-radius:12px;overflow:hidden;border:1px solid #DCE6DE;background:#E7F1EA;margin-top:10px;">
+<img alt="data.go.kr 로그인 방식 선택 화면. 간편인증과 아이디 로그인" src="assets/img/datago-4-login.png" style="position:absolute;display:block;width:200%;height:auto;left:-29.9%;top:-52.5%;"/><span aria-hidden="true" style="position:absolute;left:51.1%;top:14.1%;width:44.6%;height:25.4%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span><span aria-hidden="true" style="position:absolute;left:4.9%;top:70.8%;width:44.6%;height:25.8%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span>
 </div>
 </div>
 <div style="background:#FAFAF7;border:2px solid #DCE6DE;border-radius:22px;padding:18px 18px 16px;">
@@ -764,9 +788,9 @@
 <span class="sf-body-md" style="flex:none;width:40px;height:40px;border-radius:12px;background:#E8F8F0;color:#175E48;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;">3</span>
 <p class="sf-body-md" style="margin:0;font-size:28px;font-weight:700;line-height:1.35;color:#0F4636;word-break:keep-all;">「기상청_단기예보 조회서비스」 검색 → 오픈 API 맨 위 항목</p>
 </div>
-<!-- 1440×900 캡처 중 720×640 영역(x 0, y 260)을 2배 확대해 보여준다 -->
-<div style="position:relative;width:100%;aspect-ratio:720/510;border-radius:12px;overflow:hidden;border:1px solid #DCE6DE;background:#E7F1EA;margin-top:10px;">
-<img alt="data.go.kr 검색 결과. 맨 위 기상청_단기예보 조회서비스 항목" src="assets/img/datago-2-search.png" style="position:absolute;display:block;width:200%;height:auto;left:0.0%;top:-40.6%;"/><span aria-hidden="true" style="position:absolute;left:22.9%;top:43.1%;width:36.1%;height:6.6%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span>
+<!-- 1440×900 캡처 중 720×590 영역(x 0, y 220)을 2배 확대해 보여준다 -->
+<div style="position:relative;width:100%;aspect-ratio:720/590;border-radius:12px;overflow:hidden;border:1px solid #DCE6DE;background:#E7F1EA;margin-top:10px;">
+<img alt="data.go.kr 검색 결과. 맨 위 기상청_단기예보 조회서비스 항목" src="assets/img/datago-2-search.png" style="position:absolute;display:block;width:200%;height:auto;left:0%;top:-37.3%;"/><span aria-hidden="true" style="position:absolute;left:22.2%;top:53.6%;width:36.1%;height:6.8%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span>
 </div>
 </div>
 <div style="background:#FAFAF7;border:2px solid #DCE6DE;border-radius:22px;padding:18px 18px 16px;">
@@ -774,9 +798,9 @@
 <span class="sf-body-md" style="flex:none;width:40px;height:40px;border-radius:12px;background:#E8F8F0;color:#175E48;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;">4</span>
 <p class="sf-body-md" style="margin:0;font-size:28px;font-weight:700;line-height:1.35;color:#0F4636;word-break:keep-all;">활용신청 → 웹 사이트 개발 → 동의·신청 · 즉시 승인</p>
 </div>
-<!-- 1440×900 캡처 중 720×640 영역(x 0, y 260)을 2배 확대해 보여준다 -->
-<div style="position:relative;width:100%;aspect-ratio:720/510;border-radius:12px;overflow:hidden;border:1px solid #DCE6DE;background:#E7F1EA;margin-top:10px;">
-<img alt="기상청_단기예보 조회서비스 상세 화면. 아래쪽 활용신청 버튼" src="assets/img/datago-3-detail.png" style="position:absolute;display:block;width:200%;height:auto;left:0.0%;top:-40.6%;"/><span aria-hidden="true" style="position:absolute;left:26.8%;top:76.1%;width:16.5%;height:7.5%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span>
+<!-- 1440×900 캡처 중 720×590 영역(x 0, y 230)을 2배 확대해 보여준다 -->
+<div style="position:relative;width:100%;aspect-ratio:720/590;border-radius:12px;overflow:hidden;border:1px solid #DCE6DE;background:#E7F1EA;margin-top:10px;">
+<img alt="기상청_단기예보 조회서비스 상세 화면. 아래쪽 활용신청 버튼" src="assets/img/datago-3-detail.png" style="position:absolute;display:block;width:200%;height:auto;left:0%;top:-39.0%;"/><span aria-hidden="true" style="position:absolute;left:26.3%;top:86.8%;width:17.6%;height:9.8%;border:4px solid #C0392B;border-radius:8px;box-shadow:0 0 0 3px rgba(255,255,255,.85);"></span>
 </div>
 </div>
 </div>
@@ -793,13 +817,12 @@
   data-speaker-notes="3.5분(읽기 1.5 + 쓰기 2). 순서를 지키세요. 먼저 읽고, 그다음 씁니다. 읽는 1.5분은 줄이지 마세요.&#10;【읽기 1.5분】 먼저 코드를 같이 읽습니다. 학생들이 앱에서 STEP 1 → 다음 › 을 눌러 &quot;.env.local 파일 만들기&quot; 화면에 들어오게 합니다. 위쪽에 회색 weather.js 창(읽기 전용)이 있습니다.&#10;【멘트】 &quot;앱 코드를 한번 봅시다. 첫 줄을 같이 읽어 볼게요. const serviceKey 에 process.env.KMA_SERVICE_KEY 값이 담깁니다.&#10;여기 어디에 인증키가 적혀 있나요? …… 없죠. 없어요. 대신 이름 하나만 있습니다. 노란색으로 칠해진 저 글자, 뭐라고 읽나요?&quot;&#10;학생이 KMA_SERVICE_KEY를 직접 찾아 읽게 하세요. 선생님이 먼저 불러 주면 이 장의 절반이 날아갑니다.&#10;&quot;맞아요. 코드는 값을 모릅니다. 이름만 알아요. 그리고 그 이름으로 코드 바깥의 파일에서 값을 찾아 옵니다. 이름과 값을 떼어 놓는 것, 이게 개발 현장에서 열쇠를 보관하는 방법이에요.&quot;&#10;&quot;이름 짓는 규칙이 보이나요? 전부 대문자, 두 단어는 밑줄로 이었어요. KMA는 기상청, SERVICE는 서비스, KEY는 열쇠. 세 단어를 밑줄로 이어 붙인 이름입니다.&quot;&#10;【쓰기 2분】 그다음 학생이 직접 씁니다. 아래쪽 검은 .env.local 창으로 내려갑니다.&#10;【멘트】 &quot;이제 그 파일을 여러분이 직접 만들 거예요. 딱 한 줄입니다. 왼쪽에 이름, 등호, 오른쪽에 여러분이 발급받은 인증키. 이름은 여러분이 직접 치고, 값(인증키)은 붙여넣습니다. 실제 인증키가 88자쯤이라 다 치면 이 2분이 그것만으로 차요. (칠판에 견본 키를 적어 둔 반은 값도 직접 칩니다.)&#10;세 가지만 조심하세요. 등호 양옆은 붙여 씁니다. 빈칸을 두면 안 돼요. 따옴표는 쓰지 않습니다. 그리고 세미콜론도 붙이지 않아요. 그건 자바스크립트 규칙이지 이 파일의 규칙이 아니에요.&#10;다 쓰면 아래 '저장'을 누르세요.&quot;&#10;【할 일】 학생이 KMA_SERVICE_KEY=… 한 줄을 치고 저장합니다. 성공하면 약 1초 뒤 &quot;.env.local 저장됨 · N번 방&quot;이 뜨고, 잠겨 있던 날씨 카드가 살아납니다.&#10;저장 전에 한 번 보여 주세요. '내 위치 날씨 가져오기' 버튼이 회색으로 죽어 있는 것을 먼저 확인시키고, 저장 후 살아나는 순간을 다 같이 보게 하면 이 장의 메시지가 그대로 전달됩니다.&#10;【오류가 나면】 검사기가 엄격합니다. 선생님은 답을 불러 주지 않습니다. 학생에게 오류 문구를 소리 내어 읽게 하세요. 소문자로 치면 &quot;전부 대문자로 써요&quot;, 붙임표(-)를 쓰면 &quot;단어는 붙임표(-)가 아니라 밑줄(_)로 이어요&quot;, 등호 옆에 빈칸을 두면 &quot;양옆에 빈칸을 두지 않아요&quot;, 따옴표·세미콜론을 붙이면 각각 쓰지 말라고 안내하고, 이름이 다르면 &quot;weather.js가 찾는 이름은 KMA_SERVICE_KEY예요&quot;라고 짚습니다. 마지막 오류가 이 장의 핵심입니다. 이름이 한 글자만 달라도 코드는 값을 못 찾습니다.&#10;【질문 대비】 &quot;아무 글자나 넣어도 되던데요?&quot; → 학생이 먼저 발견했을 때만 답하세요. 사실대로: &quot;잘 봤어요. 진짜 기상청 호출은 우리 서버가 대신 해 줍니다. 왜냐하면 인증키를 브라우저 밖으로 그대로 내보내는 순간 그게 바로 유출이거든요. 여러분이 방금 쓴 값은 이 컴퓨터 밖으로 한 발짝도 안 나갑니다. 그런데 값을 파일에 두고 코드는 이름만 부르는 이 구조는 진짜 개발이랑 똑같아요. 오늘 배운 게 그거예요.&quot; 선생님이 먼저 꺼내지는 마세요. 학생의 김이 빠집니다.&#10;&quot;인증키를 아직 못 받았어요&quot; → 칠판에 적어 둔 견본 키를 값으로 쓰게 하세요(방배정표 「견본 인증키」 칸에 있고, 공백 없이 16자 이상이면 통과합니다). 실제 호출은 서버가 서버 키로 하므로 견본 키로도 ③에서 진짜 날씨가 그대로 나옵니다. 앱 화면도 같은 안내를 합니다. 여유가 있는 학생만 앞 화면의 &quot;data.go.kr 열기&quot; 버튼으로 그 자리에서 발급받게 하세요(발급은 즉시 되지만 회원가입부터면 이 단계 3.5분을 넘깁니다). 나중에 「다시 쓰기」로 바꿔 넣으면 됩니다.&#10;【2시간판】 그대로 3.5분(읽기 1.5 + 쓰기 2)." class="sf-slide fix-08"><div class="sf-header"><div class="sf-label">STEP 1 · 공공데이터 날씨</div><h1 class="sf-title">.env.local 파일을 직접 만듭니다</h1></div><div class="sf-body" style="top:300px;gap:22px;bottom:125px;">
 <div style="display:flex;gap:28px;margin-top:0;">
 <div style="flex:1;"><div class="sf-body-md" style="font-size:28px;font-weight:700;color:#0F4636;margin-bottom:6px;">지금 · 잠김</div><div class="sf-body-md" style="font-size:28px;line-height:1.55;color:#5C776B;word-break:keep-all;">날씨 카드에 ‘잠김’이 붙어 있고, 버튼은 회색이라 눌리지 않습니다</div></div>
-<div style="flex:1;"><div class="sf-body-md" style="font-size:28px;font-weight:700;color:#0F4636;margin-bottom:6px;">할 일 · 진행</div><div class="sf-body-md" style="font-size:28px;line-height:1.55;color:#5C776B;word-break:keep-all;">weather.js가 찾는 이름 읽기 · .env.local에 이름=값 쓰기 · “저장” 클릭 · “.env.local 저장됨” 표시됩니다</div></div>
+<div style="flex:1;"><div class="sf-body-md" style="font-size:28px;font-weight:700;color:#0F4636;margin-bottom:6px;">할 일 · 진행</div><div class="sf-body-md" style="font-size:28px;line-height:1.55;color:#5C776B;word-break:keep-all;">weather.js가 찾는 이름 읽기 · .env.local에 이름=값 쓰기 · “저장” 클릭 · <span style="white-space:nowrap">“.env.local 저장됨”</span> 표시됩니다</div></div>
 <div style="flex:1;"><div class="sf-body-md" style="font-size:28px;font-weight:700;color:#0F4636;margin-bottom:6px;">저장 후 · 켜짐</div><div class="sf-body-md" style="font-size:28px;line-height:1.55;color:#5C776B;word-break:keep-all;">날씨 카드가 ‘잠김’에서 ‘켜짐’으로 살아납니다. 날씨 기능을 쓸 수 있습니다</div></div>
 </div>
 <div class="sf-code-window">
 <div class="sf-code-label">
-<span>weather.js</span>
-<span>읽기 전용</span>
+<span>weather.js · 읽기 전용</span>
 </div>
 <div class="sf-body-md sf-code">const serviceKey = process.env.<span class="sf-keyword">KMA_SERVICE_KEY</span>;</div>
 <div class="sf-code-label">
@@ -918,12 +941,12 @@
   data-speaker-notes="2분&#10;【멘트】(위쪽 구조 그림을 가리키며)&#10;&quot;AI가 어떻게 만들어지는지 먼저 볼게요. 위에 두 상자가 있죠. 왼쪽은 MobileNet, 사진의 특징을 뽑아주는 모델이에요. 오른쪽은 내 판별기, 그 위에 얹어서 오늘 우리가 직접 가르치는 부분입니다. 건강한 잎인지 병든 잎인지 구분하는 일을 맡을 거예요. 이렇게 이미 있는 것 위에 얹어서 배우는 걸 전이학습이라고 합니다. 그래서 사진 100장 정도로도 학습이 돼요. 순서는 세 단계예요. 라벨링은 사람이 정답을 다는 일. 학습은 같은 데이터를 여러 번 보며 스스로 규칙을 익히는 일. 평가와 실험은 숨겨 둔 시험 문제로 실력을 확인하는 일.&quot;&#10;【짚기】 라벨링이라는 말을 한 번 확실히 심어 주세요.&#10;&quot;사진을 '건강' 상자와 '병해' 상자에 넣는 일, 그게 라벨링이에요. 이걸 직업으로 하는 사람들을 데이터 라벨러라고 부릅니다. 오늘 마지막에 다시 나올 거예요.&quot;&#10;【질문 대비】 &quot;라벨링을 사람이 다 해요?&quot; → &quot;정답의 기준은 사람이 정해요. 요즘은 AI가 먼저 정답 후보를 달고 사람이 확인하고 고치는 방식도 많아요. 그래서 정답표를 검수하는 일이 더 중요해졌어요.&quot;&#10;참고: 앱은 TensorFlow.js 위에서 MobileNet v2를 씁니다. 지금은 MobileNetV4(2024)·EfficientNet-Lite 같은 후속 모델도 있지만, 이미 배운 모델 위에 얹어 배우는 원리는 같습니다.&#10;【2시간판】 그대로 2분." class="sf-slide sf-r2 sf-r2-12"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">AI 학습은 3단계</h2></div><div class="sf-body sf-r2-body">
 
 <div style="display:flex;align-items:center;justify-content:center;gap:40px;margin-top:68px;;margin-top:0;min-width:0;box-sizing:border-box">
-<div style="flex:1;max-width:460px;background:#E7F1EA;border-radius:26px;padding:42px 46px;;max-width:620px">
+<div style="flex:1;background:#E7F1EA;border-radius:26px;padding:42px 46px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:32px;color:#0F4636;">MobileNet</div>
 <p style="margin:16px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.55;color:#5C776B;word-break:keep-all;">사진의 특징을 뽑아주는, 이미 만들어져 있는 모델</p>
 </div>
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:46px;color:#0F4636;">+</div>
-<div style="flex:1;max-width:460px;background:#0F4636;border-radius:26px;padding:42px 46px;box-shadow:0 14px 28px rgba(15,70,54,.08);;max-width:620px">
+<div style="flex:1;background:#0F4636;border-radius:26px;padding:42px 46px;box-shadow:0 14px 28px rgba(15,70,54,.08);">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:32px;color:#FAFAF7;">내 판별기</div>
 <p style="margin:16px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.55;color:rgba(250,250,247,0.86);word-break:keep-all;">오늘 여러분이 직접 얹어 가르치는 부분, 건강한 잎인지 병든 잎인지 구분</p>
 </div>
@@ -975,7 +998,7 @@
 <div style="display:flex;gap:28px;margin-top:48px;flex:1;;margin-top:0;min-width:0;box-sizing:border-box">
 <div style="flex:1;background:#E7F1EA;border-radius:24px;padding:34px 32px;display:flex;flex-direction:column;justify-content:center;gap:16px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:32px;color:#0F4636;word-break:keep-all;">견본 불러오기</div>
-<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.6;color:#5C776B;word-break:keep-all;">건강한 잎 · 병해 잎 클래스마다 딸기 잎 50장씩, 총 100장. 실제 병해 진단 데이터셋에서 딸기 잎만 잘라낸 진짜 농장 사진입니다.</p>
+<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.6;color:#5C776B;word-break:keep-all;">건강한 잎 · 병해 잎 클래스마다 <span style="white-space:nowrap">딸기 잎</span> 50장씩, 총 100장. 실제 병해 진단 데이터셋에서 <span style="white-space:nowrap">딸기 잎</span>만 잘라낸 진짜 농장 사진입니다.</p>
 </div>
 <div style="flex:1;background:#0F4636;border-radius:24px;padding:34px 32px;display:flex;flex-direction:column;justify-content:center;gap:16px;box-shadow:0 14px 28px rgba(15,70,54,.08);">
 <div style="display:flex;align-items:center;gap:12px;">
@@ -1061,7 +1084,7 @@
   data-speaker-notes="3분. 먼저 읽고, 그다음 칩니다. 이 3분은 줄이지 마세요. 경력이 있어도 const의 '왜'는 처음일 수 있습니다.&#10;【멘트】(판서를 가리키며)&#10;&quot;이 줄은 자바스크립트라는 언어예요. 한 단어씩 볼게요. const는 이름을 붙여서 값을 담는다는 뜻이에요. 중괄호는 설정을 하나로 묶는 표시. 세미콜론은 문장의 마침표예요. 안에 두 개가 들어 있죠. epochs는 같은 데이터를 몇 번 반복해서 볼지. learningRate는 한 번에 얼마나 크게 배울지, 보폭이에요. 여러분이 고칠 곳은 딱 하나, epochs 자리예요. 5부터 30 사이인데 오늘은 15를 추천합니다. learningRate는 그대로 두세요. 이걸 크게 바꿔서 일부러 망가뜨리는 실험은 이따 '한 걸음 더'에서 할 거예요.&quot;&#10;【발문】 &quot;epochs를 30으로 하면 뭐가 달라질까요?&quot; → 더 오래 공부하는 것. 대체로 정확도가 오르지만 어느 순간부터는 거의 안 오르고, 너무 반복하면 '암기'하는 문제가 생깁니다. 이 답은 슬라이드 16에서 곡선으로 다시 확인합니다.&#10;【할 일】 화면의 코드 셀에서 epochs 자리를 직접 고쳐 쓰게 합니다. 오류가 나면 문구를 소리 내어 읽고 스스로 고치게 하세요. 코드가 정말 어려운 학생을 위해 화면에 슬라이더 폴백이 있지만, 먼저 코드로 시도하게 하세요.&#10;【2시간판】 그대로 3분." class="sf-slide sf-r2 sf-r2-14"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">2단계 · 학습 설정 코드</h2><div class="sf-r2-status" style="display:flex;align-items:baseline;justify-content:space-between;">
 <div style="display:flex;align-items:baseline;gap:18px;">
 
-<span style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:28px;color:#175E48;background:#E8F8F0;padding:6px 18px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;"><svg fill="currentColor" height="15" stroke="none" viewbox="0 0 24 24" width="15"><path d="M12 3.5l2.6 5.9 6.4.6-4.8 4.3 1.4 6.2L12 16.9 6.4 20.5l1.4-6.2-4.8-4.3 6.4-.6L12 3.5Z"></path></svg>판서 · 직접 타이핑</span>
+<span class="sf-chip" style="font-weight:400;padding:10px 20px;">판서 · 직접 타이핑</span>
 </div>
 </div></div><div class="sf-body sf-r2-body" style=";gap:46px">
 
@@ -1233,7 +1256,7 @@
 <path d="M190,48 C240,60 310,82 385,112" fill="none" stroke="#2D7A5F" stroke-dasharray="2 9" stroke-linecap="round" stroke-width="4"></path>
 <circle cx="190" cy="48" fill="#0F4636" r="5"></circle>
 <text fill="rgba(15,70,54,0.72)" font-family="Paperlogy, sans-serif" font-size="28" font-weight="600" text-anchor="end" x="385" y="166">epoch</text>
-<text fill="#0F4636" font-family="Paperlogy, sans-serif" font-size="28" x="405" y="20">훈련</text><text fill="#0F4636" font-family="Paperlogy, sans-serif" font-size="28" x="405" y="114">검증</text></svg>
+<text fill="#0F4636" font-family="Paperlogy, sans-serif" font-size="28" x="405" y="32">훈련</text><text fill="#0F4636" font-family="Paperlogy, sans-serif" font-size="28" x="405" y="114">검증</text></svg>
 <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
 <svg aria-hidden="true" height="10" width="26"><line stroke="#0F4636" stroke-width="3" x1="0" x2="26" y1="5" y2="5"></line></svg>
 <span style="font-family:'Paperlogy',sans-serif;font-weight:600;font-size:28px;color:#5C776B;">실선 = 훈련</span>
@@ -1265,7 +1288,7 @@
 <path d="" data-s3-line="acc" fill="none" stroke="#0F4636" stroke-width="4"></path>
 <text fill="rgba(15,70,54,0.72)" font-family="Paperlogy, sans-serif" font-size="24" font-weight="600" x="46" y="220">epoch 1</text>
 <text fill="rgba(15,70,54,0.72)" font-family="Paperlogy, sans-serif" font-size="24" font-weight="600" text-anchor="end" x="500" y="220">epoch 15</text>
-<text class="sf-r2-end-loss" fill="#0F4636" font-family="Paperlogy, sans-serif" font-size="24" font-weight="700" x="520" y="165">loss</text><text class="sf-r2-end-accuracy" fill="#0F4636" font-family="Paperlogy, sans-serif" font-size="24" font-weight="700" x="520" y="40">accuracy</text></svg>
+<text class="sf-r2-end-loss" fill="#0F4636" font-family="Paperlogy, sans-serif" font-size="24" font-weight="700" x="520" y="165">loss</text><text class="sf-r2-end-accuracy" fill="#0F4636" font-family="Paperlogy, sans-serif" font-size="24" font-weight="700" x="520" y="40">accuracy</text></svg><div class="sf-r2-curve-legend" style="display:flex;align-items:center;gap:10px;font-size:28px;font-weight:600;color:#5C776B;white-space:nowrap;">이 그림: <svg aria-hidden="true" width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#0F4636" stroke-width="3"/></svg>실선 = accuracy · <svg aria-hidden="true" width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#2D7A5F" stroke-width="3" stroke-dasharray="2 5"/></svg>점선 = loss</div>
 </div>
 <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px;">
 
@@ -1282,7 +1305,7 @@
   data-speaker-notes="5분(⑤ 평가 → 혼동행렬 → 정밀도 · 판단보류 짚기). 이 순간 진행도 2/4입니다.&#10;【할 일】 '홀드아웃 테스트 시작' 클릭. 채점되는 동안 &quot;맞음 n장 ÷ 시험 m장 = p%&quot; 분수가 실시간으로 그려지고, 끝나면 혼동행렬과 정확도·정밀도·오탐·판단보류 집계가 나옵니다. 15-a 실험 ④ 표의 마지막 줄에도 이 홀드아웃 정확도가 자동으로 채워집니다.&#10;【멘트】(상단 2×2 표를 가리키며)&#10;&quot;이 표를 혼동행렬이라고 해요. 세로가 실제 정답, 가로가 AI의 판정이에요. 여기 FP 칸을 보세요. 건강한 잎인데 AI가 병이라고 한 거예요. 이걸 오탐이라고 합니다. 이게 많으면 어떻게 될까요? …… 농부가 멀쩡한 작물에 약을 치게 됩니다. 그리고 정밀도. AI가 '병해'라고 말한 것 중에 진짜 병해였던 비율이에요. 정확도랑은 세는 범위가 달라요.&quot;&#10;【할 일】 혼동행렬을 활동지에 옮겨 적고, 정밀도 = TP ÷ (TP+FP)를 계산하게 합니다. 화면 아래 코드 셀에 식을 직접 타이핑해 확인할 수 있습니다. 전원이 합니다.&#10;【짚기】(이 수업에서 꼭 소리 내어 말해야 하는 문장)&#10;&quot;신뢰도가 75%보다 낮으면 화면에 '판단보류'가 뜹니다. 좋은 AI는 모를 때 모른다고 말합니다. 이거 마무리 퀴즈에 나와요.&quot;&#10;학습한 사진들과 많이 다른 사진은 신뢰도와 상관없이 「판단보류 · 학습 범위 밖」으로 나옵니다(퍼센트 없음). 이 이야기는 STEP 4에서 실물로 짚습니다.&#10;【넘어가기】 ⑧ 진단은 ⑥ 데이터 실험(18장)과 ⑦ 판단보류 실험(19장)을 마쳐야 열립니다. 그래서 진단은 19장 뒤, 19-a 앞 1분에 합니다(19-a 노트 맨 앞). 이 장에서는 ⑤ 평가까지만 하고 18장으로 갑니다.&#10;학습한 모델은 이 PC 브라우저(IndexedDB)에 저장되어 STEP 4에서 다시 씁니다. 시크릿 모드는 쓰지 말고, 탭을 닫지 않게 안내하세요.&#10;【2시간판】 그대로 5분." class="sf-slide sf-r2 sf-r2-17"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">3단계 · 평가하기</h2><div class="sf-r2-status" style="display:flex;align-items:baseline;justify-content:space-between;">
 <div style="display:flex;align-items:baseline;gap:18px;">
 
-<span style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:28px;color:#0F4636;background:#E8F8F0;padding:6px 18px;border-radius:999px;">전원 · 진행도 2/4</span>
+<span class="sf-chip">전원 · 진행도 2/4</span>
 </div>
 </div></div><div class="sf-body sf-r2-body">
 
@@ -1400,7 +1423,7 @@
 </div>
 <div style="flex:1;background:rgba(250,250,247,0.10);border-radius:16px;padding:22px 24px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:28px;color:#FAFAF7;">곡선 다섯 점 (활동지 ④)</div>
-<p style="margin:10px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.5;color:rgba(250,250,247,0.82);word-break:keep-all;"><span style="white-space:nowrap">50·60·75·85·95%에서</span> 점 다섯 개를 찍어 이으면 곡선, 대학 ROC 곡선의 사촌입니다.</p>
+<p style="margin:10px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.5;color:rgba(250,250,247,0.82);word-break:keep-all;"><span style="white-space:nowrap">50·60·75·85·95%에서</span> <span style="white-space:nowrap">점 다섯 개를</span> 찍어 이으면 곡선, 대학 ROC 곡선의 사촌입니다.</p>
 </div>
 <div style="flex:1;background:rgba(250,250,247,0.10);border-radius:16px;padding:22px 24px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:28px;color:#FAFAF7;">비용으로 기준 고르기 (활동지 ⑤)</div>
@@ -1476,7 +1499,7 @@
 
 <section data-label="21 STEP 3 개념·조작"
   data-speaker-notes="조작 번호는 앱 위저드 순서(① 내 보드 ② LCD 이름 ③ GPIO ④ 센서 실험 ⑤ 원격 제어 ⑥ SQL 조회)를 그대로 따른다. ②·③·⑥(LCD·GPIO·SELECT, SQL 판서)은 다음 슬라이드 22·23·24에서 다룬다. ① 내 보드 확인: 화면의 device_id가 책상 위 보드 스티커 번호와 같은지 확인. “마지막 수신 N초 전” 배지와 흐름도의 초록 점(“초록 점이 지나갈 때마다 진짜 측정값 하나가 방금 도착한 거예요”). 첫 측정값 도착 시 진행도 3/4. ④ 센서 실험(입김·급수): 온습도 센서에 입김을 불면 습도 카드·그래프가 실제로 뛴다. 토양수분 비교는 ⑤ 원격 제어의 “물 주기 (펌프 4초)” 버튼으로 해요. 급수 전 값을 활동지에 적어 두고, 급수 뒤 값과 비교해요. 흙에 직접 물을 붓지 않아요. ⑤ 원격 제어: “LED 켜기”·“환기팬 켜기” 클릭 → 10초쯤 뒤 실물이 반응(20초 넘게 무반응일 때만 보드 확인), “물 주기 (펌프 4초)” → 버튼이 “급수 중… (4초)”로 잠기고 4초 급수 후 보드가 스스로 멈춘다. 상세 조작은 SQL 판서(②·③) 뒤에 다시 짚는다. 오른쪽 “클라우드 데이터베이스 (Supabase)” 패널: sensor_readings에 내 보드의 행이 8~10초마다 쌓인다(STEP 1·2의 실습용 테이블과 달리 실제 클라우드 DB). ⑥ SQL 조회: 판서(24장)를 보고 select 문으로 방금 쌓인 행을 직접 조회한다(뒤 게이트 없는 STEP 3의 마지막 세부 단계).&#10;👀 명령의 여정을 꼭 설명: 버튼 → 데이터베이스의 led_on·fan_on·pump_on 값 변경 → 보드가 주기적으로 읽어간다(설정 3초, 실제 반응 10초 안팎) → 실물 반응. 명령이 기계로 직접 가는 게 아니라 데이터베이스를 거친다는 것이 실제 IoT의 구조다.&#10;👀 펌프 4초는 안전 설계다. 보드가 4초 후 스스로 멈추고 급수 중엔 버튼이 잠긴다. 전송값이 미세하게 흔들리는 것은 센서 노이즈(실물이라 생기는 현상).&#10;안전: 물은 앱 버튼으로만 준다(컵으로 붓지 않기), 젖은 손으로 보드를 만지지 않기. 급수 중 기판에 물이 튀지 않게 호스 방향은 수업 전에 고정.&#10;Q. “버튼을 눌렀는데 왜 바로 안 켜져요?” → A. 보드가 주기적으로 데이터베이스 값을 확인(실제 반응 10초 안팎)(폴링)하기 때문. Q. “물이 왜 4초만 나와요?” → A. 침수 방지 안전장치다. pump_on을 감지한 보드가 4초 급수 후 스스로 값을 false로 되돌린다. Q. “친구 보드도 조종할 수 있어요?” → A. 기술적으로는 가능하다. 그래서 배정표대로 자기 방(=자기 보드)만 쓰기로 약속. 실제 서비스라면 로그인·권한 관리로 막는다.&#10;보드가 응답하지 않으면 “체험 모드로 진행 중” 배너와 함께 슬라이더 시뮬레이션으로 자동 전환된다. 수업은 계속되고, 복구 후 “실물 보드 다시 찾기”로 돌아온다.&#10;SQL 지도 원칙: 오류창은 교사가 풀어주지 않는다. 3분 룰: 혼자 고쳐 보다가 3분이 지나거나 오류가 두 번 연속 뜨면 손을 들고, 교사는 위치만 가리킨다. 검사기가 소문자·띄어쓰기 한 칸·세미콜론까지 엄격한 것은 의도된 설계다. ⏱ 98:00까지 STEP 3 전체 완료. 전환: “이제 데이터베이스에 말을 거는 언어, SQL을 직접 타이핑해 봅시다” → 다음 슬라이드(LCD SQL 판서).&#10;폴링 보충: 설정은 3초 확인인데 실측 반응이 5~16초인 것은 보드가 한 번에 한 가지 일만 하는 블로킹 구조라서다. 센서 측정·전송을 마쳐야 다음 명령 확인 차례가 온다.&#10;수업 전날: 무료 Supabase는 7일 동안 사용이 적으면 일시정지되니(Supabase 문서, 2026-10 확인) 대시보드에서 프로젝트가 켜져 있는지 확인합니다.&#10;【2시간판】 ① 내 보드·④ 센서 실험·⑤ 원격 제어는 그대로 합니다."
-  class="sf-slide sf-r3 sf-r3-21"><div class="sf-header"><div class="sf-label">STEP 3 · IoT 센서 연결</div><h1 class="sf-title">실물 보드가 측정값을 몇 초마다 보냅니다</h1><span class="sf-r3-status">진행도 3/4</span></div><div class="sf-body" style="top:285px;bottom:125px;"><div class="sf-r3-columns" style="grid-template-columns:700px 1fr;align-items:start"><div class="sf-r3-stack"><h3>개념</h3><p style="margin:0;font:400 28px/1.65 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">ESP32 보드가 온도·습도·토양수분을 몇 초마다 재서 WiFi로 데이터베이스에 보냅니다. 앱은 2초마다 새 값을 물어(폴링) 그래프로 그립니다.<br/>표는 두 개입니다. 측정값은 쌓고, 현재 상태는 덮어씁니다.</p><img alt="스마트팜 실습실 앱 STEP 3 ① 내 보드 화면의 보드 카드(device_id, 마지막 수신 배지)와 실물 센서에서 Supabase로 가는 흐름" class="sf-r3-shot" src="assets/img/app-sensor-board.png" style="height:230px"/></div><div class="sf-r3-stack"><h3>조작 순서</h3><ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;">
+  class="sf-slide sf-r3 sf-r3-21"><div class="sf-header"><div class="sf-label">STEP 3 · IoT 센서 연결</div><h1 class="sf-title">실물 보드가 측정값을 몇 초마다 보냅니다</h1><span class="sf-r3-status">진행도 3/4</span></div><div class="sf-body" style="top:285px;bottom:125px;"><div class="sf-r3-columns" style="grid-template-columns:700px 1fr;align-items:start"><div class="sf-r3-stack"><h3>개념</h3><p style="margin:0;font:400 28px/1.65 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">ESP32 보드가 온도·습도·토양수분을 재서 8~10초에 한 줄씩 WiFi로 데이터베이스에 보냅니다. 앱은 2초마다 데이터베이스를 다시 읽어(폴링) 그래프를 그립니다.<br/>표는 두 개입니다. 측정값은 쌓고, 현재 상태는 덮어씁니다.</p><img alt="스마트팜 실습실 앱 STEP 3 ① 내 보드 화면의 보드 카드(device_id, 마지막 수신 배지)와 실물 센서에서 Supabase로 가는 흐름" class="sf-r3-shot" src="assets/img/app-sensor-board.png" style="height:230px"/></div><div class="sf-r3-stack"><h3>조작 순서</h3><ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;">
 <li style="display:flex;gap:16px;align-items:flex-start;">
 <span aria-hidden="true" style="flex:none;width:54px;height:38px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 28px/38px 'Paperlogy',sans-serif;text-align:center;">①</span>
 <span style="font:400 28px/1.5 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;padding-top:4px;">내 보드 확인, 스티커 번호 대조 · 첫 측정값 = 연결</span>
@@ -1567,7 +1590,7 @@
 <section data-label="26 STEP 4 개념·조작"
   data-speaker-notes="⏱ 1.5분(98:30~100:00). 앱 STEP 4는 ① 웹캠 연결 → ② AI 판정 → ③ DB 기록 세 단계입니다(화면 위 단계 칩과 같음). 이 장에서는 ① 웹캠 연결을 마치고 ②로 넘어가 내 모델이 불러와졌는지까지 봅니다(교안 9절 표와 같음). ② 화면의 판정 코드 두 줄은 다음 장(27장 판서, 100:00~102:30)에서 치고, 그 두 줄을 쳐야 「촬영 · AI 판정」이 열립니다. 촬영과 기록 확인 2.5분(102:30~105:00)은 판서 뒤 앱에서 이어집니다. STEP 4 마감 105:00.&#10;① 웹캠 연결: “웹캠 연결하기” → 브라우저 권한 “허용” → “연결된 카메라”에 웹캠 이름 + 프리뷰에 LIVE 배지. 이 순간 진행도 4/4.&#10;② AI 판정: 「내 AI 모델 불러오기」는 누르는 버튼이 아니라 단계 제목이다. 모델은 자동으로 불러와지고 “STEP 2에서 학습한 내 모델을 찾았어요.”와 함께 홀드아웃 정확도·학습 샘플 수·epoch·저장 시각이 표시된다. 「저장된 모델이 없어요」가 뜨면 ⑤ 평가 전이거나 10월 17일 전에 학습한 모델이니 STEP 2에서 다시 학습·평가하게 한다.&#10;(102:30~105:00) ② 촬영: 27장 판서를 친 뒤 책상 위 내 모종을 웹캠 앞에 두고 “촬영 · AI 판정” 2~3회. 한 장은 가까이·밝게, 한 장은 멀리·어둡게 찍어 신뢰도를 비교하게 한다(신뢰도 두 개는 활동지 활동 4 첫 칸에 적고, 활동 5 ‘한 걸음 더’ ①에서 비교한다). 기대 결과: 대부분 「건강한 잎」이고, 몇 장은 「판단보류 · 학습 범위 밖」이 나올 수 있다.&#10;(102:30~105:00) ③ DB 기록 확인(camera_frames 표): 찍은 판정이 한 줄씩 쌓인 것을 보게 한다. note 칸이 AI 판정, created_at 칸이 찍은 시각이다. 확인했으면 마지막 버튼을 누른다. 허브가 4/4면 「STEP 4 끝 · 캡스톤으로」, 아직이면 「STEP 4 끝 · 실습실로」가 떠서 허브로 돌아간다(28장에서 남은 카드를 채운다).&#10;👀 판정 결과는 각자 STEP 2에서 학습시킨 모델에 따라 다르다. 같은 잎을 찍어도 학생마다 결과가 다를 수 있고, 왜 다른지 각자 활동지에 한 줄로 적게 한다.&#10;👀 판단보류가 뜨면 “잎을 더 가까이, 밝게 찍어보세요”로 안내한다. 「학습 사진과 충분히 닮지 않아 판정하지 않았어요」는 학습 범위 밖이라는 뜻이다. 잎이 화면을 가득 채우게 다시 찍게 한다(코드 결과 줄은 &quot;판단보류&quot; (학습 범위 밖)). 조명·거리·초점이 신뢰도를 좌우한다. 데이터 품질이 곧 판정 품질임을 실물로 확인하는 장면.&#10;Q. “영상 전체가 DB에 저장돼요?” → A. 아니요. 영상은 브라우저 안에서만 흐르고, DB에는 스냅샷 파일 이름과 판정 결과 같은 ‘기록’만 저장한다(③ camera_frames 표가 그 기록).&#10;Q. “잎이 아니라 손을 찍으면요?” → A. 이 AI는 두 가지(건강/병해)만 배웠다. 배운 사진들과 많이 다르면 확신이 높아도 ‘판단보류 · 학습 범위 밖’으로 나온다. AI는 학습한 세계 안에서만 판단한다.&#10;웹캠 권한을 거부하면 기다림 없이 바로 「카메라 연결하기 (체험 모드)」로 넘어가고 “체험 모드” 배너가 뜬다. 웹캠이 켜졌는데 화면이 안 들어올 때만 8초 뒤 「체험 카메라로 이어서 하기」 버튼이 나온다. USB·권한 정리 후 “웹캠 다시 시도”로 복귀.&#10;전환: “찍기 전에 코드 두 줄만 보고 갑시다” → 다음 장(판정 코드 판서).&#10;【2시간판】 이 장 1.5분은 그대로. 102:30~105:00 칸은 촬영 2회(가까이·밝게 / 멀리·어둡게)로 2.5 → 1.5분, ③ DB 기록 확인은 그대로 합니다."
   class="sf-slide sf-r3 sf-r3-26"><div class="sf-header"><div class="sf-label">STEP 4 · 실물 카메라 연결</div><h1 class="sf-title">내가 학습시킨 AI가 실물 잎을 판정합니다</h1><span class="sf-r3-status">진행도 4/4 · 지금 활동지 활동 4</span></div><div class="sf-body" style=""><div class="sf-r3-columns" style="grid-template-columns:660px 1fr"><div class="sf-r3-stack"><h3>개념</h3><p style="margin:0;font:400 28px/1.65 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">
-<b style="font-weight:700;color:#0F4636;"><span style="white-space:nowrap">USB 웹캠(NC-150)</span></b>으로 실물 잎을 촬영하면, <b style="font-weight:700;color:#0F4636;">STEP 2에서 내가 학습시킨 모델</b>이 그 자리에서 판정합니다.
+<b style="font-weight:700;color:#0F4636;"><span style="white-space:nowrap">USB 웹캠(NC-150)</span></b>으로 실물 잎을 촬영하면, <b style="font-weight:700;color:#0F4636;">STEP 2에서 내가 학습시킨 모델</b>이 <span style="white-space:nowrap">그 자리에서</span> 판정합니다.
         </p><p style="margin:14px 0 0;font:700 30px/1.4 'Paperlogy',sans-serif;color:#0F4636;">카메라 + AI = 자동 감시.</p><p style="margin:0;font:400 28px/1.6 'Paperlogy',sans-serif;color:#0F4636;word-break:keep-all;">판정 결과는 각자 STEP 2에서 학습시킨 모델에 따라 다릅니다.<br/>판단보류가 뜨면 잎을 더 가까이·밝게 찍어 봅니다.</p><h3>조작 순서</h3><ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;">
 <li style="display:flex;gap:16px;align-items:flex-start;">
 <span aria-hidden="true" style="flex:none;width:36px;height:36px;border-radius:50%;background:#E8F8F0;color:#0F4636;font:700 28px/36px 'Paperlogy',sans-serif;text-align:center;">1</span>
@@ -1584,7 +1607,7 @@
 </ol></div><div class="sf-r3-stack"><img alt="스마트팜 실습실 앱 STEP 4의 단계 칩(1 웹캠 연결, 2 AI 판정, 3 DB 기록)과 웹캠 연결하기 버튼" class="sf-r3-shot" src="assets/img/app-cam-steps.png" style="height:360px"/></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
 <section data-label="27 STEP 4 판서 판정코드"
-  data-speaker-notes="⏱ 2.5분(100:00~102:30). 타이핑을 마친 학생부터 앱으로 돌아가 ② 촬영 → ③ DB 기록 확인(camera_frames 표)으로 이어 간다(102:30~105:00). 첫 판정 전에 이 두 줄을 직접 타이핑해야 “촬영 · AI 판정”이 활성화된다.&#10;▶ 멘트: “capture는 ‘한 장 찍기’, shot은 방금 찍은 사진을 담은 변수, predict는 AI에게 ‘판정해 봐’라고 시키는 거예요. 파이썬에서 변수에 값 담던 것과 같아요. 찍은 사진을 shot에 담아서 내 모델에게 보여주는 겁니다.”&#10;STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오류창이 처음 어긋난 지점을 짚어주면 소리 내어 읽고 스스로 고치게 한다.&#10;구제 버튼 안내: “두 번 틀리면 ‘붙여넣어 실행’ 버튼이 생겨요. 반칙이 아니라 안전장치예요.” 코드를 직접 쓰는 경험은 앞선 시도로 이미 했으니 여기서 막혀 시간을 잃지 않게 한다.&#10;성공하면 ② 화면에서 촬영 2~3회(가까이·밝게 한 장, 멀리·어둡게 한 장)를 하고, ③ DB 기록 확인(camera_frames 표)에서 찍은 판정이 한 줄씩 쌓인 것을 본다. 프로젝터는 앞 장(26장)으로 돌려 둔다.&#10;⏱ STEP 4 마감 105:00. 전환: “4/4 완성! 이제 캡스톤을 엽시다.”&#10;【화면에서 옮김】 · 파이썬에서 변수에 값 담던 것과 같습니다. 이름을 붙여 값을 담는 일입니다&#10;【2시간판】 판서 2.5분은 그대로, 뒤의 촬영은 2회(가까이·밝게 / 멀리·어둡게)입니다."
+  data-speaker-notes="⏱ 2.5분(100:00~102:30). 타이핑을 마친 학생부터 앱으로 돌아가 ② 촬영 → ③ DB 기록 확인(camera_frames 표)으로 이어 간다(102:30~105:00). 첫 판정 전에 이 두 줄을 직접 타이핑해야 “촬영 · AI 판정”이 활성화된다.&#10;▶ 멘트: “capture는 ‘한 장 찍기’, shot은 방금 찍은 사진을 담은 변수, predict는 AI에게 ‘판정해 봐’라고 시키는 거예요. STEP 2 학습 설정 코드의 const config처럼, 이름을 붙여 값을 담는 거예요. 찍은 사진을 shot에 담아서 내 모델에게 보여주는 겁니다.”&#10;STEP 3에서 이미 훈련한 엄격 타이핑 루틴을 그대로 쓴다. 오류창이 처음 어긋난 지점을 짚어주면 소리 내어 읽고 스스로 고치게 한다.&#10;구제 버튼 안내: “두 번 틀리면 ‘붙여넣어 실행’ 버튼이 생겨요. 반칙이 아니라 안전장치예요.” 코드를 직접 쓰는 경험은 앞선 시도로 이미 했으니 여기서 막혀 시간을 잃지 않게 한다.&#10;성공하면 ② 화면에서 촬영 2~3회(가까이·밝게 한 장, 멀리·어둡게 한 장)를 하고, ③ DB 기록 확인(camera_frames 표)에서 찍은 판정이 한 줄씩 쌓인 것을 본다. 프로젝터는 앞 장(26장)으로 돌려 둔다.&#10;⏱ STEP 4 마감 105:00. 전환: “4/4 완성! 이제 캡스톤을 엽시다.”&#10;【화면에서 옮김】 · STEP 2 학습 설정 코드의 const config처럼 이름을 붙여 값을 담는 일입니다&#10;【2시간판】 판서 2.5분은 그대로, 뒤의 촬영은 2회(가까이·밝게 / 멀리·어둡게)입니다."
   class="sf-slide sf-r3 sf-r3-27"><div class="sf-header"><div class="sf-label">STEP 4 · 판정 코드 판서</div><h1 class="sf-title">찍고 판정하기<br/>두 줄이 무슨 뜻인지 먼저 읽습니다</h1></div><div class="sf-body" style="top:365px;bottom:130px;"><div class="sf-r3-terms">
 <span><code>capture</code> = 한 장 찍기</span>
 <span aria-hidden="true">·</span>
@@ -1594,7 +1617,7 @@
 </div><p class="sf-caption">이 줄도 자바스크립트입니다.</p><div class="sf-code-window" data-s4-panel="" style="cursor:pointer"><div class="sf-code-label"><span>JavaScript</span><span>클릭할 때마다 한 줄씩 강조됩니다</span></div><div data-s4-line=""><span class="sf-r3-line-number">1</span><code><span class="sf-keyword">const</span> shot = webcam.capture();</code></div><div data-s4-line=""><span class="sf-r3-line-number">2</span><code><span class="sf-keyword">const</span> result = model.predict(shot);</code></div></div><div class="sf-r3-notes"><p>찍은 사진을 shot에 담고, 그 shot을 내 모델에게 보여주는 두 줄입니다</p><p>자바스크립트라서 문장 끝에 세미콜론(;)을 붙입니다. 괄호까지 그대로 써야 실행됩니다</p><p>두 줄을 다 치면 “촬영 · AI 판정” 버튼이 열립니다. 이후에는 버튼만 누르면 됩니다</p></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
 <!-- 섹션 S5: 캡스톤 (슬라이드 28~34, 필수 전량 · 선택 장 없음) -->
-<!-- 스캐폴드 계약: deck/slides.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection5(root) 를 호출한다. -->
+<!-- 스캐폴드 계약: deck/slides-0912.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection5(root) 를 호출한다. -->
 <!-- 이 섹션의 슬라이드 28~34 원본에는 영상(data-video-id) 참조가 없어 영상 헬퍼 마크업은 사용하지 않았다. -->
 
   <section data-label="28 앱 완성 배지 점등" data-speaker-notes="1분.&#10;【할 일】 허브(스마트팜 실습실 첫 화면)에서 STEP 카드 네 장이 모두 「연결됨」, 완성도가 4 / 4인지 확인합니다. 「미연결」이 남은 학생은 그 카드를 눌러 마저 채웁니다. 이 시간이 자연스러운 보충 시간입니다. 4 / 4가 되면 진행률 아래에 「캡스톤 시작」 버튼이 나타나고, 그 버튼으로 들어갑니다. 다음 장부터의 캡스톤은 그 화면에서 합니다.&#10;【멘트】 “여러분이 오늘 연결한 네 가지 기술로 캡스톤 재료가 다 모였습니다. 세상의 모든 앱이 이런 식으로 여러 기술과 데이터의 조합이에요. 완성은 캡스톤에서 여러분이 파이썬으로 쓰는 규칙까지입니다. 그 규칙으로 마지막에 가상 하우스 대결도 합니다.”&#10;【전환】 “이제 이 스마트팜이 사람 없이 스스로 판단하게 만들어 볼 거예요. 그 전에 파이썬을 잠깐만 배우고요.”&#10;【2시간판】 파이썬·캡스톤 13분(82:00~95:00). 이 장은 그대로 1분이고, 줄이는 곳은 33장 규칙 코딩(4 → 2분)입니다." class="sf-slide sf-r3 sf-r3-28"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">4개를 켜면 재료 준비 끝, 파이썬으로 완성합니다</h1><p class="sf-subtitle">허브의 STEP 카드 네 장이 「연결됨」이 되면 「캡스톤 시작」 버튼이 열립니다. 마지막 파이썬 규칙까지 마치면 스마트팜이 완성됩니다</p></div><div class="sf-body" style="top:365px;"><div data-s5-badges="" style="display:flex;gap:26px;margin-top:44px;">
@@ -1607,7 +1630,7 @@
 </div>
 <p style="margin:22px 0 6px;font-size:20px;font-weight:700;color:rgba(15,70,54,0.72);letter-spacing:0.02em;">STEP 1</p>
 <p style="margin:0;font-size:27px;font-weight:800;color:#0F4636;word-break:keep-all;">공공데이터 날씨 연결</p>
-<p style="margin:10px 0 0;font-size:24px;font-weight:500;color:rgba(15,70,54,0.72);word-break:keep-all;">기상청 API로 날씨를 받아옵니다</p>
+<p style="margin:10px 0 0;font-size:24px;font-weight:400;color:rgba(15,70,54,0.72);word-break:keep-all;">기상청 API로 날씨를 받아옵니다</p>
 </div>
 <div data-badge="" data-step="2" style="flex:1;background:#FFFFFF;border:2px solid #DCE6DE;border-radius:22px;padding:30px 28px;opacity:0;transform:translateY(14px) scale(0.96);box-shadow:0 10px 24px rgba(15,70,54,0.14);">
 <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -1618,7 +1641,7 @@
 </div>
 <p style="margin:22px 0 6px;font-size:20px;font-weight:700;color:rgba(15,70,54,0.72);letter-spacing:0.02em;">STEP 2</p>
 <p style="margin:0;font-size:27px;font-weight:800;color:#0F4636;word-break:keep-all;">AI 비전 학습</p>
-<p style="margin:10px 0 0;font-size:24px;font-weight:500;color:rgba(15,70,54,0.72);word-break:keep-all;">잎 질병을 찾는 AI를 학습시킵니다</p>
+<p style="margin:10px 0 0;font-size:24px;font-weight:400;color:rgba(15,70,54,0.72);word-break:keep-all;">잎 질병을 찾는 AI를 학습시킵니다</p>
 </div>
 <div data-badge="" data-step="3" style="flex:1;background:#FFFFFF;border:2px solid #DCE6DE;border-radius:22px;padding:30px 28px;opacity:0;transform:translateY(14px) scale(0.96);box-shadow:0 10px 24px rgba(15,70,54,0.14);">
 <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -1629,7 +1652,7 @@
 </div>
 <p style="margin:22px 0 6px;font-size:20px;font-weight:700;color:rgba(15,70,54,0.72);letter-spacing:0.02em;">STEP 3</p>
 <p style="margin:0;font-size:27px;font-weight:800;color:#0F4636;word-break:keep-all;">IoT 센서 연결</p>
-<p style="margin:10px 0 0;font-size:24px;font-weight:500;color:rgba(15,70,54,0.72);word-break:keep-all;">센서 값을 실시간으로 보냅니다</p>
+<p style="margin:10px 0 0;font-size:24px;font-weight:400;color:rgba(15,70,54,0.72);word-break:keep-all;">센서 값을 실시간으로 보냅니다</p>
 </div>
 <div data-badge="" data-step="4" style="flex:1;background:#FFFFFF;border:2px solid #DCE6DE;border-radius:22px;padding:30px 28px;opacity:0;transform:translateY(14px) scale(0.96);box-shadow:0 10px 24px rgba(15,70,54,0.14);">
 <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -1640,7 +1663,7 @@
 </div>
 <p style="margin:22px 0 6px;font-size:20px;font-weight:700;color:rgba(15,70,54,0.72);letter-spacing:0.02em;">STEP 4</p>
 <p style="margin:0;font-size:27px;font-weight:800;color:#0F4636;word-break:keep-all;">카메라(영상) 연결</p>
-<p style="margin:10px 0 0;font-size:24px;font-weight:500;color:rgba(15,70,54,0.72);word-break:keep-all;">작물을 보는 카메라를 연결합니다</p>
+<p style="margin:10px 0 0;font-size:24px;font-weight:400;color:rgba(15,70,54,0.72);word-break:keep-all;">작물을 보는 카메라를 연결합니다</p>
 </div>
 </div><div class="sf-r3-columns" style="grid-template-columns:1fr 420px"><p style="font-size:32px;line-height:1.55">여러분이 오늘 연결한 네 가지 기술로 캡스톤 재료가 다 모였습니다. 완성은 캡스톤에서 파이썬으로 쓰는 규칙까지입니다.</p><div><p class="sf-caption">실제 화면 · 실습실 허브</p><img alt="스마트팜 실습실 허브의 캡스톤까지 4/4 진행 막대와 캡스톤 시작 버튼" class="sf-r3-shot" src="assets/img/app-hub-capstone.png"/></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
@@ -1734,7 +1757,9 @@
 
   <section data-label="30 farm_data.py 판서" data-speaker-notes="3분.&#10;캡스톤 화면의 「스마트팜 자동화 규칙 만들기」 첫 칸(farm_data.py)으로 갑니다.&#10;【멘트】 “앞 장 표에 있던 아홉 개를 이제 직접 쳐 봅니다. 오른쪽 값은 이미 들어와 있어요. 오늘 여러분이 만든 값이니까요. 여러분이 할 일은 왼쪽에 이름을 붙이는 것뿐이에요. 한 줄 쓰고 '확인'을 누르세요. 맞으면 초록색으로 잠깁니다. 아홉 개를 다 붙이면 아래 규칙 칸이 열려요.”&#10;【이름 짓기 규칙 다시 한 번】 “전부 소문자. 뜻이 보이게 씁니다. s가 아니라 soil. 두 단어는 밑줄로 잇습니다. outside_temp.”&#10;【오류 지도】 이름을 대신 불러 주지 마세요. 앞 장(29장)의 표를 다시 보게 하는 것이 이 단계의 전부입니다. 화면이 이렇게 짚어 줍니다.&#10;Soil → “이 수업에서는 변수 이름을 소문자로 써요”&#10;soil moisture → “이름 안에는 빈칸을 넣지 않아요. 단어 사이는 밑줄(_)로 이어요”&#10;outside-temp → “두 단어는 붙임표(-)가 아니라 밑줄(_)로 이어요”&#10;s → “뜻이 보이는 이름을 써요. s가 아니라 soil처럼요”&#10;다른 줄의 이름 → “다른 줄에 쓰는 이름이에요. 이 줄의 뜻을 다시 읽어 봐요”&#10;진행은 방별로 저장되므로 새로고침해도 이어집니다.&#10;【2시간판】 그대로 3분." class="sf-slide sf-r3 sf-r3-30"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">farm_data.py 판서 · 내가 만든 값에 이름 붙이기</h1><p class="sf-subtitle">오른쪽 값은 이미 들어와 있습니다. 할 일은 왼쪽에 이름을 붙이는 것뿐입니다</p><span class="sf-r3-status">학생이 직접 타이핑</span></div><div class="sf-body" style="top:335px;"><div class="sf-code-window"><div class="sf-code-label"><span>farm_data.py</span><span>3 / 9 이름 붙임</span></div><div class="sf-r3-data-row"><span class="sf-comment">1</span><span>soil</span><span>= 41</span><span class="sf-comment"># 토양수분 (%)</span></div><div class="sf-r3-data-row"><span class="sf-comment">2</span><span>hum</span><span>= 63</span><span class="sf-comment"># 공기 습도 (%)</span></div><div class="sf-r3-data-row"><span class="sf-comment">3</span><span>temp</span><span>= 24.5</span><span class="sf-comment"># 센서 온도 (°C)</span></div><div class="sf-r3-data-row"><span class="sf-comment">4</span><span><span class="sf-edit">이름?</span></span><span>= 29.1</span><span class="sf-comment"># 바깥 기온 (°C)</span></div><div class="sf-r3-data-row"><span class="sf-comment">5</span><span><span class="sf-edit">이름?</span></span><span>= False</span><span class="sf-comment"># 비 예보가 있는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">6</span><span><span class="sf-edit">이름?</span></span><span>= True</span><span class="sf-comment"># 병해가 의심되는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">7</span><span><span class="sf-edit">이름?</span></span><span>= False</span><span class="sf-comment"># 해충 흔적이 보이는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">8</span><span><span class="sf-edit">이름?</span></span><span>= True</span><span class="sf-comment"># 열매가 감지됐는지 (참/거짓)</span></div><div class="sf-r3-data-row"><span class="sf-comment">9</span><span><span class="sf-edit">이름?</span></span><span>= False</span><span class="sf-comment"># 잎이 시들어 보이는지 (참/거짓)</span></div></div><div class="sf-error-map"><div style="grid-column:1/-1;background:#E7F1EA;color:#175E48;font-weight:700;">오류 지도</div><div style="font-weight:700;color:#175E48;">학생이 친 것</div><div style="font-weight:700;color:#175E48;">화면이 하는 말</div><div><code>Soil</code></div><div>&quot;이 수업에서는 변수 이름을 소문자로 써요&quot;</div><div><code>soil moisture</code></div><div>&quot;이름 안에는 빈칸을 넣지 않아요. 단어 사이는 <span style="white-space:nowrap">밑줄(_)로 이어요&quot;</span></div><div><code style="white-space:nowrap">outside-temp</code></div><div>&quot;두 단어는 붙임표(-)가 아니라 <span style="white-space:nowrap">밑줄(_)로 이어요&quot;</span></div><div><code>s</code></div><div>&quot;뜻이 보이는 이름을 써요. s가 아니라 soil처럼요&quot;</div><div>다른 줄 이름</div><div>&quot;다른 줄에 쓰는 이름이에요. 이 줄의 뜻을 다시 읽어 봐요&quot;</div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
-  <section data-label="31 파이썬 if 판서" data-speaker-notes="2.5분. 이 2.5분도 줄이지 마세요. 세 언어의 끝맺음 비교가 오늘 수업의 매듭입니다.&#10;【멘트】 “파이썬 문장은 오늘 이 모양 하나예요. if 조건: 행동(). if는 '만약'. 콜론은 조건이 여기서 끝난다는 표시. 그리고 행동은 괄호까지 써야 실행돼요. 이걸 함수 호출이라고 합니다. 맨 위 판서의 이름표대로 보세요. 조건, 콜론까지가 조건의 끝, 그다음이 행동 함수예요.”&#10;【중요한 연결】 “조건에 쓰는 이름, 뭐죠? …… 맞아요. 방금 여러분이 직접 붙인 그 아홉 개예요.”&#10;【세 가지만 더】 “숫자는 비교로 씁니다. soil &lt; 40, soil &gt; 60, hum &gt; 80. 참/거짓 변수는 비교 없이 그 자체로 조건이에요. if rain_forecast: 이렇게요. 그리고 조건은 두 개를 묶을 수도 있어요. 사이에 and를 넣으면 됩니다. 판서 셋째 줄이에요. and로 묶으면 둘 다 참일 때만 움직여요. 이건 이따 심화 모듈에서 여러분이 직접 만들 거예요.”&#10;【발문】 다 같이 한 문장 완성해 보세요. “'습도가 80을 넘으면 환기팬을 켠다'는 어떻게 쓸까요?” → if hum &gt; 80: fan_on()&#10;【2시간판】 그대로 2.5분." class="sf-slide sf-r3 sf-r3-31"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">파이썬 미니 강의 2 · 한 줄 if와 함수 호출</h1><p class="sf-subtitle">조건에 쓰는 이름은 방금 여러분이 직접 붙인 그 아홉 개입니다</p><span class="sf-r3-status">판서</span></div><div class="sf-body" style=""><div class="sf-code-window"><div class="sf-code" style="font-size:44px;text-align:center">if <span class="sf-code-legend-condition">조건</span><span class="sf-code-legend-colon">:</span> <span class="sf-code-legend-action">행동()</span></div><div style="display:flex;justify-content:center;gap:52px;padding:0 30px 28px;font-size:24px"><span class="sf-code-legend-condition">조건</span><span class="sf-code-legend-colon">콜론, 조건의 끝</span><span class="sf-code-legend-action">행동 함수</span></div><div style="padding:24px 30px;border-top:1px solid #2D7A5F"><div class="sf-r3-rule">if <span class="sf-code-legend-condition">hum &gt; 80</span><span class="sf-code-legend-colon">:</span> <span class="sf-code-legend-action">fan_on()</span></div><p style="font-size:24px;color:rgba(250,250,247,.6);margin-top:10px">숫자는 비교로 씁니다</p></div><div style="padding:24px 30px;border-top:1px solid #2D7A5F"><div class="sf-r3-rule">if <span class="sf-code-legend-condition">rain_forecast</span><span class="sf-code-legend-colon">:</span> <span class="sf-code-legend-action">행동()</span></div><p style="font-size:24px;color:rgba(250,250,247,.6);margin-top:10px">참/거짓 변수는 비교 없이 그 자체로 조건이 됩니다</p></div><div style="padding:24px 30px;border-top:1px solid #2D7A5F"><div class="sf-r3-rule">if <span class="sf-code-legend-condition">hum &gt; 80 and temp &gt; 30</span><span class="sf-code-legend-colon">:</span> <span class="sf-code-legend-action">fan_on()</span></div><p style="font-size:24px;color:rgba(250,250,247,.6);margin-top:10px">판서 셋째 줄, and로 묶으면 둘 다 참일 때만 움직입니다</p></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
+  <section data-label="31 파이썬 if 판서" data-speaker-notes="2.5분. 이 2.5분도 줄이지 마세요. 세 언어의 끝맺음 비교가 오늘 수업의 매듭입니다.&#10;【멘트】 “파이썬 문장은 오늘 이 모양 하나예요. if 조건: 행동(). if는 '만약'. 콜론은 조건이 여기서 끝난다는 표시. 그리고 행동은 괄호까지 써야 실행돼요. 이걸 함수 호출이라고 합니다. 맨 위 판서의 이름표대로 보세요. 조건, 콜론까지가 조건의 끝, 그다음이 행동 함수예요.”&#10;【중요한 연결】 “조건에 쓰는 이름, 뭐죠? …… 맞아요. 방금 여러분이 직접 붙인 그 아홉 개예요.”&#10;【세 가지만 더】 “숫자는 비교로 씁니다. soil &lt; 40, soil &gt; 60, hum &gt; 80. 참/거짓 변수는 비교 없이 그 자체로 조건이에요. if rain_forecast: 이렇게요. 그리고 조건은 두 개를 묶을 수도 있어요. 사이에 and를 넣으면 됩니다. 판서 셋째 줄이에요. and로 묶으면 둘 다 참일 때만 움직여요. 이건 이따 심화 모듈에서 여러분이 직접 만들 거예요.”&#10;【발문】 다 같이 한 문장 완성해 보세요. “'습도가 80을 넘으면 환기팬을 켠다'는 어떻게 쓸까요?” → if hum &gt; 80: fan_on()&#10;【2시간판】 그대로 2.5분." class="sf-slide sf-r3 sf-r3-31"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">파이썬 미니 강의 2 · 한 줄 if와 함수 호출</h1><p class="sf-subtitle">조건에 쓰는 이름은 방금 여러분이 직접 붙인 그 아홉 개입니다</p><span class="sf-r3-status">판서</span></div><div class="sf-body" style=""><div class="sf-code-window"><div style="display:grid;grid-template-columns:90px 150px 200px 210px;grid-template-rows:auto auto;justify-content:center;align-items:center;text-align:center;row-gap:12px;padding:24px 30px 28px;font-family:Paperlogy,sans-serif;">
+<span style="font-size:44px;">if</span><span class="sf-code-legend-condition" style="font-size:44px;">조건</span><span class="sf-code-legend-colon" style="font-size:44px;">:</span><span class="sf-code-legend-action" style="font-size:44px;">행동()</span>
+<span class="sf-code-legend-condition" style="grid-column:2;font-size:24px;">조건</span><span class="sf-code-legend-colon" style="font-size:24px;">콜론, 조건의 끝</span><span class="sf-code-legend-action" style="font-size:24px;">행동 함수</span></div><div style="padding:24px 30px;border-top:1px solid #2D7A5F"><div class="sf-r3-rule">if <span class="sf-code-legend-condition">hum &gt; 80</span><span class="sf-code-legend-colon">:</span> <span class="sf-code-legend-action">fan_on()</span></div><p style="font-size:24px;color:rgba(250,250,247,.6);margin-top:10px">숫자는 비교로 씁니다</p></div><div style="padding:24px 30px;border-top:1px solid #2D7A5F"><div class="sf-r3-rule">if <span class="sf-code-legend-condition">rain_forecast</span><span class="sf-code-legend-colon">:</span> <span class="sf-code-legend-action">행동()</span></div><p style="font-size:24px;color:rgba(250,250,247,.6);margin-top:10px">참/거짓 변수는 비교 없이 그 자체로 조건이 됩니다</p></div><div style="padding:24px 30px;border-top:1px solid #2D7A5F"><div class="sf-r3-rule">if <span class="sf-code-legend-condition">hum &gt; 80 and temp &gt; 30</span><span class="sf-code-legend-colon">:</span> <span class="sf-code-legend-action">fan_on()</span></div><p style="font-size:24px;color:rgba(250,250,247,.6);margin-top:10px">판서 셋째 줄, and로 묶으면 둘 다 참일 때만 움직입니다</p></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
   <section data-label="32 행동 함수 7종 세 언어 비교" data-speaker-notes="1.5분.&#10;【멘트】 왼쪽 표를 이름 그대로 읽어 줍니다. “쓸 수 있는 행동은 일곱 가지예요. give_water() 물 주기, reduce_water() 물 주기 줄이기, led_on() 조명, fan_on() 환기팬, notify() 알림, close_shade() 차광 커튼, log_event() 기록. 괄호까지 써야 실행돼요.”&#10;【세 언어 비교】 오른쪽을 가리키며. “오늘 여러분은 세 가지 언어를 쳐 봤어요. 끝맺음이 다 달라요. 자바스크립트는 문장 끝에 세미콜론. SQL은 완성된 문장에 세미콜론. 파이썬은 콜론으로 조건을 끝내고, 세미콜론은 안 붙여요. 언어마다 끝맺음이 다를 뿐, 컴퓨터에게 정확히 말하기는 똑같습니다. 이건 오늘 세 개를 다 쳐 본 사람만 아는 얘기예요.”&#10;【발문】 “끝에 세미콜론을 붙이면 어떻게 될까요?” → 오류창이 “파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요.”라고 짚어 줍니다. If처럼 대문자로 치면 “if·and 같은 파이썬 낱말은 소문자로 써요. 변수·행동 이름도 이 수업에서는 소문자로 써요.”가 뜹니다(SQL 판서 습관이 남아 자주 나옵니다).&#10;【2시간판】 그대로 1.5분." class="sf-slide sf-r3 sf-r3-32"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">행동 함수 7종과 오늘 친 세 언어</h1><p class="sf-subtitle">괄호까지 써야 실행됩니다. 언어마다 끝맺음이 다를 뿐, 컴퓨터에게 정확히 말하기는 똑같습니다</p></div><div class="sf-body" style=""><div class="sf-r3-columns" style="grid-template-columns:650px 1fr"><table class="sf-r3-table">
 <thead>
@@ -1783,12 +1808,11 @@
 </tbody>
 </table><div class="sf-code-window"><div class="sf-code-label">자바스크립트</div><p style="padding:0 28px;font-size:24px;color:rgba(250,250,247,.6)">문장 끝에 세미콜론</p><pre class="sf-code sf-code-long" style="font-size:26px"><span class="sf-keyword">const</span> shot = webcam.capture();</pre><div class="sf-code-label">SQL</div><p style="padding:0 28px;font-size:24px;color:rgba(250,250,247,.6)">완성된 문장에 세미콜론</p><pre class="sf-code sf-code-long" style="font-size:26px"><span class="sf-keyword">select</span> hum, soil, created_at
 <span class="sf-keyword">from</span> public.sensor_readings <span class="sf-keyword">where</span> device_id = &#x27;esp32-07&#x27;
-<span class="sf-keyword">order by</span> created_at <span class="sf-keyword">desc</span> <span class="sf-keyword">limit</span> 5;</pre><div class="sf-code-label">파이썬</div><p style="padding:0 28px;font-size:24px;color:rgba(250,250,247,.6)">콜론으로 조건을 끝냄, 세미콜론 없음</p><pre class="sf-code sf-code-long" style="font-size:26px"><span class="sf-keyword">if</span> hum &gt; 80:
-    fan_on()</pre></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
+<span class="sf-keyword">order by</span> created_at <span class="sf-keyword">desc</span> <span class="sf-keyword">limit</span> 5;</pre><div class="sf-code-label">파이썬</div><p style="padding:0 28px;font-size:24px;color:rgba(250,250,247,.6)">콜론으로 조건을 끝냄, 세미콜론 없음</p><pre class="sf-code sf-code-long" style="font-size:26px"><span class="sf-keyword">if</span> hum &gt; 80: fan_on()</pre></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
   <section data-label="33 캡스톤 규칙 코딩" data-speaker-notes="4분.&#10;【할 일】 farm_rules.py 코드 셀에 if 조건: 행동() 한 줄을 직접 타이핑하고 「추가」를 누릅니다.&#10;【목표】 규칙 3개 이상 + 서로 다른 데이터 3종 이상(화면 체크리스트로 확인됩니다). 데이터 3종은 변수 개수가 아니라 날씨·AI·센서·카메라 네 갈래 중 3갈래입니다. soil·hum·temp는 모두 센서 한 갈래라 셋을 써도 1종이고, 화면 「데이터 조합 현황」의 「현재 n/4 데이터 사용 중」으로 확인합니다. 그중 2개 이상은 코드 셀로 칩니다. 나머지는 코드 셀이든 「버튼으로 만들기」든 괜찮습니다.&#10;【쓸 수 있는 조합】 숫자 조건: soil &lt; 40 · soil &gt; 60 · hum &lt; 40 · hum &gt; 80 · temp &gt; 30 · outside_temp &gt; 30. soil &gt; 60(젖음)은 심화 미션 1 「흙이 젖었는데 AI가 병해를 의심하면」에 꼭 필요하니 빠뜨리지 않게 합니다. 참/거짓 조건: rain_forecast · disease · pest · fruit · wilting. 행동 7종: give_water() · reduce_water() · led_on() · fan_on() · notify() · close_shade() · log_event().&#10;【자주 나오는 오류 세 가지】 오류창을 소리 내어 읽게 하세요.&#10;세미콜론을 붙임 → “파이썬은 세미콜론을 붙이지 않아요. 자바스크립트와 달라요.”&#10;콜론 누락 → 숫자 조건이면 “조건 뒤에 콜론(:)이 빠졌어요. 기준값에 붙여 써요: 40:” · 참/거짓 조건이면 “조건 뒤에 콜론(:)이 빠졌어요. 조건에 붙여 써요: disease:” (콜론 앞을 띄우면 “콜론(:)은 기준값에 붙여 써요. 앞을 띄우지 않아요: 40:”. 앱이 학생이 쓴 값을 그대로 되읽어 주므로 교사가 정답을 불러 줄 필요가 없습니다)&#10;대문자 → “if·and 같은 파이썬 낱말은 소문자로 써요. 변수·행동 이름도 이 수업에서는 소문자로 써요.” (If·Soil·Give_water 모두 같은 문구. SQL 습관이 남아 자주 나옵니다)&#10;【꼭 안내할 것】 물 주기는 공기 습도가 아니라 토양수분으로 판단하게 하세요. “물을 줄지 말지는 공기가 아니라 흙을 보고 정합니다. if soil &lt; 40: give_water() 이렇게요. 이 40%는 실제 스마트팜이 쓰는 딸기 '마름' 경계와 같은 값이에요.”&#10;【할 일】 만든 규칙은 규칙 시뮬레이터로 상황을 바꿔 가며 발동을 확인하게 합니다. 설계 → 검증 → 수정 루프입니다.&#10;【짚기】 “방금 친 것이 진짜 파이썬 조건문입니다. 그리고 오늘 연결한 네 개 데이터가 '조건'이 되는 순간, 사람이 없어도 스스로 판단하는 스마트팜이 됩니다. 수업 처음에 던진 질문의 답이에요.”&#10;【이어서】 여기서 쓴 규칙은 40-b 자동 스마트팜 대결에서 가상 하우스를 움직입니다. 습도·병해 규칙을 넣어 두면 그때 점수가 달라집니다.&#10;【질문 대비】 “조건 두 개를 동시에 걸 수 없나요?” → “걸 수 있어요. 조건 두 개 사이에 and를 넣으면 둘 다 참일 때만 움직입니다. 버튼으로 만드는 칸에도 '그리고 (조건 2 · and)'가 있어요. 이따 38장에서 직접 만들어 볼 거예요.”&#10;【2시간판】 4 → 2분. 규칙은 2개, 둘 다 코드 셀로 칩니다. 화면의 목표 문구(규칙 3개)는 채우지 않아도 됩니다." class="sf-slide sf-r3 sf-r3-33"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div><h1 class="sf-title">캡스톤 · 나만의 자동화 규칙 만들기</h1><p class="sf-subtitle">farm_rules.py 코드 셀에 if 조건: 행동() 한 줄을 직접 타이핑 → “추가”</p><span class="sf-r3-status">학생이 직접 타이핑</span></div><div class="sf-body" style="top:345px;"><div class="sf-r3-columns" style="grid-template-columns:790px 1fr;align-items:start"><div class="sf-r3-stack"><div class="sf-code-window"><div class="sf-code-label"><span>farm_rules.py</span><span>규칙 2개 · 데이터 1종</span></div><pre class="sf-code"><span class="sf-keyword">if</span> soil &lt; 40: give_water()</pre><pre class="sf-code"><span class="sf-keyword">if</span> hum &gt; 80: fan_on()</pre><div class="sf-code" style="display:flex;justify-content:space-between"><span>if <span class="sf-edit">조건</span>: <span class="sf-edit">행동()</span></span><span style="background:#E7F1EA;color:#175E48;padding:4px 16px;border-radius:8px;font:700 28px Paperlogy">추가</span></div></div><p style="font-size:28px;font-weight:700">목표: 규칙 3개 이상 + 날씨·AI·센서·카메라 중 서로 다른 데이터 3종 이상</p></div><div class="sf-r3-stack"><h3>쓸 수 있는 조합</h3><div><p class="sf-caption" style="margin-bottom:12px">숫자 조건 6종</p><div class="sf-r3-combo"><code>soil &lt; 40</code><code>soil &gt; 60</code><code>hum &lt; 40</code><code>hum &gt; 80</code><code>temp &gt; 30</code><code>outside_temp &gt; 30</code></div></div><div><p class="sf-caption" style="margin-bottom:12px">참/거짓 조건 5종</p><div class="sf-r3-combo"><code>rain_forecast</code><code>disease</code><code>pest</code><code>fruit</code><code>wilting</code></div></div><div><p class="sf-caption" style="margin-bottom:12px">행동 7종</p><div class="sf-r3-combo"><code>give_water()</code><code>reduce_water()</code><code>led_on()</code><code>fan_on()</code><code>notify()</code><code>close_shade()</code><code>log_event()</code></div></div></div></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
-  <section data-label="34 실물 보드 연동" data-speaker-notes="6분(120:00~126:00, 시연 3 + 한 걸음 더 3). 오늘 수업의 클라이맥스입니다.&#10;【할 일】 하단 「실물 연동 켜기 (10초마다 자동)」 또는 「지금 바로 평가하기」를 누르면 규칙 조건이 내 보드의 실제 센서값으로 평가되고, 발동한 규칙에 「발동! → LED ON」 같은 배지가 붙으며 실물이 반응합니다.&#10;【미리 말해 둘 것】 실물로 움직이는 행동은 조명·환기팬·급수 세 가지뿐입니다. 조건 쪽은 다릅니다. 온도·습도·토양수분은 보드가 방금 보낸 값으로, 날씨는 STEP 1에서 받아온 값으로, AI는 마지막 진단으로 실제 평가됩니다. 예컨대 if outside_temp &gt; 30: led_on()은 오늘 바깥 기온이 30°C를 넘으면 진짜 LED가 켜집니다.&#10;“카메라 조건 두 개(‘열매가 감지되면’·‘잎이 시들어 보이면’)만 실물로 재는 장치가 없어서 여기서는 늘 거짓이에요. 버려지는 게 아니라 확인하는 곳이 다른 겁니다. 화면 시뮬레이터에서 확인하세요.”&#10;주의: 심화 미션 2의 정답(if soil &lt; 40 and wilting: give_water())이 여기에 해당합니다. 흙이 아무리 말라도 실물 연동에서는 「대기」로 남습니다. 미리 말해 두지 않으면 학생이 고장으로 읽습니다.&#10;【규칙을 바꾸면】 실물 연동은 켤 때의 규칙만 씁니다. 연동 중에 규칙을 더하거나 지우면 「규칙이 바뀌어 실물 연동을 멈췄어요. 다시 켜면 지금 규칙으로 움직여요.」가 뜹니다. 고장이 아니라, 대결용으로 바꾼 규칙이 진짜 펌프를 움직이지 않게 한 장치입니다. 다시 켜면 됩니다.&#10;【보드가 죽어 있으면】 카드가 「보드 응답 없음」으로 바뀌고 평가를 멈춥니다. 지킬 수 없는 약속을 하지 않는 것이 설계입니다. 전원·WiFi를 확인한 뒤 그 카드의 「보드 다시 찾기」(STEP 3의 「실물 보드 다시 찾기」와 이름이 다릅니다)를 누르면 그 자리에서 이어집니다. 만든 규칙은 그대로 살아 있으니, 복구가 늦어지면 위 규칙 시뮬레이터로 조건을 바꿔 가며 확인시키세요.&#10;【추천 시연】 '토양수분이 40% 아래로 내려가면 → 물을 준다' 규칙으로 시작하세요. 흙이 이미 축축해서 「펌프 대기 (조건 미충족)」가 뜨면, '센서 온도가 30°C를 넘으면 → 환기팬을 켠다'로 바꿔 시연합니다. 조건이 참일 때만 움직인다는 것 자체가 학습 포인트입니다.&#10;【짚기】 두 가지를 꼭 말해 주세요. “급수는 한 번에 4초, 그리고 보드마다 60초는 쉬어야 다시 줍니다. 한 번 연동에 다섯 번까지만 나가고요. 물이 넘치지 않게 하는 안전장치예요.” “그리고 이 앱에서는 연동 중 규칙이 수동 스위치보다 우선합니다. 실제 설비는 자동·수동 모드를 따로 두고, 비상정지는 늘 사람이 먼저입니다.”&#10;【질문 대비】 “연동을 켜두면 물을 계속 주지 않아요?” → “4초 제한하고 60초 쿨다운이 있고, 한 번 연동에 다섯 번이 상한이에요. 게다가 물을 줘서 토양수분이 올라가면 조건이 거짓이 돼서 저절로 멈춥니다. 센서가 행동의 결과를 되먹임하는 걸 닫힌 루프라고 해요.”&#10;발표는 하지 않습니다. 각자 활동지에 “왜 그 조건에 그 행동인지” 근거를 한 줄로 적게 하는 것이 핵심입니다.&#10;── 이어서 한 걸음 더 (전원 공통 · 3분: 촬영 조건 비교 · HOLD 재판정 2 · fail-safe 1) ──&#10;화면 아래 「이어서 · 한 걸음 더」가 이 자리입니다.&#10;【멘트】 “마지막 한 걸음이에요. 세 가지예요. 하나, 아까 STEP 4에서 가까이·밝게 찍은 것과 멀리·어둡게 찍은 것, 신뢰도가 달랐죠? 그걸 나란히 적어 보세요. 데이터 품질이 곧 판정 품질이라는 걸 숫자로 확인하는 겁니다. 둘, STEP 4 화면으로 돌아가 판정 카드 아래 「한 걸음 더」 칸에서 HOLD를 0.6이나 0.9로 바꿔 같은 사진을 다시 판정해 보세요. 기준 숫자 하나로 판정이 바뀌어요. 셋, 앱이 죽어도 보드가 4초 뒤에 스스로 펌프를 끄는 설계, 이걸 fail-safe라고 합니다. 오늘 여러분이 이미 만난 거예요.”&#10;결합 규칙은 잠시 뒤 38장에서 학생이 직접 만듭니다(이중 경계·히스테리시스는 미션을 다 한 학생만). 여기서 미리 답을 말해 버리지 마세요.&#10;【할 일】 활동지 활동 5의 ‘한 걸음 더’ 칸에 기록하게 합니다.&#10;【2시간판】 6 → 3분(95:00~98:00). 각자 보드 대신 교사용 방 보드(esp32-00, 테스트 모드 켠 PC)로 교사가 단체 시연합니다(3 → 2분). 테스트 모드면 4 STEP 없이 캡스톤이 열리니 수업 전에 교사용 방에서 시연할 규칙을 만들어 둡니다(규칙은 PC·방마다 저장). '한 걸음 더'는 fail-safe 발문만 하고 촬영 조건 비교 칸은 비워 둡니다(3 → 1분)." class="sf-slide sf-r3 sf-r3-34"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div></div><img alt="책상 위 스마트팜 실물 키트" src="assets/img/kit-front.jpg" style="position:absolute;left:110px;top:195px;width:760px;height:470px;object-fit:cover;object-position:center 44%;border-radius:24px;"/><div style="position:absolute;left:930px;right:110px;top:205px"><h1 class="sf-title" style="margin:0">내 규칙이 실물 보드를 움직입니다</h1><div class="sf-r3-rule" style="margin-top:52px;font-size:30px;color:#0F4636">if outside_temp &gt; 30: led_on()</div><div style="display:inline-flex;margin-top:28px;padding:16px 26px;border-radius:999px;background:#4ECAA0;color:#0F4636;font-size:32px;font-weight:800">발동! → LED ON</div><p style="margin-top:36px;font-size:24px;line-height:1.55;color:#5C776B"><span style="white-space:nowrap">카메라 조건(fruit·wilting)은</span> 실물 장치가 없어 연동 중에는 늘 거짓입니다. 이 조건이 든 규칙은 「대기」로 남습니다.</p></div><div class="sf-r3-task-strip"><b>이어서 · 한 걸음 더</b><p>하나, 가까이·밝게 찍은 것과 멀리·어둡게 찍은 것의 신뢰도를 나란히 적습니다. 데이터 품질이 곧 판정 품질이라는 걸 숫자로 확인합니다.</p><p>둘, STEP 4 「한 걸음 더」 칸에서 HOLD를 바꿔 같은 사진을 다시 판정합니다.</p><p>셋, 앱이 죽어도 보드가 4초 뒤에 스스로 펌프를 끄는 설계, 이걸 fail-safe라고 합니다.</p></div><div class="sf-footer">스마트팜 실습실</div></section>
+  <section data-label="34 실물 보드 연동" data-speaker-notes="6분(120:00~126:00, 시연 3 + 한 걸음 더 3). 오늘 수업의 클라이맥스입니다.&#10;【할 일】 하단 「실물 연동 켜기 (10초마다 자동)」 또는 「지금 바로 평가하기」를 누르면 규칙 조건이 내 보드의 실제 센서값으로 평가되고, 발동한 규칙에 「발동! → LED ON」 같은 배지가 붙으며 실물이 반응합니다.&#10;【미리 말해 둘 것】 실물로 움직이는 행동은 조명·환기팬·급수 세 가지뿐입니다. 조건 쪽은 다릅니다. 온도·습도·토양수분은 보드가 방금 보낸 값으로, 날씨는 STEP 1에서 받아온 값으로, AI는 마지막 진단으로 실제 평가됩니다. 예컨대 화면의 if soil &lt; 40: give_water()는 흙이 40% 아래로 마르면 진짜 펌프가 4초 돕니다. 날씨 조건(outside_temp &gt; 30)도 STEP 1에서 받은 값으로 평가되지만, 10~11월에는 바깥 기온이 30°C를 넘는 날이 거의 없어 「대기」로 남습니다.&#10;“카메라 조건 두 개(‘열매가 감지되면’·‘잎이 시들어 보이면’)만 실물로 재는 장치가 없어서 여기서는 늘 거짓이에요. 버려지는 게 아니라 확인하는 곳이 다른 겁니다. 화면 시뮬레이터에서 확인하세요.”&#10;주의: 심화 미션 2의 정답(if soil &lt; 40 and wilting: give_water())이 여기에 해당합니다. 흙이 아무리 말라도 실물 연동에서는 「대기」로 남습니다. 미리 말해 두지 않으면 학생이 고장으로 읽습니다.&#10;【규칙을 바꾸면】 실물 연동은 켤 때의 규칙만 씁니다. 연동 중에 규칙을 더하거나 지우면 「규칙이 바뀌어 실물 연동을 멈췄어요. 다시 켜면 지금 규칙으로 움직여요.」가 뜹니다. 고장이 아니라, 대결용으로 바꾼 규칙이 진짜 펌프를 움직이지 않게 한 장치입니다. 다시 켜면 됩니다.&#10;【보드가 죽어 있으면】 카드가 「보드 응답 없음」으로 바뀌고 평가를 멈춥니다. 지킬 수 없는 약속을 하지 않는 것이 설계입니다. 전원·WiFi를 확인한 뒤 그 카드의 「보드 다시 찾기」(STEP 3의 「실물 보드 다시 찾기」와 이름이 다릅니다)를 누르면 그 자리에서 이어집니다. 만든 규칙은 그대로 살아 있으니, 복구가 늦어지면 위 규칙 시뮬레이터로 조건을 바꿔 가며 확인시키세요.&#10;【추천 시연】 '토양수분이 40% 아래로 내려가면 → 물을 준다' 규칙으로 시작하세요. 흙이 이미 축축해서 「펌프 대기 (조건 미충족)」가 뜨면, '센서 온도가 30°C를 넘으면 → 환기팬을 켠다'로 바꿔 시연합니다. 조건이 참일 때만 움직인다는 것 자체가 학습 포인트입니다.&#10;【짚기】 두 가지를 꼭 말해 주세요. “급수는 한 번에 4초, 그리고 보드마다 60초는 쉬어야 다시 줍니다. 한 번 연동에 다섯 번까지만 나가고요. 물이 넘치지 않게 하는 안전장치예요.” “그리고 이 앱에서는 연동 중 규칙이 수동 스위치보다 우선합니다. 실제 설비는 자동·수동 모드를 따로 두고, 비상정지는 늘 사람이 먼저입니다.”&#10;【질문 대비】 “연동을 켜두면 물을 계속 주지 않아요?” → “4초 제한하고 60초 쿨다운이 있고, 한 번 연동에 다섯 번이 상한이에요. 게다가 물을 줘서 토양수분이 올라가면 조건이 거짓이 돼서 저절로 멈춥니다. 센서가 행동의 결과를 되먹임하는 걸 닫힌 루프라고 해요.”&#10;발표는 하지 않습니다. 각자 활동지에 “왜 그 조건에 그 행동인지” 근거를 한 줄로 적게 하는 것이 핵심입니다.&#10;── 이어서 한 걸음 더 (전원 공통 · 3분: 촬영 조건 비교 · HOLD 재판정 2 · fail-safe 1) ──&#10;화면 아래 「이어서 · 한 걸음 더」가 이 자리입니다.&#10;【멘트】 “마지막 한 걸음이에요. 세 가지예요. 하나, 아까 STEP 4에서 가까이·밝게 찍은 것과 멀리·어둡게 찍은 것, 신뢰도가 달랐죠? 그걸 나란히 적어 보세요. 데이터 품질이 곧 판정 품질이라는 걸 숫자로 확인하는 겁니다. 둘, STEP 4 화면으로 돌아가 판정 카드 아래 「한 걸음 더」 칸에서 HOLD를 0.6이나 0.9로 바꿔 같은 사진을 다시 판정해 보세요. 기준 숫자 하나로 판정이 바뀌어요. 셋, 앱이 죽어도 보드가 4초 뒤에 스스로 펌프를 끄는 설계, 이걸 fail-safe라고 합니다. 오늘 여러분이 이미 만난 거예요.”&#10;결합 규칙은 잠시 뒤 38장에서 학생이 직접 만듭니다(이중 경계·히스테리시스는 미션을 다 한 학생만). 여기서 미리 답을 말해 버리지 마세요.&#10;【할 일】 활동지 활동 5의 ‘한 걸음 더’ 칸에 기록하게 합니다.&#10;【2시간판】 6 → 3분(95:00~98:00). 각자 보드 대신 교사용 방 보드(esp32-00, 테스트 모드 켠 PC)로 교사가 단체 시연합니다(3 → 2분). 테스트 모드면 4 STEP 없이 캡스톤이 열리니 수업 전에 교사용 방에서 시연할 규칙을 만들어 둡니다(규칙은 PC·방마다 저장). '한 걸음 더'는 fail-safe 발문만 하고 촬영 조건 비교 칸은 비워 둡니다(3 → 1분)." class="sf-slide sf-r3 sf-r3-34"><div class="sf-header"><div class="sf-label">STEP 4 · 캡스톤</div></div><img alt="책상 위 스마트팜 실물 키트" src="assets/img/kit-front.jpg" style="position:absolute;left:110px;top:195px;width:760px;height:470px;object-fit:cover;object-position:center 44%;border-radius:24px;"/><div style="position:absolute;left:930px;right:110px;top:205px"><h1 class="sf-title" style="margin:0">내 규칙이 실물 보드를 움직입니다</h1><div class="sf-r3-rule" style="margin-top:52px;font-size:30px;color:#0F4636">if soil &lt; 40: give_water()</div><div class="sf-app-chips"><span>실물 연동 켜기 (10초마다 자동)</span><span>지금 바로 평가하기</span></div><div style="display:inline-flex;margin-top:28px;padding:16px 26px;border-radius:999px;background:#4ECAA0;color:#0F4636;font-size:32px;font-weight:800">발동! → 급수 1회</div><p style="margin-top:36px;font-size:24px;line-height:1.55;color:#5C776B"><span style="white-space:nowrap">카메라 조건(fruit·wilting)은</span> 실물 장치가 없어 연동 중에는 늘 거짓입니다. 이 조건이 든 규칙은 「대기」로 남습니다.</p></div><div class="sf-r3-task-strip"><b>이어서 · 한 걸음 더</b><p>하나, 가까이·밝게 찍은 것과 멀리·어둡게 찍은 것의 신뢰도를 나란히 적습니다. 데이터 품질이 곧 판정 품질이라는 걸 숫자로 확인합니다.</p><p>둘, STEP 4 「한 걸음 더」 칸에서 HOLD를 바꿔 같은 사진을 다시 판정합니다.</p><p>셋, 앱이 죽어도 보드가 4초 뒤에 스스로 펌프를 끄는 설계, 이걸 fail-safe라고 합니다.</p></div><div class="sf-footer">스마트팜 실습실</div></section>
 
 <section data-label="35 심화 모듈" data-speaker-notes="⏱ 심화 모듈 12분(기본판 126:00~138:00, 2시간판 8분), 마감 138:00. 배분: 설명 3분(이 장 1분 · 36장 1분 · 37장 1분, 이어서 한 번에) · 38장 결합 미션 1 7분 · 마무리 2분(39장 1분 · 40장 1분). 2시간판은 설명 2분 · 미션 1 5분 · 마무리 1분. 이 구간은 교사 설명만 하는 시간이 아니다. 35~37장은 실제 서비스가 카메라 진단 결과를 어떻게 보여주는지 재구성한 개념 슬라이드지만(오늘 실습 화면에는 없다), 그 판정 논리는 38장에서 학생이 자기 앱에 직접 만든다. 미션 1 7분, 미션 2·이중 경계는 다 한 학생만 한다. ▶ 도입: 노란 잎 사진 한 장을 띄우고 “이것만 보고 원인을 맞혀 보세요”라고 묻는다. 학생들이 못 맞히는 것이 이 구간의 출발점이다. 못 맞히는 게 정상이라고 짚어 줄 것. ▶ 멘트: “오늘 여러분은 AI 비전으로 잎을 보고, 센서로 흙을 쟀어요. 그런데 이 둘을 따로 보면 각각 절반만 아는 거예요. 합치면 무슨 일이 생기는지 지금부터 보고, 그다음 여러분이 직접 만듭니다.” 전환: “잎만 보면 뭘 알 수 있을까요?” → 다음 장." style="position:relative;background:#0F4636;box-sizing:border-box;overflow:hidden;">
   <div style="position:relative;width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 140px;font-family:'Paperlogy',sans-serif;">
@@ -1805,13 +1829,13 @@
   </div>
 </section>
 
-<section data-label="36 잎만 보면? 흙만 보면? 합쳐야 보인다" data-speaker-notes="⏱ 1분(127:00~128:00). ▶ 핵심 한 줄: “잎만 보면 노랗다는 것만, 흙만 보면 젖었다는 것만 알아요. 둘을 합쳐야 비로소 ‘과습’이라고 말할 수 있어요.” 세 칸을 차례로 짚는다. ① 비전이 보는 것(노란 잎=황화) ② 센서가 재는 것(흙이 젖음) ③ 둘을 합친 결론(과습). 발문: “여러분이 오늘 이름 붙인 disease 변수와 soil 변수, 이 둘을 같이 쓰면 뭘 알 수 있을까요?” 38장에서 학생이 직접 만들 규칙이 바로 이것이다. 활동지 활동 6 ①번 칸을 여기서 채우게 한다. 전환: “그럼 흙 상태가 달라지면 결론도 달라질까요?” → 다음 장.&#10;【2시간판】 35~37장을 이어 설명 2분 안에 합니다(35장 노트)." class="sf-slide sf-r4" style="overflow:hidden;">
+<section data-label="36 잎만 보면? 흙만 보면? 합쳐야 보인다" data-speaker-notes="⏱ 1분(127:00~128:00). ▶ 핵심 한 줄: “잎만 보면 노랗다는 것만, 흙만 보면 젖었다는 것만 알아요. 둘을 합쳐야 비로소 ‘과습’이라고 말할 수 있어요.” 세 칸을 차례로 짚는다. ① 비전이 보는 것(노란 잎=황화. 앱의 AI는 황화·잎끝마름 같은 잎 증상을 「병해 잎」 하나로 배웠으므로 노란 잎은 「병해」로 나온다) ② 센서가 재는 것(흙이 젖음) ③ 둘을 합친 결론(과습). 발문: “여러분이 오늘 이름 붙인 disease 변수와 soil 변수, 이 둘을 같이 쓰면 뭘 알 수 있을까요?” 38장에서 학생이 직접 만들 규칙이 바로 이것이다. 활동지 활동 6 ①번 칸을 여기서 채우게 한다. 전환: “그럼 흙 상태가 달라지면 결론도 달라질까요?” → 다음 장.&#10;【2시간판】 35~37장을 이어 설명 2분 안에 합니다(35장 노트)." class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">심화</div><h1 class="sf-title">잎만 보면? 흙만 보면? 합쳐야 보입니다</h1><span class="sf-chip" style="position:absolute;right:0;top:0;display:flex;gap:10px;"><svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="22"><path d="M4 20l1-4.8L15.6 4.6l3.8 3.8L8.8 19 4 20Z"></path><path d="M13.4 6.8l3.8 3.8"></path></svg>지금 활동지 활동 6</span></div><div class="sf-body">
 <div style="width:100%;display:flex;align-items:stretch;gap:32px;">
 <div style="flex:1;background:#E7F1EA;border-radius:28px;padding:64px 48px;display:flex;flex-direction:column;gap:30px;">
 <div class="sf-r4-number" style="width:76px;height:76px;border-radius:50%;background:#0F4636;display:flex;align-items:center;justify-content:center;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:35px;color:#FAFAF7;">1</div>
 <h3 style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:700;font-size:38px;color:#0F4636;">비전 (잎 사진)</h3>
-<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.6;color:#5C776B;">AI가 잎을 봅니다. 예: “노란 잎(황화)”</p>
+<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.6;color:#5C776B;">AI가 잎을 봅니다. 예: <span style="white-space:nowrap">“노란 잎(황화)”</span><br/>앱 판정은 「병해」입니다</p>
 </div>
 <div aria-hidden="true" class="sf-operator" style="flex:0 0 auto;display:flex;align-items:center;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:56px;color:#0F4636;">+</div>
 <div style="flex:1;background:#E7F1EA;border-radius:28px;padding:64px 48px;display:flex;flex-direction:column;gap:30px;">
@@ -1829,7 +1853,7 @@
 </div><div class="sf-footer">스마트팜 실습실</div>
 </section>
 
-<section data-label="37 같은 노란 잎, 흙에 따라 결론이 바뀝니다" data-speaker-notes="⏱ 1분(128:00~129:00). 이 장이 실습으로 넘어가는 발판이다. 결합 판정 매트릭스: ‘황화(노란 잎)’ 행을 가로로 읽는다. 잎 판정은 그대로인데 흙 상태만 바뀌어도 결론이 과습 → 영양·기타 의심 → 판단보류로 달라진다. ▶ 멘트: “같은 노란 잎이에요. 사진은 하나도 안 바뀌었어요. 그런데 흙이 젖었냐, 적당하냐, 말랐냐에 따라 결론이 세 가지로 갈립니다.” 세 번째 줄(흙이 마름 → 판단보류)을 특히 짚을 것. 신호가 엇갈리면 단정하지 않는다. STEP 2에서 배운 판단보류와 같은 원칙이 여기서 회수된다. 예외도 한마디: 역병·시들음병은 병해 방제가 먼저라 수분 판정보다 우선한다. 전체 조합표는 교안 11절. 활동지 활동 6 ②번 표(세 줄)를 여기서 채우게 한다. 전환: “자, 이제 이 표의 두 줄을 여러분이 직접 규칙으로 만듭니다” → 다음 장.&#10;【화면에서 옮김】 (전체 조합표는 교안 11장)&#10;【2시간판】 35~37장을 이어 설명 2분 안에 합니다(35장 노트)." class="sf-slide sf-r4" style="overflow:hidden;">
+<section data-label="37 같은 노란 잎, 흙에 따라 결론이 바뀝니다" data-speaker-notes="⏱ 1분(128:00~129:00). 이 장이 실습으로 넘어가는 발판이다. 결합 판정 매트릭스: ‘황화(노란 잎)’ 행을 가로로 읽는다. 잎 판정은 그대로인데 흙 상태만 바뀌어도 결론이 과습 → 영양·기타 의심 → 판단보류로 달라진다. ▶ 멘트: “같은 노란 잎이에요. 사진은 하나도 안 바뀌었어요. 그런데 흙이 젖었냐, 적당하냐, 말랐냐에 따라 결론이 세 가지로 갈립니다.” 세 번째 줄(흙이 마름 → 판단보류)을 특히 짚을 것. 마른 흙이면 물 부족일 수 있지만 노란 잎은 영양 부족에서도 생겨 원인 후보가 둘로 남는다. 하나로 좁혀지지 않으면 단정하지 않는다. STEP 2에서 배운 판단보류와 같은 원칙이 여기서 회수된다. 예외도 한마디: 역병·시들음병은 병해 방제가 먼저라 수분 판정보다 우선한다. 전체 조합표는 교안 11절. 활동지 활동 6 ②번 표(세 줄)를 여기서 채우게 한다. 앱의 AI는 노란 잎을 「병해」로 판정하므로, 첫 줄(젖은 흙 + 병해 → 과습)이 38장 미션 1의 disease 조건이 된다. 전환: “자, 이제 이 표의 두 줄을 여러분이 직접 규칙으로 만듭니다” → 다음 장.&#10;【화면에서 옮김】 (전체 조합표는 교안 11장)&#10;【2시간판】 35~37장을 이어 설명 2분 안에 합니다(35장 노트)." class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">심화</div><h1 class="sf-title">같은 노란 잎, 흙에 따라 결론이 바뀝니다</h1></div><div class="sf-body">
 <div style="width:100%;display:flex;flex-direction:column;gap:26px;">
 <div class="sf-r4-row" style="display:flex;align-items:center;gap:40px;background:#E7F1EA;border-radius:24px;padding:36px 52px;">
@@ -1856,7 +1880,7 @@
 </div>
 <div style="display:flex;flex-direction:column;gap:10px;">
 <h3 style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:700;font-size:32px;color:#0F4636;">흙이 말라 있으면 → 판단보류</h3>
-<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.55;color:#5C776B;">신호가 엇갈려 단정하지 않습니다</p>
+<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.55;color:#5C776B;">물 부족일 수도, 영양 부족일 수도 있어 단정하지 않습니다</p>
 </div>
 </div>
 </div>
@@ -1897,11 +1921,12 @@
 <div style="flex:1;background:#E7F1EA;border-radius:32px;padding:56px;display:flex;flex-direction:column;gap:24px;">
 <h2 style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:42px;color:#0F4636;display:flex;align-items:center;gap:12px;"><svg fill="none" height="36" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="36"><path d="M12 3.2s6.4 7.4 6.4 11.5a6.4 6.4 0 1 1-12.8 0C5.6 10.6 12 3.2 12 3.2Z"></path></svg>수분 상태 판정</h2>
 <p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.6;color:#5C776B;">정해진 조합표(규칙)로 계산한 답.<br/>같은 입력이면 늘 같은 결론이 나옵니다.</p>
-<span style="align-self:flex-start;margin-top:8px;padding:12px 26px;border-radius:999px;background:#E7F1EA;font-family:'Paperlogy',sans-serif;font-weight:700;font-size:28px;color:#0F4636;">규칙 기반</span>
+<span class="sf-chip" style="align-self:flex-start;background:#FAFAF7;">규칙 기반</span>
 </div>
 <div style="flex:1;background:#E7F1EA;border-radius:32px;padding:56px;display:flex;flex-direction:column;gap:24px;">
-<h2 style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:42px;color:#0F4636;display:flex;align-items:center;gap:12px;"><svg fill="none" height="36" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" viewbox="0 0 48 48" width="36"><path d="M24 6C16 16 12 22 12 29a12 12 0 0 0 24 0c0-7-4-13-12-23z"></path></svg>AI 종합 소견</h2>
-<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.6;color:#5C776B;">실제 수치를 인용해 사람의 말로<br/>소견·근거·조치를 써 줍니다 (생성형 AI)</p>
+<h2 style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:42px;color:#0F4636;display:flex;align-items:center;gap:12px;"><svg fill="none" height="36" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="36"><path d="M6 3h8l4 4v14H6Z M14 3v5h4 M9 12h6 M9 16h6"></path></svg>AI 종합 소견</h2>
+<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.6;color:#5C776B;">실제 수치를 인용해 사람의 말로<br/>소견·근거·조치를 써 줍니다</p>
+<span class="sf-chip" style="align-self:flex-start;background:#FAFAF7;">생성형 AI</span>
 </div>
 </div>
 </div><div class="sf-footer">스마트팜 실습실</div>
@@ -2019,7 +2044,7 @@
 </div>
 <div style="flex:1;background:#E7F1EA;border-radius:20px;padding:26px 28px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">4 · 진단</div>
-<p style="margin:12px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.5;color:#5C776B;word-break:keep-all;">새 딸기 사진의 판정을 봅니다.</p><ul data-ripe-results="" style="margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-family:'Paperlogy',sans-serif;font-size:24px;line-height:1.4;color:#0F4636;word-break:keep-all;"><li>단계 · 익음 정도 n%</li><li>「반쯤 익음~다 익음 사이」 · 익음 정도 n%<br/><span style="color:#5C776B;">확신도 75% 미만이어도 이웃 두 단계 합이 90% 이상</span></li><li>판단보류 · 숫자 없음</li></ul>
+<p style="margin:12px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.5;color:#5C776B;word-break:keep-all;">새 딸기 사진의 판정을 봅니다.</p><ul data-ripe-results="" style="margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-family:'Paperlogy',sans-serif;font-size:24px;line-height:1.4;color:#0F4636;word-break:keep-all;"><li>단계 · 익음 정도 n%</li><li>「반쯤 익음~다 익음 사이」 · 익음 정도 n%<br/><span style="color:#5C776B;">신뢰도 75% 미만이어도 이웃 두 단계 합이 90% 이상</span></li><li>판단보류 · 숫자 없음</li></ul>
 </div>
 </div>
 <p class="sf-caption" style="margin:0;">모드를 바꾸면 이 방의 사진·학습 기록·저장 모델이 지워지고 STEP 2 완료도 풀립니다. 캡스톤까지 마친 뒤에 바꿉니다.</p>
@@ -2043,7 +2068,7 @@
 
 <!-- 41. 복습 퀴즈 1~4번 (1.5분) -->
 <section data-label="41 복습 퀴즈 1~4번"
-  data-speaker-notes="⏱ 복습 퀴즈 1.5분(기본판 150:00~151:30). 41·42장 합쳐 3분으로 기본판·3시간판 시간표 안에 있다. 2시간판은 41·42장을 넘기고 43장으로 간다. 각자 답을 먼저 정하게 한 뒤 탭해서 정답을 연다.&#10;이어지는 43장의 인앱 ‘마무리 퀴즈’(10문항·자동 채점)와는 다르다. 이 두 장은 그 전에 구두로 훑는 복습이다. 인앱 퀴즈는 다 풀고 채점하면 점수와 해설이 함께 뜬다. 해설은 틀린 문항만 읽게 한다.&#10;1번 인증키: 오늘 .env.local에 직접 써 넣은 그 값. 2번 epoch: 학습 코드 셀에서 15로 고친 그 자리.&#10;3번 loss: 곡선에서 내려가던 값. 올라가던 값은 정확도(accuracy)다. 4번 데이터베이스: 센서 값이 쌓이던 sensor_readings 표.&#10;전환: “5·6번은 SQL 이야기입니다. 하나는 보드가 몇 초마다 하는 일, 하나는 STEP 3에서 여러분이 직접 친 문장이에요” → 다음 장."
+  data-speaker-notes="⏱ 복습 퀴즈 1.5분(기본판 150:00~151:30). 41·42장 합쳐 3분으로 기본판·3시간판 시간표 안에 있다. 2시간판은 41·42장을 넘기고 43장으로 간다. 각자 답을 먼저 정하게 한 뒤 탭해서 정답을 연다.&#10;이어지는 43장의 인앱 ‘마무리 퀴즈’(10문항·자동 채점)와는 다르다. 이 두 장은 그 전에 구두로 훑는 복습이다. 인앱 퀴즈는 다 풀고 채점하면 점수와 해설이 함께 뜬다. 해설은 틀린 문항만 읽게 한다.&#10;1번 인증키: 오늘 .env.local에 직접 써 넣은 그 값. 2번 epoch: 학습 코드 셀에서 15로 고친 그 자리.&#10;3번 loss: 곡선에서 내려가던 값. 올라가던 값은 정확도(accuracy)다. 4번 데이터베이스: 센서 값이 쌓이던 sensor_readings 표.&#10;전환: “5·6번은 SQL 이야기입니다. 하나는 보드가 8~10초에 한 줄씩 하는 일, 하나는 STEP 3에서 여러분이 직접 친 문장이에요” → 다음 장."
   class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">복습 퀴즈<span class="sf-chip" style="margin-left:24px;vertical-align:middle;">1~4번</span></h1><span class="sf-caption" style="position:absolute;right:0;top:12px;display:flex;align-items:center;gap:10px;"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="18"><path d="M9 5l7 7-7 7"></path></svg>카드를 탭하면 정답이 열립니다</span></div><div class="sf-body" style="top:310px;bottom:130px;">
 <div class="sf-r4-grid">
@@ -2094,7 +2119,7 @@
 
 <!-- 42. 복습 퀴즈 5~8번 (1.5분) -->
 <section data-label="42 복습 퀴즈 5~8번"
-  data-speaker-notes="⏱ 복습 퀴즈 1.5분(기본판 151:30~153:00). 2시간판은 41장과 같이 넘긴다.&#10;5번 INSERT는 보드가 몇 초마다 하는 일이고, 6번 UPDATE는 STEP 3에서 직접 친 문장입니다. INSERT는 새 줄을 넣는 명령, UPDATE는 이미 있는 행의 값을 바꾸는 명령(LCD 이름·GPIO 탐구에서 쓴 그 문장).&#10;7번 보충: 앱 버튼의 명령도 데이터베이스를 거쳐 보드가 주기적으로 읽어 간다(실제 반응 10초 안팎). 명령이 기계로 직접 가지 않는다는 것이 핵심이다.&#10;8번 보충: 펌프는 4초 급수 후 보드가 스스로 pump_on을 false로 되돌린다(침수 방지). 34장에서 fail-safe라고 부른 그 설계다.&#10;전환: “이제 각자 마무리 퀴즈를 풀어 봅시다” → 다음 장(인앱 10문항)."
+  data-speaker-notes="⏱ 복습 퀴즈 1.5분(기본판 151:30~153:00). 2시간판은 41장과 같이 넘긴다.&#10;5번 insert는 보드가 8~10초에 한 줄씩 하는 일이고, 6번 update는 STEP 3에서 직접 친 문장입니다. 수업 SQL은 소문자만 받으므로 정답도 소문자로 씁니다. insert는 새 줄을 넣는 명령, update는 이미 있는 행의 값을 바꾸는 명령(LCD 이름·GPIO 탐구에서 쓴 그 문장).&#10;7번 보충: 앱 버튼의 명령도 데이터베이스를 거쳐 보드가 주기적으로 읽어 간다(실제 반응 10초 안팎). 명령이 기계로 직접 가지 않는다는 것이 핵심이다.&#10;8번 보충: 펌프는 4초 급수 후 보드가 스스로 pump_on을 false로 되돌린다(침수 방지). 34장에서 fail-safe라고 부른 그 설계다.&#10;전환: “이제 각자 마무리 퀴즈를 풀어 봅시다” → 다음 장(인앱 10문항)."
   class="sf-slide sf-r4" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">복습 퀴즈<span class="sf-chip" style="margin-left:24px;vertical-align:middle;">5~8번</span></h1><span class="sf-caption" style="position:absolute;right:0;top:12px;display:flex;align-items:center;gap:10px;"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="18"><path d="M9 5l7 7-7 7"></path></svg>카드를 탭하면 정답이 열립니다</span></div><div class="sf-body" style="top:310px;bottom:130px;">
 <div class="sf-r4-grid">
@@ -2105,7 +2130,7 @@
 </div>
 <div data-s7-hint="" style="padding-left:82px;font-family:'Paperlogy',sans-serif;font-weight:600;font-size:28px;color:#5C776B;">탭하여 정답 확인</div>
 <div data-s7-answer="" style="display:none;padding-left:82px;">
-<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">→  INSERT</p>
+<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">→  insert</p>
 </div>
 </div>
 <div aria-expanded="false" aria-label="탭하면 정답을 확인합니다" data-s7-quiz="" role="button" style="cursor:pointer;background:#E7F1EA;border-radius:26px;min-height:296px;padding:52px 48px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;gap:20px;transition:background .25s ease;" tabindex="0">
@@ -2115,7 +2140,7 @@
 </div>
 <div data-s7-hint="" style="padding-left:82px;font-family:'Paperlogy',sans-serif;font-weight:600;font-size:28px;color:#5C776B;">탭하여 정답 확인</div>
 <div data-s7-answer="" style="display:none;padding-left:82px;">
-<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">→  UPDATE</p>
+<p style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">→  update</p>
 <p style="margin:10px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;line-height:1.5;color:#5C776B;word-break:keep-all;">6번 참고: 오늘 LCD 이름·GPIO 탐구에서 직접 타이핑한 그 문장</p>
 </div>
 </div>
@@ -2235,7 +2260,7 @@
 
 <!-- 46. 마무리 인사 (50초) -->
 <section data-label="46 마무리 인사"
-  data-speaker-notes="⏱ 50초(기본판 160:10~161:00, 뒤에 예비 1분). 2시간판은 인사 한 문장으로 끝낸다. 여기가 필수 슬라이드의 마지막이다(보강 46-a는 3시간판 3분이고, 기본판은 예비가 1분이라 시간이 남을 때만, 2시간판은 띄우지 않는다).&#10;▶ 종료 멘트: “스마트팜 앱 개발에 성공한 여러분, 수고하셨습니다!” 박수로 마무리.&#10;수업 후 정리: /teacher의 “실습 데이터 초기화”로 한 번에 정리(sensor_readings&middot;room_scores 비우기, devices의 led_on&middot;fan_on&middot;pump_on을 false로, lcd_name&middot;probe_pin을 null로) + 각 학생 PC에서 “모든 방 초기화(선생님용)” 실행 + 보드 전원 차단&middot;물통 회수 + 활동지 수합."
+  data-speaker-notes="⏱ 50초(기본판 160:10~161:00, 뒤에 예비 1분). 2시간판은 인사 한 문장으로 끝낸다. 여기가 필수 슬라이드의 마지막이다(보강 46-a는 3시간판 3분이고, 기본판은 예비가 1분이라 시간이 남을 때만, 2시간판은 띄우지 않는다).&#10;▶ 종료 멘트: “스마트팜 앱 개발에 성공한 여러분, 수고하셨습니다!” 박수로 마무리.&#10;수업 후 정리: /teacher의 “실습 데이터 초기화”로 한 번에 정리(room_scores&middot;room_farm_scores&middot;class_challenge&middot;sensor_readings 비우기, devices의 led_on&middot;fan_on&middot;pump_on을 false로, lcd_name&middot;probe_pin을 null로) + 각 학생 PC에서 “모든 방 초기화(선생님용)” 실행 + 보드 전원 차단&middot;물통 회수 + 활동지 수합."
   class="sf-slide sf-r4 sf-r4-dark" style="overflow:hidden;">
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">스마트팜 앱 개발에 성공한 여러분,</h1></div><div class="sf-body" style="align-items:center;text-align:center;top:350px;bottom:190px;"><h1 style="margin:0;font-size:88px;font-weight:800;line-height:1.2;color:#FAFAF7;">수고하셨습니다!</h1></div><div class="sf-footer sf-footer-dark">스마트팜 실습실</div>
 </section>
@@ -2246,11 +2271,11 @@
 <div class="sf-header"><div class="sf-label">마무리</div><h1 class="sf-title">이야기가 시작되는 곳</h1><p class="sf-subtitle">오늘 여러분이 직접 가르친 AI가 틀렸다면, 그다음 이야기는 누가 쓸까요?</p><span class="sf-caption" style="position:absolute;right:0;top:12px;color:rgba(250,250,247,.6);">서울로봇인공지능과학관</span></div><div class="sf-body sf-r4-reflect">
 <div style="display:flex;gap:30px;align-items:flex-start;background:rgba(250,250,247,0.08);border:1px solid rgba(250,250,247,0.18);border-radius:24px;padding:34px 44px;">
 <span aria-hidden="true" class="sf-r4-number" style="flex:0 0 auto;width:64px;height:64px;border-radius:18px;background:#FAFAF7;color:#0F4636;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;">1</span>
-<p style="margin:0;font-weight:700;font-size:34px;line-height:1.45;word-break:keep-all;">여러분이 가르친 AI가 「건강한 잎」이라고 했는데, 사실은 병이었다면. <span style="color:#A8E6C7;">책임은 누구에게 있을까요?</span><br/><span style="font-weight:500;font-size:28px;line-height:1.5;color:rgba(250,250,247,0.75);">사진을 찍고 가르친 사람 · 규칙을 쓴 사람 · 그 판정을 믿고 약을 안 친 농부</span></p>
+<p style="margin:0;font-weight:700;font-size:34px;line-height:1.45;word-break:keep-all;">여러분이 가르친 AI가 「건강한 잎」이라고 했는데, 사실은 병이었다면. <span style="color:#A8E6C7;">책임은 누구에게 있을까요?</span><br/><span style="font-weight:400;font-size:28px;line-height:1.5;color:rgba(250,250,247,0.75);">사진을 찍고 가르친 사람 · 규칙을 쓴 사람 · 그 판정을 믿고 약을 안 친 농부</span></p>
 </div>
 <div style="display:flex;gap:30px;align-items:flex-start;background:rgba(250,250,247,0.08);border:1px solid rgba(250,250,247,0.18);border-radius:24px;padding:34px 44px;">
 <span aria-hidden="true" class="sf-r4-number" style="flex:0 0 auto;width:64px;height:64px;border-radius:18px;background:#FAFAF7;color:#0F4636;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;">2</span>
-<p style="margin:0;font-weight:700;font-size:34px;line-height:1.45;word-break:keep-all;">신뢰도 75% 아래면 「판단보류」. 기계가 <span style="color:#A8E6C7;">「모르겠어요」라고 말하게 만든 건 잘한 일일까요?</span><br/><span style="font-weight:500;font-size:28px;line-height:1.5;color:rgba(250,250,247,0.75);">그 순간 결정은 다시 사람에게 돌아옵니다. 그런데 사람 없는 농장을 만든 건 오늘 우리입니다.</span></p>
+<p style="margin:0;font-weight:700;font-size:34px;line-height:1.45;word-break:keep-all;">신뢰도 75% 아래면 「판단보류」. 기계가 <span style="color:#A8E6C7;">「모르겠어요」라고 말하게 만든 건 잘한 일일까요?</span><br/><span style="font-weight:400;font-size:28px;line-height:1.5;color:rgba(250,250,247,0.75);">그 순간 결정은 다시 사람에게 돌아옵니다. 그런데 사람 없는 농장을 만든 건 오늘 우리입니다.</span></p>
 </div>
 </div><p class="sf-r4-prompt">정답은 없습니다 · 혼자 1분 동안 생각해 한 줄로 적습니다</p><div class="sf-footer sf-footer-dark">스마트팜 실습실</div>
 </section>
@@ -2561,7 +2586,7 @@ class Component extends DCLogic {
 
   // ── S1: 도입 ──────────────────────────────────────────────────────────
 // 섹션 S1: 도입 (슬라이드 1~5 + 보강 02-a·02-b·02-c·03-a·03-b·03-c·04-a, 전부 기본 표시)
-// slides.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection1(root) 를
+// slides-0912.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection1(root) 를
 // 호출한다. 이 함수 안에서는 root.querySelector(...) 로 이 섹션 안의 요소만
 // 찾아 다룬다. 다른 섹션 스크립트와 전역 id 를 공유하지 않는다.
 //
@@ -2651,7 +2676,7 @@ function initSection1(root) {
 
   // ── S3: STEP 2 AI 비전 학습 ───────────────────────────────────────────
 // 섹션 S3: STEP 2 AI 비전 학습 (슬라이드 11~19 + 보강 12-a·13-a·13-b·15-a·16-a·17-a, 전부 기본 표시)
-// slides.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection3(root) 를
+// slides-0912.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection3(root) 를
 // 호출한다. 이 함수 안에서는 root.querySelector(...) 로 이 섹션 안의 요소만
 // 찾아 다룬다. 다른 섹션 스크립트와 전역 id 를 공유하지 않는다.
 function initSection3(root) {
@@ -2838,7 +2863,7 @@ function initSection3(root) {
 
   // ── S4: STEP 3·4 IoT 센서·카메라 연결 ─────────────────────────────────
 // 섹션 S4: STEP 3·4 IoT 센서·카메라 연결 (슬라이드 20~27, 전량 필수)
-// slides.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection4(root) 를
+// slides-0912.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection4(root) 를
 // 호출한다. 이 함수 안에서는 root.querySelector(...) 로 이 섹션 안의 요소만
 // 찾아 다룬다. 다른 섹션 스크립트와 전역 id 를 공유하지 않는다.
 function initSection4(root) {
@@ -2888,7 +2913,7 @@ function initSection4(root) {
 
   // ── S5: 캡스톤 ────────────────────────────────────────────────────────
 // 섹션 S5: 캡스톤 (슬라이드 28~34)
-// slides.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection5(root) 를
+// slides-0912.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection5(root) 를
 // 호출한다. 이 함수 안에서는 root.querySelector(...) 로 이 섹션 안의 요소만
 // 찾아 다룬다. 다른 섹션 스크립트와 전역 id 를 공유하지 않는다.
 function initSection5(root) {
@@ -2972,7 +2997,7 @@ function initSection5(root) {
 
   // ── S7: 퀴즈·마무리 ───────────────────────────────────────────────────
 // 섹션 S7: 퀴즈·마무리 (슬라이드 41~46, 전량 필수)
-// slides.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection7(root) 를
+// slides-0912.dc.html 의 componentDidMount 디스패처가 마운트 시 initSection7(root) 를
 // 호출한다. 이 함수 안에서는 root.querySelector(...) 로 이 섹션 안의 요소만
 // 찾아 다룬다. 다른 섹션 스크립트와 전역 id 를 공유하지 않는다.
 function initSection7(root) {
