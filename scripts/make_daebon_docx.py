@@ -529,6 +529,15 @@ def _widths(grid: list[list[str]], total: float = WIDE, minw: float = 1.5) -> li
             w[j] = minw
         for j in rest:
             w[j] -= debt * w[j] / pool
+    # 짧은 칸은 가장 긴 글이 한 줄에 들어갈 만큼(표 폭의 30%까지) 넓혀 어절 중간·꼬리 줄바꿈을 막는다
+    # (「47 → 3/8」「.env.local / 이 저장이 안 / 된다」). 가장 넓은 칸에서 빼되 표 폭의 40% 밑으로는 안 줄인다.
+    big = max(range(cols), key=lambda j: w[j])
+    for j in range(cols):
+        need = min(0.3 * total, max(_disp(re.sub(r"[*`]", "", r[j])) for r in grid) * 0.17 + 0.6)
+        gain = min(need - w[j], w[big] - 0.4 * total)
+        if j != big and gain > 0:
+            w[j] += gain
+            w[big] -= gain
     return [round(x, 2) for x in w]
 
 
