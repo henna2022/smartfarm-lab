@@ -11,7 +11,11 @@
 //          node <저장소>/scripts/make_capstone_deck.mjs <저장소>/docs/스마트팜실습실_캡스톤_발표.pptx
 //   ESM `import "pptxgenjs"` 는 이 파일 위치 기준으로만 모듈을 찾아 ②가 통하지 않으므로,
 //   아래 loadPptxgen() 이 실행한 폴더(cwd)의 node_modules 를 먼저 보고 저장소 쪽을 그다음에 본다.
-//   PDF(글꼴 포함본): soffice --headless --convert-to pdf --outdir docs docs/스마트팜실습실_캡스톤_발표.pptx  (Paperlogy 설치된 맥에서, 확인은 pdffonts)
+//   PDF(글꼴 포함본)는 끝에 --pdf 를 붙이면 pptx 옆에 같이 쓴다(LibreOffice·Paperlogy 설치된 맥에서, 확인은 pdffonts):
+//          node scripts/make_capstone_deck.mjs docs/스마트팜실습실_캡스톤_발표.pptx --pdf
+//     soffice --convert-to pdf 를 그대로 쓰면 한글과 숫자·영문·괄호 사이에 아시아 문자 간격이 들어가
+//     「250 만 7 천 명」처럼 벌어진다. --pdf 는 임시 프로필의 파이썬 매크로로 모든 문단의 그 간격을 끄고 내보낸다.
+//     (PowerPoint 자동화는 저장 위치 권한 창에서 멈춰 쓰지 않는다.)
 //
 //   ▸ 디자인 토큰: 앱 팔레트(app/globals.css)를 따른다. 표면 4ECAA0(잉크 글자) · 글자색 2D7A5F ·
 //     짙은 색 0F4636/175E48 · 연한 바탕 E8F4EE. 네이비 계열은 쓰지 않는다. 폰트 Paperlogy.
@@ -23,7 +27,10 @@
 //     e2e/ 전체, firmware/src·include 의 .cpp·.h 줄 수 합.
 //   ▸ 각 장에 발표자 노트(addNotes)가 들어 있다. 15분 발표 기준 25장.
 import { createRequire } from "node:module";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import os from "node:os";
+import { pathToFileURL } from "node:url";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -330,7 +337,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
 {
   const s = sheet(
     "농가 고령화",
-    "먼저 배경입니다. 국가데이터처 2025 농림어업총조사 확정치를 보면 농가인구 두 명 중 한 명이 65세 이상입니다. 39세 이하는 4월 잠정 발표 기준으로 열 명 중 한 명 남짓입니다.\n농가인구는 5년 전보다 19만 3천 명 많게 나왔는데, 국가데이터처는 조사 명부를 행정자료로 넓힌 영향이 크다고 설명합니다. 그래서 늘었다고는 말하지 않겠습니다.\n일할 사람이 빠지는 자리를 기술로 채워야 하는 상황이고, 그 기술이 스마트팜입니다.",
+    "먼저 배경입니다. 국가데이터처 2025 농림어업총조사 확정치를 보면 농가인구 두 명 중 한 명이 65세 이상입니다. 39세 이하는 4월 잠정 발표 기준으로 열 명 중 한 명 남짓입니다.\n농가인구는 5년 전보다 19만 3천 명 많게 나왔는데, 국가데이터처는 조사 명부를 행정자료로 넓힌 영향이 크다고 설명합니다. 그래서 늘었다고는 말하지 않겠습니다.\n줄어드는 일손을 기술로 메워야 하고, 스마트팜은 그 방법 가운데 하나입니다.",
     "배경"
   );
   const stats = [
@@ -428,7 +435,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
 {
   const s = sheet(
     "설계 원칙",
-    "설계할 때 세 가지를 지켰습니다. 실제 공공 API, 실제 학습, 실제 보드를 쓴다. 무엇이 끊겨도 체험 모드로 수업을 이어 간다. 설치 없이 주소만 열면 시작한다.\n뒤에 나오는 구조 결정은 대부분 두 번째 조건에서 나왔습니다. 수업은 다시 찍을 수 없기 때문입니다.",
+    "설계할 때 세 가지를 지켰습니다. 실제 공공 API, 실제 학습, 실제 보드를 쓴다. 무엇이 끊겨도 체험 모드로 수업을 이어 간다. 설치 없이 주소만 열면 시작한다.\n뒤에 나오는 구조 결정은 대부분 두 번째 조건에서 나왔습니다. 수업은 중간에 멈췄다가 다시 시작하기 어렵기 때문입니다.",
     "구성"
   );
   const items = [
@@ -600,7 +607,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
 {
   const s = sheet(
     "날씨 서버 역할",
-    "서버가 하는 일은 전달만이 아닙니다. 좌표를 기상청 격자로 바꾸고, 같은 격자 요청은 60초 동안 한 번만 밖으로 내보내고, 요청 수를 두 단계로 제한합니다.\n교실 전체가 공인 IP 하나로 나가기 때문에 제한 설계가 특히 중요했습니다.\n학생이 화면에 붙여 넣는 인증키는 잠금을 여는 연출에만 쓰고 서버로 보내지 않습니다. 실제 호출에는 서버가 보관한 키를 씁니다.",
+    "서버는 세 가지를 맡습니다. 좌표를 기상청 격자로 바꾸고, 같은 격자 요청은 60초 동안 한 번만 밖으로 내보내고, 요청 수를 두 단계로 제한합니다.\n교실 전체가 공인 IP 하나로 나가기 때문에 제한 설계가 특히 중요했습니다.\n학생이 화면에 붙여 넣는 인증키는 잠금을 여는 연출에만 쓰고 서버로 보내지 않습니다. 실제 호출에는 서버가 보관한 키를 씁니다.",
     "STEP 1"
   );
   const items = [
@@ -694,7 +701,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
 {
   const s = sheet(
     "센서와 제어",
-    "STEP 3은 실물 보드입니다. 길이 둘입니다.\n측정값은 보드에서 Supabase로 올라가고, 브라우저가 2초마다 읽어 그래프를 그립니다. 제어는 브라우저에서 저희 서버를 거쳐 Supabase에 기록되고, 보드가 3초마다 확인해 실행하도록 설정했습니다.\n학교망에서 웹소켓이 막히는 경우가 있어 실시간 구독 대신 폴링만 씁니다. 보드는 측정값을 보내는 동안 명령을 확인하지 못해서, 실제로 재 보면 버튼을 누르고 보드가 반응하기까지 5초에서 16초가 걸립니다.\n오른쪽은 체험 모드에서 측정값을 네 번 보낸 화면입니다.",
+    "STEP 3은 실물 보드입니다. 길이 둘입니다.\n측정값은 보드에서 Supabase로 8~10초에 한 줄씩 올라가고, 브라우저가 2초마다 다시 읽어 그래프를 그립니다. 제어는 브라우저에서 저희 서버를 거쳐 Supabase에 기록되고, 보드가 3초마다 확인해 실행하도록 설정했습니다.\n학교망에서 웹소켓이 막히는 경우가 있어 실시간 구독 대신 폴링만 씁니다. 보드는 측정값을 보내는 동안 명령을 확인하지 못해서, 실제로 재 보면 버튼을 누르고 보드가 반응하기까지 5초에서 16초가 걸립니다.\n오른쪽은 체험 모드에서 측정값을 네 번 보낸 화면입니다.",
     "STEP 3"
   );
   const fw = 5.25;
@@ -703,7 +710,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
     x0: M, width: fw, y: 1.62, h: 0.94, gap: 0.16,
     nodes: [
       { title: "ESP32", sub: "온도·습도\n토양수분" },
-      { title: "몇 초마다", sub: "행 하나\n추가" },
+      { title: "8~10초마다", sub: "행 하나\n추가" },
       { title: "Supabase", sub: "측정값 표\n누적" },
       { title: "브라우저", sub: "2초마다\n읽어 그림" },
     ],
@@ -893,7 +900,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
 {
   const s = sheet(
     "급수 안전장치",
-    "실물을 움직이면 안전이 먼저입니다. 급수 간격 제한을 앱, 서버, 보드 세 곳에 각각 두었습니다. 어느 하나가 우회되거나 새로고침으로 초기화돼도 물이 넘치지 않게 하려는 것입니다.\n연동 한 번에 급수는 다섯 번까지이고, LED와 팬은 30초 안에 다시 뒤집지 않아서 경계값 근처에서 켜졌다 꺼졌다 하지 않습니다.",
+    "실물 펌프를 움직이므로 급수 간격 제한을 앱, 서버, 보드 세 곳에 각각 두었습니다. 어느 하나가 우회되거나 새로고침으로 초기화돼도 물이 넘치지 않게 하려는 것입니다.\n연동 한 번에 급수는 다섯 번까지이고, LED와 팬은 30초 안에 다시 뒤집지 않아서 경계값 근처에서 켜졌다 꺼졌다 하지 않습니다.",
     "캡스톤"
   );
   const clocks = [
@@ -1131,3 +1138,63 @@ for (const name of Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\
 }
 writeFileSync(OUT, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
 console.log("wrote", OUT, "slides:", page);
+
+// ── --pdf: LibreOffice 로 PDF. 문단마다 ParaIsCharacterDistance(아시아·비아시아 문자 사이 간격)를 끈다 ──
+const LO_MACRO = `import os, traceback, uno
+from com.sun.star.beans import PropertyValue
+
+def _prop(n, v):
+    p = PropertyValue(); p.Name = n; p.Value = v; return p
+
+def _fix(text, n):
+    en = text.createEnumeration()
+    while en.hasMoreElements():
+        para = en.nextElement()
+        if para.getPropertySetInfo().hasPropertyByName("ParaIsCharacterDistance"):
+            para.setPropertyValue("ParaIsCharacterDistance", False); n[0] += 1
+
+def _walk(sh, n):
+    names = sh.getSupportedServiceNames()
+    if "com.sun.star.drawing.GroupShape" in names:
+        for i in range(sh.getCount()): _walk(sh.getByIndex(i), n)
+    elif "com.sun.star.drawing.TableShape" in names:
+        m = sh.Model
+        for r in range(m.Rows.getCount()):
+            for c in range(m.Columns.getCount()): _fix(m.getCellByPosition(c, r).getText(), n)
+    else:
+        try: _fix(sh.getText(), n)
+        except Exception: pass
+
+def convert(*args):
+    desktop = XSCRIPTCONTEXT.getDesktop(); msg = ""
+    try:
+        doc = desktop.loadComponentFromURL(uno.systemPathToFileUrl(os.environ["SFCAP_IN"]), "_blank", 0, (_prop("Hidden", True),))
+        n = [0]; pages = doc.getDrawPages()
+        for i in range(pages.getCount()):
+            page = pages.getByIndex(i)
+            for j in range(page.getCount()): _walk(page.getByIndex(j), n)
+        doc.storeToURL(uno.systemPathToFileUrl(os.environ["SFCAP_OUT"]), (_prop("FilterName", "impress_pdf_Export"),))
+        doc.close(True); msg = "paragraphs: %d" % n[0]
+    except Exception:
+        msg = traceback.format_exc()
+    finally:
+        with open(os.environ["SFCAP_OUT"] + ".log", "w", encoding="utf-8") as f: f.write(msg)
+        desktop.terminate()
+`;
+if (process.argv.includes("--pdf")) {
+  const pdf = path.resolve(OUT.replace(/\.pptx$/i, ".pdf"));
+  const profile = mkdtempSync(path.join(os.tmpdir(), "capstone-lo-"));
+  mkdirSync(path.join(profile, "user/Scripts/python"), { recursive: true });
+  writeFileSync(path.join(profile, "user/Scripts/python/capstone_pdf.py"), LO_MACRO);
+  const soffice = process.env.SOFFICE
+    || (process.platform === "darwin" ? "/Applications/LibreOffice.app/Contents/MacOS/soffice" : "soffice");
+  spawnSync(soffice, [
+    `-env:UserInstallation=${pathToFileURL(profile).href}`, "--headless", "--norestore",
+    "vnd.sun.star.script:capstone_pdf.py$convert?language=Python&location=user",
+  ], { stdio: "inherit", env: { ...process.env, SFCAP_IN: path.resolve(OUT), SFCAP_OUT: pdf } });
+  const log = (() => { try { return readFileSync(pdf + ".log", "utf8"); } catch { return "매크로가 실행되지 않음"; } })();
+  rmSync(pdf + ".log", { force: true });
+  rmSync(profile, { recursive: true, force: true });
+  if (!log.startsWith("paragraphs:")) { console.error("PDF 실패:", log); process.exit(1); }
+  console.log("wrote", pdf, log);
+}
