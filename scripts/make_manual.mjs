@@ -101,6 +101,7 @@ async function main() {
       const chapter = p.getAttribute("data-chapter") || "";
       const clipped = [];
       target.querySelectorAll("*").forEach((el) => {
+        if (el.classList.contains("cap-crop")) return; // 캡처 자르기 상자는 일부러 그림을 잘라 보인다
         const cs = getComputedStyle(el);
         if ((cs.overflowY === "hidden" || cs.overflow === "hidden") && el.scrollHeight - el.clientHeight > 1) {
           clipped.push(`${el.className || el.tagName}: "${el.textContent.trim().slice(0, 40)}" (+${el.scrollHeight - el.clientHeight}px)`);
