@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
   openVirtualSensorLab, lockRoom, ROOM, STATE_KEY, seededState, passWebcamStep,
-  REAL_DEVICE_ID, deviceRow, freshReadings, enableTestMode,
+  REAL_DEVICE_ID, deviceRow, freshReadings, enableTestMode, blockWrites,
 } from "./helpers";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -74,10 +74,12 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   //   이 스위트는 /api/reset 을 검증하지 않는다(교사 전용 화면·PIN 필요). 그런데
   //   한 번이라도 실수로 맞는 PIN 과 함께 호출되면 반 전체의 측정값과 리더보드가
   //   지워진다 — e2e 가 낼 수 있는 사고 중 제일 크다. 값이 싸므로 아예 막아 둔다.
-  //   (초기화 패널을 실제로 검증하는 테스트를 나중에 추가한다면, 그 테스트 안에서
-  //    page.route 를 다시 걸면 된다 — 나중에 등록한 라우트가 이긴다.)
+  //   로컬 서버도 운영 DB 에 붙어 있어, 학습을 끝내는 테스트(3g·13d 등)의 리더보드 POST
+  //   (/api/score)가 1번 방 운영 점수로 써졌다. 그래서 쓰기 경로 전부(blockWrites)를 끊는다.
+  //   (쓰기를 실제로 검증하는 테스트는 그 테스트 안에서 page.route 로 목을 다시 건다.
+  //    나중에 등록한 라우트가 이긴다.)
   test.beforeEach(async ({ page }) => {
-    await page.route("**/api/reset", (route) => route.abort());
+    await blockWrites(page);
   });
 
   test("1. 진입 — 첫 방문은 방 선택 화면, 번호를 누르면 잠기고 허브로", async ({

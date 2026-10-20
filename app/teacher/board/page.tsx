@@ -25,12 +25,14 @@ const COPY = {
     farm: "자동 스마트팜 대결",
     exam: "AI 공통 시험",
     rank: "순위",
+    growthRank: "생육 순위",
     room: "방",
     growth: "생육 대결 · 순수익",
     disease: "병해 대결",
     score: "점수",
     counts: "맞힘 · 보류 · 틀림",
     roomN: (n: number) => `${n}번`,
+    roomCell: (n: number) => `${n}번`,
     rankN: (n: number) => `${n}위`,
     won: (v: number) => `${v.toLocaleString("ko-KR")}원`,
     pts: (v: number) => `${v}점`,
@@ -55,12 +57,14 @@ const COPY = {
     farm: "Automated farm battle",
     exam: "Common AI test",
     rank: "Rank",
+    growthRank: "Growth rank",
     room: "Room",
     growth: "Growth · net profit",
     disease: "Disease",
     score: "Score",
-    counts: "Correct · hold · wrong",
+    counts: "OK · hold · wrong",
     roomN: (n: number) => `Room ${n}`,
+    roomCell: (n: number) => `${n}`, // 시험 표는 머리가 이미 Room. 좁은 칸에 「Room 10」이 넘쳤다
     rankN: (n: number) => `#${n}`,
     won: (v: number) => `₩${v.toLocaleString("en-US")}`,
     pts: (v: number) => `${v} pts`,
@@ -126,7 +130,11 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
     };
   }, []);
   const list = (rows ?? []).filter((r) => r.growth_score != null || r.disease_score != null);
-  const { sorted, g } = sortFarm(list);
+  const { sorted, g, d } = sortFarm(list);
+  // 병해 대결만 돌린 반은 병해 순위로 순위 칸을 채우고 생육 열을 뺀다. 섞이면 생육 순위
+  const rk = g.size ? g : d;
+  const heads = g.size ? [d.size ? c.growthRank : c.rank, c.room, c.growth, c.disease] : [c.rank, c.room, c.disease];
+  const cols = g.size ? "grid-cols-[21%_18%_39%_22%]" : "grid-cols-[30%_35%_35%]";
   const mixed = mixedModes(list);
   const missing = ROOMS.map(Number).filter((n) => !list.some((r) => r.room === n));
   const status = `${c.farmPosted(list.length)}${at ? ` · ${c.updated(fmtTime(at, lang))}` : ""}`;
@@ -167,9 +175,9 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
             <div
               role={columnIndex === 0 ? "row" : undefined}
               aria-hidden={columnIndex === 1 ? true : undefined}
-              className={`grid grid-cols-[21%_18%_39%_22%] items-center bg-bg-main font-bold leading-tight text-txt2 ${T_FARM_HEAD}`}
+              className={`grid ${cols} items-center bg-bg-main font-bold leading-tight text-txt2 ${T_FARM_HEAD}`}
             >
-              {[c.rank, c.room, c.growth, c.disease].map((h, i) => (
+              {heads.map((h, i) => (
                 <span key={h} role={columnIndex === 0 ? "columnheader" : undefined} className={`py-[1vh] ${i < 2 ? "px-[1vw] text-left" : "px-[0.6vw] text-right"}`}>
                   {h}
                 </span>
@@ -182,20 +190,20 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
                 </div>
               );
               const { room, r } = slot;
-              const first = r && g.get(room) === 1;
+              const first = r && rk.get(room) === 1;
               const cell = "flex min-w-0 items-center whitespace-nowrap px-[1vw]";
               return (
-                <div role="row" key={room} className={`grid min-h-0 grid-cols-[21%_18%_39%_22%] border-t-2 border-brd leading-none tabular-nums ${lang === "en" ? T_ROW : T_FARM} ${first ? "bg-g5" : (index + (columnIndex ? split : 0)) % 2 === 1 ? "bg-bg-main" : "bg-bg-card"}`}>
+                <div role="row" key={room} className={`grid min-h-0 ${cols} border-t-2 border-brd leading-none tabular-nums ${lang === "en" ? T_ROW : T_FARM} ${first ? "bg-g5" : (index + (columnIndex ? split : 0)) % 2 === 1 ? "bg-bg-main" : "bg-bg-card"}`}>
                   <span role="cell" className={`${cell} font-extrabold ${first ? "bg-g1 text-bg-card" : "text-txt2"}`}>
-                    {r && g.has(room) ? c.rankN(g.get(room)!) : "-"}
+                    {r && rk.has(room) ? c.rankN(rk.get(room)!) : "-"}
                   </span>
                   <span role="cell" className={`${cell} font-extrabold ${r ? "text-txt" : "text-txt3"}`}>
                     {c.roomN(room)}
                     {mixed && <span className="sr-only"> {r ? c.mode(modeOf(r)) : c.unposted}</span>}
                   </span>
-                  <span role="cell" className={`${cell} px-[0.6vw]! justify-end font-mono font-extrabold ${r?.growth_score != null ? r.growth_score < 0 ? "text-red" : "text-g1" : "text-txt3"}`}>
+                  {g.size > 0 && <span role="cell" className={`${cell} px-[0.6vw]! justify-end font-mono font-extrabold ${r?.growth_score != null ? r.growth_score < 0 ? "text-red" : "text-g1" : "text-txt3"}`}>
                     {r?.growth_score != null ? c.won(r.growth_score) : "-"}
-                  </span>
+                  </span>}
                   <span role="cell" className={`${cell} px-[0.6vw]! justify-end font-mono font-extrabold ${r?.disease_score != null ? "text-txt" : "text-txt3"}`}>
                     {r?.disease_score != null ? c.pts(r.disease_score) : "-"}
                   </span>
@@ -326,7 +334,7 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
           return (
             <div role="row" key={room} className="contents">
               <span role="cell" className={`${cell} justify-start font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>{r ? c.rankN(rankOf(r)) : "-"}</span>
-              <span role="cell" className={`${cell} justify-start font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>{c.roomN(room)}</span>
+              <span role="cell" className={`${cell} justify-start font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>{c.roomCell(room)}</span>
               <span role="cell" className={`${cell} px-[0.5vw]! justify-end font-mono font-extrabold tabular-nums ${r ? "text-g1" : "text-txt3"}`}>
                 {r ? `${r.score} / ${max}` : "-"}
               </span>

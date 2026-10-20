@@ -83,6 +83,32 @@ test("전자칠판 대결: 15개 방을 두 단으로 크게, 음수 순수익�
   }
 });
 
+test("전자칠판 대결: 병해 대결만 돌린 반은 병해 순위로 1위를 강조하고 생육 열을 뺀다", async ({ page }) => {
+  await blockWrites(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const now = new Date().toISOString();
+  await page.route("**/rest/v1/room_farm_scores**", (route) =>
+    route.fulfill({
+      json: [
+        { room: 4, disease_score: 72, growth_score: null, mode: "disease", updated_at: now },
+        { room: 11, disease_score: 95, growth_score: null, mode: "disease", updated_at: now },
+      ],
+    })
+  );
+  await page.goto("/teacher/board?view=farm");
+  await skipIfNoDb(page);
+  const rows = page.getByRole("row");
+  await expect(rows.nth(1)).toContainText("1위");
+  await expect(rows.nth(1)).toContainText("11번");
+  await expect(rows.nth(2)).toContainText("2위");
+  await expect(page.getByRole("columnheader")).toHaveText(["순위", "방", "병해 대결"]);
+  expect(await rows.nth(1).getByRole("cell").first().evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 3840, height: 2160 }]) {
+    await page.setViewportSize(size);
+    expect(await overflowing(page), `${size.width}×${size.height}`).toEqual([]);
+  }
+});
+
 test("전자칠판 시험: 진행 중에는 「답안 낸 방」을 한 번만, 마감 뒤 사진 칸은 맞힘·보류·틀림 글자로", async ({ page }) => {
   await blockWrites(page);
   await page.setViewportSize({ width: 1920, height: 1080 });

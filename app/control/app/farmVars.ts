@@ -65,20 +65,30 @@ export const FARM_VARS: FarmVarSpec[] = [
     kind: "bool",
     // 출처는 STEP 2 AI 라벨이다 — 화면 값도 CONDITIONS 의 source 도 yolo 로 판정한다.
     // (카메라 관찰이라고 적어 두면 '데이터 3종' 목표를 학생이 잘못 세게 된다)
+    // 다만 학생 모델엔 해충 칸이 없어 참이 되는 건 시뮬레이터뿐이다. 그래서 「내가 가르친 모델」이라 쓰지 않는다
     meaning: { ko: "해충 흔적이 보이는지 (참/거짓)", en: "Whether pest signs appear (true/false)" },
-    origin: { ko: "STEP 2 · 내가 가르친 모델", en: "STEP 2 · the model I trained" },
+    origin: {
+      ko: "STEP 2 · AI 판정 라벨(내 모델엔 해충 칸 없음 · 시뮬레이터에서만)",
+      en: "STEP 2 · AI judgement label (my model has no pest class · simulator only)",
+    },
   },
   {
     name: "fruit",
     kind: "bool",
     meaning: { ko: "열매가 감지됐는지 (참/거짓)", en: "Whether fruit was detected (true/false)" },
-    origin: { ko: "STEP 4 · 카메라 관찰", en: "STEP 4 · camera observation" },
+    origin: {
+      ko: "STEP 4 · 카메라 관찰(시뮬레이터에서만 · 실물 연동에선 늘 거짓)",
+      en: "STEP 4 · camera observation (simulator only · always false in live link)",
+    },
   },
   {
     name: "wilting",
     kind: "bool",
     meaning: { ko: "잎이 시들어 보이는지 (참/거짓)", en: "Whether leaves look wilted (true/false)" },
-    origin: { ko: "STEP 4 · 카메라 관찰", en: "STEP 4 · camera observation" },
+    origin: {
+      ko: "STEP 4 · 카메라 관찰(시뮬레이터에서만 · 실물 연동에선 늘 거짓)",
+      en: "STEP 4 · camera observation (simulator only · always false in live link)",
+    },
   },
 ];
 

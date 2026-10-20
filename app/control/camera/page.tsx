@@ -137,6 +137,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
           웹캠을 사용할 수 없어 <b>체험 모드</b>로 진행 중이에요.
         </>
       ),
+      denied: "카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.",
       retry: "웹캠 다시 시도",
     },
     preview: {
@@ -298,6 +299,7 @@ const getCopy = (isRipeness: boolean | null = false) => ({
           The webcam isn&apos;t available, so you&apos;re in <b>practice mode</b>.
         </>
       ),
+      denied: "Camera permission is blocked, so the webcam can't open. Tell your teacher.",
       retry: "Retry webcam",
     },
     preview: {
@@ -461,6 +463,8 @@ export default function CameraStationPage() {
   //   dg_*:room 규약이라 「이 방 초기화」 스윕이 함께 지운다.
   const camModeKey = `dg_cammode:${room}`;
   const [camPhase, setCamPhase] = useState<CamPhase>("idle");
+  // 체험 모드로 넘어간 까닭이 카메라 권한 거부일 때만 배너에 권한 한 줄을 붙인다(웹캠 없는 자리는 아님)
+  const [camDenied, setCamDenied] = useState(false);
   // 촬영 중이던 웹캠이 USB 뽑힘 등으로 갑자기 끊겼는가 — detachCamera() 에서만 세운다.
   // live 가 곧바로 false 로 떨어져 "한 번도 연결한 적 없음"과 화면이 똑같아지는데,
   // 이 플래그로 그 둘을 구분해 방금까지 되던 게 왜 막혔는지 설명하는 배너를 띄운다.
@@ -697,8 +701,10 @@ export default function CameraStationPage() {
       setDevices(devs);
       setDeviceId(settings?.deviceId ?? devs[0]?.deviceId ?? null);
       setCamPhase("live");
-    } catch {
+      setCamDenied(false);
+    } catch (e) {
       // 권한 거부·카메라 없음 → 수업이 멈추지 않게 체험 모드 시뮬레이션으로
+      setCamDenied(e instanceof DOMException && e.name === "NotAllowedError");
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
       setCamPhase("idle");
@@ -1568,7 +1574,10 @@ export default function CameraStationPage() {
         <div className="mt-4 rounded-xl bg-[#fffbeb] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="text-sm font-bold text-[#B45309] flex items-center gap-2 flex-1 min-w-[220px]">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{c.banner.text}</span>
+            <span>
+              {c.banner.text}
+              {camDenied && <> {c.banner.denied}</>}
+            </span>
           </p>
           <button
             onClick={retryReal}

@@ -61,8 +61,8 @@ const REAL_BRIDGE_COPY = {
         <span className="font-mono text-xs">{deviceId}</span>)의{" "}
         <b>실물 LED·환기팬·워터펌프가 진짜로 움직여요</b>. 연동을 켜면 10초마다 다시
         평가해요.{" "}
-        <b className="text-txt2">‘열매가 감지되면’·‘잎이 시들어 보이면’</b>은 실물로 재는
-        장치가 없어 여기서는 늘 거짓이에요.
+        <b className="text-txt2">‘해충 흔적이 보이면’·‘열매가 감지되면’·‘잎이 시들어 보이면’</b>은
+        내 모델에 해충 칸이 없고 실물로 재는 장치도 없어 여기서는 늘 거짓이에요.
       </>
     ),
     noActRules: "실물로 움직일 규칙이 아직 없어요. 위 세 가지 행동 중 하나로 규칙을 만들어요.",
@@ -131,8 +131,10 @@ const REAL_BRIDGE_COPY = {
         fire, your seat&apos;s board (<span className="font-mono text-xs">{deviceId}</span>)
         makes the <b>real LED, vent fan, and water pump actually move</b>. While linked, it
         re-evaluates every 10 seconds.{" "}
-        <b className="text-txt2">&lsquo;fruit is detected&rsquo; and &lsquo;leaves look wilted&rsquo;</b>{" "}
-        have no real sensor behind them, so here they are always false.
+        <b className="text-txt2">
+          &lsquo;pest signs appear&rsquo;, &lsquo;fruit is detected&rsquo; and &lsquo;leaves look wilted&rsquo;
+        </b>{" "}
+        are always false here: your model has no pest class, and no real sensor measures fruit or wilting.
       </>
     ),
     noActRules: "No rules for real hardware yet. Build a rule with one of the three actions above.",

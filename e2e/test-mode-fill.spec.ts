@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import Module from "node:module";
-import { enableTestMode, lockRoom, STATE_KEY } from "./helpers";
+import { blockWrites, enableTestMode, lockRoom, STATE_KEY } from "./helpers";
 
 // ━━━ '@/…' 별칭을 Node 쪽에서도 풀어 준다 ━━━
 //   테스트 A는 검사기 파일을 상대 경로로 직접 import한다(위 안내대로). 그런데 그
@@ -240,6 +240,8 @@ test.describe("브라우저 — 실물 보드 차단", () => {
   test.beforeEach(async ({ page }) => {
     // 실물 보드를 절대 건드리지 않는다 — LCD·GPIO 정답 셀이 채워지더라도 실행을
     // 누르기 전에는 요청이 안 나가야 하고, 이 스위트는 애초에 실행을 누르지 않는다.
+    // 리더보드·대결·시험 쓰기(/api/score 등)도 운영 DB 로 가지 않게 함께 끊는다.
+    await blockWrites(page);
     await page.route("**/api/device**", (r) => r.abort());
     await page.route("**/rest/v1/devices**", (r) => r.abort());
     await page.route("**/rest/v1/sensor_readings**", (r) => r.abort());

@@ -665,6 +665,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // ② 웹캠 단계는 전원이 하는 필수 단계지만, 기자재 고장으로 반 전체가 멈추면 안 되므로
   // 이 경우에만 잠금이 풀린다. 학생이 스스로 고르는 '건너뛰기'는 없다.
   const [camBlocked, setCamBlocked] = useState(false);
+  // 카메라 권한 거부(NotAllowedError)일 때만 「권한이 막혀」라고 말한다. 카메라 없음·사용 중은 다른 원인
+  const [camDenied, setCamDenied] = useState(false);
   // ② 견본과 너무 다른 사진(lib/trainer.ts captureGate)은 학습에 넣지 않는다 — 연속으로 막힌 수, 그래서 견본으로 이어 가는가
   const [camMiss, setCamMiss] = useState(0);
   const [camGaveUp, setCamGaveUp] = useState(false);
@@ -1137,9 +1139,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       streamRef.current = stream;
       setWebcam("on");
       setCamBlocked(false);
-    } catch {
+    } catch (e) {
       setWebcam("error");
       setCamBlocked(true);
+      setCamDenied(e instanceof DOMException && e.name === "NotAllowedError");
     }
   };
 
@@ -2277,11 +2280,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             {webcam === "error" && (
               <div className="space-y-2">
                 <p className="text-sm text-red font-bold">
-                  {pick(
-                    lang,
-                    "웹캠을 열 수 없어요. 주소창 왼쪽 자물쇠에서 카메라 권한을 허용하고 다시 눌러요.",
-                    "Couldn't open the webcam. Allow camera access from the padlock in the address bar, then try again."
-                  )}
+                  {camDenied
+                    ? pick(lang, "카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.", "Camera permission is blocked, so the webcam can't open. Tell your teacher.")
+                    : pick(lang, "웹캠을 열 수 없어요. 선생님께 알려 주세요.", "Couldn't open the webcam. Tell your teacher.")}
                 </p>
                 <button
                   onClick={startWebcam}

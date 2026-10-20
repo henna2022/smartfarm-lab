@@ -10,8 +10,10 @@ loadEnvConfig(process.cwd());
 //   ▸ 시뮬레이션 애니메이션(라벨링 ~10초 + 학습)이 있으므로 타임아웃을 여유 있게 둔다.
 //   ▸ 각 테스트는 독립된 브라우저 컨텍스트에서 실행 — localStorage가 항상 빈 상태로 시작.
 //   ▸ `E2E_BASE_URL=https://… npm run test:e2e:prod` — 배포된 프로덕션을 상대로 같은 스위트 실행
-//     (webServer 생략, 원격 컴파일 지연이 없어 더 빠름). 테스트는 전부 브라우저 localStorage만
-//     건드리므로 프로덕션 데이터에 영향 없음.
+//     (webServer 생략, 원격 컴파일 지연이 없어 더 빠름).
+//   ▸ 로컬 서버도 .env.local 의 서비스 키로 운영 교육용 DB 에 붙는다. 그래서 어느 쪽이든 쓰기 경로
+//     (/api/score·farm-score·challenge·device·reset, e2e/helpers.ts WRITE_PATHS)는 스펙마다
+//     blockWrites 로 끊어야 운영 데이터가 안전하다. 테스트 모드 켜기(/api/test-mode)는 이 PC 쿠키만 바꾼다.
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 
 export default defineConfig({
