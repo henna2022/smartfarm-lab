@@ -1175,8 +1175,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("button", { name: "환기팬 켜기" })).toHaveCount(0);
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
 
-    // 진행 배지 '센서' 완료 (ProgressBadge: "센서✓")
-    await expect(page.getByText("센서✓")).toBeVisible();
+    // 진행 배지 '센서' 완료 (ProgressBadge: 아이콘 + 낭독용 「완료」)
+    await expect(page.getByText("센서 완료")).toBeVisible();
 
     let state = await readState(page);
     expect(state.stations.sensor.active).toBe(true);

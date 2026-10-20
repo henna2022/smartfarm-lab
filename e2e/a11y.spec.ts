@@ -211,7 +211,7 @@ test.describe("axe-core 접근성 감사", () => {
     // 2단계 — 측정 실험 (전송 후 배지·그래프·테이블 렌더 상태)
     await nextBtn.click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
-    await expect(page.getByText("센서✓")).toBeVisible();
+    await expect(page.getByText("센서 완료")).toBeVisible();
     await scan(page, "07b-sensor-measure");
 
     // 3단계 — 이상치 탐정

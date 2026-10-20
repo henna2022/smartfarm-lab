@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { Check, ClipboardCheck, X } from "lucide-react";
+import { Check, Circle, ClipboardCheck, X } from "lucide-react";
 import { depthSummary, RoomState, Station, StationState, TEACHER_ROOM } from "@/lib/sim";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { TestModeBanner } from "./shared";
@@ -55,12 +55,19 @@ export function ProgressBadge({
             <span
               key={key}
               aria-current={here ? "location" : undefined}
-              className={`font-extrabold whitespace-nowrap ${on ? "text-g1" : "text-txt3/80"} ${
+              className={`inline-flex items-center font-extrabold whitespace-nowrap ${on ? "text-g1" : "text-txt3"} ${
                 here ? "underline decoration-2 underline-offset-4" : ""
               }`}
             >
               {label[lang]}
-              {on ? "✓" : "–"}
+              {on ? (
+                <Check aria-hidden="true" className="ml-1 h-3 w-3 sm:h-4 sm:w-4 shrink-0" strokeWidth={3} />
+              ) : (
+                <Circle aria-hidden="true" className="ml-1 h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
+              )}
+              <span className="sr-only">
+                {on ? pick(lang, " 완료", " done") : pick(lang, " 미완료", " not yet")}
+              </span>
               {here && (
                 <span className="ml-1 font-mono text-sm sm:text-base">
                   {here.i + 1}/{here.n}

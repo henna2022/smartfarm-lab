@@ -113,6 +113,7 @@ const RULE_BUILDER_COPY = {
     actionLabel: "그러면 (행동)",
     actionPlaceholder: "행동을 골라요",
     addBtn: "＋ 규칙 추가",
+    missingDraft: "조건과 행동을 고르면 추가할 수 있어요.",
     duplicate: "이미 같은 규칙을 만들었어요. 조건이나 행동을 바꿔 보세요.",
     hint: "물 주기는 공기 습도가 아니라 토양수분으로 판단해요.",
     noRules: "아직 규칙이 없어요.",
@@ -157,6 +158,7 @@ const RULE_BUILDER_COPY = {
     actionLabel: "Then (action)",
     actionPlaceholder: "Pick an action",
     addBtn: "＋ Add rule",
+    missingDraft: "Pick a condition and an action to add it.",
     duplicate: "You already made this exact rule. Try a different condition or action.",
     hint: "Watering is decided by soil moisture, not air humidity.",
     noRules: "No rules yet.",
@@ -328,17 +330,17 @@ function FarmDataCell({
 
   return (
     <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
-      <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
+      <div className="flex flex-wrap items-center gap-y-2 px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
         <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
           <span className="w-3 h-3 rounded-full bg-[#f87171]" />
           <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
           <span className="w-3 h-3 rounded-full bg-[#34d399]" />
         </span>
-        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
+        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[13px] font-mono font-bold px-3 py-1.5 rounded-md">
           farm_data.py
         </span>
         <span
-          className={`ml-auto text-[11px] font-bold shrink-0 ${
+          className={`ml-auto text-[13px] font-bold shrink-0 ${
             allDone ? "text-[#7ee2b8]" : "text-[#94a3b8]"
           }`}
           role="status"
@@ -347,18 +349,18 @@ function FarmDataCell({
         </span>
       </div>
 
-      <div className="py-3 font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed overflow-x-auto thin-scroll">
+      <div className="py-3 font-mono text-sm leading-relaxed break-keep">
         {farmVars.map((v, i) => {
           const ok = !!solved[v.name];
           const err = errors[v.name];
           return (
             <div key={v.name} className="px-3.5">
-              <div className="flex items-baseline gap-2 min-w-max py-0.5">
-                <span aria-hidden="true" className="w-6 shrink-0 text-right text-[#94a3b8] select-none">
+              <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto_auto] items-baseline gap-x-2 gap-y-1 py-2 xl:flex xl:flex-wrap xl:py-1">
+                <span aria-hidden="true" className="w-5 shrink-0 text-right text-[#94a3b8] select-none">
                   {i + 1}
                 </span>
                 {ok ? (
-                  <span className="text-[#7ee2b8] font-bold w-[15ch] shrink-0">{v.name}</span>
+                  <span className="text-[#7ee2b8] font-bold min-w-0 w-full xl:w-[15ch] xl:shrink-0">{v.name}</span>
                 ) : (
                   <>
                     <label htmlFor={`farmvar-${v.name}`} className="sr-only">
@@ -376,21 +378,21 @@ function FarmDataCell({
                       autoCorrect="off"
                       spellCheck={false}
                       placeholder={pick(lang, "이름", "name")}
-                      className={`w-[15ch] shrink-0 bg-transparent font-mono text-[12.5px] max-sm:text-[11px] max-sm:py-2 text-[#fde68a] placeholder:text-[#7d97a6] border-b border-dashed focus:outline-none code-focus px-1 ${
+                      className={`min-w-0 w-full xl:w-[15ch] xl:shrink-0 bg-transparent font-mono text-sm max-sm:py-2 text-[#fde68a] placeholder:text-[#7d97a6] border-b border-dashed focus:outline-none code-focus px-1 ${
                         err ? "border-[#fca5a5]" : "border-[#94a3b8] focus:border-[#7ee2b8]"
                       }`}
                     />
                   </>
                 )}
                 <span className="text-[#e2e8f0] shrink-0">= {farmVarValue(v.name, sit)}</span>
-                <span className="text-[#94a3b8] shrink-0">
+                <span className="order-last col-span-full pl-7 text-[#94a3b8] xl:order-none xl:pl-0">
                   # {v.meaning[lang]} · {v.origin[lang]}
                 </span>
                 {!ok && (
                   <button
                     type="button"
                     onClick={() => submit(v)}
-                    className="ml-2 shrink-0 text-[11px] font-bold text-[#0f172a] bg-[#7ee2b8] rounded-md px-2.5 py-0.5 max-sm:px-3 max-sm:py-2 active:scale-[0.98] transition"
+                    className="col-start-4 shrink-0 text-[13px] font-bold text-[#0f172a] bg-[#7ee2b8] rounded-md px-2.5 py-0.5 max-sm:px-3 max-sm:py-2 active:scale-[0.98] transition"
                   >
                     {pick(lang, "확인", "Check")}
                   </button>
@@ -409,13 +411,13 @@ function FarmDataCell({
         })}
         {givenVars.map((v, i) => (
           <div key={v.name} className="px-3.5">
-            <div className="flex items-baseline gap-2 min-w-max py-0.5">
-              <span aria-hidden="true" className="w-6 shrink-0 text-right text-[#94a3b8] select-none">
+            <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto_auto] items-baseline gap-x-2 gap-y-1 py-2 xl:flex xl:flex-wrap xl:py-1">
+              <span aria-hidden="true" className="w-5 shrink-0 text-right text-[#94a3b8] select-none">
                 {farmVars.length + i + 1}
               </span>
-              <span className="text-[#7ee2b8] font-bold w-[15ch] shrink-0">{v.name}</span>
+              <span className="text-[#7ee2b8] font-bold min-w-0 w-full xl:w-[15ch] xl:shrink-0">{v.name}</span>
               <span className="text-[#e2e8f0] shrink-0">= {farmVarValue(v.name, sit)}</span>
-              <span className="text-[#94a3b8] shrink-0">
+              <span className="order-last col-span-full pl-7 text-[#94a3b8] xl:order-none xl:pl-0">
                 # {v.meaning[lang]} · {v.origin[lang]}
               </span>
             </div>
@@ -427,7 +429,7 @@ function FarmDataCell({
         <p
           ref={doneMsgRef}
           tabIndex={-1}
-          className={`text-[11px] font-mono focus:outline-none code-focus ${allDone ? "text-[#7ee2b8]" : "text-[#94a3b8]"}`}
+          className={`text-[13px] break-keep font-mono focus:outline-none code-focus ${allDone ? "text-[#7ee2b8]" : "text-[#94a3b8]"}`}
         >
           {allDone ? c.varDone : c.varRule}
         </p>
@@ -671,11 +673,12 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
           <button
             onClick={add}
             disabled={!canAdd}
-            className="text-sm font-extrabold rounded-xl px-5 py-2.5 whitespace-nowrap transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed bg-g1 text-white"
+            className="text-sm font-extrabold rounded-xl px-5 py-2.5 whitespace-nowrap transition active:scale-[0.98] disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed bg-g1 text-white"
           >
             {c.addBtn}
           </button>
         </div>
+          {draft === null && <p className="text-sm font-bold text-txt2 break-keep mt-3">{c.missingDraft}</p>}
           {duplicate && <p className="text-xs font-bold text-[#B45309] mt-3">{c.duplicate}</p>}
           {sameCond && <p className="text-xs font-bold text-[#B45309] mt-3">{c.sameCond}</p>}
           {deadRule && <p className="text-xs font-bold text-[#B45309] mt-3">{c.deadRule}</p>}
@@ -1320,6 +1323,12 @@ function RuleSimulator({ room, state }: { room: string; state: RoomState }) {
 const REAL_APP_BRIDGE_COPY = {
   ko: {
     title: "실제 스마트팜 서비스는?",
+    sources: {
+      weather: "기상청 단기예보 API",
+      yolo: "STEP 2에서 학습한 판별 모델",
+      sensor: "ESP32 온도·습도·토양수분",
+      camera: "USB 웹캠 스냅샷",
+    },
     body: (
       <>
         실제 앱도 같은 구조로 <b className="text-g1">기상청 API</b>·
@@ -1329,6 +1338,12 @@ const REAL_APP_BRIDGE_COPY = {
   },
   en: {
     title: "What does a real smart-farm service look like?",
+    sources: {
+      weather: "KMA short-term forecast API",
+      yolo: "The classifier trained in STEP 2",
+      sensor: "ESP32 temperature, humidity, soil moisture",
+      camera: "USB webcam snapshots",
+    },
     body: (
       <>
         The real app uses the same structure with the{" "}
@@ -1348,13 +1363,13 @@ function RealAppBridge() {
         <Sprout className="w-5 h-5 text-g1" /> {c.title}
       </h2>
       <p className="text-sm text-txt2 leading-relaxed">{c.body}</p>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-5">
+      <div className="grid grid-cols-1 min-[390px]:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-5">
         {SOURCE_ORDER.map((src) => {
           const m = STATION_META[src];
           return (
             <div
               key={src}
-              className="flex items-center gap-2 rounded-xl border border-brd bg-bg-card px-3 py-2.5"
+              className="flex min-w-0 flex-col items-start gap-2 rounded-xl border border-brd bg-bg-card px-3 py-3"
             >
               <span
                 className="text-xs font-extrabold px-2 py-0.5 rounded-full"
@@ -1362,6 +1377,7 @@ function RealAppBridge() {
               >
                 {m.label[lang]}
               </span>
+              <p className="text-sm leading-relaxed text-txt2 break-keep">{c.sources[src]}</p>
             </div>
           );
         })}

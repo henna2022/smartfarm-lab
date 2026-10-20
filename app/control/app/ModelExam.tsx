@@ -17,7 +17,7 @@ import { safeGet, safeRemove, safeSet, TEACHER_ROOM } from "@/lib/sim";
 import { roomToken, setRoomToken, useRoomToken } from "@/lib/roomToken";
 import { useLang, type Lang } from "@/lib/lang";
 import { EXAM_POINTS, type ExamMark, type ExamPred } from "@/lib/examScore";
-import { ClipboardCheck, Play, Send } from "lucide-react";
+import { Circle, ClipboardCheck, Play, Send, Triangle, X } from "lucide-react";
 
 const POLL_MS = 10_000;
 const STEP_MS = 500; // 한 장씩 판정되는 게 보이게
@@ -81,7 +81,7 @@ const COPY = {
     score: (s: number, max: number) => `${s}점 / ${max}점`,
     counts: (a: number, b: number, c: number) => `맞힘 ${a} · 판단보류 ${b} · 틀림 ${c}`,
     photoAlt: (i: number) => `시험 사진 ${i}`,
-    mark: { ok: "○ 맞힘", hold: "△ 판단보류", wrong: "× 틀림" } as Record<ExamMark, string>,
+    mark: { ok: "맞힘", hold: "판단보류", wrong: "틀림" } as Record<ExamMark, string>,
     answer: (a: string) => `정답 ${a}`,
   },
   en: {
@@ -109,12 +109,14 @@ const COPY = {
     score: (s: number, max: number) => `${s} / ${max} pts`,
     counts: (a: number, b: number, c: number) => `correct ${a} · hold ${b} · wrong ${c}`,
     photoAlt: (i: number) => `Test photo ${i}`,
-    mark: { ok: "○ Correct", hold: "△ Hold", wrong: "× Wrong" } as Record<ExamMark, string>,
+    mark: { ok: "Correct", hold: "Hold", wrong: "Wrong" } as Record<ExamMark, string>,
     answer: (a: string) => `Answer: ${a}`,
   },
 } as const;
 
 const MARK_TONE: Record<ExamMark, string> = { ok: "text-g1", hold: "text-orange", wrong: "text-red" };
+
+const MARK_ICON = { ok: Circle, hold: Triangle, wrong: X };
 
 export function ModelExam({ room }: { room: string }) {
   const lang = useLang();
@@ -306,6 +308,7 @@ export function ModelExam({ room }: { room: string }) {
               {list.map((src, i) => {
                 const j = judged?.[i];
                 const mark = result?.marks[i];
+                const MarkIcon = mark ? MARK_ICON[mark] : null;
                 return (
                   <li key={i} className={`flex min-w-0 grow basis-[calc((100%-0.75rem)/2)] flex-col rounded-2xl border border-brd bg-bg-main p-2 sm:basis-[calc((100%-2rem)/3)] sm:p-3 ${list.length <= 4 || list.length === 7 || list.length === 8 ? "lg:basis-[calc((100%-3rem)/4)]" : list.length === 6 ? "lg:basis-[calc((100%-2rem)/3)]" : "lg:basis-[calc((100%-4rem)/5)]"}`}>
                     {/* data URL 이라 next/image 최적화가 필요 없다 */}
@@ -316,7 +319,12 @@ export function ModelExam({ room }: { room: string }) {
                     </p>
                     {mark && result && (
                       <p className="mt-3 order-1 border-t border-brd pt-3 leading-relaxed">
-                        <span className={`block text-lg font-extrabold ${MARK_TONE[mark]}`}>{c.mark[mark]}</span>
+                        <span className={`flex items-center gap-1.5 text-lg font-extrabold break-keep ${MARK_TONE[mark]}`}>
+                          <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                            {MarkIcon && <MarkIcon className="h-5 w-5" />}
+                          </span>
+                          {c.mark[mark]}
+                        </span>
                         <span className="mt-1 block text-sm text-txt2">{c.answer(className(mode, result.answers[i], lang))}</span>
                       </p>
                     )}

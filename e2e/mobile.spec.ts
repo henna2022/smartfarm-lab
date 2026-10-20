@@ -210,7 +210,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
 
     await page.getByRole("button", { name: "2단계 측정 실험" }).click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
-    await expect(page.getByText("센서✓")).toBeVisible();
+    await expect(page.getByText("센서 완료")).toBeVisible();
     await expectNoHorizontalOverflow(page, "sensor-measure");
 
     await page.getByRole("button", { name: "3단계 이상치 탐정" }).click();

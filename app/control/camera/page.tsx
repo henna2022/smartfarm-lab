@@ -1341,7 +1341,7 @@ export default function CameraStationPage() {
                   <button
                     onClick={capture}
                     disabled={!live || !videoReady || judging || !codeGatePassed}
-                    className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
+                    className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed disabled:active:scale-100 inline-flex items-center gap-1.5 max-w-full break-keep"
                   >
                     <Camera className="w-4 h-4 shrink-0" />
                     {!live
@@ -1375,7 +1375,7 @@ export default function CameraStationPage() {
                     <button
                       onClick={fbGoLive}
                       disabled={fbPhase !== "ready" || judging}
-                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
+                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed disabled:active:scale-100 inline-flex items-center gap-1.5 max-w-full break-keep"
                     >
                       {fbPhase !== "ready" ? (
                         c.judge.btnNeedCamera
@@ -1390,7 +1390,7 @@ export default function CameraStationPage() {
                     <button
                       onClick={fbCapture}
                       disabled={judging}
-                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 inline-flex items-center gap-1.5"
+                      className="bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed disabled:active:scale-100 inline-flex items-center gap-1.5 max-w-full break-keep"
                     >
                       <Camera className="w-4 h-4 shrink-0" />
                       {judging ? c.judge.btnJudging : c.judge.btnMoreShot}

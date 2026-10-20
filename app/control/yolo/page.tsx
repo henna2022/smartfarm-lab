@@ -1998,6 +1998,29 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     </div>
   );
 
+  const trainingBlockedReason = (
+    !canTrain && phase === "idle" && aiStatus === "ready" && !running && (
+      <p className="text-sm font-bold text-txt2 mt-2 break-keep">
+        {/* canTrain은 샘플 수·홀드아웃 두 조건을 모두 봐서 막는다(1543행) — 안내도
+            실제로 막고 있는 조건을 짚어야 한다. 샘플은 이미 충분한데 홀드아웃만
+            비어 있는 상태(예: ③으로 돌아가 시험 문제를 전부 해제한 뒤 ④로 칩
+            점프)에서 샘플 문구만 보이면, 그 안내를 따라도(사진을 더 모아도)
+            버튼은 계속 잠겨 있어 학생이 스스로 원인을 못 찾는다. */}
+        {!samplesReady
+          ? pick(
+              lang,
+              `견본 데이터 단계에서 클래스마다 샘플을 ${MIN_PER_CLASS}장 이상 모으면 시작할 수 있어요.`,
+              `Collect ${MIN_PER_CLASS}+ samples per class in the Samples step to start.`
+            )
+          : pick(
+              lang,
+              "시험 문제 고르기 단계에서 클래스마다 시험 문제 1장 이상, 학습용 3장 이상을 남기면 시작할 수 있어요.",
+              "In the Test set step, leave at least 1 test photo and 3 training photos per class to start."
+            )}
+      </p>
+    )
+  );
+
   const steps: WizardSubStep[] = [
     // ── ① 견본 데이터 불러오기 ──
     {
@@ -2195,101 +2218,151 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         ? pick(lang, "클래스마다 2장씩 직접 찍으면 다음으로 갈 수 있어요.", "Shoot 2 photos per class to move on.")
         : pick(lang, "건강한 잎을 4장 찍으면 다음으로 갈 수 있어요.", "Shoot 4 healthy-leaf photos to move on."),
       content: (
-        <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm max-w-2xl">
+        <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm grid min-w-0 gap-5 break-keep lg:grid-cols-2 lg:items-start">
           <StopWebcamOnLeave stop={stopWebcam} />
-          {/* 내가 찍은 장수 진행 표시 — 게이트가 무엇을 세는지 눈으로 보이게 한다 */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3">
-            <span className="inline-flex items-center gap-1.5 text-sm text-txt2">
-              <Video className="w-4 h-4 shrink-0" />
-              {pick(lang, "내가 찍은 사진:", "Photos I shot:")}
-            </span>
-            {camClasses.map((cls) => {
-              const n = camShots(cls.key);
-              const ok = n >= camQuota(isRipeness, cls.key);
-              return (
-                <span
-                  key={cls.key}
-                  className={`text-sm font-extrabold rounded-full px-2.5 py-0.5 ${
-                    ok ? "bg-g5 text-g1" : "bg-bg-main text-txt3 border border-brd"
-                  }`}
-                >
-                  {clsName(cls, lang)} {n}/{camQuota(isRipeness, cls.key)}
-                </span>
-              );
-            })}
-          </div>
-          <p className="text-sm text-txt2 mb-3">
-            {pick(
-              lang,
-              <>
-                지금까지 모은 전체 샘플:{" "}
-                {CLASS_DEFS.map((cls, i) => (
-                  <span key={cls.key} className="font-bold">
-                    {i > 0 && " · "}
-                    {clsName(cls, lang)} {samples[cls.key].length}장
+          <div className="min-w-0">
+            {/* 내가 찍은 장수 진행 표시 — 게이트가 무엇을 세는지 눈으로 보이게 한다 */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3">
+              <span className="inline-flex items-center gap-1.5 text-sm text-txt2">
+                <Video className="w-4 h-4 shrink-0" />
+                {pick(lang, "내가 찍은 사진:", "Photos I shot:")}
+              </span>
+              {camClasses.map((cls) => {
+                const n = camShots(cls.key);
+                const ok = n >= camQuota(isRipeness, cls.key);
+                return (
+                  <span
+                    key={cls.key}
+                    className={`text-sm font-extrabold rounded-full px-2.5 py-0.5 ${
+                      ok ? "bg-g5 text-g1" : "bg-bg-main text-txt3 border border-brd"
+                    }`}
+                  >
+                    {clsName(cls, lang)} {n}/{camQuota(isRipeness, cls.key)}
                   </span>
-                ))}
-              </>,
-              <>
-                All samples so far:{" "}
-                {CLASS_DEFS.map((cls, i) => (
-                  <span key={cls.key} className="font-bold">
-                    {i > 0 && " · "}
-                    {clsName(cls, lang)} {samples[cls.key].length}
-                  </span>
-                ))}
-              </>
-            )}
-          </p>
-          {webcam === "off" && (
-            <button
-              onClick={startWebcam}
-              disabled={running}
-              className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {pick(lang, "웹캠 켜기", "Turn on webcam")}
-            </button>
-          )}
-          {webcam === "error" && (
-            <div className="space-y-2">
-              <p className="text-sm text-red font-bold">
-                {pick(
-                  lang,
-                  "웹캠을 열 수 없어요. 주소창 왼쪽 자물쇠에서 카메라 권한을 허용하고 다시 눌러요.",
-                  "Couldn't open the webcam. Allow camera access from the padlock in the address bar, then try again."
-                )}
-              </p>
+                );
+              })}
+            </div>
+            <p className="text-sm text-txt2 mb-3">
+              {pick(
+                lang,
+                <>
+                  지금까지 모은 전체 샘플:{" "}
+                  {CLASS_DEFS.map((cls, i) => (
+                    <span key={cls.key} className="font-bold">
+                      {i > 0 && " · "}
+                      {clsName(cls, lang)} {samples[cls.key].length}장
+                    </span>
+                  ))}
+                </>,
+                <>
+                  All samples so far:{" "}
+                  {CLASS_DEFS.map((cls, i) => (
+                    <span key={cls.key} className="font-bold">
+                      {i > 0 && " · "}
+                      {clsName(cls, lang)} {samples[cls.key].length}
+                    </span>
+                  ))}
+                </>
+              )}
+            </p>
+            {webcam === "off" && (
               <button
                 onClick={startWebcam}
                 disabled={running}
-                className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center justify-center bg-g1 text-white text-base font-extrabold rounded-xl px-6 py-3.5 active:scale-[0.98] transition disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed"
               >
-                {pick(lang, "웹캠 다시 켜기", "Try the webcam again")}
+                {pick(lang, "웹캠 켜기", "Turn on webcam")}
               </button>
-              {/* 이 시점에는 camBlocked 가 서서 ② 잠금이 이미 풀려 있다. 그 사실을 알려주지
-                  않으면 학생은 멈춘 줄 알고 기다린다 — "옆자리에서 찍고 와요"는 샘플이 이 PC에만
-                  쌓이므로 실행할 수 없는 안내였다. */}
-              <p className="text-xs text-txt3">
+            )}
+            {webcam === "error" && (
+              <div className="space-y-2">
+                <p className="text-sm text-red font-bold">
+                  {pick(
+                    lang,
+                    "웹캠을 열 수 없어요. 주소창 왼쪽 자물쇠에서 카메라 권한을 허용하고 다시 눌러요.",
+                    "Couldn't open the webcam. Allow camera access from the padlock in the address bar, then try again."
+                  )}
+                </p>
+                <button
+                  onClick={startWebcam}
+                  disabled={running}
+                  className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {pick(lang, "웹캠 다시 켜기", "Try the webcam again")}
+                </button>
+                {/* 이 시점에는 camBlocked 가 서서 ② 잠금이 이미 풀려 있다. 그 사실을 알려주지
+                    않으면 학생은 멈춘 줄 알고 기다린다 — "옆자리에서 찍고 와요"는 샘플이 이 PC에만
+                    쌓이므로 실행할 수 없는 안내였다. */}
+                <p className="text-xs text-txt3">
+                  {pick(
+                    lang,
+                    "다음 단계는 열려 있어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
+                    "The next step is unlocked. Continue with the sample photos and let your teacher know."
+                  )}
+                </p>
+              </div>
+            )}
+            {/* 카메라가 열렸는데 프레임이 안 오는 자리 — 여기서도 잠금이 풀린다(아래 effect) */}
+            {webcam === "on" && !camReady && camBlocked && (
+              <p className="text-xs text-txt3 mb-3">
+                {pick(
+                  lang,
+                  "카메라가 켜졌는데 화면이 안 들어와요. 다른 프로그램이 카메라를 쓰고 있을 수 있어요. 다음 단계는 열려 있으니 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
+                  "The camera turned on but no picture is coming through. Another app may be using it. The next step is unlocked, so continue with the sample photos and let your teacher know."
+                )}
+              </p>
+            )}
+            {webcam === "on" && (
+              <>
+                <p className="text-xs text-txt3 mb-3">
+                  {pick(
+                    lang,
+                    (isRipeness ? "딸기와 각도를 바꿔 가며 찍어요." : "잎과 각도를 바꿔 가며 찍어요."),
+                    (isRipeness ? "Vary the strawberry and angle as you shoot." : "Vary the leaf and angle as you shoot.")
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {camClasses.map((cls) => (
+                    <button
+                      key={cls.key}
+                      onClick={() => captureTo(cls.key)}
+                      disabled={running || capturing || !camReady}
+                      className="flex-1 text-sm font-extrabold text-white rounded-xl px-3 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                      style={{ background: cls.color }}
+                    >
+                      {cls.glyph} {pick(lang, `${clsName(cls, lang)}으로 캡처`, `Capture as ${clsName(cls, lang)}`)}
+                    </button>
+                  ))}
+                  <button
+                    onClick={stopWebcam}
+                    aria-label={pick(lang, "웹캠 끄기", "Turn off webcam")}
+                    className="text-txt3 border border-brd rounded-xl px-3 py-3 hover:border-g3"
+                  >
+                    <VideoOff className="w-4 h-4" />
+                  </button>
+                </div>
+              </>
+            )}
+            {camGaveUp ? (
+              <p role="status" className="text-xs text-txt3 mt-3">
                 {pick(
                   lang,
                   "다음 단계는 열려 있어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
                   "The next step is unlocked. Continue with the sample photos and let your teacher know."
                 )}
               </p>
-            </div>
-          )}
-          {/* 카메라가 열렸는데 프레임이 안 오는 자리 — 여기서도 잠금이 풀린다(아래 effect) */}
-          {webcam === "on" && !camReady && camBlocked && (
-            <p className="text-xs text-txt3 mb-3">
-              {pick(
-                lang,
-                "카메라가 켜졌는데 화면이 안 들어와요. 다른 프로그램이 카메라를 쓰고 있을 수 있어요. 다음 단계는 열려 있으니 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
-                "The camera turned on but no picture is coming through. Another app may be using it. The next step is unlocked, so continue with the sample photos and let your teacher know."
-              )}
-            </p>
-          )}
-          {webcam === "on" && (
-            <>
+            ) : (
+              camMiss > 0 && (
+                <p role="status" className="text-sm font-bold text-[#B45309] mt-3">
+                  {isRipeness
+                    ? pick(lang, "딸기가 화면을 채우게 다시 찍어요.", "Fill the frame with the strawberry and shoot again.")
+                    : pick(lang, "잎이 화면을 채우게 다시 찍어요.", "Fill the frame with the leaf and shoot again.")}
+                </p>
+              )
+            )}
+          </div>
+          <div className="min-w-0">
+            {webcam === "on" ? (
               <video
                 ref={attachVideo}
                 autoPlay
@@ -2297,54 +2370,16 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 muted
                 onLoadedData={() => setCamReady(true)} // 첫 프레임 도착 → 캡처 버튼 활성화
                 aria-label={pick(lang, "웹캠 미리보기", "Webcam preview")}
-                className="w-full rounded-xl border border-brd bg-black aspect-video object-cover mb-3"
+                className="w-full rounded-xl border border-brd bg-txt aspect-video object-cover"
               />
-              <p className="text-xs text-txt3 mb-3">
-                {pick(
-                  lang,
-                  (isRipeness ? "딸기와 각도를 바꿔 가며 찍어요." : "잎과 각도를 바꿔 가며 찍어요."),
-                  (isRipeness ? "Vary the strawberry and angle as you shoot." : "Vary the leaf and angle as you shoot.")
-                )}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {camClasses.map((cls) => (
-                  <button
-                    key={cls.key}
-                    onClick={() => captureTo(cls.key)}
-                    disabled={running || capturing || !camReady}
-                    className="flex-1 text-sm font-extrabold text-white rounded-xl px-3 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
-                    style={{ background: cls.color }}
-                  >
-                    {cls.glyph} {pick(lang, `${clsName(cls, lang)}으로 캡처`, `Capture as ${clsName(cls, lang)}`)}
-                  </button>
-                ))}
-                <button
-                  onClick={stopWebcam}
-                  aria-label={pick(lang, "웹캠 끄기", "Turn off webcam")}
-                  className="text-txt3 border border-brd rounded-xl px-3 py-3 hover:border-g3"
-                >
-                  <VideoOff className="w-4 h-4" />
-                </button>
+            ) : (
+              // 꺼져 있을 때도 STEP 4 미리보기와 같은 모양의 자리를 둔다(좁은 화면에서는 위아래로 빈 칸이 생겨 감춘다)
+              <div className="hidden lg:flex w-full aspect-video rounded-xl bg-[#10241c] flex-col items-center justify-center text-white/60">
+                <Video className="w-8 h-8 mb-1" />
+                <p className="text-xs">{pick(lang, "웹캠이 꺼져 있어요", "The webcam is off")}</p>
               </div>
-            </>
-          )}
-          {camGaveUp ? (
-            <p role="status" className="text-xs text-txt3 mt-3">
-              {pick(
-                lang,
-                "다음 단계는 열려 있어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
-                "The next step is unlocked. Continue with the sample photos and let your teacher know."
-              )}
-            </p>
-          ) : (
-            camMiss > 0 && (
-              <p role="status" className="text-sm font-bold text-[#B45309] mt-3">
-                {isRipeness
-                  ? pick(lang, "딸기가 화면을 채우게 다시 찍어요.", "Fill the frame with the strawberry and shoot again.")
-                  : pick(lang, "잎이 화면을 채우게 다시 찍어요.", "Fill the frame with the leaf and shoot again.")}
-              </p>
-            )
-          )}
+            )}
+          </div>
         </div>
       ),
     },
@@ -2484,26 +2519,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 : pick(lang, "실행", "Run")
             }
           />
-          {!canTrain && phase === "idle" && aiStatus === "ready" && !running && (
-            <p className="text-xs text-txt3 mt-2">
-              {/* canTrain은 샘플 수·홀드아웃 두 조건을 모두 봐서 막는다(1543행) — 안내도
-                  실제로 막고 있는 조건을 짚어야 한다. 샘플은 이미 충분한데 홀드아웃만
-                  비어 있는 상태(예: ③으로 돌아가 시험 문제를 전부 해제한 뒤 ④로 칩
-                  점프)에서 샘플 문구만 보이면, 그 안내를 따라도(사진을 더 모아도)
-                  버튼은 계속 잠겨 있어 학생이 스스로 원인을 못 찾는다. */}
-              {!samplesReady
-                ? pick(
-                    lang,
-                    `견본 데이터 단계에서 클래스마다 샘플을 ${MIN_PER_CLASS}장 이상 모으면 시작할 수 있어요.`,
-                    `Collect ${MIN_PER_CLASS}+ samples per class in the Samples step to start.`
-                  )
-                : pick(
-                    lang,
-                    "시험 문제 고르기 단계에서 클래스마다 시험 문제 1장 이상, 학습용 3장 이상을 남기면 시작할 수 있어요.",
-                    "In the Test set step, leave at least 1 test photo and 3 training photos per class to start."
-                  )}
-            </p>
-          )}
+          {trainingBlockedReason}
 
           {/* 심화 미션 — ⑤ 채점까지 마친 뒤에만 띄운다(대본 19장 순서). 그때 learningRate 를 올리면 임시 학습이라
               채점·저장한 내 모델이 그대로다. ⑤ 전에 띄우면 0.1 로 망가진 판이 진짜 모델이 되고, 비교할 정상 판도 없다. */}
@@ -2549,7 +2565,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               <button
                 onClick={() => train()}
                 disabled={!canTrain}
-                className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed"
               >
                 {phase === "train" ? (
                   pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
@@ -2561,6 +2577,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   </>
                 )}
               </button>
+              {trainingBlockedReason}
             </div>
           </details>
 

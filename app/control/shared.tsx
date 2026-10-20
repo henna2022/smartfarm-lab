@@ -91,11 +91,28 @@ export function LabShell({
   children: React.ReactNode;
 }) {
   const lang = useLang();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const page = pageRef.current;
+    const bar = barRef.current;
+    if (!page || !bar) return;
+
+    const updateBarHeight = () => {
+      page.style.setProperty("--lab-bar-h", `${bar.getBoundingClientRect().height}px`);
+    };
+    updateBarHeight();
+    const observer = new ResizeObserver(updateBarHeight);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="lab-page">
+    <div ref={pageRef} className="lab-page">
       {/* 헤더와 진행 배지를 한 sticky 래퍼로 묶는다 — 좁은 화면에서 헤더가 두 줄로
           접혀 높이가 변해도(top-16 고정 오프셋 불가) 진행 배지가 정확히 아래 붙는다 */}
-      <div className="sticky top-0 z-20">
+      <div ref={barRef} className="sticky top-0 z-20">
         <header className="border-b border-brd bg-white/85 backdrop-blur-md">
           {/* < sm: 한 줄(뒤로·로고) + 배지 줄로 접어 가로 넘침을 없앤다. sm 이상은 기존 한 줄 그대로 */}
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 max-sm:h-auto max-sm:py-2 flex flex-wrap sm:flex-nowrap items-center gap-4 max-sm:gap-x-2.5 max-sm:gap-y-1.5">
@@ -189,7 +206,7 @@ export function LabColumns({
   return (
     <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
       <div className="space-y-5 min-w-0">{left}</div>
-      <aside className="lg:sticky lg:top-[88px] space-y-4 min-w-0">{right}</aside>
+      <aside className="lg:sticky lg:top-[calc(var(--lab-bar-h,106px)+16px)] space-y-4 min-w-0">{right}</aside>
     </div>
   );
 }
@@ -677,7 +694,7 @@ export const CodeCell = memo(function CodeCell({
           type="button"
           onClick={onRun}
           disabled={runDisabled}
-          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
+          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed disabled:active:scale-100 shrink-0"
         >
           <Play className="w-3.5 h-3.5 shrink-0" />
           {runLabel}
