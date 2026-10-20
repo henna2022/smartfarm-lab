@@ -1,6 +1,7 @@
-import { verifyRoomToken } from "@/lib/roomCode";
-import { MIN_RANK_PER_CLASS, skillFromCounts, type FarmRule, type ModelSkill } from "@/app/control/app/farmSim";
-import { ACTIONS, CONDITION_EVAL } from "@/app/control/app/ruleDefs";
+// 상대 경로로 부른다: e2e(Node)는 스펙이 직접 부른 파일 안쪽의 「@/」 별칭을 풀지 못한다(test-mode-fill 주석)
+import { verifyRoomToken } from "../../../lib/roomCode";
+import { MIN_RANK_PER_CLASS, skillFromCounts, type FarmRule, type ModelSkill } from "../../control/app/farmSim";
+import { ACTIONS, CONDITION_EVAL } from "../../control/app/ruleDefs";
 
 // 대결 점수 요청의 검사(DB 에 닿기 전에 거절하는 것 전부). route.ts 밖에 두어 서버 키 없이 Node 에서
 //   시험한다(e2e/farm-battle). HTTP 로 시험하면 검사가 무너진 날 그 요청이 운영 DB 에 써진다.

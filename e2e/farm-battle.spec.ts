@@ -147,7 +147,7 @@ test("선생님 화면 — 대결 순위표: 생육 순, 동점 같은 순위, �
   if (await page.getByText("교육용 데이터베이스가 설정되지 않은").isVisible()) {
     test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
   }
-  await expect(page.getByRole("link", { name: "자리 코드표 ↗" }).first()).toHaveAttribute("href", "/teacher/codes");
+  await expect(page.getByRole("link", { name: /^자리 코드표/ }).first()).toHaveAttribute("href", "/teacher/codes");
   const table = page.locator("table", { has: page.getByRole("columnheader", { name: "생육 대결 (가상 순수익)" }) });
   const rows = table.locator("tbody tr");
   await expect(rows).toHaveCount(4);
@@ -197,10 +197,8 @@ test("대결 — STEP 2 시험 기록이 없으면 연습 점수라 순위표로
   expect(posts).toHaveLength(0);
 });
 
-test("규칙 코드 셀: 상속 키(constructor·toString)는 조건·행동이 아니고, 예전에 저장된 깨진 규칙은 새로고침으로 풀린다", async ({ page }) => {
-  const { parseRuleCell } = await import("../app/control/app/parseRuleCell");
-  expect(parseRuleCell("if constructor: notify()", "ko").ok).toBe(false);
-  expect(parseRuleCell("if soil < 40: toString()", "ko").ok).toBe(false);
+// 셀에 상속 키를 쳐 보는 검사는 smoke 6 에 있다(셀 잠금을 푸는 변수 이름 붙이기가 거기 있다)
+test("캡스톤: 예전에 저장된 깨진 규칙(조건이 상속 키)은 새로고침만으로 풀린다", async ({ page }) => {
   // 고치기 전 파서가 「if constructor: notify()」로 저장하던 꼴(조건이 표에 없고 source 도 없음): 이 규칙 하나로 화면이 오류에 머물렀다
   const broken = { id: 9, condition: "constructor", action: "농장주에게 알림을 보낸다" };
   await blockWrites(page);

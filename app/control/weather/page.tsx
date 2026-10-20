@@ -589,7 +589,7 @@ export default function WeatherStationPage() {
         "Get a KMA API key from the Public Data Portal (data.go.kr)"
       ),
       content: (
-        <div className="grid min-w-0 gap-5 break-keep lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
+        <div className="grid min-w-0 gap-5 break-keep lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <ConceptCard
             emoji={<Landmark className="w-5 h-5 text-g1" />}
             title={pick(lang, "이번엔 진짜 공공데이터예요", "This time it's real public data")}

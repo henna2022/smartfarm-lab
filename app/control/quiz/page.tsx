@@ -11,7 +11,6 @@ import {
   setQuizResult,
 } from "@/lib/sim";
 import {
-  LabColumns,
   ConceptCard,
   StepTitle,
   DoneBanner,
@@ -337,9 +336,10 @@ export default function QuizPage() {
         )}
       </div>
 
-      <LabColumns
-        left={
-          <>
+      {/* 골든벨은 LabColumns 를 쓰지 않는다: 오른쪽 단이 점수 상자 하나라 넓은 화면에서 내내 비었다(A016).
+          점수 상자는 풀이 방법 옆 맨 위 띠로, 문제는 전폭 두 단으로 */}
+      <div className="space-y-5">
+        <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
             {/* 이 화면은 위저드가 없어 h1 다음이 곧바로 이 카드다 — h2로 맞춰 제목 단계를 건너뛰지 않게 한다 */}
             <ConceptCard
               emoji={<Target className="w-5 h-5 text-g1" />}
@@ -348,8 +348,47 @@ export default function QuizPage() {
             >
               {c.howToBody}
             </ConceptCard>
+          <div className="space-y-4 min-w-0">
+            {graded ? (
+              <div
+                ref={scorePanelRef}
+                tabIndex={-1}
+                role="status"
+                className="bg-bg-card border-2 border-g3 rounded-2xl p-6 text-center focus-visible:ring-2 focus-visible:ring-g1 focus-visible:ring-offset-2 rounded-2xl"
+                style={{ animation: "simPop 0.5s ease-out" }}
+              >
+                <p className="text-xs font-bold text-txt3">{c.thisScore}</p>
+                <p className="text-6xl font-extrabold text-g1 leading-none my-2">
+                  {score}
+                  <span className="text-2xl text-txt3">/{TOTAL}</span>
+                </p>
+              </div>
+            ) : (
+              <div className="bg-g5 border border-g4 rounded-2xl p-6 text-center">
+                <Flag className="w-12 h-12 text-g1 mx-auto mb-2" />
+                <p className="text-sm font-bold text-txt2 leading-relaxed">{c.notGraded}</p>
+              </div>
+            )}
 
-            {quizzes.map((quiz, qi) => {
+            {graded && (
+              <DoneBanner
+                href="/control"
+                warn={!savedOk}
+                cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />{c.toHub}</span>}
+              >
+                {savedOk ? c.doneBanner : c.doneBannerFailed}
+              </DoneBanner>
+            )}
+          </div>
+        </div>
+
+
+            {/* 문제는 lg 이상 두 단(앞 절반 | 뒤 절반). 단마다 따로 쌓아 읽는 순서와 화면 순서가 같다 */}
+            <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+            {[0, Math.ceil(quizzes.length / 2)].map((start, ci, starts) => (
+            <div key={start} className="space-y-5 min-w-0">
+            {quizzes.slice(start, starts[ci + 1] ?? quizzes.length).map((quiz, j) => {
+              const qi = start + j;
               const picked = picks[qi];
               const correct = graded && picked === quiz.answer;
               const wrong = graded && picked !== quiz.answer;
@@ -437,6 +476,9 @@ export default function QuizPage() {
                 </div>
               );
             })}
+            </div>
+            ))}
+            </div>
 
             {/* 채점 / 다시 풀기 */}
             {!graded ? (
@@ -461,43 +503,7 @@ export default function QuizPage() {
                 <RotateCcw className="w-4 h-4 shrink-0" /> {c.retry}
               </button>
             )}
-          </>
-        }
-        right={
-          <>
-            {graded ? (
-              <div
-                ref={scorePanelRef}
-                tabIndex={-1}
-                role="status"
-                className="bg-bg-card border-2 border-g3 rounded-2xl p-6 text-center focus-visible:ring-2 focus-visible:ring-g1 focus-visible:ring-offset-2 rounded-2xl"
-                style={{ animation: "simPop 0.5s ease-out" }}
-              >
-                <p className="text-xs font-bold text-txt3">{c.thisScore}</p>
-                <p className="text-6xl font-extrabold text-g1 leading-none my-2">
-                  {score}
-                  <span className="text-2xl text-txt3">/{TOTAL}</span>
-                </p>
-              </div>
-            ) : (
-              <div className="bg-g5 border border-g4 rounded-2xl p-6 text-center">
-                <Flag className="w-12 h-12 text-g1 mx-auto mb-2" />
-                <p className="text-sm font-bold text-txt2 leading-relaxed">{c.notGraded}</p>
-              </div>
-            )}
-
-            {graded && (
-              <DoneBanner
-                href="/control"
-                warn={!savedOk}
-                cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />{c.toHub}</span>}
-              >
-                {savedOk ? c.doneBanner : c.doneBannerFailed}
-              </DoneBanner>
-            )}
-          </>
-        }
-      />
+      </div>
     </StationShell>
   );
 }

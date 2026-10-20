@@ -384,7 +384,7 @@ function FarmDataCell({
                   </>
                 )}
                 <span className="text-[#e2e8f0] shrink-0">= {farmVarValue(v.name, sit)}</span>
-                <span className="order-last col-span-full pl-7 text-[#94a3b8] [text-wrap:pretty] xl:min-w-0 xl:order-none xl:pl-0">
+                <span className="order-last col-span-full pl-7 text-[#94a3b8] [text-wrap:balance] xl:min-w-0 xl:order-none xl:pl-0">
                   # {v.meaning[lang]} · {v.origin[lang]}
                 </span>
                 {!ok && (

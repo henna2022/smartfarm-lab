@@ -235,7 +235,7 @@ const SampleThumbGrid = memo(function SampleThumbGrid({
           {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL 썸네일 */}
           <img src={s.thumb} alt="" className="w-full h-full object-cover" />
           {sourceBadgeText(s.source, lang) && (
-            <span className="absolute bottom-0 right-0 bg-black/60 text-white text-[7px] font-bold px-0.5 rounded-tl">
+            <span className="absolute bottom-0 right-0 bg-black/70 text-white text-xs font-bold leading-4 px-1 rounded-tl">
               {sourceBadgeText(s.source, lang)}
             </span>
           )}
@@ -279,14 +279,15 @@ const HoldoutPickerGrid = memo(function HoldoutPickerGrid({
                 ? pick(lang, `${name} 샘플: 시험 문제에서 빼고 학습용으로 쓰기`, `${name} sample: remove from test set, use for training`)
                 : pick(lang, `${name} 샘플: 시험 문제로 숨기기`, `${name} sample: hide as a test question`)
             }
-            className={`relative rounded-sm overflow-hidden border-2 aspect-square focus-visible:outline focus-visible:outline-2 focus-visible:outline-g1 ${
+            className={`flex flex-col rounded-sm overflow-hidden border-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g1 ${
               held ? "border-[#B45309]" : "border-brd"
             }`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL 썸네일 */}
-            <img src={s.thumb} alt="" className="w-full h-full object-cover" />
+            <img src={s.thumb} alt="" className="w-full aspect-square object-cover" />
+            {/* 띠는 사진 아래 줄에: 사진 위 7px 글자는 읽을 수 없었다 */}
             {held && (
-              <span className="absolute bottom-0 inset-x-0 bg-[#B45309]/90 text-white text-[7px] font-bold text-center leading-3">
+              <span className="bg-[#B45309] text-white text-xs font-bold text-center leading-4 py-0.5">
                 {pick(lang, "시험", "test")}
               </span>
             )}
@@ -474,9 +475,9 @@ const EvalResultsGrid = memo(function EvalResultsGrid({
       {results.map((r, i) => {
         const ok = CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx;
         return (
-          <div key={i} className="relative rounded-md overflow-hidden border border-brd aspect-square">
+          <div key={i} className="relative flex flex-col rounded-md overflow-hidden border border-brd">
             {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
-            <img src={r.sample.thumb} alt="" className="w-full h-full object-cover" />
+            <img src={r.sample.thumb} alt="" className="w-full aspect-square object-cover" />
             <span
               className={`absolute top-0.5 left-0.5 rounded-full bg-white/90 p-0.5 ${
                 ok ? "text-g1" : "text-red"
@@ -489,8 +490,8 @@ const EvalResultsGrid = memo(function EvalResultsGrid({
               )}
             </span>
             {r.pred.hold && (
-              <span className="absolute bottom-0 inset-x-0 bg-[#B45309]/90 text-white text-[7px] font-bold text-center leading-3">
-                {/* 구간 판정은 ⑧ 진단과 같은 이름으로 보인다(점수·장수는 보류로 센다) */}
+              <span className="flex-1 bg-[#B45309] text-white text-xs font-bold text-center leading-4 py-0.5 px-0.5 break-keep [text-wrap:balance]">
+                {/* 구간 판정은 ⑧ 진단과 같은 이름으로 보인다(점수·장수는 보류로 센다). 띠는 사진 아래 줄 */}
                 {r.pred.range ? aiLabelText(rangeLabel(CLASS_DEFS.map((c) => c.name), r.pred.range), lang) : holdLabelText(lang)}
               </span>
             )}
@@ -3531,11 +3532,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         {expB.thumbs.map((thumb, i) => (
                           <div
                             key={i}
-                            className="relative w-14 h-14 rounded-md overflow-hidden border-2 border-red"
+                            className="flex w-14 flex-col rounded-md overflow-hidden border-2 border-red"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
-                            <img src={thumb} alt="" className="w-full h-full object-cover" />
-                            <span className="absolute bottom-0 inset-x-0 bg-red/90 text-white text-[7px] font-bold text-center leading-3">
+                            <img src={thumb} alt="" className="w-full h-[52px] object-cover" />
+                            <span className="flex-1 bg-red text-white text-xs font-bold text-center leading-4 py-0.5 break-keep">
                               {pick(lang, "라벨 뒤집음", "flipped")}
                             </span>
                           </div>

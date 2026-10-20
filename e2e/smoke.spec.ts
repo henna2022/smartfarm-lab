@@ -1586,6 +1586,13 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await ruleCell.fill("if hum > 80: fan_on();");
     await page.getByRole("button", { name: "추가", exact: true }).click();
     await expect(page.getByText("파이썬은 세미콜론을 붙이지 않아요")).toBeVisible();
+    // 상속 키(constructor·toString)는 조건·행동이 아니다: 규칙으로 저장되지 않고 화면도 멈추지 않는다(A001)
+    for (const bad of ["if constructor: notify()", "if soil < 40: toString()"]) {
+      await ruleCell.fill(bad);
+      await page.getByRole("button", { name: "추가", exact: true }).click();
+    }
+    expect((await readState(page)).automation_rules ?? []).toHaveLength(0);
+    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
     // 정답: 과습 → 환기팬 (아래 드롭다운 경로의 soil 규칙과 겹치지 않고,
     // '맑고 건조' 프리셋(hum 30)에서는 발동하지 않아 시뮬레이터 단언이 그대로 유지된다)
     await ruleCell.fill("if hum > 80: fan_on()");
@@ -1965,6 +1972,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   // 익음 모드로 수업한 반: 진단(반쯤 익음)보다 늦은 카메라 판정(다 익음)이 ripe 를 참으로 만든다
   test("6e. 캡스톤 — 최근 익음 판정이 다 익음이면 if ripe: notify() 가 작동한다", async ({ page }) => {
     await lockRoom(page);
+    await page.addInitScript(() => localStorage.setItem("dg_yolo_task:1", "ripeness")); // 익음 모드로 수업한 방
     const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
     await page.addInitScript(
       ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
@@ -1990,6 +1998,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   // 판단보류는 익음 정도를 남기지 않는다 — 그걸 건너뛰고 더 옛 「다 익음」을 집으면 빈 장면을 찍은 뒤에도 ripe 가 참이었다
   test("6e-2. 캡스톤 — 가장 최근 판정이 판단보류면 예전 다 익음은 작동하지 않는다", async ({ page }) => {
     await lockRoom(page);
+    await page.addInitScript(() => localStorage.setItem("dg_yolo_task:1", "ripeness")); // 익음 모드로 수업한 방
     const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
     await page.addInitScript(
       ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
@@ -2014,6 +2023,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   //   ⑧ 진단 label 과 STEP 4 note 가 같은 이름이라, 가장 늦은 기록이 STEP 4 구간 판정이어도 같다
   test("6e-2b. 캡스톤 — 가장 최근 판정이 구간 판정이면 예전 다 익음·병해 의심은 작동하지 않는다", async ({ page }) => {
     await lockRoom(page);
+    await page.addInitScript(() => localStorage.setItem("dg_yolo_task:1", "ripeness")); // 익음 모드로 수업한 방
     const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
     await page.addInitScript(
       ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
@@ -2037,6 +2047,25 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       await page.getByRole("button", { name: "추가", exact: true }).click();
     }
     await expect(page.getByText("만약 딸기가 다 익으면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
+    await expect(page.getByText("만약 병해가 의심되면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
+    await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
+  });
+
+  // 3시간판에서 잎 → 익음으로 모드를 바꾼 방: 익음 판정을 아직 안 했으면 옛 「병해 의심」이 최신으로 남지 않는다(A074)
+  test("6e-4. 캡스톤: 모드를 바꾼 방은 옛 모드의 마지막 판정으로 규칙이 작동하지 않는다", async ({ page }) => {
+    await lockRoom(page);
+    await page.addInitScript(() => localStorage.setItem("dg_yolo_task:1", "ripeness"));
+    await page.addInitScript(
+      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
+      [
+        STATE_KEY,
+        { ...seededState(), diagnoses: [{ id: 1, created_at: new Date(Date.now() - 30_000).toISOString(), crop: "딸기", label: "병해 의심", confidence: 96 }] },
+      ] as const
+    );
+    await page.goto("/control/app");
+    await nameFarmVars(page);
+    await page.getByPlaceholder("if soil < 40: give_water()").fill("if disease: notify()");
+    await page.getByRole("button", { name: "추가", exact: true }).click();
     await expect(page.getByText("만약 병해가 의심되면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
     await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
   });
