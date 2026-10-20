@@ -14,7 +14,7 @@ import {
 import { ROOMS } from "@/lib/sim";
 import { fmtTime, useLang, type Lang } from "@/lib/lang";
 import { EXAM_MAX_PHOTOS, EXAM_MIN_PHOTOS, EXAM_POINTS } from "@/lib/examScore";
-import { ClipboardCheck, ImagePlus, X } from "lucide-react";
+import { ClipboardCheck, ExternalLink, ImagePlus, X } from "lucide-react";
 
 const POLL_MS = 10_000;
 
@@ -39,11 +39,20 @@ async function toSquareJpeg(file: File): Promise<string> {
   }
 }
 
-// 사진 4~10장이 줄마다 고르게 차도록 — 남는 한 장이 혼자 다음 줄로 가 옆이 비지 않게
+// 사진 4~10장: 모든 카드가 같은 폭, 덜 찬 마지막 줄은 ul 의 justify-center 로 가운데(전자칠판과 같은 규칙).
+//   grow 를 쓰면 마지막 줄 카드만 남는 폭을 다 차지해 사진 한 장이 화면만큼 커졌다
 const basisFor = (n: number) =>
-  `grow basis-[calc((100%-0.75rem)/2)] sm:basis-[calc((100%-1.5rem)/3)] ${
+  `basis-[calc((100%-0.75rem)/2)] ${n === 4 ? "sm:basis-[calc((100%-2.25rem)/4)]" : "sm:basis-[calc((100%-1.5rem)/3)]"} ${
     n <= 4 || n === 7 || n === 8 ? "lg:basis-[calc((100%-2.25rem)/4)]" : n === 6 ? "lg:basis-[calc((100%-1.5rem)/3)]" : "lg:basis-[calc((100%-3rem)/5)]"
   }`;
+
+/** 새 탭으로 여는 링크 표시: 화살표 글자 대신 아이콘, 읽어 주는 이름은 글자로 */
+export const NewTab = ({ lang }: { lang: Lang }) => (
+  <>
+    <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0" />
+    <span className="sr-only">{lang === "en" ? " (new tab)" : " (새 탭)"}</span>
+  </>
+);
 
 const COPY = {
   ko: {
@@ -51,8 +60,8 @@ const COPY = {
     desc: `모든 방이 STEP 2 모델로 같은 사진을 판정해요. 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점, 방마다 한 번만 내요. 점수와 정답은 마감하면 공개돼요.`,
     stateOpen: "진행 중",
     stateClosed: "마감 · 정답 공개",
-    current: (n: number, mode: TaskKey, at: string) =>
-      `사진 ${n}장 · ${mode === "leaf" ? "잎 모드" : "딸기 익음 모드"} · ${at}에 냄`,
+    current: (n: number | null, mode: TaskKey, at: string) =>
+      `${n ? `사진 ${n}장 · ` : ""}${mode === "leaf" ? "잎 모드" : "딸기 익음 모드"} · ${at}에 냄`,
     none: "아직 낸 시험이 없어요. 아래 「선생님 도구」에서 시험을 내요.",
     missing: "공통 시험 표(class_challenge)가 데이터베이스에 아직 없어요. migration-009-challenge.sql 을 실행하면 시험을 낼 수 있어요.",
     readFailed: "시험 현황을 읽지 못하고 있어요. 인터넷과 교육용 데이터베이스를 확인해 주세요. 아래는 마지막으로 받은 값이에요.",
@@ -71,9 +80,10 @@ const COPY = {
     photoStat: (ok: number, hold: number, wrong: number) => `맞힘 ${ok} · 보류 ${hold} · 틀림 ${wrong}`,
     answerIs: (a: string) => `정답 ${a}`,
     tools: "선생님 도구 · 시험 내기 · 마감 · 방 기록 비우기",
-    board: "전자칠판 보기 ↗",
-    codes: "자리 코드표 ↗",
+    board: "전자칠판 보기",
+    codes: "자리 코드표",
     pin: "비밀번호",
+    pinHelp: "비밀번호를 넣으면 시험 내기·마감·방 기록 비우기가 켜져요.",
     close: "시험 마감하고 정답 공개",
     confirmClose: "마감하면 더는 답안을 받지 않고, 순위와 정답이 이 화면과 학생 화면에 나와요. 마감할까요?",
     closedMsg: "마감했어요. 순위와 정답을 공개했어요.",
@@ -90,13 +100,20 @@ const COPY = {
     notReady: "아직 낼 수 없어요: ",
     morePhotos: (n: number) => `사진 ${n}장 더`,
     unanswered: (n: number) => `정답 안 고른 사진 ${n}장`,
-    confirmReplace: "새 시험을 내면 지금 시험은 닫히고 결과는 이 화면에서 내려가요. 진행할까요?",
+    // 앞 시험은 마감되지 않은 채 버려진다(마감은 최신 시험만 받는다): 낸 방의 답안은 점수를 받을 길이 없다
+    confirmReplace: (open: boolean, n: number) =>
+      !open
+        ? "새 시험을 내면 지금 시험의 순위표와 정답이 이 화면과 전자칠판에서 내려가고 다시 볼 수 없어요. 진행할까요?"
+        : n
+          ? `지금 시험에 답안을 낸 ${n}개 방의 답안은 버려지고 점수도 공개되지 않아요. 그 방들은 새 시험을 다시 봐요. 진행할까요?`
+          : "아직 답안을 낸 방이 없어요. 지금 시험을 버리고 새 시험을 낼까요?",
     created: "시험을 냈어요. 학생 화면 ③에 「시험 시작」이 켜져요.",
     clearTitle: "방 기록 비우기",
-    clearHelp: "그 방의 시험 답안과 대결 점수를 지워요. 그 방이 시험을 다시 낼 수 있어요.",
+    clearHelp: "그 방의 시험 답안과 대결 점수를 지워요. 마감 전이면 그 방이 시험을 다시 낼 수 있어요. 마감 뒤에는 기록만 지워지고 다시 낼 수 없어요.",
     clearRoom: "비울 방",
-    clearBtn: "이 방 시험 답안·대결 순위 비우기",
-    confirmClear: (n: string) => `${n}번 방의 지금 시험 답안과 대결 순위를 지워요. 진행할까요?`,
+    clearBtn: "이 방 시험 답안·대결 점수 비우기",
+    confirmClear: (n: string, closed: boolean | null) =>
+      `${n}번 방의 지금 시험 답안과 대결 점수를 지워요. ${closed === null ? "" : closed ? "시험이 마감돼 그 방은 다시 낼 수 없어요. " : "그 방은 시험을 다시 낼 수 있어요. "}진행할까요?`,
     cleared: (n: string) => `${n}번 방 기록을 비웠어요.`,
     photoReadFail: "읽지 못한 사진이 있어요. JPG·PNG 사진을 골라 주세요.",
     errors: {
@@ -114,8 +131,8 @@ const COPY = {
     desc: `Every room judges the same photos with its STEP 2 model. Correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}, one submission per room. Scores and answers appear when you close the test.`,
     stateOpen: "Open",
     stateClosed: "Closed · answers shown",
-    current: (n: number, mode: TaskKey, at: string) =>
-      `${n} photos · ${mode === "leaf" ? "leaf mode" : "ripeness mode"} · set at ${at}`,
+    current: (n: number | null, mode: TaskKey, at: string) =>
+      `${n ? `${n} photos · ` : ""}${mode === "leaf" ? "leaf mode" : "ripeness mode"} · set at ${at}`,
     none: "No test yet. Set one in Teacher tools below.",
     missing: "The common test table (class_challenge) isn't in the database yet. Run migration-009-challenge.sql to set tests.",
     readFailed: "Can't read the test status. Check the internet and the practice database. Below is the last snapshot.",
@@ -125,18 +142,19 @@ const COPY = {
     thRank: "Rank",
     thRoom: "Room",
     thScore: "Score",
-    thCounts: "Correct · hold · wrong",
+    thCounts: "OK · hold · wrong",
     thAt: "Submitted",
     rank: (n: number) => `#${n}`,
     room: (n: number) => `Room ${n}`,
     score: (s: number, max: number) => `${s} / ${max}`,
     photoAlt: (i: number) => `Test photo ${i}`,
-    photoStat: (ok: number, hold: number, wrong: number) => `correct ${ok} · hold ${hold} · wrong ${wrong}`,
+    photoStat: (ok: number, hold: number, wrong: number) => `OK ${ok} · hold ${hold} · wrong ${wrong}`,
     answerIs: (a: string) => `Answer: ${a}`,
     tools: "Teacher tools · set · close · clear a room",
-    board: "Open board view ↗",
-    codes: "Seat codes ↗",
+    board: "Open board view",
+    codes: "Seat codes",
     pin: "Password",
+    pinHelp: "Enter the password to set, close, or clear.",
     close: "Close test and show answers",
     confirmClose: "Closing stops new submissions and shows the ranking and answers here and on student screens. Close now?",
     closedMsg: "Closed. The ranking and answers are now shown.",
@@ -153,13 +171,19 @@ const COPY = {
     notReady: "Not ready yet: ",
     morePhotos: (n: number) => `${n} more photo(s)`,
     unanswered: (n: number) => `${n} photo(s) without an answer`,
-    confirmReplace: "Setting a new test closes the current one and removes its results from this screen. Continue?",
+    confirmReplace: (open: boolean, n: number) =>
+      !open
+        ? "Setting a new test takes the current ranking and answers off this screen and the board, and they can't be shown again. Continue?"
+        : n
+          ? `The answers of the ${n} room(s) that already submitted are dropped and their scores are never shown. Those rooms take the new test again. Continue?`
+          : "No room has submitted yet. Drop the current test and set a new one?",
     created: "Test set. Step 3 on student screens now shows Start test.",
     clearTitle: "Clear a room",
-    clearHelp: "Deletes this room's test answer and battle score so it can take the test again.",
+    clearHelp: "Deletes this room's test answer and battle score. Before the test closes, the room can submit again. After it closes, only the record is deleted and the room can't submit again.",
     clearRoom: "Room to clear",
     clearBtn: "Clear this room's test answer and battle score",
-    confirmClear: (n: string) => `Delete room ${n}'s answer for the current test and its battle scores. Continue?`,
+    confirmClear: (n: string, closed: boolean | null) =>
+      `Delete room ${n}'s answer for the current test and its battle score. ${closed === null ? "" : closed ? "The test is closed, so the room can't submit again. " : "The room can submit the test again. "}Continue?`,
     cleared: (n: string) => `Room ${n} cleared.`,
     photoReadFail: "Some photos couldn't be read. Choose JPG or PNG photos.",
     errors: {
@@ -191,7 +215,8 @@ export function ChallengePanel() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // 결과 문구는 누른 버튼 바로 밑에 — 한 자리에 모으면 「시험을 냈어요」가 비우기 칸 아래에 붙었다
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; at: "create" | "close" | "clear" } | null>(null);
   const [clearRoom, setClearRoom] = useState(ROOMS[0]);
   const [meta, setMeta] = useState<ChallengeMeta | null | undefined>(undefined);
   const [photos, setPhotos] = useState<{ id: number; list: string[] } | null>(null);
@@ -234,16 +259,16 @@ export function ChallengePanel() {
     };
   }, [tick]);
 
-  const teacherCall = async <T,>(body: Record<string, unknown>, okText: string): Promise<T | null> => {
+  const teacherCall = async <T,>(at: "create" | "close" | "clear", body: Record<string, unknown>, okText: string): Promise<T | null> => {
     setBusy(true);
     setMsg(null);
     const r = await callChallengeApi<T>({ ...body, pin });
     setBusy(false);
     if (!r.ok) {
-      setMsg({ ok: false, text: c.errors[r.error] ?? c.errors.other });
+      setMsg({ ok: false, text: c.errors[r.error] ?? c.errors.other, at });
       return null;
     }
-    setMsg({ ok: true, text: okText });
+    setMsg({ ok: true, text: okText, at });
     setTick((t) => t + 1);
     return r.data;
   };
@@ -255,9 +280,21 @@ export function ChallengePanel() {
     const picked = [...files].slice(0, Math.max(0, room));
     const read = await Promise.allSettled(picked.map(toSquareJpeg));
     const ok = read.flatMap((r) => (r.status === "fulfilled" ? [{ src: r.value, answer: "" }] : []));
-    if (ok.length < picked.length) setMsg({ ok: false, text: c.photoReadFail });
+    if (ok.length < picked.length) setMsg({ ok: false, text: c.photoReadFail, at: "create" });
     setDrafts((d) => [...d, ...ok].slice(0, EXAM_MAX_PHOTOS));
   };
+
+  // 지금 시험의 값만 쓴다 — 시험이 바뀌었는데 앞 시험 결과가 남아 보이지 않게
+  const list = photos && meta && photos.id === meta.id ? photos.list : null;
+  const st = status && meta && status.id === meta.id ? status.s : null;
+  const closed = !!meta?.closed_at && !!st?.closed;
+  const results = st?.results ?? [];
+  // 사진 수는 정답 수로 — 사진 읽기만 실패하면 「60 / 0」이 떴다
+  const photoCount = st?.answers?.length ?? list?.length ?? null;
+  const max = (photoCount ?? 0) * EXAM_POINTS.ok;
+  const rankOf = (r: ResultRow) => 1 + results.filter((o) => o.score > r.score).length;
+  const sorted = [...results].sort((a, b) => b.score - a.score || a.wrong - b.wrong || a.room - b.room);
+  const submitted = new Set(st?.rooms ?? []);
 
   const canCreate =
     drafts.length >= EXAM_MIN_PHOTOS && drafts.length <= EXAM_MAX_PHOTOS && drafts.every((d) => d.answer) && !!pin.trim() && !busy &&
@@ -269,12 +306,14 @@ export function ChallengePanel() {
     unanswered ? c.unanswered(unanswered) : null,
     !pin.trim() ? (lang === "en" ? "password" : c.pin) : null,
   ].filter(Boolean);
-  const showCreateHelp = !busy && challengeAvailable() && missingRequirements.length > 0;
+  // 방금 냈으면 사진 칸이 비어 「아직 낼 수 없어요」가 실패처럼 보인다 — 다음 사진을 고를 때까지 숨긴다
+  const showCreateHelp = !busy && challengeAvailable() && missingRequirements.length > 0 && !(msg?.at === "create" && msg.ok);
 
   const create = async () => {
     if (!canCreate) return;
-    if (meta && !meta.closed_at && !window.confirm(c.confirmReplace)) return;
+    if (meta && !window.confirm(c.confirmReplace(!meta.closed_at, submitted.size))) return;
     const done = await teacherCall<{ id: number }>(
+      "create",
       { action: "create", mode, photos: drafts.map((d) => d.src), answers: drafts.map((d) => d.answer) },
       c.created
     );
@@ -283,23 +322,20 @@ export function ChallengePanel() {
 
   const close = async () => {
     if (!meta || !pin.trim() || !window.confirm(c.confirmClose)) return;
-    await teacherCall({ action: "close", challengeId: meta.id }, c.closedMsg);
+    await teacherCall("close", { action: "close", challengeId: meta.id }, c.closedMsg);
   };
 
   const clear = async () => {
-    if (!pin.trim() || !window.confirm(c.confirmClear(clearRoom))) return;
-    await teacherCall({ action: "clear_room", room: Number(clearRoom) }, c.cleared(clearRoom));
+    if (!pin.trim() || !window.confirm(c.confirmClear(clearRoom, meta ? !!meta.closed_at : null))) return;
+    await teacherCall("clear", { action: "clear_room", room: Number(clearRoom) }, c.cleared(clearRoom));
   };
 
-  // 지금 시험의 값만 쓴다 — 시험이 바뀌었는데 앞 시험 결과가 남아 보이지 않게
-  const list = photos && meta && photos.id === meta.id ? photos.list : null;
-  const st = status && meta && status.id === meta.id ? status.s : null;
-  const closed = !!meta?.closed_at && !!st?.closed;
-  const results = st?.results ?? [];
-  const max = (list?.length ?? 0) * EXAM_POINTS.ok;
-  const rankOf = (r: ResultRow) => 1 + results.filter((o) => o.score > r.score).length;
-  const sorted = [...results].sort((a, b) => b.score - a.score || a.wrong - b.wrong || a.room - b.room);
-  const submitted = new Set(st?.rooms ?? []);
+  const note = (at: "create" | "close" | "clear") =>
+    msg?.at === at && (
+      <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-sm font-bold ${msg.ok ? "text-g1" : "text-red"}`}>
+        {msg.text}
+      </p>
+    );
 
   return (
     <section className="mt-6 min-w-0 rounded-2xl bg-bg-card p-5 shadow-sm sm:p-6 break-keep">
@@ -313,17 +349,19 @@ export function ChallengePanel() {
           href="/teacher/board?view=exam"
           target="_blank"
           rel="noopener"
-          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+          className="inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
         >
           {c.board}
+          <NewTab lang={lang} />
         </a>
         <a
           href="/teacher/codes"
           target="_blank"
           rel="noopener"
-          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+          className="inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
         >
           {c.codes}
+          <NewTab lang={lang} />
         </a>
       </div>
 
@@ -340,7 +378,7 @@ export function ChallengePanel() {
             <span className={`rounded-full px-3 py-1 text-sm ${meta.closed_at ? "bg-g1 text-bg-card" : "bg-[#FFF8E7] text-[#B45309]"}`}>
               {meta.closed_at ? c.stateClosed : c.stateOpen}
             </span>
-            {c.current(list?.length ?? 0, meta.mode, fmtTime(meta.created_at, lang))}
+            {c.current(photoCount, meta.mode, fmtTime(meta.created_at, lang))}
           </p>
           {readFailed && (
             <p role="status" className="mt-3 rounded-xl bg-[#FFF8E7] px-4 py-3 text-sm font-bold text-orange">
@@ -395,7 +433,7 @@ export function ChallengePanel() {
           )}
 
           {list && (
-            <ul className="mt-6 flex flex-wrap gap-3 border-t border-brd pt-6">
+            <ul className="mt-6 flex flex-wrap justify-center gap-3 border-t border-brd pt-6">
               {list.map((src, i) => {
                 const n = st?.photos?.[i];
                 const a = closed ? st?.answers?.[i] : undefined;
@@ -425,26 +463,40 @@ export function ChallengePanel() {
               {c.missing}
             </p>
           )}
-          <label className="block text-sm font-bold text-txt2">
-            {c.pin}
-            <input
-              type="password"
-              autoComplete="off"
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              className="mt-1 block min-h-11 w-44 max-w-full rounded-xl border border-brd bg-bg-card px-3 py-2 text-sm"
-            />
-          </label>
+          <div>
+            <label className="block text-sm font-bold text-txt2">
+              {c.pin}
+              <input
+                type="password"
+                autoComplete="off"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                className="mt-1 block min-h-11 w-44 max-w-full rounded-xl border border-brd bg-bg-card px-3 py-2 text-sm"
+              />
+            </label>
+            {/* 꺼진 마감·비우기 버튼이 왜 꺼졌는지 — 두 버튼이 이 줄을 설명으로 잇는다 */}
+            {!pin.trim() && (
+              <p id="challenge-pin-help" className="mt-2 text-sm leading-relaxed text-txt2">
+                {c.pinHelp}
+              </p>
+            )}
+          </div>
 
-          {meta && !meta.closed_at && (
-            <button
-              type="button"
-              onClick={close}
-              disabled={busy || !pin.trim()}
-              className="rounded-xl bg-g1 px-5 py-2.5 text-sm font-extrabold text-bg-card disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {c.close}
-            </button>
+          {((meta && !meta.closed_at) || msg?.at === "close") && (
+            <div>
+              {meta && !meta.closed_at && (
+                <button
+                  type="button"
+                  onClick={close}
+                  disabled={busy || !pin.trim()}
+                  aria-describedby={!pin.trim() ? "challenge-pin-help" : undefined}
+                  className="rounded-xl bg-g1 px-5 py-2.5 text-sm font-extrabold text-bg-card disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {c.close}
+                </button>
+              )}
+              {note("close")}
+            </div>
           )}
 
           <div>
@@ -485,7 +537,7 @@ export function ChallengePanel() {
             </label>
 
             {drafts.length > 0 && (
-              <ul className="mt-4 flex flex-wrap gap-3">
+              <ul className="mt-4 flex flex-wrap justify-center gap-3">
                 {drafts.map((d, i) => (
                   <li key={i} className={`relative min-w-0 rounded-xl border border-brd bg-bg-card p-2 ${basisFor(drafts.length)}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -532,6 +584,7 @@ export function ChallengePanel() {
                 {c.notReady}{missingRequirements.join(" · ")}
               </p>
             )}
+            {note("create")}
           </div>
 
           <div className="border-t border-brd pt-5">
@@ -556,18 +609,14 @@ export function ChallengePanel() {
                 type="button"
                 onClick={clear}
                 disabled={busy || !pin.trim()}
+                aria-describedby={!pin.trim() ? "challenge-pin-help" : undefined}
                 className="rounded-xl border-2 border-red px-4 py-2 text-sm font-extrabold text-red disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {c.clearBtn}
               </button>
             </div>
+            {note("clear")}
           </div>
-
-          {msg && (
-            <p role={msg.ok ? "status" : "alert"} className={`text-sm font-bold ${msg.ok ? "text-g1" : "text-red"}`}>
-              {msg.text}
-            </p>
-          )}
         </div>
       </details>
     </section>

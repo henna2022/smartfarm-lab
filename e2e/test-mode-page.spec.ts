@@ -42,5 +42,5 @@ test("테스트 모드 페이지 — 틀린 비밀번호 안내, 켜기·끄기�
 test("교사 화면 — 테스트 모드 칸에서 /teacher/test 로 가는 링크가 있다", async ({ page }) => {
   await blockWrites(page);
   await page.goto("/teacher");
-  await expect(page.getByRole("link", { name: "테스트 모드 페이지 따로 열기 ↗" })).toHaveAttribute("href", "/teacher/test");
+  await expect(page.getByRole("link", { name: "테스트 모드 페이지 따로 열기 (새 탭)" })).toHaveAttribute("href", "/teacher/test");
 });

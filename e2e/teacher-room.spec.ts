@@ -14,7 +14,7 @@ const TESTS = [
 
 test("교사용 방 — /teacher 링크로만 들어가고, 학생 방 고르기에는 없다", async ({ page }) => {
   await page.goto("/teacher");
-  await expect(page.getByRole("link", { name: "교사용 방 열기 (보드 esp32-00) ↗" })).toHaveAttribute("href", "/control?room=0");
+  await expect(page.getByRole("link", { name: "교사용 방 열기 (보드 esp32-00) (새 탭)" })).toHaveAttribute("href", "/control?room=0");
 
   await page.goto("/control");
   await expect(page.getByRole("button", { name: "15번 방" })).toBeVisible();

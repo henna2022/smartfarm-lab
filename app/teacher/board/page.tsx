@@ -82,7 +82,7 @@ const COPY = {
     farmMissing: "The battle table isn't there yet. Run migration-008-farm-scores.sql.",
     examMissing: "The common test table isn't there yet. Run migration-009-challenge.sql.",
     answer: (a: string) => `Answer: ${a}`,
-    photoStat: (ok: number, hold: number, wrong: number) => `correct ${ok} · hold ${hold} · wrong ${wrong}`,
+    photoStat: (ok: number, hold: number, wrong: number) => `OK ${ok} · hold ${hold} · wrong ${wrong}`, // 표 머리와 같은 낱말
     photoAlt: (i: number) => `Test photo ${i}`,
   },
 } as const;
@@ -303,7 +303,8 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   }
 
   const results = st?.results ?? [];
-  const max = (list?.length ?? 0) * EXAM_POINTS.ok;
+  // 분모는 정답 수로 — 사진 읽기만 실패하면 다음 폴링까지 「60 / 0」이 떴다
+  const max = (st?.answers?.length ?? list?.length ?? 0) * EXAM_POINTS.ok;
   const rankOf = (r: ResultRow) => 1 + results.filter((o) => o.score > r.score).length;
   const sorted = [...results].sort((a, b) => b.score - a.score || a.wrong - b.wrong || a.room - b.room);
   const missing = ROOMS.map(Number).filter((n) => !results.some((r) => r.room === n));

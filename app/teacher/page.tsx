@@ -16,7 +16,7 @@
 //     학생 허브에 나란히 있으면 그 차이가 안 보였다. PIN 도 안 걸려 있다(어차피 서버를
 //     안 건드리는 조작이라 실수로 눌려도 이 PC 진행 상태만 사라진다 — 확인창 2회가 방어선).
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   eduConfigured,
   fetchAllDevices,
@@ -34,7 +34,7 @@ import {
 } from "@/lib/eduSupabase";
 import { resetAllRoomsFully } from "@/lib/resetLocal";
 import { ROOMS, TEACHER_ROOM, clearRoom } from "@/lib/sim";
-import { ChallengePanel } from "./ChallengePanel";
+import { ChallengePanel, NewTab } from "./ChallengePanel";
 import { mixedModes, modeOf, sortFarm } from "./farmRanking";
 import { unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
 import { LangToggle, TestModeBanner } from "../control/shared";
@@ -178,7 +178,7 @@ const COPY = {
     resetAllDone: "이 PC의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요.",
     resetAllConfirm1: "모든 방(1~15번)의 데이터를 초기화할까요?",
     resetAllConfirm2:
-      "이 PC에 저장된 15개 방의 기록이 전부 지워집니다 (다른 PC와 서버 기록은 그대로예요). 되돌릴 수 없어요. 정말 진행할까요?",
+      "이 PC에 저장된 15개 방과 교사용 방의 진행 기록, STEP 2 학습 모델이 지워지고 테스트 모드도 꺼집니다 (다른 PC와 서버 기록은 그대로예요). 되돌릴 수 없어요. 정말 진행할까요?",
     reassignBtn: "방 배정 다시 하기 (선생님용)",
     reassignConfirm1: "이 PC의 방 배정을 다시 할까요? 방 선택 화면으로 돌아갑니다.",
     reassignConfirm2: "방 잠금만 풀립니다. 방 데이터는 남아 있어요. 정말 진행할까요?",
@@ -219,8 +219,10 @@ const COPY = {
     pageDesc: "보드 상태와 STEP 2 기록을 10초마다 새로 고칩니다. 학생 실습실과 분리된 화면이라 그대로 띄워 두셔도 됩니다.",
     boardTitle: "보드 현황",
     boardDesc: "각 방 보드가 클라우드 데이터베이스에 측정값을 마지막으로 보낸 시각입니다. 칸을 누르면 최근 값과 장치 상태가 보입니다.",
-    teacherRoom: "교사용 방 열기 (보드 esp32-00) ↗",
-    teacherRoomNote: "교탁 보드로 STEP 3과 캡스톤 실물 연동을 시연합니다. 보드는 테스트 모드를 켠 PC에서만 움직이고, 이 PC의 방 배정이 교사용 방으로 바뀝니다.",
+    teacherRoom: "교사용 방 열기 (보드 esp32-00)",
+    teacherRoomNote: "교탁 보드로 STEP 3과 캡스톤 실물 연동을 시연합니다. 보드는 테스트 모드를 켠 PC에서만 움직입니다.",
+    // 방 번호는 PC(크롬 프로필)에 하나만 저장되고 열린 창이 모두 함께 쓴다(lib/sim.ts storage 동기화)
+    teacherRoomSwitch: "방은 PC 하나에 하나입니다. 이 버튼이나 다른 방(?room=번호)을 열면 이 PC에 열린 창이 모두 그 방으로 바뀝니다. 다른 방에서 익음 학습을 준비했다면 이 버튼으로 0번에 돌아온 뒤 수업을 시작합니다.",
     boardOk: (s: number) => `응답 ${s}초 전`,
     boardQuiet: (s: number) => `조용함 ${s}초`,
     boardNone: "응답 없음",
@@ -230,7 +232,7 @@ const COPY = {
     boardReadFailed: "보드 현황을 읽지 못하고 있습니다. 인터넷과 교육용 데이터베이스 상태를 확인해 주세요. 아래 칸은 마지막으로 받은 값입니다.",
     roomShort: (room: string) => `${room}번`,
     scoreShort: (pct: string) => `AI ${pct}`,
-    noScore: "AI –",
+    noScore: "AI -",
     lastValues: (t: string, h: string, soil: string) => `${t}° · ${h}% · 흙 ${soil}%`,
     soilZero: "흙 0%: 센서가 흙에 꽂혀 있는지 확인",
     deviceLine: (led: boolean, fan: boolean, pump: boolean) => [
@@ -245,7 +247,7 @@ const COPY = {
     testPinLabel: "테스트 모드 비밀번호",
     testOnBtn: "테스트 모드 켜기",
     testOnNow: "이 PC는 테스트 모드가 켜져 있습니다.",
-    testPage: "테스트 모드 페이지 따로 열기 ↗",
+    testPage: "테스트 모드 페이지 따로 열기",
     testHttpFail: (status: number) => `확인에 실패했습니다. (HTTP ${status})`,
     testNoSecret: "서버에 EDU_TEST_SECRET(테스트 모드 서명 비밀)이 등록되지 않아 켤 수 없습니다.",
     testNetFail: "확인 중 문제가 생겼습니다. 인터넷을 확인해 주세요.",
@@ -286,7 +288,7 @@ const COPY = {
     resetAllDone: "Cleared this PC's 15 rooms, the trained model, and test mode.",
     resetAllConfirm1: "Reset data for all rooms (1–15)?",
     resetAllConfirm2:
-      "This wipes the records of all 15 rooms stored on this PC (other PCs and the server are untouched). It can't be undone. Continue?",
+      "This wipes the progress and STEP 2 trained models of all 15 rooms and the teacher room stored on this PC, and turns test mode off (other PCs and the server are untouched). It can't be undone. Continue?",
     reassignBtn: "Reassign room (for teachers)",
     reassignConfirm1: "Reassign this PC's room? You'll return to the room selection screen.",
     reassignConfirm2: "Only the room lock is released. Room data stays. Continue?",
@@ -326,8 +328,9 @@ const COPY = {
     pageDesc: "Board status and STEP 2 records refresh every 10 seconds. This screen is separate from the student lab, so you can leave it on display.",
     boardTitle: "Boards",
     boardDesc: "When each room's board last sent a reading to the cloud database. Press a cell to see the latest values and device state.",
-    teacherRoom: "Open the teacher room (board esp32-00) ↗",
-    teacherRoomNote: "Demo STEP 3 and the capstone real-board link on the desk board. The board only moves from a PC in test mode, and this PC's room switches to the teacher room.",
+    teacherRoom: "Open the teacher room (board esp32-00)",
+    teacherRoomNote: "Demo STEP 3 and the capstone real-board link on the desk board. The board only moves from a PC in test mode.",
+    teacherRoomSwitch: "A PC has one room at a time. Opening this button or another room (?room=number) switches every open window on this PC to that room. If you prepared the ripeness demo in another room, come back to room 0 with this button before class starts.",
     boardOk: (s: number) => `Seen ${s}s ago`,
     boardQuiet: (s: number) => `Quiet ${s}s`,
     boardNone: "No response",
@@ -336,7 +339,7 @@ const COPY = {
     boardReadFailed: "Can't read board status. Check the internet and the class database. The cells below show the last values received.",
     roomShort: (room: string) => `Room ${room}`,
     scoreShort: (pct: string) => `AI ${pct}`,
-    noScore: "AI –",
+    noScore: "AI -",
     lastValues: (t: string, h: string, soil: string) => `${t}° · ${h}% · soil ${soil}%`,
     soilZero: "Soil 0%: check that the sensor is in the soil",
     deviceLine: (led: boolean, fan: boolean, pump: boolean) => [
@@ -351,7 +354,7 @@ const COPY = {
     testPinLabel: "Test mode password",
     testOnBtn: "Turn test mode on",
     testOnNow: "Test mode is on for this PC.",
-    testPage: "Open the test mode page ↗",
+    testPage: "Open the test mode page",
     testHttpFail: (status: number) => `Verification failed. (HTTP ${status})`,
     testNoSecret: "The server has no EDU_TEST_SECRET (test-mode signing secret), so test mode can't be turned on.",
     testNetFail: "Something went wrong while verifying. Please check your internet.",
@@ -560,8 +563,9 @@ function TestModePanel() {
         {c.testTitle}
       </h3>
       <p className="mt-1 text-sm text-txt3 leading-relaxed">{c.testDesc}</p>
-      <a href="/teacher/test" target="_blank" rel="noopener" className="mt-2 inline-flex text-sm font-bold text-g1 underline underline-offset-4">
+      <a href="/teacher/test" target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-g1 underline underline-offset-4">
         {c.testPage}
+        <NewTab lang={lang} />
       </a>
       {on ? (
         <p role="status" className="mt-3 text-sm font-bold text-g1">
@@ -671,12 +675,14 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
           href={`/control?room=${TEACHER_ROOM}`}
           target="_blank"
           rel="noopener"
-          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+          className="inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
         >
           {c.teacherRoom}
+          <NewTab lang={lang} />
         </a>
         <span className="text-xs text-txt3 leading-relaxed">{c.teacherRoomNote}</span>
       </div>
+      <p className="mt-2 text-xs text-txt3 leading-relaxed">{c.teacherRoomSwitch}</p>
       {failed && (
         <p role="status" className="mt-3 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
           <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
@@ -694,7 +700,7 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
                   x.tone === "ok" ? "text-g1" : x.tone === "quiet" ? "text-[#B45309]" : "text-txt3"
                 }`}
               >
-                {x.tone === "ok" ? "● " + c.boardOk(x.age!) : x.tone === "quiet" ? "! " + c.boardQuiet(x.age!) : "– " + c.boardNone}
+                {x.tone === "ok" ? "● " + c.boardOk(x.age!) : x.tone === "quiet" ? "! " + c.boardQuiet(x.age!) : "- " + c.boardNone}
               </span>
               {/* 반올림 — 아래 리더보드 표의 소수 한 자리와 겹치지 않게, 투영용으로 짧게 */}
               <span className="mt-1 block text-base font-bold text-txt2">
@@ -704,8 +710,13 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
             <div className="px-3 pb-3 pt-2 border-t border-brd text-xs text-txt2 leading-relaxed space-y-1">
               {x.last ? (
                 <>
-                  <p>{c.lastValues(String(x.last.temp ?? "–"), String(x.last.hum ?? "–"), String(x.last.soil ?? "–"))}</p>
-                  {x.last.soil === 0 && <p className="font-bold text-[#B45309]">⚠ {c.soilZero}</p>}
+                  <p>{c.lastValues(String(x.last.temp ?? "-"), String(x.last.hum ?? "-"), String(x.last.soil ?? "-"))}</p>
+                  {x.last.soil === 0 && (
+                    <p className="font-bold text-[#B45309] flex items-start gap-1">
+                      <TriangleAlert aria-hidden="true" className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{c.soilZero}</span>
+                    </p>
+                  )}
                 </>
               ) : (
                 <p>{c.noReading}</p>
@@ -734,9 +745,9 @@ const FARM_COPY = {
   ko: {
     title: "자동 스마트팜 대결",
     desc: "캡스톤 대결 두 판에서 방마다 마지막으로 돌린 점수예요. 모든 방이 같은 날씨에서 돌리고, 모델 모드(잎·익음)가 같은 방끼리 순위를 매겨요. 생육 대결 순입니다.",
-    modeTag: (m: string) => (m === "ripe" ? " · 익음" : " · 잎"),
-    board: "전자칠판 보기 ↗",
-    codes: "자리 코드표 ↗",
+    group: (m: string) => (m === "ripe" ? "익음 모드" : "잎 모드"),
+    board: "전자칠판 보기",
+    codes: "자리 코드표",
     thRank: "순위",
     thGrowth: "생육 대결 (가상 순수익)",
     thDisease: "병해 대결 (100점)",
@@ -751,9 +762,9 @@ const FARM_COPY = {
   en: {
     title: "Automated farm battle",
     desc: "Each room's latest score from the two capstone battles. Every room runs the same weather, and rooms are ranked against others with the same model mode (leaf or ripeness). Sorted by the growth battle.",
-    modeTag: (m: string) => (m === "ripe" ? " · ripeness" : " · leaf"),
-    board: "Open board view ↗",
-    codes: "Seat codes ↗",
+    group: (m: string) => (m === "ripe" ? "Ripeness mode" : "Leaf mode"),
+    board: "Open board view",
+    codes: "Seat codes",
     thRank: "Rank",
     thGrowth: "Growth battle (virtual net profit)",
     thDisease: "Disease battle (of 100)",
@@ -809,17 +820,19 @@ function FarmBattleBoard() {
           href="/teacher/board?view=farm"
           target="_blank"
           rel="noopener"
-          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+          className="inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
         >
           {c.board}
+          <NewTab lang={lang} />
         </a>
         <a
           href="/teacher/codes"
           target="_blank"
           rel="noopener"
-          className="inline-flex rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+          className="inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
         >
           {c.codes}
+          <NewTab lang={lang} />
         </a>
       </div>
       {state === "failed" && sorted.length > 0 && (
@@ -853,14 +866,22 @@ function FarmBattleBoard() {
               </tr>
             </thead>
             <tbody>
-              {sorted.map((r) => (
-                <tr key={r.room} className={`border-t border-brd ${g.get(r.room) === 1 ? "bg-g5" : ""}`}>
+              {sorted.map((r, i) => (
+                <Fragment key={r.room}>
+                {/* 모드가 섞이면 모드마다 1위가 있다 — 전자칠판처럼 모드가 바뀌는 자리에 머리 행 */}
+                {mixed && (i === 0 || modeOf(sorted[i - 1]) !== modeOf(r)) && (
+                  <tr className="border-t-2 border-g2 bg-bg-main">
+                    <th colSpan={5} scope="colgroup" className="text-left px-3 py-2 text-base font-extrabold text-g1">
+                      {c.group(modeOf(r))}
+                    </th>
+                  </tr>
+                )}
+                <tr className={`border-t border-brd ${g.get(r.room) === 1 ? "bg-g5" : ""}`}>
                   <td className="px-3 py-2.5 font-extrabold text-g1 whitespace-nowrap">
                     {g.has(r.room) ? c.rank(g.get(r.room)!) : "-"}
                   </td>
                   <td className="px-3 py-2.5 font-extrabold text-txt2 whitespace-nowrap">
                     {t.roomLabel(r.room)}
-                    {mixed && <span className="text-sm font-bold text-txt3">{c.modeTag(modeOf(r))}</span>}
                   </td>
                   <td className={`px-3 py-2.5 font-mono font-extrabold text-xl lg:text-2xl whitespace-nowrap ${r.growth_score != null && r.growth_score < 0 ? "text-red" : "text-g1"}`}>
                     {r.growth_score != null ? c.won(r.growth_score) : "-"}
@@ -870,6 +891,7 @@ function FarmBattleBoard() {
                   </td>
                   <td className="px-3 py-2.5 font-mono text-txt3 whitespace-nowrap text-sm">{updatedTime(r.updated_at, lang)}</td>
                 </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>
