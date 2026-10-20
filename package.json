@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "rm -rf public/deck && mkdir -p public/deck && cp -R deck/. public/deck && rm -rf public/deck/.claude",
+    "prebuild": "rm -rf public/deck && mkdir -p public/deck && cp -R deck/. public/deck && rm -rf public/deck/.claude public/deck/_sections",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

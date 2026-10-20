@@ -44,15 +44,19 @@
 ```bash
 npm run dev       # 개발 서버
 npm run build     # 프로덕션 빌드
-npm run test:e2e       # Playwright 회귀 스모크 (로컬 dev 서버 자동 기동)
-npm run test:e2e:prod  # 같은 스위트를 배포된 프로덕션 상대로 실행
-npm run preflight      # 수업 전 원커맨드 점검 (lint·build·서버 키·프로덕션 회귀·접근성)
+npm run test:e2e       # Playwright 회귀 (로컬 dev 서버 자동 기동, 접근성·375px 은 건너뜀)
+npm run test:a11y      # 접근성 (critical/serious 0)
+npm run test:mobile    # 375px 폭
+npm run test:e2e:prod  # test:e2e 를 배포된 프로덕션 상대로 실행 (서버 검증 시험 3개는 빼고)
+npm run preflight      # 수업 전 원커맨드 점검 (lint·build·서버 키·프로덕션 회귀·접근성·375px)
 vercel --prod     # 배포
 ```
 
 - **`npm run preflight`(e2e 회귀 포함)는 `/teacher` 「실습 데이터 초기화」보다 먼저 돌립니다.** 수업 전 순서는 preflight → 초기화 → 시험 내기입니다. 초기화 뒤에 돌리면 회귀 시험 점수가 운영 리더보드에 남을 수 있었습니다.
 
-- **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다. 총 59종(smoke 35 · a11y 12 · mobile 12).
+- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 검증합니다. 2026-10-20 9983c07 기준 9개 파일 112개입니다. `test:e2e`는 smoke·대결·공통 시험·정답 채우기·교사용 방·교사 화면·테스트 모드 페이지 88개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 개수는 `npx playwright test --list`로 다시 셉니다.
+
+- **서버 검증 시험 3개**(`e2e/farm-battle.spec.ts`의 대결·시험 API 거절, 시험 PIN 무차별 대입 차단, `e2e/teacher-room.spec.ts`의 교탁 보드 esp32-00 명령)는 막을 수 없는 진짜 POST 를 보내 서버가 DB 에 닿기 전에 거절하는지 봅니다. 로컬 서버도 운영 교육용 DB 키를 쓰므로, 거절 로직이 회귀하면 쓰기가 운영 DB·보드로 나갈 수 있습니다. 프로덕션 상대 실행(`E2E_BASE_URL`)에서는 `playwright.config.ts`가 이 셋을 뺍니다.
 
 - **환경변수** (모두 `vercel env add` 후 **재배포**해야 반영됩니다)
 
@@ -61,7 +65,7 @@ vercel --prod     # 배포
   | `KMA_SERVICE_KEY` | 필수 | 기상청 인증키. 없으면 전 학생이 체험 모드 날씨 |
   | `NEXT_PUBLIC_EDU_SUPABASE_URL` | 실물 모드 | 교육용 Supabase. 없으면 STEP 3·캡스톤이 체험 모드 |
   | `NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY` | 실물 모드 | 위와 한 쌍 (브라우저 번들에 인라인됨) |
-  | `EDU_SUPABASE_SERVICE_KEY` | 권장 | 서버 경유 쓰기·초기화 삭제 권한·migration-005/006 전제 |
+  | `EDU_SUPABASE_SERVICE_KEY` | 권장(캡스톤 대결 순위·공통 시험은 필수) | 캡스톤 「자동 스마트팜 대결」 순위(`app/api/farm-score`)·「AI 공통 시험」(`app/api/challenge`)은 이 키로만 써서, 없으면 503(`NO_SERVICE_KEY`)으로 막힙니다. 그 밖에 서버 경유 쓰기·초기화 삭제 권한·migration-005/006 전제, `EDU_ROOM_SECRET`이 없을 때 자리 코드 비밀의 재료 |
   | `EDU_RESET_PIN` | 캡스톤 필수 | `/teacher` 초기화 PIN. 초기화는 미설정 시 코드 기본값 `4300`. 공통 시험 도구(시험 내기·마감·방 기록 비우기)와 자리 코드표는 기본값이 없어, 등록하지 않으면 「서버에 비밀번호(EDU_RESET_PIN)가 설정되지 않아 쓸 수 없어요.」로 막힙니다 |
   | `EDU_TEST_PIN` | 권장 | 단계 잠금 해제용 테스트 모드 비밀번호. 등록을 권장합니다(미설정 시 코드 기본값 `0526`은 리허설용). 변수를 만들고 **값을 비워 두면 안 됩니다**. 빈 값은 코드 기본값으로 되돌아갑니다 |
   | `EDU_TEST_SECRET` | 필수 | 테스트 모드 쿠키 서명 비밀. 기본값이 없어, 없으면 테스트 모드를 켤 수 없고 교사용 방(`esp32-00`) 보드도 움직일 수 없습니다(「서버에 EDU_TEST_SECRET(테스트 모드 서명 비밀)이 등록되지 않아 켤 수 없습니다.」). 켜짐 상태는 이 서명으로만 인정되므로 브라우저 저장소 조작으로는 잠금이 열리지 않습니다 |
@@ -78,8 +82,8 @@ vercel --prod     # 배포
 ## 수업 자료
 
 - 강사용 운영 가이드: [`docs/instructor-guide.md`](docs/instructor-guide.md)
-- 수업 중 1분 문제해결 카드(교사용): [`docs/quick-troubleshooting.md`](docs/quick-troubleshooting.md)
-- 막혔을 때 5줄 가이드(학생용): [`docs/student-help.md`](docs/student-help.md)
+- 수업 중 1분 문제해결 카드(교사용, 정본): [`docs/delivery/08_수업중_1분_문제해결카드.md`](docs/delivery/08_수업중_1분_문제해결카드.md)
+- 막혔을 때 안내(학생용): [`docs/student-help.md`](docs/student-help.md)
 - 슬라이드(정본): [`deck/slides-0912.dc.html`](deck/slides-0912.dc.html)(실행·안내는 [`deck/README.md`](deck/README.md). 서버가 안 뜨면 `deck/index.html` 직접 열기. 폴백 pptx는 없앰)
 - 상세 교안·활동지·설명서 등 배부 정본은 `docs/` 바로 아래, 베타테스트·검증 리포트와 인수인계는 `docs/reports/`, 설계 문서는 `docs/design/`. 폴더 안내는 [`docs/README.md`](docs/README.md)
 
