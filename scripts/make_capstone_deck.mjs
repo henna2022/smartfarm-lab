@@ -20,14 +20,17 @@
 //   ▸ 디자인 토큰: 앱 팔레트(app/globals.css)를 따른다. 표면 4ECAA0(잉크 글자) · 글자색 2D7A5F ·
 //     짙은 색 0F4636/175E48 · 연한 바탕 E8F4EE. 네이비 계열은 쓰지 않는다. 폰트 Paperlogy.
 //   ▸ 앱 캡처: docs/capstone-img/*.png (2026-10-18, 개발 서버 12번 방, 쓰기 요청 전부 차단, 체험 모드).
-//     capstone-exam 은 docs/guide-img/cap 의 기존 캡처를 잘라 쓴 것(공통 시험 점수는 화면 예시).
+//     capstone-exam 은 docs/guide-img/cap/cap-capstone-exam.png(0364867)에서 제목~점수~첫 줄 카드만
+//     (0,0)-(1128,972) 로 자른 것(공통 시험 점수는 화면 예시). capstone-rules 는 cap-capstone-rule.png(0364867)의
+//     아래 규칙 카드 하나만 (90,429)-(1478,715) 로 자른 것. 두 원본을 다시 찍으면 같은 범위로 다시 자른다.
 //     capstone-battle 은 docs/guide-img/cap/cap-capstone-battle.png(bb982d6)에서 ④ 병해 대결 제목~점수~자리 코드 안내만
 //     (66,321)-(730,648) 로 잘라 19쪽 같은 상자에서 크게 보이게 한 것(PDF 실측 제목 약 15pt · 설명 11pt · 점수 38pt).
 //     5·9·12·14쪽 캡처는 상자 폭이 정해져 있어 의미 있는 범위를 남기면 본문이 10pt 아래라 자르지 않았다.
 //   ▸ 카피 규칙: 제목은 핵심 낱말만, 본문은 개조식, 한 장에 강조 하나, 엠대시·이모지 금지,
 //     브랜드는 「스마트팜 실습실」, 총 수업 시간 주장 금지, 폴백은 「체험 모드」.
-//   ▸ 수치 출처: 회귀 시험 수 `npx playwright test --list`, 코드 줄 수는 git HEAD 의 app/·lib/ .ts·.tsx,
-//     e2e/ 전체, firmware/src·include 의 .cpp·.h 줄 수 합.
+//   ▸ 수치 출처: 회귀 시험 수 `npx playwright test --list`(파일별로 a11y=접근성, mobile=모바일, 나머지=기능),
+//     코드 줄 수는 한 커밋의 app/·lib/ .ts·.tsx, e2e/ 전체, firmware/src·include 의 .cpp·.h 줄 수 합.
+//     다시 세면 23쪽 캡션의 날짜·커밋(지금 2026-10-20 · 88eb16f: 112개 = 88·12·12, 27,185·5,084·825줄)도 같이 바꾼다.
 //   ▸ 각 장에 발표자 노트(addNotes)가 들어 있다. 15분 발표 기준 25장.
 import { createRequire } from "node:module";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -316,7 +319,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
     ["배경", "농촌 고령화, 화면 속에만 머무는 실습"],
     ["구성", "날씨·AI 비전·센서·카메라 네 단계와 캡스톤"],
     ["구조", "브라우저에서 보드까지 데이터 경로와 설계 이유"],
-    ["검증", "회귀 시험 105개, 수업 운영 기록"],
+    ["검증", "회귀 시험 112개, 수업 운영 기록"],
   ];
   const cw = (CW - 0.4) / 2;
   const ch = 1.42;
@@ -394,12 +397,12 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
   rows.forEach((r, i) => {
     const x = M + i * (cw + 0.4);
     const hi = r[1];
-    card(s, { x, y: 1.4, w: cw, h: 3.3, fill: hi ? C.dark : C.card, line: hi ? C.dark : C.border });
+    card(s, { x, y: 1.35, w: cw, h: 3.6, fill: hi ? C.dark : C.card, line: hi ? C.dark : C.border });
     s.addText(r[0], {
       x: x + 0.3, y: 1.62, w: cw - 0.6, h: 0.4, align: "left", valign: "middle", margin: 0,
       fontFace: F, fontSize: 16, bold: true, color: hi ? C.white : C.dark,
     });
-    bullets(s, r[2], { x: x + 0.3, y: 2.2, w: cw - 0.6, h: 2.3, size: 13, color: hi ? C.white : C.muted });
+    bullets(s, r[2], { x: x + 0.3, y: 2.2, w: cw - 0.6, h: 2.5, size: 15, spacing: 34, color: hi ? C.white : C.muted });
   });
 }
 
@@ -430,20 +433,20 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
       fontFace: F, fontSize: 11, color: C.muted, lineSpacingMultiple: 1.2,
     });
   });
-  caption(s, "캡스톤: 네 데이터를 규칙으로 조합해 보드 구동", 4.55, { align: "left", size: 11.5, color: C.green });
-  caption(s, "허브 화면(12번 방, 개발 서버)", 3.06, { align: "right", size: 8.5 });
+  caption(s, "캡스톤에서 네 데이터를 규칙으로 엮어 보드 구동", 4.55, { align: "left", size: 11.5, color: C.green });
+  caption(s, "허브 화면(12번 방, 개발 서버)", 3.06, { align: "right", size: 10 });
 }
 
 // ───────────────────────────────────────────────────────────── 06 설계 원칙
 {
   const s = sheet(
     "설계 원칙",
-    "설계할 때 세 가지를 지켰습니다. 실제 공공 API, 실제 학습, 실제 보드를 쓴다. 무엇이 끊겨도 체험 모드로 수업을 이어 간다. 설치 없이 주소만 열면 시작한다.\n뒤에 나오는 구조 결정은 대부분 두 번째 조건에서 나왔습니다. 수업은 중간에 멈췄다가 다시 시작하기 어렵기 때문입니다.",
+    "설계할 때 세 가지를 지켰습니다.\n첫째, 실제 공공 API와 실제 학습, 실제 보드를 씁니다.\n둘째, 무엇이 끊겨도 체험 모드로 수업을 이어 갑니다.\n셋째, 설치 없이 주소만 열면 시작합니다.\n뒤에 나오는 구조 결정은 대부분 두 번째 조건에서 나왔습니다. 수업은 중간에 멈췄다가 다시 시작하기 어렵기 때문입니다.",
     "구성"
   );
   const items = [
     ["실제 동작", "실제 공공 API\n실제 학습\n실제 보드"],
-    ["중단 없는 수업", "키·네트워크·보드·웹캠\n중 하나가 끊겨도\n체험 모드로 진행"],
+    ["중단 없는 수업", "키·네트워크·보드·웹캠 중\n하나가 끊겨도 체험 모드로 진행"],
     ["설치 없음", "학교 PC에서 주소만 열면 시작\n학생 계정·프로그램 설치 불필요"],
   ];
   const cw = CW;
@@ -467,7 +470,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
 {
   const s = sheet(
     "전체 구조",
-    "이제 구조입니다. 층은 넷입니다. 학생 브라우저, 저희 서버의 API 라우트, 기상청과 교육용 Supabase, 그리고 책상 위 보드입니다.\n측정값 같은 읽기는 브라우저가 Supabase에서 직접 가져오고, 보드 제어 같은 쓰기는 반드시 저희 서버를 거칩니다. 이 구분이 뒤의 보안 설계로 이어집니다.",
+    "이제 구조입니다. 층은 넷입니다. 학생 브라우저, 저희 서버의 API 라우트, 기상청·OpenStreetMap·교육용 Supabase 같은 외부 서비스, 그리고 책상 위 보드입니다.\nSTEP 1 화면의 지역 이름은 서버가 OpenStreetMap의 Nominatim에 물어 받아 옵니다.\n측정값 같은 읽기는 브라우저가 Supabase에서 직접 가져오고, 보드 제어 같은 쓰기는 반드시 저희 서버를 거칩니다. 이 구분이 뒤의 보안 설계로 이어집니다.",
     "구조"
   );
   flow(s, {
@@ -475,7 +478,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
     nodes: [
       { title: "학생 브라우저", sub: "화면 10개\n상태·모델 저장\n학습·판정 실행" },
       { title: "우리 서버", sub: "API 라우트 9개\n키 보관·값 검증\n요청 제한" },
-      { title: "외부 서비스", sub: "기상청 초단기실황\n교육용 Supabase" },
+      { title: "외부 서비스", sub: "기상청 초단기실황\nOSM 지역 이름\n교육용 Supabase" },
       { title: "ESP32 보드", sub: "방마다 한 대\n측정값 전송\n제어 상태 확인" },
     ],
   });
@@ -563,7 +566,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
       x: x + 0.20, y: 1.40, w: cw - 0.48, h: 0.36, align: "left", valign: "middle", margin: 0,
       fontFace: MONO, fontSize: 14, bold: true, color: C.dark,
     });
-    pill(s, { x: x + 0.20, y: 1.82, w: 0.8, h: 0.28, text: it[1], fill: C.white, size: 9.5 });
+    pill(s, { x: x + 0.20, y: 1.82, w: 0.8, h: 0.28, text: it[1], fill: C.card, size: 9.5 });
     s.addText(it[2], {
       x: x + 0.20, y: 2.15, w: cw - 0.40, h: 0.62, align: "left", valign: "top", margin: 0,
       fontFace: F, fontSize: 11, color: C.muted, lineSpacingMultiple: 1.12,
@@ -582,8 +585,8 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
   flow(s, {
     y: 1.35, h: 1.4,
     nodes: [
-      { title: "브라우저", sub: "내 위치\n확인" },
-      { title: "/api/geocode", sub: "위경도로\n동 이름 조회" },
+      { title: "브라우저", sub: "내 위치 확인" },
+      { title: "/api/geocode", sub: "위경도로\nOSM 지역 이름 조회" },
       { title: "/api/kma", sub: "격자 변환 후\n기상청 호출" },
       { title: "화면", sub: "기온·하늘 상태\n카드 표시" },
     ],
@@ -634,7 +637,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
       fontFace: F, fontSize: 11, color: C.muted, lineSpacingMultiple: 1.2,
     });
   });
-  s.addText("학생이 붙여 넣는 인증키: 잠금 해제 연출에만 사용, 서버 전송 없음. 실제 호출은 서버 보관 키", {
+  s.addText("학생이 붙여 넣는 키는 잠금 해제 연출용, 실제 호출은 서버 보관 키", {
     x: M + 0.28, y: 4.3, w: CW - 0.56, h: 0.7, align: "left", valign: "middle", margin: 0,
     fontFace: F, fontSize: 11, color: C.ink, lineSpacingMultiple: 1.2,
   });
@@ -644,7 +647,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
 {
   const s = sheet(
     "브라우저 전이학습",
-    "STEP 2가 기술적으로 가장 무거운 부분입니다. 학생 노트북 안에서 실제 전이학습이 돌아갑니다.\nMobileNet v2가 사진을 숫자 1280개로 바꾸고, 그 위에 붙인 작은 층만 학습합니다. 원리는 티처블 머신과 같습니다.\n잎 질병 두 부류 말고 딸기 익음 세 단계 모드도 있고, 평가가 끝나면 견본 사진 구도에 숨은 편향을 학생이 직접 찾아 고친 뒤 다시 학습합니다.\n오른쪽은 견본 사진을 두 부류로 불러온 화면입니다.",
+    "STEP 2가 기술적으로 가장 무거운 부분입니다. 학생 PC 안에서 실제 전이학습이 돌아갑니다.\nMobileNet v2가 사진을 숫자 1280개로 바꾸고, 그 위에 붙인 작은 층만 학습합니다. 원리는 티처블 머신과 같습니다.\n잎 질병 두 부류 말고 딸기 익음 세 단계 모드도 있고, 평가가 끝나면 견본 사진 구도에 숨은 편향을 학생이 직접 찾아 고친 뒤 다시 학습합니다.\n오른쪽은 견본 사진을 두 부류로 불러온 화면입니다.",
     "STEP 2"
   );
   flow(s, {
@@ -708,24 +711,24 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
     "STEP 3"
   );
   const fw = 5.25;
-  pill(s, { x: M, y: 1.3, w: 1.9, h: 0.3, text: "측정값: 보드 → 화면", size: 10 });
+  pill(s, { x: M, y: 1.3, w: 1.9, h: 0.3, text: "측정값 보드 → 화면", size: 10 });
   flow(s, {
     x0: M, width: fw, y: 1.62, h: 0.94, gap: 0.16,
     nodes: [
       { title: "ESP32", sub: "온도·습도\n토양수분" },
-      { title: "8~10초마다", sub: "행 하나\n추가" },
-      { title: "Supabase", sub: "측정값 표\n누적" },
+      { title: "8~10초마다", sub: "행 하나 추가" },
+      { title: "Supabase", sub: "측정값 표 누적" },
       { title: "브라우저", sub: "2초마다\n읽어 그림" },
     ],
     titleSize: 11.5, subSize: 10.5,
   });
-  pill(s, { x: M, y: 2.8, w: 1.9, h: 0.3, text: "제어: 화면 → 보드", size: 10 });
+  pill(s, { x: M, y: 2.8, w: 1.9, h: 0.3, text: "제어 화면 → 보드", size: 10 });
   flow(s, {
     x0: M, width: fw, y: 3.16, h: 0.94, gap: 0.16,
     nodes: [
-      { title: "브라우저", sub: "LED·팬·급수\n버튼" },
-      { title: "/api/device", sub: "값 검사 후\n전달" },
-      { title: "Supabase", sub: "제어 상태\n변경" },
+      { title: "브라우저", sub: "LED·팬·급수\n버튼 누름" },
+      { title: "/api/device", sub: "값 검사 후 전달" },
+      { title: "Supabase", sub: "제어 상태 변경" },
       { title: "ESP32", sub: "3초마다\n확인·실행" },
     ],
     titleSize: 11.5, subSize: 10.5,
@@ -735,7 +738,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
     "보드 확인 주기 3초, 실측 반응 5~16초",
   ], { x: M, y: 4.35, w: fw, h: 0.7, size: 11, spacing: 4, color: C.muted });
   const cap = shot(s, "docs/capstone-img/sensor-live.png", { x: M + fw + 0.3, y: 1.25, w: CW - fw - 0.3, h: 3.72, align: "right" });
-  caption(s, "체험 모드 화면(12번 방)", cap.y + cap.h + 0.04, { x: cap.x, w: cap.w, h: 0.22, size: 8.5 });
+  caption(s, "체험 모드 화면(12번 방)", cap.y + cap.h + 0.04, { x: cap.x, w: cap.w, h: 0.22, size: 10 });
 }
 
 // ───────────────────────────────────────────────────────────── 15 STEP 3 보안
@@ -746,7 +749,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
     "STEP 3"
   );
   const lw = 3.5;
-  card(s, { x: M, y: 1.35, w: lw, h: 3.15, fill: C.dark, line: C.dark });
+  card(s, { x: M, y: 1.35, w: lw, h: 3.35, fill: C.dark, line: C.dark });
   s.addText("문제", {
     x: M + 0.28, y: 1.55, w: lw - 0.56, h: 0.34, align: "left", valign: "middle", margin: 0,
     fontFace: F, fontSize: 15, bold: true, color: C.white,
@@ -755,7 +758,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
     "교육용 DB 공개 키는 브라우저 번들에 포함",
     "브라우저가 DB에 직접 쓰면 개발자도구로 아무 방 보드나 조작 가능",
     "인증 없는 수업용 구조라 키 은닉 불가",
-  ], { x: M + 0.28, y: 2.02, w: lw - 0.56, h: 2.3, size: 12, color: C.white });
+  ], { x: M + 0.28, y: 2.02, w: lw - 0.56, h: 2.4, size: 14, spacing: 12, color: C.white });
   const rx = M + lw + 0.35;
   const rw = CW - lw - 0.35;
   const checks = [
@@ -775,14 +778,14 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
       fontFace: F, fontSize: 11, color: C.ink,
     });
   });
-  caption(s, "서버 전용 키 + 잠금 마이그레이션 적용 시 DB 단에서도 브라우저 쓰기 차단", 4.2, { x: rx, w: rw, align: "left", size: 11, color: C.green });
+  caption(s, "서버 전용 키 + 잠금 마이그레이션을 적용하면\nDB 단에서도 브라우저 쓰기 차단", 4.18, { x: rx, w: rw, h: 0.52, align: "left", size: 11, color: C.green });
 }
 
 // ───────────────────────────────────────────────────────────── 16 한계 명시
 {
   const s = sheet(
     "막는 것과 못 막는 것",
-    "막지 못하는 것도 따로 적어 두었습니다. 학생 인증이 없는 수업용 구조라서, 요청한 브라우저가 정말 그 방인지는 서버도 알 수 없습니다.\n계정 체계를 붙이는 것은 수업 범위를 넘어서서, 이 한계를 코드 주석과 문서에 그대로 남겨 두었습니다.",
+    "막지 못하는 것도 따로 적어 두었습니다. 학생 인증이 없는 수업용 구조라서, 요청한 브라우저가 정말 그 방인지는 서버도 알 수 없습니다.\n계정 체계를 붙이는 것은 수업 범위를 넘어서서, 이 한계를 코드 주석과 문서에 그대로 남겨 두었습니다.\n단계 잠금은 진도를 확인하려는 장치라서 브라우저 저장소를 고치면 건너뛸 수 있습니다. 서버가 막는 것은 저장소 값으로 테스트 모드를 켜는 시도입니다.",
     "STEP 3"
   );
   const cw = (CW - 0.4) / 2;
@@ -792,12 +795,13 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
       "허용하지 않은 보드와 핀 번호",
       "무제한 반복 요청",
       "다른 사이트에서 건너온 숨은 요청",
-      "저장소 값을 고쳐 잠금을 푸는 시도",
+      "저장소 값을 고쳐 테스트 모드를 켜는 시도",
     ]],
     ["못 막는다", true, [
       "요청한 브라우저가 실제 그 방인지 여부",
       "보드 제어·리더보드의 방 번호 사칭",
-      "원인: 학생 인증 없음, 계정 체계는 수업 범위 밖",
+      "저장소를 고친 단계 잠금 건너뛰기",
+      "학생 인증 없음(계정은 수업 범위 밖)",
       "코드 주석과 문서에 한계 명시",
     ]],
   ];
@@ -826,7 +830,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
       { title: "웹캠 열기", sub: "브라우저가\n카메라 권한 요청" },
       { title: "장면 잡기", sub: "화면 프레임\n하나 추출" },
       { title: "내 모델 실행", sub: "STEP 2에서\n저장한 모델" },
-      { title: "결과 표시", sub: "부류·신뢰도\n표시" },
+      { title: "결과 표시", sub: "부류·신뢰도 표시" },
     ],
   });
   const cw = (CW - 0.4) / 2;
@@ -855,7 +859,16 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
     "마지막은 캡스톤입니다. 학생은 앞에서 만든 데이터에 변수 이름을 붙이고, 파이썬 형태의 조건문을 직접 씁니다. 위 화면이 실제로 추가된 규칙 카드입니다.\n실물 연동을 켜 두면 검사를 통과한 규칙이 10초마다 최신 측정값으로 평가되고, 참이 되는 순간 서버를 거쳐 실제 펌프가 돕니다.\n딸기 익음 모드로 학습한 방은 딸기가 다 익었는지도 조건으로 쓸 수 있습니다.",
     "캡스톤"
   );
-  shot(s, "docs/capstone-img/capstone-rules.png", { x: M, y: 1.25, w: CW, h: 2.36 });
+  s.addShape(pres.ShapeType.roundRect, {
+    x: M, y: 1.3, w: CW, h: 1.25, rectRadius: 0.08,
+    fill: { color: "0F172A" }, line: { color: "0F172A" },
+  });
+  s.addText("if soil < 40:\n    give_water()   # 펌프 4초", {
+    x: M + 0.32, y: 1.48, w: CW - 0.64, h: 0.9, margin: 0,
+    align: "left", valign: "middle", fontFace: MONO, fontSize: 20,
+    color: C.white, lineSpacingMultiple: 1.25,
+  });
+  shot(s, "docs/capstone-img/capstone-rules.png", { x: M + (CW - 4.6) / 2, y: 2.68, w: 4.6, h: 0.95 });
   flow(s, {
     y: 3.85, h: 1.2,
     nodes: [
@@ -876,27 +889,27 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
   );
   const rounds = [
     ["③", "AI 공통 시험", ["선생님이 낸 같은 사진으로 채점", "맞힘 10 · 판단보류 7 · 틀림 0"]],
-    ["④", "병해 대결 · 가상 7일", ["가을비 사흘, 잿빛곰팡이병 방어", "지킨 포기 −\u00A0헛걸음·전기·마른\u00A0흙"]],
-    ["⑤", "생육 대결 · 가상 30일", ["같은 날씨로 한 달 운영", "수확 × 품질 −\u00A0물·전기·헛걸음"]],
+    ["④", "병해 대결", ["가을비 사흘, 잿빛곰팡이병 방어", "지킨 포기에서\n헛걸음·전기·마른 흙을 뺀 점수"]],
+    ["⑤", "생육 대결", ["같은 날씨로 가상 30일 운영", "수확 × 품질에서\n물·전기·헛걸음을 뺀 점수"]],
   ];
   // 시험과 대결을 두 열로 묶어 설명 바로 아래에 화면을 배치한다.
-  const leftW = 3.62;
-  const rightX = 4.53;
-  const rightW = 4.82;
+  const leftW = 3.25;
+  const rightX = 4.20;
+  const rightW = 5.15;
   rounds.forEach((r, i) => {
-    const x = i === 0 ? M : rightX + (i - 1) * 2.51;
-    const w = i === 0 ? leftW : 2.31;
+    const x = i === 0 ? M : rightX + (i - 1) * 2.70;
+    const w = i === 0 ? leftW : 2.45;
     const y = 1.22;
     s.addText(`${r[0]}  ${r[1]}`, {
       x, y, w, h: 0.34, margin: 0, valign: "middle",
       fontFace: F, fontSize: 12, bold: true, color: C.dark,
     });
-    bullets(s, r[2], { x, y: y + 0.40, w, h: i === 0 ? 0.43 : 0.74,
-      size: 11, spacing: 0, color: C.muted });
+    bullets(s, r[2], { x, y: y + 0.40, w, h: 0.78,
+      size: 10.5, spacing: 0, color: C.muted });
   });
-  shot(s, "docs/capstone-img/capstone-exam.png", { x: M, y: 2.12, w: leftW, h: 2.90 });
-  shot(s, "docs/capstone-img/capstone-battle.png", { x: rightX, y: 2.45, w: rightW, h: 2.75 });
-  caption(s, "공통 시험 점수는 화면 예시", 5.04, { x: M, w: leftW, h: 0.2, size: 9.5 });
+  shot(s, "docs/capstone-img/capstone-exam.png", { x: M, y: 2.22, w: leftW, h: 2.80 });
+  shot(s, "docs/capstone-img/capstone-battle.png", { x: rightX, y: 2.46, w: rightW, h: 2.54 });
+  caption(s, "공통 시험 점수 화면(예시)", 5.02, { x: M, w: leftW, h: 0.24, size: 10 });
 }
 
 // ───────────────────────────────────────────────────────────── 20 안전장치
@@ -915,7 +928,7 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
   clocks.forEach((c, i) => {
     const x = M + i * (cw + 0.4);
     card(s, { x, y: 1.4, w: cw, h: 1.94 });
-    pill(s, { x: x + 0.24, y: 1.6, w: 0.86, h: 0.3, text: c[0], fill: C.white, size: 10 });
+    pill(s, { x: x + 0.24, y: 1.6, w: 0.86, h: 0.3, text: c[0], fill: C.card, size: 10 });
     s.addText(c[1], {
       x: x + 0.24, y: 1.98, w: cw - 0.48, h: 0.6, align: "left", valign: "middle", margin: 0,
       fontFace: F, fontSize: 30, bold: true, color: C.dark,
@@ -979,11 +992,11 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
 {
   const s = sheet(
     "검증",
-    "확인 방법입니다. 화면을 손으로 눌러 보는 대신 자동 회귀 시험을 붙였습니다. 기능 81개, 접근성 12개, 모바일 12개로 모두 105개입니다.\n베타테스트는 회차마다 보는 관점을 바꿔 열다섯 번 돌렸고, 접근성은 axe 기준 심각 등급 위반 0건입니다.\n수업 전에는 npm run preflight 한 줄로 코드 검사부터 배포본 시험, 접근성 검사까지 한 번에 돌리고, 실패하면 어디를 확인할지 바로 알려 줍니다.",
+    "확인 방법입니다. 화면을 손으로 눌러 보는 대신 자동 회귀 시험을 붙였습니다. 기능 88개, 접근성 12개, 모바일 12개로 모두 112개입니다.\n베타테스트는 회차마다 보는 관점을 바꿔 열다섯 번 돌렸고, 접근성은 axe 기준 심각 등급 위반 0건입니다.\n수업 전에는 npm run preflight 한 줄로 코드 검사부터 배포본 시험, 접근성 검사까지 한 번에 돌리고, 실패하면 어디를 확인할지 바로 알려 줍니다.",
     "검증"
   );
   const stats = [
-    ["105개", "자동 회귀 시험", "기능 81 · 접근성 12 ·\n모바일 12"],
+    ["112개", "자동 회귀 시험", "기능 88 · 접근성 12 ·\n모바일 12"],
     ["0건", "접근성 위반", "axe critical·serious 기준 자동 검사"],
     ["15회차", "베타테스트", "회차마다 관점을 바꿔 완주, 수정 후 재검증"],
   ];
@@ -991,23 +1004,24 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
   stats.forEach((st, i) => {
     const x = M + i * (cw + 0.4);
     const hi = i === 0;
-    card(s, { x, y: 1.4, w: cw, h: 1.86, fill: hi ? C.surface : C.card, line: hi ? C.surface : C.border });
+    card(s, { x, y: 1.35, w: cw, h: 1.85, fill: hi ? C.surface : C.card, line: hi ? C.surface : C.border });
     s.addText(st[0], {
-      x: x + 0.24, y: 1.6, w: cw - 0.48, h: 0.66, align: "left", valign: "middle", margin: 0,
+      x: x + 0.24, y: 1.55, w: cw - 0.48, h: 0.66, align: "left", valign: "middle", margin: 0,
       fontFace: F, fontSize: 32, bold: true, color: hi ? C.ink : C.dark,
     });
     s.addText(st[1], {
-      x: x + 0.24, y: 2.28, w: cw - 0.48, h: 0.3, align: "left", valign: "middle", margin: 0,
+      x: x + 0.24, y: 2.23, w: cw - 0.48, h: 0.3, align: "left", valign: "middle", margin: 0,
       fontFace: F, fontSize: 12.5, bold: true, color: hi ? C.ink : C.green,
     });
     s.addText(st[2], {
-      x: x + 0.24, y: 2.62, w: cw - 0.48, h: 0.5, align: "left", valign: "top", margin: 0,
+      x: x + 0.24, y: 2.57, w: cw - 0.48, h: 0.5, align: "left", valign: "top", margin: 0,
       fontFace: F, fontSize: 10.5, color: hi ? C.ink : C.muted, lineSpacingMultiple: 1.2,
     });
   });
   bulletCard(s, {
-    x: M, y: 3.5, w: CW, h: 1.3, title: "수업 전 점검 명령 한 줄: npm run preflight",
+    x: M, y: 3.45, w: CW, h: 1.5, title: "수업 전 점검",
     lines: [
+      "npm run preflight 한 줄로 실행",
       "코드 검사 → 빌드 → 기상청 서버 키 → 배포본 회귀 시험 → 접근성 검사",
       "실패 항목은 확인할 곳과 함께 표시",
     ],
@@ -1018,14 +1032,14 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
 {
   const s = sheet(
     "규모",
-    "규모입니다. 앱과 서버 코드가 2만 6천 6백 줄 남짓, 회귀 시험 코드가 4천 8백 줄 남짓, 보드 펌웨어가 8백 줄 남짓입니다.\n화면 10개와 API 라우트 9개, 교실에서 동시에 도는 보드 15대가 앱 하나로 묶여 있고, 고장에 대비한 예비 보드가 한 대 더 있습니다.",
+    "규모입니다. 앱과 서버 코드가 2만 7천 1백 줄 남짓, 회귀 시험 코드가 5천 줄 남짓, 보드 펌웨어가 8백 줄 남짓입니다.\n화면 10개와 API 라우트 9개, 그리고 방마다 한 대씩 15대와 교탁 시연 보드 한 대가 앱 하나로 묶여 있습니다. 고장에 대비한 예비 보드도 한 대 더 있습니다.",
     "검증"
   );
   const stats = [
-    ["26,646", "줄", "앱·서버 코드"],
-    ["4,825", "줄", "자동 회귀 시험 코드"],
+    ["27,185", "줄", "앱·서버 코드"],
+    ["5,084", "줄", "자동 회귀 시험 코드"],
     ["825", "줄", "ESP32 보드 펌웨어"],
-    ["15 + 1", "대", "방별 실물 보드\n(예비 1대 별도)"],
+    ["15 + 1", "대", "방별 15대 + 교탁 1대\n(예비 1대 별도)"],
   ];
   const cw = (CW - 0.3 * 3) / 4;
   stats.forEach((st, i) => {
@@ -1061,19 +1075,19 @@ function bulletCard(s, { x, y, w, h, title, lines, fill = C.white, size = 11 }) 
       fontFace: F, fontSize: 10, color: C.muted, lineSpacingMultiple: 1.2,
     });
   });
-  caption(s, "코드 줄 수: git HEAD 기준 app/·lib/ .ts·.tsx, e2e/, firmware/src·include", 4.72, { size: 8.5 });
+  caption(s, "코드 줄 수는 2026-10-20 커밋 88eb16f 기준(app/·lib/ .ts·.tsx, e2e/, firmware/src·include)", 4.72, { size: 10 });
 }
 
 // ───────────────────────────────────────────────────────────── 24 한계와 다음
 {
   const s = sheet(
     "한계와 다음 단계",
-    "남은 과제입니다. 한계 세 가지와 각각의 다음 단계를 정리했습니다.\n특히 캡스톤 점수에 붙인 자리 코드나 학생 인증을 보드 제어까지 넓히면, 앞에서 막지 못한다고 적은 방 사칭 문제를 구조적으로 막을 수 있습니다.",
+    "남은 과제입니다. 한계 세 가지와 각각의 다음 단계를 정리했습니다.\n보드 반응이 늦은 주된 원인은 폴링 주기보다 펌웨어에 있습니다. 보드 루프가 측정값을 보내는 동안 막히고, 요청마다 보안 연결을 새로 맺습니다.\n그래서 펌웨어를 논블로킹으로 바꾸고 연결을 재사용하는 것이 먼저이고, 실시간 구독은 그다음입니다.\n특히 캡스톤 점수에 붙인 자리 코드나 학생 인증을 보드 제어까지 넓히면, 앞에서 막지 못한다고 적은 방 사칭 문제를 구조적으로 막을 수 있습니다.",
     "검증"
   );
   const rows = [
     ["보드 제어·리더보드의 방 사칭", "캡스톤 점수의 자리 코드 또는 학생 인증 확대"],
-    ["폴링이라 보드 반응 5~16초", "망이 허용되면 실시간 구독 병행"],
+    ["보드 루프가 전송 중 막혀 반응 5~16초", "펌웨어 논블로킹·연결 재사용, 이후 실시간 구독"],
     ["판정 대상이 딸기 한 작물", "같은 흐름으로 작물 추가"],
   ];
   const cw = (CW - 0.4) / 2;
