@@ -2,13 +2,16 @@
 
 // ━━━ 스마트팜 관리 (/teacher/care) — 수업 뒤에도 15대 식물을 돌보는 화면 (2026-10-20) ━━━
 //   ▸ 방마다 지금 흙 수분·온습도·보드 상태·흙 수분 흐름·물 준 흔적을 한 장에 보고, 급한 방부터 줄 세운다.
-//   ▸ 읽기 전용(anon GET 만). 물은 보드 앞에서 준다. 데이터 읽기·판정은 ./care.ts.
+//   ▸ 읽기는 anon GET. 물 주기는 테스트 모드 기기에서 /api/device 로(서버가 꺼진 보드는 거절, EDU_PUMP_LOCK 이면
+//     테스트 모드만). 데이터 읽기·판정은 ./care.ts.
 //   ▸ 휴대폰에 띄워 둘 화면이라 탭이 가려져 있는 동안은 새로 고치지 않는다.
 import Link from "next/link";
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { Droplets, Sprout, TriangleAlert } from "lucide-react";
-import { eduConfigured, secondsSince, serverNow, type EduReading } from "@/lib/eduSupabase";
+import { DeviceApiError, eduConfigured, secondsSince, serverNow, startDevicePump, type EduReading } from "@/lib/eduSupabase";
+import { markPumpSent, pumpWaitLeftMs } from "@/lib/pumpClock";
 import { safeGet, safeSet } from "@/lib/sim";
+import { useTestMode } from "@/lib/testMode";
 import { useLang } from "@/lib/lang";
 import { LangToggle } from "../../control/shared";
 import {
@@ -33,6 +36,12 @@ import {
 const LATEST_MS = 30_000;
 const TREND_CHECK_MS = 5 * 60_000;
 const THRESHOLD_KEY = "dg_care_threshold";
+// 보드 쿨다운 55초는 물이 나오기 시작한 순간부터 세고, 명령이 닿기까지 실측 최대 45초가 걸린다.
+// 요청 시각부터 120초를 두어야 두 번째 명령이 보드에서 조용히 건너뛰어지지 않는다.
+const CARE_GAP_MS = 120_000;
+const WARN_OVER = 20; // 흙 수분이 기준보다 이만큼(%p) 넘게 높으면 확인창에 알린다
+
+type PumpNote = { busy?: boolean; ok?: boolean; text: string; testLink?: boolean };
 
 const COPY = {
   ko: {
@@ -40,7 +49,7 @@ const COPY = {
     badge: "선생님용",
     back: "수업 현황으로",
     title: "스마트팜 관리",
-    desc: "15개 방의 흙 수분과 보드 상태입니다. 지금 값은 30초마다 새로 고칩니다. 흐름은 24시간 보기에서 30분, 7일 보기에서 3시간 간격의 표본입니다. 이 화면은 보기 전용이며 펌프를 움직이지 않습니다.",
+    desc: "15개 방의 흙 수분과 보드 상태입니다. 지금 값은 30초마다 새로 고칩니다. 흐름은 24시간 보기에서 30분, 7일 보기에서 3시간 간격의 표본입니다. 테스트 모드를 켠 기기에서는 켜져 있는 방에 4초 동안 물을 줄 수 있습니다.",
     notConfigured: "교육용 데이터베이스가 설정되지 않은 빌드라 보드 값을 읽을 수 없습니다.",
     readFailed: "일부 방의 값을 읽지 못했습니다. 인터넷과 교육용 데이터베이스 상태를 확인해 주세요. 칸에는 마지막으로 받은 값이 남아 있습니다.",
     status: { water: "물 필요", sensor: "센서 확인", off: "보드 꺼짐", ok: "괜찮음" } as Record<CareStatus, string>,
@@ -69,13 +78,32 @@ const COPY = {
       s < 60 ? `${s}초 전` : s < 3600 ? `${Math.floor(s / 60)}분 전` : s < 86400 ? `${Math.floor(s / 3600)}시간 전` : `${Math.floor(s / 86400)}일 전`,
     start: (r: string) => `${r} 전`,
     now: "지금",
+    pumpButton: "물 주기 (4초)",
+    pumpBusy: "보내는 중",
+    pumpConfirm: (r: string, soil: number | null, ago: string, th: number) =>
+      [
+        `${r}번 방에 4초 동안 물을 줍니다.`,
+        soil != null && `지금 흙 수분 ${soil}% (${ago} 측정)`,
+        soil != null && soil >= th + WARN_OVER && `흙 수분이 물 필요 기준(${th}%)보다 ${WARN_OVER}%p 넘게 높습니다.`,
+        !soil && "흙 수분 값이 없거나 0%라 흙 상태를 알 수 없습니다.",
+        "보낼까요?",
+      ].filter(Boolean).join("\n"),
+    pumpSent: "급수 명령을 보냈습니다. 보드가 가져가면 4초 동안 물을 줍니다. 2분 뒤 다시 누를 수 있습니다.",
+    pumpWait: "다음 물 주기까지 2분 안쪽으로 기다리는 중입니다.",
+    boardOff: "보드가 2분 넘게 측정값을 보내지 않아 명령을 보내지 않았습니다. 보드 전원과 와이파이를 확인해 주세요.",
+    locked: "테스트 모드가 꺼져 있어 보내지 않았습니다. 테스트 모드를 다시 켜 주세요.",
+    cooldown: (s: number) => `이 방은 방금 물을 받았습니다. ${s}초 뒤에 다시 눌러 주세요.`,
+    rateLimited: "요청이 잦습니다. 1분 뒤에 다시 눌러 주세요.",
+    pumpUnknown: "명령이 전달됐는지 확인하지 못했습니다. 2분쯤 뒤 흙 수분이 오르지 않았으면 다시 눌러 주세요.",
+    testHint: "물 주기 버튼은 테스트 모드를 켠 기기에서만 나타납니다.",
+    testLink: "테스트 모드 켜기",
   },
   en: {
     labName: "Smart Farm Lab",
     badge: "Teacher",
     back: "Back to class status",
     title: "Farm care",
-    desc: "Soil moisture and board status for the 15 rooms. Current values refresh every 30 seconds. Trends are sampled every 30 minutes (24 hours) or every 3 hours (7 days). This page is view only and never runs the pumps.",
+    desc: "Soil moisture and board status for the 15 rooms. Current values refresh every 30 seconds. Trends are sampled every 30 minutes (24 hours) or every 3 hours (7 days). On a device with test mode on, you can water rooms whose board is on for 4 seconds.",
     notConfigured: "This build has no practice database, so board values can't be read.",
     readFailed: "Some rooms couldn't be read. Check your internet and the practice database. Cards keep the last values received.",
     status: { water: "Needs water", sensor: "Check sensor", off: "Board off", ok: "OK" } as Record<CareStatus, string>,
@@ -104,6 +132,25 @@ const COPY = {
       s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`,
     start: (r: string) => `${r} ago`,
     now: "Now",
+    pumpButton: "Water (4 s)",
+    pumpBusy: "Sending",
+    pumpConfirm: (r: string, soil: number | null, ago: string, th: number) =>
+      [
+        `Water room ${r} for 4 seconds.`,
+        soil != null && `Soil moisture now ${soil}% (measured ${ago})`,
+        soil != null && soil >= th + WARN_OVER && `Soil moisture is already over ${WARN_OVER} points above the needs-water level (${th}%).`,
+        !soil && "No soil reading or 0%, so the soil state is unknown.",
+        "Send?",
+      ].filter(Boolean).join("\n"),
+    pumpSent: "Watering command sent. The board waters for 4 seconds when it picks it up. You can press again in 2 minutes.",
+    pumpWait: "Waiting up to 2 minutes before the next watering.",
+    boardOff: "The board hasn't sent readings for over 2 minutes, so nothing was sent. Check its power and Wi-Fi.",
+    locked: "Test mode is off, so nothing was sent. Turn test mode on again.",
+    cooldown: (s: number) => `This room was just watered. Try again in ${s} s.`,
+    rateLimited: "Too many requests. Try again in a minute.",
+    pumpUnknown: "Couldn't confirm the command was delivered. If soil moisture hasn't risen in about 2 minutes, press again.",
+    testHint: "Watering buttons appear only on a device with test mode on.",
+    testLink: "Turn on test mode",
   },
 };
 
@@ -139,6 +186,8 @@ export default function CarePage() {
   const [now, setNow] = useState(0);
   const [range, setRange] = useState<RangeKey>("day");
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
+  const testOn = useTestMode();
+  const [pumpNote, setPumpNote] = useState<Record<string, PumpNote>>({});
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- 저장된 기준은 마운트 뒤에만 읽을 수 있다(SSR 과 첫 렌더 일치)
   useEffect(() => setThreshold(readThreshold()), []);
@@ -209,6 +258,28 @@ export default function CarePage() {
     safeSet(THRESHOLD_KEY, String(n));
   };
 
+  const water = async (room: string, deviceId: string, soil: number | null, age: number | null) => {
+    if (!window.confirm(c.pumpConfirm(room, soil, c.ago(age ?? 0), threshold))) return;
+    const note = (n: PumpNote) => setPumpNote((p) => ({ ...p, [room]: n }));
+    note({ busy: true, text: c.pumpBusy });
+    try {
+      await startDevicePump(deviceId);
+      markPumpSent(room);
+      note({ ok: true, text: c.pumpSent });
+    } catch (e) {
+      const err = e instanceof DeviceApiError ? e : null;
+      if (err?.code === "BOARD_OFF") note({ text: c.boardOff });
+      else if (err?.code === "PUMP_LOCKED" || err?.code === "TEACHER_ONLY") note({ text: c.locked, testLink: true });
+      else if (err?.code === "PUMP_COOLDOWN") note({ text: c.cooldown(Math.ceil((err.waitMs ?? 55_000) / 1000)) });
+      else if (err?.code === "RATE_LIMITED") note({ text: c.rateLimited });
+      else {
+        // 네트워크·시간 초과·상류 오류: 명령이 나갔는지 알 수 없으니 나간 것으로 보고 2분 잠근다
+        markPumpSent(room);
+        note({ text: c.pumpUnknown });
+      }
+    }
+  };
+
   const cards = CARE_ROOMS.map(({ room, deviceId }) => {
     const last = latest[deviceId] ?? null;
     const age = last && now ? secondsSince(last.created_at, now) : null;
@@ -217,7 +288,7 @@ export default function CarePage() {
     // 흐름 끝에 지금 값을 붙인다(표본은 최대 간격만큼 늦다). 꺼진 보드의 옛 값은 붙이지 않는다
     const points = [...(trends[`${range}:${deviceId}`] ?? [])];
     if (last?.soil != null && board !== "off" && board !== "never") points.push({ t: now, soil: last.soil });
-    return { room, last, age, board, status, soil: last?.soil ?? null, points, water: lastWatering(points) };
+    return { room, deviceId, last, age, board, status, soil: last?.soil ?? null, points, water: lastWatering(points) };
   }).sort(byUrgency);
 
   const counts = (["water", "sensor", "off", "ok"] as CareStatus[]).map((s) => ({
@@ -292,6 +363,14 @@ export default function CarePage() {
                 ))}
               </div>
               {now > 0 && <span className="ml-auto text-xs text-txt3 whitespace-nowrap">{c.updated(when(now))}</span>}
+              {!testOn && (
+                <p className="w-full min-w-0 border-t border-brd pt-3 text-sm text-txt2 leading-7">
+                  {c.testHint}{" "}
+                  <Link href="/teacher/test" className="inline-block font-bold text-g1 underline underline-offset-4 whitespace-nowrap">
+                    {c.testLink}
+                  </Link>
+                </p>
+              )}
             </section>
 
             {failed && (
@@ -305,6 +384,11 @@ export default function CarePage() {
               {cards.map((x, index) => {
                 const tone = TONE[x.status];
                 const stale = x.board === "off";
+                const note = pumpNote[x.room];
+                const canWater = testOn && x.board === "on";
+                // 마운트 뒤에만 잰다(now 가 0 이면 서버 렌더). 다시 열리는 것은 30초 갱신이 맡는다
+                const waiting = now > 0 && pumpWaitLeftMs(x.room, CARE_GAP_MS) > 0;
+                const noteText = note && !note.busy ? note.text : canWater && waiting ? c.pumpWait : "";
                 if (x.status === "off") {
                   if (index > 0 && cards[index - 1].status === "off") return null;
                   return (
@@ -378,6 +462,30 @@ export default function CarePage() {
                           <p className="col-span-2 text-xs font-bold text-orange flex items-start gap-1 mt-1">
                             <TriangleAlert aria-hidden="true" className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                             <span>{x.last?.soil === 0 || x.last?.soil == null ? c.soilZero : c.airMissing}</span>
+                          </p>
+                        )}
+                        {canWater && (
+                          <button
+                            type="button"
+                            disabled={note?.busy || waiting}
+                            onClick={() => water(x.room, x.deviceId, x.soil, x.age)}
+                            className="col-span-2 mt-3 mb-1 min-h-12 w-full rounded-xl border border-g1 bg-g1 px-4 py-3 text-sm font-bold text-bg-card whitespace-nowrap inline-flex items-center justify-center gap-2 disabled:border-brd disabled:bg-bg-main disabled:text-txt3 disabled:cursor-not-allowed"
+                          >
+                            <Droplets aria-hidden="true" className="w-4 h-4 shrink-0" />
+                            {note?.busy ? c.pumpBusy : c.pumpButton}
+                          </button>
+                        )}
+                        {(canWater || note) && (
+                          <p role="status" className={`col-span-2 min-w-0 mb-2 text-sm leading-6 empty:hidden ${note && !note.busy && !note.ok ? "rounded-lg bg-[#FFF8E7] px-3 py-2.5 font-bold text-orange" : "text-txt2"}`}>
+                            {noteText}
+                            {note?.testLink && (
+                              <>
+                                {" "}
+                                <Link href="/teacher/test" className="inline-block font-bold text-g1 underline underline-offset-4 whitespace-nowrap">
+                                  {c.testLink}
+                                </Link>
+                              </>
+                            )}
                           </p>
                         )}
                       </div>

@@ -291,6 +291,18 @@ export function teacherOnlyText(e: unknown, lang: Lang): string | null {
     : "교사용 방 보드는 테스트 모드를 켠 PC에서만 움직여요. /teacher에서 테스트 모드를 다시 켜 주세요.";
 }
 
+/** 펌프 명령이 서버에서 거절된 이유(보드 꺼짐·물 주기 잠금) 안내. 다른 오류면 null */
+export function pumpRefusalText(e: unknown, lang: Lang): string | null {
+  if (!(e instanceof DeviceApiError)) return null;
+  if (e.code === "BOARD_OFF")
+    return lang === "en"
+      ? "The board hasn't sent readings for over 2 minutes, so the command wasn't sent. Check the board's power and Wi-Fi."
+      : "보드가 2분 넘게 측정값을 보내지 않아 명령을 보내지 않았어요. 보드 전원과 와이파이를 확인해 주세요.";
+  if (e.code === "PUMP_LOCKED")
+    return lang === "en" ? "Watering is locked right now. Please tell your teacher." : "지금은 물 주기가 잠겨 있어요. 선생님께 알려 주세요.";
+  return null;
+}
+
 async function patchDevice(
   deviceId: string,
   body: Partial<Pick<EduDevice, "led_on" | "fan_on" | "pump_on" | "lcd_name" | "probe_pin">>

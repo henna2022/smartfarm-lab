@@ -17,6 +17,7 @@ import {
   setDeviceFan,
   DeviceApiError,
   teacherOnlyText,
+  pumpRefusalText,
   EduReading,
 } from "@/lib/eduSupabase";
 import { markPumpSent, pumpWaitLeftMs } from "@/lib/pumpClock";
@@ -394,7 +395,7 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
         cooldownLeft,
       });
     } catch (e) {
-      setError(teacherOnlyText(e, lang) ?? c.fetchError);
+      setError(teacherOnlyText(e, lang) ?? pumpRefusalText(e, lang) ?? c.fetchError);
     } finally {
       busyRef.current = false;
       setBusy(false);

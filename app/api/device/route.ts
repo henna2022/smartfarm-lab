@@ -13,6 +13,8 @@ import { TEST_COOKIE, validTestCookie } from "@/lib/testModeCookie";
 //   ▸ 인증이 없는 수업용 구조라 "요청한 브라우저가 정말 그 방인지"는 서버도 알 수
 //     없다. 이 라우트가 없애는 건 임의 값·임의 핀·무제한 반복이지, 방 사칭이 아니다.
 //     방 사칭까지 막으려면 학생 인증이 필요하다 (수업 범위 밖).
+//   ▸ 수업 밖에 보드를 켜 둘 때는 EDU_PUMP_LOCK=1 로 펌프 명령을 테스트 모드 기기에만 연다.
+//     꺼진 보드(마지막 측정값이 120초보다 오래됨)에는 펌프 명령을 보내지 않는다(BOARD_OFF).
 //   ▸ 서비스 키(EDU_SUPABASE_SERVICE_KEY)가 설정돼 있으면 그 키로, 없으면 기존처럼
 //     anon 키로 상류에 쓴다. 덕분에 이 라우트를 먼저 배포해도 동작이 그대로다
 //     (migration-005 는 서비스 키를 넣은 뒤에 적용한다).
@@ -22,12 +24,13 @@ const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
 const ANON_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
 const SERVICE_KEY = process.env.EDU_SUPABASE_SERVICE_KEY;
 
-// 앱이 실제로 여는 보드만 — 방 번호 1~15(+예비 16)가 esp32-01~16 에 1:1로 붙는다.
+// 앱이 실제로 여는 보드만 받는다. 방 번호 1~15 가 esp32-01~15 에 1:1로 붙는다. 예비 esp32-16 은 어느 화면도
+// 열지 않아 받지 않는다(열어 두면 아무도 보지 않는 보드를 누구나 움직일 수 있다).
 // 교탁 시연 보드 esp32-00 은 교사용 방(lib/sim 의 TEACHER_ROOM, 2026-10-18 본인 결정)이 쓴다.
 // 주소(?room=0)만 알면 누구나 그 방에 들어올 수 있어, 00 번 명령은 테스트 모드 쿠키
 // (선생님 비밀번호로 켠 PC, lib/testModeCookie.ts)가 있을 때만 받는다(TEACHER_ONLY).
 // 아래 분당 제한·보드별 제한·펌프 쿨다운은 00 번도 똑같이 받는다.
-const DEVICE_ID = /^esp32-(0[0-9]|1[0-6])$/;
+const DEVICE_ID = /^esp32-(0[0-9]|1[0-5])$/;
 const TEACHER_DEVICE = "esp32-00";
 // firmware/src/main.cpp 화이트리스트 · supabase/migration-004 제약과 같은 목록
 const PROBE_PINS = [18, 19, 23, 26, 27];
@@ -39,10 +42,12 @@ const LCD_NAME = /^[A-Za-z0-9 ]{1,16}$/;
 // 최대 2건(LED·팬)을 보낸다 → 분당 180 이상은 정상 사용으로 보기 어렵다.
 const ipLimit = createRateLimiter({ windowMs: 60_000, max: 240 });
 
-// 보드 한 대 기준 상한 — IP 제한만 두면 한 브라우저가 240회를 16대에 흩뿌려
+// 보드 한 대 기준 상한. IP 제한만 두면 한 브라우저가 240회를 한 보드에 몰아
 // 남의 방 펌프를 계속 눌러댈 수 있다. 실물 연동은 10초마다 평가하며 한 번에
 // 최대 2건(LED·팬)을 보내므로, 보드 하나당 분당 40이면 정상 사용에 넉넉하다.
-const deviceLimit = createRateLimiter({ windowMs: 60_000, max: 40, maxKeys: 100 });
+// 키는 「보드|IP」다. 보드 이름만으로 세면 밖에서 무해한 요청(led_on:false)을 분당 41번
+// 보내는 것만으로 그 방 학생의 정상 조작이 1분씩 429 가 된다.
+const deviceLimit = createRateLimiter({ windowMs: 60_000, max: 40, maxKeys: 500 });
 
 // 펌프 쿨다운 — 보드 자신이 지키는 침수 방지 쿨다운(firmware/src/main.cpp
 // PUMP_COOLDOWN_MS)과 같은 값. lib/pumpClock.ts 는 이 시각을 브라우저
@@ -58,9 +63,20 @@ const deviceLimit = createRateLimiter({ windowMs: 60_000, max: 40, maxKeys: 100 
 // createRateLimiter가 아니라 createCooldownGate를 쓴다: 슬라이딩 윈도우는 막힌
 // 재시도까지 창을 늘려 라이브락이 되고(재시도가 55초 창보다 촘촘하면 영원히 안
 // 풀림), 상류가 실패해도 판정 전에 이미 슬롯을 하나 태운다. 쿨다운 게이트는
-// start()를 상류 성공 뒤에만 불러 두 문제를 함께 막는다.
+// 상류에 묻기 전에 start()로 자리를 잡고, 상류가 실패하면 cancel()로 되돌린다.
+// 확인과 기록 사이에 await 가 끼면 동시에 온 요청이 모두 통과하기 때문이다.
 const PUMP_COOLDOWN_MS = 55_000;
 const pumpCooldown = createCooldownGate({ windowMs: PUMP_COOLDOWN_MS, maxKeys: 100 });
+
+// 수업 기간이 끝나고 보드를 켜 둔 채 식물만 돌볼 때 Vercel 에 EDU_PUMP_LOCK=1 을 넣는다. 그러면 펌프를 움직이는
+// 명령(pump_on:true·23번 탐구)은 테스트 모드 쿠키가 있는 기기에서만 받는다. 수업 기간에는 비워 둔다
+// (켜 두면 학생 STEP 3 물 주기·23번 탐구·캡스톤 실물 급수가 막힌다). 시험이 켜고 끄므로 요청마다 읽는다.
+const pumpLocked = () => process.env.EDU_PUMP_LOCK?.trim() === "1";
+const PUMP_PIN = 23;
+// 펌프 명령 직전 「보드가 살아 있나」 기준. lib/eduSupabase hasFreshReading(STEP 3 실물 판정·캡스톤 연동)과 같은 120초.
+// 서버 시계보다 1분 넘게 앞선 측정값은 위조로 보고 꺼진 것으로 친다(migration-010 이 시각을 DB 에서 정하기 전 행).
+const BOARD_FRESH_MS = 120_000;
+const CLOCK_SLACK_MS = 60_000;
 
 type Patch = Partial<{
   led_on: boolean;
@@ -140,12 +156,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "BAD_PATCH", why: checked.why }, { status: 400 });
   }
 
+  // 펌프를 움직이는 명령. 잠금은 상류로 안 나갈 요청이라 아래 요청 제한보다 먼저 거른다
+  const movesPump = checked.patch.pump_on === true || checked.patch.probe_pin === PUMP_PIN;
+  if (movesPump && pumpLocked() && !validTestCookie(req.cookies.get(TEST_COOKIE)?.value)) {
+    return NextResponse.json({ error: "PUMP_LOCKED" }, { status: 403 });
+  }
+
   // IP 상한도 **상류에 실제로 나갈 요청만** 센다.
   //   앞에 두면 규격을 벗어난 요청(엉터리 deviceId·patch)만으로 한도를 태울 수 있다.
   //   교실은 NAT 로 공인 IP 하나를 공유하므로, 학생 한 명이 400 만 받는 요청을 240번
   //   보내면 **그 순간부터 60초 동안 반 전체의 보드 제어가 429** 가 된다 — 아래
   //   보드별 상한과 정확히 같은 이유다(제한이 공격 도구가 되면 안 된다).
-  if (ipLimit.over(clientIp(req))) {
+  const ip = clientIp(req);
+  if (ipLimit.over(ip)) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
@@ -154,27 +177,45 @@ export async function POST(req: NextRequest) {
   //   ▸ 값 검사 뒤에 — 앞에 두면 엉터리 patch 를 40번 보내는 것만으로 그 방의
   //     한도를 태워, 정작 그 방 학생의 정상 조작이 1분간 429가 된다. 상류에
   //     닿지도 않는 요청으로 남의 방을 막을 수 있으면 제한이 공격 도구가 된다.
-  if (deviceLimit.over(deviceId)) {
+  if (deviceLimit.over(`${deviceId}|${ip}`)) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
   // pump_on:true 요청만 쿨다운을 본다 — 끄는 요청(pump_on:false)·펌프와 무관한
   // patch(LED·팬·LCD·핀)는 그대로 통과시킨다. 위 lib/pumpClock.ts 주석 참고.
-  // remaining()은 조회만 할 뿐 기록을 남기지 않는다 — 슬롯 소비는 상류 성공 뒤
-  // start()에서만 일어난다(아래).
+  // 통과하면 곧바로 start()로 자리를 잡고, 상류가 실패하면 아래 catch·실패 분기에서 cancel()로 되돌린다.
   const isPumpOn = checked.patch.pump_on === true;
   if (isPumpOn) {
     const leftMs = pumpCooldown.remaining(deviceId);
     if (leftMs > 0) {
       return NextResponse.json({ error: "PUMP_COOLDOWN", waitMs: leftMs }, { status: 429 });
     }
+    pumpCooldown.start(deviceId);
   }
+  let sent = false;
 
   // 서비스 키가 있으면 그것으로 — anon 쓰기를 DB에서 잠근 뒤에도 이 경로만 살아 있다
   const key = SERVICE_KEY || ANON_KEY;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
+    // 꺼진 보드에는 펌프 명령을 보내지 않는다. 보드는 켜지자마자, 측정값을 하나도 보내기 전에 남은 pump_on 을
+    // 읽고 4초 급수한다(firmware/src/main.cpp loop). 이미 남은 명령은 migration-010 매분 정리가 지운다.
+    if (movesPump) {
+      const lastRes = await fetch(
+        `${EDU_URL}/rest/v1/sensor_readings?device_id=eq.${encodeURIComponent(deviceId)}&select=created_at&order=created_at.desc&limit=1`,
+        { signal: controller.signal, cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${key}` } }
+      );
+      if (!lastRes.ok) {
+        console.error("device proxy: readings status", lastRes.status);
+        return NextResponse.json({ error: "UPSTREAM_ERROR", status: lastRes.status }, { status: 502 });
+      }
+      const [last] = (await lastRes.json()) as { created_at: string }[];
+      const age = last ? Date.now() - Date.parse(last.created_at) : NaN;
+      if (!(age >= -CLOCK_SLACK_MS && age <= BOARD_FRESH_MS)) {
+        return NextResponse.json({ error: "BOARD_OFF" }, { status: 409 });
+      }
+    }
     const res = await fetch(
       `${EDU_URL}/rest/v1/devices?id=eq.${encodeURIComponent(deviceId)}`,
       {
@@ -195,15 +236,16 @@ export async function POST(req: NextRequest) {
       console.error("device proxy: upstream status", res.status);
       return NextResponse.json({ error: "UPSTREAM_ERROR", status: res.status }, { status: 502 });
     }
-    // 실제로 물이 나가라는 명령이 상류까지 성공적으로 전달된 뒤에만 쿨다운을 시작한다 —
-    // 여기보다 앞에서 시작시키면 상류가 실패했을 때(네트워크 오류·5xx) 물은 안 나갔는데
-    // 슬롯만 소비되어, 곧바로 오는 정당한 재시도까지 PUMP_COOLDOWN 으로 거절하게 된다.
-    if (isPumpOn) pumpCooldown.start(deviceId);
+    // 실제로 물이 나가라는 명령이 상류까지 전달됐을 때만 미리 잡은 쿨다운을 남긴다.
+    // 상류가 실패했는데(네트워크 오류·5xx·보드 꺼짐) 남기면 물은 안 나갔는데 슬롯만
+    // 소비되어, 곧바로 오는 정당한 재시도까지 PUMP_COOLDOWN 으로 거절하게 된다.
+    sent = true;
     // PostgREST 는 배열로 돌려준다 — 클라이언트가 기대하는 형태 그대로 전달
     return NextResponse.json(await res.json());
   } catch {
     return NextResponse.json({ error: "FETCH_FAILED" }, { status: 502 });
   } finally {
     clearTimeout(timer);
+    if (isPumpOn && !sent) pumpCooldown.cancel(deviceId);
   }
 }

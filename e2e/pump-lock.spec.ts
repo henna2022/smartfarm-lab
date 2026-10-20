@@ -1,0 +1,172 @@
+import { test, expect } from "@playwright/test";
+import Module from "node:module";
+import { join } from "node:path";
+import { NextRequest } from "next/server";
+
+// ━━━ 펌프 명령 서버 판정 (/api/device 잠금·꺼진 보드, /api/test-mode 시도 제한) 2026-10-20 ━━━
+//   ▸ 브라우저도 서버도 띄우지 않는다. 라우트 함수를 Node 에서 직접 부르고, 상류 fetch 는 가짜 주소
+//     (https://stub.invalid) 만 받는 목으로 바꾼다. 다른 주소로 나가려 하면 바로 던지므로 운영 DB·보드에 닿지 않는다.
+//   ▸ 라우트 안쪽의 「@/」 별칭은 test-mode-fill.spec 과 같은 해석 훅으로 푼다.
+//   ▸ 라우트의 메모리 제한·쿨다운이 사례 사이에 남으므로 사례마다 다른 보드·IP 를 쓴다.
+
+type ResolveFilename = (this: unknown, request: string, ...rest: unknown[]) => string;
+const moduleWithResolve = Module as unknown as { _resolveFilename: ResolveFilename };
+const resolveFilename = moduleWithResolve._resolveFilename;
+moduleWithResolve._resolveFilename = function (request, ...rest) {
+  const mapped = request.startsWith("@/") ? join(process.cwd(), request.slice(2)) : request;
+  return resolveFilename.call(this, mapped, ...rest);
+};
+
+const STUB = "https://stub.invalid";
+const ENV: Record<string, string | undefined> = {
+  NEXT_PUBLIC_EDU_SUPABASE_URL: STUB,
+  NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY: "stub",
+  EDU_SUPABASE_SERVICE_KEY: "stub",
+  EDU_TEST_SECRET: "e2e-pump-lock-secret-0123456789abcdef",
+  EDU_TEST_PIN: "12345678",
+  EDU_PUMP_LOCK: undefined,
+};
+const saved: Record<string, string | undefined> = {};
+const realFetch = globalThis.fetch;
+
+type Call = { method: string; url: string; body?: string };
+let calls: Call[] = [];
+let readings: () => Response = () => json([]);
+const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
+/** 마지막 측정값이 ageMs 전인 보드(null 이면 측정 기록 없음) */
+const lastReading = (ageMs: number | null) => () => json(ageMs == null ? [] : [{ created_at: new Date(Date.now() - ageMs).toISOString() }]);
+
+let device: typeof import("../app/api/device/route");
+let testMode: typeof import("../app/api/test-mode/route");
+let signTestCookie: (exp: string) => string;
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async () => {
+  for (const [k, v] of Object.entries(ENV)) {
+    saved[k] = process.env[k];
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.startsWith(`${STUB}/`)) throw new Error(`목 밖 주소로 나가려 함: ${url}`);
+    calls.push({ method: init?.method ?? "GET", url, body: typeof init?.body === "string" ? init.body : undefined });
+    if (url.includes("/rest/v1/sensor_readings")) return readings();
+    return json([{ id: "esp32-xx", pump_on: true }]);
+  }) as typeof fetch;
+  // 환경변수를 바꾼 뒤에 불러야 모듈 머리의 값(URL·키·서명 비밀·비밀번호)이 목을 가리킨다
+  device = await import("../app/api/device/route");
+  testMode = await import("../app/api/test-mode/route");
+  ({ signTestCookie } = await import("../lib/testModeCookie"));
+});
+
+test.afterAll(() => {
+  globalThis.fetch = realFetch;
+  for (const [k, v] of Object.entries(saved)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+});
+
+async function send(deviceId: string, patch: object, opts: { cookie?: string; ip?: string } = {}) {
+  calls = [];
+  const headers: Record<string, string> = { origin: "http://localhost", "content-type": "application/json", "x-real-ip": opts.ip ?? "10.0.0.1" };
+  if (opts.cookie) headers.cookie = `dg_tm=${opts.cookie}`;
+  const res = await device.POST(new NextRequest("http://localhost/api/device", { method: "POST", headers, body: JSON.stringify({ deviceId, patch }) }));
+  const body = (await res.json()) as { error?: string; waitMs?: number };
+  return { status: res.status, error: body.error, waitMs: body.waitMs, methods: calls.map((c) => c.method), calls: [...calls] };
+}
+
+const lock = (on: boolean) => {
+  if (on) process.env.EDU_PUMP_LOCK = "1";
+  else delete process.env.EDU_PUMP_LOCK;
+};
+
+test("펌프 잠금: EDU_PUMP_LOCK=1 이면 쿠키 없는 펌프 명령은 상류에 묻지도 않고 403, 테스트 모드 쿠키면 보낸다", async () => {
+  lock(true);
+  readings = lastReading(10_000);
+  const locked = await send("esp32-01", { pump_on: true });
+  expect([locked.status, locked.error, locked.calls.length]).toEqual([403, "PUMP_LOCKED", 0]);
+  const probe = await send("esp32-01", { probe_pin: 23 });
+  expect([probe.status, probe.error, probe.calls.length]).toEqual([403, "PUMP_LOCKED", 0]);
+
+  const ok = await send("esp32-02", { pump_on: true }, { cookie: signTestCookie(String(Date.now() + 60_000)) });
+  expect(ok.status).toBe(200);
+  expect(ok.methods).toEqual(["GET", "PATCH"]);
+
+  // 펌프와 무관한 명령은 잠금과 상관없이, 측정값도 묻지 않고 그대로 보낸다
+  const led = await send("esp32-08", { led_on: true });
+  expect([led.status, led.methods]).toEqual([200, ["PATCH"]]);
+  lock(false);
+});
+
+test("꺼진 보드: 마지막 측정값이 120초보다 오래됐거나 없거나 미래 시각이면 409, 확인이 실패하면 502, 어느 쪽도 PATCH 없음", async () => {
+  lock(false);
+  for (const [dev, age] of [["esp32-03", 10 * 60_000], ["esp32-04", null], ["esp32-09", -10 * 60_000]] as const) {
+    readings = lastReading(age);
+    const r = await send(dev, { pump_on: true });
+    expect([dev, r.status, r.error, r.methods]).toEqual([dev, 409, "BOARD_OFF", ["GET"]]);
+  }
+  readings = () => json({ message: "boom" }, 500);
+  const down = await send("esp32-05", { pump_on: true });
+  expect([down.status, down.error, down.methods]).toEqual([502, "UPSTREAM_ERROR", ["GET"]]);
+
+  // 거절된 요청은 쿨다운 자리를 돌려준다. 보드가 켜진 뒤 곧바로 다시 누르면 보낸다
+  readings = lastReading(5_000);
+  const retry = await send("esp32-03", { pump_on: true });
+  expect([retry.status, retry.methods]).toEqual([200, ["GET", "PATCH"]]);
+});
+
+test("켜진 보드: 30초 전 측정값이면 pump_on 만 한 번 PATCH 하고, 바로 다시 보내면 상류 없이 쿨다운 429", async () => {
+  lock(false);
+  readings = lastReading(30_000);
+  const r = await send("esp32-06", { pump_on: true });
+  expect(r.status).toBe(200);
+  const patches = r.calls.filter((c) => c.method === "PATCH");
+  expect(patches).toHaveLength(1);
+  expect(patches[0].url).toContain("devices?id=eq.esp32-06");
+  expect(JSON.parse(patches[0].body ?? "{}")).toEqual({ pump_on: true });
+
+  const again = await send("esp32-06", { pump_on: true });
+  expect([again.status, again.error, again.calls.length]).toEqual([429, "PUMP_COOLDOWN", 0]);
+  expect(again.waitMs).toBeGreaterThan(50_000);
+});
+
+test("23번 탐구는 펌프 명령으로 보고 꺼진 보드면 409, 다른 핀은 측정값을 묻지 않고 보낸다. 예비 보드 16번은 받지 않는다", async () => {
+  lock(false);
+  readings = lastReading(10 * 60_000);
+  const pin23 = await send("esp32-07", { probe_pin: 23 });
+  expect([pin23.status, pin23.error, pin23.methods]).toEqual([409, "BOARD_OFF", ["GET"]]);
+  const pin18 = await send("esp32-07", { probe_pin: 18 });
+  expect([pin18.status, pin18.methods]).toEqual([200, ["PATCH"]]);
+
+  const spare = await send("esp32-16", { pump_on: true });
+  expect([spare.status, spare.error, spare.calls.length]).toEqual([400, "BAD_DEVICE_ID", 0]);
+});
+
+test("보드별 상한은 보드와 IP 를 함께 센다: 다른 IP 가 한도를 다 써도 이 IP 의 조작은 막히지 않는다", async () => {
+  lock(false);
+  for (let i = 0; i < 41; i++) await send("esp32-10", { led_on: false }, { ip: "10.9.9.9" });
+  const burned = await send("esp32-10", { led_on: false }, { ip: "10.9.9.9" });
+  expect(burned.status).toBe(429);
+  const mine = await send("esp32-10", { led_on: true }, { ip: "10.0.0.2" });
+  expect(mine.status).toBe(200);
+});
+
+test("테스트 모드 비밀번호: 틀린 시도가 한도에 닿으면 그동안은 맞는 비밀번호도 429", async () => {
+  const pin = (p: string, ip: string) =>
+    testMode.POST(
+      new NextRequest("http://localhost/api/test-mode", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": ip },
+        body: JSON.stringify({ pin: p }),
+      })
+    );
+  for (let i = 0; i < 8; i++) expect((await pin(`wrong-${i}`, "10.7.7.7")).status).toBe(403);
+  expect((await pin("12345678", "10.7.7.7")).status).toBe(429);
+  // 같은 비밀번호가 다른 IP 에서는 통과한다(위 429 가 비밀번호 탓이 아님을 확인)
+  const ok = await pin("12345678", "10.7.7.8");
+  expect(ok.status).toBe(200);
+  expect(ok.headers.get("set-cookie") ?? "").toContain("dg_tm=");
+});

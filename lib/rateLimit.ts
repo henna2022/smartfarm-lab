@@ -76,15 +76,17 @@ export function createRateLimiter(opts: {
 //   요청이 계속 들어오면(예: 학생이 실패 안내를 보고 바로 다시 누름) 창이 계속
 //   밀려 영원히 안 풀리는 라이브락이 된다. 이 게이트는 키마다 "마지막으로 동작을
 //   실제로 시작시킨 시각" 하나만 기억한다: remaining()은 그 시각을 절대 갱신하지
-//   않는 읽기 전용 조회이고, start()를 직접 부를 때만(=상류 동작이 실제로 성공했을
-//   때만) 그 시각이 새로 찍힌다. 그래서 ① 막힌 재시도를 아무리 반복해도 첫 통과
-//   시각+windowMs에 정확히 풀리고, ② 상류가 실패해 실제로는 동작이 안 나갔다면
-//   그 슬롯이 소비되지 않는다.
+//   않는 읽기 전용 조회이고, start()를 직접 부를 때만 그 시각이 새로 찍힌다. 그래서
+//   ① 막힌 재시도를 아무리 반복해도 첫 통과 시각+windowMs에 정확히 풀리고, ② 상류가
+//   실패해 실제로는 동작이 안 나갔다면 cancel()로 그 슬롯을 돌려준다(start()로 먼저
+//   자리를 잡아 두어야 확인과 기록 사이의 await 동안 동시 요청이 함께 통과하지 않는다).
 export interface CooldownGate {
   /** 지금 쿨다운 중이면 남은 ms(>0)를, 아니면 0을 돌려준다. 호출만으로는 기록을 남기지 않는다. */
   remaining(key: string): number;
-  /** 쿨다운을 지금 이 시각부터 새로 시작한다 — 실제로 동작이 성공한 뒤에만 불러야 한다. */
+  /** 쿨다운을 지금 이 시각부터 새로 시작한다. 동작이 실패하면 cancel() 로 되돌린다. */
   start(key: string): void;
+  /** start() 로 미리 잡아 둔 자리를 되돌린다. 상류가 실패해 동작이 안 나갔을 때 쓴다 */
+  cancel(key: string): void;
 }
 
 export function createCooldownGate(opts: { windowMs: number; maxKeys?: number }): CooldownGate {
@@ -105,6 +107,9 @@ export function createCooldownGate(opts: { windowMs: number; maxKeys?: number })
           if (now - v >= windowMs) startedAt.delete(k);
         }
       }
+    },
+    cancel(key: string): void {
+      startedAt.delete(key);
     },
   };
 }

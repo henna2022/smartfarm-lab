@@ -2,7 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { blockWrites } from "./helpers";
 
 // ━━━ 스마트팜 관리 /teacher/care (2026-10-20) ━━━
-//   ▸ 수업 뒤에도 15대를 돌보는 보기 전용 화면. 측정값은 전부 목, GET·HEAD 아닌 요청은 모두 끊고 센다.
+//   ▸ 수업 뒤에도 15대를 돌보는 화면. 측정값은 전부 목, GET·HEAD 아닌 요청은 모두 끊고 센다.
+//   ▸ 물 주기(테스트 모드 기기, 켜진 방만)는 /api/device 를 목으로만 받는다. 실제 보드·DB 로는 나가지 않는다.
 //   ▸ 목: 1번 22%·5번 35%(물 필요), 2번 흙 0%(센서 확인), 4번 사흘 전(꺼짐), 3·6·7번 괜찮음, 나머지 기록 없음.
 
 const LATEST: Record<string, { soil: number; temp: number; hum: number; age: number }> = {
@@ -27,7 +28,7 @@ function trendRows(dev: string, url: string) {
   });
 }
 
-async function mockCare(page: Page) {
+async function mockCare(page: Page, { testOn = false } = {}) {
   const asked: string[] = [];
   const nonGet: string[] = [];
   await page.route("**/*", (r) => {
@@ -36,6 +37,7 @@ async function mockCare(page: Page) {
     return r.abort();
   });
   await blockWrites(page);
+  await page.route("**/api/test-mode", (r) => (r.request().method() === "GET" ? r.fulfill({ json: { on: testOn } }) : r.abort()));
   const now = Date.now();
   await page.route("**/rest/v1/sensor_readings**", (r) => {
     const url = decodeURIComponent(r.request().url());
@@ -51,6 +53,29 @@ async function mockCare(page: Page) {
 }
 
 const rooms = (page: Page) => page.locator("article h2").allTextContents();
+const WATER = "물 주기 (4초)";
+
+/** /api/device 목. 방마다 정한 응답을 주고 받은 본문을 모은다(등록 순서상 위 차단보다 먼저 걸린다) */
+async function mockDevice(page: Page, reply: (deviceId: string) => { status: number; json: unknown } | "abort") {
+  const sent: unknown[] = [];
+  await page.route("**/api/device", (r) => {
+    const body = r.request().postDataJSON() as { deviceId: string };
+    sent.push(body);
+    const out = reply(body.deviceId);
+    return out === "abort" ? r.abort() : r.fulfill({ status: out.status, json: out.json });
+  });
+  return sent;
+}
+
+/** 확인창 문구를 모으고 accept 면 수락, 아니면 취소 */
+function onDialogs(page: Page, accept: boolean) {
+  const texts: string[] = [];
+  page.on("dialog", (d) => {
+    texts.push(d.message());
+    return accept ? d.accept() : d.dismiss();
+  });
+  return texts;
+}
 const card = (page: Page, n: number) => page.locator("article", { has: page.getByRole("heading", { name: `${n}번 방`, exact: true }) });
 
 async function open(page: Page) {
@@ -80,7 +105,76 @@ test("스마트팜 관리: 급한 방부터 줄 세우고 상태를 글자로, �
   expect(asked).not.toContain("esp32-00");
   expect(asked).not.toContain("esp32-16");
   expect(new Set(asked).size).toBe(15);
+
+  // 테스트 모드가 아니면 물 주기 버튼은 어디에도 없고, 켜는 곳 안내만 있다
+  await expect(page.getByRole("button", { name: WATER })).toHaveCount(0);
+  await expect(page.getByText("물 주기 버튼은 테스트 모드를 켠 기기에서만 나타납니다.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "테스트 모드 켜기" })).toHaveAttribute("href", "/teacher/test");
   expect(nonGet).toEqual([]);
+});
+
+test("스마트팜 관리 물 주기: 테스트 모드면 켜진 방에만 버튼, 취소하면 보내지 않고 수락하면 그 보드에 pump_on 하나만", async ({ page }) => {
+  const { nonGet } = await mockCare(page, { testOn: true });
+  const sent = await mockDevice(page, () => ({ status: 200, json: [{ id: "esp32-01", pump_on: true }] }));
+  await open(page);
+  await expect(card(page, 1).getByRole("button", { name: WATER })).toBeVisible();
+  for (const n of [1, 2, 3, 5, 7]) await expect(card(page, n).getByRole("button", { name: WATER })).toHaveCount(1);
+  for (const n of [4, 6, 8]) await expect(card(page, n).getByRole("button", { name: WATER })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: WATER })).toHaveCount(5);
+  await expect(page.getByText("물 주기 버튼은 테스트 모드를 켠 기기에서만 나타납니다.")).toHaveCount(0);
+
+  const dismissed = onDialogs(page, false);
+  await card(page, 1).getByRole("button", { name: WATER }).click();
+  await expect.poll(() => dismissed.length).toBe(1);
+  expect(sent).toEqual([]);
+  page.removeAllListeners("dialog");
+
+  const texts = onDialogs(page, true);
+  await card(page, 1).getByRole("button", { name: WATER }).click();
+  await expect(card(page, 1).getByRole("status")).toContainText("급수 명령을 보냈습니다.");
+  expect(texts[0]).toContain("1번 방에 4초 동안 물을 줍니다.");
+  expect(texts[0]).toContain("22%");
+  expect(sent).toEqual([{ deviceId: "esp32-01", patch: { pump_on: true } }]);
+  await expect(card(page, 1).getByRole("button", { name: WATER })).toBeDisabled();
+  await expect(card(page, 5).getByRole("button", { name: WATER })).toBeEnabled();
+
+  await card(page, 3).getByRole("button", { name: WATER }).click();
+  await expect.poll(() => texts.length).toBe(2);
+  expect(texts[1]).toContain("20%p 넘게 높습니다");
+  await card(page, 2).getByRole("button", { name: WATER }).click();
+  await expect.poll(() => texts.length).toBe(3);
+  expect(texts[2]).toContain("알 수 없습니다");
+  expect(nonGet).toEqual([]);
+});
+
+test("스마트팜 관리 물 주기: 서버가 거절한 이유를 방마다 글로 알리고, 전달 여부를 모르면 2분 잠근다", async ({ page }) => {
+  await mockCare(page, { testOn: true });
+  await mockDevice(page, (id) =>
+    id === "esp32-01"
+      ? { status: 409, json: { error: "BOARD_OFF" } }
+      : id === "esp32-05"
+        ? { status: 403, json: { error: "PUMP_LOCKED" } }
+        : id === "esp32-07"
+          ? { status: 429, json: { error: "PUMP_COOLDOWN", waitMs: 30_000 } }
+          : "abort"
+  );
+  onDialogs(page, true);
+  await open(page);
+
+  await card(page, 1).getByRole("button", { name: WATER }).click();
+  await expect(card(page, 1).getByRole("status")).toContainText("2분 넘게 측정값을 보내지 않아");
+  await expect(card(page, 1).getByRole("button", { name: WATER })).toBeEnabled();
+
+  await card(page, 5).getByRole("button", { name: WATER }).click();
+  await expect(card(page, 5).getByRole("status")).toContainText("테스트 모드가 꺼져 있어 보내지 않았습니다.");
+  await expect(card(page, 5).getByRole("link", { name: "테스트 모드 켜기" })).toHaveAttribute("href", "/teacher/test");
+
+  await card(page, 7).getByRole("button", { name: WATER }).click();
+  await expect(card(page, 7).getByRole("status")).toContainText("30초 뒤에 다시 눌러 주세요.");
+
+  await card(page, 3).getByRole("button", { name: WATER }).click();
+  await expect(card(page, 3).getByRole("status")).toContainText("명령이 전달됐는지 확인하지 못했습니다.");
+  await expect(card(page, 3).getByRole("button", { name: WATER })).toBeDisabled();
 });
 
 test("스마트팜 관리: 물 필요 기준을 바꾸면 판정과 순서가 바뀌고, 다시 열어도 남는다", async ({ page }) => {
@@ -101,22 +195,25 @@ test("스마트팜 관리: 물 필요 기준을 바꾸면 판정과 순서가 �
   await expect(page.getByLabel("물 필요 기준")).toHaveValue("60");
 });
 
-test("스마트팜 관리: 390px 에서 가로 넘침이 없고 1440px 에서 칸이 본문 폭을 채운다", async ({ page }) => {
-  await mockCare(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+for (const testOn of [false, true]) {
+  test(`스마트팜 관리: 390px 에서 가로 넘침이 없고 1440px 에서 칸이 본문 폭을 채운다${testOn ? " (테스트 모드, 물 주기 버튼)" : ""}`, async ({ page }) => {
+    await mockCare(page, { testOn });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    if (testOn) await expect(page.getByRole("button", { name: WATER })).toHaveCount(5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const fill = await page.evaluate(() => {
-    const main = document.querySelector("main")!;
-    const cs = getComputedStyle(main);
-    const inner = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    const boxes = [...document.querySelectorAll("article")].map((a) => a.getBoundingClientRect());
-    return (Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left))) / inner;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fill = await page.evaluate(() => {
+      const main = document.querySelector("main")!;
+      const cs = getComputedStyle(main);
+      const inner = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const boxes = [...document.querySelectorAll("article")].map((a) => a.getBoundingClientRect());
+      return (Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left))) / inner;
+    });
+    expect(fill).toBeGreaterThan(0.95);
   });
-  expect(fill).toBeGreaterThan(0.95);
-});
+}
 
 test("선생님 화면 보드 현황에서 스마트팜 관리로 간다", async ({ page }) => {
   await mockCare(page);

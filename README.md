@@ -21,7 +21,7 @@
 | 마무리 퀴즈 | 골든벨 퀴즈 | 클라이언트 |
 | 선생님 확인 | 방 번호·스테이션 진행 코드(예: `R07-…`)를 전체화면으로 표시. 교사가 순회 없이 일괄 확인 | 로컬 (무서버) |
 
-선생님 전용 화면 `/teacher`에는 방별 리더보드(10초 갱신)·캡스톤 대결 순위표·AI 공통 시험(시험 내기·마감·방 기록 비우기)·테스트 모드 칸·「교사용 방 열기」(0번 방, 교탁 보드 esp32-00)·실습 데이터 초기화 패널이 있습니다. 방 배정 없이 열립니다. 딸린 화면은 `/teacher/board`(전자칠판 보기, 대결·시험 순위), `/teacher/codes`(자리 코드표), `/teacher/care`(15대 흙 수분 관리, 읽기 전용), `/teacher/test`(테스트 모드 켜기·끄기)입니다.
+선생님 전용 화면 `/teacher`에는 방별 리더보드(10초 갱신)·캡스톤 대결 순위표·AI 공통 시험(시험 내기·마감·방 기록 비우기)·테스트 모드 칸·「교사용 방 열기」(0번 방, 교탁 보드 esp32-00)·실습 데이터 초기화 패널이 있습니다. 방 배정 없이 열립니다. 딸린 화면은 `/teacher/board`(전자칠판 보기, 대결·시험 순위), `/teacher/codes`(자리 코드표), `/teacher/care`(15대 흙 수분 관리, 테스트 모드 기기에서 켜진 방에 물 주기), `/teacher/test`(테스트 모드 켜기·끄기)입니다.
 
 보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 격자 범위 검사 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요 · 요청 제한), `app/api/device`(보드 제어 쓰기 프록시 · IP/보드별 제한), `app/api/score`(리더보드 기록 쓰기 프록시), `app/api/reset`(실습 데이터 초기화 · PIN 서버 검사 · 분당 8회), `app/api/test-mode`(단계 잠금 해제 비밀번호 검사), `app/api/farm-score`(캡스톤 대결 점수 · 규칙으로 서버가 다시 계산 · 서비스 키로만 씀), `app/api/challenge`(AI 공통 시험 내기·답안·마감·채점 · 서비스 키로만 씀), `app/api/room-code`(자리 코드표·코드 확인 · 틀린 코드는 방마다 분당 8회). 모두 9개입니다.
 
@@ -34,6 +34,8 @@
 `EDU_SUPABASE_SERVICE_KEY`(서버 전용)를 넣고 [`supabase/migration-005-lockdown.sql`](supabase/migration-005-lockdown.sql)을 적용하면 DB 단에서도 anon 쓰기가 잠깁니다(보드의 자가 리셋만 허용). 키를 비워 두면 서버가 기존처럼 anon 키로 쓰므로 동작은 그대로입니다. 리더보드(`room_scores`)도 같은 구조입니다. 쓰기는 `app/api/score`를 거치고, [`supabase/migration-006-scores-lockdown.sql`](supabase/migration-006-scores-lockdown.sql)을 적용하면 anon 직접 쓰기가 잠깁니다(읽기는 그대로 열려 있어야 `/teacher` 리더보드가 보입니다). 둘 다 **서비스 키 등록 → 재배포 → SQL 실행** 순서를 지켜야 합니다. 캡스톤 「자동 스마트팜 대결」 순위표(`room_farm_scores`)는 [`supabase/migration-008-farm-scores.sql`](supabase/migration-008-farm-scores.sql)로 처음부터 잠근 채 만듭니다. 쓰기는 `app/api/farm-score`가 점수를 받지 않고 규칙으로 다시 계산해 서비스 키로만 하고, 표가 없으면 학생 화면은 점수만 보여 주고 `/teacher`는 실행할 파일을 알려 줍니다. 캡스톤 ③ 「AI 공통 시험」은 [`supabase/migration-009-challenge.sql`](supabase/migration-009-challenge.sql)의 두 표(`class_challenge`·`challenge_results`)를 씁니다. 정답과 방별 판정은 anon이 읽지 못하는 칸이라, 시험 내기·마감(초기화와 같은 PIN, `EDU_RESET_PIN`이 없으면 쓰지 않음)·채점은 `app/api/challenge`가 서비스 키로만 하고, 점수와 정답은 선생님이 마감한 뒤에만 나옵니다. 대결 점수와 시험 답안에는 PC별 방 토큰(`lib/roomToken.ts`)이 붙어, 다른 PC가 남의 방 번호로 덮어쓰면 거절되고 선생님이 「방 기록 비우기」로 풀어 줍니다.
 
 측정값(`sensor_readings`)만은 보드가 anon 키로 직접 INSERT 하는 구조라 같은 수를 쓸 수 없습니다. 대신 [`supabase/migration-007-readings-throttle.sql`](supabase/migration-007-readings-throttle.sql)이 보드당 최소 간격(1초)을 걸어 도배를 막습니다. 실측 전송 간격이 8초대라 정상 전송은 걸리지 않고, 앱·펌웨어 변경도 필요 없어 순서를 지킬 것이 없습니다.
+
+수업 뒤 보드를 켜 둔 채 식물을 돌보는 기간을 위해 [`supabase/migration-010-care-cleanup.sql`](supabase/migration-010-care-cleanup.sql)이 측정값을 정리합니다. pg_cron 으로 매일 03:30(KST) 3시간 넘은 측정값을 30분 경계의 첫 30초치(`/teacher/care` 흐름이 읽는 창)만 남기고, 14일 넘은 것은 지우며, 보드마다 마지막 1행은 남깁니다. 매분 2분 넘게 그대로인 `pump_on`·`probe_pin`을 지워, 꺼진 보드가 켜지는 순간 묵은 명령으로 급수되지 않게 합니다. 측정 시각(`created_at`)은 INSERT 때 DB 가 정하므로 anon 키로 미래·과거 시각을 적어 넣을 수 없습니다. `/api/device`는 마지막 측정값이 120초보다 오래된 보드에 펌프 명령(물 주기·23번 탐구)을 보내지 않고(409 `BOARD_OFF`), `EDU_PUMP_LOCK=1`이면 테스트 모드 기기에서만 받습니다(403 `PUMP_LOCKED`). 측정 간격(1초)은 그대로이고, 15대 상시 켜짐의 정상 상태는 약 200MB 입니다.
 
 테스트 모드(단계 잠금 해제)는 켜져 있다는 사실 자체를 서버가 HMAC 으로 서명한 httpOnly 쿠키로 들고 있습니다. 브라우저 스크립트가 그 쿠키를 읽지도 쓰지도 못하므로, 개발자도구에서 저장소 값을 바꾸는 것만으로는 잠금이 열리지 않습니다. 서명 비밀은 `EDU_TEST_SECRET`(필수 · 기본값 없음)입니다. 없으면 테스트 모드를 켤 수 없고 교사용 방 보드(`esp32-00`)도 움직일 수 없습니다. 테스트 모드의 「정답 채우기」 정답표는 서버 전용 `app/api/test-mode/answers.ts` 에만 있고, 이 쿠키가 확인될 때 `POST /api/test-mode {fill:true}` 로만 내려갑니다(GET 은 정답을 싣지 않음, 모든 응답 `Cache-Control: private, no-store`). 정답은 탭 메모리에만 두고 저장소에 쓰지 않으며, 클라이언트 번들에 들어가지 않는지는 `e2e/test-mode-fill.spec.ts` 가 import 경계로 검사합니다.
 
@@ -55,7 +57,7 @@ vercel --prod     # 배포
 
 - **`npm run preflight`(e2e 회귀 포함)는 `/teacher` 「실습 데이터 초기화」보다 먼저 돌립니다.** 수업 전 순서는 preflight → 초기화 → 시험 내기입니다. 초기화 뒤에 돌리면 회귀 시험 점수가 운영 리더보드에 남을 수 있었습니다.
 
-- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 검증합니다. 10개 파일 131개(기본 실행 104 · 접근성 12 · 모바일 12 · 서버 검증 3, 기준: 2026-10-20 · 6e829c7)입니다. `test:e2e`는 smoke·대결·공통 시험·정답 채우기·교사용 방·교사 화면·관리 화면·테스트 모드 페이지 104개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 아래 서버 검증 시험 3개는 `test:probes`로만 돕니다. 개수는 `npx playwright test --list`(서버 검증 셋을 뺀 128개)에 `SERVER_PROBES=1 npx playwright test --list`(3개)를 더해 다시 셉니다.
+- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 검증합니다. 11개 파일 140개(기본 실행 113 · 접근성 12 · 모바일 12 · 서버 검증 3, 기준: 2026-10-20 물 주기·migration-010 반영)입니다. `test:e2e`는 smoke·대결·공통 시험·정답 채우기·교사용 방·교사 화면·관리 화면·펌프 판정·테스트 모드 페이지 113개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 아래 서버 검증 시험 3개는 `test:probes`로만 돕니다. 개수는 `npx playwright test --list`(서버 검증 셋을 뺀 137개)에 `SERVER_PROBES=1 npx playwright test --list`(3개)를 더해 다시 셉니다.
 
 - **서버 검증 시험 3개**(`e2e/farm-battle.spec.ts`의 대결·시험 API 배선, 시험 PIN 무차별 대입 차단, `e2e/teacher-room.spec.ts`의 교탁 보드 esp32-00 명령)는 막을 수 없는 진짜 POST 를 보내 서버가 DB 에 닿기 전에 거절하는지 봅니다. 로컬 서버도 운영 교육용 DB 키를 쓰므로, 거절 로직이 회귀하면 쓰기가 운영 DB·보드로 나갈 수 있습니다. 대결 점수 검사 자체는 서버에 보내지 않는 Node 함수 시험(`app/api/farm-score/check`)으로 따로 봅니다. 그래서 `playwright.config.ts`가 이 셋을 기본 실행(로컬·운영 모두)에서 빼고, `npm run test:probes`(`SERVER_PROBES=1`)일 때만 이 셋만 돌립니다. `app/api/challenge`·`device`·`test-mode`의 거절 검사를 고친 날, 로컬에서만 돌립니다.
 
@@ -70,6 +72,7 @@ vercel --prod     # 배포
   | `EDU_RESET_PIN` | 캡스톤 필수 | `/teacher` 초기화 PIN. 초기화는 미설정 시 코드 기본값 `4300`. 공통 시험 도구(시험 내기·마감·방 기록 비우기)와 자리 코드표는 기본값이 없어, 등록하지 않으면 「서버에 비밀번호(EDU_RESET_PIN)가 설정되지 않아 쓸 수 없어요.」로 막힙니다 |
   | `EDU_TEST_PIN` | 권장 | 단계 잠금 해제용 테스트 모드 비밀번호. 등록을 권장합니다(미설정 시 코드 기본값 `0526`은 리허설용). 변수를 만들고 **값을 비워 두면 안 됩니다**. 빈 값은 코드 기본값으로 되돌아갑니다 |
   | `EDU_TEST_SECRET` | 필수 | 테스트 모드 쿠키 서명 비밀. 기본값이 없어, 없으면 테스트 모드를 켤 수 없고 교사용 방(`esp32-00`) 보드도 움직일 수 없습니다(「서버에 EDU_TEST_SECRET(테스트 모드 서명 비밀)이 등록되지 않아 켤 수 없습니다.」). 켜짐 상태는 이 서명으로만 인정되므로 브라우저 저장소 조작으로는 잠금이 열리지 않습니다 |
+  | `EDU_PUMP_LOCK` | 선택 | 수업 기간이 끝나고 보드를 켜 둔 채 돌볼 때 `1`. 펌프 명령(물 주기·23번 탐구)을 테스트 모드 기기에서만 받습니다. 수업 기간에는 비워 둡니다(켜 두면 학생 물 주기가 막힙니다). 켜는 날 `EDU_TEST_PIN`도 여덟 자리 이상으로 바꿉니다 |
   | `EDU_ROOM_SECRET` | 선택 | 캡스톤 자리 코드 서명 비밀. 없으면 서비스 키(`EDU_SUPABASE_SERVICE_KEY`)에서 만듭니다. 둘 다 없으면 `/teacher` 「자리 코드표」가 「서버에 비밀값(EDU_ROOM_SECRET 또는 서비스 키)이 없어 쓸 수 없어요.」로 막히고, 코드가 없으니 공통 시험 응시와 대결 순위도 막힙니다. 바꾼 날은 코드표를 다시 뽑습니다 |
 - 스택: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Recharts · lucide-react · Paperlogy 로컬 폰트
 

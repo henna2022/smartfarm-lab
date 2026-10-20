@@ -1,5 +1,5 @@
 // ━━━ 스마트팜 관리(/teacher/care) — 데이터 읽기와 상태 판정 ━━━
-//   ▸ 읽기 전용이다. 쓰기(펌프·LED·팬)는 이 화면에서 보내지 않는다.
+//   ▸ 읽기 함수만 둔다. 물 주기는 page.tsx 가 /api/device 로 보낸다.
 //   ▸ 지금 값: 방마다 sensor_readings 최신 1행(lib/eduSupabase fetchRecentReadings 재사용).
 //   ▸ 흐름: 24시간·7일 원본은 보드 한 대에 수만 행이라 다 받을 수 없다(PostgREST 한 번에 1000행).
 //     그래서 일정 간격마다 30초 창 하나씩만 골라 받는다. 창 목록을 or=(and(..),..) 한 요청에 담아
@@ -25,7 +25,10 @@ export const RANGES: Record<RangeKey, { hours: number; stepMin: number }> = {
   day: { hours: 24, stepMin: 30 }, // 48개 표본
   week: { hours: 168, stepMin: 180 }, // 56개 표본
 };
-const WINDOW_SEC = 30; // 보드 전송 간격(3~10초, 최대 45초)보다 넉넉해야 창마다 한 행 이상 걸린다
+// 보드 전송 간격(실측 약 3초, 최대 45초)보다 넉넉해야 창마다 한 행 이상 걸린다. supabase/migration-010
+// prune_sensor_readings 가 3시간 넘은 측정값을 이 창(UTC 30분 경계의 첫 30초)만 남기므로,
+// 값이나 RANGES 의 간격을 바꾸면 그 함수도 함께 고친다
+const WINDOW_SEC = 30;
 
 export type TrendPoint = { t: number; soil: number };
 

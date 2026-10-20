@@ -93,11 +93,19 @@ export async function POST(req: NextRequest) {
     return noStore(NextResponse.json({ error: "NO_SECRET" }, { status: 503 }));
   }
 
+  // 제한에 걸린 동안은 맞는 비밀번호도 거절한다(/api/reset 과 같은 규칙). 그러지 않으면
+  // 「틀리면 403·429, 맞으면 200」으로 네 자리 비밀번호를 끝까지 대입해 볼 수 있다.
+  // EDU_PUMP_LOCK 이 이 쿠키에 기대므로 수업 밖 원격 급수의 실제 잠금이기도 하다.
+  const ip = clientIp(req);
+  if (tryLimit.blocked(ip)) {
+    return noStore(NextResponse.json({ error: "RATE_LIMITED", friendly: "시도가 너무 잦아요. 1분 뒤에 다시 해주세요." }, { status: 429 }));
+  }
+
   // 세는 것은 **틀린 시도만**이다 — /api/reset 과 같은 이유다. 교실이 하나의 공인
   // IP 로 나가므로, 맞는 비밀번호까지 같은 카운터를 쓰면 학생이 틀린 값을 계속
   // 던지는 것만으로 선생님이 리허설 중에 테스트 모드를 못 켜게 만들 수 있다.
   if (typeof body.pin !== "string" || !body.pin || body.pin !== TEST_PIN) {
-    if (tryLimit.over(clientIp(req))) {
+    if (tryLimit.over(ip)) {
       return noStore(
         NextResponse.json(
           {

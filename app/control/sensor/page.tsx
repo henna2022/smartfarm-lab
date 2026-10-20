@@ -50,6 +50,7 @@ import {
   hasFreshReading,
   DeviceApiError,
   teacherOnlyText,
+  pumpRefusalText,
   EduReading,
   EduDevice,
 } from "@/lib/eduSupabase";
@@ -117,10 +118,10 @@ const STALE_SEC = 50;
 // 학생이 다음 핀을 덮어써서 앞 핀이 영영 펄스를 내지 않는다.
 const PROBE_COOLDOWN_MS = 4000;
 const PROBE_MAX_LOCK_MS = 30_000; // 보드가 끝내 응답하지 않아도 이만큼이면 푼다
-// pump_on 은 보드가 급수를 마치고 스스로 false 로 되돌리는 것 말고는 지우는 경로가
-// 없다(서버·DB에는 되돌리는 코드가 없다) — probe_pin 의 PROBE_MAX_LOCK_MS 와 같은
-// 이유로, 보드가 끝내 응답하지 않아도 이만큼이면 이 탭에서만 버튼을 다시 눌러 볼 수
-// 있게 푼다(실제 pump_on 값은 안 건드린다 — 보드가 나중에 응답하면 그때 정상 처리됨).
+// pump_on 을 되돌리는 것은 보드의 자가 리셋과 migration-010 의 매분 정리(2분 넘게 그대로인
+// 명령, pg_cron 이 켜져 있을 때)다. probe_pin 의 PROBE_MAX_LOCK_MS 와 같은 이유로, 보드가
+// 끝내 응답하지 않아도 이만큼이면 이 탭에서만 버튼을 다시 눌러 볼 수 있게 푼다
+// (실제 pump_on 값은 안 건드린다. 보드가 나중에 응답하면 그때 정상 처리됨).
 const PUMP_MAX_LOCK_MS = 30_000;
 // 펌프(23번)는 급수 쿨다운 55초를 급수와 공유한다. 쿨다운 중이면 보드가 펄스를
 // 생략하고 플래그만 되돌리는데, 앱에서는 그것이 "정상 처리"와 똑같이 보인다 —
@@ -1011,6 +1012,7 @@ function RealSensorLab({
       } else {
         setPumpMsg(
           teacherOnlyText(e, lang) ??
+            pumpRefusalText(e, lang) ??
             (pumpColumnAvailable()
               ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
               : pick(
@@ -1183,6 +1185,7 @@ function RealSensorLab({
     } catch (e) {
       setProbeMsg(
         teacherOnlyText(e, lang) ??
+          pumpRefusalText(e, lang) ??
           (exploreColumnsAvailable()
             ? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
             : pick(
