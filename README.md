@@ -35,7 +35,7 @@
 
 측정값(`sensor_readings`)만은 보드가 anon 키로 직접 INSERT 하는 구조라 같은 수를 쓸 수 없습니다. 대신 [`supabase/migration-007-readings-throttle.sql`](supabase/migration-007-readings-throttle.sql)이 보드당 최소 간격(1초)을 걸어 도배를 막습니다. 실측 전송 간격이 8초대라 정상 전송은 걸리지 않고, 앱·펌웨어 변경도 필요 없어 순서를 지킬 것이 없습니다.
 
-테스트 모드(단계 잠금 해제)는 켜져 있다는 사실 자체를 서버가 HMAC 으로 서명한 httpOnly 쿠키로 들고 있습니다. 브라우저 스크립트가 그 쿠키를 읽지도 쓰지도 못하므로, 개발자도구에서 저장소 값을 바꾸는 것만으로는 잠금이 열리지 않습니다. 서명 비밀은 `EDU_TEST_SECRET`(선택 · 미설정 시 비밀번호에서 파생)입니다. 테스트 모드의 「정답 채우기」 정답표는 서버 전용 `app/api/test-mode/answers.ts` 에만 있고, 이 쿠키가 확인될 때 `POST /api/test-mode {fill:true}` 로만 내려갑니다(GET 은 정답을 싣지 않음, 모든 응답 `Cache-Control: private, no-store`). 정답은 탭 메모리에만 두고 저장소에 쓰지 않으며, 클라이언트 번들에 들어가지 않는지는 `e2e/test-mode-fill.spec.ts` 가 import 경계로 검사합니다.
+테스트 모드(단계 잠금 해제)는 켜져 있다는 사실 자체를 서버가 HMAC 으로 서명한 httpOnly 쿠키로 들고 있습니다. 브라우저 스크립트가 그 쿠키를 읽지도 쓰지도 못하므로, 개발자도구에서 저장소 값을 바꾸는 것만으로는 잠금이 열리지 않습니다. 서명 비밀은 `EDU_TEST_SECRET`(필수 · 기본값 없음)입니다. 없으면 테스트 모드를 켤 수 없고 교사용 방 보드(`esp32-00`)도 움직일 수 없습니다. 테스트 모드의 「정답 채우기」 정답표는 서버 전용 `app/api/test-mode/answers.ts` 에만 있고, 이 쿠키가 확인될 때 `POST /api/test-mode {fill:true}` 로만 내려갑니다(GET 은 정답을 싣지 않음, 모든 응답 `Cache-Control: private, no-store`). 정답은 탭 메모리에만 두고 저장소에 쓰지 않으며, 클라이언트 번들에 들어가지 않는지는 `e2e/test-mode-fill.spec.ts` 가 import 경계로 검사합니다.
 
 인증이 없는 수업용 구조라 **"요청한 브라우저가 정말 그 방인지"는 서버도 알 수 없습니다.** 위 조치가 없애는 것은 임의 값·임의 핀·무제한 반복이지 방 사칭이 아닙니다.
 
@@ -50,6 +50,8 @@ npm run preflight      # 수업 전 원커맨드 점검 (lint·build·서버 키
 vercel --prod     # 배포
 ```
 
+- **`npm run preflight`(e2e 회귀 포함)는 `/teacher` 「실습 데이터 초기화」보다 먼저 돌립니다.** 수업 전 순서는 preflight → 초기화 → 시험 내기입니다. 초기화 뒤에 돌리면 회귀 시험 점수가 운영 리더보드에 남을 수 있었습니다.
+
 - **배포 전 `npm run test:e2e`로 전 STEP 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·캡스톤·퀴즈·초기화 흐름을 한 번에 검증합니다. 총 59종(smoke 35 · a11y 12 · mobile 12).
 
 - **환경변수** (모두 `vercel env add` 후 **재배포**해야 반영됩니다)
@@ -60,9 +62,10 @@ vercel --prod     # 배포
   | `NEXT_PUBLIC_EDU_SUPABASE_URL` | 실물 모드 | 교육용 Supabase. 없으면 STEP 3·캡스톤이 체험 모드 |
   | `NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY` | 실물 모드 | 위와 한 쌍 (브라우저 번들에 인라인됨) |
   | `EDU_SUPABASE_SERVICE_KEY` | 권장 | 서버 경유 쓰기·초기화 삭제 권한·migration-005/006 전제 |
-  | `EDU_RESET_PIN` | 권장 | `/teacher` 초기화 PIN (미설정 시 코드 기본값 `4300`) |
-  | `EDU_TEST_PIN` | 선택 | 단계 잠금 해제용 테스트 모드 비밀번호 (미설정 시 `0526`). 변수를 만들고 **값을 비워 두면 안 됩니다**. 빈 값은 코드 기본값으로 되돌아갑니다 |
-  | `EDU_TEST_SECRET` | 선택 | 테스트 모드 쿠키 서명 비밀 (미설정 시 비밀번호에서 파생). 켜짐 상태는 이 서명으로만 인정되므로 브라우저 저장소 조작으로는 잠금이 열리지 않습니다 |
+  | `EDU_RESET_PIN` | 캡스톤 필수 | `/teacher` 초기화 PIN. 초기화는 미설정 시 코드 기본값 `4300`. 공통 시험 도구(시험 내기·마감·방 기록 비우기)와 자리 코드표는 기본값이 없어, 등록하지 않으면 「서버에 비밀번호(EDU_RESET_PIN)가 설정되지 않아 쓸 수 없어요.」로 막힙니다 |
+  | `EDU_TEST_PIN` | 권장 | 단계 잠금 해제용 테스트 모드 비밀번호. 등록을 권장합니다(미설정 시 코드 기본값 `0526`은 리허설용). 변수를 만들고 **값을 비워 두면 안 됩니다**. 빈 값은 코드 기본값으로 되돌아갑니다 |
+  | `EDU_TEST_SECRET` | 필수 | 테스트 모드 쿠키 서명 비밀. 기본값이 없어, 없으면 테스트 모드를 켤 수 없고 교사용 방(`esp32-00`) 보드도 움직일 수 없습니다(「서버에 EDU_TEST_SECRET(테스트 모드 서명 비밀)이 등록되지 않아 켤 수 없습니다.」). 켜짐 상태는 이 서명으로만 인정되므로 브라우저 저장소 조작으로는 잠금이 열리지 않습니다 |
+  | `EDU_ROOM_SECRET` | 선택 | 캡스톤 자리 코드 서명 비밀. 없으면 서비스 키(`EDU_SUPABASE_SERVICE_KEY`)에서 만듭니다. 둘 다 없으면 `/teacher` 「자리 코드표」가 「서버에 비밀값(EDU_ROOM_SECRET 또는 서비스 키)이 없어 쓸 수 없어요.」로 막히고, 코드가 없으니 공통 시험 응시와 대결 순위도 막힙니다. 바꾼 날은 코드표를 다시 뽑습니다 |
 - 스택: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Recharts · lucide-react · Paperlogy 로컬 폰트
 
 ## 펌웨어 (firmware/)

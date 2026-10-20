@@ -70,7 +70,7 @@
 > 005·006은 「장난·신뢰도」다. 서비스 키 등록 → **재배포** → SQL 순서를 어기면 제어 버튼과 「새 기록」이 오류창 없이 조용히 먹통이 된다. 시간이 빠듯하면 **필수 넷만 하고 005·006은 수업 뒤로 미뤄도 수업은 돌아간다.**
 
 - [ ] **migration-008·009 실행 (필수 · 캡스톤 대결·공통 시험)**: 배포 뒤 SQL Editor 에서 `migration-008-farm-scores.sql`(대결 순위표 `room_farm_scores`)·`migration-009-challenge.sql`(공통 시험 `class_challenge`·`challenge_results`)을 실행한다. 없으면 `/teacher` 에 「…표가 데이터베이스에 아직 없어요」가 뜨고, 대결은 돌아가지만 순위표에 오르지 않으며 공통 시험은 낼 수 없다. 시험 내기·마감·방 기록 비우기는 `EDU_RESET_PIN`·`EDU_SUPABASE_SERVICE_KEY` 가 있어야 된다
-- [ ] 베타테스트 직전 초기화: **`/teacher` 초기화 패널(PIN)이 정본**이다. 리더보드·대결 순위·공통 시험·측정값·보드 상태를 한 번에 지우고 결과를 항목별로 알려준다. 공통 시험도 지워지므로 시험은 초기화 뒤에 낸다. 패널이 「남아 있어요」라고 하면 그때 화면이 알려주는 SQL 을 SQL Editor 에 붙여 넣는다 (`truncate room_scores;` / `truncate room_farm_scores;` / `truncate class_challenge cascade;` / `truncate sensor_readings;` / `update public.devices set led_on=false, fan_on=false, pump_on=false, lcd_name=null, probe_pin=null;`)
+- [ ] 베타테스트 직전 초기화: **`/teacher` 초기화 패널(PIN)이 정본**이다. `npm run preflight`(e2e 회귀)는 이 초기화보다 **먼저** 돌린다(초기화 뒤에 돌리면 회귀 시험 점수가 리더보드에 남을 수 있었다). 리더보드·대결 순위·공통 시험·측정값·보드 상태를 한 번에 지우고 결과를 항목별로 알려준다. 공통 시험도 지워지므로 시험은 초기화 뒤에 낸다. 패널이 「남아 있어요」라고 하면 그때 화면이 알려주는 SQL 을 SQL Editor 에 붙여 넣는다 (`truncate room_scores;` / `truncate room_farm_scores;` / `truncate class_challenge cascade;` / `truncate sensor_readings;` / `update public.devices set led_on=false, fan_on=false, pump_on=false, lcd_name=null, probe_pin=null;`)
 
 ---
 
@@ -196,11 +196,11 @@
 ## 10. 베타테스트 후 정리
 
 - [ ] 각 PC에서 `/teacher` 화면을 열어 "모든 방 초기화 (선생님용)" 실행 (이 PC 진행 상태·학습 모델·**테스트 모드**가 함께 지워진다)
-- [ ] `/teacher` 초기화 패널로 리더보드·대결 순위·공통 시험·측정값·보드 상태 초기화 (결과 목록에서 다섯 항목 모두 ✓ 인지 확인하고, "남아 있어요"가 뜨면 화면이 알려주는 SQL 을 SQL Editor 에서 실행)
+- [ ] `/teacher` 초기화 패널로 리더보드·대결 순위·공통 시험·측정값·보드 상태 초기화 (결과 목록에서 다섯 항목 모두 ✓ 인지 확인하고, "남아 있어요"가 뜨면 화면이 알려주는 SQL 을 SQL Editor 에서 실행). 뒤에 `npm run preflight` 를 다시 돌리면 본 수업 직전에 한 번 더 초기화한다(아래 줄)
 - [ ] "선생님 확인" 화면으로 테스트 모드가 켜진 PC 가 없는지 확인 (켜져 있으면 그 화면의 끄기 버튼)
 - [ ] 활동지·설문 수합
 - [ ] 관측 기록을 이슈 목록으로 변환하고 **본 수업 전에 고칠 것 / 이번엔 넘길 것** 분리
-- [ ] 수정분 반영 후 `npm run preflight` → 재배포 → 본 수업 준비 완료
+- [ ] 수정분 반영 후 `npm run preflight` → 재배포 → 본 수업 직전 `/teacher` 「실습 데이터 초기화」 → 본 수업 준비 완료 (preflight 는 늘 초기화보다 먼저)
 - [ ] (본 수업까지 끝난 뒤) 교육용 Supabase 프로젝트·키 폐기
 
 ---
@@ -208,7 +208,7 @@
 ## 11. 명령어 모음
 
 ```bash
-npm run preflight        # 수업 전 기술 점검 원커맨드
+npm run preflight        # 수업 전 기술 점검 원커맨드 (/teacher 「실습 데이터 초기화」보다 먼저)
 npm run test:e2e         # 로컬 회귀
 npm run test:e2e:prod    # 배포본 회귀
 npm run test:a11y        # 접근성
