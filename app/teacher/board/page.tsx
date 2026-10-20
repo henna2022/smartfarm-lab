@@ -341,35 +341,47 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
         <ul
           className="[container-type:size] grid min-h-0 min-w-0 gap-[0.8vw]"
           style={{
-            gridTemplateColumns: `repeat(${photoColumns * unit}, minmax(0, 1fr))`,
-            gridTemplateRows: `repeat(${photoRows}, minmax(0, 1fr))`,
+            gridTemplateColumns: `repeat(${compactPhotos ? 24 : photoColumns * unit}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${compactPhotos ? 3 : photoRows}, minmax(0, 1fr))`,
           }}
         >
           {list.map((src, i) => {
             const a = st?.answers?.[i];
             const n = st?.photos?.[i];
-            const row = compactPhotos || wide(i);
+            // 7~10장은 세 줄로 나누고, 덜 찬 줄도 같은 폭의 카드를 가운데 둔다.
+            const rows = photoCount === 7 ? [3, 2, 2] : photoCount === 10 ? [4, 3, 3] : [3, 3, photoCount - 6];
+            const columns = photoCount === 10 ? 4 : 3;
+            const span = 24 / columns;
+            const rowIndex = i < rows[0] ? 0 : i < rows[0] + rows[1] ? 1 : 2;
+            const inRow = i - rows.slice(0, rowIndex).reduce((sum, count) => sum + count, 0);
+            const start = (24 - rows[rowIndex] * span) / 2 + inRow * span + 1;
+            // 10장은 집계 두 줄, 7~9장은 한 줄 높이를 확보하고 나머지를 사진에 쓴다.
+            const photoSide = compactPhotos
+              ? `min(calc((100cqw - ${columns - 1} * 0.8vw) / ${columns} - 1.2vw - 2px), calc((100cqh - 1.6vw) / 3 - 1.9vw - ${photoCount === 10 ? 9.8 : 7}vh - 2px))`
+              : side;
             return (
               <li
                 key={i}
-                style={{ gridColumn: `span ${wide(i) ? photoColumns : unit}` }}
-                className={`flex min-h-0 min-w-0 gap-[0.7vw] rounded-2xl border border-brd bg-bg-card p-[0.6vw] ${row ? "flex-row items-center" : "flex-col items-start"}`}
+                style={{
+                  gridColumn: compactPhotos ? `${start} / span ${span}` : photoCount === 5 ? `${i < 3 ? i * 2 + 1 : i === 3 ? 2 : 4} / span 2` : `span ${wide(i) ? photoColumns : unit}`,
+                  gridRow: compactPhotos ? rowIndex + 1 : undefined,
+                }}
+                className={`flex min-h-0 min-w-0 flex-col gap-[0.7vw] rounded-2xl border border-brd bg-bg-card p-[0.6vw] ${compactPhotos ? "items-center" : "items-start"}`}
               >
-                <div className="aspect-square shrink-0" style={{ width: side }}>
+                <div className="aspect-square shrink-0" style={{ width: photoSide }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={src} alt={c.photoAlt(i + 1)} className="h-full w-full rounded-xl object-contain" />
                 </div>
-                <div className={`min-w-0 ${row ? "flex-1" : "w-full"}`}>
-                  {/* 좁으면 「정답」 뒤에서만 꺾인다(「건강한 / 잎」처럼 이름 중간에서 꺾이지 않게) */}
-                  {a && <p className="flex flex-wrap gap-x-[0.3em] font-extrabold leading-tight text-txt text-[min(2.6vh,1.4625vw)]">
+                <div className={`min-w-0 w-full ${compactPhotos ? "text-center" : ""}`}>
+                  {a && <p className={`flex flex-wrap gap-x-[0.3em] font-extrabold leading-tight text-txt ${compactPhotos ? (photoCount === 10 ? "justify-center text-[min(2.8vh,1.575vw)]" : "justify-center text-[min(3vh,1.6875vw)]") : "text-[min(2.6vh,1.4625vw)]"}`}>
                     {c.answer(className(meta.mode, a, lang)).split(/ (.*)/).filter(Boolean).map((part, index) => (
                       <span key={index} className="whitespace-nowrap">{index > 0 ? " " : ""}{part}</span>
                     ))}
                   </p>}
-                  {/* 넓은 카드(5장의 아랫줄)는 글자 칸이 좁아 맞힘·보류·틀림을 한 줄씩 */}
-                  {n && <p className={`mt-[0.5vh] flex text-left font-bold leading-tight tabular-nums text-txt2 text-[min(2.2vh,1.2375vw)] ${row && !compactPhotos ? "flex-col" : "flex-wrap gap-x-[0.3em]"}`}>
-                    {c.photoStat(n.ok, n.hold, n.wrong).split(" · ").map((part, index) => (
-                      <span key={index} className="whitespace-nowrap">{index > 0 ? (row && !compactPhotos ? " " : " · ") : ""}{part}</span>
+                  {n && <p className={`mt-[0.5vh] flex flex-wrap gap-x-[0.3em] font-bold leading-tight tabular-nums text-txt2 ${compactPhotos ? (photoCount === 10 ? "justify-center text-[min(2.3vh,1.29375vw)]" : "justify-center text-[min(2.45vh,1.378125vw)]") : "text-left text-[min(2.2vh,1.2375vw)]"}`}>
+                    {/* 꺾이면 「·」 는 앞 줄 끝에 남는다(다음 줄이 「·」 로 시작하지 않게) */}
+                    {c.photoStat(n.ok, n.hold, n.wrong).split(" · ").map((part, index, all) => (
+                      <span key={index} className="whitespace-nowrap">{index > 0 ? " " : ""}{part}{index < all.length - 1 ? " ·" : ""}</span>
                     ))}
                   </p>}
                 </div>
