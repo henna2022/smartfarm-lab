@@ -28,7 +28,8 @@ test("테스트 모드 페이지 — 틀린 비밀번호 안내, 켜기·끄기�
 
   await pin.fill("1111");
   await turnOn.click();
-  await expect(page.getByRole("alert")).toHaveText("비밀번호가 맞지 않습니다.");
+  // Next 의 경로 안내(__next-route-announcer__)도 role=alert 라 문구로 고른다
+  await expect(page.getByRole("alert").filter({ hasText: "비밀번호가 맞지 않습니다." })).toBeVisible();
 
   await pin.fill("2468");
   await turnOn.click();
