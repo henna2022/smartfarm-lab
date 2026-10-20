@@ -280,6 +280,43 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   });
 
   // 모드를 바꾸면 모델·기록이 지워지니 STEP 2 연결도 풀린다(허브 4/4·「STEP 2 끝」이 모델 없이 남지 않게)
+  // 내 위치로 받은 지역 이름(OpenStreetMap)에만 출처 줄(A060), 허브 진단 표에서 구간 판정의 신뢰도는 「-」(A066)
+  test("2c. STEP 1 ③ OSM 출처 줄은 내 위치 지역 이름에만 · 허브 구간 판정 신뢰도는 「-」", async ({ page }) => {
+    await lockRoom(page, "12");
+    const seed = (region: string) =>
+      page.evaluate(
+        ([state, r]) => {
+          const now = new Date().toISOString();
+          localStorage.setItem("dg_wizard:weather:12", JSON.stringify({ i: 2, done: ["guide", "editor"] }));
+          localStorage.setItem(
+            "dg_sim_state:12",
+            JSON.stringify({
+              ...(state as object),
+              weather_cache: [{ id: 1, created_at: now, region: r, temp: 21, sky: "맑음" }],
+              diagnoses: [{ id: 2, created_at: now, crop: "딸기", label: "반쯤 익음~다 익음 사이 · 익음 정도 72%", confidence: 61 }],
+            })
+          );
+        },
+        [seededState(), region] as const
+      );
+    const osm = page.getByText("지역 이름 © OpenStreetMap 기여자");
+    await page.goto("/control/weather");
+    await seed("서울특별시");
+    await page.reload();
+    await expect(page.getByText("서울특별시 21°C", { exact: false })).toBeVisible();
+    await expect(osm).toBeVisible();
+    await seed("서울");
+    await page.reload();
+    await expect(page.getByText("서울 21°C", { exact: false })).toBeVisible();
+    await expect(osm).toHaveCount(0);
+
+    await page.goto("/control");
+    const row = page.locator("tr", { hasText: "반쯤 익음~다 익음 사이" });
+    await expect(row).toBeVisible();
+    await expect(row).not.toContainText("61%");
+    await expect(row.getByRole("cell", { name: "-", exact: true })).toHaveCount(1);
+  });
+
   test("STEP 2 모드 전환 — 확인창 문구대로 STEP 2 완료가 풀린다", async ({ page }) => {
     await lockRoom(page);
     await page.addInitScript(
@@ -603,7 +640,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(epochLog).toContainText("Epoch 15/15");
     await expect(epochLog).toContainText("val_acc");
     // 발산 미션(learningRate 0.1)은 ⑤ 채점 전에는 안 보인다 — 이때 0.1 로 학습하면 그게 진짜 모델이 된다
-    await expect(page.getByText("미션(심화)", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("미션(심화 · 전원)", { exact: false })).toHaveCount(0);
 
     // 대표 숫자는 검증 정확도: 훈련 정확도는 보조 표기(「홀드아웃」은 ⑤에서만)
     await expect(page.getByText("검증 정확도", { exact: true }).first()).toBeVisible();
@@ -788,7 +825,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 19장 발산 실험: ⑤까지 마친 뒤 learningRate 0.1 로 다시 학습해도 임시 학습이라 ⑤ 결과·⑨ 잠금은 그대로
     await page.getByRole("button", { name: "4단계 학습" }).click();
-    await expect(page.getByText("미션(심화)", { exact: false })).toBeVisible(); // ⑤ 채점 뒤라 이제 보인다
+    await expect(page.getByText("미션(심화 · 전원)", { exact: false })).toBeVisible(); // ⑤ 채점 뒤라 이제 보인다
     await configCell.fill("const config = { epochs: 5, learningRate: 0.1 };");
     await page.getByRole("button", { name: "다시 실행" }).click();
     await expect(page.getByText("실험 학습이라 ⑤에서 채점한 내 모델은 그대로예요.")).toBeVisible({ timeout: 60_000 });
@@ -2384,6 +2421,36 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   // "열리기는 했는데 프레임이 안 오는" 자리(다른 앱이 카메라를 잡고 있는 PC, 가상 카메라 장치)는
   // 성공 경로로 들어와 놓고 첫 프레임이 없어 캡처 버튼이 끝내 안 열린다 — 학생이 영구히 멈춘다.
   // 첫 프레임 대기 시간을 넘기면 잠금이 풀리는지 실제로 확인한다.
+  // ④ 「코드가 어려우면 슬라이더로」를 연 채 ③에 다녀와도 막힘 이유가 한 곳에 보여야 한다(A075 회귀)
+  test("13f. STEP 2 ④: 슬라이더 칸을 연 채 ③에 다녀와도 막힘 이유가 한 번 보인다", async ({ page }) => {
+    await lockRoom(page, "12");
+    // 견본 없이 ④ 에서 연다. 막힘 이유는 「1단계 견본 데이터에서…」
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("dg_wizard:yolo:12"))
+        localStorage.setItem("dg_wizard:yolo:12", JSON.stringify({ i: 3, done: ["samples", "webcam", "holdout"] }));
+    });
+    await page.goto("/control/yolo");
+    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 90_000 });
+    const reason = page.getByText("1단계 견본 데이터에서 클래스마다", { exact: false });
+    await expect(reason.filter({ visible: true })).toHaveCount(1); // 닫힌 칸 안 문장은 DOM 에 있어도 안 보인다
+    await page.getByText("코드가 어려우면 슬라이더로").click();
+    await expect(reason.filter({ visible: true })).toHaveCount(1); // 닫힌 칸 안 문장은 DOM 에 있어도 안 보인다
+    await page.getByRole("button", { name: "3단계 시험 문제" }).click();
+    await page.getByRole("button", { name: "4단계 학습" }).click();
+    await expect(reason.filter({ visible: true })).toHaveCount(1); // 닫힌 칸 안 문장은 DOM 에 있어도 안 보인다
+  });
+
+  // 인쇄물(docs/print/딸기익음_사진.html) 9장과 시험 문제에서 빼는 목록(PRINTED_SAMPLES)이 같아야 한다(A037)
+  test("13g. 딸기 익음 인쇄 사진 9장 = 시험 문제 자동·다시 뽑기에서 빼는 목록", async () => {
+    const { readFileSync } = await import("node:fs");
+    const printed = [...readFileSync("docs/print/딸기익음_사진.html", "utf8").matchAll(/train-samples\/(\w+\/\w+)\.jpg/g)].map((m) => m[1]);
+    const src = readFileSync("app/control/yolo/page.tsx", "utf8");
+    const list = /const PRINTED_SAMPLES = new Set\(\s*\[([^\]]+)\]/.exec(src)?.[1] ?? "";
+    const excluded = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(printed).size).toBe(9);
+    expect([...excluded].sort()).toEqual([...new Set(printed)].sort());
+  });
+
   test("13b. STEP 2 ② — 카메라가 열려도 프레임이 안 오면 잠금이 풀린다 (데드락 방지)", async ({
     page,
   }) => {
@@ -2529,6 +2596,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 된다(FEATURE_MAP_NODE 노드가 실제로 존재) — 느린 가림 실험 폴백으로 매번 떨어지는 회귀를
     // (occlusion 도 결과를 내므로 이전 검사로는 못 잡던 자리) 여기서 값으로 잡는다.
     await expect(resultBlock).toHaveAttribute("data-cam-method", "cam");
+    // 실험 ③ 은 학습 묶음 사진이라 범위 검사를 하지 않고(A012), 잎 모드 이름은 ⑧ 진단과 같다(「병해 잎」이 아니라 「병해 의심」)
+    await expect(resultBlock).not.toContainText("학습 범위 밖");
+    await expect(resultBlock.getByText(/^(병해 의심|건강한 잎|판단보류)$/).first()).toBeVisible();
 
     // 오버레이가 grid·opacity 값을 실제로 반영해 그려지는지 — 격자 칸 여러 자리를 표본으로
     // 찍어 RGBA를 비교한다. 오버레이를 칠하는 이중 for 루프를 통째로 지워도(예전 검사는 이걸

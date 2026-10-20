@@ -381,3 +381,85 @@ test("공통 시험 — STEP 2 에서 학습한 내 모델로 판정해 답안�
   await expect(page.locator("#cap-exam").getByRole("alert")).toContainText("이 시험은 딸기 익음 모드 모델용이에요");
   expect(submits).toHaveLength(1);
 });
+
+// ━━━ 학생 화면의 마감·교체 갈래(모델 없이 저장분만 심는다, 방 12) ━━━
+const ROOM12 = "12";
+const JUDGED = Array.from({ length: 4 }, () => ({ cls: "healthy", hold: false, conf: 90, outOfScope: false }));
+async function openExam12(page: Page, saved: object | null) {
+  await lockRoom(page, ROOM12);
+  await seedRoomToken(page, ROOM12);
+  await page.addInitScript(
+    ([key, state, exam]) => {
+      localStorage.setItem(key as string, JSON.stringify(state));
+      if (exam) localStorage.setItem("dg_exam:12", JSON.stringify(exam));
+    },
+    ["dg_sim_state:12", seededState(), saved] as const
+  );
+  await page.goto("/control/app");
+  await expect(page.getByRole("heading", { name: "③ AI 공통 시험" })).toBeVisible();
+  await skipIfNoDb(page);
+}
+const infoLine = (page: Page) => page.locator("#cap-exam").getByText(/^사진 4장 · 잎 모드/);
+
+test("공통 시험: 마감 뒤 이 방 답안이 지워졌으면(mine none) 이 PC 기록도 지우고 다시 묻지 않는다", async ({ page }) => {
+  await blockWrites(page);
+  await mockExam(page, { id: 7, mode: "leaf", closed: true });
+  const actions: string[] = [];
+  await page.route("**/api/challenge", (route) => {
+    const body = route.request().postDataJSON();
+    actions.push(body.action);
+    return route.fulfill({ json: body.action === "mine" ? { answers: ["healthy", "healthy", "diseased", "diseased"], none: true } : { closed: true, rooms: [] } });
+  });
+  await openExam12(page, { id: 7, judged: JUDGED, submitted: true, result: null });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("dg_exam:12"))).toBeNull();
+  await expect(page.getByText("시험이 마감됐어요.")).toBeVisible();
+  await expect(infoLine(page)).not.toContainText("마감하면");
+  await page.waitForTimeout(11_000); // 다음 폴링에서도 다시 묻지 않는다
+  expect(actions.filter((a) => a === "mine")).toHaveLength(1);
+});
+
+test("공통 시험: 판정하는 사이 새 시험이 나와 CLOSED 를 받으면 새 시험으로 갈아타고 「다시 보내기」를 남기지 않는다", async ({ page }) => {
+  await blockWrites(page);
+  let id = 7;
+  await page.route("**/rest/v1/class_challenge**", (route) =>
+    route.fulfill({
+      json: route.request().url().includes("select=photos")
+        ? [{ photos: PHOTOS }]
+        : [{ id, mode: "leaf", created_at: new Date().toISOString(), closed_at: null }],
+    })
+  );
+  await page.route("**/api/challenge", (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action === "submit") {
+      id = 8; // 교사가 그 사이 새 시험을 냈다
+      return route.fulfill({ status: 409, json: { error: "CLOSED" } });
+    }
+    return route.fulfill({ json: { closed: false, rooms: [] } });
+  });
+  await openExam12(page, { id: 7, judged: JUDGED, submitted: false, result: null });
+  await page.getByRole("button", { name: "답안 다시 보내기" }).click();
+  await expect(page.locator("#cap-exam").getByRole("alert")).toHaveText("새 시험이 나왔어요. 「시험 시작」을 다시 눌러요.");
+  await expect(page.getByRole("button", { name: "답안 다시 보내기" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "시험 시작" })).toBeVisible();
+});
+
+test("공통 시험: 답안을 냈으면 안내 줄에 「마감하면」을 되풀이하지 않는다 · 사진 7장은 모두 같은 폭(1440)", async ({ page }) => {
+  await blockWrites(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const seven = [...PHOTOS, PHOTOS[0], PHOTOS[1], PHOTOS[2]];
+  await page.route("**/rest/v1/class_challenge**", (route) =>
+    route.fulfill({
+      json: route.request().url().includes("select=photos")
+        ? [{ photos: seven }]
+        : [{ id: 7, mode: "leaf", created_at: new Date().toISOString(), closed_at: null }],
+    })
+  );
+  await page.route("**/api/challenge", (route) => route.fulfill({ json: { closed: false, rooms: [12] } }));
+  await openExam12(page, { id: 7, judged: [...JUDGED, ...JUDGED.slice(0, 3)], submitted: true, result: null });
+  const exam = page.locator("#cap-exam");
+  await expect(exam.getByRole("status")).toContainText("답안을 냈어요");
+  await expect(exam.getByText(/^사진 7장 · 잎 모드/)).not.toContainText("마감하면");
+  const widths = await exam.locator("li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+  expect(widths).toHaveLength(7);
+  expect(new Set(widths).size).toBe(1);
+});

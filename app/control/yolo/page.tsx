@@ -221,7 +221,7 @@ const SampleThumbGrid = memo(function SampleThumbGrid({
 }) {
   return (
     <div
-      className={`${isRipeness ? "flex flex-wrap" : "grid grid-cols-8 sm:grid-cols-10"} gap-1.5 max-h-[320px] overflow-y-auto thin-scroll`}
+      className={`${isRipeness ? "flex flex-wrap items-start" : "grid grid-cols-8 sm:grid-cols-10 items-start"} gap-1.5 max-h-[320px] overflow-y-auto thin-scroll`}
       role="region"
       aria-label={pick(lang, `${name} 샘플 목록`, `${name} sample list`)}
       tabIndex={0}
@@ -229,13 +229,14 @@ const SampleThumbGrid = memo(function SampleThumbGrid({
       {list.map((s) => (
         <div
           key={s.id}
-          className={`relative rounded-sm overflow-hidden border border-brd aspect-square${isRipeness ? " w-16 h-16 shrink-0" : ""}`}
+          className={`flex flex-col rounded-sm overflow-hidden border border-brd${isRipeness ? " w-16 shrink-0" : ""}`}
         >
           {/* 임베딩까지 끝난 실제 학습 샘플 썸네일 */}
           {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL 썸네일 */}
-          <img src={s.thumb} alt="" className="w-full h-full object-cover" />
+          <img src={s.thumb} alt="" className="w-full aspect-square object-cover" />
+          {/* 출처 배지는 사진 아래 줄: 사진 위에 두면 좁은 칸에서 사진을 절반 가까이 덮었다 */}
           {sourceBadgeText(s.source, lang) && (
-            <span className="absolute bottom-0 right-0 bg-black/70 text-white text-xs font-bold leading-4 px-1 rounded-tl">
+            <span className="bg-txt2 text-white text-xs font-bold leading-4 text-center truncate">
               {sourceBadgeText(s.source, lang)}
             </span>
           )}
@@ -261,7 +262,7 @@ const HoldoutPickerGrid = memo(function HoldoutPickerGrid({
 }) {
   return (
     <div
-      className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-[200px] overflow-y-auto thin-scroll"
+      className="grid grid-cols-6 sm:grid-cols-8 items-start gap-1.5 max-h-[200px] overflow-y-auto thin-scroll"
       role="region"
       aria-label={pick(lang, `${name} 시험 문제 고르기`, `${name} pick test questions`)}
       tabIndex={0}
@@ -471,7 +472,7 @@ const EvalResultsGrid = memo(function EvalResultsGrid({
   classes: ClassDef[];
 }) {
   return (
-    <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 mb-4">
+    <div className="grid grid-cols-4 sm:grid-cols-8 items-start gap-1.5 mb-4">
       {results.map((r, i) => {
         const ok = CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx;
         return (
@@ -490,9 +491,10 @@ const EvalResultsGrid = memo(function EvalResultsGrid({
               )}
             </span>
             {r.pred.hold && (
-              <span className="flex-1 bg-[#B45309] text-white text-xs font-bold text-center leading-4 py-0.5 px-0.5 break-keep [text-wrap:balance]">
+              <span className="bg-[#B45309] text-white text-xs font-bold text-center leading-4 py-0.5 px-0.5 break-keep [text-wrap:balance]">
                 {/* 구간 판정은 ⑧ 진단과 같은 이름으로 보인다(점수·장수는 보류로 센다). 띠는 사진 아래 줄 */}
-                {r.pred.range ? aiLabelText(rangeLabel(CLASS_DEFS.map((c) => c.name), r.pred.range), lang) : holdLabelText(lang)}
+                {/* 좁은 칸에서 「반쯤 익음~ / 다 익음 사이」로 갈리지 않게 「~」 앞뒤를 이음(U+2060) */}
+                {r.pred.range ? aiLabelText(rangeLabel(CLASS_DEFS.map((c) => c.name), r.pred.range), lang).replace("~", "\u2060~\u2060") : holdLabelText(lang)}
               </span>
             )}
           </div>
@@ -1107,7 +1109,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       setHeldSel((prev) => {
         const next = new Set(prev);
         list.forEach((s) => next.delete(s.id));
-        shuffle(list)
+        shuffle(list.filter((s) => !PRINTED_SAMPLES.has(s.thumb))) // 자동 선택과 같이 인쇄 사진은 뺀다
           .slice(0, defaultHoldCount(list.length))
           .forEach((s) => next.add(s.id));
         return next;
@@ -2544,12 +2546,12 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               {pick(
                 lang,
                 <>
-                  미션(심화): <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가{" "}
+                  미션(심화 · 전원): <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가{" "}
                   <b>더 안 내려가고</b> 검증 점수가 <b>{isRipeness ? "약 33%에 붙어요" : "50%에 붙어요"}</b>.
                   보폭이 너무 커서 최저점을 계속 건너뛰기 때문이에요.
                 </>,
                 <>
-                  Mission (advanced): raise <b>learningRate</b> to <b>0.1</b> and train again. The
+                  Mission (advanced · everyone): raise <b>learningRate</b> to <b>0.1</b> and train again. The
                   loss <b>stops coming down</b> and the validation score{" "}
                   <b>{isRipeness ? "sticks at about 33%" : "sticks at 50%"}</b>: the steps are so big
                   that it keeps stepping over the bottom.
@@ -2560,7 +2562,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           )}
 
           {/* 코드가 어려운 학생을 위한 접힘 폴백 — 슬라이더로도 같은 학습을 시작할 수 있다 */}
-          <details className="mt-5 rounded-xl border border-brd" onToggle={(e) => setSliderOpen(e.currentTarget.open)}>
+          <details className="mt-5 rounded-xl border border-brd" open={sliderOpen} onToggle={(e) => setSliderOpen(e.currentTarget.open)}>
             <summary className="cursor-pointer select-none text-sm font-bold text-txt2 px-4 py-3">
               {pick(lang, "코드가 어려우면 슬라이더로", "If code is hard, use the slider instead")}
             </summary>
@@ -2958,7 +2960,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     <p className="mt-2 text-sm text-txt2 leading-relaxed">
                       {pick(
                         lang,
-                        `판단보류 사진도 정확도에서는 AI가 가장 높게 본 칸으로 맞음·틀림을 세요(판단보류 ${holdCount}장).`,
+                        `판단보류 사진도 정확도에서는 AI가 가장 높게 본 칸으로 맞음·틀림을 가려요(판단보류 ${holdCount}장).`,
                         `Hold photos are still counted right or wrong by the AI's top class (${holdCount} on hold).`
                       )}
                     </p>
@@ -4100,7 +4102,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       {isRipeness ? "" : " 이어서 ⑨ 데이터 편향 찾기까지 해요."}
                     </>,
                     <>
-                      AI diagnosis is on! (Holdout accuracy {String(state.stations.yolo.payload.accuracy ?? "")}%)
+                      AI diagnosis is on. (Holdout accuracy {String(state.stations.yolo.payload.accuracy ?? "")}%)
                       {isRipeness ? "" : " Next, finish step 9: find the data bias."}
                     </>
                   )}

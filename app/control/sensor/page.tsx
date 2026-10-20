@@ -2571,7 +2571,7 @@ function VirtualSensorLab({
                 {pick(
                   lang,
                   `센서 데이터가 연결됐어요. (${rows.length}개 측정값 전송됨) 이어서 ③ 이상치 탐정과 ④ SQL 조회까지 해요.`,
-                  `Sensor data is connected! (${rows.length} readings sent) Next, do step 3 (outlier detective) and step 4 (SQL query).`
+                  `Sensor data is connected. (${rows.length} readings sent) Next, do step 3 (outlier detective) and step 4 (SQL query).`
                 )}
               </DoneNote>
             )}

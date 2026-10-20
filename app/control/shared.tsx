@@ -476,7 +476,7 @@ type CodePart = string | { slot: string; value: string | null; tone?: "value" | 
 
 export function CodeView({ parts }: { parts: CodePart[] }) {
   return (
-    <pre className="rounded-2xl bg-[#0f172a] text-[#e2e8f0] font-mono text-[12.5px] leading-relaxed p-4 overflow-x-auto whitespace-pre-wrap thin-scroll">
+    <pre className="rounded-2xl bg-[#0f172a] text-[#e2e8f0] font-mono text-sm max-sm:text-[11px] leading-relaxed p-4 overflow-x-auto whitespace-pre-wrap thin-scroll">
       {parts.map((p, i) => {
         if (typeof p === "string") return <span key={i}>{p}</span>;
         const isParam = p.tone === "param";
@@ -967,7 +967,8 @@ export function DoneNote({ children }: { children: React.ReactNode }) {
       className="rounded-xl bg-g5 border border-g4 text-g1 text-sm font-bold leading-relaxed px-4 py-3"
       style={{ animation: "fadeIn 0.4s" }}
     >
-      ✓ {children}
+      <Check className="inline w-4 h-4 mr-1 align-[-0.15em]" strokeWidth={3} aria-hidden="true" />
+      {children}
     </p>
   );
 }

@@ -209,7 +209,7 @@ export function TeacherCheckButton({
                 {on ? (
                   <Check className="w-12 h-12" strokeWidth={2.5} />
                 ) : (
-                  <span className="text-5xl font-extrabold">–</span>
+                  <span className="text-5xl font-extrabold">-</span>
                 )}
                 <span className="text-lg font-bold">{label[lang]}</span>
               </div>
@@ -221,8 +221,8 @@ export function TeacherCheckButton({
           <DepthBadge label={pick(lang, "자동화 규칙", "Automation rules")} value={pick(lang, `${depth.rules}개`, String(depth.rules))} on={depth.rules > 0} />
           <DepthBadge label={pick(lang, "데이터", "Data")} value={pick(lang, `${depth.sources}종`, String(depth.sources))} on={depth.sources > 0} />
           <DepthBadge label={pick(lang, "AI 실험", "AI experiments")} value={pick(lang, `${depth.experiments}회`, String(depth.experiments))} on={depth.experiments > 0} />
-          <DepthBadge label={pick(lang, "카메라 요약", "Camera summary")} value={depth.camera ? "✓" : "–"} on={depth.camera} />
-          <DepthBadge label={pick(lang, "퀴즈", "Quiz")} value={depth.quiz ?? "–"} on={depth.quiz != null} />
+          <DepthBadge label={pick(lang, "카메라 요약", "Camera summary")} value={depth.camera ? "✓" : "-"} on={depth.camera} />
+          <DepthBadge label={pick(lang, "퀴즈", "Quiz")} value={depth.quiz ?? "-"} on={depth.quiz != null} />
         </div>
         <p className="font-mono text-2xl sm:text-3xl font-extrabold text-txt2 bg-bg-main border border-brd rounded-2xl px-6 py-3">
           {progressCode(room, stations)}

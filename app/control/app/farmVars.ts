@@ -93,6 +93,11 @@ export const FARM_VARS: FarmVarSpec[] = [
   },
 ];
 
+/** farm_data.py 주석 한 줄(「# 뜻 · 출처」). 휴대폰 폭에서 「(참/ ⏎ 거짓)」「STEP ⏎ 3」로 꺾이거나 둘째 줄이
+ *  「· STEP 1」로 시작하지 않게: 「/」 뒤는 이음(U+2060), 「STEP N」 사이와 「 · 」 앞은 줄바꿈 없는 공백 */
+export const farmVarComment = (v: FarmVarSpec, lang: Lang) =>
+  `# ${v.meaning[lang]} · ${v.origin[lang]}`.replace(/\//g, "/\u2060").replace(/STEP (\d)/g, "STEP\u00a0$1").replace(/ · /g, "\u00a0· ");
+
 export const RIPENESS_FARM_VARS: FarmVarSpec[] = [...FARM_VARS, {
   name: "ripe",
   kind: "bool",

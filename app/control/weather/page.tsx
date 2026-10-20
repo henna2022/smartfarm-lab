@@ -720,7 +720,7 @@ export default function WeatherStationPage() {
                   {pick(lang, "읽기 전용", "read only")}
                 </span>
               </div>
-              <div className="font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed py-3 overflow-x-auto thin-scroll">
+              <div className="font-mono text-sm max-sm:text-[11px] leading-relaxed py-3 overflow-x-auto thin-scroll">
                 <EditorLine n={1}>
                   <span className="text-[#c792ea]">const</span>
                   <span className="text-[#e2e8f0]"> serviceKey = process.env.</span>
@@ -887,7 +887,7 @@ export default function WeatherStationPage() {
 
                     {/* 파일 내용 — 1줄 주석 + 학생이 통째로 타이핑하는 2줄 */}
                     {/* < sm: 글자를 한 단계 줄여 가로 스크롤 거리를 줄인다 (컨테이너 안에서만 스크롤) */}
-                    <div className="font-mono text-[12.5px] max-sm:text-[11px] leading-relaxed py-3 overflow-x-auto thin-scroll">
+                    <div className="font-mono text-sm max-sm:text-[11px] leading-relaxed py-3 overflow-x-auto thin-scroll">
                       <EditorLine n={1}>
                         <span className="whitespace-nowrap text-[#94a3b8]">
                           {pick(
@@ -919,7 +919,7 @@ export default function WeatherStationPage() {
                           spellCheck={false}
                           // 공공데이터 서비스 키가 보통 85자 안팎이라 46ch로는 절반도 안 보였다 —
                           // 데스크톱은 위 overflow-x-auto 컨테이너가 넘침을 받아 준다.
-                          className="w-[88ch] max-sm:w-[26ch] bg-transparent font-mono text-[12.5px] max-sm:text-[11px] text-[#fde68a] placeholder:text-[#94a3b8] border-b border-dashed border-[#94a3b8] focus:border-[#7ee2b8] focus:outline-none disabled:opacity-60 px-1"
+                          className="w-[88ch] max-sm:w-[26ch] bg-transparent font-mono text-sm max-sm:text-[11px] text-[#fde68a] placeholder:text-[#94a3b8] border-b border-dashed border-[#94a3b8] focus:border-[#7ee2b8] focus:outline-none disabled:opacity-60 px-1"
                         />
                       </EditorLine>
                     </div>

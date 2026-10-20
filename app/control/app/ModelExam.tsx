@@ -274,8 +274,8 @@ export function ModelExam({ room }: { room: string }) {
       ) : (
         <>
           <div className="mt-5 rounded-2xl border border-brd bg-bg-main p-4 sm:p-5">
-            {/* 사진을 받기 전에는 그리지 않는다: 「사진 0장」이 시험 사진이 없다는 뜻으로 읽힌다. 답안을 낸 뒤에는 아래 상자가 같은 말을 해 뒷부분을 뺀다 */}
-            {list && <p className="text-base text-txt2 leading-relaxed">{c.info(list.length, mode, !!result || submitted)}</p>}
+            {/* 사진을 받기 전에는 그리지 않는다: 「사진 0장」이 시험 사진이 없다는 뜻으로 읽힌다. 답안을 낸 뒤·마감 뒤에는 뒷부분을 뺀다(아래 상자·「시험이 마감됐어요」와 겹친다) */}
+            {list && <p className="text-base text-txt2 leading-relaxed">{c.info(list.length, mode, !!result || submitted || closed)}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-3 empty:hidden">
               {!judged && !closed && (
                 <button

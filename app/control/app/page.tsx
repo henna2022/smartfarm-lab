@@ -25,7 +25,7 @@ import { StationShell } from "../stationShell";
 import { SKY_EN, AI_LABEL_EN } from "../displayMaps";
 import { roomUsesRipeness } from "@/lib/leafModelConstants";
 import { parseRuleCell, isDeadRulePair } from "./parseRuleCell";
-import { FARM_VARS, RIPENESS_FARM_VARS, checkVarName } from "./farmVars";
+import { FARM_VARS, RIPENESS_FARM_VARS, checkVarName, farmVarComment } from "./farmVars";
 import { checkHysteresis } from "./checkHysteresis";
 import {
   CONDITIONS,
@@ -385,7 +385,7 @@ function FarmDataCell({
                 )}
                 <span className="text-[#e2e8f0] shrink-0">= {farmVarValue(v.name, sit)}</span>
                 <span className="order-last col-span-full pl-7 text-[#94a3b8] [text-wrap:balance] xl:min-w-0 xl:order-none xl:pl-0">
-                  # {v.meaning[lang]} · {v.origin[lang]}
+                  {farmVarComment(v, lang)}
                 </span>
                 {!ok && (
                   <button
@@ -416,8 +416,8 @@ function FarmDataCell({
               </span>
               <span className="text-[#7ee2b8] font-bold min-w-0 w-full xl:w-[15ch] xl:shrink-0">{v.name}</span>
               <span className="text-[#e2e8f0] shrink-0">= {farmVarValue(v.name, sit)}</span>
-              <span className="order-last col-span-full pl-7 text-[#94a3b8] xl:order-none xl:pl-0">
-                # {v.meaning[lang]} · {v.origin[lang]}
+              <span className="order-last col-span-full pl-7 text-[#94a3b8] [text-wrap:balance] xl:order-none xl:pl-0">
+                {farmVarComment(v, lang)}
               </span>
             </div>
           </div>
@@ -752,7 +752,7 @@ function RuleBuilder({ room, state }: { room: string; state: RoomState }) {
                   {m.label[lang]}
                 </span>
                 <span className={`ml-auto text-sm font-extrabold ${used ? "text-g1" : "text-txt3"}`}>
-                  {used ? "✓" : "–"}
+                  {used ? "✓" : "-"}
                 </span>
               </div>
             );

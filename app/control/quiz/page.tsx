@@ -65,7 +65,7 @@ const QUIZZES_KO: Quiz[] = [
   {
     type: "mc",
     q: "건강한 잎을 'AI가 병이라고' 잘못 예측한 것을 무엇이라 할까요?",
-    options: ["정탐", "오탐", "누락", "정확도"],
+    options: ["정탐", "오탐", "놓침", "정확도"], // 「놓침」은 ⑤ 혼동행렬과 같은 수업 용어
     answer: "오탐",
     explain: "오탐(FP)은 병이 아닌데 병이라고 알린 경우예요.",
   },
@@ -339,7 +339,8 @@ export default function QuizPage() {
       {/* 골든벨은 LabColumns 를 쓰지 않는다: 오른쪽 단이 점수 상자 하나라 넓은 화면에서 내내 비었다(A016).
           점수 상자는 풀이 방법 옆 맨 위 띠로, 문제는 전폭 두 단으로 */}
       <div className="space-y-5">
-        <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
+        {/* 위 줄과 아래 문제 두 단의 경계를 같은 두 칸으로 맞춘다 */}
+        <div className="grid gap-5 lg:grid-cols-2">
             {/* 이 화면은 위저드가 없어 h1 다음이 곧바로 이 카드다 — h2로 맞춰 제목 단계를 건너뛰지 않게 한다 */}
             <ConceptCard
               emoji={<Target className="w-5 h-5 text-g1" />}
@@ -370,17 +371,18 @@ export default function QuizPage() {
               </div>
             )}
 
-            {graded && (
-              <DoneBanner
-                href="/control"
-                warn={!savedOk}
-                cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />{c.toHub}</span>}
-              >
-                {savedOk ? c.doneBanner : c.doneBannerFailed}
-              </DoneBanner>
-            )}
           </div>
         </div>
+        {/* 끝 배너는 위 줄 밖 전폭 한 줄: 점수 상자 옆에 쌓으면 왼쪽 카드 아래가 비었다 */}
+        {graded && (
+          <DoneBanner
+            href="/control"
+            warn={!savedOk}
+            cta={<span className="inline-flex items-center gap-1.5"><Home className="w-4 h-4" />{c.toHub}</span>}
+          >
+            {savedOk ? c.doneBanner : c.doneBannerFailed}
+          </DoneBanner>
+        )}
 
 
             {/* 문제는 lg 이상 두 단(앞 절반 | 뒤 절반). 단마다 따로 쌓아 읽는 순서와 화면 순서가 같다 */}
