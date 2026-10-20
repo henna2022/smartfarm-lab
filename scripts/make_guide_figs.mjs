@@ -138,7 +138,7 @@ function journeyHtml() {
     <div style="display:grid;grid-template-columns:max-content ${BARMAX}px max-content;column-gap:22px;row-gap:${GAP}px;align-items:center;">
       ${rows}
     </div>
-    <div style="font:500 ${FOOT}px 'Paperlogy';color:${GREY};margin-top:24px;">구간별 권장 분 · 시계를 칼같이 맞출 필요는 없음</div>
+    <div style="font:500 ${FOOT}px 'Paperlogy';color:${GREY};margin-top:24px;">구간별 권장 분이며 분 단위로 맞추지 않아도 됨</div>
   </div>`;
 }
 
@@ -358,7 +358,7 @@ function confusionHtml() {
     </div>
     <div style="display:flex;gap:14px;margin-top:14px;">
       ${rowHead(leafSick(30), "실제 병해")}
-      ${cell("병을 놓침", "누락 (FN)", false)}
+      ${cell("병을 놓침", "놓침 (FN)", false)}
       ${cell("맞음", "(TP)", true)}
     </div>
     <div style="font:500 ${SMALL}px 'Paperlogy';color:${GREY};margin-top:26px;">음영 두 칸(대각선): 맞힌 경우 · 흰 두 칸: 틀린 경우</div>
@@ -427,18 +427,20 @@ function prepHtml() {
       "웹캠 연결, 브라우저 저장 점검",
       "앱 설치 · 접속 테스트 (PC마다)",
       "좌석 · 방 배정표, 인쇄물 준비",
+      "2-a 영상 구간 정하기 (2장 노트)",
       "공통 시험 사진 · 정답 준비",
     ] },
     { ic: "clock", owner: "user", head: "수업 직전", items: [
-      "/teacher 「실습 데이터 초기화」",
+      tech("/teacher 「실습 데이터 초기화」"),
       "공통 시험 내기 (초기화 뒤)",
       "자리 코드표 인쇄 · 자리마다 (날마다 바뀜)",
-      "교사용 방 리허설 (esp32-00)",
       "테스트 모드 익혀 두기",
+      "교사용 방 리허설 (esp32-00, 테스트 모드 켠 PC)",
       "판서 슬라이드 점검",
       "학생 초기화 안내 준비",
     ] },
     { ic: "check", owner: "user", head: "수업 후", items: [
+      "/teacher 「실습 데이터 초기화」",
       "각 PC의 모든 방 초기화",
       tech("데이터베이스 정리 · 보드 설정 초기화"),
       "보드 전원 차단 · 물통 회수",
@@ -574,9 +576,11 @@ const jobs = [
   ["rule.png", ruleHtml],
 ];
 
+// 인자로 이름을 주면 그 그림만 다시 뜬다(예: node scripts/make_guide_figs.mjs prep.png). 없으면 13장 모두.
+const only = process.argv.slice(2);
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1700, height: 1300 }, deviceScaleFactor: 2 });
-for (const [name, fn] of jobs) {
+for (const [name, fn] of jobs.filter(([n]) => !only.length || only.includes(n))) {
   const html = fn().replace(/ · /g, "\u00A0· ");   // 가운뎃점이 줄 맨 앞에 오지 않게
   const edited = !["room.png", "transfer.png", "confusion.png", "sql.png"].includes(name);
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}${edited ? "#fig{word-break:keep-all;hyphens:none} #fig .mono{white-space:nowrap}" : ""}</style></head><body>${html}</body></html>`);

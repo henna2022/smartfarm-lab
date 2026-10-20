@@ -96,6 +96,13 @@ const urlHtml = `<div id="fig" style="width:1180px;padding:12px 12px 52px;">
     <div>${seg("getUltraSrtNcst", "#B45309", "③")}${seg("?", "#4A6FA5", "④")}<span style="color:${GREY}">serviceKey=…</span></div>
   </div>
 </div>`;
+// 활동지용: 같은 주소를 밑줄·번호 없이(정답이 드러나지 않게). 밑줄 그림(url.png)은 답지에만 싣는다.
+const urlPlainHtml = `<div id="fig" style="width:1180px;padding:12px;">
+  <div style="font-family:Menlo,monospace;font-size:24px;letter-spacing:-0.2px;white-space:nowrap;line-height:1.6;">
+    <div>https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/</div>
+    <div>getUltraSrtNcst?serviceKey=…</div>
+  </div>
+</div>`;
 
 // ── 3. 오늘의 순환도 ──
 const nodes = [
@@ -140,17 +147,23 @@ const loopHtml = `<div id="fig">${loopSvg}</div>`;
 
 // ── 3-1. 빈 좌표축(활동 2 한 걸음 더 ④) ──
 // 판단보류 기준 5개를 손으로 찍는 그래프. 점은 넣지 않는다(학생이 직접 찍는다).
-// 인쇄 폭 14cm / 여백 포함 772px: 눈금 26px = 13.37pt, 축 제목 28px = 14.39pt.
+// 인쇄 폭 11.2cm / 여백 포함 772px: 눈금 23px = 9.48pt, 축 제목 28px = 11.54pt.
+// 축은 0부터 둔다(자르면 변화가 과장됨). 점이 몰리는 80~100에만 옅은 5% 보조선을 넣는다.
 const AX = 760, AY = 700, AM = { l: 112, r: 40, t: 32, b: 100 };
 const plotW = AX - AM.l - AM.r, plotH = AY - AM.t - AM.b;
 const ax0 = AM.l, ay0 = AM.t + plotH;
 let axesSvg = `<svg width="${AX}" height="${AY}" viewBox="0 0 ${AX} ${AY}" xmlns="http://www.w3.org/2000/svg" style="font-family:'Paperlogy',sans-serif;">`;
+for (const v of [85, 90, 95]) {
+  const gx = ax0 + (v / 100) * plotW, gy = ay0 - (v / 100) * plotH;
+  axesSvg += `<line x1="${gx}" y1="${AM.t}" x2="${gx}" y2="${ay0}" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="5 4"/>`;
+  axesSvg += `<line x1="${ax0}" y1="${gy}" x2="${AM.l + plotW}" y2="${gy}" stroke="#E2E2E2" stroke-width="1" stroke-dasharray="5 4"/>`;
+}
 for (let v = 0; v <= 100; v += 20) {
   const gx = ax0 + (v / 100) * plotW, gy = ay0 - (v / 100) * plotH;
   axesSvg += `<line x1="${gx}" y1="${AM.t}" x2="${gx}" y2="${ay0}" stroke="#DDD" stroke-width="1"/>`;
   axesSvg += `<line x1="${ax0}" y1="${gy}" x2="${AM.l + plotW}" y2="${gy}" stroke="#DDD" stroke-width="1"/>`;
-  axesSvg += `<text x="${gx}" y="${ay0 + 34}" text-anchor="middle" font-size="26" fill="${GREY}">${v}</text>`;
-  axesSvg += `<text x="${ax0 - 10}" y="${gy + 9}" text-anchor="end" font-size="26" fill="${GREY}">${v}</text>`;
+  axesSvg += `<text x="${gx}" y="${ay0 + 32}" text-anchor="middle" font-size="23" fill="${GREY}">${v}</text>`;
+  axesSvg += `<text x="${ax0 - 10}" y="${gy + 8}" text-anchor="end" font-size="23" fill="${GREY}">${v}</text>`;
 }
 axesSvg += `<line x1="${ax0}" y1="${AM.t}" x2="${ax0}" y2="${ay0}" stroke="${INK}" stroke-width="2"/>`;
 axesSvg += `<line x1="${ax0}" y1="${ay0}" x2="${AM.l + plotW}" y2="${ay0}" stroke="${INK}" stroke-width="2"/>`;
@@ -171,15 +184,17 @@ const soil = (drops) => `<div id="fig"><svg width="72" height="72" viewBox="0 0 
 const iconHtml = (k) => `<div id="fig">${icon(k, 64)}</div>`;
 
 const jobs = [
-  ["map.png", mapHtml], ["url.png", urlHtml], ["loop.png", loopHtml], ["axes.png", axesHtml],
+  ["map.png", mapHtml], ["url.png", urlHtml], ["url-plain.png", urlPlainHtml], ["loop.png", loopHtml], ["axes.png", axesHtml],
   ["leaf.png", leafHtml], ["soil-wet.png", soil(3)], ["soil-ok.png", soil(1)], ["soil-dry.png", soil(0)],
   ["icon-weather.png", iconHtml("weather")], ["icon-ai.png", iconHtml("ai")],
   ["icon-sensor.png", iconHtml("sensor")], ["icon-camera.png", iconHtml("camera")],
   ["icon-rule.png", iconHtml("rule")],
 ];
+// 인자로 이름을 주면 그 그림만 다시 뜬다(예: node scripts/make_worksheet_figs.mjs axes.png). 없으면 모두.
+const only = process.argv.slice(2);
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, deviceScaleFactor: 2 });
-for (const [name, raw] of jobs) {
+for (const [name, raw] of jobs.filter(([n]) => !only.length || only.includes(n))) {
   const html = raw.replace(/ · /g, "\u00A0· ");   // 가운뎃점이 줄 맨 앞에 오지 않게
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}</style></head><body>${html}</body></html>`);
   await page.evaluate(() => document.fonts.ready);
