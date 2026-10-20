@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 배포 꾸러미(경기공유학교) 00~09 를 저장소 원본에서 한 번에 다시 만든다.
+# 배포 꾸러미(경기공유학교) 00~10 을 저장소 원본에서 한 번에 다시 만든다.
 #
 #   scripts/make_bundle.sh <꾸러미 폴더> [--no-backup] [--allow-dirty]
 #
-# 꾸러미 폴더는 미리 있어야 하고, 맨 위에는 아래 꾸러미 이름(00~09)만 있어야 한다(빈 폴더는 됨).
+# 꾸러미 폴더는 미리 있어야 하고, 맨 위에는 아래 꾸러미 이름(00~10)만 있어야 한다(빈 폴더는 됨).
 # 다른 것(「05_… 2.pdf」 같은 iCloud 충돌 사본 포함)이 있으면 백업·복사 전에 멈춘다.
 # docs·deck 에 커밋 안 된 변경이 있어도 멈춘다. 그대로 넣으려면 --allow-dirty.
 # 덮어쓰기 전에 상위 폴더의 _백업/ 아래 「<폴더>_날짜-시각」으로 통째 복사해 둔다. 성공하면 지워도 된다.
@@ -23,8 +23,9 @@
 #   07_수업대본.docx                 ← docs/스마트팜실습실_수업대본.md            (make_daebon_docx.py, 낱말 대조)
 #   08_수업중_1분_문제해결카드.pdf    ← docs/delivery/08_수업중_1분_문제해결카드.md (make_docpdf.mjs)
 #   09_딸기익음_사진(3시간판).pdf     ← docs/스마트팜실습실_딸기익음_사진.pdf
+#   10_바뀐 점 한눈에(9월판 대비).pdf ← docs/스마트팜실습실_바뀐점_한눈에.pdf (원본 docs/delivery/10_…html, make_manual.mjs)
 #
-# 01~05·09 PDF 는 여기서 다시 만들지 않고 복사만 한다. 원본을 고쳤으면 docs/README.md 의
+# 01~05·09·10 PDF 는 여기서 다시 만들지 않고 복사만 한다. 원본을 고쳤으면 docs/README.md 의
 # 생성 명령으로 docs/ 의 PDF 부터 다시 만든 뒤 이 스크립트를 돌린다.
 # 생성물(00·07·08)은 임시 폴더에 먼저 만들어, 생성이 실패하면 꾸러미는 건드리지 않는다.
 set -euo pipefail
@@ -53,7 +54,8 @@ COPIES="01_사용설명서(교사용).pdf|docs/스마트팜실습실_사용설�
 03_활동지(학생배부용).pdf|docs/스마트팜실습실_활동지.pdf
 04_활동지_답지(교사용).pdf|docs/스마트팜실습실_활동지_답지.pdf
 05_방배정표(인쇄용).pdf|docs/스마트팜실습실_방배정표_인쇄용.pdf
-09_딸기익음_사진(3시간판).pdf|docs/스마트팜실습실_딸기익음_사진.pdf"
+09_딸기익음_사진(3시간판).pdf|docs/스마트팜실습실_딸기익음_사진.pdf
+10_바뀐 점 한눈에(9월판 대비).pdf|docs/스마트팜실습실_바뀐점_한눈에.pdf"
 DOC00="docs/delivery/00_먼저 읽어주세요.md"
 DOC08="docs/delivery/08_수업중_1분_문제해결카드.md"
 DAEBON="docs/스마트팜실습실_수업대본.md"
@@ -142,7 +144,7 @@ if d="$(diff -rq -x _sections -x .DS_Store deck "$SLIDES")" && [ ! -e "$SLIDES/_
 else
   echo "  다름  06_수업슬라이드/ ← deck/"; echo "$d"; [ ! -e "$SLIDES/_sections" ] || echo "  _sections/ 가 남아 있음"; fail=1
 fi
-for f in "$DEST"/0*.pdf; do
+for f in "$DEST"/[01][0-9]_*.pdf; do
   echo "  $(pdfinfo "$f" 2>/dev/null | awk '/^Pages:/{print $2}')쪽  $(basename "$f")"
 done
 [ "$fail" = 0 ] || { echo "▶ 실패: 위 「다름」을 확인하세요." >&2; exit 1; }

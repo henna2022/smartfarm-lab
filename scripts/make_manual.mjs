@@ -4,6 +4,8 @@
 //
 // 실행법 (저장소 루트에서):
 //   node scripts/make_manual.mjs
+//   node scripts/make_manual.mjs <입력.html> <출력.pdf>   (같은 약속을 지킨 다른 HTML, 예: 꾸러미 10 「바뀐 점 한눈에」)
+//   약속: 쪽마다 .page > .page-inner, 준비되면 <html data-manual-ready="true">, 쪽 크기는 CSS @page
 //
 // 동작:
 //   1. docs/manual/사용설명서.html 을 Playwright chromium으로 연다 (file:// 로컬 로드).
@@ -23,8 +25,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 
-const htmlPath = path.join(repoRoot, "docs", "manual", "사용설명서.html");
-const pdfPath = path.join(repoRoot, "docs", "스마트팜실습실_사용설명서.pdf");
+const [argIn, argOut] = process.argv.slice(2);
+if (argIn && !argOut) throw new Error("사용법: node scripts/make_manual.mjs [<입력.html> <출력.pdf>]");
+const htmlPath = argIn ? path.resolve(argIn) : path.join(repoRoot, "docs", "manual", "사용설명서.html");
+const pdfPath = argOut ? path.resolve(argOut) : path.join(repoRoot, "docs", "스마트팜실습실_사용설명서.pdf");
 
 async function main() {
   const browser = await chromium.launch();
