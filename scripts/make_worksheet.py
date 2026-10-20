@@ -92,8 +92,8 @@ def fix_line_breaks(text: str) -> str:
 
     for phrase in (
         "떨어졌다」고", "north-south 성분", "말한 것 →",
-        "□ 하나만 눌렀을 때", "□ 둘 다 눌렀을 때", "💧 수분 상태 판정은",
-        "AI 종합 소견은", "오래된 센서값은", "(값은 적지 않습니다)",
+        "□ 하나만 눌렀을 때", "□ 둘 다 눌렀을 때", "「수분 상태 판정」은",
+        "「AI 종합 소견」은", "(값은 적지 않습니다)",
         "(활동 4에서 적은 값)", "판정? 명령?)", "(강수 형태)",
         "비용(점) = 틀림 × 10 + 보류 × 3", "비용(점) =", "÷ 30 = 초당", "2 * precision * recall",
     ):
@@ -102,7 +102,7 @@ def fix_line_breaks(text: str) -> str:
                   lambda m: bind(m.group()), text)
     text = re.sub(r"\b(?:200|401|404) =", lambda m: bind(m.group()), text)
     # 짧은 라벨과 쓰기 칸은 함께 이동하되 긴 문장 전체를 묶지는 않는다.
-    text = re.sub(r"(?:가장 최근 시각|자바스크립트는|파이썬은)[ \u00a0]+_{3,}",
+    text = re.sub(r"(?:가장 최근 시각|자바스크립트는|파이썬은|오래된 센서값은)[ \u00a0]+_{3,}",
                   lambda m: bind(m.group()), text)
     # 밑줄 개수는 유지하고 연속된 쓰기 칸 내부의 줄바꿈만 막는다.
     text = re.sub(r"_{3,}", lambda m: WJ.join(m.group()), text)
@@ -713,7 +713,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
 
     # ── 오늘의 지도 (슬라이드 3·4) ──────────────────────
     #   도입 이론(4가지 기술의 조합 → 캡스톤)이 활동지에 한 칸도 없었다. 이 그림이 오늘 한 일의 뼈대다.
-    section(doc, "오늘의 지도: 네 가지 기술을 연결해요",
+    section(doc, "오늘의 지도: 네 가지 기술을 연결합니다",
             "슬라이드 3·4를 보고 상자에 기술 이름을 적습니다.", page_break=True)
     _intro_map = figure(doc, "map.png", 16.8, label="오늘의 지도")
     bullet(doc, f"농장에 사람 대신 데이터가 필요한 이유 한 가지 (슬라이드 2): {BLANK*8}")
@@ -765,7 +765,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A(f"PTY=강수형태{WJ}(0이면 없음) · RN1=1시간 강수량{WJ}(mm) · UUU=동서 바람 성분{WJ}(m/s) · "
       f"VVV=남북 바람 성분{WJ}(m/s) · VEC=풍향{WJ}(도, 270=서풍) · WSD=풍속{WJ}(m/s). "
       "여섯 칸은 원문 여덟 칸 중 화면이 풀어 준 T1H·REH를 뺀 나머지. "
-      "앱은 T1H·PTY로 날씨 카드를 만듦.")
+      "날씨 카드의 하늘 상태는 PTY가 비·눈이면 그것으로, 아니면 초단기예보 SKY로 정함.")
     # 지시 순서를 실제로 하는 순서(화면에서 먼저 → 종이에 옮겨 적기)에 맞춘다(FIX-SPEC r2 §2-SHEET-13).
     _p_url = para(doc, "㉡ 요청 주소를 네 부위로 자릅니다. "
               "화면의 “한 걸음 더: 요청 URL 해부” 셀에서 통과시킨 뒤 옮겨 적습니다",
@@ -807,7 +807,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # 떨어졌다(밑줄 칸 앞은 NBSP·WJ 로도 LibreOffice 가 줄을 가른다)
     A("특징 / 판별기 / 전이학습.")
     bullet(doc, f"내 딸기 모종을 건강한 잎으로 찍은 사진:  {BLANK} 장")
-    A("잎 모드는 건강한 잎 4장이면 통과(병해 잎은 견본으로 배움). 익음 모드는 단계마다 2장.")
+    A("잎 모드는 건강한 잎 4장이면 통과(병해 잎은 견본으로 배움). 익음 모드는 단계마다 2장부터 다음이 열림(수업 권장 4장).")
     bullet(doc, f"내가 고른 시험 문제(홀드아웃, 클래스마다 약 25%):  건강 {BLANK} 장 · 병해 {BLANK} 장")
     # 앱 기본 선택: defaultHoldCount(50) = floor(50 × 0.25) = 12 (app/control/yolo/parseCells.ts)
     A("기본 선택은 견본 50장의 약 25%로 건강 12장 · 병해 12장(합계 24장). 학생이 직접 바꿨으면 그 장수. "
@@ -862,10 +862,10 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"판단보류가 나온 장수 {BLANK} 장")
     A("홀드아웃 정확도 = (TP+TN) ÷ 전체 시험 장수, 정밀도 = TP ÷ (TP+FP). 판단보류는 화면에 없으면 0장.")
     term_note(doc, "%p(퍼센트포인트): 두 퍼센트의 차이(80% → 90%는 10%p)")
-    bullet(doc, f"실험 A(데이터 양): 전체 학습 {BLANK} % → 클래스당 4장 {BLANK} % (변화 {BLANK} %p)")
+    bullet(doc, f"실험 ①-A(데이터 양): 전체 학습 {BLANK} % → 클래스당 4장 {BLANK} % (변화 {BLANK} %p)")
     A("대체로 떨어짐(실측 90번 평균: 91.0% → 67.4%, 한 번 돌리면 ±6~9%p 흔들림). 오르거나 그대로여도 정상(시험 24장이면 한 장에 약 4%p).")
     term_note(doc, "라벨(정답표): 사진마다 붙인 정답(건강/병해)")
-    bullet(doc, f"실험 B(라벨 오염): {BLANK} 장 오염 시 {BLANK} % (라벨이 전부 맞을 때 {BLANK} %)")
+    bullet(doc, f"실험 ①-B(라벨 오염): {BLANK} 장 오염 시 {BLANK} % (라벨이 전부 맞을 때 {BLANK} %)")
     A("대체로 떨어짐. 연습판 실험이라 저장된 내 모델은 바뀌지 않음.")
     # hold.png 는 "판단보류 기준 실험" 문항 바로 위로(FIX-SPEC r2 §2-SHEET-10). 폭도 그림의
     # 작은 글자가 읽히도록 폭 15cm로 배치한다.
@@ -931,7 +931,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     _p_err = para(doc, "⑦ 점수의 오차 범위",
          size=11, before=14, after=8, indent=0.35)
     # 활동지는 ⑥과 ⑦을 자연스럽게 이어 한두 줄짜리 넘침 쪽을 흡수한다.
-    # 답지는 실험 A 해석 앞 나눔만 유지해 범위 계산과 뒤 해석의 분량을 나눈다.
+    # 답지는 실험 ①-A 해석 앞 나눔만 유지해 범위 계산과 뒤 해석의 분량을 나눈다.
     _p_err.paragraph_format.keep_with_next = True
     term_note(doc, "오차 범위: 시험 사진이 적어 생기는 점수의 흔들림. 어림식 ± 1 ÷ √n (n = 시험 장수). "
                    "시험 사진을 새로 뽑으면 100번 중 95번쯤 이 폭 안에 듭니다")
@@ -940,7 +940,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"1 ÷ √n ≈ {BLANK}  →  오차 범위 ± {BLANK} %p")
     bullet(doc, f"내 홀드아웃 정확도 {BLANK} % 의 범위: {BLANK} % ~ {BLANK} %")
     A("24장이면 √24 ≈ 4.9, 1 ÷ 4.9 ≈ 0.20 → ± 약 20%p. 75%면 55% ~ 95%(100%를 넘으면 100%에서 자름).")
-    write_box(doc, f"· 실험 A 점수 {BLANK} % 는 이 범위 ( 안 / 밖 ). 이 한 번으로 「데이터가 줄어 실력이 떨어졌다」고 "
+    write_box(doc, f"· 실험 ①-A 점수 {BLANK} % 는 이 범위 ( 안 / 밖 ). 이 한 번으로 「데이터가 줄어 실력이 떨어졌다」고 "
                    f"단정할 수 있을까? ({NBSP}O{NBSP}/{NBSP}X{NBSP}) 이유 한 줄", height_cm=2.2,
               page_break=key)
     A("범위 안이면 X, 밖이면 O. ‘이 시험지로는 판정할 수 없다’는 이유면 정답. 참고: 90번 평균은 91.0% → 67.4%로 실제로 떨어짐(여러 번 재야 보임).")
@@ -962,8 +962,9 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     section_icon(section(doc, act_title(3, "활동 3. STEP 3: 실물 보드 (SQL · GPIO(입출력 핀) · 센서)"),
             page_break=True),
         "icon-sensor.png")
-    bullet(doc, f"LCD 에 띄운 내 이름(영문){NBSP}{BLANK*2}  ·  SQL 이 한 번에 통과했나? ( O / X )  "
-                f"·  틀렸던 곳{NBSP}{BLANK*2}")
+    # 셋을 한 줄로 이으면 「틀렸던 ⏎ 곳 ___」으로 갈렸다. 셋째 칸은 줄을 직접 바꾼다
+    bullet(doc, f"LCD 에 띄운 내 이름(영문){NBSP}{BLANK*2}  ·  SQL 이 한 번에 통과했나? ( O / X )\n"
+                f"틀렸던 곳{NBSP}{BLANK*2}")
     A("update public.devices set lcd_name = '내이름' where id = 'esp32-NN'; "
       "자주 틀리는 곳: 대문자 키워드, 등호 양옆 빈칸, 마지막 세미콜론, 남의 보드 번호.")
     para(doc, "GPIO 관찰 기록표: 다섯 핀을 모두 시험합니다", size=11, before=14, after=8)
@@ -985,7 +986,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("보통 10초 안팎. 명령이 데이터베이스를 거치고 보드가 주기적으로 읽어 가기 때문(폴링).")
 
     deeper(doc, "보드와 데이터베이스의 속사정")
-    bullet(doc, f"① count(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄 "
+    # 한 줄로 이으면 「초당 ⏎ ___ 개」로 갈렸다. 계산 줄을 직접 내린다
+    bullet(doc, f"① count(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄\n"
                 f"→ 늘어난 수 ÷ 30 = 초당 {BLANK} 개")
     write_box(doc, "설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유", height_cm=1.6, indent=0.7)
     A("예) 11,300 → 11,303이면 3 ÷ 30 ≈ 0.1/초(8~10초에 한 줄). 이유에 ‘보드가 한 번에 한 가지 일만 한다(블로킹)’ "
@@ -1007,6 +1009,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     grid(doc, ["찍은 방법", "신뢰도(%)"],
          [["가까이 · 밝게 찍었을 때", ""], ["멀리 · 어둡게 찍었을 때", ""]],
          widths=[8.5, 8.5])
+    para(doc, "학습 범위 밖이면 퍼센트 대신 「범위 밖」으로 적습니다",
+         size=10, color=GREY, after=8, indent=0.35)
     A("대체로 가까이·밝게 쪽이 높음.")
     bullet(doc, "‘판단보류’가 나온 적이 있나? ( O / X )")
     write_box(doc, "어떻게 했더니 판정이 됐나", height_cm=2.2 if key else 3.2, indent=0.7)
@@ -1083,14 +1087,14 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # 좌우 2cm 여백에 맞춰 본문 폭 17cm 안에 배치한다. 빈 칸의 인쇄 크기는 렌더 때 확인한다.
     figure(doc, "loop.png", 16.8, label="오늘의 순환도")
     # 「규칙→보드」가 화살표 뒤에서 갈리지 않게 화살표 양옆을 WJ 로 붙인다
-    A(("보드→DB: 측정값(INSERT) · DB→앱: 조회한 값(SELECT) · 앱→모델: 사진 · 모델→규칙: 판정(disease 등) · 규칙→보드: 명령(pump_on 등). "
+    A(("보드→DB: 측정값(INSERT) · DB→앱: 조회한 값(SELECT) · 앱→모델: 사진 · 모델→규칙: 판정(disease 등) · 규칙→보드: 명령(pump_on 등, 데이터베이스를 거쳐). "
        "낱말이 달라도 흐름의 종류가 맞으면 정답.").replace("→", f"{WJ}→{WJ}"))
 
     # ── 활동 6: 심화 모듈(학생 실습) ────────────────────
     #   활동 5 의 순환도 상자 바로 뒤에 이어 붙인다. 예전에는 새 쪽에서 시작했지만,
     #   활동 6 이 실습 기록표로 커지면서 상자 하나만 남은 빈 쪽이 생겼다.
     #   이제는 활동마다 새 쪽에서 시작하므로(지휘자 지시) 이 사정은 더 안 맞는다 · page_break=True 로 새 쪽을 연다.
-    section(doc, act_title(6, "활동 6. 두 데이터를 합쳐 결합 규칙을 직접 만들어요"),
+    section(doc, act_title(6, "활동 6. 두 데이터를 합쳐 결합 규칙을 직접 만듭니다"),
             page_break=True)
     bullet(doc, f"① 잎만 보면 {BLANK*3} 만 알고, 흙만 보면 {BLANK*3} 만 압니다. "
                 f"둘을 합치면 {BLANK*2} 라고 말할 수 있습니다")
@@ -1114,14 +1118,17 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
          [["① 젖은 흙 + 병해 의심", "if", "O / X"],
           ["② 마른 흙 + 시든 잎", "if", "O / X"]],
          widths=[4.6, 10.0, 2.8])
-    A("if soil > 60 and disease: notify()  ·  if soil < 40 and wilting: give_water()  (행동은 자유). "
+    A("미션 ① 「흙이 젖었는데 AI가 병해를 의심하면 → 과습을 의심한다」는 교안 결합 판정 매트릭스 첫 줄 "
+      "「병해 (+과습 경고)」의 과습 경고. "
+      "if soil > 60 and disease: notify()  ·  if soil < 40 and wilting: give_water()  (행동은 자유). "
       "미션 ①이 되면 통과. ②까지 하면 화면 아래에 「결합 규칙 2/2」.")
     bullet(doc, "④ 시뮬레이터의 “폭우”·“병해 발생”을 눌러 봅니다. 규칙이 반응한 쪽에 체크: "
                 "□ 하나만 눌렀을 때  □ 둘 다 눌렀을 때")
     A("둘 다 눌렀을 때만 발동(and).")
+    # 한 줄로 이으면 「계산한 ⏎ 답,」으로 갈렸다. 둘째 칸 앞에서 줄을 직접 바꾸고, 첫 줄이 넘치지 않게 첫 빈칸을 한 칸 줄인다
     bullet(doc, f"⑤ 슬라이드의 두 칸(실제 서비스 예시): "
-                f"💧 수분 상태 판정은{NBSP}{BLANK*3} 로 계산한 답, "
-                f"🌿 AI 종합 소견은{NBSP}{BLANK*3} 가 사람의 말로 쓴 것입니다")
+                f"「수분 상태 판정」은{NBSP}{BLANK*2} 로 계산한 답,\n"
+                f"「AI 종합 소견」은{NBSP}{BLANK*3} 가 사람의 말로 쓴 것입니다")
     A("정해진 조합표(규칙) / 생성형 AI.")
     bullet(doc, "⑥ AI를 믿을 수 있게 만드는 규칙 세 가지")
     bullet(doc, f"모를 땐 {BLANK*2}      · 없는 값은 {BLANK*2}      · 오래된 센서값은 {BLANK*2}", indent=0.7)
@@ -1130,7 +1137,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
 
     # ── 활동 7: 캡스톤 대결(덱 40-a ③ AI 공통 시험 · 40-b ④·⑤ 자동 스마트팜 대결) ──
     #   점수는 방마다 달라 답지에 예시 숫자를 쓰지 않는다. 2시간판은 대결을 한 판만 하므로
-    #   학생 문구는 「하지 않은 대결은 비워 둬요」로 둔다(학생은 몇 시간판인지 모른다).
+    #   학생 문구는 「하지 않은 대결은 비워 둡니다」로 둔다(학생은 몇 시간판인지 모른다).
     #   칸 머리는 번호 대신 낱말로 쓴다: 캡스톤 화면의 ③·④·⑤ 번호와 섞이지 않게(교안 12절과 같은 이름).
     section_icon(section(doc, act_title(7, "활동 7. 캡스톤 대결: AI 공통 시험과 자동 스마트팜 대결"),
             page_break=True),
@@ -1143,7 +1150,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     write_box(doc, "판단보류 7점의 까닭: 판단보류(7점)가 틀림(0점)보다 높은 까닭 한 줄", height_cm=2.2 if key else 3.2)
     A("모를 때 보류하면 잘못된 판단(예: 병든 잎을 건강하다고 해 약을 안 침)으로 생기는 손해를 막음. "
       "결정이 사람에게 돌아가 다시 확인할 수 있음. 활동 6 ⑥ 「모를 땐 판단보류」와 같은 원칙.")
-    para(doc, "대결 점수 (하지 않은 대결은 비워 둬요)", size=11, before=14, after=8, indent=0.35)
+    para(doc, "대결 점수 (하지 않은 대결은 비워 둡니다)", size=11, before=14, after=8, indent=0.35)
     bullet(doc, f"병해 대결 {BLANK} 점", indent=0.7)
     bullet(doc, f"생육 대결 가상 순수익 {BLANK} 원", indent=0.7)
     A("병해 대결 = 병 없이 지킨 포기 − 헛걸음 · 전기 · 마른 흙 시간(100점 만점). 생육 대결 = 수확 × 품질 − 물 · 전기 · 헛걸음 인건비. "
@@ -1160,7 +1167,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     #   제목·안내·Q1 물음을 keep_with_next 로 묶어 두므로 상자가 쪽 경계에서 갈라져도 물음과는
     #   떨어지지 않는다. 활동마다 새 쪽에서 시작하기로 하면서(지휘자 지시) 앞 쪽에 남는 여백은
     #   사용자가 원한 넉넉한 여백으로 그대로 둔다.
-    _p_q = section(doc, act_title(8, "활동 8. 이야기가 시작되는 곳: AI가 틀리면 누구 책임일까"),
+    _p_q = section(doc, act_title(8, "활동 8. 이야기가 시작되는 곳: AI가 틀리면 누구 책임일까 (3시간판)"),
                    page_break=True)
     _p_q.paragraph_format.keep_with_next = True   # 제목은 안내문과만 붙인다(Q1까지 묶으면 앞쪽에 큰 빈 자리가 생긴다)
     _p_q1 = para(doc, "Q1. 내가 가르친 AI가 ‘건강한 잎’이라 했는데 사실은 병이었다면, 책임은 누구에게 있을까요? "
