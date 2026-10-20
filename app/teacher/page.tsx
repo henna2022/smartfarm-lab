@@ -188,7 +188,7 @@ const COPY = {
     backToLab: "실습실로 ›",
     heading: "방별 리더보드",
     heroDesc: (pollSec: number) => (
-      <>각 방이 STEP 2 홀드아웃 평가에서 낸 최고 검증 정확도예요. {pollSec}초마다
+      <>각 방이 STEP 2 ⑤ 홀드아웃 평가에서 낸 최고 홀드아웃 정확도예요. {pollSec}초마다
       새로 고쳐요. 이 화면은 학생 실습실과 분리돼 있어서 그대로 띄워 두셔도 됩니다.</>
     ),
     notConfigured: "교육용 데이터베이스가 설정되지 않은 빌드예요. 리더보드는 실물 모드에서만 동작합니다.",
@@ -207,7 +207,7 @@ const COPY = {
     notConfiguredReset:
       "교육용 데이터베이스가 없는 빌드라 서버 초기화는 할 수 없어요. 이 PC에 쌓인 진행 상태는 아래 ‘이 PC 정리 (선생님용)’의 ‘모든 방 초기화 (선생님용)’로 지웁니다.",
     thRoom: "방",
-    thAcc: "검증 정확도",
+    thAcc: "홀드아웃 정확도", // ⑤ 값이다. 「홀드아웃」은 ⑤의 이름(학생 화면 ④는 「검증 정확도」)
     thSamples: "표본 수",
     thUpdated: "갱신 시각",
     roomLabel: (room: number) => `${room}번 방`,
@@ -222,7 +222,7 @@ const COPY = {
     teacherRoom: "교사용 방 열기 (보드 esp32-00)",
     teacherRoomNote: "교탁 보드로 STEP 3과 캡스톤 실물 연동을 시연합니다. 보드는 테스트 모드를 켠 PC에서만 움직입니다.",
     // 방 번호는 PC(크롬 프로필)에 하나만 저장되고 열린 창이 모두 함께 쓴다(lib/sim.ts storage 동기화)
-    teacherRoomSwitch: "방은 PC 하나에 하나입니다. 이 버튼이나 다른 방(?room=번호)을 열면 이 PC에 열린 창이 모두 그 방으로 바뀝니다. 다른 방에서 익음 학습을 준비했다면 이 버튼으로 0번에 돌아온 뒤 수업을 시작합니다.",
+    teacherRoomSwitch: "방은 PC 하나에 하나입니다. 이 버튼이나 다른 방을 열면 이 PC에 열린 창이 모두 그 방으로 바뀝니다. 다른 방에서 익음 학습을 준비했다면 이 버튼으로 0번에 돌아온 뒤 수업을 시작합니다.",
     boardOk: (s: number) => `응답 ${s}초 전`,
     boardQuiet: (s: number) => `조용함 ${s}초`,
     boardNone: "응답 없음",
@@ -298,7 +298,7 @@ const COPY = {
     backToLab: "To the lab ›",
     heading: "Room leaderboard",
     heroDesc: (pollSec: number) => (
-      <>The best validation accuracy each room reached in the STEP 2 holdout evaluation.
+      <>The best holdout accuracy each room reached in the STEP 2 holdout evaluation (step 5).
       Refreshes every {pollSec} seconds. This screen is separate from the student lab, so
       feel free to leave it up.</>
     ),
@@ -316,7 +316,7 @@ const COPY = {
     notConfiguredReset:
       "This build has no education database, so there is nothing to reset on the server. To clear this PC, use ‘Reset all rooms (for teachers)’ under ‘Clean up this PC (for teachers)’ below.",
     thRoom: "Room",
-    thAcc: "Validation accuracy",
+    thAcc: "Holdout accuracy",
     thSamples: "Samples",
     thUpdated: "Updated",
     roomLabel: (room: number) => `Room ${room}`,
@@ -330,7 +330,7 @@ const COPY = {
     boardDesc: "When each room's board last sent a reading to the cloud database. Press a cell to see the latest values and device state.",
     teacherRoom: "Open the teacher room (board esp32-00)",
     teacherRoomNote: "Demo STEP 3 and the capstone real-board link on the desk board. The board only moves from a PC in test mode.",
-    teacherRoomSwitch: "A PC has one room at a time. Opening this button or another room (?room=number) switches every open window on this PC to that room. If you prepared the ripeness demo in another room, come back to room 0 with this button before class starts.",
+    teacherRoomSwitch: "A PC has one room at a time. Opening this button or another room switches every open window on this PC to that room. If you prepared the ripeness demo in another room, come back to room 0 with this button before class starts.",
     boardOk: (s: number) => `Seen ${s}s ago`,
     boardQuiet: (s: number) => `Quiet ${s}s`,
     boardNone: "No response",

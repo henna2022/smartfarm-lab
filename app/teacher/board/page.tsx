@@ -6,7 +6,7 @@
 //   한 화면에 들어가고, 글자는 화면 높이에 맞춰 커진다. 대결은 두 단(8+7)으로 나눠 행 글자를
 //   1080 에서 약 61px 로 키웠다(2026-10-20). 읽기만 한다(쓰기 경로 없음).
 //   ▸ 공통 시험은 마감 전에는 답안 낸 방 번호만, 마감하면 순위와 정답(/api/challenge status).
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   callChallengeApi, challengeAvailable, eduConfigured, farmScoresAvailable, fetchChallengeMeta, fetchChallengePhotos,
@@ -96,12 +96,24 @@ const className = (mode: TaskKey, key: string, lang: Lang) => {
 // 화면 높이·폭에 비례해 확대한다. 시험은 15행, 대결은 두 단에 맞춘다.
 const T_ROW = "text-[min(3.6vh,2.025vw)]";
 const T_FARM = "text-[min(5.65vh,3.18vw)]";
-const T_FARM_HEAD = "text-[min(3vh,1.69vw)]";
-const T_HEAD = "text-[min(2.2vh,1.4vw)]";
+const T_FARM_HEAD = "text-[3.6vh]";
+const T_HEAD = "text-[3.6vh]";
+const T_UI = "text-[min(2.2vh,1.4vw)]";
+
+/** 머리 글자는 「·」 뒤에서만 꺾는다(「·」는 앞 줄 끝에 남고, 공백은 보이는 글자 노드로) */
+const breakAtDots = (text: string) =>
+  !text.includes(" · ")
+    ? text
+    : text.split(" · ").map((part, index, all) => (
+        <Fragment key={part}>
+          <span className="inline-block whitespace-nowrap">{part}{index < all.length - 1 ? " ·" : ""}</span>
+          {index < all.length - 1 ? " " : ""}
+        </Fragment>
+      ));
 
 function Banner({ text }: { text: string }) {
   return (
-    <p role="status" className={`rounded-2xl bg-[#FFF8E7] px-[1.5vw] py-[1.2vh] font-bold text-[#B45309] ${T_HEAD}`}>
+    <p role="status" className={`rounded-2xl bg-[#FFF8E7] px-[1.5vw] py-[1.2vh] font-bold text-[#B45309] ${T_UI}`}>
       {text}
     </p>
   );
@@ -137,8 +149,6 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   const cols = g.size
     ? lang === "en" ? "grid-cols-[26%_16%_34%_24%]" : "grid-cols-[19%_20%_39%_22%]"
     : "grid-cols-[40%_30%_30%]";
-  // 영어 4열만 머리를 85%로 줄여 한 줄을 확보하고, 행의 안쪽 여백까지 열 폭에 포함한다.
-  const headSize = lang === "en" && g.size > 0 ? "text-[min(2.55vh,1.4365vw)]" : T_FARM_HEAD;
   const mixed = mixedModes(list);
   const missing = ROOMS.map(Number).filter((n) => !list.some((r) => r.room === n));
   const status = `${c.farmPosted(list.length)}${at ? ` · ${c.updated(fmtTime(at, lang))}` : ""}`;
@@ -179,11 +189,11 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
             <div
               role={columnIndex === 0 ? "row" : undefined}
               aria-hidden={columnIndex === 1 ? true : undefined}
-              className={`grid ${cols} items-center bg-bg-main font-bold leading-tight text-txt2 ${headSize}`}
+              className={`grid ${cols} items-center bg-bg-main font-bold leading-tight text-txt2 ${T_FARM_HEAD}`}
             >
               {heads.map((h, i) => (
                 <span key={h} role={columnIndex === 0 ? "columnheader" : undefined} className={`py-[1vh] ${i < 2 ? "px-[1vw] text-left" : "px-[0.6vw] text-right"}`}>
-                  {h}
+                  {breakAtDots(h)}
                 </span>
               ))}
             </div>
@@ -272,6 +282,20 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
     : "";
   useEffect(() => onStatus(statusLine), [statusLine, onStatus]);
 
+  const photoGrid = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const grid = photoGrid.current;
+    if (!grid) return;
+    const captions = Array.from(grid.querySelectorAll<HTMLElement>("[data-caption]"));
+    // 실제 글자 높이를 공유해 모든 사진 칸을 같게 맞춘다.
+    const resize = new ResizeObserver(() => {
+      const height = Math.max(0, ...captions.map((caption) => caption.getBoundingClientRect().height));
+      grid.style.setProperty("--caption-height", `${height}px`);
+    });
+    captions.forEach((caption) => resize.observe(caption));
+    return () => resize.disconnect();
+  }, [closed, list, lang]);
+
   if (!meta) {
     if (meta === undefined && failed) return <Banner text={challengeAvailable() ? c.failed : c.examMissing} />;
     return <p className={`py-[10vh] text-center font-bold text-txt3 ${T_ROW}`}>{meta === null ? c.examNone : ""}</p>;
@@ -310,26 +334,19 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   const missing = ROOMS.map(Number).filter((n) => !results.some((r) => r.room === n));
   const photoCount = list?.length ?? 0;
   const compactPhotos = photoCount > 6;
-  const photoColumns = photoCount <= 4 || compactPhotos ? 2 : 3;
+  // 4장 2×2, 5·6장 3열, 7·8장 4열, 9·10장 5열(9장 3×3 은 영어 글자 두 줄에 사진이 101px 로 줄었다)
+  const photoColumns = photoCount <= 4 ? 2 : photoCount <= 6 ? 3 : photoCount <= 8 ? 4 : 5;
   const photoRows = Math.max(1, Math.ceil(photoCount / photoColumns));
-  // 마지막 줄이 덜 차면(5·7·9장) 그 줄 카드가 남는 폭을 나눠 가진다. 격자 한 칸을 lastRow 로 쪼갠다
-  const lastRow = photoCount % photoColumns;
-  const unit = lastRow || 1;
-  const wide = (i: number) => lastRow > 0 && i >= photoCount - lastRow;
-  // 사진 한 변은 목록 상자(ul) 기준으로 한 번만 정해 모든 카드가 같은 크기, 넓은 카드도 사진은 같고 글자가 옆으로
-  const side = compactPhotos
-    ? `calc((100cqh - ${photoRows - 1} * 0.8vw) / ${photoRows} - 1.2vw)`
-    : `min(calc((100cqw - ${photoColumns - 1} * 0.8vw) / ${photoColumns} - 1.2vw), calc((100cqh - ${photoRows - 1} * 0.8vw) / ${photoRows} - 1.2vw - 8vh))`;
   return (
     <div
       className="grid h-full min-h-0 gap-[1.4vw]"
-      style={{ gridTemplateColumns: photoCount <= 4 ? "minmax(0, 1fr) 37vw" : "minmax(0, 1fr) 53vw" }}
+      style={{ gridTemplateColumns: photoCount <= 4 ? "minmax(0, 1fr) 49vw" : photoCount >= 9 ? "minmax(0, 1fr) 55vw" : "minmax(0, 1fr) 53vw" }}
     >
-      <div role="table" className="grid min-h-0 grid-cols-[18%_16%_33%_33%] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
+      <div role="table" className="grid min-h-0 grid-cols-[18%_18%_32%_32%] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
         <div role="row" className={`contents font-bold text-txt2 ${T_HEAD}`}>
           {[c.rank, c.room, c.score, c.counts].map((h, i) => (
             <span key={h} role="columnheader" className={`bg-bg-main py-[1vh] ${i < 2 ? "px-[1vw] text-left" : `px-[0.5vw] text-right ${i === 3 ? "border-l border-brd" : ""}`}`}>
-              {h}
+              {breakAtDots(h)}
             </span>
           ))}
         </div>
@@ -352,46 +369,41 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
       </div>
       {list && (
         <ul
-          className="[container-type:size] grid min-h-0 min-w-0 gap-[0.8vw]"
+          ref={photoGrid}
+          className="grid min-h-0 min-w-0 gap-[0.8vw]"
           style={{
-            gridTemplateColumns: `repeat(${compactPhotos ? 24 : photoColumns * unit}, minmax(0, 1fr))`,
-            gridTemplateRows: `repeat(${compactPhotos ? 3 : photoRows}, minmax(0, 1fr))`,
+            gridTemplateColumns: `repeat(${photoColumns * 2}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${photoRows}, minmax(0, 1fr))`,
           }}
         >
           {list.map((src, i) => {
             const a = st?.answers?.[i];
             const n = st?.photos?.[i];
-            // 7~10장은 세 줄로 나누고, 덜 찬 줄도 같은 폭의 카드를 가운데 둔다.
-            const rows = photoCount === 7 ? [3, 2, 2] : photoCount === 10 ? [4, 3, 3] : [3, 3, photoCount - 6];
-            const columns = photoCount === 10 ? 4 : 3;
-            const span = 24 / columns;
-            const rowIndex = i < rows[0] ? 0 : i < rows[0] + rows[1] ? 1 : 2;
-            const inRow = i - rows.slice(0, rowIndex).reduce((sum, count) => sum + count, 0);
-            const start = (24 - rows[rowIndex] * span) / 2 + inRow * span + 1;
-            // 10장은 집계 두 줄, 7~9장은 한 줄 높이를 확보하고 나머지를 사진에 쓴다.
-            const photoSide = compactPhotos
-              ? `min(calc((100cqw - ${columns - 1} * 0.8vw) / ${columns} - 1.2vw - 2px), calc((100cqh - 1.6vw) / 3 - 1.9vw - ${photoCount === 10 ? 9.8 : 7}vh - 2px))`
-              : side;
+            // 덜 찬 줄도 같은 폭으로 가운데 둔다.
+            const rowIndex = Math.floor(i / photoColumns);
+            const rowCount = Math.min(photoColumns, photoCount - rowIndex * photoColumns);
+            const start = photoColumns - rowCount + (i % photoColumns) * 2 + 1;
             return (
               <li
                 key={i}
                 style={{
-                  gridColumn: compactPhotos ? `${start} / span ${span}` : photoCount === 5 ? `${i < 3 ? i * 2 + 1 : i === 3 ? 2 : 4} / span 2` : `span ${wide(i) ? photoColumns : unit}`,
-                  gridRow: compactPhotos ? rowIndex + 1 : undefined,
+                  gridColumn: `${start} / span 2`,
+                  gridRow: rowIndex + 1,
+                  gridTemplateRows: "minmax(0, 1fr) var(--caption-height, auto)",
                 }}
-                className={`flex min-h-0 min-w-0 flex-col gap-[0.7vw] rounded-2xl border border-brd bg-bg-card p-[0.6vw] ${compactPhotos ? "items-center" : "items-start"}`}
+                className="grid min-h-0 min-w-0 gap-[0.7vw] rounded-2xl border border-brd bg-bg-card p-[0.6vw] text-center"
               >
-                <div className="aspect-square shrink-0" style={{ width: photoSide }}>
+                <div className="[container-type:size] flex min-h-0 min-w-0 items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt={c.photoAlt(i + 1)} className="h-full w-full rounded-xl object-contain" />
+                  <img src={src} alt={c.photoAlt(i + 1)} className="aspect-square h-[min(100cqw,100cqh)] w-[min(100cqw,100cqh)] max-w-full rounded-xl object-contain" />
                 </div>
-                <div className={`min-w-0 w-full ${compactPhotos ? "text-center" : ""}`}>
-                  {a && <p className={`flex flex-wrap gap-x-[0.3em] font-extrabold leading-tight text-txt ${compactPhotos ? (photoCount === 10 ? "justify-center text-[min(2.8vh,1.575vw)]" : "justify-center text-[min(3vh,1.6875vw)]") : "text-[min(2.6vh,1.4625vw)]"}`}>
+                <div data-caption className="w-full min-w-0 self-start">
+                  {a && <p className={`flex flex-wrap justify-center gap-x-[0.3em] font-extrabold leading-tight tracking-[-0.03em] text-txt ${compactPhotos ? "text-[2.6vh]" : "text-[3.2vh]"}`}>
                     {c.answer(className(meta.mode, a, lang)).split(/ (.*)/).filter(Boolean).map((part, index) => (
                       <span key={index} className="whitespace-nowrap">{index > 0 ? " " : ""}{part}</span>
                     ))}
                   </p>}
-                  {n && <p className={`mt-[0.5vh] flex flex-wrap gap-x-[0.3em] font-bold leading-tight tabular-nums text-txt2 ${compactPhotos ? (photoCount === 10 ? "justify-center text-[min(2.3vh,1.29375vw)]" : "justify-center text-[min(2.45vh,1.378125vw)]") : "text-left text-[min(2.2vh,1.2375vw)]"}`}>
+                  {n && <p className={`mt-[0.5vh] flex flex-wrap justify-center gap-x-[0.3em] font-bold leading-tight tabular-nums text-txt2 ${compactPhotos ? "text-[2.45vh]" : "text-[3vh]"}`}>
                     {/* 꺾이면 「·」 는 앞 줄 끝에 남는다(다음 줄이 「·」 로 시작하지 않게) */}
                     {c.photoStat(n.ok, n.hold, n.wrong).split(" · ").map((part, index, all) => (
                       <span key={index} className="whitespace-nowrap">{index > 0 ? " " : ""}{part}{index < all.length - 1 ? " ·" : ""}</span>
@@ -426,7 +438,7 @@ function Board() {
               key={v}
               href={`/teacher/board?view=${v}`}
               aria-current={view === v ? "page" : undefined}
-              className={`rounded-2xl border-2 px-[1.2vw] py-[0.8vh] font-extrabold ${T_HEAD} ${
+              className={`rounded-2xl border-2 px-[1.2vw] py-[0.8vh] font-extrabold ${T_UI} ${
                 view === v ? "border-g1 bg-g1 text-bg-card" : "border-brd bg-bg-card text-txt2"
               }`}
             >

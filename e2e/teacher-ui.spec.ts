@@ -151,6 +151,64 @@ test("전자칠판 시험: 진행 중에는 「답안 낸 방」을 한 번만, 
   expect(await overflowing(page)).toEqual([]);
 });
 
+/** 사진 카드의 글자가 카드 밖으로 나가거나 카드가 목록·화면 밖으로 나가면 그 글자를 돌려준다 */
+const cardsOverflowing = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    for (const li of document.querySelectorAll("section ul > li")) {
+      const b = li.getBoundingClientRect();
+      if (b.bottom > innerHeight + 1 || b.right > innerWidth + 1) out.push(`card ${li.textContent}`);
+      for (const p of li.querySelectorAll("p")) {
+        const t = p.getBoundingClientRect();
+        if (t.bottom > b.bottom + 1 || t.right > b.right + 1 || t.left < b.left - 1) out.push(p.textContent ?? "");
+      }
+    }
+    return out;
+  });
+
+test("전자칠판 시험(영어): 마감 15방 표는 방 칸이 숫자만, 사진 4·6·10장 카드 글자가 카드 안에 든다", async ({ page }) => {
+  await blockWrites(page);
+  await page.addInitScript(() => localStorage.setItem("dg_lang", "en"));
+  const now = new Date().toISOString();
+  let n = 4;
+  const answers = () => Array.from({ length: n }, (_, i) => (i % 2 ? "diseased" : "healthy"));
+  await page.route("**/rest/v1/class_challenge**", (route) =>
+    route.fulfill({
+      json: route.request().url().includes("select=photos")
+        ? [{ photos: answers().map((_, i) => PHOTOS[i % 4]) }]
+        : [{ id: 7, mode: "leaf", created_at: now, closed_at: now }],
+    })
+  );
+  await page.route("**/api/challenge", (route) =>
+    route.fulfill({
+      json: {
+        closed: true, rooms: Array.from({ length: 15 }, (_, i) => i + 1), answers: answers(),
+        results: Array.from({ length: 15 }, (_, i) => ({ room: i + 1, score: n * 10 - i * 3, correct: n - 1, held: 1, wrong: i % 3, created_at: now })),
+        // 15개 방 합이 15 — 두 자리 숫자가 한 칸에 들어가는 가장 긴 경우
+        photos: answers().map((_, i) => (i % 2 ? { ok: 12, hold: 2, wrong: 1 } : { ok: 2, hold: 1, wrong: 12 })),
+      },
+    })
+  );
+  for (const count of [4, 6, 10]) {
+    n = count;
+    for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 3840, height: 2160 }]) {
+      await page.setViewportSize(size);
+      await page.goto("/teacher/board?view=exam");
+      await expect(page.getByRole("heading", { name: "Common AI test" })).toBeVisible();
+      await skipIfNoDb(page);
+      await expect(page.getByRole("img", { name: `Test photo ${count}` })).toBeVisible();
+      const where = `${count}장 ${size.width}×${size.height}`;
+      await expect(page.getByRole("columnheader")).toHaveText(["Rank", "Room", "Score", "OK · hold · wrong"]);
+      await expect(page.getByText("OK 12 · hold 2 · wrong 1").first()).toBeVisible();
+      const rooms = await page.getByRole("row").evaluateAll((rows) => rows.slice(1).map((r) => r.querySelectorAll('[role="cell"]')[1]?.textContent ?? ""));
+      expect(rooms, where).toHaveLength(15);
+      expect(rooms.every((t) => /^\d+$/.test(t)), `${where} ${rooms.join(",")}`).toBe(true);
+      expect(await overflowing(page), where).toEqual([]);
+      expect(await cardsOverflowing(page), where).toEqual([]);
+    }
+  }
+});
+
 test("/teacher 1366×768: 오른쪽 단이 화면 안에 들어가고 테스트 모드까지 그 단 안에서 닿는다", async ({ page }) => {
   await blockWrites(page);
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -189,7 +247,57 @@ test("시험 내기: 꺼져 있으면 무엇이 빠졌는지 버튼 옆에 한 �
   for (const [i, a] of ["건강한 잎", "병해 잎", "건강한 잎"].entries()) await panel.getByLabel(`정답 ${i + 1}`).selectOption({ label: a });
   await expect(create).toHaveAccessibleDescription("아직 낼 수 없어요: 정답 안 고른 사진 1장 · 비밀번호");
   await panel.getByLabel("정답 4").selectOption({ label: "병해 잎" });
+  // 비밀번호가 없으면 비우기 버튼도 왜 꺼졌는지 말한다
+  const clear = panel.getByRole("button", { name: "이 방 시험 답안·대결 점수 비우기" });
+  await expect(clear).toBeDisabled();
+  await expect(clear).toHaveAccessibleDescription("비밀번호를 넣으면 시험 내기·마감·방 기록 비우기가 켜져요.");
   await panel.getByLabel("비밀번호", { exact: true }).fill("1234");
   await expect(create).toBeEnabled();
   await expect(panel.getByText("아직 낼 수 없어요", { exact: false })).toHaveCount(0);
+  await expect(panel.getByText("비밀번호를 넣으면", { exact: false })).toHaveCount(0);
+
+  // 낸 뒤: 사진 칸이 비어도 「아직 낼 수 없어요」는 숨기고, 결과는 「시험 내기」 바로 밑에(목이 받는다)
+  await create.click();
+  const done = panel.getByRole("status").filter({ hasText: "시험을 냈어요." });
+  await expect(done).toBeVisible();
+  await expect(panel.getByText("아직 낼 수 없어요", { exact: false })).toHaveCount(0);
+  const [b1, b2] = [await create.boundingBox(), await done.boundingBox()];
+  expect(b2!.y - (b1!.y + b1!.height)).toBeLessThan(40);
+  expect(b2!.y).toBeLessThan((await clear.boundingBox())!.y);
+});
+
+test("시험 내기: 진행 중 시험을 바꾸면 확인창이 답안 낸 방 수와 버려지는 것을 말하고, 취소하면 아무것도 보내지 않는다", async ({ page }) => {
+  await blockWrites(page);
+  const now = new Date().toISOString();
+  const posts: string[] = [];
+  await page.route("**/rest/v1/class_challenge**", (route) =>
+    route.fulfill({
+      json: route.request().url().includes("select=photos") ? [{ photos: PHOTOS }] : [{ id: 7, mode: "leaf", created_at: now, closed_at: null }],
+    })
+  );
+  await page.route("**/api/challenge", (route) => {
+    const body = route.request().postDataJSON() as { action: string };
+    if (body.action !== "status") posts.push(body.action);
+    return route.fulfill({ json: { closed: false, rooms: [2, 5] } });
+  });
+  await page.goto("/teacher");
+  await expect(page.getByRole("heading", { name: "AI 공통 시험" })).toBeVisible();
+  await skipIfNoDb(page);
+  const panel = page.locator("section", { has: page.getByRole("heading", { name: "AI 공통 시험" }) });
+  await expect(panel.getByText("답안 낸 방 2 / 15")).toBeVisible();
+  await panel.locator("summary", { hasText: "선생님 도구" }).click();
+  await panel.getByLabel(/사진 고르기/).setInputFiles(
+    ["healthy/healthy_01.jpg", "diseased/blight_01.jpg", "healthy/healthy_02.jpg", "diseased/blight_02.jpg"].map((f) => join(DIR, f))
+  );
+  for (const [i, a] of ["건강한 잎", "병해 잎", "건강한 잎", "병해 잎"].entries()) await panel.getByLabel(`정답 ${i + 1}`).selectOption({ label: a });
+  await panel.getByLabel("비밀번호", { exact: true }).fill("1234");
+  let message = "";
+  page.once("dialog", (d) => {
+    message = d.message();
+    return d.dismiss();
+  });
+  await panel.getByRole("button", { name: "시험 내기" }).click();
+  await expect.poll(() => message).toContain("답안을 낸 2개 방의 답안은 버려지고 점수도 공개되지 않아요");
+  await page.waitForTimeout(300);
+  expect(posts).toEqual([]);
 });
