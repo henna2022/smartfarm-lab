@@ -355,7 +355,7 @@ function FarmDataCell({
           const err = errors[v.name];
           return (
             <div key={v.name} className="px-3.5">
-              <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto_auto] items-baseline gap-x-2 gap-y-1 py-2 xl:flex xl:flex-wrap xl:py-1">
+              <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto_auto] items-baseline gap-x-2 gap-y-1 py-2 xl:flex xl:py-1">
                 <span aria-hidden="true" className="w-5 shrink-0 text-right text-[#94a3b8] select-none">
                   {i + 1}
                 </span>
@@ -385,7 +385,7 @@ function FarmDataCell({
                   </>
                 )}
                 <span className="text-[#e2e8f0] shrink-0">= {farmVarValue(v.name, sit)}</span>
-                <span className="order-last col-span-full pl-7 text-[#94a3b8] xl:order-none xl:pl-0">
+                <span className="order-last col-span-full pl-7 text-[#94a3b8] xl:min-w-0 xl:order-none xl:pl-0">
                   # {v.meaning[lang]} · {v.origin[lang]}
                 </span>
                 {!ok && (

@@ -134,7 +134,11 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   // 병해 대결만 돌린 반은 병해 순위로 순위 칸을 채우고 생육 열을 뺀다. 섞이면 생육 순위
   const rk = g.size ? g : d;
   const heads = g.size ? [d.size ? c.growthRank : c.rank, c.room, c.growth, c.disease] : [c.rank, c.room, c.disease];
-  const cols = g.size ? "grid-cols-[21%_18%_39%_22%]" : "grid-cols-[30%_35%_35%]";
+  const cols = g.size
+    ? lang === "en" ? "grid-cols-[26%_16%_34%_24%]" : "grid-cols-[19%_20%_39%_22%]"
+    : "grid-cols-[40%_30%_30%]";
+  // 영어 4열만 머리를 85%로 줄여 한 줄을 확보하고, 행의 안쪽 여백까지 열 폭에 포함한다.
+  const headSize = lang === "en" && g.size > 0 ? "text-[min(2.55vh,1.4365vw)]" : T_FARM_HEAD;
   const mixed = mixedModes(list);
   const missing = ROOMS.map(Number).filter((n) => !list.some((r) => r.room === n));
   const status = `${c.farmPosted(list.length)}${at ? ` · ${c.updated(fmtTime(at, lang))}` : ""}`;
@@ -175,7 +179,7 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
             <div
               role={columnIndex === 0 ? "row" : undefined}
               aria-hidden={columnIndex === 1 ? true : undefined}
-              className={`grid ${cols} items-center bg-bg-main font-bold leading-tight text-txt2 ${T_FARM_HEAD}`}
+              className={`grid ${cols} items-center bg-bg-main font-bold leading-tight text-txt2 ${headSize}`}
             >
               {heads.map((h, i) => (
                 <span key={h} role={columnIndex === 0 ? "columnheader" : undefined} className={`py-[1vh] ${i < 2 ? "px-[1vw] text-left" : "px-[0.6vw] text-right"}`}>
@@ -198,7 +202,7 @@ function FarmView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
                     {r && rk.has(room) ? c.rankN(rk.get(room)!) : "-"}
                   </span>
                   <span role="cell" className={`${cell} font-extrabold ${r ? "text-txt" : "text-txt3"}`}>
-                    {c.roomN(room)}
+                    {c.roomCell(room)}
                     {mixed && <span className="sr-only"> {r ? c.mode(modeOf(r)) : c.unposted}</span>}
                   </span>
                   {g.size > 0 && <span role="cell" className={`${cell} px-[0.6vw]! justify-end font-mono font-extrabold ${r?.growth_score != null ? r.growth_score < 0 ? "text-red" : "text-g1" : "text-txt3"}`}>

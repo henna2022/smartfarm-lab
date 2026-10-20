@@ -2297,8 +2297,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 <p className="text-xs text-txt3">
                   {pick(
                     lang,
-                    "다음 단계는 열려 있어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
-                    "The next step is unlocked. Continue with the sample photos and let your teacher know."
+                    "다음 단계는 열려 있어요. 견본 사진으로 이어서 해요.",
+                    "The next step is unlocked. Continue with the sample photos."
                   )}
                 </p>
               </div>

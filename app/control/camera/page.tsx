@@ -1576,7 +1576,7 @@ export default function CameraStationPage() {
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>
               {c.banner.text}
-              {camDenied && <> {c.banner.denied}</>}
+              {camDenied && <span className="block">{c.banner.denied}</span>}
             </span>
           </p>
           <button
