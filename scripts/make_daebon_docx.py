@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """수업 대본 마크다운(`docs/스마트팜실습실_수업대본.md`)을 선생님이 워드에서 고칠 .docx 로 바꾼다.
 
-  python3 scripts/make_daebon_docx.py                  # 기본 경로에 docx 를 쓴다
-  python3 scripts/make_daebon_docx.py --out 어디.docx   # 다른 곳에 쓴다
-  python3 scripts/make_daebon_docx.py --pdf            # LibreOffice 로 PDF 까지 (검수용)
-  python3 scripts/make_daebon_docx.py --check          # 원문 낱말 전수 대조만 다시 돌린다
+  python3 scripts/make_daebon_docx.py --out 어디.docx          # docx 를 쓰고 낱말 대조
+  python3 scripts/make_daebon_docx.py --out 어디.docx --pdf    # LibreOffice 로 PDF 까지 (검수용)
+  python3 scripts/make_daebon_docx.py --out 어디.docx --check  # 만들지 않고 대조만 다시 돌린다
 
-기본 산출 경로는 배포 꾸러미 폴더(`~/Desktop/과학관업무/교육프로그램/경기공유학교_스마트팜/07_수업대본.docx`)다.
-그 폴더가 없으면 저장소의 `docs/` 로 떨어진다. 같은 폴더의 `07_수업대본.md`·`07_수업대본.pdf`
-는 이 스크립트가 건드리지 않는다 — 여기서 만드는 것은 docx 하나뿐이다.
+--out 은 꼭 준다(기본 경로 없음). 배포 꾸러미의 `07_수업대본.docx` 는 `scripts/make_bundle.sh` 가
+이 스크립트에 --out 을 넘겨 만든다. 여기서 만드는 것은 docx 하나뿐이다.
 
 이 문서의 성격
   · 원문을 한 글자도 바꾸지 않는다. 마크다운 기호(`#` `**` `>` `|` 백틱)만 서식이 된다.
@@ -47,8 +45,6 @@ from docx.shared import Cm, Pt, RGBColor
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 SRC = DOCS / "스마트팜실습실_수업대본.md"
-BUNDLE = Path.home() / "Desktop" / "경기공유학교_스마트팜"
-OUT = (BUNDLE if BUNDLE.is_dir() else DOCS) / "07_수업대본.docx"
 
 FONT = "Apple SD Gothic Neo"
 MONO = "Menlo"
@@ -780,7 +776,7 @@ def to_pdf(path: Path) -> Path | None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default=str(SRC))
-    ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--out", required=True, help="쓸 docx 경로 (꾸러미는 make_bundle.sh 가 넘김)")
     ap.add_argument("--pdf", action="store_true", help="LibreOffice 로 PDF 까지 (검수용)")
     ap.add_argument("--check", action="store_true", help="만들지 않고 대조만 다시 돌린다")
     args = ap.parse_args()
