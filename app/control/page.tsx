@@ -303,8 +303,13 @@ export default function ControlHubPage() {
         {/* 배정된 방 — 고정 표시 (학생용 변경 버튼 없음) */}
         <div className="mt-6 pt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="text-base font-extrabold text-g1">{c.roomLine(room)}</span>
-          <span className="text-txt3">·</span>
-          <span className="text-sm font-mono font-bold text-txt2">{c.boardLine(room)}</span>
+          {/* 교사용 방(0번)은 보드가 없다 */}
+          {room !== TEACHER_ROOM && (
+            <>
+              <span className="text-txt3">·</span>
+              <span className="text-sm font-mono font-bold text-txt2">{c.boardLine(room)}</span>
+            </>
+          )}
         </div>
       </section>
 

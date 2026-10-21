@@ -244,39 +244,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       page.getByRole("button", { name: "내 위치 날씨 가져오기" })
     ).toBeEnabled();
 
-    // F2(심화 · 전원 공통) — 요청 URL 해부: 네 부위를 학생이 직접 친다.
-    //   기상청 호출 성공과 무관하게 열려 있어야 한다(호출이 막힌 날에도 실습이 끊기지 않게).
-    await expect(page.getByText("찾은 부위 0/4")).toBeVisible();
-    const protoInput = page.getByLabel("① 프로토콜");
-    await protoInput.fill("http");
-    await page.getByRole("button", { name: "확인", exact: true }).first().click();
-    await expect(page.getByText("s 한 글자가 빠졌어요")).toBeVisible();
-    await protoInput.fill("https");
-    await page.getByRole("button", { name: "확인", exact: true }).first().click();
-    await expect(page.getByText("찾은 부위 1/4")).toBeVisible();
-    // 호스트에 경로까지 넣으면 어디서 끊기는지 짚어 준다
-    const hostInput = page.getByLabel("② 호스트");
-    await hostInput.fill("apis.data.go.kr/1360000");
-    await page.getByRole("button", { name: "확인", exact: true }).first().click();
-    await expect(page.getByText("호스트는 첫 슬래시(/) 앞까지예요")).toBeVisible();
-    await hostInput.fill("apis.data.go.kr");
-    await page.getByRole("button", { name: "확인", exact: true }).first().click();
-    await expect(page.getByText("찾은 부위 2/4")).toBeVisible();
-    // ③·④도 정답이 실제로 통과하는지 본다 — 여기가 비어 있으면 3차 F4 같은
-    // "정답을 쳐도 안 열리는" 회귀가 실기 검증을 그대로 빠져나간다
-    await page.getByLabel("③ 경로의 마지막 조각").fill("getUltraSrtNcst");
-    await page.getByRole("button", { name: "확인", exact: true }).first().click();
-    await expect(page.getByText("찾은 부위 3/4")).toBeVisible();
-    await page.getByLabel("④ 쿼리스트링을 여는 글자").fill("?");
-    await page.getByRole("button", { name: "확인", exact: true }).first().click();
-    await expect(page.getByText("찾은 부위 4/4")).toBeVisible();
+    // STEP 1 「한 걸음 더」(요청 URL 해부 · 응답 원문 보기)는 2026-10-21 수업 길이로 껐다(STEP1_DEEP_DIVE)
+    await expect(page.getByText("요청 URL 해부", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("응답 원문 보기", { exact: false })).toHaveCount(0);
 
-    // 새로고침해도 하던 단계(실황)에서 이어지고, 통과한 부위도 남는다
+    // 새로고침해도 하던 단계(실황)에서 이어진다
     await page.reload();
     await expect(
       page.getByRole("heading", { name: "진짜 날씨 받아오기" })
     ).toBeVisible();
-    await expect(page.getByText("찾은 부위 4/4")).toBeVisible();
   });
 
   // 모드를 바꾸면 모델·기록이 지워지니 STEP 2 연결도 풀린다(허브 4/4·「STEP 2 끝」이 모델 없이 남지 않게)

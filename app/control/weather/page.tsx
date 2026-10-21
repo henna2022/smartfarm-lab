@@ -319,6 +319,9 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
   );
 }
 
+// 2026-10-21 수업 길이로 끔. true 로 바꾸면 요청 URL 해부 셀과 응답 원문 보기가 다시 나온다
+const STEP1_DEEP_DIVE = false;
+
 type Phase = "idle" | "locating" | "fetching" | "sim";
 
 // 기상청 호출 클라이언트 상한 — 서버 프록시가 응답하지 않는 구간까지 덮는다
@@ -1223,7 +1226,7 @@ export default function WeatherStationPage() {
             )}
 
             {/* F1: 응답 원문 보기 — 화면의 예쁜 숫자가 나온 원천을 학생이 직접 확인 */}
-            {lastRawItems && (
+            {STEP1_DEEP_DIVE && lastRawItems && (
               <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
                 <button
                   onClick={() => setShowRaw((v) => !v)}
@@ -1265,8 +1268,8 @@ export default function WeatherStationPage() {
 
             {/* F2(심화 · E-1 ②) — 요청 URL 해부: 위 코드 뷰의 진짜 주소를 네 부위로 잘라 직접 친다.
                 호출 성공 여부와 무관하게 연다 — 주소는 코드 뷰에 이미 떠 있고, 기상청이
-                잠시 응답하지 않는 날에도 이 실습만은 끊기지 않아야 한다. */}
-            <UrlAnatomyCell room={room} lang={lang} />
+                잠시 응답하지 않는 날에도 이 실습만은 끊기지 않아야 한다. 지금은 STEP1_DEEP_DIVE 로 꺼 둠. */}
+            {STEP1_DEEP_DIVE && <UrlAnatomyCell room={room} lang={lang} />}
 
             <SupabasePanel
               table="weather_cache"

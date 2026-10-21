@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { lockRoom, seededState, blockWrites, deviceRow, freshReadings } from "./helpers";
 
-// ━━━ 교사용 방 0번 (교탁 시연 보드 esp32-00, lib/sim 의 TEACHER_ROOM) ━━━
+// ━━━ 교사용 방 0번 (보드 없는 화면 시연용, lib/sim 의 TEACHER_ROOM) ━━━
 //   ▸ /teacher 「교사용 방 열기」(?room=0)로만 들어가고, 학생 방 고르기·순위표·자리 코드·공통 시험에는 없다.
-//   ▸ esp32-00 명령은 테스트 모드 쿠키가 있을 때만 서버가 받는다. 검사는 빈 patch 로 해서 보드까지 가지 않는다.
+//   ▸ 서버 보호는 그대로: esp32-00 명령은 테스트 모드 쿠키가 있을 때만 서버가 받는다. 검사는 빈 patch 로 해서 보드까지 가지 않는다.
 
 const TEST_PIN = process.env.EDU_TEST_PIN?.trim() || "0526";
 const WATER = { id: 1, source: "sensor", condition: "토양수분이 40% 아래로 내려가면(마름)", action: "물을 준다" };
@@ -14,17 +14,18 @@ const TESTS = [
 
 test("교사용 방 — /teacher 링크로만 들어가고, 학생 방 고르기에는 없다", async ({ page }) => {
   await page.goto("/teacher");
-  await expect(page.getByRole("link", { name: "교사용 방 열기 (보드 esp32-00) (새 탭)" })).toHaveAttribute("href", "/control?room=0");
+  await expect(page.getByRole("link", { name: "교사용 방 열기 (새 탭)" })).toHaveAttribute("href", "/control?room=0");
 
   await page.goto("/control");
   await expect(page.getByRole("button", { name: "15번 방" })).toBeVisible();
   await expect(page.getByRole("button", { name: "0번 방", exact: true })).toHaveCount(0);
 
   await page.goto("/control?room=0");
-  await expect(page.getByText("교사용 방 · 보드 esp32-00")).toBeVisible();
+  await expect(page.getByText("교사용 방", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("esp32-00", { exact: false })).toHaveCount(0); // 보드가 없어 보드 번호를 쓰지 않는다
   await expect.poll(() => new URL(page.url()).search).toBe(""); // 쓴 ?room 은 주소에서 지운다
   await page.reload();
-  await expect(page.getByText("교사용 방 · 보드 esp32-00")).toBeVisible();
+  await expect(page.getByText("교사용 방", { exact: true }).first()).toBeVisible();
 });
 
 test("교사용 방 — 캡스톤에서 자리 코드·공통 시험이 없고, 대결 점수를 순위표로 보내지 않는다", async ({ page }) => {

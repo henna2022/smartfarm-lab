@@ -22,7 +22,6 @@ const COPY = {
     changes: [
       "모든 STEP의 세부 단계 잠금이 풀립니다.",
       "4/4 전에도 캡스톤 입구가 열립니다.",
-      "교사용 방(보드 esp32-00)에 명령을 보낼 수 있습니다.",
       "학생 화면 위 노란 띠에 「정답 채우기」와 「테스트 모드 끄기」가 나옵니다.",
     ],
     notesTitle: "알아 둘 것",
@@ -54,7 +53,6 @@ const COPY = {
     changes: [
       "All step locks in every STEP open.",
       "The capstone entrance opens before 4/4.",
-      "Commands can be sent to the teacher room board (esp32-00).",
       "The yellow bar on student pages shows Fill in answers and Turn test mode off.",
     ],
     notesTitle: "Good to know",

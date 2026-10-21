@@ -269,10 +269,8 @@ test.describe("브라우저 — 실물 보드 차단", () => {
     await expect(page.getByText(".env.local 저장됨", { exact: false })).toBeVisible();
 
     await page.getByRole("button", { name: "3단계 실황 확인" }).click();
-    for (let i = 0; i < 4; i++) {
-      await page.getByRole("button", { name: "확인", exact: true }).first().click();
-    }
-    await expect(page.getByText("찾은 부위 4/4", { exact: false })).toBeVisible();
+    // URL 해부 칸(한 걸음 더)은 2026-10-21 꺼서 정답 채우기 확인은 실황 단계 진입까지만
+    await expect(page.getByRole("heading", { name: "진짜 날씨 받아오기" })).toBeVisible();
   });
 
   test("E. 정답 지우기 — 지우면 빈칸, 다시 채우면 다시 채워지고, 끄면 빈칸", async ({ page }) => {
