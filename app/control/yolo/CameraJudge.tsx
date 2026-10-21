@@ -2,7 +2,7 @@
 
 // ━━━ STEP 2 마지막 단계 — 카메라 판정 ━━━
 //   ▸ 웹캠 한 장을 잎 질병 모델과 딸기 익음 모델이 함께 판정한다(같은 임베딩 하나를 두 헤드에 넣는다).
-//   ▸ 판정은 camera_frames 에 모델마다 한 줄씩 남긴다. note 문법은 예전 STEP 4 와 같다(허브·캡스톤이 그대로 읽는다).
+//   ▸ 판정은 camera_frames 에 모델마다 한 줄씩 남긴다. note 문법은 예전 STEP 4 카메라와 같다(허브 표가 그대로 읽는다).
 //   ▸ 카메라를 열 수 없는 자리는 견본 사진 한 장으로 판정한다 — ② 처럼 기자재 사정으로 수업이 멈추지 않게.
 //     그 견본이 나온 모드의 모델만 학습 범위 검사를 건너뛴다(학습 데이터와 같은 사진이라서).
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -32,7 +32,7 @@ const MODE_NAME: Record<TaskKey, [string, string]> = {
   ripeness: ["딸기 익음", "Strawberry ripeness"],
 };
 
-// camera_frames note — 예전 STEP 4(app/control/camera)와 같은 규칙. 학습 범위 밖은 숫자 대신 이유, 구간 판정은 신뢰도 없이
+// camera_frames note — 예전 STEP 4 카메라(2026-10-21 삭제)와 같은 규칙. 학습 범위 밖은 숫자 대신 이유, 구간 판정은 신뢰도 없이
 function frameNote(pred: Prediction, isRipe: boolean, classNames: readonly string[]): string {
   if (pred.outOfScope) return OUT_OF_SCOPE_LABEL;
   if (pred.range) return `${rangeLabel(classNames, pred.range)} · 익음 정도 ${ripenessPercent(pred.probs)}%`;

@@ -1,5 +1,5 @@
-// ━━━ 캡스톤 ③ AI 공통 시험 — 채점 규칙 (서버 /api/challenge 와 화면이 같이 쓴다) ━━━
-//   선생님이 고른 사진 4~10장을 모든 방 모델이 같은 조건에서 판정한다.
+// ━━━ AI 성능 대결 — 채점 규칙 (서버 /api/battle 과 화면이 같이 쓴다) ━━━
+//   모든 방 모델이 같은 시험지(잎 10장·딸기 9장)를 같은 조건에서 판정한다.
 //   점수는 STEP 2 19장 비용 규칙(틀림 −10, 보류 −3)과 같은 비율: 맞힘 10 · 판단보류 7 · 틀림 0.
 //   클래스 키는 lib/leafModelConstants 의 TASK_DEFS 순서와 같다(서버가 "use client" 파일을
 //   불러오지 않도록 여기 따로 둔다).
@@ -9,8 +9,6 @@ export const EXAM_CLASSES: Record<ExamMode, readonly string[]> = {
   ripeness: ["unripe", "half", "ripe"],
 };
 export const EXAM_POINTS = { ok: 10, hold: 7, wrong: 0 } as const;
-export const EXAM_MIN_PHOTOS = 4;
-export const EXAM_MAX_PHOTOS = 10;
 
 export type ExamPred = { cls: string; hold: boolean };
 export type ExamMark = "ok" | "hold" | "wrong";

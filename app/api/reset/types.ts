@@ -5,7 +5,7 @@
 // 표시 문자열이 아니라 **코드**를 돌려준다 — 화면(app/teacher)이 ko/en 문구를 고른다.
 //   예전에는 한국어 문장을 그대로 넣어, en 으로 수업하는 교사가 되돌릴 수 없는 조작의
 //   결과(무엇이 지워졌고 무엇이 남았는지)를 읽을 수 없었다.
-export type ResetTarget = "leaderboard" | "farm" | "challenge" | "readings" | "devices";
+export type ResetTarget = "leaderboard" | "battle" | "readings" | "devices";
 export type ResetCode =
   | "CLEARED"          // 지웠다
   | "SCORES_CLEARED"   // 점수만 비웠다(행은 남는다)

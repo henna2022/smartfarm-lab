@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Check, Circle, ClipboardCheck, X } from "lucide-react";
-import { depthSummary, RoomState, Station, StationState, TEACHER_ROOM } from "@/lib/sim";
+import { RoomState, Station, StationState, TEACHER_ROOM } from "@/lib/sim";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { TestModeBanner } from "./shared";
 import { useWizardPos } from "./stepWizard";
@@ -15,10 +15,10 @@ const PROGRESS_STATIONS: { key: Station; label: Record<Lang, string>; code: stri
   { key: "weather", label: { ko: "날씨", en: "Weather" }, code: "W" },
   { key: "yolo", label: { ko: "AI", en: "AI" }, code: "Y" },
   { key: "sensor", label: { ko: "센서", en: "Sensor" }, code: "S" },
-  { key: "camera", label: { ko: "카메라", en: "Camera" }, code: "C" },
+  { key: "auto", label: { ko: "자동화", en: "Auto" }, code: "A" },
 ];
 
-/** `R07-W1Y1S0C0` 형태의 짧은 진행 코드 (교사가 순회하며 받아 적거나 화면으로 확인) */
+/** `R07-W1Y1S0A0` 형태의 짧은 진행 코드 (교사가 순회하며 받아 적거나 화면으로 확인) */
 export function progressCode(room: string, stations: Record<Station, StationState>): string {
   const flags = PROGRESS_STATIONS.map(
     (s) => `${s.code}${stations[s.key].active ? "1" : "0"}`
@@ -47,7 +47,7 @@ export function ProgressBadge({
       <div className={`flex items-center gap-3 sm:gap-4 flex-wrap ${lang === "en" ? "w-full sm:w-auto" : ""}`}>
         {PROGRESS_STATIONS.map(({ key, label }) => {
           const on = stations[key].active;
-          // ✓ 는 지금처럼 「연결됨」 기준(캡스톤 4/4 와 같은 뜻)이고, 지금 열린 STEP 에만
+          // ✓ 는 지금처럼 「연결됨」 기준(AI 성능 대결 4/4 와 같은 뜻)이고, 지금 열린 STEP 에만
           //   세부 위치(「AI 5/9」)를 덧붙인다 — 늦은 자리는 위치로 찾는다 (2026-10-16 점검)
           const here = pos && pos.key.startsWith(`dg_wizard:${key}:`) ? pos : null;
           const real = key === "sensor" && on && stations.sensor.payload?.mode === "real";
@@ -106,13 +106,12 @@ export function TeacherCheckButton({
   state,
 }: {
   room: string;
-  /** 방 전체 상태 — 스테이션 진행 + "깊이"(규칙/실험/성찰/카메라) 요약에 사용 */
+  /** 방 전체 상태 — 스테이션 진행 + "깊이"(AI 실험·퀴즈) 요약에 사용 */
   state: RoomState;
 }) {
   const lang = useLang();
   const [open, setOpen] = useState(false);
   const stations = state.stations;
-  const depth = depthSummary(state);
   // 헤더가 backdrop-blur(= backdrop-filter)를 쓰기 때문에 fixed 오버레이를 헤더 안에 그대로
   // 두면 CSS containing block 규칙상 헤더 박스 안에 갇혀 버린다. document.body로 포탈해서
   // 진짜 전체화면으로 뜨게 한다. (SSR에는 document가 없어 마운트된 뒤에만 포탈한다.)
@@ -218,11 +217,8 @@ export function TeacherCheckButton({
         </div>
         {/* "깊이" 요약 — 스테이션 연결을 넘어 학생이 실제로 얼마나 파고들었는지 한 줄로 */}
         <div className="flex items-center gap-2.5 flex-wrap justify-center">
-          <DepthBadge label={pick(lang, "자동화 규칙", "Automation rules")} value={pick(lang, `${depth.rules}개`, String(depth.rules))} on={depth.rules > 0} />
-          <DepthBadge label={pick(lang, "데이터", "Data")} value={pick(lang, `${depth.sources}종`, String(depth.sources))} on={depth.sources > 0} />
-          <DepthBadge label={pick(lang, "AI 실험", "AI experiments")} value={pick(lang, `${depth.experiments}회`, String(depth.experiments))} on={depth.experiments > 0} />
-          <DepthBadge label={pick(lang, "카메라 요약", "Camera summary")} value={depth.camera ? "✓" : "-"} on={depth.camera} />
-          <DepthBadge label={pick(lang, "퀴즈", "Quiz")} value={depth.quiz ?? "-"} on={depth.quiz != null} />
+          <DepthBadge label={pick(lang, "AI 실험", "AI experiments")} value={pick(lang, `${state.yolo_runs.length}회`, String(state.yolo_runs.length))} on={state.yolo_runs.length > 0} />
+          <DepthBadge label={pick(lang, "퀴즈", "Quiz")} value={state.quiz ? `${state.quiz.score}/${state.quiz.total}` : "-"} on={state.quiz != null} />
         </div>
         <p className="font-mono text-2xl sm:text-3xl font-extrabold text-txt2 bg-bg-main border border-brd rounded-2xl px-6 py-3">
           {progressCode(room, stations)}

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { ROOMS, Station, TEACHER_ROOM, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
-import { roomUsesRipeness } from "@/lib/leafModelConstants";
 import { diagCellText, noteDisplay, REGION_EN, SKY_EN } from "./displayMaps";
 import { useTestMode } from "@/lib/testMode";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
@@ -15,7 +14,7 @@ import {
   CloudSun,
   Search,
   Thermometer,
-  Camera,
+  Bot,
   Database,
   Flag,
   Sprout,
@@ -44,7 +43,7 @@ const STATIONS: {
     n: 2,
     Icon: Search,
     title: { ko: "AI 비전 학습", en: "Train an AI vision model" },
-    desc: { ko: "잎 질병을 찾는 AI를 학습시켜요", en: "Train an AI to spot leaf disease" },
+    desc: { ko: "잎·딸기 AI 두 개를 학습시켜요", en: "Train a leaf AI and a strawberry AI" },
   },
   {
     key: "sensor",
@@ -55,17 +54,14 @@ const STATIONS: {
     desc: { ko: "센서 값을 실시간으로 보내요", en: "Send sensor readings in real time" },
   },
   {
-    key: "camera",
-    href: "/control/camera",
+    key: "auto",
+    href: "/control/auto",
     n: 4,
-    Icon: Camera,
-    title: { ko: "카메라(영상) 연결", en: "Connect the camera" },
-    desc: { ko: "작물을 보는 카메라를 연결해요", en: "Connect a camera that watches the crop" },
+    Icon: Bot,
+    title: { ko: "미니 캡스톤 자동화", en: "Mini capstone: automation" },
+    desc: { ko: "기준값대로 보드가 스스로 움직여요", en: "The board acts on your thresholds" },
   },
 ];
-
-// STEP 2 를 익음 모드로 고른 방 — 카드 부제도 모드에 맞춘다
-const YOLO_RIPENESS_DESC = { ko: "딸기 익음 판별 AI를 학습시켜요", en: "Train an AI to judge strawberry ripeness" };
 
 const COPY = {
   ko: {
@@ -78,12 +74,11 @@ const COPY = {
     roomAria: (r: string) => `${r}번 방`,
     hubTitle: "스마트팜 실습실",
     hubDesc: (
-      <>4단계를 연결해 데이터를 모으고, <b className="text-g1">캡스톤</b>에서 규칙을
-      써서 스마트팜이 스스로 판단하게 만들어요.</>
+      <>4단계를 차례로 마치면 <b className="text-g1">AI 성능 대결</b>이 열려요.</>
     ),
     credit: "본 교육 프로그램 제작 · 이주원",
-    completion: "캡스톤까지",
-    capstoneBtn: "캡스톤 시작 →",
+    completion: "AI 성능 대결까지",
+    battleBtn: "AI 성능 대결 →",
     startStep: (n: number) => `STEP ${n} 시작 →`,
     nextBadge: "다음",
     roomLine: (room: string) => (room === TEACHER_ROOM ? "교사용 방" : `${room}번 방`),
@@ -96,12 +91,12 @@ const COPY = {
     emptyWeather: "STEP 1에서 날씨를 받아오면 채워져요.",
     emptyDiag: "STEP 2에서 진단하면 채워져요.",
     emptySensor: "STEP 3에서 측정값을 보내면 채워져요.",
-    emptyCamera: "STEP 4에서 촬영하면 채워져요.",
+    emptyCamera: "STEP 2 끝에서 카메라로 판정하면 채워져요.",
     resetRoomBtn: "↺ 이 방 초기화 (처음부터 다시)",
     // 화면에 안 보이는 것(인증키·변수 이름·학습한 모델)까지 지우므로 무엇이 사라지는지 적는다 —
     // 되돌릴 수 없는 조작이고, 확인은 한 번뿐이다.
     resetRoomConfirm: (room: string) =>
-      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다. 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 모델, STEP 3 SQL·GPIO 기록, STEP 4 판정 코드 통과, 캡스톤 변수 이름 아홉 개와 만든 규칙 전부, 위저드 진행 위치.\n\n되돌릴 수 없어요. 지운 뒤에는 방 선택 화면으로 돌아가요. 이 PC의 테스트 모드도 꺼져요.`,
+      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다. 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 잎·딸기 모델, STEP 3 SQL·GPIO 기록, 위저드 진행 위치.\n\n되돌릴 수 없어요. 지운 뒤에는 방 선택 화면으로 돌아가요. 이 PC의 테스트 모드도 꺼져요.`,
     leaderboardLink: "방별 리더보드 (선생님용)",
   },
   en: {
@@ -114,12 +109,11 @@ const COPY = {
     roomAria: (r: string) => `Room ${r}`,
     hubTitle: "Smart Farm Lab",
     hubDesc: (
-      <>Connect the 4 steps below to gather data, then write rules in the{" "}
-      <b className="text-g1">capstone</b> so the farm decides for itself.</>
+      <>Finish the 4 steps in order to open the <b className="text-g1">AI performance battle</b>.</>
     ),
     credit: "Program created by Lee Juwon",
-    completion: "To the capstone",
-    capstoneBtn: "Start the capstone →",
+    completion: "To the AI battle",
+    battleBtn: "AI performance battle →",
     startStep: (n: number) => `Start STEP ${n} →`,
     nextBadge: "Next",
     roomLine: (room: string) => (room === TEACHER_ROOM ? "Teacher room" : `Room ${room}`),
@@ -132,10 +126,10 @@ const COPY = {
     emptyWeather: "This fills up once you fetch weather in STEP 1.",
     emptyDiag: "This fills up once you diagnose in STEP 2.",
     emptySensor: "This fills up once you send readings in STEP 3.",
-    emptyCamera: "This fills up once you take a shot in STEP 4.",
+    emptyCamera: "This fills up once you run the camera check at the end of STEP 2.",
     resetRoomBtn: "↺ Reset this room (start over)",
     resetRoomConfirm: (room: string) =>
-      `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the model trained in STEP 2, STEP 3 SQL/GPIO records, the STEP 4 code gate, the nine capstone variable names and every rule you made, and your wizard position.\n\nIt can't be undone. Afterwards you return to the room selection screen, and test mode on this PC turns off.`,
+      `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the leaf and strawberry models trained in STEP 2, STEP 3 SQL/GPIO records, and your wizard position.\n\nIt can't be undone. Afterwards you return to the room selection screen, and test mode on this PC turns off.`,
     leaderboardLink: "Room leaderboard (for teachers)",
   },
 } as const;
@@ -216,8 +210,6 @@ export default function ControlHubPage() {
         }}
       />
     );
-  const ripeness = roomUsesRipeness(room);
-
   return (
     <LabShell
       right={
@@ -269,13 +261,13 @@ export default function ControlHubPage() {
             </div>
             {/* 허브의 주 버튼은 이 자리 하나 — 상태가 바뀌어도 자리가 같아 매번 찾지 않는다.
                 예전에는 0~3/4 에 채운 버튼이 하나도 없어, 빈 허브에서 학생이 처음 보는 버튼이
-                「테스트 모드」였다 (2026-10-16 화면 점검). 캡스톤 입구는 4/4 에 열린다. */}
+                「테스트 모드」였다 (2026-10-16 화면 점검). AI 성능 대결 입구는 4/4 에 열린다. */}
             {done === 4 ? (
               <Link
-                href="/control/app"
+                href="/control/battle"
                 className="mt-3 inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
               >
-                {c.capstoneBtn}
+                {c.battleBtn}
               </Link>
             ) : (
               next && (
@@ -287,14 +279,14 @@ export default function ControlHubPage() {
                 </Link>
               )
             )}
-            {/* 테스트 모드(/teacher 에서 켬)는 STEP 잠금과 같은 규칙으로 캡스톤 문도 연다 —
+            {/* 테스트 모드(/teacher 에서 켬)는 STEP 잠금과 같은 규칙으로 대결 문도 연다 —
                 리허설·화면 점검에서 4 STEP 을 거치지 않고 들어갈 보조 길 */}
             {testMode && done < 4 && (
               <Link
-                href="/control/app"
+                href="/control/battle"
                 className="mt-3 ml-3 inline-flex items-center text-sm font-bold text-g1 underline underline-offset-2"
               >
-                {c.capstoneBtn}
+                {c.battleBtn}
               </Link>
             )}
           </div>
@@ -339,7 +331,7 @@ export default function ControlHubPage() {
               </div>
               <p className="text-xs font-extrabold text-g1 mb-1">STEP {s.n}</p>
               <h2 className="text-lg font-extrabold mb-1.5">{s.title[lang]}</h2>
-              <p className="text-sm text-txt3 whitespace-nowrap max-sm:whitespace-normal">{(s.key === "yolo" && ripeness ? YOLO_RIPENESS_DESC : s.desc)[lang]}</p>
+              <p className="text-sm text-txt3 whitespace-nowrap max-sm:whitespace-normal">{s.desc[lang]}</p>
               <span className="inline-block mt-4 text-sm font-bold text-g1 group-hover:translate-x-0.5 transition-transform">
                 {c.open}
               </span>
@@ -390,6 +382,19 @@ export default function ControlHubPage() {
             format={(k, v, r) => diagCellText(k, v, lang, r)}
           />
           <SupabasePanel
+            table="camera_frames"
+            headerLabel="STEP 2"
+            columns={[
+              { key: "id", label: "id" },
+              { key: "file", label: "file" },
+              { key: "note", label: "note" },
+            ]}
+            rows={state.camera_frames}
+            emptyHint={c.emptyCamera}
+            maxRows={5}
+            format={(k, v) => (k === "note" ? noteDisplay(lang, String(v ?? "-")) : String(v ?? "-"))}
+          />
+          <SupabasePanel
             table="sensor_readings"
             headerLabel="STEP 3"
             columns={[
@@ -404,24 +409,11 @@ export default function ControlHubPage() {
             maxRows={5}
             format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "-"))}
           />
-          <SupabasePanel
-            table="camera_frames"
-            headerLabel="STEP 4"
-            columns={[
-              { key: "id", label: "id" },
-              { key: "file", label: "file" },
-              { key: "note", label: "note" },
-            ]}
-            rows={state.camera_frames}
-            emptyHint={c.emptyCamera}
-            maxRows={5}
-            format={(k, v) => (k === "note" ? noteDisplay(lang, String(v ?? "-")) : String(v ?? "-"))}
-          />
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           {/* 학습 모델은 IndexedDB 에 따로 있다 — resetRoom 만으로는 남아서
-              STEP 4 가 옛 모델을 집어 든다. resetRoomFully 가 둘 다 지운다. */}
+              STEP 2·대결이 옛 모델을 집어 든다. resetRoomFully 가 둘 다 지운다. */}
           <button
             onClick={() => {
               const cc = COPY[getLang()];

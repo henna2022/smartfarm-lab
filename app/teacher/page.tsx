@@ -16,30 +16,33 @@
 //     학생 허브에 나란히 있으면 그 차이가 안 보였다. PIN 도 안 걸려 있다(어차피 서버를
 //     안 건드리는 조작이라 실수로 눌려도 이 PC 진행 상태만 사라진다 — 확인창 2회가 방어선).
 import Link from "next/link";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   eduConfigured,
   fetchAllDevices,
   fetchRecentReadingsAll,
   fetchRoomScores,
-  fetchFarmScores,
-  farmScoresAvailable,
   roomScoresAvailable,
   secondsSince,
   serverNow,
   type EduDevice,
   type EduReading,
   type RoomScoreRow,
-  type FarmScoreRow,
 } from "@/lib/eduSupabase";
 import { resetAllRoomsFully } from "@/lib/resetLocal";
 import { ROOMS, TEACHER_ROOM, clearRoom } from "@/lib/sim";
-import { ChallengePanel, NewTab } from "./ChallengePanel";
-import { mixedModes, modeOf, sortFarm } from "./farmRanking";
 import { unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
 import { LangToggle, TestModeBanner } from "../control/shared";
 import { fmtTime, getLang, useLang, type Lang } from "@/lib/lang";
-import { Sprout, Trophy, RotateCcw, TriangleAlert, Eraser, Laptop, FlaskConical, Cpu } from "lucide-react";
+import { Sprout, Trophy, RotateCcw, TriangleAlert, Eraser, Laptop, FlaskConical, Cpu, ExternalLink, Swords } from "lucide-react";
+
+/** 새 탭으로 여는 링크 표시 (아이콘 + 낭독용 글) */
+const NewTab = ({ lang }: { lang: Lang }) => (
+  <>
+    <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0" />
+    <span className="sr-only">{lang === "en" ? " (new tab)" : " (새 탭)"}</span>
+  </>
+);
 
 const POLL_MS = 10_000;
 function updatedTime(value: string, lang: Lang): string {
@@ -64,15 +67,13 @@ type ResetResult = {
 function resetTargetLabel(t: ResetTarget, lang: Lang): string {
   const ko: Record<ResetTarget, string> = {
     leaderboard: "리더보드",
-    farm: "대결 순위",
-    challenge: "공통 시험",
+    battle: "AI 성능 대결 순위",
     readings: "측정값",
     devices: "보드 상태",
   };
   const en: Record<ResetTarget, string> = {
     leaderboard: "Leaderboard",
-    farm: "Farm battle scores",
-    challenge: "Common AI test",
+    battle: "AI battle scores",
     readings: "Readings",
     devices: "Board state",
   };
@@ -86,8 +87,7 @@ function resetDetail(r: ResetResult, lang: Lang): string {
   //   필요해 수업 중에는 따를 수 없는 조치다.
   const sqlFor: Record<ResetTarget, string> = {
     leaderboard: "truncate room_scores;",
-    farm: "truncate room_farm_scores;",
-    challenge: "truncate class_challenge cascade;",
+    battle: "truncate battle_scores;",
     readings: "truncate sensor_readings;",
     devices:
       "update devices set led_on=false, fan_on=false, pump_on=false, lcd_name=null, probe_pin=null;",
@@ -146,11 +146,11 @@ const COPY = {
     tooManyTries: "시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.",
     testLockedHour: "이 네트워크는 틀린 시도가 많아 최대 한 시간 막혔습니다. 휴대폰 데이터 등 다른 망으로 켜 주세요.",
     resetFailed: (status: number) => `초기화 요청이 실패했어요. (HTTP ${status})`,
-    confirmReset: "리더보드·대결 순위·공통 시험·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?",
+    confirmReset: "리더보드·AI 성능 대결 순위·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?",
     // 체크박스가 켜져 있으면 확인창도 그 사실을 말해야 한다 — 확인창이 서버 세 가지만
     //   열거하는 동안 네 번째(이 PC의 학습 모델)가 조용히 함께 지워지고 있었다.
     confirmResetWithLocal:
-      "리더보드·대결 순위·공통 시험·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방과 교사용 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
+      "리더보드·AI 성능 대결 순위·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방과 교사용 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
     localTarget: "이 PC 진행 상태·학습 모델·테스트 모드",
     localCleared: "지웠어요",
     noServiceKey:
@@ -158,7 +158,7 @@ const COPY = {
     resetError: "초기화 중 문제가 생겼어요. 인터넷을 확인하고 다시 시도해 주세요.",
     panelTitle: "실습 데이터 초기화",
     panelDesc: (
-      <>리더보드·대결 순위·공통 시험·측정값·보드 제어 상태를 지웁니다. 되돌릴 수 없어요. 비밀번호를 넣어야
+      <>리더보드·AI 성능 대결 순위·측정값·보드 제어 상태(자동화 포함)를 지웁니다. 되돌릴 수 없어요. 비밀번호를 넣어야
       실행됩니다.</>
     ),
     pinLabel: "비밀번호",
@@ -221,7 +221,7 @@ const COPY = {
     boardTitle: "보드 현황",
     boardDesc: "각 방 보드가 클라우드 데이터베이스에 측정값을 마지막으로 보낸 시각입니다. 칸을 누르면 최근 값과 장치 상태가 보입니다.",
     teacherRoom: "교사용 방 열기",
-    teacherRoomNote: "보드 없이 STEP 2 같은 화면 시연에 씁니다. 리더보드 · 자리 코드 · 공통 시험 · 대결 순위에 오르지 않습니다.",
+    teacherRoomNote: "보드 없이 STEP 2 같은 화면 시연에 씁니다. 리더보드 · 자리 코드 · AI 성능 대결 순위에 오르지 않습니다.",
     // 방 번호는 PC(크롬 프로필)에 하나만 저장되고 열린 창이 모두 함께 쓴다(lib/sim.ts storage 동기화)
     teacherRoomSwitch: "방은 PC 하나에 하나입니다. 이 버튼이나 다른 방을 열면 이 PC에 열린 창이 모두 그 방으로 바뀝니다. 다른 방에서 익음 학습을 준비했다면 이 버튼으로 0번에 돌아온 뒤 수업을 시작합니다.",
     boardOk: (s: number) => `응답 ${s}초 전`,
@@ -244,7 +244,7 @@ const COPY = {
     lcdLine: (name: string) => `LCD 이름 ${name}`,
     noReading: "최근 3분 안에 받은 측정값이 없습니다. 보드 전원과 WiFi를 확인해 주세요.",
     testTitle: "테스트 모드 (단계 잠금 풀기)",
-    testDesc: "이 PC의 세부 단계 잠금과 캡스톤 4/4 잠금을 풉니다. 리허설·화면 점검용이며 12시간 뒤 자동으로 꺼집니다. 끄기는 화면 위 노란 띠에서 합니다.",
+    testDesc: "이 PC의 세부 단계 잠금과 AI 성능 대결 4/4 잠금을 풉니다. 리허설·화면 점검용이며 12시간 뒤 자동으로 꺼집니다. 끄기는 화면 위 노란 띠에서 합니다.",
     testPinLabel: "테스트 모드 비밀번호",
     testOnBtn: "테스트 모드 켜기",
     testOnNow: "이 PC는 테스트 모드가 켜져 있습니다.",
@@ -258,9 +258,9 @@ const COPY = {
     tooManyTries: "Too many attempts. Please try again in a minute.",
     testLockedHour: "This network is blocked for up to an hour after too many wrong attempts. Turn it on from another network, such as mobile data.",
     resetFailed: (status: number) => `The reset request failed. (HTTP ${status})`,
-    confirmReset: "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It can't be undone. Continue?",
+    confirmReset: "This clears the leaderboard, AI battle scores, readings, and board state. It can't be undone. Continue?",
     confirmResetWithLocal:
-      "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It also clears the progress and trained AI models of all 15 rooms and the teacher room stored on this PC, and turns test mode off. It can't be undone. Continue?",
+      "This clears the leaderboard, AI battle scores, readings, and board state. It also clears the progress and trained AI models of all 15 rooms and the teacher room stored on this PC, and turns test mode off. It can't be undone. Continue?",
     localTarget: "This PC's progress, model, and test mode",
     localCleared: "Cleared",
     noServiceKey:
@@ -268,7 +268,7 @@ const COPY = {
     resetError: "Something went wrong during reset. Check your connection and try again.",
     panelTitle: "Reset practice data",
     panelDesc: (
-      <>This clears the leaderboard, farm battle scores, the common AI test, readings, and board control state. It can&apos;t be undone.
+      <>This clears the leaderboard, AI battle scores, readings, and board control state (automation included). It can&apos;t be undone.
       A password is required to run it.</>
     ),
     pinLabel: "Password",
@@ -331,7 +331,7 @@ const COPY = {
     boardTitle: "Boards",
     boardDesc: "When each room's board last sent a reading to the cloud database. Press a cell to see the latest values and device state.",
     teacherRoom: "Open the teacher room",
-    teacherRoomNote: "For on-screen demos such as STEP 2, with no board attached. Not counted on the leaderboard, seat codes, common exam or battle rankings.",
+    teacherRoomNote: "For on-screen demos such as STEP 2, with no board attached. Not counted on the leaderboard, seat codes or AI battle rankings.",
     teacherRoomSwitch: "A PC has one room at a time. Opening this button or another room switches every open window on this PC to that room. If you prepared the ripeness demo in another room, come back to room 0 with this button before class starts.",
     boardOk: (s: number) => `Seen ${s}s ago`,
     boardQuiet: (s: number) => `Quiet ${s}s`,
@@ -352,7 +352,7 @@ const COPY = {
     lcdLine: (name: string) => `LCD name ${name}`,
     noReading: "No readings in the last 3 minutes. Check the board's power and WiFi.",
     testTitle: "Test mode (unlock steps)",
-    testDesc: "Unlocks sub-step locks and the capstone 4/4 lock on this PC. For rehearsals and screen checks; it turns off by itself after 12 hours. Turn it off from the yellow bar at the top.",
+    testDesc: "Unlocks sub-step locks and the AI battle 4/4 lock on this PC. For rehearsals and screen checks; it turns off by itself after 12 hours. Turn it off from the yellow bar at the top.",
     testPinLabel: "Test mode password",
     testOnBtn: "Turn test mode on",
     testOnNow: "Test mode is on for this PC.",
@@ -742,166 +742,44 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
   );
 }
 
-// ━━━ 캡스톤 「자동 스마트팜 대결」 순위 (room_farm_scores) ━━━
-//   위 리더보드(STEP 2)와 달리 순위를 매긴다 — 모든 방이 같은 날씨·같은 시드로 돌려
-//   조건이 같다(app/control/app/farmSim.ts). 생육 대결 순으로 줄 세우고, 병해 대결 순위는
-//   칸 안에 함께 적는다. 동점은 같은 순위(1, 1, 3).
-const FARM_COPY = {
+// ━━━ AI 성능 대결 — 순위는 전자칠판 보기(/teacher/board)에, 자리 코드표는 /teacher/codes 에 ━━━
+//   방마다 여러 번 도전하고 최고 점수만 남아 「방 기록 비우기」는 두지 않는다. 반이 바뀌면 위 「실습 데이터 초기화」가 함께 지운다.
+const BATTLE_COPY = {
   ko: {
-    title: "자동 스마트팜 대결",
-    desc: "캡스톤 대결 두 판에서 방마다 마지막으로 돌린 점수예요. 모든 방이 같은 날씨에서 돌리고, 모델 모드(잎·익음)가 같은 방끼리 순위를 매겨요. 생육 대결 순입니다.",
-    group: (m: string) => (m === "ripe" ? "익음 모드" : "잎 모드"),
+    title: "AI 성능 대결",
+    desc: "STEP 1~4를 마친 방이 잎·딸기 모델로 같은 시험지를 풀어요. 방마다 최고 점수가 순위에 남아요. 학생은 시작 전에 자리 코드를 한 번 넣어요.",
     board: "전자칠판 보기",
     codes: "자리 코드표",
-    thRank: "순위",
-    thGrowth: "생육 대결 (가상 순수익)",
-    thDisease: "병해 대결 (100점)",
-    empty: "아직 올라온 점수가 없어요. 방에서 대결을 돌리면 여기에 올라와요.",
-    missing:
-      "대결 순위표(room_farm_scores)가 데이터베이스에 아직 없어요. migration-008-farm-scores.sql 을 실행하면 그때부터 점수가 올라옵니다. 학생 화면의 대결은 그대로 돌아가요.",
-    failed: "대결 순위를 읽지 못하고 있어요. 인터넷이나 교육용 데이터베이스 상태를 확인해 주세요. 아래 표는 마지막으로 받은 값이에요.",
-    rank: (n: number) => `${n}위`,
-    won: (v: number) => `${v.toLocaleString("ko-KR")}원`,
-    pts: (v: number) => `${v}점`,
   },
   en: {
-    title: "Automated farm battle",
-    desc: "Each room's latest score from the two capstone battles. Every room runs the same weather, and rooms are ranked against others with the same model mode (leaf or ripeness). Sorted by the growth battle.",
-    group: (m: string) => (m === "ripe" ? "Ripeness mode" : "Leaf mode"),
+    title: "AI performance battle",
+    desc: "Rooms that finished STEP 1-4 run the same test sheet with their leaf and strawberry models. Each room's best score stays on the ranking. Students enter their seat code once before starting.",
     board: "Open board view",
     codes: "Seat codes",
-    thRank: "Rank",
-    thGrowth: "Growth battle (virtual net profit)",
-    thDisease: "Disease battle (of 100)",
-    empty: "No scores yet. They appear here once rooms run a battle.",
-    missing:
-      "The battle table (room_farm_scores) isn't in the database yet. Run migration-008-farm-scores.sql and scores will start appearing. Student battles still run.",
-    failed: "Can't read the battle scores right now. Check your internet or the practice database. The table below is the last snapshot.",
-    rank: (n: number) => `#${n}`,
-    won: (v: number) => `₩${v.toLocaleString("en-US")}`,
-    pts: (v: number) => `${v} pts`,
   },
 } as const;
 
-/** 내림차순 동점 같은 순위 — 점수 없는 방은 순위 없음 */
-function FarmBattleBoard() {
+function BattleLinks() {
   const lang = useLang();
-  const c = FARM_COPY[lang];
-  const t = COPY[lang];
-  const [rows, setRows] = useState<FarmScoreRow[] | null>(null);
-  const [state, setState] = useState<"loading" | "ok" | "missing" | "failed">("loading");
-
-  useEffect(() => {
-    let alive = true;
-    const tick = async () => {
-      const r = await fetchFarmScores();
-      if (!alive) return;
-      if (r) {
-        setRows(r);
-        setState("ok");
-      } else setState(farmScoresAvailable() ? "failed" : "missing");
-    };
-    tick();
-    const id = setInterval(tick, POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, []);
-
-  const list = (rows ?? []).filter((r) => r.growth_score != null || r.disease_score != null);
-  const { sorted, g, d } = sortFarm(list);
-  const mixed = mixedModes(list);
-
+  const c = BATTLE_COPY[lang];
+  const link = "inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5";
   return (
     <section className="mt-6 bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
       <h2 className="text-xl font-extrabold flex items-center gap-2">
-        <Sprout className="w-5 h-5 text-g1 shrink-0" />
+        <Swords className="w-5 h-5 text-g1 shrink-0" />
         {c.title}
       </h2>
       <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.desc}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <a
-          href="/teacher/board?view=farm"
-          target="_blank"
-          rel="noopener"
-          className="inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
-        >
+        <a href="/teacher/board" target="_blank" rel="noopener" className={link}>
           {c.board}
           <NewTab lang={lang} />
         </a>
-        <a
-          href="/teacher/codes"
-          target="_blank"
-          rel="noopener"
-          className="inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
-        >
+        <a href="/teacher/codes" target="_blank" rel="noopener" className={link}>
           {c.codes}
           <NewTab lang={lang} />
         </a>
       </div>
-      {state === "failed" && sorted.length > 0 && (
-        <p role="status" className="mt-4 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
-          <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{c.failed}</span>
-        </p>
-      )}
-      {sorted.length === 0 ? (
-        // 표가 없거나 읽기가 실패하면 회색 한 줄이 아니라 경고 띠로 — 할 일이 있다
-        <p
-          role={state === "missing" || state === "failed" ? "status" : undefined}
-          className={
-            state === "missing" || state === "failed"
-              ? "mt-4 rounded-xl bg-[#FFF8E7] px-4 py-3 text-sm font-bold leading-relaxed text-[#B45309]"
-              : "text-sm text-txt3 py-6 text-center"
-          }
-        >
-          {state === "loading" ? (lang === "en" ? "Loading…" : "불러오는 중…") : state === "missing" ? c.missing : state === "failed" ? c.failed : c.empty}
-        </p>
-      ) : (
-        <div className="mt-4 overflow-x-auto thin-scroll">
-          <table className="w-full text-base lg:text-lg">
-            <thead>
-              <tr className="text-txt3 bg-[#F7F7F4] text-sm">
-                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thRank}</th>
-                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{t.thRoom}</th>
-                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thGrowth}</th>
-                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thDisease}</th>
-                <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{t.thUpdated}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((r, i) => (
-                <Fragment key={r.room}>
-                {/* 모드가 섞이면 모드마다 1위가 있다 — 전자칠판처럼 모드가 바뀌는 자리에 머리 행 */}
-                {mixed && (i === 0 || modeOf(sorted[i - 1]) !== modeOf(r)) && (
-                  <tr className="border-t-2 border-g2 bg-bg-main">
-                    <th colSpan={5} scope="colgroup" className="text-left px-3 py-2 text-base font-extrabold text-g1">
-                      {c.group(modeOf(r))}
-                    </th>
-                  </tr>
-                )}
-                <tr className={`border-t border-brd ${g.get(r.room) === 1 ? "bg-g5" : ""}`}>
-                  <td className="px-3 py-2.5 font-extrabold text-g1 whitespace-nowrap">
-                    {g.has(r.room) ? c.rank(g.get(r.room)!) : "-"}
-                  </td>
-                  <td className="px-3 py-2.5 font-extrabold text-txt2 whitespace-nowrap">
-                    {t.roomLabel(r.room)}
-                  </td>
-                  <td className={`px-3 py-2.5 font-mono font-extrabold text-xl lg:text-2xl whitespace-nowrap ${r.growth_score != null && r.growth_score < 0 ? "text-red" : "text-g1"}`}>
-                    {r.growth_score != null ? c.won(r.growth_score) : "-"}
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-txt2 whitespace-nowrap">
-                    {r.disease_score != null ? `${c.pts(r.disease_score)} (${c.rank(d.get(r.room)!)})` : "-"}
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-txt3 whitespace-nowrap text-sm">{updatedTime(r.updated_at, lang)}</td>
-                </tr>
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </section>
   );
 }
@@ -1148,8 +1026,7 @@ export default function TeacherPage() {
                 )}
               </section>
             )}
-            {configured && <ChallengePanel />}
-            {configured && <FarmBattleBoard />}
+            {configured && <BattleLinks />}
           </div>
 
           {/* 리더보드 길이는 올라온 방 수에 따라 달라 두 단 높이를 맞출 수 없다 — 오른쪽 단을

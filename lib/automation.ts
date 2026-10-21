@@ -9,7 +9,7 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import { DeviceApiError } from "./eduSupabase";
-import { safeGet, safeSet } from "./sim";
+import { activateStation } from "./sim";
 
 const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
 const EDU_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
@@ -135,12 +135,7 @@ export function decide(prev: AutoActuators, s: AutoSensors, th: Thresholds, now:
 
 // ━━━ 완료 기록 ━━━
 // 완료 조건: 자동화를 켜고, 기준값을 한 번 이상 바꿔 저장했다(실물·체험 같은 규칙).
-// dg_*:<방> 키라 「이 방 초기화」(lib/sim resetRoom)가 함께 지운다.
-// 통합 담당: lib/sim 의 Station 에 "auto" 를 넣으면 이 함수 본문을 activateStation(room, "auto", payload) 로 바꾼다.
-const doneKey = (room: string) => `dg_autodone:${room}`;
-export function markAutoDone(room: string, payload: AutoSettings): boolean {
-  return safeSet(doneKey(room), JSON.stringify(payload));
-}
-export function autoDone(room: string): boolean {
-  return safeGet(doneKey(room)) != null;
+// 허브의 STEP 4 「연결됨」과 4/4(→ AI 성능 대결)가 이 스테이션 상태를 본다. 「이 방 초기화」가 함께 지운다.
+export function markAutoDone(room: string, payload: AutoSettings): void {
+  activateStation(room, "auto", { ...payload });
 }

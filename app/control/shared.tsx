@@ -174,12 +174,10 @@ export function LabShell({
 //   손으로 늘릴 수도 없다). SELECT 118자·학습 설정 51자·결합 규칙 38자가 전부 그 자리다.
 //   rows 는 최소 높이로 남기고, 내용이 길어지면 그만큼만 커진다.
 //   ▸ 자동 줄바꿈(soft wrap)은 껐다(wrap="off") — 긴 한 줄이 칸 폭에서 접히면 두 줄처럼
-//     보여 줄 번호 열과 어긋났고, 접힌 자리에서 학생이 Enter 를 누르면 진짜 줄바꿈이
-//     들어가 검사기가 "한 줄로 이어 써요" 오류를 내는데, 학생 눈에는 자동 접힘과 그
-//     Enter 줄바꿈이 구분되지 않았다(2026-08-25 수업 관찰: 센서 스테이션 118자 SELECT).
+//     보여 줄 번호 열과 어긋났다(2026-08-25 수업 관찰: 센서 스테이션 118자 SELECT).
 //     꺼두면 보이는 줄 수 = 실제 줄 수가 항상 성립하고, 긴 줄은 가로 스크롤로 본다
 //     (타이핑 중엔 캐럿을 브라우저가 따라가므로 방금 친 부분은 항상 보인다). auto-grow
-//     는 진짜 여러 줄(카메라 판정 코드 2줄)을 위해 그대로 둔다.
+//     는 진짜 여러 줄(STEP 3 SQL 은 판서처럼 여러 줄로 쳐도 된다, 2026-10-21)을 위해 그대로 둔다.
 export function useAutoGrowTextarea(value: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -989,8 +987,8 @@ export function TroubleFold({ children }: { children: React.ReactNode }) {
         <p className="leading-relaxed">
           {pick(
             lang,
-            "연결을 끊으면 이 STEP이 「미연결」로 돌아가고 캡스톤이 잠겨요. 선생님과 함께 눌러요.",
-            "Disconnecting sets this STEP back to “not connected” and locks the capstone. Press it together with your teacher."
+            "연결을 끊으면 이 STEP이 「미연결」로 돌아가고 AI 성능 대결이 잠겨요. 선생님과 함께 눌러요.",
+            "Disconnecting sets this STEP back to “not connected” and locks the AI performance battle. Press it together with your teacher."
           )}
         </p>
         {children}

@@ -5,8 +5,9 @@ import type { ResetTarget, ResetCode } from "./types";
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 실습 데이터 초기화 (선생님 화면 전용)
 //
-//   ▸ 지우는 대상: 리더보드(room_scores) · 대결 순위(room_farm_scores) · 공통 시험(class_challenge) · 측정값(sensor_readings) ·
-//     보드 제어 상태(devices 를 기본값으로 되돌림).
+//   ▸ 지우는 대상: 리더보드(room_scores) · AI 성능 대결 순위(battle_scores) · 측정값(sensor_readings) ·
+//     보드 제어 상태(devices 를 기본값으로 되돌림, STEP 4 자동화 끄기 포함).
+//     예전 캡스톤 표(room_farm_scores·class_challenge)는 2026-10-21 에 화면과 함께 없앴다 — DB 에 남아도 읽는 곳이 없다.
 //   ▸ 각 PC 브라우저에 쌓이는 진행 상태(localStorage)와 학습 모델(IndexedDB)은
 //     서버가 지울 수 없다 — 그건 /teacher 화면 아래 "이 PC 정리"가 자기 PC 분을 직접
 //     지우고, 학생 PC 는 그 PC 에서 /teacher 를 열어 "모든 방 초기화"로 처리한다.
@@ -92,14 +93,18 @@ async function countRoomScores(): Promise<number> {
 }
 
 /** 초기화 뒤에도 **되돌아가지 않은** 보드 수 — 0 이면 깨끗, -1 이면 확인 실패.
- *  led_on·fan_on·pump_on 이 켜져 있거나 lcd_name·probe_pin 이 남아 있으면 더러운 것으로 본다. */
+ *  led_on·fan_on·pump_on·auto_on 이 켜져 있거나 lcd_name·probe_pin 이 남아 있으면 더러운 것으로 본다.
+ *  auto_on 이 남으면 수업 뒤에도 보드가 흙이 마를 때마다 스스로 물을 준다. */
 async function countDirtyDevices(): Promise<number> {
   const key = SERVICE_KEY || ANON_KEY!;
   try {
-    const res = await fetch(
-      `${EDU_URL}/rest/v1/devices?select=id&or=(led_on.is.true,fan_on.is.true,pump_on.is.true,lcd_name.not.is.null,probe_pin.not.is.null)`,
-      { cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${key}` } }
-    );
+    const query = (auto: boolean) =>
+      fetch(
+        `${EDU_URL}/rest/v1/devices?select=id&or=(led_on.is.true,fan_on.is.true,pump_on.is.true,${auto ? "auto_on.is.true," : ""}lcd_name.not.is.null,probe_pin.not.is.null)`,
+        { cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${key}` } }
+      );
+    let res = await query(true);
+    if (res.status === 400) res = await query(false); // migration-011 전 DB 에는 auto_on 이 없다
     // 구 스키마(migration-002·003 이전)에는 pump_on·lcd_name·probe_pin 이 없어 400 이 온다.
     //   그건 "확인 실패"가 아니라 "확인할 컬럼이 없다" 이므로 깨끗한 것으로 친다.
     if (res.status >= 400 && res.status < 500) return 0;
@@ -209,15 +214,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 캡스톤 대결 순위 — 표가 없는 DB(migration-008 미적용)는 지울 것이 없는 것과 같다
-  const farmDelete = await call("room_farm_scores?room=gt.0", { method: "DELETE" });
-  if (farmDelete.status === 404) results.push({ target: "farm", ok: true, code: "NOTHING_TO_CLEAR" });
-  else note("farm", farmDelete);
-
-  // 공통 시험 — 시험을 지우면 답안(challenge_results)도 함께 지워진다(on delete cascade)
-  const examDelete = await call("class_challenge?id=gt.0", { method: "DELETE" });
-  if (examDelete.status === 404) results.push({ target: "challenge", ok: true, code: "NOTHING_TO_CLEAR" });
-  else note("challenge", examDelete);
+  // AI 성능 대결 순위 — 표가 없는 DB(migration-012 미적용, 404·400)는 지울 것이 없는 것과 같다
+  const battleDelete = await call("battle_scores?room=gte.1", { method: "DELETE" });
+  if (battleDelete.status === 404 || battleDelete.status === 400) results.push({ target: "battle", ok: true, code: "NOTHING_TO_CLEAR" });
+  else note("battle", battleDelete);
 
   // 측정값 — identity id 는 1부터라 id=gt.0 이 전체 행
   note("readings", await call("sensor_readings?id=gt.0", { method: "DELETE" }));
@@ -227,10 +227,13 @@ export async function POST(req: NextRequest) {
   //   lcd_name 은 잠긴다) → 이것도 서비스 키가 필요해진다.
   //   서비스 키면 명령 시각(cmd_at, migration-010)도 비운다. STEP 3 화면은 cmd_at 이 비었으면 보드가 아니라 정리·초기화가
   //   지운 것(물 안 나옴)으로 본다. anon 은 이 칸 쓰기 권한이 없고, migration-010 전 DB 에는 칸이 없어 400 이면 빼고 다시 보낸다.
+  //   STEP 4 자동화(auto_on, migration-011)도 서비스 키로 끈다 — 켜진 채 남으면 보드가 흙이 마를 때마다 스스로 급수한다.
+  //   anon 은 이 칸도 쓰기 권한이 없다(남으면 아래 「더러운 보드」 검사가 알린다). 칸이 없는 DB(400)는 011 → 010 순으로 빼고 다시 보낸다.
   const devReset = { led_on: false, fan_on: false, pump_on: false, lcd_name: null, probe_pin: null };
   const patchDevices = (body: object) =>
     call("devices?id=like.esp32-*", { method: "PATCH", body: JSON.stringify(body) });
-  let devPatch = await patchDevices(SERVICE_KEY ? { ...devReset, cmd_at: null } : devReset);
+  let devPatch = await patchDevices(SERVICE_KEY ? { ...devReset, cmd_at: null, auto_on: false } : devReset);
+  if (SERVICE_KEY && devPatch.status === 400) devPatch = await patchDevices({ ...devReset, cmd_at: null });
   if (SERVICE_KEY && devPatch.status === 400) devPatch = await patchDevices(devReset);
   if (!devPatch.ok) {
     note("devices", devPatch);

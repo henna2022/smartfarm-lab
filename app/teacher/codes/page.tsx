@@ -1,8 +1,8 @@
 "use client";
 
-// ━━━ 자리 코드표 (/teacher/codes) — 캡스톤 공통 시험·대결용 방별 4자리 코드 ━━━
+// ━━━ 자리 코드표 (/teacher/codes) — AI 성능 대결용 방별 4자리 코드 ━━━
 //   초기화 비밀번호를 넣으면 오늘의 15개 방 코드가 뜬다(/api/room-code sheet). 인쇄해 잘라 자리에 둔다.
-//   학생은 캡스톤에서 자기 방 코드를 한 번 넣는다(app/control/app/RoomCodeGate.tsx). 코드는 날마다 바뀐다.
+//   학생은 AI 성능 대결에서 자기 방 코드를 한 번 넣는다(app/control/battle/RoomCodeGate.tsx). 코드는 날마다 바뀐다.
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { useLang } from "@/lib/lang";
@@ -10,7 +10,7 @@ import { useLang } from "@/lib/lang";
 const COPY = {
   ko: {
     title: "자리 코드표",
-    desc: "방마다 4자리 코드를 잘라 자리에 둬요. 학생은 캡스톤 공통 시험·대결 전에 자기 방 코드를 한 번 넣어요. 코드는 날마다 바뀌어요.",
+    desc: "방마다 4자리 코드를 잘라 자리에 둬요. 학생은 AI 성능 대결 전에 자기 방 코드를 한 번 넣어요. 코드는 날마다 바뀌어요.",
     pin: "비밀번호",
     show: "코드표 보기",
     print: "인쇄",
@@ -27,7 +27,7 @@ const COPY = {
   },
   en: {
     title: "Seat codes",
-    desc: "Cut out each room's 4-digit code and place it at the seat. Students enter their room code once before the capstone test and battles. Codes change every day.",
+    desc: "Cut out each room's 4-digit code and place it at the seat. Students enter their room code once before the AI performance battle. Codes change every day.",
     pin: "Password",
     show: "Show codes",
     print: "Print",

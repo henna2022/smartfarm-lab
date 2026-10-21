@@ -109,11 +109,12 @@ const QUIZZES_KO: Quiz[] = [
       "시험 문제도 같은 견본에서 골랐다면 같은 편향이 들어 있어 점수만 높게 나올 수 있어요. 데이터 편향 찾기에서 AI는 병 대신 사진을 찍은 구도를 보고 판정했어요.",
   },
   {
+    // STEP 4 미니 캡스톤 자동화 — 옛 캡스톤 「자동화 규칙」 문항을 바꿨다(2026-10-21)
     type: "mc",
-    q: "'토양수분이 40% 아래면 물을 준다'처럼 조건⁠→⁠행동을 묶은 것을 무엇이라 할까요?",
-    options: ["데이터베이스", "자동화 규칙", "센서", "API(프로그램끼리 데이터를 주고받는 창구)"],
-    answer: "자동화 규칙",
-    explain: "조건과 행동을 묶은 것을 자동화 규칙이라고 해요.",
+    q: "STEP 4 '흙 수분이 40%보다 낮으면 물을 줘요'에서 40처럼, 보드가 켤지 말지 가르는 값을 무엇이라 할까요?",
+    options: ["기준값", "신뢰도", "epoch", "인증키"],
+    answer: "기준값",
+    explain: "보드는 측정값을 기준값과 비교해 LED·팬·펌프를 켜고 꺼요. 기준값을 바꿔 저장하면 보드가 바로 그 값으로 판단해요.",
   },
 ];
 
@@ -186,10 +187,10 @@ const QUIZZES_EN: Quiz[] = [
   },
   {
     type: "mc",
-    q: "What do we call pairing a condition with an action, like 'if soil moisture drops below 40%, water the plants'?",
-    options: ["Database", "Automation rule", "Sensor", "API (a channel where programs exchange data)"],
-    answer: "Automation rule",
-    explain: "Pairing a condition with an action is called an automation rule.",
+    q: "In STEP 4's 'If soil moisture is below 40%, water for 4 s', what do we call a value like 40 that decides whether the board switches something on?",
+    options: ["Threshold", "Confidence", "epoch", "API key"],
+    answer: "Threshold",
+    explain: "The board compares each reading with the threshold to switch the LED, fan, and pump. Save a new threshold and the board decides with it right away.",
   },
 ];
 

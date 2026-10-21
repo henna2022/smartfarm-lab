@@ -22,9 +22,7 @@
 //     하고, 그 순간에만 서버가 정답표(TEST_ANSWERS)를 실어 준다 — 그래야 학생 PC
 //     의 잠금만 풀어 주려고 켠 순간 반 전체 정답이 함께 보이는 일이 없다.
 //   ▸ 정답은 이 모듈 메모리에만 있다. localStorage·sessionStorage·URL 어디에도
-//     쓰지 않는다. 정답이 채워진 동안 「추가」로 성공한 규칙(farm_rules.py)은 정답
-//     그대로일 때만 기억해 뒀다가, 정답을 지우는 순간 lib/sim.removeRule 로 함께
-//     지운다 — 실물 연동을 켠 다음 펌프·팬을 건드릴 수 있는 유일한 채움이기 때문.
+//     쓰지 않는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
@@ -51,68 +49,12 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-// 정답이 채워진 동안 farm_rules.py 「추가」로 성공한 규칙 중, 그 순간의 채운 값
-// 그대로였던 것만 기억한다. 선생님이 직접 고쳐 쓰거나 새로 지어 낸 규칙은 담지
-// 않는다 — 정답을 지울 때 이 목록만 lib/sim.removeRule 로 지운다.
-//   ▸ 모듈 메모리(filledRules)가 근거다 — sessionStorage가 막혀 있어도(교실 PC의
-//     프라이빗 모드 등) 지금 이 탭에서 추가한 규칙은 반드시 지워져야 한다.
-//   ▸ id만 sessionStorage에도 함께 적어 둔다(정답 텍스트는 절대 담지 않는다) — 모듈
-//     메모리는 새로고침으로 비므로, 그것만 믿으면 「추가」 직후 새로고침했을 때 정리
-//     대상을 잃어버려 정답으로 넣은 규칙(급수 포함)이 그대로 남는다. 지울 때는 두
-//     출처를 합쳐서 지운다.
-const FILLED_RULES_KEY = "dg_tm_filled_rules";
-
-let filledRules: { room: string; id: number }[] = [];
-
-function readFilledRuleIds(): { room: string; id: number }[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.sessionStorage.getItem(FILLED_RULES_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? (parsed as { room: string; id: number }[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeFilledRuleIds(list: { room: string; id: number }[]) {
-  if (typeof window === "undefined") return;
-  try {
-    if (list.length === 0) window.sessionStorage.removeItem(FILLED_RULES_KEY);
-    else window.sessionStorage.setItem(FILLED_RULES_KEY, JSON.stringify(list));
-  } catch {
-    /* sessionStorage 차단 — 모듈 메모리(filledRules)가 그대로 근거로 남는다 */
-  }
-}
-
-/** app/control/app RuleBuilder 전용 — 「추가」가 그 순간의 채운 값과 같을 때만 부른다 */
-export function rememberFilledRule(room: string, id: number): void {
-  filledRules.push({ room, id });
-  writeFilledRuleIds(filledRules);
-}
-
-function forgetFilledRules() {
-  const toRemove = [...filledRules, ...readFilledRuleIds()];
-  filledRules = [];
-  writeFilledRuleIds([]);
-  if (toRemove.length === 0) return;
-  // 순환 import(lib/sim → …→ lib/testMode 는 없지만, 습관적으로 정적 import 를
-  // 늘리지 않는다는 저장소 관례를 따른다) 를 피해 동적으로만 불러온다.
-  import("@/lib/sim").then(({ removeRule }) => {
-    for (const { room, id } of toRemove) removeRule(room, id);
-  });
-}
-
-/** 정답을 지운다 — useTestFill 들이 채운 칸을 스스로 원상태로 되돌리고(answer가
- *  undefined가 되므로), 정답으로 추가된 규칙은 여기서 함께 지운다.
- *  answers가 이미 null이어도(새로고침 직후 등) 정리 목록은 sessionStorage에 남아
- *  있을 수 있으므로 forgetFilledRules는 항상 부른다. */
+/** 정답을 지운다 — useTestFill 들이 채운 칸을 스스로 원상태로 되돌린다(answer가 undefined가 되므로). */
 export function clearTestAnswers(): void {
   if (answers !== null) {
     answers = null;
     emit();
   }
-  forgetFilledRules();
 }
 
 /** 서버에 "지금 테스트 모드인가"를 물어보고, 값이 바뀌었을 때만 반영한다 */
@@ -237,7 +179,6 @@ export async function turnOffTestMode(): Promise<void> {
   state = false;
   answers = null;
   emit();
-  forgetFilledRules();
   try {
     await fetch("/api/test-mode", {
       method: "POST",

@@ -16,7 +16,6 @@ import {
   AUTO_PUMP_COOLDOWN_MS,
   FRESH_SEC,
   AutoSchemaMissing,
-  autoDone,
   decide,
   fetchAutoState,
   markAutoDone,
@@ -82,7 +81,7 @@ export default function AutoStationPage() {
 
   return (
     <AutoLab
-      key={`${mode}:${room}`} // 방 번호는 하이드레이션 뒤에 정해진다 — 그때 다시 마운트해 완료 기록을 읽는다
+      key={`${mode}:${room}`} // 방 번호는 하이드레이션 뒤에 정해진다 — 그때 다시 마운트해 그 방 값으로 시작한다
       room={room}
       deviceId={deviceId}
       real={mode === "real"}
@@ -181,7 +180,7 @@ function AutoLab({
   const [pollFails, setPollFails] = useState(0);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [done, setDone] = useState(() => autoDone(room));
+  const done = state.stations.auto.active;
   const changedTh = useRef(false); // 기준값을 바꿔 저장한 적이 있나 (완료 조건의 절반)
   const [now, setNow] = useState(() => Date.now());
 
@@ -289,7 +288,6 @@ function AutoLab({
       if (changedKeys.some((k) => k !== "auto_on")) changedTh.current = true;
       if (changedTh.current && next.auto_on && !done) {
         markAutoDone(room, next);
-        setDone(true);
       }
       setMsg({
         ok: true,

@@ -1,18 +1,18 @@
 "use client";
 
 // ━━━ AI 성능 대결 (/control/battle) ━━━
-//   STEP 1~4 를 마치면 열린다(테스트 모드 예외, 캡스톤과 같은 규칙). 앱에 든 같은 시험지(잎 10장·딸기 9장,
+//   STEP 1~4 를 마치면 열린다(테스트 모드 예외). 앱에 든 같은 시험지(잎 10장·딸기 9장,
 //   학습 견본에 없는 사진)를 내 잎 모델·딸기 모델이 한 장씩 판정하고, 판정만 서버(/api/battle)로 보낸다.
 //   서버가 채점(맞힘 10 · 판단보류 7 · 틀림 0)해 방마다 최고 점수를 순위표에 남긴다. 여러 번 도전할 수 있다.
-//   ▸ 판정은 공통 시험과 같은 함수(predictImage, 학습 범위 검사 포함)라 판단보류 기준도 같다.
+//   ▸ 판정은 STEP 2 와 같은 함수(predictImage, 학습 범위 검사 포함)라 판단보류 기준도 같다.
 //   ▸ 정답은 서버만 안다: 채점 뒤에도 사진별 맞힘·보류·틀림 표시만 받는다.
-//   ▸ 방 확인은 캡스톤과 같은 자리 코드(RoomCodeGate). 코드를 넣기 전에는 시작하지 못한다.
+//   ▸ 방 확인은 자리 코드(RoomCodeGate, /teacher/codes 에서 출력). 코드를 넣기 전에는 시작하지 못한다.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRoom, useRoomState, completedCount, TEACHER_ROOM } from "@/lib/sim";
 import { useRequireRoom } from "../shared";
 import { StationShell } from "../stationShell";
-import { RoomCodeGate } from "../app/RoomCodeGate";
+import { RoomCodeGate } from "./RoomCodeGate";
 import { aiLabelText } from "../displayMaps";
 import { setRoomToken, useRoomToken } from "@/lib/roomToken";
 import { useTestMode } from "@/lib/testMode";
@@ -349,7 +349,7 @@ export default function BattlePage() {
   const state = useRoomState(room);
   const done = completedCount(state);
   const testMode = useTestMode();
-  // 하이드레이션 첫 커밋은 저장된 진행 대신 빈 상태(0/4)일 수 있어 마운트 뒤에만 잠금을 판단한다(캡스톤과 같다)
+  // 하이드레이션 첫 커밋은 저장된 진행 대신 빈 상태(0/4)일 수 있어 마운트 뒤에만 잠금을 판단한다
   const [mounted, setMounted] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- 하이드레이션 완료 후에만 저장된 진행 상태를 믿을 수 있다
   useEffect(() => setMounted(true), []);

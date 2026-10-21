@@ -11,7 +11,7 @@ import { turnOffTestMode, unlockTestMode, useTestMode, type UnlockFail } from "@
 const COPY = {
   ko: {
     title: "테스트 모드",
-    desc: "이 PC의 단계 잠금과 캡스톤 4/4 잠금을 풉니다. 리허설과 화면 점검용입니다.",
+    desc: "이 PC의 단계 잠금과 AI 성능 대결 4/4 잠금을 풉니다. 리허설과 화면 점검용입니다.",
     on: "이 PC는 테스트 모드가 켜져 있습니다.",
     off: "이 PC는 테스트 모드가 꺼져 있습니다.",
     pin: "테스트 모드 비밀번호",
@@ -21,7 +21,7 @@ const COPY = {
     changesTitle: "켜면 달라지는 것",
     changes: [
       "모든 STEP의 세부 단계 잠금이 풀립니다.",
-      "4/4 전에도 캡스톤 입구가 열립니다.",
+      "4/4 전에도 AI 성능 대결 입구가 열립니다.",
       "학생 화면 위 노란 띠에 「정답 채우기」와 「테스트 모드 끄기」가 나옵니다.",
     ],
     notesTitle: "알아 둘 것",
@@ -42,7 +42,7 @@ const COPY = {
   },
   en: {
     title: "Test mode",
-    desc: "Unlocks the step locks and the capstone 4/4 lock on this PC. For rehearsals and screen checks.",
+    desc: "Unlocks the step locks and the AI battle 4/4 lock on this PC. For rehearsals and screen checks.",
     on: "Test mode is on for this PC.",
     off: "Test mode is off for this PC.",
     pin: "Test mode password",
@@ -52,7 +52,7 @@ const COPY = {
     changesTitle: "What changes when it is on",
     changes: [
       "All step locks in every STEP open.",
-      "The capstone entrance opens before 4/4.",
+      "The AI battle entrance opens before 4/4.",
       "The yellow bar on student pages shows Fill in answers and Turn test mode off.",
     ],
     notesTitle: "Good to know",

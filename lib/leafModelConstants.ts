@@ -5,8 +5,6 @@
 //     초기 번들에서 tfjs 를 격리하는데, 이 파일이 tfjs 에 얽히면 그 격리가 깨진다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-import { safeGet } from "@/lib/sim";
-
 /** 판단보류 기준 — 실제 스마트팜 서비스와 동일. 신뢰도가 이 값(%) 미만이면 단정하지 않는다. */
 export const HOLD_THRESHOLD = 75;
 
@@ -19,16 +17,15 @@ export const OUT_OF_SCOPE_LABEL = `${HOLD_LABEL} · 학습 범위 밖`;
  *  이상이면 판단보류 대신 「A~B 사이」로 답한다. 2026-10-17 측정(딸기 익음 분류 점검, 수업 흐름 100회):
  *  판단보류 15.2 → 2.3%, 구간 판정 12.9%의 정답 포함률 100%. */
 export const RANGE_MASS = 0.9;
-/** 구간 판정의 저장 라벨 — 진단 기록에 그대로 박힌다(「반쯤 익음~다 익음 사이」). 앞 단계 이름으로
- *  시작하므로 ruleDefs 의 ripe(「다 익음 」으로 시작)는 구간 판정에서 거짓이다. */
+/** 구간 판정의 저장 라벨 — 진단 기록에 그대로 박힌다(「반쯤 익음~다 익음 사이」). */
 export const rangeLabel = (names: readonly string[], range: readonly [number, number]) =>
   `${names[range[0]]}~${names[range[1]]} 사이`;
 export const RANGE_LABEL_RE = /^(.+)~(.+) 사이$/;
-/** 판정 기록에 남기는 이름 — ⑧ 진단과 STEP 4 카메라가 같은 이름을 쓴다. 잎 모드의 병해 클래스는 클래스 이름(「병해 잎」)
- *  대신 「병해 의심」(AI 는 의심까지만 말한다, 캡스톤 「병해가 의심되면」). 예전 STEP 4 기록의 「병해 잎」도 ruleDefs 가 받는다. */
+/** 판정 기록에 남기는 이름 — ⑧ 진단과 STEP 2 카메라 판정이 같은 이름을 쓴다. 잎 모드의 병해 클래스는 클래스 이름(「병해 잎」)
+ *  대신 「병해 의심」(AI 는 의심까지만 말한다). */
 export const judgementName = (isRipeness: boolean, classIdx: number, className: string) =>
   isRipeness ? className : classIdx === 0 ? "건강한 잎" : "병해 의심";
-/** 판정 한 건의 이름 — ⑧ 진단·STEP 4 기록과 ⑤ 채점·실험 ③·공통 시험 화면이 같은 이름을 쓴다. 구간이면 「A~B 사이」,
+/** 판정 한 건의 이름 — ⑧ 진단·카메라 판정 기록과 ⑤ 채점·실험 ③·AI 성능 대결 화면이 같은 이름을 쓴다. 구간이면 「A~B 사이」,
  *  학습 범위 밖이면 OUT_OF_SCOPE_LABEL, 그 밖의 보류는 HOLD_LABEL. 점수·집계는 구간도 보류로 센다(pred.hold). */
 export const judgementLabel = (
   pred: { classIdx: number; className: string; hold: boolean; range?: readonly [number, number]; outOfScope?: boolean },
@@ -106,17 +103,3 @@ export function ripenessPercent(probs: number[]): number {
 export const modelMetaKey = (room: string) => `dg_leaf_model_meta:${room}`;
 /** STEP 2 모드별 저장 모델 메타 키 — 잎·딸기 모델을 따로 둔다. lib/trainer 와, tfjs 없이 먼저 읽는 화면이 같이 쓴다 */
 export const taskMetaKey = (room: string, task: TaskKey) => `dg_model_meta_${task}:${room}`;
-
-/** 저장 모델의 모드 — tfjs 를 받기 전에 동기로 읽어 첫 화면 문구부터 모드에 맞춘다 */
-export function savedModelTask(room: string): TaskKey | undefined {
-  try {
-    return JSON.parse(safeGet(modelMetaKey(room)) ?? "null")?.task;
-  } catch {
-    return undefined;
-  }
-}
-
-/** 이 방이 익음 모드인가 — STEP 2 에서 고른 모드가 먼저, 없으면 저장 모델의 모드 */
-export function roomUsesRipeness(room: string): boolean {
-  return safeGet(`dg_yolo_task:${room}`) === "ripeness" || savedModelTask(room) === "ripeness";
-}

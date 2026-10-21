@@ -6,14 +6,15 @@
 //   ▸ 실제 네트워크 / 실제 Supabase 를 전혀 쓰지 않는다.
 //   ▸ 모든 데이터는 브라우저(localStorage) 안에서만 살아 있다.
 //   ▸ 학생은 방 번호(1~15)별로 자기만의 "실습용 데이터베이스"를 가진다.
-//   ▸ 스테이션(날씨·YOLO·센서)에서 버튼을 누르면 실습용 테이블에 행이 INSERT
+//   ▸ 스테이션(날씨·AI 비전·센서)에서 버튼을 누르면 실습용 테이블에 행이 INSERT
 //     되고, 이를 화면에서 "Supabase 로 전송되는 것처럼" 보여준다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import { useCallback, useSyncExternalStore } from "react";
-import { ACTIONS, CONDITION_EVAL } from "@/app/control/app/ruleDefs";
 
-export type Station = "weather" | "yolo" | "sensor" | "camera";
+// 네 번째는 STEP 4 「미니 캡스톤 자동화」(/control/auto). 예전 STEP 4 카메라("camera")는 2026-10-21 에 없앴다 —
+// 옛 저장분의 stations.camera 는 load() 가 버린다.
+export type Station = "weather" | "yolo" | "sensor" | "auto";
 
 // ━━━ 실습용 테이블 행 타입 (실제 Supabase 스키마를 흉내) ━━━
 // 공통 베이스: 모든 실습용 테이블 행이 가지는 컬럼.
@@ -42,7 +43,7 @@ export interface CameraRow extends SimRow {
   note: string; // 카메라가 본 것 (예: 딸기 잎 감지)
 }
 
-// ━━━ STEP2·캡스톤용 확장 타입 (SimRow 아닌 순수 값 객체) ━━━
+// ━━━ STEP2용 확장 타입 (SimRow 아닌 순수 값 객체) ━━━
 export interface YoloRun {
   epoch: number;
   accuracy: number;
@@ -50,7 +51,7 @@ export interface YoloRun {
 export interface YoloTest {
   truth: "건강" | "병" | "익음" | "아직";
   pred: "건강" | "병" | "익음" | "아직";
-  hold?: boolean; // 판단보류였는가 — 캡스톤 대결의 카메라 탐지 확률에 쓴다(예전 기록에는 없음)
+  hold?: boolean; // 판단보류였는가(예전 기록에는 없음)
 } // STEP2 혼동행렬
 export interface YoloQualityRun {
   kind: "양" | "라벨"; // 실험 A(데이터 양) / 실험 B(라벨 오염)
@@ -66,16 +67,6 @@ export interface YoloLossRun {
   valAcc: number; // 이번 학습 마지막 epoch의 검증 정확도 %(model.fit()의 validationData=홀드아웃)
   holdoutAcc?: number; // ⑤ 홀드아웃 평가(개별 채점)의 실측 정확도 % — 아직 안 했으면 없음
 } // STEP2 실험④ 「loss를 더 낮춰 보기」 기록표 — 학습을 실행할 때마다 한 행씩 쌓인다
-export interface AutoRule {
-  id: number;
-  source: Station;
-  condition: string;
-  action: string;
-  // 결합 판정(심화) — "if A and B: 행동()" 으로 만든 규칙의 둘째 조건.
-  //   두 조건이 **모두** 참일 때만 발동한다. 없으면 조건 하나짜리 규칙(기존 저장분 호환).
-  condition2?: string;
-  source2?: Station;
-} // 캡스톤 자동화 규칙
 
 export interface StationState {
   active: boolean;
@@ -87,13 +78,11 @@ export interface RoomState {
   weather_cache: WeatherRow[];
   diagnoses: DiagnosisRow[];
   sensor_readings: SensorRow[];
-  camera_frames: CameraRow[];
+  camera_frames: CameraRow[]; // STEP 2 마지막 카메라 판정
   yolo_runs: YoloRun[]; // STEP2 실험 로그(에폭별 정확도)
   yolo_tests: YoloTest[]; // STEP2 혼동행렬(정답 vs 예측)
   yolo_quality: YoloQualityRun[]; // STEP2 데이터 품질 실험(데이터 양·라벨 오염)
   yolo_loss_runs: YoloLossRun[]; // STEP2 실험④ 「loss를 더 낮춰 보기」 기록표
-  camera_summary: string; // STEP4 카메라가 본 것 요약
-  automation_rules: AutoRule[]; // 캡스톤 자동화 규칙
   quiz: { score: number; total: number; at: string } | null; // 마무리 골든벨 퀴즈 결과
   gpio_guesses: Record<string, string>; // STEP3 GPIO 탐구 — 핀 번호별 학생 추측
   sql_attempts: { runs: number; errors: number }; // STEP3 SQL 콘솔 — 실행·오류 횟수 (교사 참고용)
@@ -102,8 +91,8 @@ export interface RoomState {
 // ━━━ 방 번호 1~15 ━━━
 export const ROOMS: string[] = Array.from({ length: 15 }, (_, i) => String(i + 1));
 // ━━━ 교사용 방 0번 (교탁 시연 보드 esp32-00) ━━━
-//   학생 15자리가 다 차도 선생님이 STEP 3 실물 수신·SQL·LED/팬/펌프와 캡스톤 실물 연동을 시연하는 방.
-//   ROOMS 에 넣지 않는다 — 방 고르기 화면·보드 현황·순위표·자리 코드·공통 시험은 ROOMS(1~15)만 돈다.
+//   학생 15자리가 다 차도 선생님이 STEP 3 실물 수신·SQL·LED/팬/펌프를 시연하는 방.
+//   ROOMS 에 넣지 않는다 — 방 고르기 화면·보드 현황·순위표·자리 코드는 ROOMS(1~15)만 돈다.
 //   들어가는 길은 /teacher 「교사용 방 열기」(= /control?room=0)이고, 보드 명령은 테스트 모드인
 //   PC에서만 서버가 받는다(app/api/device).
 export const TEACHER_ROOM = "0";
@@ -123,7 +112,7 @@ const memStore = new Map<string, string>();
 let storageBroken = false;
 // storageBroken이 바뀌는 순간(마운트 후 언제든) 구독한 화면에 알린다 — 예전에는 허브 화면이
 // 마운트 시 1회만 프로브해서, 세션 도중(용량 소진 등) 저장이 막히면 그 뒤로 이어지는 어떤
-// 화면(STEP·센서·카메라·퀴즈·캡스톤)에도 경고가 뜨지 않았고, 그 화면들의 "저장됨" 문구는
+// 화면(STEP·센서·퀴즈)에도 경고가 뜨지 않았고, 그 화면들의 "저장됨" 문구는
 // 실패를 모른 채 그대로 성공을 확언했다.
 const storageListeners = new Set<() => void>();
 function markStorageBroken() {
@@ -205,7 +194,7 @@ function emptyState(): RoomState {
       weather: { active: false, payload: {} },
       yolo: { active: false, payload: {} },
       sensor: { active: false, payload: {} },
-      camera: { active: false, payload: {} },
+      auto: { active: false, payload: {} },
     },
     weather_cache: [],
     diagnoses: [],
@@ -215,8 +204,6 @@ function emptyState(): RoomState {
     yolo_tests: [],
     yolo_quality: [],
     yolo_loss_runs: [],
-    camera_summary: "",
-    automation_rules: [],
     quiz: null,
     gpio_guesses: {},
     sql_attempts: { runs: 0, errors: 0 },
@@ -253,43 +240,6 @@ if (typeof window !== "undefined") {
   });
 }
 
-// ━━━ 자동화 규칙 조건 라벨 마이그레이션 (구 라벨 → 신 라벨) ━━━
-//   조건 문자열은 화면의 CONDITION_EVAL 키와 일치해야 작동한다.
-//   라벨 문구가 바뀌면 여기에 한 줄만 추가하면 구 저장 규칙이 로드 시 자동 치환된다.
-const LEGACY_CONDITION_LABELS: Record<string, string> = {
-  "토양수분이 30% 아래로 내려가면(마름)": "토양수분이 40% 아래로 내려가면(마름)",
-  // 2026-07-25 — 온도 조건 둘이 이름만 다르고 판정은 똑같이 센서 온도를 봤다.
-  // 날씨 조건이 날씨를 보도록 고치면서 출처가 드러나는 이름으로 나눴다.
-  "기온이 30°C를 넘으면": "바깥 기온이 30°C를 넘으면",
-  "온도가 30°C를 넘으면": "센서 온도가 30°C를 넘으면",
-};
-
-function migrateRules(rules: AutoRule[]): AutoRule[] {
-  const seen = new Set<string>();
-  const out: AutoRule[] = [];
-  for (const r of rules) {
-    const condition = LEGACY_CONDITION_LABELS[r.condition] ?? r.condition;
-    // 결합 규칙의 둘째 조건도 같은 표로 치환한다 — 안 하면 구 라벨이 남아 판정이 안 걸린다
-    const condition2 =
-      r.condition2 === undefined ? undefined : (LEGACY_CONDITION_LABELS[r.condition2] ?? r.condition2);
-    // 치환 결과가 기존 규칙과 겹치면 중복 제거. 키에 **둘째 조건까지** 넣어야 한다 —
-    // 빼면 "if soil < 40: give_water()" 와 "if soil < 40 and wilting: give_water()" 가
-    // 같은 규칙으로 접혀, 새로고침 한 번에 심화 결합 규칙이 사라진다.
-    // (순서만 바꾼 결합 규칙은 같은 규칙 — 화면 ruleKey 와 같은 규칙으로 정렬해 비교한다)
-    const key = `${r.source}|${[condition, condition2 ?? ""].sort().join("|")}|${r.action}`;
-    if (seen.has(key)) continue;
-    // 조건·행동이 표에 없는 규칙은 버린다: 예전 코드 셀이 「if constructor: notify()」를 받아 저장한
-    // 방은 이 규칙 때문에 화면이 오류에 머물렀다. 버리면 새로고침만으로 풀린다.
-    const known = (c: string | undefined) => typeof c === "string" && Object.hasOwn(CONDITION_EVAL, c);
-    if (!known(condition) || (condition2 !== undefined && !known(condition2)) || !ACTIONS.includes(r.action)) continue;
-    seen.add(key);
-    out.push(
-      condition === r.condition && condition2 === r.condition2 ? r : { ...r, condition, ...(condition2 === undefined ? {} : { condition2 }) }
-    );
-  }
-  return out;
-}
-
 function load(room: string): RoomState {
   const cached = cache.get(room);
   if (cached) return cached;
@@ -298,16 +248,18 @@ function load(room: string): RoomState {
     try {
       const raw = safeGet(stateKey(room));
       if (raw) {
-        // 예전에 저장된 상태에도 새 스테이션/테이블(카메라 등)이 항상 존재하도록 병합
+        // 예전에 저장된 상태에도 새 스테이션/테이블이 항상 존재하도록 병합.
+        //   스테이션은 지금 네 개만 받는다 — 옛 stations.camera 가 남으면 완료 수(completedCount)가 5가 된다.
         const parsed = JSON.parse(raw) as Partial<RoomState>;
         const base = emptyState();
+        const st: Partial<Record<string, StationState>> = parsed.stations ?? {};
         s = {
           ...base,
           ...parsed,
-          stations: { ...base.stations, ...(parsed.stations ?? {}) },
+          stations: Object.fromEntries(
+            (Object.keys(base.stations) as Station[]).map((k) => [k, st[k] ?? base.stations[k]])
+          ) as RoomState["stations"],
         };
-        // 구 라벨로 저장된 자동화 규칙을 현재 라벨로 치환 (매핑 실패로 항상 false가 되는 것 방지)
-        s.automation_rules = migrateRules(s.automation_rules);
       }
     } catch {
       /* 손상된 데이터는 무시하고 빈 상태로 */
@@ -332,10 +284,7 @@ function subscribe(fn: (room: string) => void) {
   };
 }
 
-// ━━━ id 시퀀스 (항상 증가) — 자동화 규칙용 ━━━
-let idSeq = Date.now();
-const nextId = () => ++idSeq;
-// 표 4종의 id 는 DB identity 처럼 표마다 1, 2, 3… 으로 붙인다. 예전에는 위 Date.now()
+// 표 4종의 id 는 DB identity 처럼 표마다 1, 2, 3… 으로 붙인다. 예전에는 Date.now()
 //   시퀀스(13자리)라 허브의 좁은 표에서 id 칸이 값 열을 밀어냈고, 실물 표(48213 같은 작은
 //   정수)와 규칙이 달라 보였다 (2026-10-16 화면 점검 D5). 행은 끝에 붙으므로 마지막 id + 1.
 const nextRowId = (rows: readonly { id: number }[]) => (rows.length ? rows[rows.length - 1].id : 0) + 1;
@@ -462,25 +411,6 @@ export function clearYoloTests(room: string) {
   save(room, { ...s, yolo_tests: [] });
 }
 
-// ━━━ STEP4: 카메라가 본 것 요약 ━━━
-export function setCameraSummary(room: string, text: string) {
-  const s = load(room);
-  save(room, { ...s, camera_summary: text });
-}
-
-// ━━━ 캡스톤: 자동화 규칙(추가 시 id 부여 후 반환) ━━━
-export function addRule(room: string, rule: Omit<AutoRule, "id">): AutoRule {
-  const s = load(room);
-  const full: AutoRule = { ...rule, id: nextId() };
-  save(room, { ...s, automation_rules: [...s.automation_rules, full].slice(-20) });
-  return full;
-}
-
-export function removeRule(room: string, id: number) {
-  const s = load(room);
-  save(room, { ...s, automation_rules: s.automation_rules.filter((r) => r.id !== id) });
-}
-
 // ━━━ STEP3: GPIO 탐구 — 핀 번호별 학생 추측 저장 ━━━
 export function setGpioGuess(room: string, pin: number, guess: string) {
   const s = load(room);
@@ -566,7 +496,7 @@ function roomScopedKeys(room: string): string[] {
 export function resetRoom(room: string) {
   // "처음부터 다시" — 이 방 이름표가 붙은 저장분을 전부 지운다.
   //   STEP1 인증키(dg_kma_key), 세부 단계 위저드 위치(dg_wizard:*, variant 포함),
-  //   STEP1 URL 해부(dg_urlparts), 캡스톤 변수 이름(dg_farmvars)·이중 경계(dg_hysteresis),
+  //   STEP1 URL 해부(dg_urlparts), STEP 4 체험 모드 선택(dg_automode),
   //   진행 상태(dg_sim_state) 까지 한 번에.
   roomScopedKeys(room).forEach(safeRemove);
   save(room, emptyState());
@@ -574,34 +504,6 @@ export function resetRoom(room: string) {
 
 export function completedCount(s: RoomState): number {
   return (Object.keys(s.stations) as Station[]).filter((k) => s.stations[k].active).length;
-}
-
-// ━━━ 교사확인·검증용 파생값 ━━━
-/** 자동화 규칙에서 실제로 사용된 데이터 소스(Station)의 유니크 목록 */
-export function automationSourcesUsed(s: RoomState): Station[] {
-  // 결합 규칙은 데이터 두 종을 쓴 것이므로 둘 다 센다
-  return [
-    ...new Set(
-      s.automation_rules.flatMap((r) => (r.source2 ? [r.source, r.source2] : [r.source]))
-    ),
-  ];
-}
-
-/** 학생 활동의 "깊이" 요약 (교사확인 배지 + 검증에 사용) */
-export function depthSummary(s: RoomState): {
-  rules: number;
-  sources: number;
-  experiments: number;
-  camera: boolean;
-  quiz: string | null;
-} {
-  return {
-    rules: s.automation_rules.length,
-    sources: automationSourcesUsed(s).length,
-    experiments: s.yolo_runs.length,
-    camera: s.camera_summary.trim().length > 0,
-    quiz: s.quiz ? s.quiz.score + "/" + s.quiz.total : null,
-  };
 }
 
 // ━━━ 현재 방 번호 외부 스토어 (교사 배정 후 잠금) ━━━

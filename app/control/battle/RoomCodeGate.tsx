@@ -1,6 +1,6 @@
 "use client";
 
-// ━━━ 자리 코드 — 캡스톤 공통 시험·대결 점수를 올리기 전에 한 번 넣는다 ━━━
+// ━━━ 자리 코드 — AI 성능 대결 점수를 올리기 전에 한 번 넣는다 ━━━
 //   선생님이 /teacher/codes 에서 출력한 방별 4자리 코드를 맞히면 이 PC에 방 확인 표시가 남는다
 //   (lib/roomToken.ts). 코드는 날마다 바뀐다.
 import { useState } from "react";
@@ -11,7 +11,7 @@ import { useLang } from "@/lib/lang";
 const COPY = {
   ko: {
     title: "자리 코드",
-    ask: "자리에 놓인 4자리 코드를 넣어요. 공통 시험과 대결 점수를 올릴 때 필요해요.",
+    ask: "자리에 놓인 4자리 코드를 넣어요. 대결 점수를 올릴 때 필요해요.",
     label: (room: string) => `${room}번 방 코드`,
     submit: "코드 확인",
     ok: (room: string) => `${room}번 방으로 확인됐어요.`,
@@ -23,7 +23,7 @@ const COPY = {
   },
   en: {
     title: "Seat code",
-    ask: "Enter the 4-digit code at your seat. You need it to post test and battle scores.",
+    ask: "Enter the 4-digit code at your seat. You need it to post battle scores.",
     label: (room: string) => `Room ${room} code`,
     submit: "Check code",
     ok: (room: string) => `Confirmed as room ${room}.`,

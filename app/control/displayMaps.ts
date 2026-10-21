@@ -6,7 +6,7 @@
 //   ▸ SkyIcon     — 하늘 상태 → lucide 아이콘
 //   ▸ AI_LABEL_EN · aiLabelText — AI 진단 라벨 표시 전용 en 맵 + 적용 헬퍼
 //   ▸ diagCellText — diagnoses 표(STEP 2 ⑧·허브) 칸 표시
-//   ▸ noteDisplay  — camera_frames.note(STEP 4·허브) 표시
+//   ▸ noteDisplay  — camera_frames.note(STEP 2 카메라 판정·허브) 표시
 //   .ts 파일이라(.tsx 아님) SkyIcon은 JSX 대신 createElement로 만든다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -15,7 +15,7 @@ import { Sun, Cloud, CloudRain, Snowflake, Thermometer } from "lucide-react";
 import { fmtTime, type Lang } from "@/lib/lang";
 import { OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE } from "@/lib/leafModelConstants";
 
-// 지역명 표시 전용 en 맵 — 저장값은 한국어 고정 (app/control/app/page.tsx 판)
+// 지역명 표시 전용 en 맵 — 저장값은 한국어 고정
 export const REGION_EN: Record<string, string> = {
   서울: "Seoul",
   양평: "Yangpyeong",
@@ -86,7 +86,7 @@ export function diagCellText(k: string, v: unknown, lang: Lang, row?: object): s
   return String(v ?? "-");
 }
 
-// camera_frames.note 표(STEP 4·허브) 표시 — 저장값(한국어)은 그대로 두고 화면만 바꾼다
+// camera_frames.note 표(STEP 2 카메라 판정·허브) 표시 — 저장값(한국어)은 그대로 두고 화면만 바꾼다
 //   noteMeta() 의 includes() 매칭은 저장값(한국어) 기준이라 건드리지 않는다.
 //   아래 맵은 화면에 보여줄 라벨만 바꿔치기한다.
 const NOTE_DISPLAY_EN: Record<string, string> = {
