@@ -29,9 +29,8 @@ const SERVICE_KEY = process.env.EDU_SUPABASE_SERVICE_KEY;
 
 // 앱이 실제로 여는 보드만 받는다. 방 번호 1~15 가 esp32-01~15 에 1:1로 붙는다. 예비 esp32-16 은 어느 화면도
 // 열지 않아 받지 않는다(열어 두면 아무도 보지 않는 보드를 누구나 움직일 수 있다).
-// 교탁 시연 보드 esp32-00 은 교사용 방(lib/sim 의 TEACHER_ROOM, 2026-10-18 본인 결정)이 쓴다.
-// 주소(?room=0)만 알면 누구나 그 방에 들어올 수 있어, 00 번 명령은 테스트 모드 쿠키
-// (선생님 비밀번호로 켠 PC, lib/testModeCookie.ts)가 있을 때만 받는다(TEACHER_ONLY).
+// esp32-00 은 교사용 방(2026-10-18)이 쓰던 번호다. 2026-10-21 교사용 방을 없애 앱이 열지 않지만(lib/sim isRoomId),
+// 안전장치로 00 번 명령은 테스트 모드 쿠키(선생님 비밀번호로 켠 PC, lib/testModeCookie.ts)가 있을 때만 받는다(TEACHER_ONLY).
 // 아래 분당 제한·보드별 제한·펌프 쿨다운은 00 번도 똑같이 받는다.
 const DEVICE_ID = /^esp32-(0[0-9]|1[0-5])$/;
 const TEACHER_DEVICE = "esp32-00";
