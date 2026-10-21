@@ -39,7 +39,7 @@ export function markPumpSent(room: string): string | null {
 }
 
 /** 보내기 전에 찍은 기록을 되돌린다. 서버가 상류에 보내기 전에 거절해(lib/eduSupabase refusedBeforeSend) 물이 확실히
- *  안 나갔을 때만 부른다. 그러지 않으면 물이 안 나왔는데 95초 동안 「방금 물이 나온 뒤라 쉬는 중」이 뜬다 */
+ *  안 나갔을 때만 부른다. 그러지 않으면 물이 안 나왔는데 95초 동안 「보드가 쉬는 중」이 뜬다 */
 export function undoPumpSent(room: string, prev: string | null) {
   if (!room) return;
   safeSet(key(room), prev ?? "0");

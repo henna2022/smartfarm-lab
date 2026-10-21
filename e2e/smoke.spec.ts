@@ -1414,9 +1414,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   // ━━━ STEP 3 ⑤ 물 주기 완료 판정 (2026-10-21) ━━━
   //   pump_on 을 false 로 되돌리는 것은 보드(급수 4초 뒤)와 migration-010 매분 정리(명령 시각부터 2분 넘게 안 가져간 명령) 둘이다.
   //   펌웨어는 급수하고 pump_on 을 되돌린 다음에 측정값을 보내므로, 응답 없음 뒤 풀린 명령은 그 뒤 측정값이 오는지로 가른다.
-  //   보드·DB 는 전부 목이고, 30초·20초 기다림은 page.clock 으로 민다.
-  async function openPumpStep(page: Page) {
-    const board = { pumpOn: false, newestId: 100, readingAt: Date.now() };
+  //   보드·DB 는 전부 목이고, 30초·50초·3분 30초 기다림은 page.clock 으로 민다.
+  //   pendingFor 를 주면 그만큼 묵은 급수 명령이 남은 채(다른 화면이 보냈거나 새로고침) 열고 누르지 않는다.
+  async function openPumpStep(page: Page, { pendingFor }: { pendingFor?: number } = {}) {
+    const board = { pumpOn: pendingFor != null, newestId: 100, readingAt: Date.now() };
+    const cmdAt = new Date(Date.now() - (pendingFor ?? 0)).toISOString();
     const pumpSends: unknown[] = [];
     await page.clock.install();
     await lockRoom(page);
@@ -1433,7 +1435,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         })),
       })
     );
-    await page.route("**/rest/v1/devices**", (route) => route.fulfill({ json: [deviceRow({ pump_on: board.pumpOn, lcd_name: "HANA" })] }));
+    await page.route("**/rest/v1/devices**", (route) =>
+      route.fulfill({ json: [deviceRow({ pump_on: board.pumpOn, lcd_name: "HANA", ...(pendingFor != null && { updated_at: cmdAt }) })] })
+    );
     await page.route("**/api/device", (route) => {
       const { patch } = route.request().postDataJSON() as { patch: Record<string, unknown> };
       if (patch.pump_on === true) {
@@ -1454,6 +1458,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       await page.getByRole("button", { name: "다음 ›" }).click();
     }
     await expect(heading).toBeVisible();
+    if (pendingFor != null) return { board, pumpSends };
 
     // 보드가 막 꺼진 채(새 측정값 없음) 물 주기를 누르고 30초가 지난다
     board.readingAt = Date.now() - 5_000;
@@ -1464,28 +1469,44 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("button", { name: "보드 응답 기다리는 중" })).toBeDisabled();
     await expect(page.getByRole("status").filter({ hasText: "아직 보드가 명령을 가져가지 않았어요" })).toBeVisible();
     expect(pumpSends).toHaveLength(1);
-    return board;
+    return { board, pumpSends };
   }
   const pumpStatus = (page: Page) => page.getByRole("status").filter({ hasText: /급수|취소/ });
 
-  test("4d. STEP 3 ⑤ 물 주기 — 응답 없던 보드가 다시 붙어 급수하면(측정값이 뒤따라 옴) 「급수를 마쳤어요」", async ({ page }) => {
-    const board = await openPumpStep(page);
+  test("4d. STEP 3 ⑤ 물 주기 — 응답 없던 보드가 다시 붙어 급수하면(측정값이 뒤따라 옴) 「급수를 마쳤어요」, 곧바로 다시 누르면 쉬는 중이라 보내지 않는다", async ({ page }) => {
+    const { board, pumpSends } = await openPumpStep(page);
+    await page.clock.fastForward(69_000); // 첫 누름 100초 뒤에야 붙는다(첫 누름 기준 95초 가드는 이미 지난 때)
     board.pumpOn = false; // 보드가 4초 급수하고 스스로 되돌렸다
     await expect(pumpStatus(page)).toContainText("보드가 급수했는지 확인하는 중이에요", { timeout: 10_000 });
     await page.waitForTimeout(3_000);
     board.newestId = 101; // 그다음에 측정값을 보낸다(firmware/src/main.cpp loop)
     board.readingAt = Date.now();
     await expect(pumpStatus(page)).toContainText("급수를 마쳤어요", { timeout: 10_000 });
-    await expect(page.getByRole("button", { name: "물 주기 (펌프 4초)" })).toBeEnabled();
+    // 보드 쿨다운은 방금 급수한 때부터라, 가드도 급수를 확인한 때부터 다시 센다
+    await page.getByRole("button", { name: "물 주기 (펌프 4초)" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "쉬는 중이에요" })).toBeVisible();
+    expect(pumpSends).toHaveLength(1);
   });
 
-  test("4e. STEP 3 ⑤ 물 주기 — 매분 정리가 남은 명령을 지우면(측정값 없음) 20초 뒤 「자동으로 취소됐어요」", async ({ page }) => {
-    const board = await openPumpStep(page);
+  test("4e. STEP 3 ⑤ 물 주기 — 매분 정리가 남은 명령을 지우면(측정값 없음) 50초 뒤 「자동으로 취소됐어요」", async ({ page }) => {
+    const { board } = await openPumpStep(page);
     board.pumpOn = false; // 정리가 지웠다. 보드는 여전히 꺼져 있다
     await expect(pumpStatus(page)).toContainText("보드가 급수했는지 확인하는 중이에요", { timeout: 10_000 });
     await page.clock.fastForward(21_000);
+    await expect(pumpStatus(page)).toContainText("보드가 급수했는지 확인하는 중이에요"); // 측정값이 45초까지 늦을 수 있어 20초로는 판정하지 않는다
+    await page.clock.fastForward(30_000);
     await expect(pumpStatus(page)).toContainText("자동으로 취소됐어요", { timeout: 10_000 });
     await expect(page.getByRole("button", { name: "물 주기 (펌프 4초)" })).toBeEnabled();
+  });
+
+  test("4f. STEP 3 ⑤ 물 주기 — 묵은 명령이 남은 채 열면 바로 「보드 응답 기다리는 중」, 3분 30초 넘게 그대로면 「선생님께 알려 주세요」", async ({ page }) => {
+    const { pumpSends } = await openPumpStep(page, { pendingFor: 40_000 });
+    await expect(page.getByRole("button", { name: "보드 응답 기다리는 중" })).toBeDisabled();
+    await expect(page.getByText("△ 보드 응답 없음")).toBeVisible();
+    await page.clock.fastForward(211_000); // 매분 정리가 돌지 않는다(pg_cron 꺼짐)
+    await expect(page.getByRole("status").filter({ hasText: "자동 취소가 되지 않았어요. 선생님께 알려 주세요." })).toBeVisible();
+    await expect(page.getByRole("button", { name: "보드 응답 기다리는 중" })).toBeDisabled();
+    expect(pumpSends).toHaveLength(0);
   });
 
   test("5. STEP 4 — 위저드(연결 게이트→판정→기록)·실물 웹캠 LIVE·촬영(모델 없음 → 스냅샷)", async ({

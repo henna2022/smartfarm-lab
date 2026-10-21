@@ -316,9 +316,10 @@ export function pumpRefusalText(e: unknown, lang: Lang, what: "pump" | "probe" =
   return null;
 }
 
-// 서버(/api/device)가 상류에 보내기 전에 거절한 이유들. 이때는 물·펄스가 확실히 안 나갔다(CHECK_FAILED 는 PATCH 전 측정값 확인 실패).
+// 서버(/api/device)가 상류에 보내기 전에 거절한 이유들. 이때는 물·펄스가 확실히 안 나갔다(CHECK_FAILED 는 PATCH 전 측정값 확인 실패,
+// PUMP_COOLDOWN 은 다른 화면의 펌프 명령 뒤 55초 안이라 거절). 화면은 보내기 전에 찍은 급수 시각을 되돌려, 서버가 알려 준 초가 지나면 다시 보낼 수 있다.
 // 시간 초과·네트워크 오류·PATCH 상류 오류(UPSTREAM_ERROR·FETCH_FAILED)는 나갔는지 모르므로 넣지 않는다
-const REFUSED_BEFORE_SEND = new Set(["BOARD_OFF", "PUMP_LOCKED", "TEACHER_ONLY", "RATE_LIMITED", "BAD_PATCH", "CHECK_FAILED"]);
+const REFUSED_BEFORE_SEND = new Set(["BOARD_OFF", "PUMP_LOCKED", "TEACHER_ONLY", "RATE_LIMITED", "BAD_PATCH", "CHECK_FAILED", "PUMP_COOLDOWN"]);
 export const refusedBeforeSend = (e: unknown) => e instanceof DeviceApiError && REFUSED_BEFORE_SEND.has(e.code ?? "");
 
 async function patchDevice(

@@ -101,6 +101,7 @@ import {
   X,
   Pause,
   Play,
+  Clock,
 } from "lucide-react";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -124,8 +125,12 @@ const PROBE_MAX_LOCK_MS = 30_000; // 보드가 끝내 응답하지 않아도 이
 // 바꾸고 사실만 알린다. 다시 보내지는 않는다: true→true 는 새 명령이 아니라(명령 시각이 그대로라 첫 누름
 // 기준으로 지워진다) 물이 더 나가지도 않고, 급수 시각만 다시 찍혀 23번 탐구·캡스톤 연동이 괜히 더 막힌다.
 const PUMP_MAX_LOCK_MS = 30_000;
-// 응답 없음이던 명령이나 이 탭이 보내지 않은 명령(새로고침 등)이 풀리면, 보드가 급수했는지 이만큼 측정값을 기다려 본다
-const PUMP_CHECK_MS = 20_000;
+// 응답 없음이 이만큼 이어지면 매분 정리가 돌지 않는 것으로 본다(정리는 명령 시각부터 늦어도 3분 안에 지운다).
+// pg_cron 이 꺼졌거나 앱이 migration-010 보다 먼저 배포된 경우로, 그때는 선생님 초기화만 명령을 지운다.
+const PUMP_STUCK_MS = 210_000;
+// 응답 없음이던 명령이나 이 탭이 보내지 않은 명령(새로고침 등)이 풀리면, 보드가 급수했는지 이만큼 측정값을 기다려 본다.
+// STALE_SEC 와 같은 근거다: 전송 간격 실측 최대 45.3초, 급수 직후가 특히 길다. 짧으면 물이 나왔는데 「취소됐어요」로 확정한다
+const PUMP_CHECK_MS = 50_000;
 const pumpDoneText = (lang: Lang) => pick(lang, "급수를 마쳤어요. 보드가 스스로 펌프를 껐어요.", "Watering done. The board turned the pump off by itself.");
 const pumpCancelledText = (lang: Lang) =>
   pick(
@@ -959,14 +964,12 @@ function RealSensorLab({
   // 폴링으로 false 복귀를 감지해 "급수 완료"를 표시한다.
   const pumpOn = device?.pump_on ?? false;
   const pumpSupported = pumpColumnAvailable(); // false면 DB에 migration-002 미적용
-  // pump_on 을 false 로 되돌리는 주체는 보드뿐이다(앱·서버·DB 어디에도 되돌리는 경로가
-  // 없다) — 보드가 명령을 받아 간 뒤 응답을 멈추면(세션 중 몇 시간씩 조용해지는 사례가
-  // 실제로 있다) 이 값은 그 세션 내내 true 로 남아 "물 주기" 버튼이 영구히 잠긴다.
-  // PROBE_MAX_LOCK_MS 와 같은 이유로 PUMP_MAX_LOCK_MS 뒤에는 이 탭에서만 강제로 푼다.
-  const armPumpTimer = () => {
+  // pump_on 을 false 로 되돌리는 것은 보드의 자가 리셋, migration-010 매분 정리, 선생님 초기화(/api/reset)뿐이다.
+  // PUMP_MAX_LOCK_MS 뒤에는 「보드 응답 기다리는 중」, 그 뒤 PUMP_STUCK_MS 동안도 그대로면 정리가 안 도는 것이라 선생님을 부르게 한다.
+  // delayMs: 이 탭이 보내지 않은 명령은 이미 기다린 만큼 뺀다(아래 pumpOn 효과)
+  const armPumpTimer = (delayMs = PUMP_MAX_LOCK_MS) => {
     if (pumpTimer.current) clearTimeout(pumpTimer.current);
     pumpTimer.current = setTimeout(() => {
-      pumpTimer.current = null;
       setPumpNoResponse(true);
       setPumpMsg(
         pick(
@@ -975,7 +978,12 @@ function RealSensorLab({
           "The board hasn't picked up the command yet. If it connects within 2 minutes of the first press it waters then; after about 2 minutes the command is cancelled automatically."
         )
       );
-    }, PUMP_MAX_LOCK_MS);
+      // 같은 ref 에 두 번째 타이머를 건다: pump_on 이 풀리면 아래 효과가, 화면을 떠나면 정리 효과가 함께 지운다
+      pumpTimer.current = setTimeout(() => {
+        pumpTimer.current = null;
+        setPumpMsg(pick(lang, "자동 취소가 되지 않았어요. 선생님께 알려 주세요.", "It wasn't cancelled automatically. Please tell your teacher."));
+      }, PUMP_STUCK_MS);
+    }, delayMs);
   };
   const runPump = async () => {
     // pump_on 이 아직 true 면 보내지 않는다(응답 없음이어도 같다, 위 PUMP_MAX_LOCK_MS). 풀린 뒤 확인 중일 때도 기다린다
@@ -1044,8 +1052,12 @@ function RealSensorLab({
   useEffect(() => {
     if (pumpOn) {
       // 이 탭이 보낸 게 아니라(새로고침·다른 탭에서 이미 true였던 값을 지금 처음
-      // 보는 경우도) 타이머가 아직 없으면 여기서도 같은 최대 대기를 건다.
-      if (!pumpRunningRef.current && !pumpTimer.current) armPumpTimer();
+      // 보는 경우도) 타이머가 아직 없으면 여기서도 같은 최대 대기를 건다. 명령이 이미 기다린 시간(updated_at 나이)은 빼서,
+      // 오래 남은 명령을 「급수 중」으로 30초 더 보이지 않는다. LED·팬 명령도 updated_at 을 찍어 실제보다 짧게 잴 수는 있다
+      if (!pumpRunningRef.current && !pumpTimer.current) {
+        const age = serverNow() - Date.parse(device?.updated_at ?? "");
+        armPumpTimer(Number.isFinite(age) ? Math.min(PUMP_MAX_LOCK_MS, Math.max(0, PUMP_MAX_LOCK_MS - age)) : PUMP_MAX_LOCK_MS);
+      }
       pumpRunningRef.current = true;
     } else if (pumpRunningRef.current) {
       pumpRunningRef.current = false;
@@ -1064,13 +1076,17 @@ function RealSensorLab({
       setPumpNoResponse(false);
       const now = Date.now();
       const from = now - POLL_MS - 1000;
-      if ((mine && !noResponse) || (lastArrivalAt != null && lastArrivalAt >= from)) {
+      const onTime = mine && !noResponse;
+      if (onTime || (lastArrivalAt != null && lastArrivalAt >= from)) {
+        // 늦게 급수했거나 이 탭이 보내지 않은 명령이면 첫 누름 기준(또는 기록 없음)이던 95초 가드를 지금부터 다시 센다.
+        // 보드 쿨다운 55초는 급수를 시작한 순간부터라, 그대로 두면 곧바로 누른 급수·23번·캡스톤을 보드가 조용히 건너뛴다
+        if (!onTime) markPumpSent(room);
         setPumpMsg(pumpDoneText(lang));
       } else {
         pumpCheckFromRef.current = from;
         pumpCheckUntilRef.current = now + PUMP_CHECK_MS;
         setPumpChecking(true);
-        setPumpMsg(pick(lang, "보드가 급수했는지 확인하는 중이에요. 20초쯤 걸려요.", "Checking whether the board watered. This takes about 20 seconds."));
+        setPumpMsg(pick(lang, "보드가 급수했는지 확인하는 중이에요. 길면 50초쯤 걸려요.", "Checking whether the board watered. This can take up to about 50 seconds."));
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- armPumpTimer는 이 렌더의 최신 lang을 이미 캡처한다(재실행 대상 아님)
@@ -1080,6 +1096,7 @@ function RealSensorLab({
   useEffect(() => {
     if (!pumpChecking) return;
     if (lastArrivalAt != null && lastArrivalAt >= pumpCheckFromRef.current) {
+      markPumpSent(room); // 위와 같은 이유로 가드를 급수 확인 시각부터 다시 센다
       setPumpChecking(false);
       setPumpMsg(pumpDoneText(lang));
       return;
@@ -1089,7 +1106,7 @@ function RealSensorLab({
       setPumpMsg(pumpCancelledText(lang));
     }, Math.max(0, pumpCheckUntilRef.current - Date.now()));
     return () => clearTimeout(t);
-  }, [pumpChecking, lastArrivalAt, lang]);
+  }, [pumpChecking, lastArrivalAt, lang, room]);
 
   // ━━━ ② LCD에 내 이름 — SQL 직접 타이핑 → 검사 통과 시 devices.lcd_name PATCH ━━━
   const exploreSupported = exploreColumnsAvailable(); // false면 DB에 migration-003 미적용
@@ -1187,7 +1204,8 @@ function RealSensorLab({
     setProbeErr(null);
     setProbeOk(null);
     setProbeMsg(null);
-    // 23번은 쿨다운 중이면 보드가 조용히 건너뛴다 → 보내기 전에 막고 이유를 말한다
+    // 23번은 쿨다운 중이면 보드가 조용히 건너뛴다 → 보내기 전에 막고 이유를 말한다.
+    // ③ 채점 전이라 문구에 물·펌프를 드러내지 않는다(⑤ 물 주기도 23번을 움직이므로 「신호를 받은 뒤」는 그때도 맞다)
     let prevPumpAt: string | null | undefined; // 23번이면 찍기 전 급수 시각(서버가 거절하면 되돌린다)
     if (n === 23) {
       const left = pumpWaitLeftMs(room, PUMP_COOLDOWN_GUARD_MS);
@@ -1196,8 +1214,8 @@ function RealSensorLab({
         setProbeMsg(
           pick(
             lang,
-            `23번은 방금 물이 나온 뒤라 보드가 쉬는 중이에요. ${leftSec}초 뒤에 다시 시험해 주세요.`,
-            `Pin 23 just watered, so the board is resting. Try again in ${leftSec} seconds.`
+            `23번은 방금 신호를 받은 뒤라 보드가 쉬는 중이에요. ${leftSec}초 뒤에 다시 시험해 주세요.`,
+            `Pin 23 just got a signal, so the board is resting. Try again in ${leftSec} seconds.`
           )
         );
         return;
@@ -1231,7 +1249,7 @@ function RealSensorLab({
         setProbeCooling(false);
       }
     } catch (e) {
-      // 서버가 보내기 전에 거절했으면(보드 꺼짐·잠금 등) 물이 안 나왔으니 찍어 둔 급수 시각을 되돌린다.
+      // 서버가 보내기 전에 거절했으면(보드 꺼짐·잠금·서버 쿨다운 등) 물이 안 나왔으니 찍어 둔 급수 시각을 되돌린다.
       // 시간 초과·네트워크 오류는 나갔는지 모르므로 남긴다
       if (prevPumpAt !== undefined && refusedBeforeSend(e)) undoPumpSent(room, prevPumpAt);
       const cooldownSec =
@@ -1242,8 +1260,8 @@ function RealSensorLab({
           (cooldownSec > 0
             ? pick(
                 lang,
-                `23번은 방금 물이 나온 뒤라 보드가 쉬는 중이에요(다른 화면에서 방금 눌렀을 수 있어요). ${cooldownSec}초 뒤에 다시 시험해 주세요.`,
-                `Pin 23 just watered, so the board is resting (another screen may have just triggered it). Try again in ${cooldownSec} seconds.`
+                `보드가 방금 다른 화면의 명령을 처리해 쉬는 중이에요. ${cooldownSec}초 뒤에 다시 시험해 주세요.`,
+                `The board just handled a command from another screen and is resting. Try again in ${cooldownSec} seconds.`
               )
             : null) ??
           (exploreColumnsAvailable()
@@ -1700,14 +1718,14 @@ function RealSensorLab({
                 />
 
                 {/* 펌프 핀(23)은 보드측 급수 쿨다운(55초)을 공유한다 — 쿨다운 중에는
-                    펄스가 생략되어 "무반응"으로 보이므로, 오답 기록을 막는 안내. */}
+                    펄스가 생략되어 "무반응"으로 보이므로, 오답 기록을 막는 안내. 채점 전이라 어떤 기기인지 밝히지 않는다. */}
                 <div className="mt-3 rounded-xl bg-[#FFF8E7] px-4 py-3 flex items-start gap-2.5">
-                  <Droplets className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
+                  <Clock className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
                   <p className="text-sm text-txt2 leading-relaxed">
                     {pick(
                       lang,
-                      "물 펌프가 연결된 핀은 물넘침을 막으려고 한 번 돌고 나면 1분 35초쯤 쉬어요. 화면이 알려주는 초만큼 기다렸다 다시 시험해요.",
-                      "The pin connected to the water pump rests for about 1 minute 35 seconds after running once, to prevent overflow. Wait the seconds the screen shows, then try again."
+                      "어떤 핀은 한 번 움직이고 나면 1분 35초쯤 쉬어요. 화면이 알려주는 초만큼 기다렸다 다시 시험해요.",
+                      "Some pins rest for about 1 minute 35 seconds after moving once. Wait the seconds the screen shows, then try again."
                     )}
                   </p>
                 </div>
