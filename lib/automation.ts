@@ -1,0 +1,146 @@
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// STEP 4 미니 캡스톤 자동화 (/control/auto) — 읽기·저장·체험 모드 판단
+//
+//   ▸ 판단은 보드가 직접 한다(firmware/src/main.cpp autoStep). 화면은 기준값을 저장하고(/api/device),
+//     보드가 측정값과 함께 보낸 실제 상태(sensor_readings light·led_on·fan_on·pump_ran)를 2초마다 읽는다.
+//   ▸ 칸은 supabase/migration-011-automation.sql. 적용 전 DB 는 select 가 400 → AutoSchemaMissing.
+//   ▸ decide() 는 펌웨어 autoStep 과 같은 규칙이다. 체험 모드(보드 없음)가 이것으로 흐름을 보여 준다.
+//     규칙·숫자를 바꾸면 펌웨어도 같이 고친다.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+import { DeviceApiError } from "./eduSupabase";
+import { safeGet, safeSet } from "./sim";
+
+const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
+const EDU_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
+
+// ━━━ 펌웨어와 같은 숫자 (firmware/src/main.cpp) ━━━
+export const AUTO_DEFAULTS = { light_th: 40, hum_th: 70, soil_th: 40 } as const;
+export const AUTO_HYST = 3; // 끄는 쪽은 기준값에서 3%p 더 지나야 (경계에서 깜빡임 방지)
+export const AUTO_PUMP_COOLDOWN_MS = 180_000; // 자동 급수 사이 최소 간격
+export const AUTO_PUMP_MAX_RUNS = 3; // 흙이 젖지 않은 채 연속 자동 급수 한도
+export const PUMP_RUN_MS = 4000;
+/** 마지막 측정값이 이보다 오래되면 보드가 꺼진 것으로 본다 (/api/device BOARD_OFF 와 같은 120초) */
+export const FRESH_SEC = 120;
+
+export interface Thresholds {
+  light_th: number;
+  hum_th: number;
+  soil_th: number;
+}
+export type AutoSettings = Thresholds & { auto_on: boolean };
+
+/** devices 행 — led_on·fan_on 은 수동 명령값(자동화 중에는 실제 상태와 다를 수 있다) */
+export type AutoDevice = AutoSettings & { led_on: boolean; fan_on: boolean };
+
+/** sensor_readings 행 — 예전 펌웨어가 보낸 행은 새 칸이 null */
+export interface AutoReading {
+  hum: number | null;
+  soil: number | null;
+  light: number | null;
+  led_on: boolean | null;
+  fan_on: boolean | null;
+  pump_ran: boolean | null;
+  created_at: string;
+}
+
+/** migration-011 이 아직 적용되지 않은 DB (새 칸 select 가 400) */
+export class AutoSchemaMissing extends Error {}
+
+let clockOffsetMs = 0; // 서버 시각 − 이 PC 시각 (응답 Date 헤더로 맞춘다. PC 시계가 틀려도 꺼짐 판정이 맞게)
+
+async function get<T>(path: string): Promise<T> {
+  if (!EDU_URL || !EDU_KEY) throw new Error("교육용 Supabase 환경변수가 설정되지 않았어요.");
+  const res = await fetch(`${EDU_URL}/rest/v1/${path}`, {
+    signal: AbortSignal.timeout(5000),
+    cache: "no-store",
+    headers: { apikey: EDU_KEY, Authorization: `Bearer ${EDU_KEY}` },
+  });
+  const serverMs = Date.parse(res.headers.get("date") ?? "");
+  if (!isNaN(serverMs)) clockOffsetMs = serverMs - Date.now();
+  if (res.status === 400) throw new AutoSchemaMissing(`HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+/** 내 보드의 자동화 설정과 최근 측정값 5개(최신이 앞). 보드 행이 없으면 device 가 null. */
+export async function fetchAutoState(deviceId: string): Promise<{ device: AutoDevice | null; readings: AutoReading[] }> {
+  const id = encodeURIComponent(deviceId);
+  const [devices, readings] = await Promise.all([
+    get<AutoDevice[]>(`devices?id=eq.${id}&select=auto_on,light_th,hum_th,soil_th,led_on,fan_on`),
+    get<AutoReading[]>(
+      `sensor_readings?device_id=eq.${id}&select=hum,soil,light,led_on,fan_on,pump_ran,created_at&order=created_at.desc&limit=5`
+    ),
+  ]);
+  return { device: devices[0] ?? null, readings };
+}
+
+/** 측정값이 몇 초 전 것인가 (서버 시각 기준, 음수는 0) */
+export function readingAgeSec(createdAt: string): number {
+  const t = Date.parse(createdAt);
+  return isNaN(t) ? Infinity : Math.max(0, (Date.now() + clockOffsetMs - t) / 1000);
+}
+
+/** 기준값·자동화 스위치 저장 — /api/device 를 거친다(값 검사·요청 제한·꺼진 보드·잠금은 서버가). 거절이면 DeviceApiError. */
+export async function saveAuto(deviceId: string, patch: Partial<AutoSettings>): Promise<AutoDevice | null> {
+  const res = await fetch("/api/device", {
+    method: "POST",
+    signal: AbortSignal.timeout(8000), // 서버는 자동화 켜기 때 측정값 확인(2초)과 PATCH(5초)를 차례로 한다
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ deviceId, patch }),
+  });
+  if (!res.ok) {
+    let body: { error?: string; waitMs?: number } = {};
+    try {
+      body = (await res.json()) as typeof body;
+    } catch {
+      /* 본문이 JSON 이 아니면 코드 없이 */
+    }
+    throw new DeviceApiError(`보드 제어 응답 오류: HTTP ${res.status}`, body.error, body.waitMs);
+  }
+  const rows = (await res.json()) as AutoDevice[];
+  return Array.isArray(rows) ? (rows[0] ?? null) : null;
+}
+
+// ━━━ 체험 모드 판단 — 펌웨어 autoStep 과 같은 규칙 ━━━
+export interface AutoActuators {
+  led: boolean;
+  fan: boolean;
+  lastPumpAt: number | null; // 마지막 급수 시각(ms)
+  runs: number; // 흙이 젖지 않은 채 연속 자동 급수 횟수
+}
+export interface AutoSensors {
+  light: number | null; // 조도센서가 없으면 null → LED 규칙은 쉰다
+  hum: number;
+  soil: number;
+}
+
+export function decide(prev: AutoActuators, s: AutoSensors, th: Thresholds, now: number): { next: AutoActuators; pumped: boolean } {
+  let { led, fan, lastPumpAt, runs } = prev;
+  let pumped = false;
+  if (s.light != null) {
+    if (s.light < th.light_th) led = true;
+    else if (s.light >= th.light_th + AUTO_HYST) led = false;
+  }
+  if (s.hum > th.hum_th) fan = true;
+  else if (s.hum <= th.hum_th - AUTO_HYST) fan = false;
+  if (s.soil >= th.soil_th + AUTO_HYST) runs = 0;
+  if (s.soil < th.soil_th && runs < AUTO_PUMP_MAX_RUNS && (lastPumpAt == null || now - lastPumpAt >= AUTO_PUMP_COOLDOWN_MS)) {
+    runs += 1;
+    lastPumpAt = now;
+    pumped = true;
+  }
+  return { next: { led, fan, lastPumpAt, runs }, pumped };
+}
+
+// ━━━ 완료 기록 ━━━
+// 완료 조건: 자동화를 켜고, 기준값을 한 번 이상 바꿔 저장했다(실물·체험 같은 규칙).
+// dg_*:<방> 키라 「이 방 초기화」(lib/sim resetRoom)가 함께 지운다.
+// 통합 담당: lib/sim 의 Station 에 "auto" 를 넣으면 이 함수 본문을 activateStation(room, "auto", payload) 로 바꾼다.
+const doneKey = (room: string) => `dg_autodone:${room}`;
+export function markAutoDone(room: string, payload: AutoSettings): boolean {
+  return safeSet(doneKey(room), JSON.stringify(payload));
+}
+export function autoDone(room: string): boolean {
+  return safeGet(doneKey(room)) != null;
+}

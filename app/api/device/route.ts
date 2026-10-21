@@ -13,8 +13,8 @@ import { TEST_COOKIE, validTestCookie } from "@/lib/testModeCookie";
 //   ▸ 인증이 없는 수업용 구조라 "요청한 브라우저가 정말 그 방인지"는 서버도 알 수
 //     없다. 이 라우트가 없애는 건 임의 값·임의 핀·무제한 반복이지, 방 사칭이 아니다.
 //     방 사칭까지 막으려면 학생 인증이 필요하다 (수업 범위 밖).
-//   ▸ 수업 밖에 보드를 켜 둘 때는 EDU_PUMP_LOCK=1 로 켜는 쪽 명령(펌프·탐구 핀·LED·팬·LCD 글자)을 테스트 모드 기기에만 연다.
-//     꺼진 보드(마지막 측정값이 120초보다 오래됨)에는 펌프 명령을 보내지 않는다(BOARD_OFF).
+//   ▸ 수업 밖에 보드를 켜 둘 때는 EDU_PUMP_LOCK=1 로 켜는 쪽 명령(펌프·탐구 핀·LED·팬·LCD 글자·STEP 4 자동화 켜기·기준값)을 테스트 모드 기기에만 연다.
+//     꺼진 보드(마지막 측정값이 120초보다 오래됨)에는 펌프 명령·자동화 켜기를 보내지 않는다(BOARD_OFF).
 //     BOARD_OFF 는 안전장치일 뿐 인증이 아니다: 측정값은 공개 anon 키로 누구나 한 행 넣을 수 있어, 위조한 행 하나면
 //     꺼진 보드도 120초 동안 켜진 것으로 보인다. 그렇게 남은 명령은 migration-010 이 2분 뒤 지운다(cmd_at 기준).
 //     위조까지 막으려면 펌웨어 후속(보드 인증, 또는 부팅 직후 묵은 명령 무시)이 필요하다.
@@ -79,12 +79,19 @@ const PUMP_PIN = 23;
 const BOARD_FRESH_MS = 120_000;
 const CLOCK_SLACK_MS = 60_000;
 
+// STEP 4 자동화 기준값(migration-011 check 제약과 같은 범위, 정수 %)
+const THRESHOLDS = ["light_th", "hum_th", "soil_th"] as const;
+
 type Patch = Partial<{
   led_on: boolean;
   fan_on: boolean;
   pump_on: boolean;
   lcd_name: string | null;
   probe_pin: number;
+  auto_on: boolean;
+  light_th: number;
+  hum_th: number;
+  soil_th: number;
 }>;
 
 /** 허용된 컬럼·값만 남긴다. 하나라도 규격을 벗어나면 통째로 거절. */
@@ -101,6 +108,7 @@ function validatePatch(raw: unknown): { ok: true; patch: Patch } | { ok: false; 
       case "led_on":
       case "fan_on":
       case "pump_on":
+      case "auto_on":
         if (typeof value !== "boolean") return { ok: false, why: `${key} 는 true/false 여야 해요.` };
         patch[key] = value;
         break;
@@ -119,6 +127,14 @@ function validatePatch(raw: unknown): { ok: true; patch: Patch } | { ok: false; 
         } else {
           return { ok: false, why: `probe_pin 은 ${PROBE_PINS.join("·")} 중 하나예요.` };
         }
+        break;
+      case "light_th":
+      case "hum_th":
+      case "soil_th":
+        if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 100) {
+          return { ok: false, why: `${key} 는 0~100 정수예요.` };
+        }
+        patch[key] = value as number;
         break;
       default:
         return { ok: false, why: `${key} 는 바꿀 수 없는 항목이에요.` };
@@ -157,11 +173,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "BAD_PATCH", why: checked.why }, { status: 400 });
   }
 
-  // 펌프를 움직이는 명령(물 주기·23번 탐구). 꺼진 보드 확인과 쿨다운은 이것만 본다
+  // 펌프를 움직이는 명령(물 주기·23번 탐구). 쿨다운은 이것만 본다
   const movesPump = checked.patch.pump_on === true || checked.patch.probe_pin === PUMP_PIN;
+  // 자동화 켜기(STEP 4)도 보드가 흙이 마르면 스스로 펌프를 돌리게 하므로 꺼진 보드 확인(BOARD_OFF)은 펌프 명령과 같게 본다.
+  // 쿨다운은 보지 않는다: 펌프를 바로 돌리는 명령이 아니고(보드가 자동 급수마다 180초 쉰다), 기준값을 고쳐 저장할 때마다
+  // auto_on:true 가 함께 와서 55초 창에 걸리면 저장이 막힌다.
+  const checksBoard = movesPump || checked.patch.auto_on === true;
   // 잠금은 켜는 쪽 명령 전부에 건다. 펌프만 잠그면 아무도 없는 밤에 밖에서 15대 환기팬을 켜 두거나 LCD 에 글자를
-  // 남길 수 있다(팬은 연속 동작). 끄는 명령(false·LCD 지우기)은 열어 둔다. 상류로 안 나갈 요청이라 요청 제한보다 먼저 거른다
-  const turnsOn = Object.entries(checked.patch).some(([k, v]) => v === true || (k === "lcd_name" && v !== null) || k === "probe_pin");
+  // 남길 수 있다(팬은 연속 동작). 끄는 명령(false·LCD 지우기)은 열어 둔다. 상류로 안 나갈 요청이라 요청 제한보다 먼저 거른다.
+  // 자동화 기준값도 켜는 쪽으로 친다: 자동화가 켜진 채 남은 보드는 기준값 하나로 팬·펌프가 움직인다
+  const turnsOn = Object.entries(checked.patch).some(
+    ([k, v]) => v === true || (k === "lcd_name" && v !== null) || k === "probe_pin" || (THRESHOLDS as readonly string[]).includes(k)
+  );
   if (turnsOn && pumpLocked() && !validTestCookie(req.cookies.get(TEST_COOKIE)?.value)) {
     return NextResponse.json({ error: "PUMP_LOCKED" }, { status: 403 });
   }
@@ -203,9 +226,9 @@ export async function POST(req: NextRequest) {
   // 서비스 키가 있으면 그것으로 — anon 쓰기를 DB에서 잠근 뒤에도 이 경로만 살아 있다
   const key = SERVICE_KEY || ANON_KEY;
   try {
-    // 꺼진 보드에는 펌프 명령을 보내지 않는다. 보드는 켜지자마자, 측정값을 하나도 보내기 전에 남은 pump_on 을
+    // 꺼진 보드에는 펌프 명령·자동화 켜기를 보내지 않는다. 보드는 켜지자마자, 측정값을 하나도 보내기 전에 남은 pump_on 을
     // 읽고 4초 급수한다(firmware/src/main.cpp loop). 이미 남은 명령은 migration-010 매분 정리가 지운다.
-    if (movesPump) {
+    if (checksBoard) {
       let last: { created_at: string } | undefined;
       try {
         const lastRes = await fetch(
