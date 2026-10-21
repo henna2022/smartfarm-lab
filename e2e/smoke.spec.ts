@@ -1756,7 +1756,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("잎·딸기 AI 두 개를 학습시켜요")).toBeVisible();
     await page.evaluate(() => localStorage.setItem("dg_lang", "en"));
     await page.reload();
-    await expect(page.getByText("Train a leaf AI and a strawberry AI")).toBeVisible();
+    await expect(page.getByText("Train leaf and strawberry AIs")).toBeVisible();
     const table = page.getByRole("table").filter({ hasText: "conf" });
     await expect(table.getByText("Strawberry")).toHaveCount(3);
     await expect(table.getByText("Possible disease")).toBeVisible();

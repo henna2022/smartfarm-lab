@@ -43,7 +43,7 @@ const STATIONS: {
     n: 2,
     Icon: Search,
     title: { ko: "AI 비전 학습", en: "Train an AI vision model" },
-    desc: { ko: "잎·딸기 AI 두 개를 학습시켜요", en: "Train a leaf AI and a strawberry AI" },
+    desc: { ko: "잎·딸기 AI 두 개를 학습시켜요", en: "Train leaf and strawberry AIs" },
   },
   {
     key: "sensor",
@@ -59,7 +59,7 @@ const STATIONS: {
     n: 4,
     Icon: Bot,
     title: { ko: "미니 캡스톤 자동화", en: "Mini capstone: automation" },
-    desc: { ko: "기준값대로 보드가 스스로 움직여요", en: "The board acts on your thresholds" },
+    desc: { ko: "기준값대로 보드가 스스로 움직여요", en: "The board acts on thresholds" },
   },
 ];
 
@@ -74,7 +74,7 @@ const COPY = {
     roomAria: (r: string) => `${r}번 방`,
     hubTitle: "스마트팜 실습실",
     hubDesc: (
-      <>4단계를 차례로 마치면 <b className="text-g1">AI 성능 대결</b>이 열려요.</>
+      <>4단계를 연결해 보드가 스스로 판단하게 만들고, <b className="text-g1">AI 성능 대결</b>에서 내 AI를 겨뤄요.</>
     ),
     credit: "본 교육 프로그램 제작 · 이주원",
     completion: "AI 성능 대결까지",
@@ -109,7 +109,7 @@ const COPY = {
     roomAria: (r: string) => `Room ${r}`,
     hubTitle: "Smart Farm Lab",
     hubDesc: (
-      <>Finish the 4 steps in order to open the <b className="text-g1">AI performance battle</b>.</>
+      <>Connect the 4 steps so the board decides for itself, then test your AI in the <b className="text-g1">AI performance battle</b>.</>
     ),
     credit: "Program created by Lee Juwon",
     completion: "To the AI battle",
