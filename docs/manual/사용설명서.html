@@ -695,6 +695,7 @@
 <li><span class="mark">✓</span><span><b>기상청 인증키 등록.</b> Vercel 환경변수 <span class="chip-code">KMA_SERVICE_KEY</span> → 재배포. 없으면 날씨가 체험 모드.</span></li>
 <li><span class="mark">✓</span><span><b>migration 003 · 007 실행 (필수).</b> 004·006 권장, 005 선택은 8장 카드를 보고.</span></li>
 <li><span class="mark">✓</span><span><b>migration 008 · 009 실행 (필수).</b> 대결 순위표 · 공통 시험 표. 고친 파일이면 다시 실행.</span></li>
+<li><span class="mark">✓</span><span><b>migration 010 실행 (필수, 앱 배포 전).</b> 결과 줄 「pg_cron 켜짐」 true 확인. 없으면 STEP 3 물 주기에 「자동 취소가 되지 않았어요. 선생님께 알려 주세요.」</span></li>
 <li><span class="mark">✓</span><span><b>환경변수 확인.</b> <span class="chip-code">EDU_RESET_PIN</span> · <span class="chip-code">EDU_SUPABASE_SERVICE_KEY</span>(시험 · 자리 코드표).</span></li>
 <li><span class="mark">✓</span><span><b>테스트 모드 값 확인.</b> <span class="chip-code">EDU_TEST_PIN</span> · <span class="chip-code">EDU_TEST_SECRET</span>(필수, 없으면 테스트 모드 불가). 등록 뒤 재배포.</span></li>
 <li><span class="mark">✓</span><span><b>(전날) 테스트 모드·초기화 비밀번호를 선생님에게 전달.</b></span></li>
@@ -1723,6 +1724,7 @@
 <div class="mini-row"><span class="mini-label">007 필수</span><span>측정값 밀어넣기 제한(도배 방지)</span></div>
 <div class="mini-row"><span class="mini-label">008 필수</span><span>캡스톤 대결 순위표(room_farm_scores). 고친 파일은 다시 실행</span></div>
 <div class="mini-row"><span class="mini-label">009 필수</span><span>AI 공통 시험(class_challenge·challenge_results). 고친 파일은 다시 실행</span></div>
+<div class="mini-row"><span class="mini-label">010 필수</span><span>측정값 정리와 남은 물 주기 명령 2분 뒤 자동 취소(pg_cron 켜짐 확인). 앱 배포 전, 보드 전원을 켜기 전에 실행</span></div>
 </div></div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
