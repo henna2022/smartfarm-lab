@@ -15,6 +15,31 @@ LiquidCrystal_I2C lcd(LCD_ADDR, 16, 2);                          // 1602 LCD (I2
 bool g_ledOn = false;
 bool g_fanOn = false;
 
+// ── STEP 4 자동화 (migration-011 devices.auto_on·light_th·hum_th·soil_th) ──
+// auto_on 이 true 면 보드가 측정할 때마다 스스로 판단한다(autoStep). 값은 제어 폴링(3초)이 채운다.
+// 폴링이 끊겨도 마지막으로 받은 값으로 계속 판단한다(보드가 직접 판단하는 이유).
+static bool g_autoOn  = false;
+static int  g_lightTh = 40;   // 밝기 %가 이보다 낮으면 LED 켬
+static int  g_humTh   = 70;   // 습도 %가 이보다 높으면 환기팬
+static int  g_soilTh  = 40;   // 흙 수분 %가 이보다 낮으면 펌프 4초
+// 직전 측정값을 보낸 뒤 펌프가 돌았나 — 다음 측정값(sensor_readings.pump_ran)에 실어 보내고 성공하면 내린다
+static bool g_pumpRan = false;
+
+// 조도센서 (KY-018 모양 3핀 아날로그 모듈, config_edu.h). -1 = 없음 → light 는 null, LED 자동 규칙은 쉼
+#ifndef LIGHT_PIN
+#define LIGHT_PIN -1
+#endif
+#ifndef LIGHT_RAW_DARK
+#define LIGHT_RAW_DARK 4095
+#endif
+#ifndef LIGHT_RAW_BRIGHT
+#define LIGHT_RAW_BRIGHT 850
+#endif
+// WiFi 를 켜면 ADC2(0,2,4,12~15,25~27)는 analogRead 가 실패한다(WiFi 드라이버가 ADC2 를 쓴다). ADC1 핀만 받는다
+#if LIGHT_PIN >= 0 && !(LIGHT_PIN == 32 || LIGHT_PIN == 33 || LIGHT_PIN == 35 || LIGHT_PIN == 36 || LIGHT_PIN == 39)
+#error "LIGHT_PIN 은 ADC1 핀(32·33·35·36·39)이어야 합니다. WiFi 중에는 ADC2 를 analogRead 할 수 없습니다."
+#endif
+
 // ── WiFi 연결 ──────────────────────────────
 //   기본망(WIFI_SSID)에 더해 예비망(WIFI_SSID2 — 리허설용 핫스팟 등)을 등록해 두면
 //   보이는 쪽에 자동 접속한다. 덕분에 집 테스트 → 과학관 수업을 재플래시 없이 오간다.
@@ -107,6 +132,12 @@ void setLed(bool on) {
   g_ledOn = on;
 }
 
+// ── 환기팬 켜기/끄기 (FAN_PIN=GPIO19, HIGH-active, 연속 동작) ──
+static void setFan(bool on) {
+  digitalWrite(FAN_PIN, on ? HIGH : LOW);
+  g_fanOn = on;
+}
+
 // ── LCD 1번째 줄: 기본 타이틀 또는 학생 이름(devices.lcd_name) ──
 // HD44780 은 한글을 못 그리므로 출력 가능한 ASCII(32~126)만 남기고 16자로 자른다.
 // 정제 결과가 비면(null/빈 문자열/비ASCII만) 기본 타이틀(LCD_TITLE)로 복귀.
@@ -150,10 +181,38 @@ int readSoil() {
   return (int)pct;
 }
 
-// ── Supabase에 센서 데이터 POST ────────────
-void postReading(float temp, float hum, int soil) {
-  if (WiFi.status() != WL_CONNECTED) { connectWifi(); }
+// ── 밝기 읽기 (LIGHT_PIN, ADC1) — 0~100%, 센서가 없으면 -1 ──
+// 어두울수록 raw 가 커진다(반비례). 보정값 두 개 사이를 0~100 으로 펴고 밖은 자른다.
+int readLight() {
+  if (LIGHT_PIN < 0) return -1;
+  int raw = analogRead(LIGHT_PIN);
+  long pct = map(raw, LIGHT_RAW_DARK, LIGHT_RAW_BRIGHT, 0, 100);
+  if (pct < 0)   pct = 0;
+  if (pct > 100) pct = 100;
+  Serial.printf("[LIGHT] raw=%d -> %ld%%\n", raw, pct);
+  return (int)pct;
+}
 
+// ── Supabase에 센서 데이터 POST ────────────
+// withAuto: migration-011 새 칸(light·led_on·fan_on·pump_ran)도 싣는가
+static String readingJson(float temp, float hum, int soil, int light, bool withAuto) {
+  JsonDocument doc;
+  doc["device_id"] = DEVICE_ID;
+  doc["temp"]      = serialized(String(temp, 1));
+  doc["hum"]       = serialized(String(hum, 1));
+  doc["soil"]      = soil;
+  if (withAuto) {
+    if (light >= 0) doc["light"] = light;  // 센서가 없으면 빼서 null
+    doc["led_on"]   = g_ledOn;
+    doc["fan_on"]   = g_fanOn;
+    doc["pump_ran"] = g_pumpRan;
+  }
+  String body;
+  serializeJson(doc, body);
+  return body;
+}
+
+static int postReadingBody(const String &body) {
   HTTPClient http;
   String url = String(SUPABASE_URL) + "/rest/v1/sensor_readings";
   http.begin(url);
@@ -161,24 +220,35 @@ void postReading(float temp, float hum, int soil) {
   http.addHeader("apikey", SUPABASE_API_KEY);
   http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
   http.addHeader("Prefer", "return=minimal");
-
-  JsonDocument doc;
-  doc["device_id"] = DEVICE_ID;
-  doc["temp"]      = serialized(String(temp, 1));
-  doc["hum"]       = serialized(String(hum, 1));
-  doc["soil"]      = soil;
-
-  String body;
-  serializeJson(doc, body);
-
   int code = http.POST(body);
-  if (code == 201) {
-    Serial.printf("[OK] temp=%.1f°C  hum=%.1f%%  soil=%d%%\n", temp, hum, soil);
-  } else {
+  if (code != 201) {
     Serial.printf("[ERR] HTTP %d  body=%s\n", code, http.getString().c_str());
   }
-  noteNetResult(code > 0);  // code>0 이면 TLS까지는 통과(응답 코드 자체는 실패여도 무관)
   http.end();
+  return code;
+}
+
+void postReading(float temp, float hum, int soil, int light) {
+  if (WiFi.status() != WL_CONNECTED) { connectWifi(); }
+
+  // migration-011 전 DB 는 없는 칸이 섞인 POST 를 400 으로 거절한다 → 예전 네 칸으로 곧바로 다시 보내고
+  // 그 사실을 기억한다. 20회(약 1분)마다 새 칸을 다시 시도해, 마이그레이션 뒤 재부팅 없이 돌아온다(pollControl 과 같은 방식).
+  static bool legacy = false;
+  static uint8_t legacyCount = 0;
+  if (legacy && ++legacyCount % 20 == 0) legacy = false;
+
+  int code = postReadingBody(readingJson(temp, hum, soil, light, !legacy));
+  if (code == 400 && !legacy) {
+    Serial.println("[POST] 새 칸 거절(migration-011 전?) → 예전 네 칸으로 다시");
+    legacy = true;
+    legacyCount = 0;
+    code = postReadingBody(readingJson(temp, hum, soil, light, false));
+  }
+  if (code == 201) {
+    Serial.printf("[OK] temp=%.1f°C  hum=%.1f%%  soil=%d%%  light=%d%%\n", temp, hum, soil, light);
+    g_pumpRan = false;
+  }
+  noteNetResult(code > 0);  // code>0 이면 TLS까지는 통과(응답 코드 자체는 실패여도 무관)
 }
 
 #ifdef EDU_BUILD
@@ -236,13 +306,19 @@ static bool g_pumpClearPending = false;
 // PUMP_RUN_MS(4초) 동안 blocking — 전송주기 2초라 센서 1회 결손은 허용 범위.
 // 급수 시작 시각을 기록해 이후 PUMP_COOLDOWN_MS 동안의 pump_on=true 는
 // pollControl() 에서 급수 없이 플래그 리셋만 수행한다 (물넘침 방지).
-void runPumpOnce() {
+// 급수 본체 — 물 주기(pump_on)와 자동화(autoStep)가 같이 쓴다. 급수 시각은 둘의 쿨다운이 함께 본다.
+static void pumpFor(unsigned long ms) {
   g_pumpLastStartMs = millis();
   g_pumpHasRun = true;
-  Serial.println("[CTRL] PUMP 급수 시작");
+  g_pumpRan = true;
   digitalWrite(PUMP_PIN, HIGH);
-  delay(PUMP_RUN_MS);
+  delay(ms);
   digitalWrite(PUMP_PIN, LOW);
+}
+
+void runPumpOnce() {
+  Serial.println("[CTRL] PUMP 급수 시작");
+  pumpFor(PUMP_RUN_MS);
   g_pumpClearPending = !clearPumpFlag();  // 스스로 pump_on=false 로 되돌림 (1회성 보장) — 실패 시 재급수 대신 리셋만 재시도
   Serial.println("[CTRL] PUMP 1회 급수 완료");
 }
@@ -259,8 +335,8 @@ void runPumpOnce() {
 //   23 PUMP  — 워터펌프. 침수 방지를 위해 1.0초만, 기존 급수 쿨다운(PUMP_COOLDOWN_MS)
 //              적용 — 쿨다운 중이면 펄스 없이 플래그만 리셋.
 //   26, 27   — 미배선 데코이. 이 키트에서 물리적으로 아무 것도 연결돼 있지 않고
-//              (배선: 4·18·19·21·22·23·25·34 사용, 32/33/35/36/39 는 토양센서 증설
-//              예약), 스트래핑 핀(0/2/5/12/15)도 입력전용 핀(34/35/36/39)도 아니라
+//              (배선: 4·18·19·21·22·23·25·34·35(조도) 사용, 32/33/36/39 는 토양센서
+//              증설 예약), 스트래핑 핀(0/2/5/12/15)도 입력전용 핀(34/35/36/39)도 아니라
 //              HIGH 펄스가 전기적으로 무해하다. "핀을 켰는데 아무 일도 안 일어난다"
 //              를 직접 겪게 하는 게 교육 목적.
 struct ProbePin {
@@ -311,6 +387,7 @@ void handleProbe(int pin) {
     }
     g_pumpLastStartMs = millis();  // 탐구 펄스도 급수 이력으로 계산 (쿨다운 우회 방지)
     g_pumpHasRun = true;
+    g_pumpRan = true;
   }
   Serial.printf("[PROBE] GPIO %d (%s) — %u ms HIGH 펄스 시작\n", pin, hit->label, hit->pulseMs);
   pinMode(hit->pin, OUTPUT);       // 데코이 핀은 setup 에서 초기화하지 않으므로 여기서
@@ -321,6 +398,51 @@ void handleProbe(int pin) {
   digitalWrite(hit->pin, restoreHigh ? HIGH : LOW);
   g_probeClearPending = !clearProbePin();
   Serial.printf("[PROBE] GPIO %d 펄스 완료 · probe_pin 리셋\n", pin);
+}
+
+// ── STEP 4 자동화: 측정할 때마다 보드가 스스로 판단 (auto_on=true 일 때만 loop 가 부른다) ──
+// 켜는 쪽은 화면에 보이는 규칙 그대로(기준값을 넘는 순간), 끄는 쪽은 AUTO_HYST %p 더 지나야 한다.
+// 경계값 근처에서 측정값이 1~2%p 흔들려도 LED·팬이 깜빡이지 않게 하는 히스테리시스.
+#ifndef AUTO_HYST
+#define AUTO_HYST 3
+#endif
+// 자동 급수 사이 최소 간격 — 물이 흙에 스며들어 수분 센서 값이 오를 시간. 물 주기(pump_on)·23번 탐구와 같은 급수 시각을 본다
+#ifndef AUTO_PUMP_COOLDOWN_MS
+#define AUTO_PUMP_COOLDOWN_MS 180000UL
+#endif
+// 흙이 기준값 + AUTO_HYST 까지 젖지 않은 채 연속으로 이만큼 자동 급수하면 멈춘다.
+// 센서가 흙 밖으로 빠졌거나 기준값을 100 가까이 올려 두면 3분마다 끝없이 물을 주게 되기 때문(물넘침 방지).
+// 흙이 젖거나 자동화를 껐다 켜면 다시 센다.
+#ifndef AUTO_PUMP_MAX_RUNS
+#define AUTO_PUMP_MAX_RUNS 3
+#endif
+static uint8_t g_autoPumpRuns = 0;
+
+static void autoStep(float hum, int soil, int light) {
+  if (LIGHT_PIN >= 0) {
+    if (light < g_lightTh) {
+      if (!g_ledOn) { setLed(true);  Serial.printf("[AUTO] 밝기 %d%% < %d%% → LED ON\n", light, g_lightTh); }
+    } else if (light >= g_lightTh + AUTO_HYST) {
+      if (g_ledOn)  { setLed(false); Serial.printf("[AUTO] 밝기 %d%% → LED OFF\n", light); }
+    }
+  }
+  if (hum > g_humTh) {
+    if (!g_fanOn) { setFan(true);  Serial.printf("[AUTO] 습도 %.0f%% > %d%% → FAN ON\n", hum, g_humTh); }
+  } else if (hum <= g_humTh - AUTO_HYST) {
+    if (g_fanOn)  { setFan(false); Serial.printf("[AUTO] 습도 %.0f%% → FAN OFF\n", hum); }
+  }
+  if (soil >= g_soilTh + AUTO_HYST) g_autoPumpRuns = 0;
+  if (soil < g_soilTh && g_autoPumpRuns < AUTO_PUMP_MAX_RUNS) {
+    unsigned long since = millis() - g_pumpLastStartMs;  // 오버플로 안전 (unsigned 뺄셈)
+    if (!g_pumpHasRun || since >= AUTO_PUMP_COOLDOWN_MS) {
+      g_autoPumpRuns++;
+      Serial.printf("[AUTO] 흙 수분 %d%% < %d%% → PUMP %lu ms (연속 %u회)\n", soil, g_soilTh,
+                    (unsigned long)PUMP_RUN_MS, g_autoPumpRuns);
+      pumpFor(PUMP_RUN_MS);
+      if (g_autoPumpRuns >= AUTO_PUMP_MAX_RUNS)
+        Serial.println("[AUTO] 연속 급수 한도 — 흙이 젖거나 자동화를 다시 켤 때까지 자동 급수 멈춤");
+    }
+  }
 }
 #endif
 
@@ -341,13 +463,15 @@ void pollControl() {
   HTTPClient http;
 #ifdef EDU_BUILD
   // 컬럼 마이그레이션 전 호환 (기존 pump_on 폴백 패턴의 일반화):
-  //   tier 0: led_on,fan_on,pump_on,lcd_name,probe_pin  (migration-003 이후 전체)
-  //   tier 1: led_on,fan_on,pump_on                     (migration-002 까지 적용된 DB)
-  //   tier 2: led_on,fan_on                             (초판 스키마)
+  //   tier 0: … + auto_on,light_th,hum_th,soil_th       (migration-011 STEP 4 자동화)
+  //   tier 1: led_on,fan_on,pump_on,lcd_name,probe_pin  (migration-003 이후)
+  //   tier 2: led_on,fan_on,pump_on                     (migration-002 까지 적용된 DB)
+  //   tier 3: led_on,fan_on                             (초판 스키마)
   // 없는 컬럼을 select 하면 HTTP 400 이므로 한 단계씩 좁혀 즉시 재시도하고,
   // 이후 20회 폴링(약 1분)마다 tier 0 부터 다시 시도해 마이그레이션이 끝나면
   // 재부팅 없이 자동 복귀한다. (평시 요청 수는 폴링당 1회 그대로)
   static const char *SEL_TIERS[] = {
+    "led_on,fan_on,pump_on,lcd_name,probe_pin,auto_on,light_th,hum_th,soil_th",
     "led_on,fan_on,pump_on,lcd_name,probe_pin",
     "led_on,fan_on,pump_on",
     "led_on,fan_on",
@@ -357,7 +481,7 @@ void pollControl() {
   if (selTier > 0 && (++pollCount % 20 == 0)) selTier = 0;
 
   int code = getDeviceState(http, SEL_TIERS[selTier]);
-  while (code == 400 && selTier < 2) {
+  while (code == 400 && selTier < 3) {
     selTier++;
     Serial.printf("[CTRL] select 실패(컬럼 없음?) → 폴백 tier %u: %s\n",
                   selTier, SEL_TIERS[selTier]);
@@ -374,17 +498,29 @@ void pollControl() {
     if (deserializeJson(doc, http.getString()) == DeserializationError::Ok &&
         doc.is<JsonArray>() && doc.size() > 0) {
       // devices 에 이 device_id 행이 없으면 빈 배열([]) → 아무것도 안 함 (에러 아님)
+      // STEP 4 자동화: 폴백 tier 에선 키가 없어 false·기본값 → 지금처럼 수동
+      bool autoOn = doc[0]["auto_on"] | false;
+      if (autoOn != g_autoOn) {
+        Serial.printf("[CTRL] AUTO → %s\n", autoOn ? "ON" : "OFF");
+        g_autoOn = autoOn;
+#ifdef EDU_BUILD
+        g_autoPumpRuns = 0;
+#endif
+      }
+      g_lightTh = doc[0]["light_th"] | 40;
+      g_humTh   = doc[0]["hum_th"]   | 70;
+      g_soilTh  = doc[0]["soil_th"]  | 40;
+      // 자동화 중 LED·팬은 보드가 정한다(조도센서가 없으면 LED 만 수동). 자동화를 끄면 그 폴링에서 바로 led_on·fan_on 으로 돌아간다
       bool wantLed = doc[0]["led_on"] | false;
-      if (wantLed != g_ledOn) {
+      if (!(g_autoOn && LIGHT_PIN >= 0) && wantLed != g_ledOn) {
         setLed(wantLed);
         Serial.printf("[CTRL] LED → %s\n", wantLed ? "ON" : "OFF");
       }
 #ifdef EDU_BUILD
       // 환기팬(FAN_PIN=GPIO19): 연속 동작 토글
       bool wantFan = doc[0]["fan_on"] | false;
-      if (wantFan != g_fanOn) {
-        digitalWrite(FAN_PIN, wantFan ? HIGH : LOW);
-        g_fanOn = wantFan;
+      if (!g_autoOn && wantFan != g_fanOn) {
+        setFan(wantFan);
         Serial.printf("[CTRL] FAN → %s\n", wantFan ? "ON" : "OFF");
       }
       // 워터펌프(PUMP_PIN=GPIO23): pump_on=true 감지 시 1회 급수 후 스스로 리셋.
@@ -428,6 +564,7 @@ void setup() {
   pinMode(LED2_PIN, OUTPUT);  digitalWrite(LED2_PIN, LOW);
   pinMode(FAN_PIN,  OUTPUT);  digitalWrite(FAN_PIN,  LOW);
   pinMode(PUMP_PIN, OUTPUT);  digitalWrite(PUMP_PIN, LOW);
+  if (LIGHT_PIN >= 0) pinMode(LIGHT_PIN, INPUT);
 #endif
 
   // LCD 초기화
@@ -482,7 +619,11 @@ void loop() {
     } else {
       updateLcd(temp, hum);           // 보드 LCD에도 표시
       int soil = readSoil();
-      postReading(temp, hum, soil);
+      int light = readLight();
+#ifdef EDU_BUILD
+      if (g_autoOn) autoStep(hum, soil, light);  // 판단은 보드가 — 급수면 4초 막힌 뒤 그 결과를 이번 측정값에 실어 보낸다
+#endif
+      postReading(temp, hum, soil, light);
     }
   }
 }

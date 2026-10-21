@@ -62,6 +62,15 @@
 #define SOIL_RAW_DRY 2530    // 0%  — 간이 스마트팜 1호기 실측 (공기 중, 2026-07-23)
 #define SOIL_RAW_WET 950     // 100% — 간이 스마트팜 1호기 실측 (물컵 침지 raw≈933)
 
+// 조도센서 (KY-018 모양 3핀 아날로그 모듈: S·VCC·−) — STEP 4 자동화 「어두우면 LED」
+// ADC1 핀만 된다(WiFi 중에는 ADC2 analogRead 불가). -1 로 두면 light 는 null, LED 자동 규칙은 쉰다.
+#define LIGHT_PIN 35         // 간이 스마트팜 실측 (2026-10-21, 읽기 전용 진단 펌웨어)
+// 밝기 보정값 — 어두울수록 raw 가 커진다(반비례). raw 를 이 두 값 사이에서 0~100%로 편다.
+// 2026-10-21 실측: 실내 조명 1,245~1,295, 손으로 가림 3,400~4,095 (교실 불만 끈 값은 아직 모름 — 학생이 기준값으로 맞춘다)
+// BRIGHT 850 이면 실내 조명이 약 86~88%로 나온다.
+#define LIGHT_RAW_DARK   4095  // 0%
+#define LIGHT_RAW_BRIGHT 850   // 100%
+
 // 식물생장 LED (네오픽셀 스트립, PIN3 = GPIO4, 30개)
 #define LED_PIN   4
 #define LED_COUNT 30
