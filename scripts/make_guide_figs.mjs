@@ -445,7 +445,6 @@ function prepHtml() {
       tech("데이터베이스 정리 · 보드 설정 초기화"),
       "보드 전원 차단 · 물통 회수",
       "활동지 수합",
-      "(선택) 사전 · 사후 비교",
     ] },
   ];
   const techTag = `<span style="display:inline-flex;align-items:center;gap:4px;margin-top:3px;font:700 19px 'Paperlogy';color:${G2};white-space:nowrap;">${icon("wrench", 16, G2, 1.6)}기술 담당자</span>`;
