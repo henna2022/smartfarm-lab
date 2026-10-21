@@ -35,6 +35,8 @@
 --        아닌 핀은 보드가 켜져 있는지 보지 않는다). 그때 탐구 핀은 급수 명령과 함께 만료된다. updated_at 은 LED·팬·LCD 명령과
 --        공개 anon 키로 보낸 아무 PATCH(값은 guard 가 되돌려도 행 UPDATE 는 일어남)에도 새로 찍혀, 그것으로 재면
 --        1분마다 PATCH 하나로 꺼진 보드의 명령을 끝없이 살려 둘 수 있다.
+--        지울 때 cmd_at 도 비운다(stamp_cmd 는 끄는 방향이라 다시 찍지 않는다). 보드는 pump_on 만 되돌려 cmd_at 이 남으므로,
+--        STEP 3 화면은 cmd_at 이 비었으면 물이 안 나온 것(자동 취소)으로 바로 안다(/api/reset 서비스 키 경로도 비운다).
 --        이 파일을 실행하는 순간에도 한 번 돈다.
 --     3) cron 실행 기록은 이틀치만 남긴다.
 --   ▸ 바꾸지 않는 것: migration-007 의 측정 간격(1초), 보드·펌웨어, 수업 화면.
@@ -137,7 +139,7 @@ language sql
 as $$
   with done as (
     update public.devices
-       set pump_on = false, probe_pin = null
+       set pump_on = false, probe_pin = null, cmd_at = null
      where (pump_on or probe_pin is not null)
        and coalesce(cmd_at, updated_at) < now() - interval '2 minutes'
     returning 1
