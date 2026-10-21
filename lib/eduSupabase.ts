@@ -296,8 +296,7 @@ export class DeviceApiError extends Error {
 }
 
 /** 교사용 방 보드(esp32-00)를 테스트 모드가 없는 PC에서 움직이려다 거절(TEACHER_ONLY)됐을 때의 안내.
- *  인터넷 문제가 아니므로 화면은 「인터넷 확인」 대신 이 문구를 보인다. 다른 오류면 null.
- *  0번 방을 없앤 뒤(2026-10-21) 학생 화면은 esp32-00 에 명령을 보내지 않아 나올 길이 없다. 서버 TEACHER_ONLY 안전장치의 짝이라 남김. */
+ *  인터넷 문제가 아니므로 화면은 「인터넷 확인」 대신 이 문구를 보인다. 다른 오류면 null. */
 export function teacherOnlyText(e: unknown, lang: Lang): string | null {
   if (!(e instanceof DeviceApiError) || e.code !== "TEACHER_ONLY") return null;
   return lang === "en"

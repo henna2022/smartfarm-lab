@@ -3,7 +3,6 @@
 // ━━━ 실습실 허브 (PC 레이아웃) ━━━
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-// TEACHER_ROOM: 0번 방 없앤 뒤(2026-10-21, lib/sim isRoomId) 닿지 않는 분기, 무해해 남김
 import { ROOMS, Station, TEACHER_ROOM, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
 import { roomUsesRipeness } from "@/lib/leafModelConstants";
