@@ -221,21 +221,26 @@ async function withClock(run: (advance: (ms: number) => void) => Promise<void>) 
   }
 }
 
-test("테스트 모드 비밀번호: 1분 한도는 틀린 시도만 늦추고, 1시간 한도는 1분 한도를 지난 서로 다른 틀린 값 40개부터 맞는 비밀번호도 429", async () => {
+const errorOf = async (r: Response) => ((await r.json()) as { error?: string }).error;
+
+test("테스트 모드 비밀번호: 1분 한도에 걸린 동안은 맞는 값도 기록 없이 429, 1시간 한도는 서로 다른 틀린 값 40개부터 LOCKED_HOUR", async () => {
   await withClock(async (advance) => {
     for (let i = 0; i < 8; i++) expect((await pin(`wrong-${i}`, "10.7.7.7")).status).toBe(403);
-    expect((await pin("wrong-8", "10.7.7.7")).status).toBe(429);
-    // 교실 공용 IP 에서 학생 몇 명이 틀려도 선생님의 맞는 비밀번호는 통과한다
+    const burst = await pin("wrong-8", "10.7.7.7");
+    expect([burst.status, await errorOf(burst)]).toEqual([429, "RATE_LIMITED"]);
+    // 걸린 동안은 맞는 비밀번호도 429 다(맞는 값만 200 이면 대입 오라클이 된다). 학생이 1분에 8번 틀리면 선생님도 1분 기다린다
+    const blocked = await pin("12345678", "10.7.7.7");
+    expect([blocked.status, await errorOf(blocked), blocked.headers.get("set-cookie")]).toEqual([429, "RATE_LIMITED", null]);
+
+    // 걸린 동안 보낸 것은 어느 한도에도 세지 않는다: 서로 다른 값 40개를 몰아 보내도 1분 뒤에 풀린다
+    for (let i = 0; i < 40; i++) expect((await pin(`burst-${i}`, "10.7.7.7")).status).toBe(429);
+    advance(61_000);
     const ok = await pin("12345678", "10.7.7.7");
     expect(ok.status).toBe(200);
     expect(ok.headers.get("set-cookie") ?? "").toContain("dg_tm=");
 
-    // 한꺼번에 40번(1분 한도에 걸린 429)은 1시간 한도에 세지 않는다. 같은 값을 되풀이해도 한 번이다
-    for (let i = 0; i < 40; i++) await pin(`burst-${i}`, "10.7.7.7");
-    advance(61_000);
+    // 같은 값을 되풀이하면 1분 한도에는 세지만 1시간 한도에는 한 번이다
     for (let i = 0; i < 8; i++) expect((await pin("wrong-0", "10.7.7.7")).status).toBe(403);
-    expect((await pin("12345678", "10.7.7.7")).status).toBe(200);
-
     // 1분마다 8개씩 서로 다른 값: 지금까지 센 것은 wrong-0~7 의 8개라 31개 더 넣어도 39개, 맞는 비밀번호는 통과한다
     for (let n = 9; n < 40; n++) {
       if ((n - 9) % 8 === 0) advance(61_000);
@@ -244,10 +249,38 @@ test("테스트 모드 비밀번호: 1분 한도는 틀린 시도만 늦추고, 
     expect((await pin("12345678", "10.7.7.7")).status).toBe(200);
     expect((await pin("wrong-40", "10.7.7.7")).status).toBe(403);
     const locked = await pin("12345678", "10.7.7.7");
-    expect([locked.status, ((await locked.json()) as { friendly?: string }).friendly]).toEqual([429, expect.stringContaining("한 시간")]);
+    expect([locked.status, await errorOf(locked)]).toEqual([429, "LOCKED_HOUR"]);
+    // 1분 한도가 풀려도 1시간 한도는 남는다
+    advance(61_000);
+    const still = await pin("12345678", "10.7.7.7");
+    expect([still.status, await errorOf(still)]).toEqual([429, "LOCKED_HOUR"]);
     // 같은 비밀번호가 다른 IP 에서는 통과한다(위 429 가 비밀번호 탓이 아님을 확인)
     expect((await pin("12345678", "10.7.7.8")).status).toBe(200);
   });
+});
+
+test("테스트 모드 비밀번호: 0000부터 빠르게 연달아 넣어도 맞는 값 200 이 나오지 않는다", async () => {
+  // 수업 기간 비밀번호는 네 자리다(점검표 환경변수 표). 라우트는 상류를 부르지 않지만, 혹시 부르면 바로 던지게 막는다
+  const before = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    throw new Error(`네트워크 금지: ${input instanceof Request ? input.url : String(input)}`);
+  }) as typeof fetch;
+  process.env.EDU_TEST_PIN = "4821";
+  try {
+    const counts: Record<number, number> = {};
+    let found: string | null = null;
+    for (let i = 0; i < 10_000 && !found; i++) {
+      const p = String(i).padStart(4, "0");
+      const r = await pin(p, "203.0.113.9");
+      counts[r.status] = (counts[r.status] ?? 0) + 1;
+      if (r.status === 200) found = p;
+    }
+    expect(found).toBeNull();
+    expect(counts).toEqual({ 403: 8, 429: 9992 });
+  } finally {
+    globalThis.fetch = before;
+    process.env.EDU_TEST_PIN = ENV.EDU_TEST_PIN;
+  }
 });
 
 test("테스트 모드 POST 는 다른 출처를 받지 않는다: 시도 한도를 태우지도, 켜진 기기를 끄지도 못한다", async () => {

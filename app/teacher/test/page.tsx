@@ -35,6 +35,7 @@ const COPY = {
     err: {
       WRONG_PIN: "비밀번호가 맞지 않습니다.",
       RATE_LIMITED: "여러 번 틀렸습니다. 1분 뒤 다시 넣어 주세요.",
+      LOCKED_HOUR: "이 네트워크는 틀린 시도가 많아 최대 한 시간 막혔습니다. 휴대폰 데이터 등 다른 망으로 켜 주세요.",
       NO_SECRET: "서버에 EDU_TEST_SECRET(테스트 모드 서명 비밀)이 등록되지 않아 켤 수 없습니다.",
       NETWORK: "확인 중 문제가 생겼습니다. 인터넷을 확인해 주세요.",
       HTTP: (s: number) => `확인에 실패했습니다. (HTTP ${s})`,
@@ -66,6 +67,7 @@ const COPY = {
     err: {
       WRONG_PIN: "That password isn't right.",
       RATE_LIMITED: "Too many attempts. Please try again in a minute.",
+      LOCKED_HOUR: "This network is blocked for up to an hour after too many wrong attempts. Turn it on from another network, such as mobile data.",
       NO_SECRET: "The server has no EDU_TEST_SECRET (test mode signing secret), so it can't be turned on.",
       NETWORK: "Something went wrong while checking. Check your internet connection.",
       HTTP: (s: number) => `The check failed. (HTTP ${s})`,

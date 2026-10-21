@@ -144,6 +144,7 @@ const COPY = {
   ko: {
     wrongPin: "비밀번호가 맞지 않아요.",
     tooManyTries: "시도가 너무 잦아요. 1분 뒤에 다시 눌러 주세요.",
+    testLockedHour: "이 네트워크는 틀린 시도가 많아 최대 한 시간 막혔습니다. 휴대폰 데이터 등 다른 망으로 켜 주세요.",
     resetFailed: (status: number) => `초기화 요청이 실패했어요. (HTTP ${status})`,
     confirmReset: "리더보드·대결 순위·공통 시험·측정값·보드 상태를 모두 지웁니다. 되돌릴 수 없어요. 진행할까요?",
     // 체크박스가 켜져 있으면 확인창도 그 사실을 말해야 한다 — 확인창이 서버 세 가지만
@@ -255,6 +256,7 @@ const COPY = {
   en: {
     wrongPin: "That password isn't right.",
     tooManyTries: "Too many attempts. Please try again in a minute.",
+    testLockedHour: "This network is blocked for up to an hour after too many wrong attempts. Turn it on from another network, such as mobile data.",
     resetFailed: (status: number) => `The reset request failed. (HTTP ${status})`,
     confirmReset: "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It can't be undone. Continue?",
     confirmResetWithLocal:
@@ -550,6 +552,8 @@ function TestModePanel() {
       ? c.wrongPin
       : f.code === "RATE_LIMITED"
       ? c.tooManyTries
+      : f.code === "LOCKED_HOUR"
+      ? c.testLockedHour
       : f.code === "NO_SECRET"
       ? c.testNoSecret
       : f.code === "HTTP"

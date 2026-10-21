@@ -374,7 +374,7 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
               // 아래 setResult가 이번 사이클에 이미 성공한 LED·팬 결과까지 함께 남긴다
               // (여기서 바깥 catch로 던지면 그 결과까지 통째로 사라지고 setResult 자체가
               // 건너뛰어진다).
-              // 보드 꺼짐·잠금(BOARD_OFF·PUMP_LOCKED)도 같은 이유로 이번 사이클의 펌프 결과로 받는다.
+              // 측정값 끊김·측정값 확인 실패·잠금(BOARD_OFF·CHECK_FAILED·PUMP_LOCKED)도 같은 이유로 이번 사이클의 펌프 결과로 받는다.
               // 거절 이유는 아래 error 줄에 따로 남긴다.
               if (e instanceof DeviceApiError && e.code === "PUMP_COOLDOWN") {
                 pump = "cooldown";

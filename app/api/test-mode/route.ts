@@ -35,15 +35,17 @@ const testPin = () => pinFromEnv(process.env.EDU_TEST_PIN, "0526");
 // 서명 비밀(EDU_TEST_SECRET)과 쿠키 검사는 lib/testModeCookie.ts — 비밀값이 없으면 켜지 않는다(NO_SECRET).
 const MAX_AGE_S = 12 * 60 * 60; // 수업 하루치 — 다음 날에는 다시 비밀번호를 묻는다
 
-// 틀린 시도 제한은 두 겹이다.
-//   ▸ 1분 8회: 틀린 시도만 늦춘다(넘으면 틀린 값에 429). 맞는 비밀번호는 그대로 통과한다.
-//     교실은 공인 IP 하나를 함께 쓰므로, 여기서 맞는 값까지 막으면 학생 몇 명이 한두 번씩 넣어 본 것만으로
-//     선생님이 테스트 모드를 못 켠다.
-//   ▸ 1시간 40개: 같은 IP 의 「서로 다른 틀린 값」이 40개 쌓이면 맞는 비밀번호도 거절한다. 그러지 않으면
-//     「틀리면 403·429, 맞으면 200」으로 끝까지 대입해 볼 수 있다. IP 하나로는 시간당 40개라 네 자리 전부에 250시간이 걸린다.
-//     1분 한도에 걸려 429 를 받은 시도와 같은 값을 되풀이한 시도는 세지 않는다. 대입에 쓸모가 없고, 세면 한 번에 40번을
-//     보내는 것만으로 교실 IP 전체가 한 시간 동안 테스트 모드를 못 켠다. 그래도 공유 IP 라 마음먹고 다른 값을 천천히
-//     넣는 학생은 막을 수 없다. 그래서 수업 날에는 학생이 들어오기 전에 켜 둔다(12시간 유지, 점검표 9장).
+// 틀린 시도 제한은 두 겹이다. 어느 한도에 걸려 있든 그동안은 맞는 비밀번호도 기록 없이 429 로 거절한다(/api/reset 과 같다).
+//   맞는 값만 통과시키면 「틀리면 403·429, 맞으면 200」을 읽으며 끝까지 대입할 수 있다. 맞는 값은 1분 한도를 거치지 않고
+//   1분 한도에 걸린 틀린 값은 1시간 한도에 세지 않던 판(d174fcd)은 0000부터 연달아 넣어 네 자리를 4822번 만에 맞혔다.
+//   ▸ 1분 8회: 틀린 시도를 센다. 넘으면 1분 동안 이 IP 의 시도를 모두 429 로 받는다. 걸린 동안 보낸 것은 세지 않아
+//     연타해도 1분이면 풀린다. 대가로 학생이 1분에 8번 틀리면 선생님도 1분 기다린다.
+//   ▸ 1시간 40개: 같은 IP 의 「서로 다른 틀린 값」만 센다(같은 값 되풀이는 한 번). 40개면 그 IP 를 최대 한 시간 막는다
+//     (LOCKED_HOUR). IP 하나로는 시간당 40개라 네 자리 전부에 250시간이 걸린다.
+//   ▸ 남는 한계: 교실은 공인 IP 하나를 함께 쓴다. 1분마다 서로 다른 틀린 값 8개씩 보내는 스크립트면 5분째에 그 IP 전체가
+//     한 시간 막히고, 계속 보내면 풀리지 않는다. 막는 것은 한 번에 몰아 보내는 연타뿐이다. 그래서 수업 날에는 학생이
+//     들어오기 전에 켜 둔다(12시간 유지, 점검표 9장). 막혔으면 휴대폰 데이터 등 다른 망으로 켜고, 한도는 인스턴스
+//     메모리라 재배포하면 초기화된다.
 const tryLimit = createRateLimiter({ windowMs: 60_000, max: 8, maxKeys: 500 });
 const hourLimit = createRateLimiter({ windowMs: 60 * 60_000, max: 40, maxKeys: 500 });
 const seenWrong = createRateLimiter({ windowMs: 60 * 60_000, max: 1, maxKeys: 5000 }); // 「IP|틀린 값」을 한 시간 기억
@@ -120,27 +122,23 @@ export async function POST(req: NextRequest) {
     return noStore(NextResponse.json({ error: "WEAK_PIN" }, { status: 409 }));
   }
 
-  // 1시간 한도에 걸린 동안은 맞는 비밀번호도 거절한다(위 tryLimit 주석).
+  // 한도에 걸린 동안은 맞는 비밀번호도 비교하기 전에 거절하고, 기록도 남기지 않는다(위 tryLimit 주석).
   const ip = clientIp(req);
   if (hourLimit.blocked(ip)) {
     return noStore(
-      NextResponse.json({ error: "RATE_LIMITED", friendly: "이 네트워크에서 틀린 시도가 많아 잠시 막혔습니다. 한 시간 안에 풀립니다." }, { status: 429 })
+      NextResponse.json(
+        { error: "LOCKED_HOUR", friendly: "이 네트워크는 틀린 시도가 많아 최대 한 시간 막혔습니다. 휴대폰 데이터 등 다른 망으로 켜 주세요." },
+        { status: 429 }
+      )
     );
   }
+  if (tryLimit.blocked(ip)) {
+    return noStore(NextResponse.json({ error: "RATE_LIMITED", friendly: "여러 번 틀렸습니다. 1분 뒤 다시 넣어 주세요." }, { status: 429 }));
+  }
 
-  // 세는 것은 **틀린 시도만**이다. 1시간 한도는 1분 한도를 지난 시도 가운데 처음 보는 값만 센다(위 주석).
+  // 세는 것은 **틀린 시도만**이다. 1시간 한도는 처음 보는 틀린 값만 센다
   if (typeof body.pin !== "string" || !body.pin || body.pin !== pinNow) {
-    if (tryLimit.over(ip)) {
-      return noStore(
-        NextResponse.json(
-          {
-            error: "RATE_LIMITED",
-            friendly: "시도가 너무 잦아요. 1분 뒤에 다시 해주세요.",
-          },
-          { status: 429 }
-        )
-      );
-    }
+    tryLimit.over(ip);
     const tried = `${ip}|${typeof body.pin === "string" ? body.pin.slice(0, 64) : ""}`;
     if (!seenWrong.blocked(tried)) {
       seenWrong.over(tried);

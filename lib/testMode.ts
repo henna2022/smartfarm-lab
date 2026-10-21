@@ -253,6 +253,7 @@ export async function turnOffTestMode(): Promise<void> {
 export type UnlockFail =
   | { code: "WRONG_PIN" }
   | { code: "RATE_LIMITED" }
+  | { code: "LOCKED_HOUR" } // 1시간 한도: 이 네트워크(공인 IP)가 최대 한 시간 막혔다. 1분 기다려도 풀리지 않는다
   | { code: "NO_SECRET" }
   | { code: "HTTP"; status: number }
   | { code: "NETWORK" };
@@ -270,7 +271,10 @@ export async function unlockTestMode(pin: string): Promise<UnlockFail | null> {
       body: JSON.stringify({ pin }),
     });
     if (res.status === 403) return { code: "WRONG_PIN" };
-    if (res.status === 429) return { code: "RATE_LIMITED" };
+    if (res.status === 429) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      return { code: data?.error === "LOCKED_HOUR" ? "LOCKED_HOUR" : "RATE_LIMITED" };
+    }
     if (res.status === 503) return { code: "NO_SECRET" };
     if (!res.ok) return { code: "HTTP", status: res.status };
     seq++;

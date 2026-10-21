@@ -291,15 +291,25 @@ export function teacherOnlyText(e: unknown, lang: Lang): string | null {
     : "교사용 방 보드는 테스트 모드를 켠 PC에서만 움직여요. /teacher에서 테스트 모드를 다시 켜 주세요.";
 }
 
-/** 명령이 서버에서 거절된 이유(보드 꺼짐·수업 밖 잠금) 안내. 다른 오류면 null.
- *  보드 꺼짐에 온습도 센서 선을 함께 적는 이유: 펌웨어는 DHT 읽기에 실패하면 측정값을 아예 보내지 않아,
- *  보드가 켜져 있어도 서버에는 꺼진 보드로 보인다(firmware/src/main.cpp loop, 펌웨어 후속 과제). */
-export function pumpRefusalText(e: unknown, lang: Lang): string | null {
+/** 명령이 서버에서 보내기 전에 거절된 이유(측정값 끊김·측정값 확인 실패·수업 밖 잠금) 안내. 다른 오류면 null.
+ *  BOARD_OFF 를 「꺼짐」으로 단정하지 않고 온습도 센서 선을 함께 적는 이유: 펌웨어는 DHT 읽기에 실패하면 측정값을 아예
+ *  보내지 않아, 보드가 켜져 있어도 서버에는 꺼진 보드로 보인다(firmware/src/main.cpp loop, 펌웨어 후속 과제).
+ *  what="probe"(GPIO 탐구 23번)는 학생이 아직 23번이 무엇을 움직이는지 모르므로 물·펌프를 드러내지 않는다. */
+export function pumpRefusalText(e: unknown, lang: Lang, what: "pump" | "probe" = "pump"): string | null {
   if (!(e instanceof DeviceApiError)) return null;
-  if (e.code === "BOARD_OFF")
+  if (e.code === "BOARD_OFF") {
+    if (what === "probe")
+      return lang === "en"
+        ? "No readings have come from the board for over 2 minutes, so the pin 23 signal wasn't sent. Check its power, WiFi and temperature sensor wire."
+        : "보드에서 측정값이 2분 넘게 오지 않아 23번 신호를 보내지 않았어요. 보드 전원과 WiFi, 온습도 센서 선을 확인해 주세요.";
     return lang === "en"
-      ? "The board has been off for over 2 minutes, so it didn't water. Check its power, WiFi and temperature sensor wire."
-      : "보드가 2분 넘게 꺼져 있어 물을 주지 않았어요. 보드 전원과 WiFi, 온습도 센서 선을 확인해 주세요.";
+      ? "No readings have come from the board for over 2 minutes, so it didn't water. Check its power, WiFi and temperature sensor wire."
+      : "보드에서 측정값이 2분 넘게 오지 않아 물을 주지 않았어요. 보드 전원과 WiFi, 온습도 센서 선을 확인해 주세요.";
+  }
+  if (e.code === "CHECK_FAILED")
+    return lang === "en"
+      ? "Couldn't check the board's status, so nothing was sent. Press again in a moment."
+      : "보드 상태를 확인하지 못해 보내지 않았어요. 잠시 뒤 다시 눌러 주세요.";
   // EDU_PUMP_LOCK 은 펌프뿐 아니라 LED·팬·LCD·탐구 핀처럼 켜는 쪽 명령을 모두 잠근다
   if (e.code === "PUMP_LOCKED")
     return lang === "en" ? "Board controls are locked right now. Please tell your teacher." : "지금은 보드 조작이 잠겨 있어요. 선생님께 알려 주세요.";

@@ -119,11 +119,20 @@ const STALE_SEC = 50;
 // 학생이 다음 핀을 덮어써서 앞 핀이 영영 펄스를 내지 않는다.
 const PROBE_COOLDOWN_MS = 4000;
 const PROBE_MAX_LOCK_MS = 30_000; // 보드가 끝내 응답하지 않아도 이만큼이면 푼다
-// pump_on 을 되돌리는 것은 보드의 자가 리셋과 migration-010 의 매분 정리(2분 넘게 그대로인
-// 명령, pg_cron 이 켜져 있을 때)다. probe_pin 의 PROBE_MAX_LOCK_MS 와 같은 이유로, 보드가
-// 끝내 응답하지 않아도 이만큼이면 이 탭에서만 버튼을 다시 눌러 볼 수 있게 푼다
-// (실제 pump_on 값은 안 건드린다. 보드가 나중에 응답하면 그때 정상 처리됨).
+// pump_on 을 되돌리는 것은 보드의 자가 리셋과 migration-010 의 매분 정리(명령 시각부터 2분 넘게
+// 그대로인 명령, pg_cron 이 켜져 있을 때)다. 이만큼 지나도 그대로면 버튼을 「보드 응답 기다리는 중」으로
+// 바꾸고 사실만 알린다. 다시 보내지는 않는다: true→true 는 새 명령이 아니라(명령 시각이 그대로라 첫 누름
+// 기준으로 지워진다) 물이 더 나가지도 않고, 급수 시각만 다시 찍혀 23번 탐구·캡스톤 연동이 괜히 더 막힌다.
 const PUMP_MAX_LOCK_MS = 30_000;
+// 응답 없음이던 명령이나 이 탭이 보내지 않은 명령(새로고침 등)이 풀리면, 보드가 급수했는지 이만큼 측정값을 기다려 본다
+const PUMP_CHECK_MS = 20_000;
+const pumpDoneText = (lang: Lang) => pick(lang, "급수를 마쳤어요. 보드가 스스로 펌프를 껐어요.", "Watering done. The board turned the pump off by itself.");
+const pumpCancelledText = (lang: Lang) =>
+  pick(
+    lang,
+    "보드가 2분 안에 명령을 가져가지 않아 자동으로 취소됐어요. 전원과 WiFi를 확인하고 다시 눌러 주세요.",
+    "The board didn't pick up the command within 2 minutes, so it was cancelled. Check its power and WiFi, then press again."
+  );
 // 펌프(23번)는 급수 쿨다운 55초를 급수와 공유한다. 쿨다운 중이면 보드가 펄스를
 // 생략하고 플래그만 되돌리는데, 앱에서는 그것이 "정상 처리"와 똑같이 보인다 —
 // 학생은 23번을 "아무 일 없음"으로 확신하고 채점에서 틀린다. 그래서 앱이 마지막
@@ -752,9 +761,10 @@ function RealSensorLab({
   const [fanMsg, setFanMsg] = useState<string | null>(null);
   const [pumpPending, setPumpPending] = useState(false); // PATCH 전송 중 (연타 방지 1차)
   const [pumpMsg, setPumpMsg] = useState<string | null>(null);
-  // pump_on 이 PUMP_MAX_LOCK_MS 를 넘도록 true 인 채면(보드가 응답하지 않는다는 뜻) 이
-  // 탭에서만 버튼을 다시 눌러 볼 수 있게 푼다 — 아래 pumpOn 감시 효과가 관리한다.
-  const [pumpForceUnlocked, setPumpForceUnlocked] = useState(false);
+  // pump_on 이 PUMP_MAX_LOCK_MS 를 넘도록 true 인 채(보드가 아직 명령을 가져가지 않았다) — 아래 pumpOn 감시 효과가 관리한다.
+  const [pumpNoResponse, setPumpNoResponse] = useState(false);
+  // pump_on 이 풀린 뒤 보드가 급수했는지(새 측정값이 오는지) 기다리는 중 — 아래 확인 효과가 관리한다.
+  const [pumpChecking, setPumpChecking] = useState(false);
 
   const ta = useTestAnswers();
 
@@ -803,8 +813,10 @@ function RealSensorLab({
   const pollSeqRef = useRef(0); // 폴링 응답 순서 역전 가드 (늦게 도착한 옛 응답 무시)
   const activatedRef = useRef(active);
   const pumpRunningRef = useRef(false); // pump_on=true를 한 번이라도 봤는가 (완료 감지용)
-  const pumpTimer = useRef<ReturnType<typeof setTimeout> | null>(null); // PUMP_MAX_LOCK_MS 강제 해제용
-  const pumpSentAtRef = useRef(0); // 이 탭이 물 주기를 보낸 로컬 시각(자동 취소 판정용)
+  const pumpTimer = useRef<ReturnType<typeof setTimeout> | null>(null); // PUMP_MAX_LOCK_MS 응답 없음 표시용
+  const pumpMineRef = useRef(false); // 지금 켜진 pump_on 을 이 탭이 보냈는가(완료 판정용)
+  const pumpCheckFromRef = useRef(0); // 이 로컬 시각 뒤에 도착한 측정값이면 보드가 급수를 마친 것
+  const pumpCheckUntilRef = useRef(0); // 이때까지 측정값이 안 오면 자동 취소로 본다
 
   // 신선도 배지용 1초 시계
   useEffect(() => {
@@ -812,7 +824,7 @@ function RealSensorLab({
     return () => clearInterval(t);
   }, []);
 
-  // GPIO 재전송 잠금·펌프 강제 해제 타이머 정리 (언마운트 누수 방지)
+  // GPIO 재전송 잠금·펌프 응답 없음 타이머 정리 (언마운트 누수 방지)
   useEffect(
     () => () => {
       if (probeTimer.current) clearTimeout(probeTimer.current);
@@ -955,20 +967,19 @@ function RealSensorLab({
     if (pumpTimer.current) clearTimeout(pumpTimer.current);
     pumpTimer.current = setTimeout(() => {
       pumpTimer.current = null;
-      setPumpForceUnlocked(true);
+      setPumpNoResponse(true);
       setPumpMsg(
         pick(
           lang,
-          `보드가 ${Math.round(PUMP_MAX_LOCK_MS / 1000)}초 넘게 응답하지 않아요. 2분 안에 연결되면 그때 급수되고, 그 뒤에는 명령이 자동으로 취소돼요. 계속 이러면 선생님께 알려주세요.`,
-          `The board hasn't responded in over ${Math.round(PUMP_MAX_LOCK_MS / 1000)}s. If it reconnects within 2 minutes it waters then; after that the command is cancelled automatically. Tell your teacher if this keeps happening.`
+          "아직 보드가 명령을 가져가지 않았어요. 첫 누름부터 2분 안에 보드가 연결되면 그때 급수되고, 2분쯤 지나면 명령이 자동으로 취소돼요.",
+          "The board hasn't picked up the command yet. If it connects within 2 minutes of the first press it waters then; after about 2 minutes the command is cancelled automatically."
         )
       );
     }, PUMP_MAX_LOCK_MS);
   };
   const runPump = async () => {
-    // pumpForceUnlocked 면 서버 값(pumpOn)이 아직 true(옛 명령이 안 풀렸어도) 다시
-    // 시도할 수 있게 한다 — 실제 물넘침 방지는 바로 아래 leftMs 쿨다운 검사가 맡는다.
-    if (pumpPending || (pumpOn && !pumpForceUnlocked)) return; // 연타·급수 중 재전송 방지
+    // pump_on 이 아직 true 면 보내지 않는다(응답 없음이어도 같다, 위 PUMP_MAX_LOCK_MS). 풀린 뒤 확인 중일 때도 기다린다
+    if (pumpPending || pumpOn || pumpChecking) return; // 연타·급수 중 재전송 방지
     // 보드 쿨다운(55초, 명령 지연 포함) 안에서 다시 누르면 보드는 급수를 건너뛰고 플래그만
     // 되돌린다 — 그러면 아래 "급수 완료" 효과가 물 한 방울 없이 발화한다. 23번 탐구 직후도
     // 같다(펌웨어가 탐구 펄스를 급수 이력으로 계산한다). 보내기 전에 막고 남은 초를 알려준다.
@@ -991,12 +1002,8 @@ function RealSensorLab({
       if (updated) {
         setDevice(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
         markPumpSent(room); // 23번 탐구·캡스톤 연동이 같은 시각을 보고 쿨다운을 안내한다
-        pumpSentAtRef.current = Date.now();
-        // 새로 켠 명령이면 강제 해제 상태를 다시 잠근다. 이미 true 인 명령을 「다시 시도」로 덮어쓴 경우는 그대로 둔다:
-        // true→true 는 명령 시각(cmd_at)을 새로 찍지 않아 매분 정리가 첫 명령 기준으로 곧 지울 수 있고, 그때 완료 판정이
-        // 「급수를 마쳤어요」 대신 「자동으로 취소됐어요」(다시 보낸 뒤 측정값이 안 왔으면)로 나와야 한다
-        if (!pumpOn) setPumpForceUnlocked(false);
-        armPumpTimer(); // 이번 시도도 PUMP_MAX_LOCK_MS 안에 안 풀리면 다시 강제로 푼다
+        pumpMineRef.current = true;
+        armPumpTimer(); // PUMP_MAX_LOCK_MS 안에 안 풀리면 「보드 응답 기다리는 중」으로 바꾼다
         setPumpMsg(pick(lang, "급수 명령을 보냈어요. 보드가 4초 동안 물을 주고 스스로 멈춰요…", "Watering command sent. The board waters for 4 seconds, then stops on its own…"));
       } else {
         setPumpMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
@@ -1046,22 +1053,43 @@ function RealSensorLab({
         clearTimeout(pumpTimer.current);
         pumpTimer.current = null;
       }
-      // 되돌린 주체가 보드가 아닐 수 있다: migration-010 매분 정리가 2분 넘게 안 가져간 명령을 지운다.
-      // 30초 강제 해제 뒤이고 보낸 뒤로 측정값이 하나도 안 왔으면 꺼진 보드에서 취소된 것으로 본다(물은 안 나왔다)
-      const cancelled = pumpForceUnlocked && !(lastArrivalAt != null && lastArrivalAt > pumpSentAtRef.current);
-      setPumpForceUnlocked(false);
-      setPumpMsg(
-        cancelled
-          ? pick(
-              lang,
-              "보드가 2분 안에 명령을 가져가지 않아 자동으로 취소됐어요. 전원과 WiFi를 확인하고 다시 눌러 주세요.",
-              "The board didn't pick up the command within 2 minutes, so it was cancelled. Check its power and WiFi, then press again."
-            )
-          : pick(lang, "급수를 마쳤어요. 보드가 스스로 펌프를 껐어요.", "Watering done. The board turned the pump off by itself.")
-      );
+      // 되돌린 주체가 보드가 아닐 수 있다: migration-010 매분 정리가 명령 시각부터 2분 넘게 안 가져간 명령을 지운다(물은 안 나왔다).
+      // 이 탭이 보낸 명령이 PUMP_MAX_LOCK_MS 안에 풀렸으면 보드다(정리는 2분 뒤에야 지운다). 응답 없음이었거나 이 탭이 보낸
+      // 명령이 아니면(새로고침·다른 화면) 바로는 알 수 없다. 펌웨어는 급수하고 pump_on 을 되돌린 **다음에** 측정값을 보내므로
+      // (firmware/src/main.cpp loop), 그 뒤 새 측정값이 PUMP_CHECK_MS 안에 오는지 본다(아래 확인 효과).
+      // 측정값과 pump_on 은 한 폴링에서 따로 읽으므로 측정값이 한 폴링 먼저 보였을 수 있어, 한 폴링 앞부터 센다.
+      const mine = pumpMineRef.current;
+      pumpMineRef.current = false;
+      const noResponse = pumpNoResponse;
+      setPumpNoResponse(false);
+      const now = Date.now();
+      const from = now - POLL_MS - 1000;
+      if ((mine && !noResponse) || (lastArrivalAt != null && lastArrivalAt >= from)) {
+        setPumpMsg(pumpDoneText(lang));
+      } else {
+        pumpCheckFromRef.current = from;
+        pumpCheckUntilRef.current = now + PUMP_CHECK_MS;
+        setPumpChecking(true);
+        setPumpMsg(pick(lang, "보드가 급수했는지 확인하는 중이에요. 20초쯤 걸려요.", "Checking whether the board watered. This takes about 20 seconds."));
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- armPumpTimer는 이 렌더의 최신 lang을 이미 캡처한다(재실행 대상 아님)
   }, [pumpOn, lang]);
+
+  // 확인 중: 새 측정값이 오면 급수를 마친 것, PUMP_CHECK_MS 안에 안 오면 매분 정리가 지운 것으로 본다
+  useEffect(() => {
+    if (!pumpChecking) return;
+    if (lastArrivalAt != null && lastArrivalAt >= pumpCheckFromRef.current) {
+      setPumpChecking(false);
+      setPumpMsg(pumpDoneText(lang));
+      return;
+    }
+    const t = setTimeout(() => {
+      setPumpChecking(false);
+      setPumpMsg(pumpCancelledText(lang));
+    }, Math.max(0, pumpCheckUntilRef.current - Date.now()));
+    return () => clearTimeout(t);
+  }, [pumpChecking, lastArrivalAt, lang]);
 
   // ━━━ ② LCD에 내 이름 — SQL 직접 타이핑 → 검사 통과 시 devices.lcd_name PATCH ━━━
   const exploreSupported = exploreColumnsAvailable(); // false면 DB에 migration-003 미적용
@@ -1210,7 +1238,7 @@ function RealSensorLab({
         e instanceof DeviceApiError && e.code === "PUMP_COOLDOWN" ? Math.ceil((e.waitMs ?? BOARD_PUMP_COOLDOWN_MS) / 1000) : 0;
       setProbeMsg(
         teacherOnlyText(e, lang) ??
-          pumpRefusalText(e, lang) ??
+          pumpRefusalText(e, lang, "probe") ??
           (cooldownSec > 0
             ? pick(
                 lang,
@@ -1969,28 +1997,30 @@ function RealSensorLab({
               <div className="mt-4 pt-4 border-t border-brd flex items-center gap-3 flex-wrap">
                 <button
                   onClick={runPump}
-                  disabled={pumpPending || (pumpOn && !pumpForceUnlocked) || !pumpSupported}
+                  disabled={pumpPending || pumpOn || pumpChecking || !pumpSupported}
                   className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <Droplets className="w-4 h-4 shrink-0" />
-                  {pumpOn && pumpForceUnlocked
-                    ? pick(lang, "다시 시도", "Try again")
+                  {pumpOn && pumpNoResponse
+                    ? pick(lang, "보드 응답 기다리는 중", "Waiting for the board")
                     : pumpOn
                       ? pick(lang, "급수 중… (4초)", "Watering… (4s)")
                       : pick(lang, "물 주기 (펌프 4초)", "Water (pump 4s)")}
                 </button>
                 <span
                   className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                    pumpOn && !pumpForceUnlocked ? "bg-[#E9F2FC] text-[#2B6CB0]" : pumpOn ? "bg-[#FFF8E7] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
+                    pumpOn && !pumpNoResponse ? "bg-[#E9F2FC] text-[#2B6CB0]" : pumpOn ? "bg-[#FFF8E7] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
                   }`}
                 >
                   {pumpPending
                     ? pick(lang, "전송 중…", "Sending…")
-                    : pumpOn && pumpForceUnlocked
+                    : pumpOn && pumpNoResponse
                       ? pick(lang, "△ 보드 응답 없음", "△ No response from board")
                       : pumpOn
                         ? pick(lang, "● 급수 중: 곧 스스로 멈춰요", "● Watering: will stop by itself soon")
-                        : pick(lang, "○ 펌프 대기", "○ Pump idle")}
+                        : pumpChecking
+                          ? pick(lang, "확인 중…", "Checking…")
+                          : pick(lang, "○ 펌프 대기", "○ Pump idle")}
                 </span>
               </div>
               {pumpMsg && (
