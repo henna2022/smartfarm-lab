@@ -1,0 +1,272 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { lockRoom, STATE_KEY, seededState, blockWrites, fakeRoomToken, seedRoomToken } from "./helpers";
+import { roomCodeReady, signRoomToken } from "../lib/roomCode";
+import { scoreExam, type ExamMode } from "../lib/examScore";
+import { BATTLE_ANSWERS } from "../app/api/battle/answers";
+import { BATTLE_PHOTOS } from "../app/control/battle/battleApi";
+
+// ━━━ AI 성능 대결 (/control/battle · app/api/battle · /teacher/board?view=battle) ━━━
+//   ▸ /api/battle 은 전부 목으로 받는다: 운영 DB 로는 아무것도 나가지 않는다(blockWrites 로 다른 쓰기도 끊는다).
+//   ▸ 학생 모델은 STEP 2 를 돌리지 않고 이 PC 저장소에 바로 넣는다(lib/trainer 의 모드별 자리와 같은 이름). 마지막 층
+//     치우침만 준 모델이라 잎은 늘 「건강한 잎」, 딸기는 늘 「다 익음」을 99.9% 로 답한다.
+//   ▸ 서버 검사·채점은 Node 에서 check.ts 를 직접 부른다(HTTP 로 시험하면 검사가 무너진 날 운영 DB 에 써진다).
+
+const PUBLIC = join(__dirname, "..", "public");
+const MODES: ExamMode[] = ["leaf", "ripeness"];
+const flat = (s: string) => s.replace(/\s/g, "");
+
+test("AI 성능 대결: 시험지 사진 장 수 = 정답 수, 잎 건강 5·병해 5, 딸기 단계마다 3", () => {
+  for (const m of MODES) {
+    expect(BATTLE_PHOTOS[m]).toHaveLength(BATTLE_ANSWERS[m].length);
+    for (const src of BATTLE_PHOTOS[m]) expect(existsSync(join(PUBLIC, src))).toBe(true);
+  }
+  const count = (m: ExamMode, k: string) => BATTLE_ANSWERS[m].filter((a) => a === k).length;
+  expect([count("leaf", "healthy"), count("leaf", "diseased")]).toEqual([5, 5]);
+  expect([count("ripeness", "unripe"), count("ripeness", "half"), count("ripeness", "ripe")]).toEqual([3, 3, 3]);
+});
+
+test("AI 성능 대결: 서버 검사·채점(DB 전), 방·토큰·판정 모양, 맞힘 10 · 판단보류 7 · 틀림 0, 모델 하나면 다른 쪽 0점", async () => {
+  const { checkBattle } = await import("../app/api/battle/check");
+  const right = (m: ExamMode) => BATTLE_ANSWERS[m].map((cls) => ({ cls, hold: false }));
+  expect(checkBattle({})).toMatchObject({ ok: false, error: "BAD_ROOM", status: 400 });
+  expect(checkBattle({ room: 1, token: fakeRoomToken(), leaf: right("leaf") })).toMatchObject({ ok: false, error: "BAD_TOKEN", status: 401 });
+  test.skip(!roomCodeReady(), "테스트 쪽에 서버와 같은 비밀값(.env.local)이 없음");
+  const token = signRoomToken(1);
+  expect(checkBattle({ room: 2, token, leaf: right("leaf") })).toMatchObject({ ok: false, error: "BAD_TOKEN" });
+  expect(checkBattle({ room: 1, token })).toMatchObject({ ok: false, error: "BAD_PREDS" });
+  expect(checkBattle({ room: 1, token, leaf: right("leaf").slice(1) })).toMatchObject({ ok: false, error: "BAD_PREDS" });
+  expect(checkBattle({ room: 1, token, leaf: right("ripeness").concat(right("ripeness").slice(0, 1)) })).toMatchObject({ ok: false, error: "BAD_PREDS" });
+  expect(checkBattle({ room: 1, token, ripeness: right("ripeness").map((p) => ({ ...p, hold: "no" })) })).toMatchObject({ ok: false, error: "BAD_PREDS" });
+
+  expect(checkBattle({ room: 1, token, leaf: right("leaf"), ripeness: right("ripeness") })).toMatchObject({
+    ok: true, room: 1, row: { score: 190, leaf_score: 100, ripe_score: 90, correct: 19, held: 0, wrong: 0 },
+  });
+  const held = checkBattle({ room: 1, token, leaf: null, ripeness: BATTLE_ANSWERS.ripeness.map(() => ({ cls: "half", hold: true })) });
+  expect(held).toMatchObject({ ok: true, row: { score: 63, leaf_score: null, ripe_score: 63, held: 9 } });
+  const allHealthy = BATTLE_ANSWERS.leaf.map(() => ({ cls: "healthy", hold: false }));
+  const r = checkBattle({ room: 1, token, leaf: allHealthy });
+  expect(r).toMatchObject({ ok: true, row: { score: 50, correct: 5, wrong: 5 } });
+  if (r.ok) expect(r.parts.leaf!.marks).toEqual(scoreExam(BATTLE_ANSWERS.leaf, allHealthy).marks);
+});
+
+test("AI 성능 대결: 시험지 사진은 학습 견본(⑨ 편향 사진 포함)과 같은 사진이 아니다(픽셀 지문)", async ({ page }) => {
+  await page.goto("/teacher/board?view=battle"); // 같은 출처면 어느 화면이든 된다(사진만 읽는다)
+  const manifest = JSON.parse(readFileSync(join(PUBLIC, "train-samples", "manifest.json"), "utf8")) as Record<string, string[]>;
+  const train = Object.entries(manifest).flatMap(([cls, files]) => files.map((f) => `/train-samples/${cls}/${f}`));
+  const sheet = [...BATTLE_PHOTOS.leaf, ...BATTLE_PHOTOS.ripeness];
+  // 16×16 흑백 차이 지문(dHash 256비트): 다시 자르거나 다시 압축한 같은 사진은 몇 비트만 다르다
+  const nearest = await page.evaluate(async ({ train, sheet }) => {
+    const hash = async (src: string) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = 17;
+      c.height = 16;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0, 17, 16);
+      const d = ctx.getImageData(0, 0, 17, 16).data;
+      const g = (x: number, y: number) => d[(y * 17 + x) * 4] * 0.3 + d[(y * 17 + x) * 4 + 1] * 0.59 + d[(y * 17 + x) * 4 + 2] * 0.11;
+      const bits: number[] = [];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) bits.push(g(x, y) > g(x + 1, y) ? 1 : 0);
+      return bits;
+    };
+    const T = await Promise.all(train.map(hash));
+    const out: number[] = [];
+    for (const s of sheet) {
+      const h = await hash(s);
+      out.push(Math.min(...T.map((t) => t.reduce((n, b, i) => n + (b !== h[i] ? 1 : 0), 0))));
+    }
+    return out;
+  }, { train, sheet });
+  expect(train.length).toBeGreaterThanOrEqual(190);
+  expect(nearest).toHaveLength(19);
+  for (const d of nearest) expect(d).toBeGreaterThan(40);
+});
+
+/** 이 PC 저장소에 방 1의 잎·딸기 모델을 넣는다. bias: 마지막 층 치우침(가장 큰 칸으로 99.9% 답한다) */
+async function seedModels(page: Page, models: Partial<Record<ExamMode, number[]>>) {
+  await page.goto("/teacher/board?view=battle");
+  await page.addScriptTag({ path: join(__dirname, "..", "node_modules", "@tensorflow", "tfjs", "dist", "tf.min.js") });
+  await page.evaluate(async (models) => {
+    const tf = (window as unknown as { tf: typeof import("@tensorflow/tfjs") }).tf;
+    for (const [mode, bias] of Object.entries(models)) {
+      const k = bias!.length;
+      const head = tf.sequential({
+        layers: [tf.layers.dense({ inputShape: [1280], units: 64, activation: "relu" }), tf.layers.dense({ units: k, activation: "softmax" })],
+      });
+      head.layers[1].setWeights([tf.zeros([64, k]), tf.tensor1d(bias!)]);
+      await head.save(`indexeddb://dg-head-${mode}:1`);
+      const classNames = mode === "leaf" ? ["건강한 잎", "병해 잎"] : ["덜 익음", "반쯤 익음", "다 익음"];
+      localStorage.setItem(
+        `dg_model_meta_${mode}:1`,
+        JSON.stringify({
+          task: mode, classNames, accuracy: 90, samples: 80, epochs: 15, savedAt: new Date().toISOString(),
+          scope: { centroids: classNames.map(() => new Array(1280).fill(0)), threshold: -1 },
+        })
+      );
+    }
+  }, models);
+}
+
+async function openBattlePage(page: Page, { token = true, state = seededState() as object } = {}) {
+  await blockWrites(page);
+  await lockRoom(page);
+  if (token) await seedRoomToken(page);
+  await page.addInitScript(([key, s]) => localStorage.setItem(key as string, JSON.stringify(s)), [STATE_KEY, state] as const);
+}
+
+const skipIfNoDb = async (page: Page) => {
+  if (await page.getByText("교육용 데이터베이스가 연결된 수업에서", { exact: false }).isVisible())
+    test.skip(true, "교육용 Supabase 환경변수 미설정 빌드: env 설정 시 검증");
+};
+
+test("AI 성능 대결: 내 두 모델이 시험지를 한 장씩 풀고, 판정만 보내 받은 점수·사진별 표시·방별 순위가 뜬다", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openBattlePage(page);
+  const posts: Record<string, unknown>[] = [];
+  let rows: object[] = [{ room: 5, score: 120, leaf_score: 70, ripe_score: 50, correct: 12, held: 0, wrong: 7, updated_at: "2026-10-24T01:00:00Z" }];
+  const max = { leaf: 100, ripeness: 90 };
+  await page.route("**/api/battle", (route) => {
+    const req = route.request();
+    if (req.method() !== "POST") return route.fulfill({ json: { rows, max } });
+    const body = req.postDataJSON();
+    posts.push(body);
+    const leaf = scoreExam(BATTLE_ANSWERS.leaf, body.leaf);
+    const ripeness = scoreExam(BATTLE_ANSWERS.ripeness, body.ripeness);
+    const score = leaf.score + ripeness.score;
+    rows = [...rows, { room: 1, score, leaf_score: leaf.score, ripe_score: ripeness.score, correct: 8, held: 0, wrong: 11, updated_at: "2026-10-24T01:05:00Z" }];
+    return route.fulfill({ json: { score, max, leaf, ripeness, saved: true, best: true } });
+  });
+  await seedModels(page, { leaf: [10, 0], ripeness: [0, 0, 10] });
+  await page.goto("/control/battle");
+  await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+  await skipIfNoDb(page);
+  await expect(page.getByText("잎 모델 · 준비됨")).toBeVisible();
+  await expect(page.getByText("딸기 모델 · 준비됨")).toBeVisible();
+  await expect(page.getByRole("img", { name: /시험 사진/ })).toHaveCount(19);
+  await expect(page.getByText("120점 / 190점")).toBeVisible(); // 다른 방 순위가 먼저 보인다
+
+  await page.getByRole("button", { name: "대결 시작" }).click();
+  await expect(page.getByText(/^판정 중 \d+ \/ 19$/)).toBeVisible({ timeout: 60_000 });
+  const status = page.getByRole("status").filter({ hasText: "점 / 190점" });
+  await expect(status).toContainText("80점 / 190점", { timeout: 90_000 });
+  await expect(status).toContainText("잎 50 / 100 · 딸기 30 / 90");
+  await expect(status).toContainText("최고 점수 갱신");
+  await expect(status).toContainText("우리 방 최고 80점 · 2위");
+
+  // 판정만 보낸다: 자리 코드 토큰, 잎 10장 모두 건강한 잎, 딸기 9장 모두 다 익음
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toEqual({
+    room: 1, token: fakeRoomToken(),
+    leaf: BATTLE_ANSWERS.leaf.map(() => ({ cls: "healthy", hold: false })),
+    ripeness: BATTLE_ANSWERS.ripeness.map(() => ({ cls: "ripe", hold: false })),
+  });
+  // 사진마다 판정 이름(⑧ 진단과 같은 이름·상한)과 맞힘·틀림 표시, 정답 낱말은 없다
+  await expect(page.getByText("건강한 잎 99.9%")).toHaveCount(10);
+  await expect(page.getByText("다 익음 99.9%")).toHaveCount(9);
+  await expect(page.getByText("맞힘", { exact: true })).toHaveCount(8);
+  await expect(page.getByText("틀림", { exact: true })).toHaveCount(11);
+  await expect(page.getByText(/^정답 /)).toHaveCount(0);
+  // 순위: 5번 방 1위, 우리 방 2위
+  const ranking = page.locator("section", { has: page.getByRole("heading", { name: "방별 순위" }) }).getByRole("listitem");
+  await expect(ranking).toHaveCount(2);
+  await expect(ranking.nth(0)).toContainText("1위5번 방120점 / 190점");
+  await expect(ranking.nth(1)).toContainText("2위1번 방80점 / 190점");
+  await expect(page.getByRole("button", { name: "다시 도전" })).toBeEnabled();
+});
+
+test("AI 성능 대결: 딸기 모델만 있으면 잎은 보내지 않는다(null) · 표가 없으면 점수만 보인다", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openBattlePage(page);
+  const posts: Record<string, unknown>[] = [];
+  await page.route("**/api/battle", (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: { tableMissing: true, rows: [], max: { leaf: 100, ripeness: 90 } } });
+    const body = route.request().postDataJSON();
+    posts.push(body);
+    const ripeness = scoreExam(BATTLE_ANSWERS.ripeness, body.ripeness);
+    return route.fulfill({ json: { score: ripeness.score, max: { leaf: 100, ripeness: 90 }, leaf: null, ripeness, saved: false, tableMissing: true } });
+  });
+  await seedModels(page, { ripeness: [10, 0, 0] });
+  await page.goto("/control/battle");
+  await skipIfNoDb(page);
+  await expect(page.getByText("잎 모델 · 없음")).toBeVisible();
+  await page.getByRole("button", { name: "대결 시작" }).click();
+  const status = page.getByRole("status").filter({ hasText: "점 / 190점" });
+  await expect(status).toContainText("30점 / 190점", { timeout: 90_000 });
+  await expect(status).toContainText("잎 - / 100 · 딸기 30 / 90");
+  await expect(status).toContainText("순위표가 아직 없어 점수만 보여요.");
+  expect(posts[0]).toMatchObject({ leaf: null });
+  expect((posts[0].ripeness as object[]).length).toBe(9);
+});
+
+test("AI 성능 대결: STEP 4 전에는 잠김 · 자리 코드 전·모델이 없으면 시작 못 함 · 375px 가로 넘침 없음 · 접근성 · 정답이 화면 스크립트에 없다", async ({ page }) => {
+  const s = seededState();
+  await openBattlePage(page, { token: false, state: { ...s, stations: { ...s.stations, camera: { active: false, payload: {} } } } });
+  await page.route("**/api/battle", (route) => route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } }));
+  await page.goto("/control/battle");
+  await expect(page.getByRole("heading", { name: "AI 성능 대결은 아직 잠겨 있어요" })).toBeVisible();
+  await expect(page.getByText("지금 3/4")).toBeVisible();
+
+  const page2 = await page.context().newPage();
+  await page2.setViewportSize({ width: 375, height: 812 });
+  await openBattlePage(page2, { token: false });
+  await page2.route("**/api/battle", (route) => route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } }));
+  const scripts: string[] = [];
+  page2.on("response", async (res) => {
+    if (res.request().resourceType() === "script") scripts.push(await res.text().catch(() => ""));
+  });
+  await page2.goto("/control/battle");
+  await expect(page2.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+  await skipIfNoDb(page2);
+  await expect(page2.getByText("딸기 모델 · 없음")).toBeVisible();
+  await expect(page2.getByRole("button", { name: "대결 시작" })).toBeDisabled();
+  await expect(page2.getByText("위 「자리 코드」를 넣으면 시작할 수 있어요.")).toBeVisible();
+  await expect(page2.getByText("STEP 2에서 잎 모델이나 딸기 모델을 학습해요.")).toBeVisible();
+  await expect(page2.getByText("아직 점수를 올린 방이 없어요.")).toBeVisible();
+
+  await page2.waitForTimeout(400);
+  const m = await page2.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+  expect(m[0]).toBeLessThanOrEqual(m[1]);
+  const axe = await new AxeBuilder({ page: page2 }).include("main").analyze();
+  expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => v.id)).toEqual([]);
+
+  expect(scripts.length).toBeGreaterThan(0);
+  for (const m of MODES) {
+    const seq = flat(JSON.stringify(BATTLE_ANSWERS[m]).slice(1, -1));
+    for (const js of scripts) expect(flat(js).replaceAll("'", '"')).not.toContain(seq);
+  }
+});
+
+test("전자칠판 보기 AI 성능 대결: 15방 순위가 한 화면에, 같은 점수는 같은 순위 · 표가 없으면 안내", async ({ page }) => {
+  await blockWrites(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const row = (room: number, score: number, leaf: number | null, ripe: number | null, t: string) => ({
+    room, score, leaf_score: leaf, ripe_score: ripe, correct: 0, held: 0, wrong: 0, updated_at: `2026-10-24T01:${t}:00Z`,
+  });
+  await page.route("**/api/battle", (route) =>
+    route.fulfill({ json: { rows: [row(3, 150, 80, 70, "10"), row(7, 172, 92, 80, "20"), row(11, 150, 90, 60, "05"), row(2, 70, null, 70, "30")], max: { leaf: 100, ripeness: 90 } } })
+  );
+  await page.goto("/teacher/board?view=battle");
+  await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+  if (await page.getByText("교육용 데이터베이스가 설정되지 않은").isVisible()) test.skip(true, "교육용 DB 미설정 빌드");
+  await expect(page.getByText("15개 방 중 4개 방이 도전했어요", { exact: false })).toBeVisible();
+  const rows = page.getByRole("row");
+  await expect(rows).toHaveCount(16);
+  await expect(rows.nth(1)).toContainText("1위7번172 / 1909280");
+  await expect(rows.nth(2)).toContainText("2위11번150 / 190"); // 같은 점수는 먼저 낸 방이 위, 순위는 같다
+  await expect(rows.nth(3)).toContainText("2위3번150 / 190");
+  await expect(rows.nth(4)).toContainText("4위2번70 / 190-70");
+  await expect(rows.nth(5)).toContainText("-1번-");
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+  await expect(page.getByRole("link", { name: "AI 성능 대결" })).toHaveAttribute("aria-current", "page");
+
+  const page2 = await page.context().newPage();
+  await blockWrites(page2);
+  await page2.route("**/api/battle", (route) => route.fulfill({ json: { tableMissing: true, rows: [], max: { leaf: 100, ripeness: 90 } } }));
+  await page2.goto("/teacher/board?view=battle");
+  await expect(page2.getByText("migration-012-battle.sql", { exact: false })).toBeVisible({ timeout: 30_000 });
+});

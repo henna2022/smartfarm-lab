@@ -1,11 +1,12 @@
 "use client";
 
-// ━━━ 전자칠판 보기 — 캡스톤 대결·공통 시험 순위판 (/teacher/board?view=farm|exam) ━━━
+// ━━━ 전자칠판 보기 — 캡스톤 대결·공통 시험·AI 성능 대결 순위판 (/teacher/board?view=farm|exam|battle) ━━━
 //   교실 앞 전자칠판(1920×1080·3840×2160)을 교실 뒤 6~8 m 에서 읽는 화면. /teacher 는 본문 폭 1200px 에
 //   다른 칸과 함께 길게 이어져 순위표가 몇 화면 아래에 있었다. 여기는 15개 방이 스크롤 없이
 //   한 화면에 들어가고, 글자는 화면 높이에 맞춰 커진다. 대결은 두 단(8+7)으로 나눠 행 글자를
 //   1080 에서 약 61px 로 키웠다(2026-10-20). 읽기만 한다(쓰기 경로 없음).
 //   ▸ 공통 시험은 마감 전에는 답안 낸 방 번호만, 마감하면 순위와 정답(/api/challenge status).
+//   ▸ AI 성능 대결은 방별 최고 점수만(/api/battle GET). 정답은 어디에도 없다.
 import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -17,6 +18,7 @@ import { ROOMS } from "@/lib/sim";
 import { fmtTime, useLang, type Lang } from "@/lib/lang";
 import { EXAM_POINTS } from "@/lib/examScore";
 import { mixedModes, modeOf, sortFarm } from "../farmRanking";
+import { fetchBattle, rankOf, sortBattle, type BattleMax, type BattleRow } from "@/app/control/battle/battleApi";
 
 const POLL_MS = 10_000;
 
@@ -24,6 +26,7 @@ const COPY = {
   ko: {
     farm: "자동 스마트팜 대결",
     exam: "AI 공통 시험",
+    battle: "AI 성능 대결",
     rank: "순위",
     growthRank: "생육 순위",
     room: "방",
@@ -49,6 +52,11 @@ const COPY = {
     notConfigured: "교육용 데이터베이스가 설정되지 않은 빌드예요.",
     farmMissing: "대결 순위표가 아직 없어요. migration-008-farm-scores.sql 을 실행해 주세요.",
     examMissing: "공통 시험 표가 아직 없어요. migration-009-challenge.sql 을 실행해 주세요.",
+    battleMissing: "AI 성능 대결 표가 아직 없어요. migration-012-battle.sql 을 실행해 주세요.",
+    battleTotal: "합계",
+    battleLeaf: "잎",
+    battleRipe: "딸기",
+    battlePosted: (n: number) => `15개 방 중 ${n}개 방이 도전했어요`,
     answer: (a: string) => `정답 ${a}`,
     photoStat: (ok: number, hold: number, wrong: number) => `맞힘 ${ok} · 보류 ${hold} · 틀림 ${wrong}`,
     photoAlt: (i: number) => `시험 사진 ${i}`,
@@ -56,6 +64,7 @@ const COPY = {
   en: {
     farm: "Automated farm battle",
     exam: "Common AI test",
+    battle: "AI performance battle",
     rank: "Rank",
     growthRank: "Growth rank",
     room: "Room",
@@ -81,6 +90,11 @@ const COPY = {
     notConfigured: "This build has no education database configured.",
     farmMissing: "The battle table isn't there yet. Run migration-008-farm-scores.sql.",
     examMissing: "The common test table isn't there yet. Run migration-009-challenge.sql.",
+    battleMissing: "The AI battle table isn't there yet. Run migration-012-battle.sql.",
+    battleTotal: "Total",
+    battleLeaf: "Leaf",
+    battleRipe: "Berry",
+    battlePosted: (n: number) => `${n} of 15 rooms have tried`,
     answer: (a: string) => `Answer: ${a}`,
     photoStat: (ok: number, hold: number, wrong: number) => `OK ${ok} · hold ${hold} · wrong ${wrong}`, // 표 머리와 같은 낱말
     photoAlt: (i: number) => `Test photo ${i}`,
@@ -423,21 +437,84 @@ function ExamView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: strin
   );
 }
 
+function BattleView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: string) => void }) {
+  const [data, setData] = useState<{ rows: BattleRow[]; max: BattleMax; missing: boolean } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [at, setAt] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      const r = await fetchBattle();
+      if (!alive) return;
+      setFailed(!r);
+      if (r) {
+        setData(r);
+        setAt(new Date().toISOString());
+      }
+    };
+    tick();
+    const id = setInterval(tick, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+  const rows = data?.rows ?? [];
+  const status = `${c.battlePosted(rows.length)}${at ? ` · ${c.updated(fmtTime(at, lang))}` : ""}`;
+  useEffect(() => onStatus(status), [status, onStatus]);
+
+  if (data?.missing) return <Banner text={c.battleMissing} />;
+  if (failed && !data) return <Banner text={c.failed} />;
+  const max = data?.max;
+  const missing = ROOMS.map(Number).filter((n) => !rows.some((r) => r.room === n));
+  const list = [...sortBattle(rows).map((r) => ({ room: r.room, r })), ...missing.map((room) => ({ room, r: null as BattleRow | null }))];
+  const heads = [c.rank, c.room, c.battleTotal, c.battleLeaf, c.battleRipe];
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-[1.2vh]">
+      {failed && <Banner text={c.failed} />}
+      <div role="table" className="grid min-h-0 flex-1 grid-cols-[14%_14%_28%_22%_22%] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
+        <div role="row" className={`contents font-bold text-txt2 ${HEAD_WRAP} ${T_HEAD[lang]}`}>
+          {heads.map((h, i) => (
+            <span key={h} role="columnheader" className={`bg-bg-main py-[1vh] ${i < 2 ? "px-[1vw] text-left" : "px-[1vw] text-right"}`}>
+              {h}
+            </span>
+          ))}
+        </div>
+        {list.map(({ room, r }, index) => {
+          const first = r && rankOf(rows, r.score) === 1;
+          const cell = `flex items-center whitespace-nowrap border-t-2 border-brd px-[1vw] leading-none ${T_ROW} ${first ? "bg-g5" : index % 2 === 1 ? "bg-bg-main" : ""}`;
+          const num = `${cell} justify-end font-mono font-extrabold tabular-nums`;
+          return (
+            <div role="row" key={room} className="contents">
+              <span role="cell" className={`${cell} font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>{r ? c.rankN(rankOf(rows, r.score)) : "-"}</span>
+              <span role="cell" className={`${cell} font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>{c.roomCell(room)}</span>
+              <span role="cell" className={`${num} ${r ? "text-g1" : "text-txt3"}`}>{r && max ? `${r.score} / ${max.leaf + max.ripeness}` : "-"}</span>
+              <span role="cell" className={`${num} ${r?.leaf_score != null ? "text-txt" : "text-txt3"}`}>{r?.leaf_score != null ? r.leaf_score : "-"}</span>
+              <span role="cell" className={`${num} ${r?.ripe_score != null ? "text-txt" : "text-txt3"}`}>{r?.ripe_score != null ? r.ripe_score : "-"}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Board() {
   const lang = useLang();
   const c = COPY[lang];
   const params = useSearchParams();
-  const view = params.get("view") === "exam" ? "exam" : "farm";
+  const v = params.get("view");
+  const view = v === "exam" || v === "battle" ? v : "farm";
   const [statusLine, setStatusLine] = useState("");
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-bg-main px-[2.5vw] py-[2.5vh] break-keep">
       <header className="mb-[2vh] flex items-center justify-between gap-[2vw]">
         <div className="min-w-0">
-          <h1 className="text-[min(4.8vh,3vw)] font-extrabold leading-tight text-g1">{view === "exam" ? c.exam : c.farm}</h1>
+          <h1 className="text-[min(4.8vh,3vw)] font-extrabold leading-tight text-g1">{c[view]}</h1>
           <p className={`mt-[0.5vh] font-bold text-txt2 text-[min(2.8vh,1.575vw)]`}>{statusLine}</p>
         </div>
         <nav className="flex shrink-0 gap-[0.8vw]">
-          {(["farm", "exam"] as const).map((v) => (
+          {(["farm", "exam", "battle"] as const).map((v) => (
             <a
               key={v}
               href={`/teacher/board?view=${v}`}
@@ -446,7 +523,7 @@ function Board() {
                 view === v ? "border-g1 bg-g1 text-bg-card" : "border-brd bg-bg-card text-txt2"
               }`}
             >
-              {v === "farm" ? c.farm : c.exam}
+              {c[v]}
             </a>
           ))}
         </nav>
@@ -456,6 +533,8 @@ function Board() {
           <Banner text={c.notConfigured} />
         ) : view === "exam" ? (
           <ExamView c={c} lang={lang} onStatus={setStatusLine} />
+        ) : view === "battle" ? (
+          <BattleView c={c} lang={lang} onStatus={setStatusLine} />
         ) : (
           <FarmView c={c} lang={lang} onStatus={setStatusLine} />
         )}
