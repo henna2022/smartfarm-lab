@@ -46,6 +46,9 @@ export interface EduDevice {
   // 스스로 null로 되돌린다(pump_on과 같은 1회성 규약). migration-003 이전 DB에는 없다.
   probe_pin: number | null;
   updated_at: string;
+  // 명령 시각(migration-010). 보드는 pump_on 만 되돌려 이 값이 남고, 매분 정리·선생님 초기화(서비스 키)는 함께 비운다(null).
+  // migration-010 전 DB 에는 칸이 없어 undefined 다
+  cmd_at?: string | null;
 }
 
 // DB에서 막 내려온 행 — 구 스키마면 pump_on(migration-002)·lcd_name·probe_pin(migration-003)이 없다
@@ -69,6 +72,7 @@ function normalizeDevice(row: RawDevice | undefined): EduDevice | null {
 // select 한다 (2초 폴링마다 400 응답을 반복하지 않기 위해 — 펌웨어의 3단계 폴백과 동일)
 let pumpColumnMissing = false;
 let exploreColumnsMissing = false; // lcd_name·probe_pin (migration-003)
+let cmdColumnMissing = false; // cmd_at (migration-010)
 
 /** DB에 pump_on 컬럼이 있다고 알려져 있는가 — false면 migration-002 실행 필요 */
 export function pumpColumnAvailable(): boolean {
@@ -201,6 +205,15 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
 
   // 없는 컬럼을 select 하면 PostgREST가 400을 던진다 → 한 단계 좁은 컬럼으로 재시도.
   // 마지막 폴백까지 실패하면 진짜 네트워크/설정 문제 → 원래 오류를 보존해 throw.
+  if (!cmdColumnMissing && !exploreColumnsMissing && !pumpColumnMissing) {
+    try {
+      const rows = await query(`${DEVICE_COLS_FULL},cmd_at`);
+      return normalizeDevice(rows[0]);
+    } catch (err) {
+      if (!isSchemaError(err)) throw err; // 일시 오류면 다음 폴링이 다시 시도한다
+      cmdColumnMissing = true; // migration-010 미적용 — 아래 단계로
+    }
+  }
   if (!exploreColumnsMissing && !pumpColumnMissing) {
     try {
       const rows = await query(DEVICE_COLS_FULL);

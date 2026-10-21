@@ -24,6 +24,7 @@ const ENV: Record<string, string | undefined> = {
   EDU_SUPABASE_SERVICE_KEY: "stub",
   EDU_TEST_SECRET: "e2e-pump-lock-secret-0123456789abcdef",
   EDU_TEST_PIN: "12345678",
+  EDU_RESET_PIN: "13579246",
   EDU_PUMP_LOCK: undefined,
 };
 const saved: Record<string, string | undefined> = {};
@@ -39,6 +40,7 @@ const lastReading = (ageMs: number | null) => () => json(ageMs == null ? [] : [{
 
 let device: typeof import("../app/api/device/route");
 let testMode: typeof import("../app/api/test-mode/route");
+let reset: typeof import("../app/api/reset/route");
 let signTestCookie: (exp: string) => string;
 
 test.describe.configure({ mode: "serial" });
@@ -59,6 +61,7 @@ test.beforeAll(async () => {
   // 환경변수를 바꾼 뒤에 불러야 모듈 머리의 값(URL·키·서명 비밀·비밀번호)이 목을 가리킨다
   device = await import("../app/api/device/route");
   testMode = await import("../app/api/test-mode/route");
+  reset = await import("../app/api/reset/route");
   ({ signTestCookie } = await import("../lib/testModeCookie"));
 });
 
@@ -307,5 +310,38 @@ test("수업 밖 잠금 중에는 짧은 비밀번호로 테스트 모드를 켜
   } finally {
     process.env.EDU_TEST_PIN = ENV.EDU_TEST_PIN;
     lock(false);
+  }
+});
+
+test("선생님 초기화는 서비스 키면 보드 명령 시각(cmd_at)도 비우고, 그 칸이 없는 DB(400)면 빼고 다시 보낸다", async () => {
+  const run = async () => {
+    calls = [];
+    const res = await reset.POST(
+      new NextRequest("http://localhost/api/reset", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "10.7.7.7" },
+        body: JSON.stringify({ pin: "13579246" }),
+      })
+    );
+    const { results } = (await res.json()) as { results: { target: string; ok: boolean }[] };
+    const patches = calls.filter((c) => c.method === "PATCH" && c.url.includes("/rest/v1/devices")).map((c) => JSON.parse(c.body ?? "{}"));
+    return { devices: results.find((r) => r.target === "devices"), patches };
+  };
+  const savedReply = patchReply;
+  try {
+    patchReply = () => json([]);
+    const ok = await run();
+    expect(ok.devices).toMatchObject({ ok: true });
+    expect(ok.patches).toEqual([expect.objectContaining({ pump_on: false, probe_pin: null, cmd_at: null })]);
+    // migration-010 전 DB: 없는 칸을 쓰면 PostgREST 가 400(PGRST204)
+    patchReply = () => (calls.at(-1)?.body?.includes("cmd_at") ? json({ code: "PGRST204" }, 400) : json([]));
+    const old = await run();
+    expect(old.devices).toMatchObject({ ok: true });
+    expect(old.patches).toHaveLength(2);
+    expect(old.patches[0]).toHaveProperty("cmd_at", null);
+    expect(old.patches[1]).not.toHaveProperty("cmd_at");
+    expect(old.patches[1]).toMatchObject({ pump_on: false, probe_pin: null });
+  } finally {
+    patchReply = savedReply;
   }
 });

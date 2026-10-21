@@ -225,16 +225,13 @@ export async function POST(req: NextRequest) {
   // 보드 제어 상태 — 지우는 게 아니라 기본값으로 되돌린다 (행 자체는 시드라 유지)
   //   migration-005 적용 후에는 anon 으로 되돌릴 수 없다(끄는 방향만 허용하되
   //   lcd_name 은 잠긴다) → 이것도 서비스 키가 필요해진다.
-  const devPatch = await call("devices?id=like.esp32-*", {
-    method: "PATCH",
-    body: JSON.stringify({
-      led_on: false,
-      fan_on: false,
-      pump_on: false,
-      lcd_name: null,
-      probe_pin: null,
-    }),
-  });
+  //   서비스 키면 명령 시각(cmd_at, migration-010)도 비운다. STEP 3 화면은 cmd_at 이 비었으면 보드가 아니라 정리·초기화가
+  //   지운 것(물 안 나옴)으로 본다. anon 은 이 칸 쓰기 권한이 없고, migration-010 전 DB 에는 칸이 없어 400 이면 빼고 다시 보낸다.
+  const devReset = { led_on: false, fan_on: false, pump_on: false, lcd_name: null, probe_pin: null };
+  const patchDevices = (body: object) =>
+    call("devices?id=like.esp32-*", { method: "PATCH", body: JSON.stringify(body) });
+  let devPatch = await patchDevices(SERVICE_KEY ? { ...devReset, cmd_at: null } : devReset);
+  if (SERVICE_KEY && devPatch.status === 400) devPatch = await patchDevices(devReset);
   if (!devPatch.ok) {
     note("devices", devPatch);
   } else {

@@ -822,6 +822,7 @@ function RealSensorLab({
   const pumpMineRef = useRef(false); // 지금 켜진 pump_on 을 이 탭이 보냈는가(완료 판정용)
   const pumpCheckFromRef = useRef(0); // 이 로컬 시각 뒤에 도착한 측정값이면 보드가 급수를 마친 것
   const pumpCheckUntilRef = useRef(0); // 이때까지 측정값이 안 오면 자동 취소로 본다
+  const pumpPrevAtRef = useRef<string | null>(null); // 확인 중에 앞당겨 찍기 전 급수 시각(취소로 끝나면 되돌린다)
 
   // 신선도 배지용 1초 시계
   useEffect(() => {
@@ -900,6 +901,13 @@ function RealSensorLab({
     };
   }, [room, deviceId]);
 
+  // PATCH 응답을 반영한다. 누르기 직전에 출발한 폴링이 이 응답보다 늦게 도착하면 옛 값(예: pump_on=false)으로 덮어
+  // 「급수를 마쳤어요」가 뜨고 버튼이 풀린다. 진행 중인 폴링 응답은 위 순서 역전 가드로 버리고, 다음 폴링은 PATCH 반영 뒤에 출발한다
+  const applyPatched = (d: EduDevice) => {
+    pollSeqRef.current++;
+    setDevice(d);
+  };
+
   // LED 토글 → devices.led_on PATCH → 보드가 폴링으로 읽어 실제 LED 반영
   const toggleLed = async () => {
     if (ledPending) return;
@@ -909,7 +917,7 @@ function RealSensorLab({
     try {
       const updated = await setDeviceLed(deviceId, want);
       if (updated) {
-        setDevice(updated);
+        applyPatched(updated);
         setLedMsg(
           want
             ? withStaleNote(
@@ -939,7 +947,7 @@ function RealSensorLab({
     try {
       const updated = await setDeviceFan(deviceId, want);
       if (updated) {
-        setDevice(updated);
+        applyPatched(updated);
         setFanMsg(
           want
             ? withStaleNote(
@@ -966,8 +974,9 @@ function RealSensorLab({
   const pumpSupported = pumpColumnAvailable(); // false면 DB에 migration-002 미적용
   // pump_on 을 false 로 되돌리는 것은 보드의 자가 리셋, migration-010 매분 정리, 선생님 초기화(/api/reset)뿐이다.
   // PUMP_MAX_LOCK_MS 뒤에는 「보드 응답 기다리는 중」, 그 뒤 PUMP_STUCK_MS 동안도 그대로면 정리가 안 도는 것이라 선생님을 부르게 한다.
-  // delayMs: 이 탭이 보내지 않은 명령은 이미 기다린 만큼 뺀다(아래 pumpOn 효과)
-  const armPumpTimer = (delayMs = PUMP_MAX_LOCK_MS) => {
+  // ageMs: 이 탭이 보내지 않은 명령이 이미 기다린 시간(아래 pumpOn 효과). 두 타이머 모두 그만큼 당긴다
+  const armPumpTimer = (ageMs = 0) => {
+    const delayMs = Math.max(0, PUMP_MAX_LOCK_MS - ageMs);
     if (pumpTimer.current) clearTimeout(pumpTimer.current);
     pumpTimer.current = setTimeout(() => {
       setPumpNoResponse(true);
@@ -982,7 +991,7 @@ function RealSensorLab({
       pumpTimer.current = setTimeout(() => {
         pumpTimer.current = null;
         setPumpMsg(pick(lang, "자동 취소가 되지 않았어요. 선생님께 알려 주세요.", "It wasn't cancelled automatically. Please tell your teacher."));
-      }, PUMP_STUCK_MS);
+      }, Math.max(0, PUMP_MAX_LOCK_MS + PUMP_STUCK_MS - ageMs - delayMs));
     }, delayMs);
   };
   const runPump = async () => {
@@ -1008,7 +1017,7 @@ function RealSensorLab({
     try {
       const updated = await startDevicePump(deviceId);
       if (updated) {
-        setDevice(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
+        applyPatched(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
         markPumpSent(room); // 23번 탐구·캡스톤 연동이 같은 시각을 보고 쿨다운을 안내한다
         pumpMineRef.current = true;
         armPumpTimer(); // PUMP_MAX_LOCK_MS 안에 안 풀리면 「보드 응답 기다리는 중」으로 바꾼다
@@ -1052,11 +1061,12 @@ function RealSensorLab({
   useEffect(() => {
     if (pumpOn) {
       // 이 탭이 보낸 게 아니라(새로고침·다른 탭에서 이미 true였던 값을 지금 처음
-      // 보는 경우도) 타이머가 아직 없으면 여기서도 같은 최대 대기를 건다. 명령이 이미 기다린 시간(updated_at 나이)은 빼서,
-      // 오래 남은 명령을 「급수 중」으로 30초 더 보이지 않는다. LED·팬 명령도 updated_at 을 찍어 실제보다 짧게 잴 수는 있다
+      // 보는 경우도) 타이머가 아직 없으면 여기서도 같은 최대 대기를 건다. 명령이 이미 기다린 시간(명령 시각 cmd_at, 칸이 없는
+      // DB 면 updated_at 나이)은 빼서, 오래 남은 명령을 「급수 중」으로 30초 더 보이거나 2분 안내를 3분 30초 더 보이지 않는다.
+      // updated_at 은 LED·팬 명령에도 찍혀 실제보다 짧게 잴 수는 있다
       if (!pumpRunningRef.current && !pumpTimer.current) {
-        const age = serverNow() - Date.parse(device?.updated_at ?? "");
-        armPumpTimer(Number.isFinite(age) ? Math.min(PUMP_MAX_LOCK_MS, Math.max(0, PUMP_MAX_LOCK_MS - age)) : PUMP_MAX_LOCK_MS);
+        const age = serverNow() - Date.parse(device?.cmd_at ?? device?.updated_at ?? "");
+        armPumpTimer(Number.isFinite(age) ? Math.max(0, age) : 0);
       }
       pumpRunningRef.current = true;
     } else if (pumpRunningRef.current) {
@@ -1067,7 +1077,8 @@ function RealSensorLab({
       }
       // 되돌린 주체가 보드가 아닐 수 있다: migration-010 매분 정리가 명령 시각부터 2분 넘게 안 가져간 명령을 지운다(물은 안 나왔다).
       // 이 탭이 보낸 명령이 PUMP_MAX_LOCK_MS 안에 풀렸으면 보드다(정리는 2분 뒤에야 지운다). 응답 없음이었거나 이 탭이 보낸
-      // 명령이 아니면(새로고침·다른 화면) 바로는 알 수 없다. 펌웨어는 급수하고 pump_on 을 되돌린 **다음에** 측정값을 보내므로
+      // 명령이 아니면(새로고침·다른 화면) 명령 시각(cmd_at)이 비었는지로 정리·초기화를 먼저 가른다. 남아 있거나 칸이 없는
+      // DB(migration-010 전)면 바로는 알 수 없다. 펌웨어는 급수하고 pump_on 을 되돌린 **다음에** 측정값을 보내므로
       // (firmware/src/main.cpp loop), 그 뒤 새 측정값이 PUMP_CHECK_MS 안에 오는지 본다(아래 확인 효과).
       // 측정값과 pump_on 은 한 폴링에서 따로 읽으므로 측정값이 한 폴링 먼저 보였을 수 있어, 한 폴링 앞부터 센다.
       const mine = pumpMineRef.current;
@@ -1077,7 +1088,11 @@ function RealSensorLab({
       const now = Date.now();
       const from = now - POLL_MS - 1000;
       const onTime = mine && !noResponse;
-      if (onTime || (lastArrivalAt != null && lastArrivalAt >= from)) {
+      if (!onTime && device?.cmd_at === null) {
+        // 매분 정리·선생님 초기화는 명령 시각까지 비운다(보드는 pump_on 만 되돌려 남는다). 물은 안 나왔으니 확인 창 없이 끝내고
+        // 가드도 찍지 않는다. 확인 창을 열면 정리 뒤 막 켜진 보드의 첫 측정값을 급수 뒤 측정값으로 잘못 본다
+        setPumpMsg(pumpCancelledText(lang));
+      } else if (onTime || (lastArrivalAt != null && lastArrivalAt >= from)) {
         // 늦게 급수했거나 이 탭이 보내지 않은 명령이면 첫 누름 기준(또는 기록 없음)이던 95초 가드를 지금부터 다시 센다.
         // 보드 쿨다운 55초는 급수를 시작한 순간부터라, 그대로 두면 곧바로 누른 급수·23번·캡스톤을 보드가 조용히 건너뛴다
         if (!onTime) markPumpSent(room);
@@ -1085,6 +1100,9 @@ function RealSensorLab({
       } else {
         pumpCheckFromRef.current = from;
         pumpCheckUntilRef.current = now + PUMP_CHECK_MS;
+        // 확인하는 동안에도 보드가 방금 급수했을 수 있다(55초 쿨다운 중). 23번 탐구·캡스톤 연동 가드가 열려 있으면 그 사이 보낸
+        // 신호를 보드가 조용히 건너뛰므로 지금 찍어 두고, 취소로 끝나면 되돌린다
+        pumpPrevAtRef.current = markPumpSent(room);
         setPumpChecking(true);
         setPumpMsg(pick(lang, "보드가 급수했는지 확인하는 중이에요. 길면 50초쯤 걸려요.", "Checking whether the board watered. This can take up to about 50 seconds."));
       }
@@ -1102,6 +1120,7 @@ function RealSensorLab({
       return;
     }
     const t = setTimeout(() => {
+      undoPumpSent(room, pumpPrevAtRef.current);
       setPumpChecking(false);
       setPumpMsg(pumpCancelledText(lang));
     }, Math.max(0, pumpCheckUntilRef.current - Date.now()));
@@ -1127,7 +1146,7 @@ function RealSensorLab({
     try {
       const updated = await setDeviceLcdName(deviceId, res.value);
       if (updated) {
-        setDevice(updated);
+        applyPatched(updated);
         setLcdOk(pick(lang, "UPDATE 1: 1개 행이 바뀌었어요", "UPDATE 1: 1 row changed"));
         setLcdDone(true);
         setLcdMsg(
@@ -1171,7 +1190,7 @@ function RealSensorLab({
     try {
       const updated = await setDeviceLcdName(deviceId, null);
       if (updated) {
-        setDevice(updated);
+        applyPatched(updated);
         setLcdMsg(
           withStaleNote(
             "값을 null로 되돌렸어요. 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
@@ -1231,7 +1250,7 @@ function RealSensorLab({
     try {
       const updated = await sendProbePin(deviceId, n);
       if (updated) {
-        setDevice(updated);
+        applyPatched(updated);
         setTriedPins((s) => new Set(s).add(n));
         setProbeOk(pick(lang, "UPDATE 1: 1개 행이 바뀌었어요", "UPDATE 1: 1 row changed"));
         setProbeMsg(

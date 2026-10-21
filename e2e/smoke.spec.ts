@@ -1413,12 +1413,13 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
   // ━━━ STEP 3 ⑤ 물 주기 완료 판정 (2026-10-21) ━━━
   //   pump_on 을 false 로 되돌리는 것은 보드(급수 4초 뒤)와 migration-010 매분 정리(명령 시각부터 2분 넘게 안 가져간 명령) 둘이다.
-  //   펌웨어는 급수하고 pump_on 을 되돌린 다음에 측정값을 보내므로, 응답 없음 뒤 풀린 명령은 그 뒤 측정값이 오는지로 가른다.
+  //   정리는 명령 시각(cmd_at)도 비우고 보드는 pump_on 만 되돌리므로, cmd_at 이 비면 바로 취소다. cmd_at 이 남았거나 칸이 없는
+  //   DB(migration-010 전, cmdCol:false)면 펌웨어가 급수하고 pump_on 을 되돌린 다음에 측정값을 보내므로 그 뒤 측정값이 오는지로 가른다.
   //   보드·DB 는 전부 목이고, 30초·50초·3분 30초 기다림은 page.clock 으로 민다.
   //   pendingFor 를 주면 그만큼 묵은 급수 명령이 남은 채(다른 화면이 보냈거나 새로고침) 열고 누르지 않는다.
-  async function openPumpStep(page: Page, { pendingFor }: { pendingFor?: number } = {}) {
-    const board = { pumpOn: pendingFor != null, newestId: 100, readingAt: Date.now() };
+  async function openPumpStep(page: Page, { pendingFor, cmdCol = true }: { pendingFor?: number; cmdCol?: boolean } = {}) {
     const cmdAt = new Date(Date.now() - (pendingFor ?? 0)).toISOString();
+    const board = { pumpOn: pendingFor != null, newestId: 100, readingAt: Date.now(), cmdAt: pendingFor != null ? cmdAt : (null as string | null) };
     const pumpSends: unknown[] = [];
     await page.clock.install();
     await lockRoom(page);
@@ -1436,15 +1437,18 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       })
     );
     await page.route("**/rest/v1/devices**", (route) =>
-      route.fulfill({ json: [deviceRow({ pump_on: board.pumpOn, lcd_name: "HANA", ...(pendingFor != null && { updated_at: cmdAt }) })] })
+      route.fulfill({
+        json: [deviceRow({ pump_on: board.pumpOn, lcd_name: "HANA", ...(pendingFor != null && { updated_at: cmdAt }), ...(cmdCol && { cmd_at: board.cmdAt }) })],
+      })
     );
     await page.route("**/api/device", (route) => {
       const { patch } = route.request().postDataJSON() as { patch: Record<string, unknown> };
       if (patch.pump_on === true) {
         pumpSends.push(patch);
         board.pumpOn = true;
+        board.cmdAt = new Date().toISOString();
       }
-      return route.fulfill({ json: [deviceRow({ pump_on: board.pumpOn, lcd_name: "HANA" })] });
+      return route.fulfill({ json: [deviceRow({ pump_on: board.pumpOn, lcd_name: "HANA", ...(cmdCol && { cmd_at: board.cmdAt }) })] });
     });
     await page.goto("/control/sensor");
     const realBadge = page.getByText("실물 모드").first();
@@ -1476,8 +1480,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("4d. STEP 3 ⑤ 물 주기 — 응답 없던 보드가 다시 붙어 급수하면(측정값이 뒤따라 옴) 「급수를 마쳤어요」, 곧바로 다시 누르면 쉬는 중이라 보내지 않는다", async ({ page }) => {
     const { board, pumpSends } = await openPumpStep(page);
     await page.clock.fastForward(69_000); // 첫 누름 100초 뒤에야 붙는다(첫 누름 기준 95초 가드는 이미 지난 때)
-    board.pumpOn = false; // 보드가 4초 급수하고 스스로 되돌렸다
+    board.pumpOn = false; // 보드가 4초 급수하고 스스로 되돌렸다(cmd_at 은 남는다)
     await expect(pumpStatus(page)).toContainText("보드가 급수했는지 확인하는 중이에요", { timeout: 10_000 });
+    // 확인하는 동안에도 23번 탐구·캡스톤 가드가 닫혀 있게 급수 시각을 지금으로 찍는다
+    expect(await page.evaluate(() => Date.now() - Number(localStorage.getItem("dg_pumpat:1")))).toBeLessThan(5_000);
     await page.waitForTimeout(3_000);
     board.newestId = 101; // 그다음에 측정값을 보낸다(firmware/src/main.cpp loop)
     board.readingAt = Date.now();
@@ -1488,8 +1494,26 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(pumpSends).toHaveLength(1);
   });
 
-  test("4e. STEP 3 ⑤ 물 주기 — 매분 정리가 남은 명령을 지우면(측정값 없음) 50초 뒤 「자동으로 취소됐어요」", async ({ page }) => {
-    const { board } = await openPumpStep(page);
+  test("4e. STEP 3 ⑤ 물 주기 — 매분 정리가 명령 시각까지 지우면 바로 「자동으로 취소됐어요」, 그 뒤 켜진 보드의 첫 측정값을 급수로 보지 않는다", async ({ page }) => {
+    const { board, pumpSends } = await openPumpStep(page);
+    await page.clock.fastForward(94_000); // 첫 누름 125초 뒤 정리가 지웠다
+    board.pumpOn = false;
+    board.cmdAt = null;
+    await expect(pumpStatus(page)).toContainText("자동으로 취소됐어요", { timeout: 10_000 });
+    await expect(pumpStatus(page)).not.toContainText("확인하는 중");
+    // 막 켜진 보드는 남은 명령이 없어 급수하지 않고 측정값만 보낸다(firmware/src/main.cpp loop)
+    board.newestId = 101;
+    board.readingAt = Date.now();
+    await page.waitForTimeout(5_000);
+    await expect(pumpStatus(page)).toContainText("자동으로 취소됐어요");
+    // 가드를 다시 걸지 않았으니 바로 보낼 수 있다(쉬는 중 아님)
+    await page.getByRole("button", { name: "물 주기 (펌프 4초)" }).click();
+    await expect(page.getByRole("button", { name: "급수 중… (4초)" })).toBeDisabled();
+    expect(pumpSends).toHaveLength(2);
+  });
+
+  test("4e-2. STEP 3 ⑤ 물 주기 — 명령 시각 칸이 없는 DB(migration-010 전)에서 남은 명령이 지워지면(측정값 없음) 50초 뒤 「자동으로 취소됐어요」", async ({ page }) => {
+    const { board } = await openPumpStep(page, { cmdCol: false });
     board.pumpOn = false; // 정리가 지웠다. 보드는 여전히 꺼져 있다
     await expect(pumpStatus(page)).toContainText("보드가 급수했는지 확인하는 중이에요", { timeout: 10_000 });
     await page.clock.fastForward(21_000);
@@ -1505,6 +1529,13 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("△ 보드 응답 없음")).toBeVisible();
     await page.clock.fastForward(211_000); // 매분 정리가 돌지 않는다(pg_cron 꺼짐)
     await expect(page.getByRole("status").filter({ hasText: "자동 취소가 되지 않았어요. 선생님께 알려 주세요." })).toBeVisible();
+    await expect(page.getByRole("button", { name: "보드 응답 기다리는 중" })).toBeDisabled();
+    expect(pumpSends).toHaveLength(0);
+  });
+
+  test("4f-2. STEP 3 ⑤ 물 주기 — 명령 시각부터 4분 넘게 남은 명령으로 열면 곧바로 「선생님께 알려 주세요」", async ({ page }) => {
+    const { pumpSends } = await openPumpStep(page, { pendingFor: 600_000 });
+    await expect(page.getByRole("status").filter({ hasText: "자동 취소가 되지 않았어요. 선생님께 알려 주세요." })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole("button", { name: "보드 응답 기다리는 중" })).toBeDisabled();
     expect(pumpSends).toHaveLength(0);
   });
