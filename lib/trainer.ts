@@ -9,13 +9,13 @@
 //   ▸ 특징 추출기 가중치는 public/models/ 에 셀프호스팅 — 런타임에 외부
 //     네트워크(tfhub/CDN)로 절대 나가지 않는다 (과학관 방화벽 안전).
 //     출처: TF-Hub imagenet/mobilenet_v2_050_224/feature_vector/3 (uint8 양자화, 약 2.8MB)
-//   ▸ 학습된 헤드는 방 번호별 IndexedDB 에 저장 → STEP 4(웹캠 판정)에서 재사용.
+//   ▸ 학습된 헤드는 방 번호·모드(잎·딸기)별 IndexedDB 에 저장 → 카메라 판정에서 재사용.
 //   ▸ tfjs 는 이 모듈을 dynamic import 하는 페이지에서만 로드된다 (초기 번들 제외).
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import * as tf from "@tensorflow/tfjs";
 import { safeGet, safeSet, safeRemove } from "@/lib/sim";
-import { HOLD_THRESHOLD, RANGE_MASS, CLASS_NAMES, modelMetaKey as metaKey, type TaskKey } from "./leafModelConstants";
+import { HOLD_THRESHOLD, RANGE_MASS, CLASS_NAMES, modelMetaKey as metaKey, taskMetaKey, type TaskKey } from "./leafModelConstants";
 
 export const IMG_SIZE = 224; // MobileNet 입력 크기
 export const EMBED_DIM = 1280; // 특징 추출기 출력(임베딩) 차원
@@ -24,7 +24,8 @@ export const EMBED_DIM = 1280; // 특징 추출기 출력(임베딩) 차원
 export { HOLD_THRESHOLD };
 
 const MODEL_URL = "/models/mobilenet_v2_050_224/model.json";
-const headUrl = (room: string) => `indexeddb://dg-leaf-head:${room}`;
+const legacyHeadUrl = (room: string) => `indexeddb://dg-leaf-head:${room}`; // 옛 단일 슬롯
+const headUrl = (room: string, mode: TaskKey) => `indexeddb://dg-head-${mode}:${room}`;
 
 /** STEP 2 에서 저장하는 학습 모델 메타데이터 (STEP 4 표시용) */
 export interface ModelMeta {
@@ -356,30 +357,73 @@ export async function predictImage(
   return predictEmbedding(head, await embedImage(src), classNames, opts);
 }
 
-// ━━━ 방 번호별 모델 저장/불러오기 (IndexedDB) ━━━
+// ━━━ 방 번호·모드별 모델 저장/불러오기 (IndexedDB) ━━━
+//   잎 질병·딸기 익음 모델을 모드마다 따로 둔다 — 모드를 바꿔도 다른 모드의 모델이 지워지지 않는다.
+
+/** STEP 2 학습 모드 — 모델 저장 자리를 가른다 */
+export type VisionMode = TaskKey;
 
 // 메모리 폴백 — IndexedDB가 막힌 PC(키오스크·시크릿 모드 등)에서도 "같은 탭" 안에서는
-// STEP 2 → STEP 4 연계가 끊기지 않도록, 마지막 학습 head를 방 번호와 함께 모듈에 보관한다.
+// 학습 → 카메라 판정이 끊기지 않도록, 모드별 마지막 학습 head를 모듈에 보관한다.
 // (dynamic import 모듈은 탭 안에서 1회만 로드되므로 페이지 이동에도 유지된다)
-let lastHeadInMemory: { room: string; head: tf.LayersModel; meta: ModelMeta } | null =
-  null;
+const headsInMemory = new Map<string, { head: tf.LayersModel; meta: ModelMeta }>();
+const memKey = (room: string, mode: VisionMode) => `${mode}:${room}`;
+
+// 옛 단일 슬롯(방마다 모델 하나)에 저장된 모델 — 그 메타의 모드 자리로 한 번 옮긴다(방마다 탭에서 한 번).
+//   모드 자리에 이미 모델이 있으면 옛것은 버린다. IndexedDB 에 모델이 없어도(저장이 막혔던 PC) 메타는 옮겨
+//   예전과 같이 「메타는 있는데 모델을 못 불러옴」으로 보이게 한다.
+const legacyMode = (raw: string): VisionMode => {
+  try {
+    return JSON.parse(raw)?.task === "ripeness" ? "ripeness" : "leaf";
+  } catch {
+    return "leaf";
+  }
+};
+const migrations = new Map<string, Promise<void>>();
+function migrateLegacy(room: string): Promise<void> {
+  let p = migrations.get(room);
+  if (!p) {
+    p = (async () => {
+      const raw = safeGet(metaKey(room));
+      if (!raw) return;
+      const mode = legacyMode(raw);
+      if (!safeGet(taskMetaKey(room, mode))) {
+        try {
+          await tf.io.moveModel(legacyHeadUrl(room), headUrl(room, mode));
+        } catch {
+          /* 옛 모델이 IndexedDB 에 없음 — 메타만 옮긴다 */
+        }
+        safeSet(taskMetaKey(room, mode), raw);
+      } else {
+        await tf.io.removeModel(legacyHeadUrl(room)).catch(() => undefined);
+      }
+      safeRemove(metaKey(room));
+    })();
+    migrations.set(room, p);
+  }
+  return p;
+}
 
 export async function saveHead(
   room: string,
   head: tf.LayersModel,
-  meta: ModelMeta
+  meta: ModelMeta,
+  mode: VisionMode
 ): Promise<void> {
-  // IndexedDB 성공 여부와 무관하게 메모리·메타부터 남긴다 (같은 탭 폴백 + STEP 4 안내용)
+  await migrateLegacy(room); // 옛 슬롯이 같은 모드면 새 모델을 덮어쓰지 않게 먼저 옮긴다
+  // IndexedDB 성공 여부와 무관하게 메모리·메타부터 남긴다 (같은 탭 폴백 + 화면 안내용)
   const scope = scopes.get(head);
-  if (scope && !meta.scope) meta = { ...meta, scope };
-  lastHeadInMemory = { room, head, meta };
-  safeSet(metaKey(room), JSON.stringify(meta));
-  await head.save(headUrl(room)); // 실패 시 throw — 호출부가 조용히 넘겨도 폴백은 이미 확보됨
+  meta = { ...meta, task: mode, ...(scope && !meta.scope ? { scope } : {}) };
+  headsInMemory.set(memKey(room, mode), { head, meta });
+  safeSet(taskMetaKey(room, mode), JSON.stringify(meta));
+  await head.save(headUrl(room, mode)); // 실패 시 throw — 호출부가 조용히 넘겨도 폴백은 이미 확보됨
 }
 
-export function getMeta(room: string): ModelMeta | null {
+export function getMeta(room: string, mode: VisionMode): ModelMeta | null {
   try {
-    const raw = safeGet(metaKey(room));
+    // 아직 옮기지 않은 옛 단일 슬롯도 같은 모드면 읽는다(옮기기는 loadHead 가 한다)
+    const old = safeGet(metaKey(room));
+    const raw = safeGet(taskMetaKey(room, mode)) ?? (old && legacyMode(old) === mode ? old : null);
     const meta = raw ? (JSON.parse(raw) as ModelMeta) : null;
     // 학습 범위가 없는 예전 모델은 모르는 장면도 판정해 버리므로 없는 것으로 보고 다시 학습하게 한다
     return meta?.scope ? meta : null;
@@ -389,39 +433,42 @@ export function getMeta(room: string): ModelMeta | null {
 }
 
 export async function loadHead(
-  room: string
+  room: string,
+  mode: VisionMode
 ): Promise<{ head: tf.LayersModel; meta: ModelMeta } | null> {
-  const meta = getMeta(room);
+  await migrateLegacy(room);
+  const meta = getMeta(room, mode);
   if (meta) {
     try {
-      const head = await tf.loadLayersModel(headUrl(room));
+      const head = await tf.loadLayersModel(headUrl(room, mode));
       if (meta.scope) scopes.set(head, meta.scope);
       return { head, meta };
     } catch {
       /* IndexedDB 가 지워졌거나 접근 불가 — 아래 메모리 폴백으로 */
     }
   }
-  // 같은 탭에서 STEP 2를 마친 경우 — IndexedDB 없이도 메모리의 head를 그대로 쓴다
-  const mem = lastHeadInMemory;
-  if (mem && mem.room === room) {
+  // 같은 탭에서 학습을 마친 경우 — IndexedDB 없이도 메모리의 head를 그대로 쓴다
+  const mem = headsInMemory.get(memKey(room, mode));
+  if (mem) {
     try {
       mem.head.getWeights(); // 재학습 등으로 dispose 됐으면 여기서 throw
       return { head: mem.head, meta: mem.meta };
     } catch {
-      lastHeadInMemory = null;
+      headsInMemory.delete(memKey(room, mode));
     }
   }
   return null;
 }
 
-export async function deleteHead(room: string): Promise<void> {
+export async function deleteHead(room: string, mode: VisionMode): Promise<void> {
+  await migrateLegacy(room); // 옛 슬롯이 남아 있으면 지운 모델이 getMeta 로 되살아난다
   try {
-    await tf.io.removeModel(headUrl(room));
+    await tf.io.removeModel(headUrl(room, mode));
   } catch {
     /* 저장된 모델이 없으면 무시 */
   }
-  if (lastHeadInMemory?.room === room) lastHeadInMemory = null;
-  safeRemove(metaKey(room));
+  headsInMemory.delete(memKey(room, mode));
+  safeRemove(taskMetaKey(room, mode));
 }
 
 // ━━━ 유틸: URL → HTMLImageElement ━━━

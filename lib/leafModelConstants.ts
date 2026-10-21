@@ -102,8 +102,10 @@ export function ripenessPercent(probs: number[]): number {
   return Math.round(probs.reduce((sum, p, i) => sum + p * [0, 50, 100][i], 0));
 }
 
-/** STEP 2 저장 모델 메타의 저장 키 — lib/trainer 와, tfjs 없이 먼저 읽는 화면이 같이 쓴다 */
+/** 옛 단일 슬롯(방마다 모델 하나) 메타 키 — lib/trainer 가 처음 읽을 때 그 메타의 모드 자리(taskMetaKey)로 옮긴다 */
 export const modelMetaKey = (room: string) => `dg_leaf_model_meta:${room}`;
+/** STEP 2 모드별 저장 모델 메타 키 — 잎·딸기 모델을 따로 둔다. lib/trainer 와, tfjs 없이 먼저 읽는 화면이 같이 쓴다 */
+export const taskMetaKey = (room: string, task: TaskKey) => `dg_model_meta_${task}:${room}`;
 
 /** 저장 모델의 모드 — tfjs 를 받기 전에 동기로 읽어 첫 화면 문구부터 모드에 맞춘다 */
 export function savedModelTask(room: string): TaskKey | undefined {

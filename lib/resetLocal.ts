@@ -16,7 +16,7 @@ async function resetRoomData(room: string): Promise<void> {
   resetRoom(room);
   try {
     const trainer = await import("@/lib/trainer");
-    await trainer.deleteHead(room);
+    await Promise.all([trainer.deleteHead(room, "leaf"), trainer.deleteHead(room, "ripeness")]);
   } catch {
     /* tfjs 로드 실패·IndexedDB 차단 — 진행 상태는 이미 지워졌으니 그대로 진행 */
   }

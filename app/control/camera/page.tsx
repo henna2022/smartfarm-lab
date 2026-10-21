@@ -565,7 +565,8 @@ export default function CameraStationPage() {
         setModelStatus("loading");
         setModelMeta(null);
         setBlockedTask(undefined);
-        const loaded = await t.loadHead(room);
+        const mode = roomUsesRipeness(room) ? "ripeness" : "leaf"; // 모드별 모델 중 이 방이 고른 모드
+        const loaded = await t.loadHead(room, mode);
         if (!aliveFlag) return;
         if (loaded) {
           modelRef.current = loaded;
@@ -575,7 +576,7 @@ export default function CameraStationPage() {
           t.loadExtractor().catch(() => undefined);
         } else {
           // 메타는 있는데 모델 로드 실패 → IndexedDB가 제한된 PC (새 탭/새로고침 상태)
-          const meta = t.getMeta(room);
+          const meta = t.getMeta(room, mode);
           setBlockedTask(meta?.task);
           setModelStatus(meta ? "blocked" : "none");
         }

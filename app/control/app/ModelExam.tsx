@@ -232,9 +232,9 @@ export function ModelExam({ room }: { room: string }) {
     if (!meta || !list) return;
     setError(null);
     const t = await import("@/lib/trainer");
-    const loaded = await t.loadHead(room);
-    if (!loaded) return setError(c.noModel);
-    if ((loaded.meta.task ?? "leaf") !== meta.mode) return setError(c.wrongMode(meta.mode));
+    const loaded = await t.loadHead(room, meta.mode);
+    // 모델은 모드별로 저장된다 — 다른 모드 모델만 있으면 「이 시험은 ○○ 모델용」으로 안내한다
+    if (!loaded) return setError(t.getMeta(room, meta.mode === "leaf" ? "ripeness" : "leaf") ? c.wrongMode(meta.mode) : c.noModel);
     const classes = TASK_DEFS[meta.mode].classes;
     const out: Judged[] = [];
     setJudging(out);

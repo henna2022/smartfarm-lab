@@ -293,7 +293,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(row.getByRole("cell", { name: "-", exact: true })).toHaveCount(1);
   });
 
-  test("STEP 2 모드 전환 — 확인창 문구대로 STEP 2 완료가 풀린다", async ({ page }) => {
+  // 잎·딸기 모델은 모드마다 따로 저장된다 — 모드를 바꿔도 모델·STEP 2 완료·실험 기록이 그대로 남는다
+  test("STEP 2 모드 전환 — 저장된 모델·완료·기록은 그대로 남는다", async ({ page }) => {
     await lockRoom(page);
     await page.addInitScript(
       ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
@@ -302,60 +303,139 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.goto("/control/yolo");
     const ripe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
     await expect(ripe).toBeEnabled({ timeout: 90_000 });
+    let asked = false;
+    page.once("dialog", (d) => {
+      asked = true;
+      return d.accept();
+    });
+    await ripe.click();
+    await expect(ripe).toHaveAttribute("aria-pressed", "true");
+    expect(asked).toBe(false); // 불러온 사진이 없으면 묻지 않는다
+    const s = await readState(page);
+    expect(s.stations.yolo.active).toBe(true);
+    expect(s.yolo_runs).toHaveLength(1);
+    expect(s.diagnoses).toHaveLength(1);
+    expect(await page.evaluate(() => localStorage.getItem("dg_yolo_task:1"))).toBe("ripeness");
+  });
+
+  // 두 모델(잎 질병·딸기 익음)을 ⑤ 평가까지 하고 마지막 카메라 판정 한 번이면 STEP 2 완료. 웹캠 한 장을 두 모델이 함께 판정해
+  // camera_frames 에 한 줄씩 남긴다. 학습 범위(lib/trainer.ts ModelScope): 익음 모델은 잎 사진처럼 학습한 사진들과 너무 다른
+  // 사진을 신뢰도와 상관없이 판단보류로 돌리고 익음 정도도 보이지 않는다(2026-10-18 잎 사진이 「다 익음 97%」로 판정됐던 회귀).
+  test("STEP 2 두 모델 ⑤ 평가 → 카메라 판정 한 번으로 완료 · 딸기 모델은 잎 사진을 판정하지 않는다", async ({ page }) => {
+    test.setTimeout(300_000);
+    // 카메라에는 window.__camSrc 사진을 흘려보낸다(처음은 견본에 없는 AI Hub 건강한 잎). 앱은 가운데 정사각형을 자른다
+    await page.addInitScript(() => {
+      const w = window as unknown as { __camSrc: string };
+      w.__camSrc = "/train-samples/bias_test/leaf_01.jpg";
+      navigator.mediaDevices.getUserMedia = async () => {
+        const c = document.createElement("canvas");
+        c.width = 640;
+        c.height = 480;
+        const ctx = c.getContext("2d")!;
+        const img = new Image();
+        let cur = "";
+        const draw = async () => {
+          if (cur !== w.__camSrc) {
+            cur = w.__camSrc;
+            img.src = cur;
+            await img.decode().catch(() => undefined);
+          }
+          ctx.drawImage(img, 80, 0, 480, 480);
+        };
+        await draw();
+        setInterval(draw, 100);
+        return c.captureStream(10);
+      };
+    });
+    await lockRoom(page);
+    await page.goto("/control/yolo");
+    const next = page.getByRole("button", { name: "다음 ›" });
+    const loadAll = async (names: string[]) => {
+      for (const name of names) {
+        const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
+        await expect(load).toBeEnabled({ timeout: 90_000 });
+        await load.click();
+        await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
+      }
+      await next.click();
+    };
+    const trainAndGrade = async () => {
+      await next.click();
+      await next.click();
+      await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
+      await page.getByRole("button", { name: "실행", exact: true }).click();
+      await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
+      await next.click();
+      await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+      await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
+    };
+
+    // 잎: 견본 → 내 모종 4장(진짜 잎이라 학습에 들어간다) → ③ → ④ → ⑤. ⑤ 만으로는 STEP 2 완료가 아니다
+    await loadAll(["건강한 잎", "병해 잎"]);
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    const shootLeaf = page.getByRole("button", { name: /건강한 잎으로 캡처$/ });
+    for (let i = 1; i <= 4; i++) {
+      await expect(shootLeaf).toBeEnabled({ timeout: 60_000 });
+      await shootLeaf.click();
+      await expect(page.getByText(`건강한 잎 ${i}/4`)).toBeVisible({ timeout: 60_000 });
+    }
+    await trainAndGrade();
+    await expect(page.locator("#model-status-leaf")).toHaveText(/^모델 [\d.]+%$/);
+    await expect(page.locator("#model-status-ripeness")).toHaveText("모델 없음");
+    expect((await readState(page)).stations.yolo.active).toBe(false);
+
+    // 딸기로 바꾼다 — 불러온 사진이 있으니 묻고, 잎 모델은 남는다
     let asked = "";
     page.once("dialog", (d) => {
       asked = d.message();
       return d.accept();
     });
-    await ripe.click();
-    await expect.poll(async () => (await readState(page)).stations.yolo.active).toBe(false);
-    expect(asked).toBe(
-      "모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워지고 STEP 2 완료도 풀려요. ⑧ 진단 기록은 남아요. 바꿀까요?"
-    );
-    const s = await readState(page);
-    expect(s.yolo_runs).toEqual([]);
-    expect(s.diagnoses).toHaveLength(1); // ⑧ 진단 기록은 남는다
-    expect(s.stations.weather.active).toBe(true); // 다른 STEP 은 그대로
-  });
-
-  // 학습 범위(lib/trainer.ts ModelScope): 익음 모델은 딸기 잎처럼 학습한 사진들과 너무 다른 사진을
-  // 신뢰도와 상관없이 판단보류로 돌리고 익음 정도도 보이지 않는다. ②에서 딸기가 아닌 화면(여기서는 가짜
-  // 카메라 화면)을 찍으면 학습에 넣지 않는다(captureGate) — 예전에는 단계마다 2장씩 들어가 범위가 넓어져
-  // 드물게 이 잎 사진이 「다 익음 97%」로 확신 판정됐다(2026-10-18).
-  test("딸기 익음 모드: 학습한 사진과 너무 다른 사진은 판정하지 않는다", async ({ page }) => {
-    test.setTimeout(240_000);
-    await lockRoom(page);
-    await page.goto("/control/yolo");
-    const ripe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
-    await expect(ripe).toBeEnabled({ timeout: 90_000 });
-    await ripe.click();
-    for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) {
-      const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
-      await load.click();
-      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
-    }
-    const next = page.getByRole("button", { name: "다음 ›" });
-    await next.click();
+    await page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "견본 데이터 불러오기" })).toBeVisible();
+    expect(asked).toBe("모드를 바꾸면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 바꿀까요?");
+    await expect(page.locator("#model-status-leaf")).toHaveText(/^모델 [\d.]+%$/, { timeout: 90_000 });
+    // 딸기: 견본 → ②(잎 사진은 견본과 너무 달라 막혀 견본으로 이어 감) → ③ → ④ → ⑤ → 바로 카메라 판정(데이터 실험 없음)
+    await loadAll(["덜 익음", "반쯤 익음", "다 익음"]);
     await passWebcamStep(page);
-    for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) await expect(page.getByText(`${name} 0/2`)).toBeVisible();
+    await trainAndGrade();
     await next.click();
-    await next.click();
-    await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
-    await page.getByRole("button", { name: "실행", exact: true }).click();
-    await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
-    await next.click();
-    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
-    await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
-    await next.click();
-    await page.getByRole("button", { name: /실험 ①-A 시작/ }).click();
-    await expect(next).toBeEnabled({ timeout: 120_000 });
-    await next.click();
-    await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").press("End");
-    await next.click();
-    await page.locator('input[type="file"]').first().setInputFiles("public/train-samples/healthy/healthy_01.jpg");
-    await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toBe("판단보류 · 학습 범위 밖");
-    await expect(page.getByText("학습 사진과 충분히 닮지 않아", { exact: false })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "6단계 카메라 판정" })).toHaveAttribute("aria-current", "step");
+    const meta = await page.evaluate((room) => [
+      JSON.parse(localStorage.getItem("dg_model_meta_leaf:" + room)!),
+      JSON.parse(localStorage.getItem("dg_model_meta_ripeness:" + room)!),
+    ], ROOM);
+    expect(meta[0].task).toBe("leaf");
+    expect(meta[1].task).toBe("ripeness");
+    expect(meta[1].classNames).toEqual(["덜 익음", "반쯤 익음", "다 익음"]);
+    expect(await page.evaluate(() => localStorage.getItem("dg_leaf_model_meta:1"))).toBeNull();
+
+    // 잎 사진 한 장: 두 모델이 함께 판정, 딸기 모델은 학습 범위 밖 → STEP 2 완료
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    const shoot = page.getByRole("button", { name: "촬영 · 판정" });
+    await expect(shoot).toBeEnabled({ timeout: 60_000 });
+    await shoot.click();
+    await expect(page.getByText("STEP 2를 마쳤어요.")).toBeVisible({ timeout: 60_000 });
+    let s = await readState(page);
+    expect(s.camera_frames).toHaveLength(2);
+    expect(s.camera_frames[0].file).toBe(s.camera_frames[1].file);
+    expect(s.camera_frames[1].note).toBe("판단보류 · 학습 범위 밖");
+    expect(s.stations.yolo.active).toBe(true);
+    expect(s.stations.yolo.payload.accuracy).toBe(meta[0].accuracy);
+    expect(s.stations.yolo.payload.ripenessAccuracy).toBe(meta[1].accuracy);
     await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "STEP 2 끝 · 실습실로 ›" })).toBeVisible();
+
+    // 딸기 사진 한 장: 단계로 판정하면 익음 정도가 붙고, 판단보류(신뢰도 미달·학습 범위 밖)면 익음 정도가 없다
+    await page.evaluate(() => ((window as unknown as { __camSrc: string }).__camSrc = "/train-samples/ripe/ripe_01.jpg"));
+    await page.waitForTimeout(500);
+    await shoot.click();
+    await expect.poll(async () => (await readState(page)).camera_frames.length, { timeout: 60_000 }).toBe(4);
+    s = await readState(page);
+    const ripeNote: string = s.camera_frames[3].note;
+    expect(ripeNote).toMatch(/^((덜 익음|반쯤 익음|다 익음) [\d.]+% · 익음 정도 \d+%|(덜 익음~반쯤 익음|반쯤 익음~다 익음) 사이 · 익음 정도 \d+%|판단보류 [\d.]+%|판단보류 · 학습 범위 밖)$/);
+    if (ripeNote.startsWith("판단보류")) await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
+    else await expect(page.getByText(/익음 정도 약 \d+%/)).toBeVisible();
   });
 
   // ② 촬영 거르기(captureGate): 견본과 너무 다른 사진은 학습에 넣지 않고 다시 찍게 하고, 연속 5번 막히면
@@ -423,20 +503,19 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("잎이 화면을 채우게 다시 찍어요.")).toHaveCount(0);
   });
 
-  // 카메라가 막힌 자리(견본만 학습)는 견본 시험 사진의 14%가 범위 밖으로 걸렸다. 견본에서 뗀 시험 사진은 학습 사진과
-  // 같은 데이터라 ⑧ 무작위 진단이 「학습 범위 밖」 보류를 내지 않아야 한다(업로드·웹캠 사진은 위 테스트처럼 계속 거른다)
-  test("딸기 익음 모드: 견본 시험 사진은 범위 검사를 건너뛴다 (카메라 막힘)", async ({ page }) => {
+  // 카메라가 막힌 자리(견본만 학습)는 견본 시험 사진의 14%가 범위 밖으로 걸렸다(익음 모드 측정). 견본에서 뗀 시험 사진은 학습 사진과
+  // 같은 데이터라 ⑧ 무작위 진단이 「학습 범위 밖」 보류를 내지 않아야 한다(업로드·웹캠 사진은 계속 거른다).
+  // ⑧ 진단은 이제 잎 모드에만 있어(딸기는 ⑤ 뒤 바로 카메라 판정) 잎 모드로 같은 길(predictEmbedding skipScope)을 본다
+  test("견본 시험 사진은 범위 검사를 건너뛴다 (카메라 막힘, 잎 ⑧ 진단)", async ({ page }) => {
     test.setTimeout(300_000);
     await lockRoom(page);
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
     });
     await page.goto("/control/yolo");
-    const ripe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
-    await expect(ripe).toBeEnabled({ timeout: 90_000 });
-    await ripe.click();
-    for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) {
+    for (const name of ["건강한 잎", "병해 잎"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
+      await expect(load).toBeEnabled({ timeout: 90_000 });
       await load.click();
       await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
     }
@@ -459,14 +538,14 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").press("End");
     await next.click();
     for (let i = 1; i <= 15; i++) {
-      await page.getByRole("button", { name: "새 딸기 사진 진단하기", exact: true }).click();
+      await page.getByRole("button", { name: "새 잎 사진 진단하기", exact: true }).click();
       await expect.poll(async () => (await readState(page)).diagnoses.length).toBe(i);
     }
     const labels: string[] = (await readState(page)).diagnoses.map((d: { label: string }) => d.label);
     expect(labels.filter((l) => l.includes("학습 범위 밖"))).toEqual([]);
   });
 
-  test("딸기 익음 모드: 3단계 학습·평가·진단", async ({ page }) => {
+  test("딸기 익음 모드: 3단계 학습·평가, 데이터 실험 없이 카메라 판정으로", async ({ page }) => {
     test.setTimeout(300_000);
     await lockRoom(page);
     const leaderboardConfigured = await hasLeaderboardDatabase(page);
@@ -509,22 +588,17 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       expect(["익음", "아직"]).toContain(row.pred);
     }
     if (leaderboardConfigured) expect(scoreRequests).toHaveLength(0);
-    const meta = await page.evaluate((room) => JSON.parse(localStorage.getItem("dg_leaf_model_meta:" + room)!), ROOM);
+    const meta = await page.evaluate((room) => JSON.parse(localStorage.getItem("dg_model_meta_ripeness:" + room)!), ROOM);
     expect(meta.task).toBe("ripeness");
     expect(meta.classNames).toEqual(["덜 익음", "반쯤 익음", "다 익음"]);
+    // 실험 ④ 기록·발산 미션·epoch 기록 표는 잎 모드에서만
+    expect(state.yolo_runs).toEqual([]);
+    expect(state.yolo_loss_runs).toEqual([]);
+    // ⑤ 다음은 바로 카메라 판정 — 잎 모델이 아직 없으니 찍지 못한다
     await next.click();
-    await page.getByRole("button", { name: /실험 ①-A 시작/ }).click();
-    await expect(next).toBeEnabled({ timeout: 120_000 });
-    await next.click();
-    await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").press("End");
-    await next.click();
-    await page.getByRole("button", { name: "새 딸기 사진 진단하기", exact: true }).click();
-    // 단계로 판정하면 익음 정도가 붙고, 판단보류(신뢰도 미달·학습 범위 밖)면 익음 정도를 남기지도 보이지도 않는다
-    // 확신도가 낮아도 이웃 두 단계에 몰렸으면 판단보류 대신 「A~B 사이」+ 익음 정도
-    await expect.poll(async () => (await readState(page)).diagnoses.at(-1)?.label).toMatch(/^((덜 익음|반쯤 익음|다 익음|덜 익음~반쯤 익음 사이|반쯤 익음~다 익음 사이) · 익음 정도 \d+%|판단보류( · 학습 범위 밖)?)$/);
-    const lastLabel = (await readState(page)).diagnoses.at(-1)?.label ?? "";
-    if (lastLabel.startsWith("판단보류")) await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
-    else await expect(page.getByText(/익음 정도 약 \d+%/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
+    await expect(page.getByText("잎 질병 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.")).toBeVisible();
+    expect((await readState(page)).stations.yolo.active).toBe(false);
     if (leaderboardConfigured) expect(scoreRequests).toHaveLength(0);
   });
 
@@ -622,7 +696,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("검증 정확도", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("훈련 정확도", { exact: true })).toBeVisible();
 
-    // 위저드 5단계(홀드아웃 평가) → 혼동행렬 표시 + 스테이션 연결
+    // 위저드 5단계(홀드아웃 평가) → 혼동행렬 표시
     await nextBtn.click();
     await expect(
       page.getByRole("heading", { name: "홀드아웃 평가" })
@@ -650,9 +724,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.yolo_runs[0].epoch).toBe(15);
     expect(state.yolo_runs[0].accuracy).toBeGreaterThanOrEqual(0);
     expect(state.yolo_runs[0].accuracy).toBeLessThanOrEqual(100);
-    // 스테이션 연결(완료) 확인 — 견본 100장만(가짜 카메라 화면은 ②에서 견본과 너무 달라 막히고 견본으로 이어 갔다)
-    expect(state.stations.yolo.active).toBe(true);
-    expect(state.stations.yolo.payload.images).toBe(100);
+    // STEP 2 완료는 두 모델 ⑤ 평가 + 카메라 판정 한 번 뒤 — 잎 ⑤ 만으로는 아직이다
+    expect(state.stations.yolo.active).toBe(false);
 
     // 리더보드 upsert — 방 1의 실측 검증 정확도가 %(0~100)로 서버에 POST 된다
     //   (0~1 real 변환·최고 기록 비교는 이제 서버가 한다 — app/api/score/route.ts)
