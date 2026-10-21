@@ -24,7 +24,7 @@ import {
   isStorageLimited,
   NO_ROOM,
   SimRow,
-  TEACHER_ROOM,
+  TEACHER_ROOM, // 0번 방 없앤 뒤(2026-10-21, lib/sim isRoomId) 닿지 않는 분기, 무해해 남김
   useRoom,
   useStorageLimited,
 } from "@/lib/sim";

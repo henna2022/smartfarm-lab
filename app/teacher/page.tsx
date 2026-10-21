@@ -33,7 +33,7 @@ import {
   type FarmScoreRow,
 } from "@/lib/eduSupabase";
 import { resetAllRoomsFully } from "@/lib/resetLocal";
-import { ROOMS, TEACHER_ROOM, clearRoom } from "@/lib/sim";
+import { ROOMS, clearRoom } from "@/lib/sim";
 import { ChallengePanel, NewTab } from "./ChallengePanel";
 import { mixedModes, modeOf, sortFarm } from "./farmRanking";
 import { unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
@@ -150,7 +150,7 @@ const COPY = {
     // 체크박스가 켜져 있으면 확인창도 그 사실을 말해야 한다 — 확인창이 서버 세 가지만
     //   열거하는 동안 네 번째(이 PC의 학습 모델)가 조용히 함께 지워지고 있었다.
     confirmResetWithLocal:
-      "리더보드·대결 순위·공통 시험·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방과 교사용 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
+      "리더보드·대결 순위·공통 시험·측정값·보드 상태를 모두 지웁니다. 여기에 더해 이 PC에 저장된 15개 방의 진행 상태와 학습한 AI 모델을 지우고 테스트 모드도 끕니다. 되돌릴 수 없어요. 진행할까요?",
     localTarget: "이 PC 진행 상태·학습 모델·테스트 모드",
     localCleared: "지웠어요",
     noServiceKey:
@@ -177,9 +177,9 @@ const COPY = {
     ),
     resetAllBtn: "모든 방 초기화 (선생님용)",
     resetAllDone: "이 PC의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요.",
-    resetAllConfirm1: "모든 방(1~15번과 교사용 방)의 데이터를 초기화할까요?",
+    resetAllConfirm1: "모든 방(1~15번)의 데이터를 초기화할까요?",
     resetAllConfirm2:
-      "이 PC에 저장된 15개 방과 교사용 방의 진행 기록, STEP 2 학습 모델이 지워지고 테스트 모드도 꺼집니다 (다른 PC와 서버 기록은 그대로예요). 되돌릴 수 없어요. 정말 진행할까요?",
+      "이 PC에 저장된 15개 방의 진행 기록, STEP 2 학습 모델이 지워지고 테스트 모드도 꺼집니다 (다른 PC와 서버 기록은 그대로예요). 되돌릴 수 없어요. 정말 진행할까요?",
     reassignBtn: "방 배정 다시 하기 (선생님용)",
     reassignConfirm1: "이 PC의 방 배정을 다시 할까요? 방 선택 화면으로 돌아갑니다.",
     reassignConfirm2: "방 잠금만 풀립니다. 방 데이터는 남아 있어요. 정말 진행할까요?",
@@ -220,10 +220,6 @@ const COPY = {
     pageDesc: "보드 상태와 STEP 2 기록을 10초마다 새로 고칩니다. 학생 실습실과 분리된 화면이라 그대로 띄워 두셔도 됩니다.",
     boardTitle: "보드 현황",
     boardDesc: "각 방 보드가 클라우드 데이터베이스에 측정값을 마지막으로 보낸 시각입니다. 칸을 누르면 최근 값과 장치 상태가 보입니다.",
-    teacherRoom: "교사용 방 열기",
-    teacherRoomNote: "보드 없이 STEP 2 같은 화면 시연에 씁니다. 리더보드 · 자리 코드 · 공통 시험 · 대결 순위에 오르지 않습니다.",
-    // 방 번호는 PC(크롬 프로필)에 하나만 저장되고 열린 창이 모두 함께 쓴다(lib/sim.ts storage 동기화)
-    teacherRoomSwitch: "방은 PC 하나에 하나입니다. 이 버튼이나 다른 방을 열면 이 PC에 열린 창이 모두 그 방으로 바뀝니다. 다른 방에서 익음 학습을 준비했다면 이 버튼으로 0번에 돌아온 뒤 수업을 시작합니다.",
     boardOk: (s: number) => `응답 ${s}초 전`,
     boardQuiet: (s: number) => `조용함 ${s}초`,
     boardNone: "응답 없음",
@@ -260,7 +256,7 @@ const COPY = {
     resetFailed: (status: number) => `The reset request failed. (HTTP ${status})`,
     confirmReset: "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It can't be undone. Continue?",
     confirmResetWithLocal:
-      "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It also clears the progress and trained AI models of all 15 rooms and the teacher room stored on this PC, and turns test mode off. It can't be undone. Continue?",
+      "This clears the leaderboard, farm battle scores, the common AI test, readings, and board state. It also clears the progress and trained AI models of all 15 rooms stored on this PC, and turns test mode off. It can't be undone. Continue?",
     localTarget: "This PC's progress, model, and test mode",
     localCleared: "Cleared",
     noServiceKey:
@@ -288,9 +284,9 @@ const COPY = {
     ),
     resetAllBtn: "Reset all rooms (for teachers)",
     resetAllDone: "Cleared this PC's 15 rooms, the trained model, and test mode.",
-    resetAllConfirm1: "Reset data for all rooms (1-15 and the teacher room)?",
+    resetAllConfirm1: "Reset data for all rooms (1-15)?",
     resetAllConfirm2:
-      "This wipes the progress and STEP 2 trained models of all 15 rooms and the teacher room stored on this PC, and turns test mode off (other PCs and the server are untouched). It can't be undone. Continue?",
+      "This wipes the progress and STEP 2 trained models of all 15 rooms stored on this PC, and turns test mode off (other PCs and the server are untouched). It can't be undone. Continue?",
     reassignBtn: "Reassign room (for teachers)",
     reassignConfirm1: "Reassign this PC's room? You'll return to the room selection screen.",
     reassignConfirm2: "Only the room lock is released. Room data stays. Continue?",
@@ -330,9 +326,6 @@ const COPY = {
     pageDesc: "Board status and STEP 2 records refresh every 10 seconds. This screen is separate from the student lab, so you can leave it on display.",
     boardTitle: "Boards",
     boardDesc: "When each room's board last sent a reading to the cloud database. Press a cell to see the latest values and device state.",
-    teacherRoom: "Open the teacher room",
-    teacherRoomNote: "For on-screen demos such as STEP 2, with no board attached. Not counted on the leaderboard, seat codes, common exam or battle rankings.",
-    teacherRoomSwitch: "A PC has one room at a time. Opening this button or another room switches every open window on this PC to that room. If you prepared the ripeness demo in another room, come back to room 0 with this button before class starts.",
     boardOk: (s: number) => `Seen ${s}s ago`,
     boardQuiet: (s: number) => `Quiet ${s}s`,
     boardNone: "No response",
@@ -675,19 +668,6 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
       </h2>
       <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.boardDesc}</p>
       <Link href="/teacher/care" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-g1 underline underline-offset-4">{lang === "en" ? "Farm care: soil moisture and watering for all 15 boards" : "스마트팜 관리: 15대 흙 수분과 물 줄 방 보기"}</Link>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <a
-          href={`/control?room=${TEACHER_ROOM}`}
-          target="_blank"
-          rel="noopener"
-          className="inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
-        >
-          {c.teacherRoom}
-          <NewTab lang={lang} />
-        </a>
-        <span className="text-xs text-txt3 leading-relaxed">{c.teacherRoomNote}</span>
-      </div>
-      <p className="mt-2 text-xs text-txt3 leading-relaxed">{c.teacherRoomSwitch}</p>
       {failed && (
         <p role="status" className="mt-3 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
           <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />

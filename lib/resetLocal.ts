@@ -34,7 +34,7 @@ export async function resetRoomFully(room: string): Promise<void> {
   await Promise.all([resetRoomData(room), turnOffTestMode()]);
 }
 
-/** 이 PC 의 모든 방 (1~15 + 교사용 방) + 테스트 모드 해제 — resetRoomFully 를 15번 부르면 turnOffTestMode
+/** 이 PC 의 모든 방 (1~15 + 옛 교사용 방 0번: 2026-10-21 없앴지만 예전에 쓴 PC 의 남은 기록까지 지우려고 남김) + 테스트 모드 해제 — resetRoomFully 를 15번 부르면 turnOffTestMode
  *  도 15번 POST 하므로, 방 데이터만 지우는 내부 함수를 15번 돌리고 마지막에 한 번만 끈다. */
 export async function resetAllRoomsFully(): Promise<void> {
   for (const room of [...ROOMS, TEACHER_ROOM]) {
