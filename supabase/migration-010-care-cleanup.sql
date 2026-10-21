@@ -17,7 +17,7 @@
 --
 --   ▸ 하는 일
 --     0) sensor_readings_stamp_now: INSERT 때 created_at 을 언제나 now() 로 덮는다.
---        이미 들어간 미래 시각 행(지금보다 5분 넘게 뒤)은 이 파일을 실행할 때 지운다.
+--        이미 들어간 미래 시각 행(지금보다 뒤)은 이 파일을 실행할 때 지운다.
 --     1) prune_sensor_readings(): 매일 03:30~06:30(KST) 한 시간마다 네 번, 한 번에 50만 행까지
 --        · 3시간 넘은 측정값은 UTC 30분 경계마다 첫 30초 안의 행만 남긴다.
 --          /teacher/care 흐름 그래프가 읽는 창 그대로다(app/teacher/care/care.ts sampleTimes·WINDOW_SEC 30).
@@ -51,6 +51,9 @@
 --        마지막 결과 줄의 「pg_cron 켜짐」이 false 면 대시보드 Integrations → Cron
 --        (또는 Database → Extensions)에서 pg_cron 을 켜고 다시 Run 한다.
 --        0)~2)의 함수와 지금 남은 명령 지우기는 그와 상관없이 이미 적용된다.
+--        Run 이 「cannot execute … in a read-only transaction」 오류로 실패하면(DB 가 이미 500MB 를 넘어 읽기 전용)
+--        파일 맨 앞에 begin transaction read write; 맨 끝에 commit; 을 붙여 다시 Run 한다. 이때 마지막 결과가 commit 이라
+--        결과 줄이 보이지 않으니, 아래 「결과」 select 를 따로 Run 해 확인한다. 그다음 2)·3)으로 크기를 줄인다.
 --     2) 첫 정리(수업 밖): select public.prune_sensor_readings(); 를 50만보다 작은 수가 나올 때까지 여러 번 Run.
 --        한 번에 50만 행까지라 그보다 작은 수가 나오면 밀린 행은 다 지운 것이다. 보드가 켜져 있거나 3시간 안에 켜져
 --        있었으면 Run 할 때마다 그 사이 3시간 선을 넘은 몇십 행이 새로 지워져 0 은 나오지 않는다.
@@ -76,8 +79,9 @@ create trigger sensor_readings_stamp_now
   before insert on public.sensor_readings
   for each row execute function public.sensor_readings_stamp_now();
 
--- 이미 들어간 미래 시각 행. 남아 있으면 그 보드의 진짜 측정값이 계속 버려진다
-delete from public.sensor_readings where created_at > now() + interval '5 minutes';
+-- 이미 들어간 미래 시각 행. 남아 있으면 그 보드의 진짜 측정값이 계속 버려진다.
+-- 정상 행은 지금보다 뒤일 수 없다(위 트리거 전에도 기본값 now() 로 들어갔다). 여유를 두면 1~5분 앞선 위조 행만 살아남는다
+delete from public.sensor_readings where created_at > now();
 
 -- 1) 측정값 솎기·보관
 create or replace function public.prune_sensor_readings()
@@ -142,7 +146,13 @@ $$;
 revoke all on function public.prune_sensor_readings()  from public, anon, authenticated;
 revoke all on function public.expire_device_commands() from public, anon, authenticated;
 
--- 지금 남아 있는 명령을 바로 한 번 지운다(보드가 모두 꺼져 있어 남은 것은 전부 묵은 명령)
+-- 이 파일 전부터 남아 있던 명령은 cmd_at 이 비어 updated_at 으로 잰다. 그대로 두면 Run 직전 2분 안에 들어간 명령이 아래
+-- 정리에 걸리지 않고, 그 뒤 anon 이 1분마다 아무 PATCH 만 보내도(updated_at 이 새로 찍힘) 끝없이 살아남는다.
+-- 그래서 지금의 updated_at 을 명령 시각으로 굳힌다(SET 오른쪽의 updated_at 은 바뀌기 전 값이고, set_updated_at 트리거는
+-- updated_at 만 바꾸며, stamp_cmd 는 pump_on·probe_pin 이 그대로라 덮어쓰지 않는다). 다시 실행하면 비어 있는 행이 없어 그냥 지나간다
+update public.devices set cmd_at = updated_at where cmd_at is null and (pump_on or probe_pin is not null);
+
+-- 지금 남아 있는 명령을 바로 한 번 지운다(보드가 모두 꺼져 있어 2분 넘은 것은 전부 묵은 명령)
 select public.expire_device_commands();
 
 -- 3) 예약 작업. 실패하면 이 블록만 취소되고 위 내용은 그대로 적용된다
@@ -184,7 +194,7 @@ select
 --   5) /teacher/care 7일 보기: 꺼진 보드의 「꺼짐 n일 전」과 흐름 선이 그대로인지
 --   6) 보드를 켠 뒤 측정값이 계속 쌓이는지(STEP 3 그래프가 평소대로 움직이면 정상).
 --      시각 덮어쓰기 확인: insert into sensor_readings (device_id, temp, created_at)
---      values ('esp32-16', 20, '2099-01-01'); → 들어간 행의 created_at 이 지금 시각
+--      values ('esp32-16', 20, '2099-01-01') returning created_at; → 지금 시각이 나오면 정상
 --
 -- (되돌리기) 구조만 되돌린다. 이미 지운 측정값·지운 명령·실행 기록은 돌아오지 않는다.
 --   예약을 먼저 지운 뒤 함수를 지운다. pg_cron 이 켜진 적 없으면 첫 문장은 건너뛴다.
@@ -203,8 +213,9 @@ select
 -- 하나로 돌리고 그 트랜잭션은 시작부터 읽기 전용이라, 「set session characteristics …」 다음 줄은 같은 Run 안에서 막힌다.
 --   전부 지울 때(파일 크기가 바로 줄어드는 확실한 방법):
 --     begin transaction read write; truncate public.sensor_readings; commit;
---   일부만 지울 때: 아래 한 줄을 50만보다 작은 수가 나올 때까지 되풀이한 뒤
+--   일부만 지울 때(이 파일을 적용한 뒤에만 된다. 아직이면 위 사용법 1)의 감싼 Run 으로 먼저 적용): 아래 한 줄을 50만보다 작은 수가 나올 때까지 되풀이한 뒤
 --     begin transaction read write; select public.prune_sensor_readings(); commit;
 --   vacuum full public.sensor_readings; 만 따로 Run(표를 잠그므로 수업 밖에서).
---   그다음 set default_transaction_read_only = 'off'; 를 따로 Run.
+--   크기가 한도 아래로 내려가면 Supabase 가 읽기 전용을 자동으로 푼다.
+--   set default_transaction_read_only = 'off'; 는 그 Run(연결) 안에서만 효과가 있어, 따로 Run 해도 읽기 전용은 풀리지 않는다.
 -- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
