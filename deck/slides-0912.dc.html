@@ -376,6 +376,102 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 .sf-r2-40-c:has(details[open]) details{grid-template-columns:220px minmax(0,1fr);}
 .sf-r2-16-a .sf-r2-curve-legend{font-size:24px!important;}
 .sf-r2-16-a [data-s3-caption]{text-wrap:pretty;overflow-wrap:normal;}
+
+/* Classroom demo layouts: only 15-a, 18, 23 and 40-c. */
+:is(.sf-r2-15-a,.sf-r2-18,.sf-r3-23,.sf-r2-40-c) .sf-body *{box-sizing:border-box;min-width:0;}
+:is(.sf-r2-15-a,.sf-r2-18,.sf-r3-23,.sf-r2-40-c) .sf-footer{font-size:24px!important;}
+:is(.sf-r2-15-a,.sf-r2-18,.sf-r3-23,.sf-r2-40-c) summary{list-style:none!important;cursor:pointer;font-family:'Paperlogy',sans-serif;}
+:is(.sf-r2-15-a,.sf-r2-18,.sf-r3-23,.sf-r2-40-c) summary::-webkit-details-marker{display:none;}
+:is(.sf-r2-15-a,.sf-r3-23,.sf-r2-40-c) .sf-demo-reveal>summary{display:block;width:fit-content;padding:14px 22px!important;border:1px solid #DCE6DE;border-radius:14px;background:#E7F1EA!important;color:#0F4636;font-size:26px!important;font-weight:700;line-height:1.3;}
+:is(.sf-r2-15-a,.sf-r3-23,.sf-r2-40-c) summary:focus-visible{outline:3px solid #2D7A5F;outline-offset:4px;}
+:is(.sf-r2-15-a,.sf-r2-40-c) .sf-demo-reveal{position:static;display:block!important;margin:0;}
+:is(.sf-r2-15-a,.sf-r2-40-c) .sf-demo-reveal[open]>summary{position:absolute;right:32px;top:24px;z-index:42;background:#4ECAA0!important;}
+:is(.sf-r2-15-a,.sf-r2-40-c) .sf-demo-reveal[open]>.sf-demo-figure,
+.sf-r2-40-c .sf-demo-reveal[open]>.sf-demo-figures{position:absolute;inset:0;z-index:40;margin:0!important;padding:100px 32px 28px;border:1px solid #DCE6DE;border-radius:24px;background:#FAFAF7;display:flex;flex-direction:column;justify-content:center;gap:18px;}
+:is(.sf-r2-15-a,.sf-r2-40-c) .sf-demo-figure img{display:block;width:100%;height:auto;object-fit:contain;border:1px solid #DCE6DE;border-radius:14px;}
+:is(.sf-r2-15-a,.sf-r2-40-c) .sf-demo-figure figcaption{font:400 24px/1.4 'Paperlogy',sans-serif;color:#5C776B;}
+.sf-r2-15-a .sf-body{top:340px;bottom:130px;justify-content:flex-start;gap:24px;}
+.sf-r2-15-a .sf-r2-settings{padding-top:76px;}
+.sf-r2-15-a .sf-r2-demo-15a>summary{position:absolute;right:0;top:0;}
+.sf-r2-15-a .sf-r2-question{padding:24px 32px!important;box-shadow:none!important;}
+.sf-r2-15-a .sf-r2-answer{grid-template-columns:280px 1fr;padding:16px 24px!important;}
+.sf-r2-15-a .sf-r2-answer>svg{max-height:120px!important;}
+.sf-r2-15-a .sf-r2-answer p{font-size:26px!important;line-height:1.35;}
+.sf-r2-15-a .sf-r2-demo-15a[open]>summary{right:32px;top:24px;}
+.sf-r2-15-a .sf-demo-figure img{max-height:420px;}
+
+.sf-r2-18 .sf-body{top:340px;bottom:130px;gap:20px;justify-content:flex-start;}
+.sf-r2-18 .sf-body>div:nth-child(2){display:grid!important;grid-template-columns:auto auto 36px 1fr;gap:18px 24px!important;padding:26px 32px!important;}
+.sf-r2-18 .sf-body>div:nth-child(2)>div:first-child{grid-column:1/3;grid-row:1;color:#5C776B!important;font-size:24px!important;}
+.sf-r2-18 .sf-body>div:nth-child(2)>div:nth-child(2)::before{content:'①-A';margin-right:24px;color:#2D7A5F;}
+.sf-r2-18 .sf-body>div:nth-child(2)>div:nth-child(4){color:#2D7A5F!important;}
+.sf-r2-18 .sf-r2-18-b{grid-column:1/-1;font-size:30px;font-weight:700;color:#0F4636;padding-top:18px;border-top:1px solid #DCE6DE;}
+.sf-r2-18 .sf-r2-18-b::before{content:'①-B';margin-right:24px;color:#2D7A5F;}
+.sf-r2-18 .sf-body>div:nth-child(2)>div:last-child{grid-column:3/-1;grid-row:1;font-size:24px!important;}
+
+.sf-r3-23 .sf-body{top:350px!important;bottom:145px!important;justify-content:flex-start;gap:22px;}
+.sf-r3-23 .sf-r3-notes{font-size:26px;line-height:1.45;}
+.sf-r3-23 .sf-r3-pin-results{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;list-style:none;margin:20px 0 16px;padding:0;}
+.sf-r3-23 .sf-r3-pin-results li{display:flex;align-items:center;gap:20px;padding:22px 24px;border:1px solid #DCE6DE;border-radius:16px;background:#E7F1EA;font-size:28px;}
+.sf-r3-23 :is(.sf-r3-terms,.sf-r3-pin-results) code{font:700 28px/1.3 'Paperlogy',sans-serif;background:#E8F8F0;color:#2D7A5F;border-radius:8px;padding:4px 10px;}
+.sf-r3-23 .sf-r3-pin-note{font-size:24px;line-height:1.4;color:#5C776B;}
+
+.sf-r2-40-c .sf-body,.sf-r2-40-c:has(details[open]) .sf-body{top:330px!important;bottom:130px!important;gap:14px!important;justify-content:flex-start;}
+.sf-r2-40-c .sf-body>div:first-child,.sf-r2-40-c:has(details[open]) .sf-body>div:first-child{grid-template-rows:200px 134px!important;gap:14px!important;}
+.sf-r2-40-c .sf-body>div:first-child>div{padding:18px 26px!important;}
+.sf-r2-40-c .sf-body>div:first-child p{font-size:26px!important;line-height:1.4!important;}
+.sf-r2-40-c .sf-body>div:first-child>div:nth-child(2)>p:last-child{font-size:24px!important;margin-top:8px!important;}
+.sf-r2-40-c .sf-body>.sf-caption{font-size:24px;line-height:1.4;}
+.sf-r2-40-c .sf-demo-question-row{display:grid!important;grid-template-columns:1fr 1fr;gap:24px!important;}
+.sf-r2-40-c .sf-demo-question-row>div{padding:24px 28px!important;box-shadow:none!important;}
+.sf-r2-40-c .sf-demo-question-row>div:first-child>div:last-child{font-size:30px!important;}
+.sf-r2-40-c .sf-demo-question-row>div:last-child{background:transparent!important;padding:0!important;}
+.sf-r2-40-c .sf-demo-question-row details{display:block!important;}
+.sf-r2-40-c .sf-demo-question-row summary{font-size:26px!important;padding:14px 22px!important;line-height:1.3;}
+.sf-r2-40-c .sf-demo-question-row details[open]>div{position:absolute;inset:0;z-index:30;padding:96px 60px;display:flex;flex-direction:column;justify-content:center;gap:20px;background:#FAFAF7;border:1px solid #DCE6DE;border-radius:24px;font-size:32px!important;line-height:1.6!important;margin:0!important;}
+.sf-r2-40-c .sf-demo-question-row details[open]>summary{position:absolute;top:24px;left:auto;right:32px;z-index:43;}
+.sf-r2-40-c .sf-r2-40c-demos{position:absolute;right:0;bottom:0;display:flex;gap:16px;width:calc(50% - 12px)!important;align-items:center!important;}
+.sf-r2-40-c .sf-r2-demo-40c-app[open]>summary{right:32px;}
+.sf-r2-40-c .sf-demo-reveal[open]>.sf-demo-figures{gap:22px;}
+.sf-r2-40-c .sf-demo-figures .sf-demo-figure{margin:0;display:flex;flex-direction:column;gap:10px;}
+.sf-r2-40-c .sf-demo-figures .sf-demo-figure:first-child img{width:720px;max-height:150px;}
+.sf-r2-40-c .sf-demo-figures .sf-demo-figure:last-child img{width:1350px;max-height:329px;}
+.sf-r2-40-c .sf-r2-demo-40c-chance img{max-height:430px;}
+/* Keep floating panels relative to the full body, not the button row. */
+.sf-r2-40-c .sf-r2-40c-demos{position:static;height:0;}
+.sf-r2-40-c .sf-r2-demo-40c-app:not([open])>summary{position:absolute;left:calc(50% + 12px);bottom:0;}
+.sf-r2-40-c .sf-r2-demo-40c-chance:not([open])>summary{position:absolute;right:0;bottom:0;}
+
+
+.sf-r2-15-a .sf-body{top:330px;justify-content:flex-start;gap:16px;}
+.sf-r2-15-a .sf-r2-demo-15a{height:0;flex:0 0 0;}
+.sf-r2-15-a:has(.sf-r2-question details[open]) .sf-body{gap:16px;}
+.sf-r2-15-a .sf-r2-question{position:relative;}
+.sf-r2-15-a .sf-r2-settings{padding-top:0;}
+.sf-r2-15-a .sf-r2-settings p{font-size:26px!important;line-height:1.35!important;}
+.sf-r2-15-a .sf-r2-question details>summary{anchor-name:--sf-15a-answer;}
+.sf-r2-15-a .sf-r2-demo-15a:not([open])>summary{position-anchor:--sf-15a-answer;top:anchor(top);bottom:auto;right:32px;height:anchor-size(height);display:flex;align-items:center;}
+.sf-r2-18 .sf-body>div:nth-child(2)>div:nth-child(2){grid-column:1/3;grid-row:2;}
+.sf-r2-18 .sf-body>div:nth-child(2)>div:nth-child(3){grid-column:3;grid-row:2;}
+.sf-r2-18 .sf-body>div:nth-child(2)>div:nth-child(4){grid-column:4;grid-row:2;}
+.sf-r2-40-c .sf-demo-reveal[open]>.sf-demo-figures{display:grid;grid-template-columns:420px minmax(0,1fr);gap:28px;align-items:center;}
+.sf-r2-40-c .sf-demo-figures .sf-demo-figure:first-child img,
+.sf-r2-40-c .sf-demo-figures .sf-demo-figure:last-child img{width:100%;max-height:350px;}
+
+/* Shared panel controls and a compact, aligned question action column. */
+.sf-r2-40-c .sf-demo-question-row{grid-template-columns:minmax(0,1fr) 340px;min-height:210px;align-items:stretch!important;}
+.sf-r2-40-c .sf-demo-question-row>div:first-child{display:flex;flex-direction:column;justify-content:center;}
+.sf-r2-40-c .sf-demo-question-row>div:last-child{width:340px!important;}
+.sf-r2-40-c .sf-demo-question-row details:not([open])>summary,
+.sf-r2-40-c .sf-r2-40c-demos details:not([open])>summary{position:absolute;left:auto;right:0;top:auto;bottom:140px;width:340px!important;height:62px;display:flex;align-items:center;text-align:left;padding:14px 22px!important;border:1px solid #DCE6DE;border-radius:14px;background:#E7F1EA!important;color:#0F4636;font-size:26px!important;line-height:1.3;}
+.sf-r2-40-c .sf-r2-40c-demos .sf-r2-demo-40c-app:not([open])>summary{bottom:70px;}
+.sf-r2-40-c .sf-r2-40c-demos .sf-r2-demo-40c-chance:not([open])>summary{bottom:0;}
+.sf-r2-40-c details[open]>summary{left:auto!important;right:32px!important;top:24px!important;bottom:auto!important;width:310px!important;height:62px;display:flex!important;align-items:center;padding:14px 22px!important;border:1px solid #DCE6DE;border-radius:14px;background:#4ECAA0!important;color:#0F4636;font-size:26px!important;line-height:1.3;}
+.sf-r2-40-c .sf-demo-question-row details[open]>div{font-size:34px!important;color:#5C776B;}
+.sf-r2-40-c .sf-demo-question-row details[open] p{margin:0!important;}
+.sf-r2-40-c .sf-demo-reveal[open]>.sf-demo-figures{padding:86px 32px 54px;}
+.sf-r2-15-a .sf-demo-figure img,
+.sf-r2-40-c .sf-r2-demo-40c-chance img{width:auto;max-width:100%;height:auto;align-self:center;max-height:410px;}
 </style>
 </helmet>
 
@@ -966,7 +1062,7 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 <!-- 11. STEP 02 표지 (0.5분) -->
 <section data-label="11 STEP 02 표지"
   style="position:relative;background:#0F4636;box-sizing:border-box;font-family:'Paperlogy',sans-serif;overflow:hidden;"
-  data-speaker-notes="0.5분&#10;【멘트】&#10;&quot;두 번째는 AI입니다. 그런데 오늘은 AI를 쓰는 게 아니라 가르칩니다. 여러분이 선생님이 되는 거예요.&quot;&#10;【2시간판】 STEP 2 38분(18:00~56:00). 줄이는 곳은 15-a 실험 ④(교사 시연, 5 → 2분), 18장 실험 ①-B(교사 시연, 3 → 1분), 19-1장 '한 걸음 더'(9 → 5분) 세 곳입니다. 교사 시연은 교사 PC의 교사용 방(/teacher 「교사용 방 열기」, /control?room=0)에서 합니다(리더보드에 안 오름). 수업 전에 그 방에서 STEP 2 ④ 학습 · ⑤ 평가까지 해 둡니다. 40-c 딸기 익음 교사 시연은 교사용 방이 아닌 다른 방(주소 뒤 ?room=번호, 익음은 리더보드에 안 오름)에서 미리 익음 모드로 학습해 둡니다(모드는 방마다 저장되고, 바꾸면 그 방의 모델이 지워집니다).">
+  data-speaker-notes="0.5분&#10;【멘트】&#10;&quot;두 번째는 AI입니다. 그런데 오늘은 AI를 쓰는 게 아니라 가르칩니다. 여러분이 선생님이 되는 거예요.&quot;&#10;【2시간판】 STEP 2 38분(18:00~56:00). 줄이는 곳은 15-a 실험 ④(15-a장 화면으로 시연, 5 → 2분), 18장 실험 ①-B(18장 화면으로 설명, 3 → 1분), 19-1장 '한 걸음 더'(9 → 5분) 세 곳입니다. 시연은 그 장 화면(앱 캡처·실측 수치)으로 하므로 교사가 앱을 따로 열거나 수업 전에 미리 학습해 둘 것이 없습니다. 40-c 딸기 익음 시연도 40-c장 화면으로 합니다.">
 <div style="position:relative;width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 140px;">
 <div aria-hidden="true" style="position:absolute;right:150px;top:50%;transform:translateY(-50%);font-size:340px;font-weight:800;line-height:1;color:#2D7A5F;user-select:none;pointer-events:none;">02</div>
 <div style="position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:22px;max-width:1000px;">
@@ -1168,7 +1264,7 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 <!-- 15. 학습 실행 (3.5분) -->
 <section data-label="15 학습 실행 · 실시간 학습 곡선"
  
-  data-speaker-notes="3.5분.&#10;【할 일】 '실행' 클릭. 버튼이 「학습 중… epoch n/15」로 바뀌고, 손실과 정확도 곡선이 PC에 따라 약 20~45초(잎 모드 약 20초, 익음 모드는 개발 PC에서 약 8초)에 걸쳐 실시간으로 그려집니다. 교실 PC에서는 아직 재지 않았으니 수업 전에 한 번 재 둡니다.&#10;【멘트】(학습이 도는 동안)&#10;&quot;지금 저 곡선, 미리 그려 둔 그림이 아니에요. 여러분 컴퓨터가 방금 계산한 진짜 숫자입니다. 화면 그림은 손실(loss) 곡선이에요. loss는 틀린 정도라 내려갈수록 좋습니다. 실선은 훈련 loss, 점선은 검증 loss예요. 로그에서 val_이 붙은 값이 아까 여러분이 숨겨 둔 시험 문제로 잰 값이고요.&quot;&#10;【짚기】&#10;&quot;훈련 loss가 계속 내려간다고 좋아하면 안 됩니다. 연습한 사진을 외우기만 해도 내려가요. 실력은 점선, 검증 loss로 봅니다. 앱 오른쪽 정확도 곡선도 같아서, 훈련 정확도 100%는 암기일 수 있어요.&quot;&#10;학생마다 정확도가 다른 것은 정상입니다. 시험 문제가 자리마다 다르게 뽑히기 때문입니다. 같은 조건으로 다시 돌려도 점수가 조금씩 흔들리는 것도 학습 자체의 성질입니다.&#10;【2시간판】 그대로 3.5분. 이어지는 15-a 실험 ④는 교사 시연이라, 학생은 epochs 15, learningRate 0.001로 한 번 학습한 판을 그대로 17장 ⑤ 평가에 씁니다." class="sf-slide sf-r2 sf-r2-15"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">2단계 · 학습 실행</h2><div class="sf-subtitle">실행하면 버튼이 「학습 중… epoch n/15」로 바뀌고 곡선이 실시간으로 그려집니다</div></div><div class="sf-body sf-r2-body">
+  data-speaker-notes="3.5분.&#10;【할 일】 '실행' 클릭. 버튼이 「학습 중… epoch n/15」로 바뀌고, 손실과 정확도 곡선이 PC에 따라 약 20~45초(잎 모드 약 20초, 익음 모드는 개발 PC에서 약 8초)에 걸쳐 실시간으로 그려집니다. 교실 PC에서는 아직 재지 않았으니 수업 전에 한 번 재 둡니다.&#10;【멘트】(학습이 도는 동안)&#10;&quot;지금 저 곡선, 미리 그려 둔 그림이 아니에요. 여러분 컴퓨터가 방금 계산한 진짜 숫자입니다. 화면 그림은 손실(loss) 곡선이에요. loss는 틀린 정도라 내려갈수록 좋습니다. 실선은 훈련 loss, 점선은 검증 loss예요. 로그에서 val_이 붙은 값이 아까 여러분이 숨겨 둔 시험 문제로 잰 값이고요.&quot;&#10;【짚기】&#10;&quot;훈련 loss가 계속 내려간다고 좋아하면 안 됩니다. 연습한 사진을 외우기만 해도 내려가요. 실력은 점선, 검증 loss로 봅니다. 앱 오른쪽 정확도 곡선도 같아서, 훈련 정확도 100%는 암기일 수 있어요.&quot;&#10;학생마다 정확도가 다른 것은 정상입니다. 시험 문제가 자리마다 다르게 뽑히기 때문입니다. 같은 조건으로 다시 돌려도 점수가 조금씩 흔들리는 것도 학습 자체의 성질입니다.&#10;【2시간판】 그대로 3.5분. 이어지는 15-a 실험 ④는 15-a장 화면으로 시연하므로, 학생은 epochs 15, learningRate 0.001로 한 번 학습한 판을 그대로 17장 ⑤ 평가에 씁니다." class="sf-slide sf-r2 sf-r2-15"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">2단계 · 학습 실행</h2><div class="sf-subtitle">실행하면 버튼이 「학습 중… epoch n/15」로 바뀌고 곡선이 실시간으로 그려집니다</div></div><div class="sf-body sf-r2-body">
 
 
 <div style="display:flex;gap:56px;margin-top:44px;flex:1;align-items:stretch;;margin-top:0;min-width:0;box-sizing:border-box">
@@ -1211,7 +1307,7 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
      손대지 않는다). 답은 클릭해야 열린다(41·42 복습 퀴즈와 같은 스포일러 원칙). -->
 <section data-label="15-a 실험 ④ · loss를 더 낮춰 보기"
  
-  data-speaker-notes="5분. 전원 필수입니다. 모든 학생이 앱 STEP 2 ④ 학습 화면의 실험 ④에서 오늘 직접 합니다(2시간판은 교사 시연 2분).&#10;【할 일】 학습 코드 셀에서 epochs와 learningRate 값을 바꿔 최소 세 번 다시 학습하게 합니다.&#10;【멘트】&#10;&quot;이번엔 여러분이 숫자를 직접 정합니다. 학습 코드 셀에서 epochs와 learningRate를 바꿔 다시 학습해 보세요. 학습을 마칠 때마다 아래 표에 새 줄이 자동으로 쌓입니다. 최소 세 번은 서로 다른 값으로 해 보고, 이 질문에 답해 보세요. 훈련 loss가 가장 낮았던 판이 실력, 즉 검증 정확도도 가장 좋았나요?&quot;&#10;【운영】 값을 마음대로 바꾸게 두되, 최소 세 번은 시도하게 하세요. 같은 값을 반복하면 두 배지가 같은 줄에 붙고 「아직 갈리지 않았어요. 값을 바꿔 몇 번 더 학습해 보세요.」가 뜹니다. epochs는 5에서 30 사이, learningRate는 0.0001에서 0.5 사이에서만 움직입니다. 범위를 벗어나면 앱이 자동으로 안쪽 값으로 당겨 줍니다.&#10;【정리】 loss가 가장 낮다고 실력이 가장 좋은 건 아닙니다. 공부한 문제를 더 잘 외웠을 뿐일 수 있습니다. 시험이 24장이라 한 장에 약 4%p씩 흔들립니다. 한 번 갈린 것만으로 외웠다고 단정할 수는 없습니다.&#10;【끝으로】 끝으로 epochs 15, learningRate 0.001로 다시 학습하고 ⑤로 갑니다. ⑤ 채점 전 학습은 임시 학습이 아니라 마지막 판이 그대로 채점·저장되어 STEP 4·공통 시험·대결에 쓰입니다.&#10;“실험은 여기까지. 마지막으로 epochs 15, learningRate 0.001로 한 번 더 학습하세요. 지금 마지막 판이 여러분 AI로 저장돼요.”&#10;【시간이 모자랄 때】 세 번을 다 못 채웠어도 괜찮습니다. 표에 두 줄만 쌓여도 최저 loss 배지와 최고 정확도 배지가 다른 줄에 붙는지는 비교할 수 있습니다. 값을 바꿔 다시 학습하는 경험 자체가 목표라, 이 5분은 다른 실습을 줄이지 않고 그대로 확보합니다.&#10;【참고】 두 곡선은 처음엔 같이 좋아지다가, 어느 지점부터 갈라집니다. 훈련 loss는 계속 내려가도, 검증 점수는 그 지점부터 다시 나빠질 수 있습니다.&#10;【참고】 실측: epochs 15 · learningRate 0.001(처음 값)로 학습하면 훈련 loss가 0.01 안팎(잎, 30번 평균)까지 내려갑니다.&#10;참고: 이 앱은 따로 떼어 둔 시험 사진으로 검증 곡선을 그립니다. 실무에서는 설정을 고르는 검증 세트와 마지막에 한 번만 보는 시험 세트를 따로 둡니다.&#10;【2시간판】 5 → 2분, 교사 프로젝터 시연. 교사 PC의 교사용 방(/teacher 「교사용 방 열기」, /control?room=0)에서 수업 전에 ④ 학습까지 해 두고, 값을 두세 번 바꿔 다시 학습해 표에 줄이 쌓이는 것을 보여 줍니다. 「최저」·「최고」 배지가 갈리면 보여 주고, 갈리지 않으면 「아직 갈리지 않았어요.」가 뜬 그대로 보여 줍니다. 학생은 값을 바꾸지 않고 epochs 15, learningRate 0.001로 한 번 학습한 판으로 ⑤에 갑니다. 시연이 끝나면 교사 PC도 epochs 15, learningRate 0.001로 다시 학습하고 ⑤ 평가까지 마쳐 둡니다(18장 실험 ①-B 시연에 씀)." class="sf-slide sf-r2 sf-r2-15-a"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">실험 ④ · loss를 더 낮춰 보기</h2><div class="sf-subtitle">이번엔 여러분이 epochs와 learningRate 값을 직접 골라 봅니다.</div></div><div class="sf-body sf-r2-body sf-r2-experiment">
+  data-speaker-notes="5분. 전원 필수입니다. 모든 학생이 앱 STEP 2 ④ 학습 화면의 실험 ④에서 오늘 직접 합니다(2시간판은 교사 시연 2분).&#10;【할 일】 학습 코드 셀에서 epochs와 learningRate 값을 바꿔 최소 세 번 다시 학습하게 합니다.&#10;【멘트】&#10;&quot;이번엔 여러분이 숫자를 직접 정합니다. 학습 코드 셀에서 epochs와 learningRate를 바꿔 다시 학습해 보세요. 학습을 마칠 때마다 아래 표에 새 줄이 자동으로 쌓입니다. 최소 세 번은 서로 다른 값으로 해 보고, 이 질문에 답해 보세요. 훈련 loss가 가장 낮았던 판이 실력, 즉 검증 정확도도 가장 좋았나요?&quot;&#10;【운영】 값을 마음대로 바꾸게 두되, 최소 세 번은 시도하게 하세요. 같은 값을 반복하면 두 배지가 같은 줄에 붙고 「아직 갈리지 않았어요. 값을 바꿔 몇 번 더 학습해 보세요.」가 뜹니다. epochs는 5에서 30 사이, learningRate는 0.0001에서 0.5 사이에서만 움직입니다. 범위를 벗어나면 앱이 자동으로 안쪽 값으로 당겨 줍니다.&#10;【정리】 loss가 가장 낮다고 실력이 가장 좋은 건 아닙니다. 공부한 문제를 더 잘 외웠을 뿐일 수 있습니다. 시험이 24장이라 한 장에 약 4%p씩 흔들립니다. 한 번 갈린 것만으로 외웠다고 단정할 수는 없습니다.&#10;【끝으로】 끝으로 epochs 15, learningRate 0.001로 다시 학습하고 ⑤로 갑니다. ⑤ 채점 전 학습은 임시 학습이 아니라 마지막 판이 그대로 채점·저장되어 STEP 4·공통 시험·대결에 쓰입니다.&#10;“실험은 여기까지. 마지막으로 epochs 15, learningRate 0.001로 한 번 더 학습하세요. 지금 마지막 판이 여러분 AI로 저장돼요.”&#10;【시간이 모자랄 때】 세 번을 다 못 채웠어도 괜찮습니다. 표에 두 줄만 쌓여도 최저 loss 배지와 최고 정확도 배지가 다른 줄에 붙는지는 비교할 수 있습니다. 값을 바꿔 다시 학습하는 경험 자체가 목표라, 이 5분은 다른 실습을 줄이지 않고 그대로 확보합니다.&#10;【참고】 두 곡선은 처음엔 같이 좋아지다가, 어느 지점부터 갈라집니다. 훈련 loss는 계속 내려가도, 검증 점수는 그 지점부터 다시 나빠질 수 있습니다.&#10;【참고】 실측: epochs 15 · learningRate 0.001(처음 값)로 학습하면 훈련 loss가 0.01 안팎(잎, 30번 평균)까지 내려갑니다.&#10;참고: 이 앱은 따로 떼어 둔 시험 사진으로 검증 곡선을 그립니다. 실무에서는 설정을 고르는 검증 세트와 마지막에 한 번만 보는 시험 세트를 따로 둡니다.&#10;【2시간판】 5 → 2분, 이 장 화면으로 시연. 「시연 기록표 보기」를 눌러 앱에서 값을 세 번 바꿔 학습한 기록표(앱 캡처)를 띄웁니다. epochs 30이 훈련 loss 0.004로 「최저」인데 검증 정확도는 87.5%로, epochs 15(91.7%, 「최고」)보다 낮은 것을 짚고 핵심 질문으로 넘어갑니다. 캡처는 한 번 돌린 결과라 값은 판마다 다르고, 두 배지가 같은 줄에 붙는 판도 있습니다(그때 앱은 「아직 갈리지 않았어요.」를 띄웁니다). 학생은 값을 바꾸지 않고 epochs 15, learningRate 0.001로 한 번 학습한 판으로 ⑤에 갑니다. 기본판·3시간판은 학생이 기록표를 직접 만드니 이 칸을 펼치지 않습니다." class="sf-slide sf-r2 sf-r2-15-a"><div class="sf-header"><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">실험 ④ · loss를 더 낮춰 보기</h2><div class="sf-subtitle">이번엔 여러분이 epochs와 learningRate 값을 직접 골라 봅니다.</div></div><div class="sf-body sf-r2-body sf-r2-experiment">
 <div class="sf-r2-settings" style="display:flex;gap:24px;margin-top:28px;;margin-top:0;min-width:0;box-sizing:border-box">
 <div style="flex:1;background:#E7F1EA;border-radius:20px;padding:24px 26px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">epochs</div>
@@ -1253,6 +1349,7 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 </div>
 </details>
 </div>
+<details class="sf-demo-reveal sf-r2-demo-15a"><summary>시연 기록표 보기</summary><figure class="sf-demo-figure"><img src="assets/img/demo-15a-exp4-table.png" alt="앱 실험 ④ 기록표 캡처. epochs 15는 훈련 loss 0.017 · 검증 정확도 91.7%(최고), epochs 30은 훈련 loss 0.004(최저) · 검증 정확도 87.5%, epochs 5는 훈련 loss 0.146 · 검증 정확도 91.7%. learningRate는 모두 0.001."/><figcaption>앱에서 값을 바꿔 세 번 학습한 기록표입니다. 한 번 돌린 결과라 값은 판마다 다릅니다.</figcaption></figure></details>
 </div><div class="sf-footer">스마트팜 실습실</div></section>
 
 <!-- 16. 학습의 정체 (2분) -->
@@ -1427,7 +1524,7 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 <!-- 18. 실험 ① 데이터가 적으면·라벨이 틀리면 (3분) -->
 <section data-label="18 실험 ① 데이터가 적으면·라벨이 틀리면"
  
-  data-speaker-notes="3분.&#10;【멘트】&#10;&quot;이제 AI를 일부러 망가뜨려 볼 거예요. 실험 ①-A입니다. 클래스당 4장만 남기고 다시 학습합니다. 데이터가 적으면 어떻게 될까요? 실험 ①-B입니다. 라벨을 다섯 장, 열 장 일부러 반대로 붙이고 학습합니다. 사람이 잘못 붙인 라벨로 배우면 어떻게 될까요?&quot;&#10;【미리 말해 둘 것】 결과가 예시와 달라도 실패가 아닙니다.&#10;&quot;점수가 떨어지지 않거나 오히려 오르는 판도 나옵니다. 정상이에요. 시험이 24장뿐이라 한 장 맞고 틀릴 때마다 4%p쯤씩 움직이거든요. 방향보다 왜 그런지 설명할 수 있는가가 중요합니다.&quot;&#10;실측(90번 평균, 2026-10-18): 전체 데이터 91.0% → 클래스당 4장 67.4%, 라벨 5장 오염 86.9% · 10장 82.4%. 한 번 돌리면 ±6~9%p 흔들리니 학생 판은 이 값과 다를 수 있습니다.&#10;【안심시킬 것】 실험은 연습판에서 진행합니다. 저장된 내 모델과 진짜 데이터는 그대로이고, STEP 4에서 쓸 모델도 안 건드립니다.&#10;【정리】&#10;&quot;데이터의 양과 라벨의 정확함이 곧 AI의 실력입니다.&quot;&#10;【2시간판】 3 → 1분. 실험 ①-A는 다음 버튼 조건이라 학생이 각자 한 번 돌립니다. 실험 ①-B(라벨 오염)는 15-a에서 쓴 교사용 방에서 프로젝터로 한 번 시연합니다(⑤ 평가를 마쳐 둡니다). 활동지의 실험 ①-B 칸은 비워 둡니다." class="sf-has-worksheet sf-slide sf-r2 sf-r2-18"><div class="sf-header"><span class="sf-worksheet-badge"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.8L15.6 4.6l3.8 3.8L8.8 19 4 20Z"/><path d="M13.4 6.8l3.8 3.8"/></svg>지금 활동지 활동 1</span><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">실험 ① 데이터가 적으면 · 라벨이 틀리면</h2><div class="sf-subtitle">이제 AI를 일부러 망가뜨려 보겠습니다.</div></div><div class="sf-body sf-r2-body">
+  data-speaker-notes="3분.&#10;【멘트】&#10;&quot;이제 AI를 일부러 망가뜨려 볼 거예요. 실험 ①-A입니다. 클래스당 4장만 남기고 다시 학습합니다. 데이터가 적으면 어떻게 될까요? 실험 ①-B입니다. 라벨을 다섯 장, 열 장 일부러 반대로 붙이고 학습합니다. 사람이 잘못 붙인 라벨로 배우면 어떻게 될까요?&quot;&#10;【미리 말해 둘 것】 결과가 예시와 달라도 실패가 아닙니다.&#10;&quot;점수가 떨어지지 않거나 오히려 오르는 판도 나옵니다. 정상이에요. 시험이 24장뿐이라 한 장 맞고 틀릴 때마다 4%p쯤씩 움직이거든요. 방향보다 왜 그런지 설명할 수 있는가가 중요합니다.&quot;&#10;실측(90번 평균, 2026-10-18): 전체 데이터 91.0% → 클래스당 4장 67.4%, 라벨 5장 오염 86.9% · 10장 82.4%. 한 번 돌리면 ±6~9%p 흔들리니 학생 판은 이 값과 다를 수 있습니다.&#10;【안심시킬 것】 실험은 연습판에서 진행합니다. 저장된 내 모델과 진짜 데이터는 그대로이고, STEP 4에서 쓸 모델도 안 건드립니다.&#10;【정리】&#10;&quot;데이터의 양과 라벨의 정확함이 곧 AI의 실력입니다.&quot;&#10;【2시간판】 3 → 1분. 실험 ①-A는 다음 버튼 조건이라 학생이 각자 한 번 돌립니다. 실험 ①-B(라벨 오염)는 이 장 화면의 실측 줄(라벨 5장 틀림 86.9% · 10장 틀림 82.4%, 90번 평균)로 설명합니다. 활동지의 실험 ①-B 칸은 비워 둡니다. 기본판에서 컷 리스트 1번을 쓸 때도 이 장 화면으로 설명합니다." class="sf-has-worksheet sf-slide sf-r2 sf-r2-18"><div class="sf-header"><span class="sf-worksheet-badge"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.8L15.6 4.6l3.8 3.8L8.8 19 4 20Z"/><path d="M13.4 6.8l3.8 3.8"/></svg>지금 활동지 활동 1</span><div class="sf-label">STEP 2 · AI 비전 학습</div><h2 class="sf-title">실험 ① 데이터가 적으면 · 라벨이 틀리면</h2><div class="sf-subtitle">이제 AI를 일부러 망가뜨려 보겠습니다.</div></div><div class="sf-body sf-r2-body">
 
 
 <div style="display:flex;gap:28px;margin-top:36px;;margin-top:0;min-width:0;box-sizing:border-box">
@@ -1444,7 +1541,7 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:28px;color:#175E48;white-space:nowrap;">실측 90번 평균</div>
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:30px;color:#0F4636;">전체 데이터 91.0%</div>
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#5C776B;">→</div>
-<div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:30px;color:#A83A3A;">클래스당 4장 67.4%</div>
+<div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:30px;color:#A83A3A;">클래스당 4장 67.4%</div><div class="sf-r2-18-b">틀린 라벨 5장 86.9% · 10장 82.4%</div>
 <div style="margin-left:auto;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:28px;color:#5C776B;word-break:keep-all;">한 번 돌리면 ±6~9%p 흔들림</div>
 </div>
 <div style="margin-top:44px;;margin-top:0;min-width:0;box-sizing:border-box">
@@ -1606,8 +1703,8 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 </div><p class="sf-caption"><code style="font:600 22px/1 'SF Mono',SFMono-Regular,Menlo,'Paperlogy',monospace;color:#0F4636;">public.devices</code>는 한 덩어리로 보드 목록 표의 이름입니다</p><div class="sf-code-window" data-s4-panel="" style="cursor:pointer"><div class="sf-code-label"><span>SQL</span><span>클릭할 때마다 한 줄씩 강조됩니다</span></div><div data-s4-line=""><span class="sf-r3-line-number">1</span><code><span class="sf-keyword">update</span> public.devices <span class="sf-keyword">set</span> lcd_name = &#x27;<span class="sf-edit">RAIM</span>&#x27; <span class="sf-keyword">where</span> id = &#x27;esp32-<span class="sf-edit">07</span>&#x27;;</code></div><div data-s4-line=""><span class="sf-r3-line-number">2</span><code><span class="sf-keyword">update</span> public.devices <span class="sf-keyword">set</span> lcd_name = <span class="sf-keyword">null</span> <span class="sf-keyword">where</span> id = &#x27;esp32-<span class="sf-edit">07</span>&#x27;;</code></div></div><div class="sf-r3-notes"><p>'RAIM' 자리는 자기 이름으로, 영문·숫자 16자 이내로 바꿔 씁니다</p><p>'esp32-07'의 07 자리는 내 방 번호 두 자리 (예: 3번 방 → esp32-03)</p><p>null = 값 없음, 따옴표를 쓰지 않습니다</p></div></div><div class="sf-footer">스마트팜 실습실</div></section>
 
 <section data-label="23 STEP 3 판서 2 GPIO"
-  data-speaker-notes="【시간】 GPIO 탐구 7분. 다섯 핀(18·19·23·26·27)을 SQL로 하나씩 전부 시험 → 관찰 기록(드롭다운) → 「채점하기」. 전원이 다섯 핀을 모두 한다. 기본판·3시간판에서는 이 7분을 줄이지 말 것. 다만 이유를 정확히 알아 둔다. 강제 대기는 핀당 10~18초(재전송 잠금 + 앱 조회)로 다섯 핀 합쳐 50~90초, 7분의 1/5 남짓이다. 나머지는 63자 첫 문장 타이핑과 핀 번호 4회 수정(콘솔 입력은 실행 뒤에도 남는다), 다섯 칸 기록, 활동지 옮겨 적기다. 「어차피 기다리는 시간」으로 읽고 느린 학생을 재촉하면 앞 핀이 덮어써져 오답이 기록된다.&#10;정답표(교사용, 미리 공개 금지): 18 LED 조명 · 19 환기팬 · 23 물 펌프 · 26·27 미배선. 채점하면 화면이 정답을 공개하므로 교사가 먼저 말할 필요 없다.&#10;23번은 펌프가 잠깐 돌아 물이 살짝 나온다. 호스가 화분을 향해 있는지 확인. 실행 후에는 보드가 그 신호를 처리할 때까지 재전송이 잠긴다(보통 10~16초, 최대 30초). 4초에 안 풀리는 것이 정상이고, 일찍 재촉하면 앞 핀이 덮어써져 오답이 된다. 23번이 한 번에 안 되면 다른 핀을 먼저 시험한 뒤 돌아온다.&#10;3분 룰: 혼자 고쳐 보다가 3분이 지나거나 오류가 두 번 연속 뜨면 손을 들고, 교사는 위치만 가리킨다.&#10;기록을 마친 학생은 활동지의 GPIO 관찰 기록표에 옮겨 적게 한다.&#10;【참고】 실행하면 보드가 그 핀에 잠깐 신호를 줍니다. 잘 관찰하고 기록합니다. 핀을 빠르게 켰다 껐다 해 밝기를 만드는 신호는 PWM입니다&#10;【2시간판】 7 → 3분. 학생은 첫 문장으로 18번 핀 하나만 실행하고, 나머지 네 핀(19·23·26·27)은 교사가 23장에서 말로 알려 주고 학생이 기록합니다. 다섯 칸 기록과 「채점하기」는 학생이 각자 합니다(채점해야 다음 단계가 열림)."
-  class="sf-has-worksheet sf-slide sf-r3 sf-r3-23"><div class="sf-header"><span class="sf-worksheet-badge"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.8L15.6 4.6l3.8 3.8L8.8 19 4 20Z"/><path d="M13.4 6.8l3.8 3.8"/></svg>지금 활동지 활동 2</span><div class="sf-label">STEP 3 · SQL 판서 2</div><h1 class="sf-title">GPIO 탐구: 핀 번호만 바꿔 가며 시험</h1><p class="sf-subtitle">GPIO 핀은 보드 가장자리의 신호 출입구입니다. 어느 핀에 어떤 부품이 연결됐는지는 배선한 사람만 압니다.</p></div><div class="sf-body" style="top:350px;bottom:145px;"><div class="sf-code-window" data-s4-panel="" style="cursor:pointer"><div class="sf-code-label"><span>SQL</span><span>클릭하면 강조됩니다</span></div><div data-s4-line=""><span class="sf-r3-line-number">1</span><code><span class="sf-keyword">update</span> public.devices <span class="sf-keyword">set</span> probe_pin = <span class="sf-edit">PIN</span> <span class="sf-keyword">where</span> id = &#x27;esp32-<span class="sf-edit">07</span>&#x27;;</code></div></div><div class="sf-r3-terms"><b>시험할 다섯 핀</b><code>18</code><code>19</code><code>23</code><code>26</code><code>27</code></div><div class="sf-r3-notes"><p>PIN 자리에 시험할 핀 번호를 씁니다. 18·19·23·26·27 다섯 개를 하나씩 전부 시험합니다. 모두 기록하면 채점 버튼이 열립니다.</p><p>핀 번호는 숫자라서 따옴표 없이 씁니다 (예: probe_pin = 18). esp32-07은 글자와 숫자가 합쳐진 한 덩어리 문자열이라 통째로 따옴표 안에 씁니다.</p></div></div><div class="sf-footer">스마트팜 실습실</div></section>
+  data-speaker-notes="【시간】 GPIO 탐구 7분. 다섯 핀(18·19·23·26·27)을 SQL로 하나씩 전부 시험 → 관찰 기록(드롭다운) → 「채점하기」. 전원이 다섯 핀을 모두 한다. 기본판·3시간판에서는 이 7분을 줄이지 말 것. 다만 이유를 정확히 알아 둔다. 강제 대기는 핀당 10~18초(재전송 잠금 + 앱 조회)로 다섯 핀 합쳐 50~90초, 7분의 1/5 남짓이다. 나머지는 63자 첫 문장 타이핑과 핀 번호 4회 수정(콘솔 입력은 실행 뒤에도 남는다), 다섯 칸 기록, 활동지 옮겨 적기다. 「어차피 기다리는 시간」으로 읽고 느린 학생을 재촉하면 앞 핀이 덮어써져 오답이 기록된다.&#10;정답표(교사용, 미리 공개 금지): 18 LED 조명 · 19 환기팬 · 23 물 펌프 · 26·27 미배선. 채점하면 화면이 정답을 공개하므로 교사가 먼저 말할 필요 없다.&#10;23번은 펌프가 잠깐 돌아 물이 살짝 나온다. 호스가 화분을 향해 있는지 확인. 실행 후에는 보드가 그 신호를 처리할 때까지 재전송이 잠긴다(보통 10~16초, 최대 30초). 4초에 안 풀리는 것이 정상이고, 일찍 재촉하면 앞 핀이 덮어써져 오답이 된다. 23번이 한 번에 안 되면 다른 핀을 먼저 시험한 뒤 돌아온다.&#10;3분 룰: 혼자 고쳐 보다가 3분이 지나거나 오류가 두 번 연속 뜨면 손을 들고, 교사는 위치만 가리킨다.&#10;기록을 마친 학생은 활동지의 GPIO 관찰 기록표에 옮겨 적게 한다.&#10;【참고】 실행하면 보드가 그 핀에 잠깐 신호를 줍니다. 잘 관찰하고 기록합니다. 핀을 빠르게 켰다 껐다 해 밝기를 만드는 신호는 PWM입니다&#10;【2시간판】 7 → 3분. 학생은 첫 문장으로 18번 핀 하나만 실행하고, 나머지 네 핀(19·23·26·27)은 학생이 18번을 확인한 뒤 교사가 이 장의 「나머지 네 핀 결과 보기」를 펼쳐 보여 주고 학생이 기록합니다. 기본판·3시간판에서는 이 칸을 펼치지 않습니다(정답 미리 공개 금지). 다섯 칸 기록과 「채점하기」는 학생이 각자 합니다(채점해야 다음 단계가 열림)."
+  class="sf-has-worksheet sf-slide sf-r3 sf-r3-23"><div class="sf-header"><span class="sf-worksheet-badge"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.8L15.6 4.6l3.8 3.8L8.8 19 4 20Z"/><path d="M13.4 6.8l3.8 3.8"/></svg>지금 활동지 활동 2</span><div class="sf-label">STEP 3 · SQL 판서 2</div><h1 class="sf-title">GPIO 탐구: 핀 번호만 바꿔 가며 시험</h1><p class="sf-subtitle">GPIO 핀은 보드 가장자리의 신호 출입구입니다. 어느 핀에 어떤 부품이 연결됐는지는 배선한 사람만 압니다.</p></div><div class="sf-body" style="top:350px;bottom:145px;"><div class="sf-code-window" data-s4-panel="" style="cursor:pointer"><div class="sf-code-label"><span>SQL</span><span>클릭하면 강조됩니다</span></div><div data-s4-line=""><span class="sf-r3-line-number">1</span><code><span class="sf-keyword">update</span> public.devices <span class="sf-keyword">set</span> probe_pin = <span class="sf-edit">PIN</span> <span class="sf-keyword">where</span> id = &#x27;esp32-<span class="sf-edit">07</span>&#x27;;</code></div></div><div class="sf-r3-terms"><b>시험할 다섯 핀</b><code>18</code><code>19</code><code>23</code><code>26</code><code>27</code></div><div class="sf-r3-notes"><p>PIN 자리에 시험할 핀 번호를 씁니다. 18·19·23·26·27 다섯 개를 하나씩 전부 시험합니다. 모두 기록하면 채점 버튼이 열립니다.</p><p>핀 번호는 숫자라서 따옴표 없이 씁니다 (예: probe_pin = 18). esp32-07은 글자와 숫자가 합쳐진 한 덩어리 문자열이라 통째로 따옴표 안에 씁니다.</p></div><details class="sf-demo-reveal sf-r3-pin-reveal"><summary>나머지 네 핀 결과 보기</summary><ul class="sf-r3-pin-results"><li><code>19</code><span>환기팬</span></li><li><code>23</code><span>물 펌프</span></li><li><code>26</code><span>아무 일 없음</span></li><li><code>27</code><span>아무 일 없음</span></li></ul><p class="sf-r3-pin-note">관찰 기록 드롭다운에서 같은 이름을 고릅니다. 18번은 각자 실행해 확인합니다.</p></details></div><div class="sf-footer">스마트팜 실습실</div></section>
 
 <section class="sf-has-worksheet sf-slide sf-r3 sf-r3-24" data-label="24 STEP 3 판서 3 SELECT" data-speaker-notes="【시간】 SELECT 조회 9분: 단어 뜻 함께 읽기 1.5분 + 조립·타이핑 3.5분 + count(*) 한 걸음 더 4분(73자 타이핑 + 30초 대기 두 번을 포함한 계산치). 앞서 센서 실험 2분·원격 제어 2분을 먼저 끝낸 뒤 들어온다.&#10;이 장이 STEP 3의 ‘한 걸음 더’를 겸한다. 별도 심화 시간이 아니라 여기서 전원이 함께 들어간다.&#10;순서: 판서의 단어 뜻(select · from · where · order by · limit)을 같이 읽고 → 학생이 첫 문장을 직접 조립해 타이핑한다. 이 수업 최초의 ‘작성’ 경험이다.&#10;허용 변형: 컬럼은 temp·hum·soil·created_at 중 1개 이상을 콤마 뒤 한 칸으로 조합, limit는 1~20 사이 숫자, device_id는 반드시 내 보드만.&#10;【멘트】 “실행 직전 입김 한 번 → 10초쯤 뒤 실행 → 맨 윗줄 습도 확인”. 결과는 방금 내 입김으로 바뀐 실제 행이다.&#10;두 번째 문장(count(*))이 심화다: 실행하고 30초 뒤 다시 실행해 늘어난 행 수 ÷ 30 = 초당 저장 속도. 예) 11,300 → 11,303이면 약 0.1/초(8~10초에 한 줄). 설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유는 보드가 한 번에 한 가지 일만 하기 때문(블로킹)이다. 이렇게 답하면 정답.&#10;【짚기】 “표가 두 개인 건 우연이 아니에요. 측정값은 역사라서 쌓고, 상태는 현재라서 덮어써요. 대학에서는 표를 성격대로 나누는 일을 정규화라고 불러요.” 폴링과 푸시의 차이도 여기서 한 번 더.&#10;읽기 전용(select)이라 오답을 실행해도 아무것도 바뀌지 않는다. 마음 놓고 여러 번 시도하게 안내할 것.&#10;【기록】 활동지 활동 2 '한 걸음 더' 칸에 기록: 내 SELECT가 돌려준 행 수 · 가장 최근 습도 · 30초 동안 늘어난 행 수. 교사 답·해설은 교안 부록 D. 【시간】 STEP 3 마감 98:00.&#10;【참고】 두 번째 문장은 행 수를 셉니다. 30초 뒤 다시 실행해 늘어난 수 ÷ 30이 초당 저장 속도입니다&#10;【참고】 컬럼 뜻: temp 온도 · hum 습도 · soil 토양수분 · created_at 시각&#10;【참고】 hum, soil, created_at 처럼 콤마 뒤 한 칸 띄우고 컬럼을 골라 씁니다&#10;【2시간판】 9 → 6분. 두 번째 문장 count(*)는 생략하고, 표가 두 개인 이유와 폴링 발문만 1분으로 합니다. 활동지 활동 2 '한 걸음 더' 칸은 비워 둡니다."><div class="sf-header"><span class="sf-worksheet-badge"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.8L15.6 4.6l3.8 3.8L8.8 19 4 20Z"/><path d="M13.4 6.8l3.8 3.8"/></svg>지금 활동지 활동 2</span><div class="sf-label">STEP 3 · SQL 판서 3</div><h1 class="sf-title">내 데이터를 SQL로 조회합니다. 단어 뜻부터 같이 읽습니다</h1></div><div class="sf-body" style="top:365px;bottom:130px;"><div class="sf-r3-terms">
 <span><code>select</code> = 골라서 보여 주기</span>
@@ -2078,7 +2175,7 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 
 <section data-label="40-c 딸기 익음 확장"
 
-  data-speaker-notes="3시간판 9분(캡스톤 대결 40-a·40-b 뒤, 복습 퀴즈 전). 2시간판은 교사 시연 2분(교사 프로젝터에서 모드 전환 → 견본 → 학습 → 진단을 보여 줌), 기본판은 이 장을 넘깁니다. 3시간판이 밀리면 컷 리스트를 먼저 쓰고, 그래도 모자라면 이 장을 교사 시연 2분으로 줄입니다(7분 회수).&#10;【준비】 자리마다 「딸기 익음 사진」 인쇄물(꾸러미 「09_딸기익음_사진(3시간판).pdf」, 색이 곧 정답이라 컬러로 인쇄) 또는 실물 딸기.&#10;【순서】 모드 전환·견본 3종 2분: STEP 2 ① 맨 위 「딸기 익음 (3단계)」 → 확인 창에서 확인 → 상자마다 「견본 불러오기 (딸기 열매)」. 내 사진 2분: 단계마다 거리·각도를 바꿔 4장(앱은 2장부터 다음이 열림), 같은 딸기를 같은 각도로만 찍지 않게. 학습·평가 3분: 시험 문제 기본 선택 그대로, epochs 15, 홀드아웃 평가까지. 통과·진단(⑥⑦⑧) 2분: 실험 ①-A 한 번과 슬라이더 한 번(다음 버튼 조건) → ⑧ 「새 딸기 사진 진단하기」 → 「익음 정도 약 n%」. 우연 수준 비교(시간이 남을 때만): 교사 프로젝터에서 learningRate 0.1로 한 번 실행해 검증 점수가 약 33%(세 단계라 3분의 1)에 붙는 것을 보여 줌(epochs 15 실측 30번 중 29번 33%).&#10;【핵심 질문 답】 신뢰도는 AI가 고른 단계를 얼마나 확신하는지, 익음 정도는 세 단계 확률에 0·50·100을 곱해 더한 값. 「반쯤 익음」을 96%로 확신하면 신뢰도는 96%, 익음 정도는 약 50%.&#10;【주의】 모드를 바꾸면 그 방의 모은 사진·학습·평가 기록·저장 모델이 지워지고 STEP 2 완료도 풀립니다(확인 창: 「모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워지고 STEP 2 완료도 풀려요. ⑧ 진단 기록은 남아요. 바꿀까요?」). 그래서 잎 모델을 쓰는 STEP 4와 캡스톤(③ 공통 시험·④⑤ 대결 포함)을 마친 뒤에 합니다. 먼저 바꾸면 STEP 2 기록이 지워져 대결의 카메라 성적이 사라집니다. ⑨ 편향 찾기는 잎 모드에만 있습니다.&#10;【참고: 실측】 시험 문제를 새로 뽑아 학습·채점을 되풀이한 값입니다(epochs 15). 정확도는 견본만 학습한 90번 평균 약 86%(최저 67%, 최고 100%, 한 번 돌리면 ±8%p)이고, 다 익음을 반쯤 익음으로 헷갈리는 일이 가장 많습니다(다 익음 재현율 약 76%). 화면에 뜨는 익음 정도는 수업 흐름(견본 + 클래스당 웹캠 사진 2장, 합성 웹캠 사진 기준) 100번 측정에서 덜 익음 약 1%, 반쯤 익음 중앙값 55%(가운데 절반이 51~66%), 다 익음 중앙값 96%입니다. 다 익음은 가운데 절반이 75~99%로 퍼지고, 다 익음 사진 중 12%쯤은 AI가 「반쯤 익음」으로 단정해 50%대로, 19%쯤은 「반쯤 익음~다 익음 사이」 구간으로 나옵니다. 그래서 다 익은 딸기도 늘 100%로 나오지는 않습니다. 신뢰도가 낮아도 이웃 두 단계에 몰리면 판단보류 대신 이 구간으로 답합니다(판단보류는 숫자가 없습니다).&#10;【여유가 있으면】 캡스톤 farm_rules.py 코드 셀에 if ripe: notify(). ripe는 29장 표 맨 아래 3시간판 메모 줄입니다.&#10;【화면】 사진 칸의 「4장씩」은 수업 권장이고, 앱은 단계마다 2장부터 다음이 열립니다. 진단 칸의 세 가지 결과(단계 + 익음 정도 / 「반쯤 익음~다 익음 사이」 구간 + 익음 정도 / 판단보류는 숫자 없음)는 위 【참고: 실측】 끝 문장과 같습니다.&#10;【2시간판 준비】 교사 시연은 잎 시연(15-a·18장)을 하는 교사용 방이 아닌 다른 방(교사 PC에서 주소 뒤 ?room=번호, 익음은 리더보드에 안 오름)에서 수업 전에 익음 모드로 학습·평가까지 해 둡니다. 모드는 방마다 저장되고, 바꾸면 그 방의 모델이 지워집니다." class="sf-slide sf-r2 sf-r2-40-c"><div class="sf-header"><div class="sf-label">STEP 2 · 3시간판 확장</div><h2 class="sf-title">딸기 익음 확장</h2><div class="sf-subtitle">잎 질병 두 가지로 했던 흐름을 딸기 익음 세 단계로 한 번 더 돌립니다.</div></div><div class="sf-body sf-r2-body" style="gap:24px;justify-content:flex-start;">
+  data-speaker-notes="3시간판 9분(캡스톤 대결 40-a·40-b 뒤, 복습 퀴즈 전). 2시간판은 이 장 화면으로 시연 2분(「앱 화면 보기」를 펼쳐 ① 모드 버튼과 ⑧ 진단 결과 캡처를 보여 주고, 신뢰도와 익음 정도가 다른 숫자라는 것만 핵심 질문으로 짚음), 기본판은 이 장을 넘깁니다. 3시간판이 밀리면 컷 리스트를 먼저 쓰고, 그래도 모자라면 이 장 화면으로 시연 2분으로 줄입니다(7분 회수).&#10;【준비】 자리마다 「딸기 익음 사진」 인쇄물(꾸러미 「09_딸기익음_사진(3시간판).pdf」, 색이 곧 정답이라 컬러로 인쇄) 또는 실물 딸기.&#10;【순서】 모드 전환·견본 3종 2분: STEP 2 ① 맨 위 「딸기 익음 (3단계)」 → 확인 창에서 확인 → 상자마다 「견본 불러오기 (딸기 열매)」. 내 사진 2분: 단계마다 거리·각도를 바꿔 4장(앱은 2장부터 다음이 열림), 같은 딸기를 같은 각도로만 찍지 않게. 학습·평가 3분: 시험 문제 기본 선택 그대로, epochs 15, 홀드아웃 평가까지. 통과·진단(⑥⑦⑧) 2분: 실험 ①-A 한 번과 슬라이더 한 번(다음 버튼 조건) → ⑧ 「새 딸기 사진 진단하기」 → 「익음 정도 약 n%」. 우연 수준 비교(시간이 남을 때만): 이 장의 「우연 수준 비교 보기」를 펼쳐 learningRate 0.1로 학습하면 검증 점수가 약 33%(세 단계라 3분의 1)에 붙는 것을 보여 줌(epochs 15 실측 30번 중 29번 33.3%, 캡처는 그중 한 번).&#10;【핵심 질문 답】 신뢰도는 AI가 고른 단계를 얼마나 확신하는지, 익음 정도는 세 단계 확률에 0·50·100을 곱해 더한 값. 「반쯤 익음」을 96%로 확신하면 신뢰도는 96%, 익음 정도는 약 50%.&#10;【주의】 모드를 바꾸면 그 방의 모은 사진·학습·평가 기록·저장 모델이 지워지고 STEP 2 완료도 풀립니다(확인 창: 「모드를 바꾸면 모은 사진, 학습·평가 기록, 이 방에 저장된 모델이 지워지고 STEP 2 완료도 풀려요. ⑧ 진단 기록은 남아요. 바꿀까요?」). 그래서 잎 모델을 쓰는 STEP 4와 캡스톤(③ 공통 시험·④⑤ 대결 포함)을 마친 뒤에 합니다. 먼저 바꾸면 STEP 2 기록이 지워져 대결의 카메라 성적이 사라집니다. ⑨ 편향 찾기는 잎 모드에만 있습니다.&#10;【참고: 실측】 시험 문제를 새로 뽑아 학습·채점을 되풀이한 값입니다(epochs 15). 정확도는 견본만 학습한 90번 평균 약 86%(최저 67%, 최고 100%, 한 번 돌리면 ±8%p)이고, 다 익음을 반쯤 익음으로 헷갈리는 일이 가장 많습니다(다 익음 재현율 약 76%). 화면에 뜨는 익음 정도는 수업 흐름(견본 + 클래스당 웹캠 사진 2장, 합성 웹캠 사진 기준) 100번 측정에서 덜 익음 약 1%, 반쯤 익음 중앙값 55%(가운데 절반이 51~66%), 다 익음 중앙값 96%입니다. 다 익음은 가운데 절반이 75~99%로 퍼지고, 다 익음 사진 중 12%쯤은 AI가 「반쯤 익음」으로 단정해 50%대로, 19%쯤은 「반쯤 익음~다 익음 사이」 구간으로 나옵니다. 그래서 다 익은 딸기도 늘 100%로 나오지는 않습니다. 신뢰도가 낮아도 이웃 두 단계에 몰리면 판단보류 대신 이 구간으로 답합니다(판단보류는 숫자가 없습니다).&#10;【여유가 있으면】 캡스톤 farm_rules.py 코드 셀에 if ripe: notify(). ripe는 29장 표 맨 아래 3시간판 메모 줄입니다.&#10;【화면】 사진 칸의 「4장씩」은 수업 권장이고, 앱은 단계마다 2장부터 다음이 열립니다. 진단 칸의 세 가지 결과(단계 + 익음 정도 / 「반쯤 익음~다 익음 사이」 구간 + 익음 정도 / 판단보류는 숫자 없음)는 위 【참고: 실측】 끝 문장과 같습니다." class="sf-slide sf-r2 sf-r2-40-c"><div class="sf-header"><div class="sf-label">STEP 2 · 3시간판 확장</div><h2 class="sf-title">딸기 익음 확장</h2><div class="sf-subtitle">잎 질병 두 가지로 했던 흐름을 딸기 익음 세 단계로 한 번 더 돌립니다.</div></div><div class="sf-body sf-r2-body" style="gap:24px;justify-content:flex-start;">
 <div style="display:flex;gap:20px;min-width:0;">
 <div style="flex:1;background:#E7F1EA;border-radius:20px;padding:26px 28px;">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:800;font-size:28px;color:#0F4636;">1 · 모드 전환</div>
@@ -2098,7 +2195,7 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 </div>
 </div>
 <p class="sf-caption" style="margin:0;">모드를 바꾸면 이 방의 사진·학습 기록·저장 모델이 지워지고 STEP 2 완료도 풀립니다. 캡스톤까지 마친 뒤에 바꿉니다.</p>
-<div style="display:flex;gap:24px;align-items:flex-start;min-width:0;">
+<div class="sf-demo-question-row" style="display:flex;gap:24px;align-items:flex-start;min-width:0;">
 <div style="flex:1.1;background:#0F4636;border-radius:24px;padding:30px 34px;box-shadow:0 16px 32px rgba(15,70,54,.08);">
 <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:28px;color:rgba(250,250,247,0.65);">핵심 질문</div>
 <div style="margin-top:12px;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:34px;line-height:1.4;color:#FAFAF7;word-break:keep-all;">익음 정도 70%와 신뢰도 70%는 같은 말일까요?</div>
@@ -2114,6 +2211,7 @@ section[data-label^="09 "] .sf-body>div:nth-of-type(2)>div{flex:1;text-align:cen
 </details>
 </div>
 </div>
+<div class="sf-r2-40c-demos"><details class="sf-demo-reveal sf-r2-demo-40c-app"><summary>앱 화면 보기</summary><div class="sf-demo-figures"><figure class="sf-demo-figure"><img src="assets/img/demo-40c-mode.png" alt="앱 STEP 2 ① 맨 위 모드 버튼 두 개, 잎 질병 (2가지)와 딸기 익음 (3단계). 딸기 익음이 선택됨."/><figcaption>① 맨 위 모드 버튼</figcaption></figure><figure class="sf-demo-figure"><img src="assets/img/demo-40c-diag.png" alt="앱 ⑧ 진단 결과 캡처. 반쯤 익음, 신뢰도 95.7%, 익음 정도 약 52%."/><figcaption>⑧ 진단: 반쯤 익음을 신뢰도 95.7%로 골랐고, 익음 정도는 약 52%입니다.</figcaption></figure></div></details><details class="sf-demo-reveal sf-r2-demo-40c-chance"><summary>우연 수준 비교 보기</summary><figure class="sf-demo-figure"><img src="assets/img/demo-40c-lr01.png" alt="딸기 익음 모드에서 learningRate 0.1, epochs 15로 학습한 앱 학습 곡선 캡처. 검증 정확도 33.3%, loss 10.745에서 평평함."/><figcaption>learningRate 0.1 · epochs 15로 학습하면 검증 정확도가 33.3%(세 단계라 3분의 1)에 붙습니다. 실측 30번 중 29번이 그랬습니다. learningRate 0.001이면 90번 평균 86.1%입니다.</figcaption></figure></details></div>
 </div><div class="sf-footer" style="font-size:24px!important;">스마트팜 실습실</div></section>
 
 <!-- 41. 복습 퀴즈 1~4번 (1.5분) -->
