@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** 4 STEP 완료 시드 상태 (a11y.spec.ts와 동일 취지 — 데이터가 채워진 최악 폭 상태로 측정).
- *  helpers.ts의 seededState()보다 필드(센서 12행·품질 실험·자동화 규칙)가 많은
+ *  helpers.ts의 seededState()보다 필드(센서 12행·품질 실험)가 많은
  *  의도적 확장판이다 — 공용 헬퍼로 합치지 않는다. */
 function seededState() {
   const now = new Date().toISOString();
@@ -30,7 +30,7 @@ function seededState() {
       weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
       yolo: { active: true, payload: { accuracy: 92, images: 100 } },
       sensor: { active: true, payload: { device_id: "esp32-01" } },
-      camera: { active: true, payload: { url: "https://cam.smartfarm.app/live" } },
+      auto: { active: true, payload: { auto_on: true, light_th: 40, hum_th: 70, soil_th: 55 } },
     },
     weather_cache: [{ id: 1, created_at: now, region: "서울", temp: 25, sky: "맑음" }],
     diagnoses: [{ id: 2, created_at: now, crop: "딸기", label: "건강한 잎", confidence: 88 }],
@@ -48,15 +48,6 @@ function seededState() {
     yolo_quality: [
       { kind: "양", detail: "클래스당 4장", baseAcc: 92, expAcc: 75, at: now },
       { kind: "라벨", detail: "라벨 4장 오염", baseAcc: 92, expAcc: 62.5, at: now },
-    ],
-    camera_summary: "",
-    automation_rules: [
-      {
-        id: 1,
-        source: "sensor",
-        condition: "토양수분이 40% 아래로 내려가면(마름)",
-        action: "물을 준다",
-      },
     ],
     quiz: null,
   };
@@ -265,36 +256,26 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     }
   });
 
-  test("STEP 4 /control/camera — 위저드 3개 화면 전부 (시드 상태)", async ({ page }) => {
+  test("STEP 4 /control/auto — 체험 모드(보드 조용함)", async ({ page }) => {
     await lockRoom(page);
     await seedState(page);
-    // 위저드 완료 목록 시드 → 칩으로 화면별 순회
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "dg_wizard:camera:1",
-        JSON.stringify({ i: 0, done: ["connect", "judge", "record"] })
-      );
-    });
-    await page.goto("/control/camera");
-    const screens: [string, string][] = [
-      ["1단계 웹캠 연결", "camera-connect"],
-      ["2단계 AI 판정", "camera-judge"],
-      ["3단계 DB 기록", "camera-record"],
-    ];
-    for (const [chip, name] of screens) {
-      await page.getByRole("button", { name: chip }).click();
-      await expectNoHorizontalOverflow(page, name);
-    }
-    await page.getByRole("button", { name: "2단계 AI 판정" }).click();
-    await expect(page.getByText("내 AI 모델 불러오기")).toBeVisible();
+    await page.route("**/rest/v1/sensor_readings**", (route) => route.fulfill({ json: [] }));
+    await page.route("**/rest/v1/devices**", (route) => route.fulfill({ json: [] }));
+    await page.goto("/control/auto");
+    await expect(page.getByRole("heading", { name: "미니 캡스톤 자동화" })).toBeVisible();
+    await expect(page.getByText("체험 모드", { exact: true })).toBeVisible();
+    await expectNoHorizontalOverflow(page, "auto");
   });
 
-  test("캡스톤 /control/app — 4 STEP 완료 + 규칙 1개 시드", async ({ page }) => {
+  test("AI 성능 대결 /control/battle — 4 STEP 완료 + 순위 시드", async ({ page }) => {
     await lockRoom(page);
     await seedState(page);
-    await page.goto("/control/app");
-    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
-    await expectNoHorizontalOverflow(page, "app");
+    await page.route("**/api/battle", (route) =>
+      route.fulfill({ json: { rows: [{ room: 12, score: 190, leaf_score: 100, ripe_score: 90, correct: 19, held: 0, wrong: 0, updated_at: new Date().toISOString() }], max: { leaf: 100, ripeness: 90 } } })
+    );
+    await page.goto("/control/battle");
+    await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+    await expectNoHorizontalOverflow(page, "battle");
   });
 
   test("퀴즈 /control/quiz", async ({ page }) => {

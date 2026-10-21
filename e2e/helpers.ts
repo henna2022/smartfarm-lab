@@ -99,7 +99,7 @@ export function freshReadings(deviceId: string = REAL_DEVICE_ID) {
   }));
 }
 
-/** 4 STEP 완료 + 각 테이블 1행씩 채운 시드 상태 (캡스톤·초기화 테스트용) */
+/** 4 STEP 완료 + 각 테이블 1행씩 채운 시드 상태 (AI 성능 대결·초기화 테스트용) */
 export function seededState() {
   const now = new Date().toISOString();
   return {
@@ -107,7 +107,7 @@ export function seededState() {
       weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
       yolo: { active: true, payload: { accuracy: 92, images: 100 } },
       sensor: { active: true, payload: { device_id: "esp32-01" } },
-      camera: { active: true, payload: { url: "https://cam.smartfarm.app/live" } },
+      auto: { active: true, payload: { auto_on: true, light_th: 40, hum_th: 70, soil_th: 55 } },
     },
     weather_cache: [{ id: 1, created_at: now, region: "서울", temp: 25, sky: "맑음" }],
     diagnoses: [{ id: 2, created_at: now, crop: "딸기", label: "건강한 잎", confidence: 88 }],
@@ -117,8 +117,6 @@ export function seededState() {
     camera_frames: [{ id: 4, created_at: now, file: "frame_0001.jpg", note: "딸기 잎 감지" }],
     yolo_runs: [{ epoch: 15, accuracy: 92 }],
     yolo_tests: [],
-    camera_summary: "",
-    automation_rules: [],
     quiz: null,
   };
 }
@@ -147,7 +145,7 @@ export async function passWebcamStep(page: Page) {
   await expect(unlocked).toBeVisible();
 }
 
-export const WRITE_PATHS = ["**/api/score", "**/api/farm-score", "**/api/challenge", "**/api/device", "**/api/reset"];
+export const WRITE_PATHS = ["**/api/score", "**/api/battle", "**/api/device", "**/api/reset"];
 
 // ━━━ 운영 데이터 보호 (a11y·mobile 스위트 공통) ━━━
 //   a11y·mobile 두 스위트가 함께 쓰는 가드다 — 화면을 실제로 조작해 접근성을

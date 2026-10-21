@@ -313,7 +313,7 @@ test("수업 밖 잠금 중에는 짧은 비밀번호로 테스트 모드를 켜
   }
 });
 
-test("선생님 초기화는 서비스 키면 보드 명령 시각(cmd_at)도 비우고, 그 칸이 없는 DB(400)면 빼고 다시 보낸다", async () => {
+test("선생님 초기화는 서비스 키면 보드 명령 시각(cmd_at)·자동화(auto_on)도 끄고 대결 순위를 지우며, 그 칸이 없는 DB(400)면 빼고 다시 보낸다", async () => {
   const run = async () => {
     calls = [];
     const res = await reset.POST(
@@ -325,22 +325,36 @@ test("선생님 초기화는 서비스 키면 보드 명령 시각(cmd_at)도 �
     );
     const { results } = (await res.json()) as { results: { target: string; ok: boolean }[] };
     const patches = calls.filter((c) => c.method === "PATCH" && c.url.includes("/rest/v1/devices")).map((c) => JSON.parse(c.body ?? "{}"));
-    return { devices: results.find((r) => r.target === "devices"), patches };
+    return { results, devices: results.find((r) => r.target === "devices"), patches, deletes: calls.filter((c) => c.method === "DELETE").map((c) => c.url.replace(`${STUB}/rest/v1/`, "")) };
   };
   const savedReply = patchReply;
   try {
     patchReply = () => json([]);
     const ok = await run();
     expect(ok.devices).toMatchObject({ ok: true });
-    expect(ok.patches).toEqual([expect.objectContaining({ pump_on: false, probe_pin: null, cmd_at: null })]);
-    // migration-010 전 DB: 없는 칸을 쓰면 PostgREST 가 400(PGRST204)
+    expect(ok.patches).toEqual([expect.objectContaining({ pump_on: false, probe_pin: null, cmd_at: null, auto_on: false })]);
+    expect(ok.deletes).toContain("battle_scores?room=gte.1");
+    expect(ok.deletes.some((d) => d.startsWith("room_farm_scores") || d.startsWith("class_challenge"))).toBe(false);
+    expect(ok.results.map((r) => r.target)).toEqual(["leaderboard", "battle", "readings", "devices"]);
+    // migration-011 전 DB: auto_on 칸이 없으면 PostgREST 가 400(PGRST204) → auto_on 만 빼고 cmd_at 은 그대로
+    patchReply = () => (calls.at(-1)?.body?.includes("auto_on") ? json({ code: "PGRST204" }, 400) : json([]));
+    const no11 = await run();
+    expect(no11.devices).toMatchObject({ ok: true });
+    expect(no11.patches).toHaveLength(2);
+    expect(no11.patches[1]).toHaveProperty("cmd_at", null);
+    expect(no11.patches[1]).not.toHaveProperty("auto_on");
+    // migration-010 전 DB: cmd_at 도 없다
     patchReply = () => (calls.at(-1)?.body?.includes("cmd_at") ? json({ code: "PGRST204" }, 400) : json([]));
     const old = await run();
     expect(old.devices).toMatchObject({ ok: true });
-    expect(old.patches).toHaveLength(2);
-    expect(old.patches[0]).toHaveProperty("cmd_at", null);
-    expect(old.patches[1]).not.toHaveProperty("cmd_at");
-    expect(old.patches[1]).toMatchObject({ pump_on: false, probe_pin: null });
+    expect(old.patches).toHaveLength(3);
+    expect(old.patches[2]).not.toHaveProperty("cmd_at");
+    expect(old.patches[2]).not.toHaveProperty("auto_on");
+    expect(old.patches[2]).toMatchObject({ pump_on: false, probe_pin: null });
+    // 대결 표가 없는 DB(404)는 지울 것이 없는 것과 같다
+    patchReply = () => (calls.at(-1)?.url.includes("battle_scores") ? json({ code: "PGRST205" }, 404) : json([]));
+    const noBattle = await run();
+    expect(noBattle.results.find((r) => r.target === "battle")).toMatchObject({ ok: true, code: "NOTHING_TO_CLEAR" });
   } finally {
     patchReply = savedReply;
   }

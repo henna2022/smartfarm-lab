@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 // ━━━ 수업 전 배포 회귀 스모크 테스트 ━━━
-//   ▸ 전 STEP(허브·1~4·캡스톤·퀴즈·초기화)의 핵심 흐름을 UI + localStorage 양쪽으로 검증.
+//   ▸ 전 STEP(허브·1~4·AI 성능 대결 입구·퀴즈·초기화)의 핵심 흐름을 UI + localStorage 양쪽으로 검증.
 //   ▸ Playwright는 테스트마다 새 브라우저 컨텍스트를 쓰므로 localStorage는 항상 빈 상태에서 시작.
 //   ▸ 방 번호는 진입 화면에서 잠기므로, 진입 흐름 자체를 검증하는 테스트(1·1b) 외에는
 //     lockRoom()으로 잠금을 미리 심고 시작한다.
@@ -16,8 +16,6 @@ const KMA_KEY = `dg_kma_key:${ROOM}`;
 
 // STEP 2 실제 학습 모델의 진단 라벨 (2클래스 + 판단보류)
 const DIAG_LABELS = ["건강한 잎", "병해 의심", "판단보류", "판단보류 · 학습 범위 밖"];
-// STEP 4 체험 모드 폴백의 장면 목록
-const CAMERA_NOTES = ["딸기 잎 감지", "딸기 꽃 감지", "열매 감지", "포기 전체"];
 const HOLD_THRESHOLD = 75;
 
 // 실제 브라우저 빌드의 DB 설정을 확인한다. 테스트 실행기의 환경변수와 다를 수 있다.
@@ -47,26 +45,6 @@ async function readState(page: Page): Promise<any> {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : null;
   }, STATE_KEY);
-}
-
-/**
- * 캡스톤 ① — farm_data.py 에 아홉 개 변수 이름을 직접 붙인다.
- * 아홉 줄이 모두 통과해야 아래 farm_rules.py 규칙 셀의 잠금이 풀린다.
- */
-const FARM_VARS = [
-  "soil", "hum", "temp", "outside_temp",
-  "rain_forecast", "disease", "pest", "fruit", "wilting",
-] as const;
-
-async function nameFarmVars(page: Page) {
-  await expect(page.getByText("이름 붙인 값 0/9")).toBeVisible();
-  for (const name of FARM_VARS) {
-    const row = page.locator(`#farmvar-${name}`);
-    await row.fill(name);
-    await row.press("Enter");
-    await expect(row).toHaveCount(0); // 통과하면 입력칸이 초록 이름으로 잠긴다
-  }
-  await expect(page.getByText("이름 붙인 값 9/9")).toBeVisible();
 }
 
 test.describe("스마트팜 실습실 회귀 스모크", () => {
@@ -103,7 +81,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 상단 버튼/링크
     await expect(page.getByRole("link", { name: "마무리 퀴즈" })).toBeVisible();
     await expect(page.getByRole("button", { name: "선생님 확인" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "캡스톤 시작 →" })).toHaveCount(0); // 0/4 — 캡스톤 입구는 4/4 에 열린다
+    await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0); // 0/4 — 대결 입구는 4/4 에 열린다
 
     // localStorage에 잠금 저장 + 새로고침해도 진입 화면 없이 허브 유지
     expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("3");
@@ -1608,123 +1586,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(pumpSends).toHaveLength(0);
   });
 
-  test("5. STEP 4 — 위저드(연결 게이트→판정→기록)·실물 웹캠 LIVE·촬영(모델 없음 → 스냅샷)", async ({
-    page,
-  }) => {
-    // launchOptions 의 가짜 카메라(--use-fake-device-for-media-stream)로 실물 흐름 검증
-    await lockRoom(page);
-    await page.goto("/control/camera");
-
-    const nextBtn = page.getByRole("button", { name: "다음 ›" });
-
-    // 위저드 1단계 — 웹캠 연결 (연결 전에는 다음 잠김)
-    await expect(page.getByRole("heading", { name: "웹캠 연결하기" })).toBeVisible();
-    await expect(nextBtn).toBeDisabled();
-    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
-    await expect(page.getByText("LIVE", { exact: true })).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(nextBtn).toBeEnabled();
-    await nextBtn.click();
-
-    // 위저드 2단계 — 새 브라우저 컨텍스트 → IndexedDB 에 STEP 2 모델이 없음 → 안내 표시
-    await expect(page.getByRole("heading", { name: "내 모델로 판정하기" })).toBeVisible();
-    await expect(page.getByText("저장된 모델이 없어요", { exact: false })).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(nextBtn).toBeDisabled(); // 촬영 전에는 잠김
-
-    // F10 — 판정 코드 2줄을 직접 타이핑해 통과해야 촬영 버튼이 열린다(엄격 검사)
-    const needCodeBtn = page.getByRole("button", { name: "먼저 위 코드를 실행하세요" });
-    await expect(needCodeBtn).toBeVisible();
-    await expect(needCodeBtn).toBeDisabled();
-    const codeCell = page.getByPlaceholder("코드 두 줄을 입력해요");
-    const runCodeBtn = page.getByRole("button", { name: "실행", exact: true });
-    // (오류) 세미콜론 누락 — 처음 어긋난 지점을 짚는다
-    await codeCell.fill("const shot = webcam.capture()\nconst result = model.predict(shot);");
-    await runCodeBtn.click();
-    await expect(page.getByText("세미콜론(;)으로 끝나야 해요")).toBeVisible();
-    // (정상) 두 줄 그대로 타이핑 → 게이트 통과
-    await codeCell.fill("const shot = webcam.capture();\nconst result = model.predict(shot);");
-    await runCodeBtn.click();
-    await expect(page.getByText("코드를 실행했어요", { exact: false })).toBeVisible();
-
-    // 모델이 없어도 촬영(스냅샷 저장)은 가능
-    await page.getByRole("button", { name: "촬영 (스냅샷 저장)" }).click();
-    await expect
-      .poll(async () => ((await readState(page))?.camera_frames ?? []).length, {
-        timeout: 30_000,
-      })
-      .toBe(1);
-
-    const state = await readState(page);
-    expect(state.stations.camera.active).toBe(true);
-    expect(String(state.stations.camera.payload.url)).toMatch(/^usb:\/\//);
-    expect(state.camera_frames[0].file).toBe("frame_0001.jpg");
-    expect(state.camera_frames[0].note).toBe("스냅샷");
-
-    // F11(심화) HOLD 상수 셀 — 촬영이 한 장이라도 있어야 뜬다. 정답이 실제로 통과하는지
-    // 단언해 둔다(이 셀은 지금까지 회귀 그물에 걸리지 않던 사각이었다)
-    const holdCell = page.locator("#camera-hold-code-cell");
-    await expect(holdCell).toBeVisible();
-    await expect(page.getByText("이 화면에서만 적용 중: 75%")).toBeVisible();
-    // 세미콜론을 두 번 치면 숫자가 아니라 세미콜론을 짚어야 한다
-    await holdCell.fill("const HOLD = 0.6;;");
-    await holdCell.press("Enter");
-    await expect(page.getByText("세미콜론(;)은 문장 끝에 하나만 붙여요")).toBeVisible();
-    // 정답은 통과하고 이 화면 한정 기준이 바뀐다
-    await holdCell.fill("const HOLD = 0.6;");
-    await holdCell.press("Enter");
-    await expect(page.getByText("이 화면에서만 적용 중: 60%")).toBeVisible();
-
-    // 위저드 3단계 — DB 기록 확인(camera_frames 표 + 타임라인). 요약 쓰기 칸은 없고 캡스톤으로 잇는다
-    await expect(nextBtn).toBeEnabled();
-    await nextBtn.click();
-    await expect(page.getByRole("heading", { name: "DB에 저장된 판정 확인" })).toBeVisible();
-    await expect(page.getByText("note 칸이 AI 판정", { exact: false })).toBeVisible();
-    await expect(page.getByText("판정 로그 타임라인")).toBeVisible();
-    await expect(page.getByText("다음은 캡스톤")).toBeVisible();
-    await expect(page.getByPlaceholder("오늘 우리 농장은 ______ 했다.")).toHaveCount(0);
-  });
-
-  test("5b. STEP 4 — 웹캠 실패 시 체험 모드 폴백(배너·연결 게이트·라이브·장면 저장)", async ({
-    page,
-  }) => {
-    // getUserMedia 를 강제로 실패시켜 폴백 경로 검증 (권한 거부/카메라 없음 상황)
-    await lockRoom(page);
-    await page.addInitScript(() => {
-      navigator.mediaDevices.getUserMedia = () =>
-        Promise.reject(new DOMException("denied", "NotAllowedError"));
-    });
-    await page.goto("/control/camera");
-
-    const nextBtn = page.getByRole("button", { name: "다음 ›" });
-
-    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
-    // 폴백 배너 명시
-    await expect(page.getByText("체험 모드", { exact: false }).first()).toBeVisible();
-    // 권한 거부로 넘어왔으면 배너에 권한 줄이 붙는다(G3-1)
-    await expect(page.getByText("카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.").first()).toBeVisible();
-
-    // 기존 체험 모드 흐름: 연결(~1초) → 게이트 해제 → 다음 → 라이브 켜기 → LIVE + 프레임 저장
-    await expect(nextBtn).toBeDisabled();
-    await page.getByRole("button", { name: "카메라 연결하기" }).click();
-    await expect(nextBtn).toBeEnabled();
-    await nextBtn.click();
-    await page.getByRole("button", { name: "라이브 켜기" }).click();
-    await expect(page.getByText("LIVE", { exact: true })).toBeVisible();
-
-    const state = await readState(page);
-    expect(state.stations.camera.active).toBe(true);
-    expect(state.camera_frames).toHaveLength(1);
-    expect(state.camera_frames[0].file).toBe("frame_0001.jpg");
-    expect(CAMERA_NOTES).toContain(state.camera_frames[0].note);
-  });
-
-  // 권한 줄은 권한 거부(NotAllowedError)일 때만: 카메라가 없으면(NotFoundError) 붙지 않는다. STEP 4 배너는 새로고침 뒤에도
-  // 까닭을 기억하고(V09), STEP 2 ② 오류 줄도 같은 규칙이다(G3-1)
+  // 권한 줄은 권한 거부(NotAllowedError)일 때만: 카메라가 없으면(NotFoundError) 붙지 않는다(G3-1)
   for (const [err, denied] of [["NotAllowedError", true], ["NotFoundError", false]] as const) {
-    test(`5b-2. 웹캠 ${err}: STEP 4 배너와 STEP 2 ② 오류에 권한 줄이 ${denied ? "있다" : "없다"}`, async ({ page }) => {
+    test(`5b-2. 웹캠 ${err}: STEP 2 ② 오류에 권한 줄이 ${denied ? "있다" : "없다"}`, async ({ page }) => {
       await lockRoom(page, "12");
       await page.addInitScript((name) => {
         navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("e2e", name as string));
@@ -1732,17 +1596,6 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         localStorage.setItem("dg_wizard:yolo:12", JSON.stringify({ i: 1, done: ["samples"] }));
       }, err);
       const deniedLine = page.getByText("카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.");
-      await page.goto("/control/camera");
-      await page.getByRole("button", { name: "웹캠 연결하기" }).click();
-      const banner = page.getByText("체험 모드로 진행 중이에요", { exact: false });
-      await expect(banner).toBeVisible();
-      if (denied) await expect(deniedLine.first()).toBeVisible();
-      else await expect(deniedLine).toHaveCount(0);
-      await page.reload();
-      await expect(banner).toBeVisible();
-      if (denied) await expect(deniedLine.first()).toBeVisible();
-      else await expect(deniedLine).toHaveCount(0);
-
       await page.goto("/control/yolo");
       await page.getByRole("button", { name: "웹캠 켜기" }).click();
       if (denied) await expect(deniedLine.first()).toBeVisible();
@@ -1753,279 +1606,6 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     });
   }
 
-  // STEP 2 ②(13b)와 같은 고장이 STEP 4 ②에도 있었다 — getUserMedia 가 성공했는데 첫 프레임이
-  // 안 오면 videoReady 가 끝내 false 라 「촬영 · AI 판정」이 영구히 잠기고, ② 게이트가
-  // "한 장 이상 촬영"이라 STEP 4 를 끝낼 수 없다. 8초 뒤 안내와 탈출로가 열리는지 단언한다.
-  test("5c. STEP 4 ② — 카메라가 열려도 프레임이 안 오면 안내와 탈출로가 열린다 (데드락 방지)", async ({
-    page,
-  }) => {
-    await lockRoom(page);
-    // 트랙이 없는 스트림 — getUserMedia 는 성공하지만 <video>는 첫 프레임을 못 받는다
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-        configurable: true,
-        value: async () => new MediaStream(),
-      });
-    });
-    await page.goto("/control/camera");
-
-    const nextBtn = page.getByRole("button", { name: "다음 ›" });
-    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
-    // getUserMedia 가 성공했으므로 체험 모드로 안 넘어가고 실물 경로로 들어온다
-    await expect(nextBtn).toBeEnabled({ timeout: 30_000 });
-    await nextBtn.click();
-    await expect(page.getByRole("heading", { name: "내 모델로 판정하기" })).toBeVisible();
-
-    // 첫 프레임이 끝내 안 오는 자리 — 촬영 버튼은 「카메라 화면 준비 중…」에 붙어 있고
-    // ② 게이트도 잠겨 있다. 8초 뒤 그 사실을 화면이 말하고 나갈 길을 줘야 한다.
-    await expect(page.getByRole("button", { name: "카메라 화면 준비 중…" })).toBeDisabled();
-    await expect(nextBtn).toBeDisabled();
-    await expect(page.getByText("카메라가 켜졌는데 화면이 안 들어와요")).toBeVisible({
-      timeout: 30_000,
-    });
-
-    // 탈출로: 체험 카메라로 이어서 하면 그 자리에서 촬영이 되고 ② 게이트가 열린다
-    // (① 로 되돌아가 「카메라 연결하기」를 또 누르게 하지 않는다)
-    await page.getByRole("button", { name: "체험 카메라로 이어서 하기" }).click();
-    await page.getByRole("button", { name: "라이브 켜기" }).click();
-    await expect
-      .poll(async () => ((await readState(page))?.camera_frames ?? []).length, {
-        timeout: 30_000,
-      })
-      .toBe(1);
-    await expect(nextBtn).toBeEnabled();
-  });
-
-  test("6. 캡스톤 — 4 STEP 완료 시드 후 규칙 코드 셀(정답·세미콜론 오답)·드롭다운 폴백·soil<40 프리셋에서 작동", async ({
-    page,
-  }) => {
-    // 4 STEP 완료 상태를 localStorage에 시드 (페이지 스크립트 실행 전 주입)
-    await lockRoom(page);
-    await page.addInitScript(
-      ([key, state]) => {
-        localStorage.setItem(key as string, JSON.stringify(state));
-      },
-      [STATE_KEY, seededState()] as const
-    );
-    await page.goto("/control/app");
-
-    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
-
-    // ━━━ ① 변수 이름 붙이기 — 아홉 개를 다 붙여야 규칙 셀이 열린다 ━━━
-    await nameFarmVars(page);
-
-    // ━━━ ② 규칙 직접 코딩(기본) — farm_rules.py 코드 셀 ━━━
-    const ruleCell = page.getByPlaceholder("if soil < 40: give_water()");
-    // 오답: 세미콜론 — 파이썬은 세미콜론을 붙이지 않는다 (자바스크립트와 대비)
-    await ruleCell.fill("if hum > 80: fan_on();");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(page.getByText("파이썬은 세미콜론을 붙이지 않아요")).toBeVisible();
-    // 상속 키(constructor·toString)는 조건·행동이 아니다: 규칙으로 저장되지 않고 화면도 멈추지 않는다(A001)
-    for (const bad of ["if constructor: notify()", "if soil < 40: toString()"]) {
-      await ruleCell.fill(bad);
-      await page.getByRole("button", { name: "추가", exact: true }).click();
-    }
-    expect((await readState(page)).automation_rules ?? []).toHaveLength(0);
-    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
-    // 정답: 과습 → 환기팬 (아래 드롭다운 경로의 soil 규칙과 겹치지 않고,
-    // '맑고 건조' 프리셋(hum 30)에서는 발동하지 않아 시뮬레이터 단언이 그대로 유지된다)
-    await ruleCell.fill("if hum > 80: fan_on()");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(
-      page.getByText("만약 습도가 80%를 넘으면(과습) → 환기팬을 켠다").first()
-    ).toBeVisible();
-
-    // ━━━ 결합 판정(심화) — and 로 조건 두 개를 묶는다 ━━━
-    // 오답: 같은 조건을 양쪽에 — 조건 하나짜리와 다를 게 없다
-    await ruleCell.fill("if soil > 60 and soil > 60: notify()");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(page.getByText("and 양쪽에 같은 조건을 두 번 쓰면")).toBeVisible();
-    // 정답: 젖은 흙 + 병해 의심 → 알림 ("맑고 건조" 프리셋에서는 soil 22 라 발동하지 않는다)
-    await ruleCell.fill("if soil > 60 and disease: notify()");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(
-      page
-        .getByText(
-          "만약 토양수분이 60%를 넘고(젖음) 병해가 의심되면 → 농장주에게 알림을 보낸다"
-        )
-        .first()
-    ).toBeVisible();
-    // 코드 뷰도 한 줄 if 로 되돌아온다 (학생이 친 문장 그대로)
-    await expect(page.getByText("if soil > 60 and disease:").first()).toBeVisible();
-
-    // ━━━ 접힘을 열면 기존 드롭다운 빌더가 그대로 있다 ━━━
-    await page.getByText("코드가 어려우면 버튼으로 만들기").click();
-
-    // 조건 셀렉트에 토양수분 40% 조건 존재
-    const condSelect = page.getByLabel("만약 (조건)");
-    await expect(
-      condSelect.locator("option", { hasText: "토양수분이 40% 아래로 내려가면(마름)" })
-    ).toHaveCount(1);
-
-    // 결합 판정은 버튼 경로에도 있다 — 코드가 어려운 학생도 and 를 만들 수 있어야 한다
-    await expect(page.getByLabel("그리고 (조건 2 · and)")).toBeVisible();
-
-    // 행동 셀렉트에 실물 연동 대상 행동 3종(조명·환기팬·물 주기) 존재
-    const actionSelect = page.getByLabel("그러면 (행동)");
-    for (const a of ["조명(LED)을 켠다", "환기팬을 켠다", "물을 준다"]) {
-      await expect(actionSelect.locator("option", { hasText: a })).toHaveCount(1);
-    }
-
-    // 예시 규칙 추가: 토양수분 40% 미만 → 물을 준다
-    await condSelect.selectOption({ label: "토양수분이 40% 아래로 내려가면(마름)" });
-    await page.getByLabel("그러면 (행동)").selectOption("물을 준다");
-    await page.getByRole("button", { name: "＋ 규칙 추가" }).click();
-    await expect(
-      page.getByText("만약 토양수분이 40% 아래로 내려가면(마름) → 물을 준다").first()
-    ).toBeVisible();
-
-    // 시뮬레이터: soil<40 프리셋("맑고 건조" — soil 22)에서 규칙 "작동!" 표시
-    // (결합 규칙 soil>60 and disease 는 이 프리셋에서 발동하지 않는다 — 1개 그대로)
-    await page.getByRole("button", { name: "맑고 건조" }).click();
-    await expect(page.getByText("작동", { exact: true })).toBeVisible();
-    await expect(page.getByText("규칙 1개가 작동해요")).toBeVisible();
-
-    // ━━━ 심화 미션 — 결합 규칙 하나를 만들었으니 1/2, 나머지 하나를 채우면 2/2 ━━━
-    await expect(page.getByText("결합 규칙 1/2")).toBeVisible();
-    await ruleCell.fill("if soil < 40 and wilting: give_water()");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(page.getByText("결합 규칙 2/2")).toBeVisible();
-
-    // ━━━ 심화(E-4) 이중 경계 — 켜는 경계가 끄는 경계보다 낮아야 완충 구간이 생긴다 ━━━
-    const hystCheck = page.getByRole("button", { name: "확인", exact: true });
-    await page.locator("#hyst-on").fill("45");
-    await page.locator("#hyst-off").fill("39");
-    await hystCheck.click();
-    await expect(page.getByText("켜는 경계가 끄는 경계보다 낮아야 해요")).toBeVisible();
-    await page.locator("#hyst-on").fill("39");
-    await page.locator("#hyst-off").fill("41");
-    await hystCheck.click();
-    await expect(page.getByText("완충 구간이 2%p로 너무 좁아요")).toBeVisible();
-    await page.locator("#hyst-off").fill("45");
-    await hystCheck.click();
-    await expect(page.getByText("39%에 켜고 45%에 꺼요")).toBeVisible();
-  });
-
-  // 실물 연동 카드는 교육용 Supabase 환경변수만 보고 렌더돼, **보드가 죽은 방**에서도
-  // "내 자리 보드의 실물 LED·환기팬·워터펌프가 진짜로 움직여요"라고 약속했다.
-  // STEP 3 은 같은 상태를 hasFreshReading 으로 잡아 체험 모드 배너를 띄우는데 캡스톤은 안 봤다.
-  // 학생이 시킨 대로 눌러도 아무 일이 없고 화면은 이유를 말하지 않는다 — 그 자리를 막는다.
-  test("6c. 캡스톤 실물 연동 — 보드가 응답하지 않는 방에서는 실물을 약속하지 않는다", async ({
-    page,
-  }) => {
-    await lockRoom(page);
-    await page.addInitScript(
-      ([key, state]) => {
-        localStorage.setItem(key as string, JSON.stringify(state));
-      },
-      [STATE_KEY, seededState()] as const
-    );
-    // 오래된 측정값만 있는 보드 — hasFreshReading(120초)에 걸리지 않는다
-    await page.route("**/rest/v1/sensor_readings**", (route) =>
-      route.fulfill({
-        json: [
-          {
-            id: 1,
-            device_id: "esp32-01",
-            temp: 24,
-            hum: 60,
-            soil: 55,
-            created_at: new Date(Date.now() - 30 * 60_000).toISOString(),
-          },
-        ],
-      })
-    );
-    await page.goto("/control/app");
-    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
-
-    const bridge = page.getByRole("heading", { name: "실물 연동: 내 규칙이 진짜 기계를 움직여요" });
-    if (!(await bridge.isVisible())) {
-      test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — 실물 연동 카드는 env 설정 시 검증");
-    }
-
-    // 사실대로 말하고 다시 찾을 길을 준다
-    await expect(page.getByText("보드 응답 없음")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("가 지금 응답하지 않아요", { exact: false })).toBeVisible();
-    await expect(page.getByRole("button", { name: "보드 다시 찾기" })).toBeEnabled();
-    // 지킬 수 없는 약속은 화면에 없어야 한다
-    await expect(page.getByText("실물 LED·환기팬·워터펌프가 진짜로 움직여요")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /실물 연동 켜기/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "지금 바로 평가하기" })).toHaveCount(0);
-  });
-
-  // 7회차에 넣은 보드 생존 검사는 **마운트 1회**뿐이었다 — 연동을 켠 뒤 보드가 죽으면
-  //   10초마다 헛평가가 이어지고, 화면은 세 시간 전 값을 「실제 최신 센서값」이라 부르며
-  //   「발동! → 급수 1회」를 단정한 채 진짜 급수 명령을 계속 내보냈다.
-  test("6d. 캡스톤 실물 연동 — 켠 뒤에 보드가 죽으면 평가를 멈추고 사실대로 말한다", async ({
-    page,
-  }) => {
-    await lockRoom(page);
-    await page.addInitScript(
-      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
-      [
-        STATE_KEY,
-        {
-          ...seededState(),
-          automation_rules: [
-            {
-              id: 91,
-              source: "sensor",
-              condition: "토양수분이 40% 아래로 내려가면(마름)",
-              action: "물을 준다",
-            },
-          ],
-        },
-      ] as const
-    );
-    // 보드 명령은 상류로 내보내지 않는다 (실물 급수 금지) — 나간 요청만 센다
-    const patches: unknown[] = [];
-    await page.route("**/api/device", (route) => {
-      patches.push(route.request().postDataJSON());
-      return route.fulfill({ json: [{ id: "esp32-01", pump_on: true }] });
-    });
-    let ageMs = 5_000; // 처음엔 방금 들어온 값 — 보드가 살아 있다
-    await page.route("**/rest/v1/sensor_readings**", (route) =>
-      route.fulfill({
-        json: [
-          {
-            id: 3,
-            device_id: "esp32-01",
-            temp: 31,
-            hum: 40,
-            soil: 12, // 40% 미만 — 급수 규칙이 계속 참
-            created_at: new Date(Date.now() - ageMs).toISOString(),
-          },
-        ],
-      })
-    );
-
-    await page.goto("/control/app");
-    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
-    const bridge = page.getByRole("heading", {
-      name: "실물 연동: 내 규칙이 진짜 기계를 움직여요",
-    });
-    if (!(await bridge.isVisible())) {
-      test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — 실물 연동 카드는 env 설정 시 검증");
-    }
-    // 마운트 프로브(「내 보드를 찾는 중…」)가 끝나야 연동 버튼이 나온다
-    const linkOn = page.getByRole("button", { name: /실물 연동 켜기/ });
-    await expect(linkOn).toBeVisible({ timeout: 30_000 });
-    await linkOn.click();
-    await expect(page.getByText("발동 → 급수 1회")).toBeVisible({ timeout: 30_000 });
-    const sentWhileLive = patches.length;
-    expect(sentWhileLive).toBeGreaterThan(0);
-
-    ageMs = 3 * 60 * 60_000; // ← 보드 사망 (전원·WiFi가 끊겨 새 측정값이 없다)
-    await expect(page.getByText("보드 응답 없음")).toBeVisible({ timeout: 40_000 });
-    await expect(page.getByText("가 지금 응답하지 않아요", { exact: false })).toBeVisible();
-    await expect(page.getByText("실물 LED·환기팬·워터펌프가 진짜로 움직여요")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "보드 다시 찾기" })).toBeEnabled();
-
-    // 죽은 뒤로는 명령이 더 나가지 않는다 (예전에는 60초마다 계속 나갔다)
-    const afterDeath = patches.length;
-    await page.waitForTimeout(25_000);
-    expect(patches.length).toBe(afterDeath);
-  });
 
   test("7. 퀴즈 — 문항 10개·임의 답 선택 후 채점 동작", async ({ page }) => {
     await lockRoom(page);
@@ -2090,7 +1670,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.sensor_readings).toEqual([]);
     expect(state.camera_frames).toEqual([]);
     expect(state.yolo_runs).toEqual([]);
-    expect(state.automation_rules).toEqual([]);
+    expect(Object.keys(state.stations).sort()).toEqual(["auto", "sensor", "weather", "yolo"]);
     expect(state.quiz).toBeNull();
 
     // 같은 방을 다시 고르면 빈 허브(0/4)로 시작한다
@@ -2111,9 +1691,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       const seed: Record<string, string> = {
         [`dg_kma_key:${room}`]: "TESTKEY1234567890ABCDEF",
         [`dg_urlparts:${room}`]: JSON.stringify(["protocol", "host"]),
-        [`dg_farmvars:${room}`]: JSON.stringify({ soil: true, hum: true }),
-        [`dg_hysteresis:${room}`]: JSON.stringify({ on: 39, off: 45 }),
-        [`dg_camcode:${room}`]: "1",
+        [`dg_farmvars:${room}`]: JSON.stringify({ soil: true, hum: true }), // 예전 캡스톤 저장분도 쓸려 나간다
+        [`dg_automode:${room}`]: "virtual", // STEP 4 체험 모드 선택
         // 9회차 신설 — 마지막 급수 시각(두 화면 공용 시계)·체험 ② 전송 근거
         [`dg_pumpat:${room}`]: String(Date.now()),
         [`dg_sent:${room}:virtual`]: "1",
@@ -2154,180 +1733,12 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).not.toContain(null);
   });
 
-  // 조건만 다른 규칙 쌍이 로드 시 중복 제거에 접혀 사라지던 회귀 — 심화 미션 2가
-  // 새로고침 한 번에 없어졌다(진행이 2/2 에서 1/2 로 되돌아갔다).
-  test("6b. 캡스톤 — 조건만 다른 규칙 쌍이 새로고침 뒤에도 그대로 남는다", async ({ page }) => {
-    await lockRoom(page);
-    await page.addInitScript(
-      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
-      [
-        STATE_KEY,
-        {
-          ...seededState(),
-          automation_rules: [
-            {
-              id: 1,
-              source: "sensor",
-              condition: "토양수분이 40% 아래로 내려가면(마름)",
-              action: "물을 준다",
-            },
-            {
-              id: 2,
-              source: "sensor",
-              condition: "토양수분이 40% 아래로 내려가면(마름)",
-              condition2: "잎이 시들어 보이면",
-              source2: "camera",
-              action: "물을 준다",
-            },
-          ],
-        },
-      ] as const
-    );
-    await page.goto("/control/app");
-    await expect(
-      page.getByText("만약 토양수분이 40% 아래로 내려가면(마름) → 물을 준다").first()
-    ).toBeVisible();
-    await expect(
-      page
-        .getByText("만약 토양수분이 40% 아래로 내려가고(마름) 잎이 시들어 보이면 → 물을 준다")
-        .first()
-    ).toBeVisible();
-
-    // 새로고침해도 두 규칙 모두 남는다 (고치기 전에는 결합 규칙이 사라졌다)
-    await page.reload();
-    expect((await readState(page)).automation_rules).toHaveLength(2);
-    await expect(
-      page
-        .getByText("만약 토양수분이 40% 아래로 내려가고(마름) 잎이 시들어 보이면 → 물을 준다")
-        .first()
-    ).toBeVisible();
-  });
-
-  // 익음 모드로 수업한 반: 진단(반쯤 익음)보다 늦은 카메라 판정(다 익음)이 ripe 를 참으로 만든다
-  test("6e. 캡스톤 — 최근 익음 판정이 다 익음이면 if ripe: notify() 가 작동한다", async ({ page }) => {
-    await lockRoom(page);
-    await page.addInitScript(() => localStorage.setItem("dg_yolo_task:1", "ripeness")); // 익음 모드로 수업한 방
-    const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
-    await page.addInitScript(
-      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
-      [
-        STATE_KEY,
-        {
-          ...seededState(),
-          diagnoses: [{ id: 2, created_at: ago(60), crop: "딸기", label: "반쯤 익음 · 익음 정도 52%", confidence: 96 }],
-          camera_frames: [{ id: 4, created_at: ago(10), file: "frame_0001.jpg", note: "다 익음 96.4% · 익음 정도 92%" }],
-        },
-      ] as const
-    );
-    await page.goto("/control/app");
-    await nameFarmVars(page);
-    await page.getByPlaceholder("if soil < 40: give_water()").fill("if ripe: notify()");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(page.getByText("만약 딸기가 다 익으면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
-    await expect(page.getByText("규칙 1개가 작동해요")).toBeVisible();
-    await page.getByRole("button", { name: "딸기 다 익음 ON", exact: true }).click();
-    await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
-  });
-
-  // 판단보류는 익음 정도를 남기지 않는다 — 그걸 건너뛰고 더 옛 「다 익음」을 집으면 빈 장면을 찍은 뒤에도 ripe 가 참이었다
-  test("6e-2. 캡스톤 — 가장 최근 판정이 판단보류면 예전 다 익음은 작동하지 않는다", async ({ page }) => {
-    await lockRoom(page);
-    await page.addInitScript(() => localStorage.setItem("dg_yolo_task:1", "ripeness")); // 익음 모드로 수업한 방
-    const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
-    await page.addInitScript(
-      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
-      [
-        STATE_KEY,
-        {
-          ...seededState(),
-          diagnoses: [{ id: 2, created_at: ago(60), crop: "딸기", label: "다 익음 · 익음 정도 92%", confidence: 96 }],
-          camera_frames: [{ id: 4, created_at: ago(10), file: "frame_0001.jpg", note: "판단보류 63.2%" }],
-        },
-      ] as const
-    );
-    await page.goto("/control/app");
-    await nameFarmVars(page);
-    await page.getByPlaceholder("if soil < 40: give_water()").fill("if ripe: notify()");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(page.getByText("만약 딸기가 다 익으면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
-    await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
-  });
-
-  // 구간 판정(「반쯤 익음~다 익음 사이」)은 다 익음이라고 단정한 게 아니다 — 그 앞의 「다 익음」·「병해 의심」을 잇지 않고 ripe·disease 둘 다 거짓이다.
-  //   ⑧ 진단 label 과 STEP 4 note 가 같은 이름이라, 가장 늦은 기록이 STEP 4 구간 판정이어도 같다
-  test("6e-2b. 캡스톤 — 가장 최근 판정이 구간 판정이면 예전 다 익음·병해 의심은 작동하지 않는다", async ({ page }) => {
-    await lockRoom(page);
-    await page.addInitScript(() => localStorage.setItem("dg_yolo_task:1", "ripeness")); // 익음 모드로 수업한 방
-    const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
-    await page.addInitScript(
-      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
-      [
-        STATE_KEY,
-        {
-          ...seededState(),
-          diagnoses: [
-            { id: 1, created_at: ago(90), crop: "딸기", label: "병해 의심", confidence: 96 },
-            { id: 2, created_at: ago(60), crop: "딸기", label: "다 익음 · 익음 정도 92%", confidence: 96 },
-            { id: 3, created_at: ago(30), crop: "딸기", label: "반쯤 익음~다 익음 사이 · 익음 정도 72%", confidence: 61 },
-          ],
-          camera_frames: [{ id: 4, created_at: ago(10), file: "frame_0001.jpg", note: "덜 익음~반쯤 익음 사이 · 익음 정도 31%" }],
-        },
-      ] as const
-    );
-    await page.goto("/control/app");
-    await nameFarmVars(page);
-    for (const rule of ["if ripe: notify()", "if disease: notify()"]) {
-      await page.getByPlaceholder("if soil < 40: give_water()").fill(rule);
-      await page.getByRole("button", { name: "추가", exact: true }).click();
-    }
-    await expect(page.getByText("만약 딸기가 다 익으면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
-    await expect(page.getByText("만약 병해가 의심되면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
-    await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
-  });
-
-  // 3시간판에서 잎 → 익음으로 모드를 바꾼 방: 익음 판정을 아직 안 했으면 옛 「병해 의심」이 최신으로 남지 않는다(A074)
-  test("6e-4. 캡스톤: 모드를 바꾼 방은 옛 모드의 마지막 판정으로 규칙이 작동하지 않는다", async ({ page }) => {
-    await lockRoom(page);
-    await page.addInitScript(() => localStorage.setItem("dg_yolo_task:1", "ripeness"));
-    await page.addInitScript(
-      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
-      [
-        STATE_KEY,
-        { ...seededState(), diagnoses: [{ id: 1, created_at: new Date(Date.now() - 30_000).toISOString(), crop: "딸기", label: "병해 의심", confidence: 96 }] },
-      ] as const
-    );
-    await page.goto("/control/app");
-    await nameFarmVars(page);
-    await page.getByPlaceholder("if soil < 40: give_water()").fill("if disease: notify()");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(page.getByText("만약 병해가 의심되면 → 농장주에게 알림을 보낸다").first()).toBeVisible();
-    await expect(page.getByText("규칙 0개가 작동해요")).toBeVisible();
-  });
-
-  // 학습 범위(scope)가 없는 예전 저장 모델은 모르는 장면도 판정하므로 STEP 4 에서 없는 모델로 본다
-  test("6e-3. STEP 4 — 학습 범위가 없는 예전 모델은 저장된 모델 없음으로 안내한다", async ({ page }) => {
-    await lockRoom(page);
-    await page.addInitScript(() =>
-      localStorage.setItem(
-        "dg_leaf_model_meta:1",
-        JSON.stringify({ task: "ripeness", classNames: ["덜 익음", "반쯤 익음", "다 익음"], accuracy: 93.3, samples: 45, epochs: 15, savedAt: new Date().toISOString() })
-      )
-    );
-    await page.goto("/control/camera");
-    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
-    await expect(page.getByText("LIVE", { exact: true })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "다음 ›" }).click();
-    // 예전에는 메타가 있으니 「이 탭에서 다시 학습」(blocked) 쪽으로 갔다가, 범위 없이 판정할 수 있었다
-    await expect(page.getByText("저장된 모델이 없어요", { exact: false })).toBeVisible({ timeout: 60_000 });
-  });
-
-  // 익음 모드 방의 허브: STEP 2 카드 부제가 모드를 따르고, 영어 화면 diagnoses 표는 저장값(한국어)을 표시만 바꾼다
-  test("6f. 허브·STEP 4 — 익음 모드 문구, 영어 diagnoses 표의 crop·label 표시", async ({ page }) => {
+  // 영어 화면 diagnoses 표는 저장값(한국어)을 표시만 바꾼다
+  test("6f. 허브 — 영어 diagnoses 표의 crop·label 표시, STEP 2 카드는 두 모델 문구", async ({ page }) => {
     await lockRoom(page);
     await page.addInitScript(
       ([key, state]) => {
         localStorage.setItem(key as string, JSON.stringify(state));
-        localStorage.setItem("dg_yolo_task:1", "ripeness");
       },
       [
         STATE_KEY,
@@ -2341,14 +1752,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         },
       ] as const
     );
-    // 학습 전(저장 모델 없음)이어도 STEP 4 문구는 STEP 2 에서 고른 익음 모드를 따른다
-    await page.goto("/control/camera");
-    await expect(page.getByText(/(진짜|견본) 딸기를/).first()).toBeVisible();
     await page.goto("/control");
-    await expect(page.getByText("딸기 익음 판별 AI를 학습시켜요")).toBeVisible();
+    await expect(page.getByText("잎·딸기 AI 두 개를 학습시켜요")).toBeVisible();
     await page.evaluate(() => localStorage.setItem("dg_lang", "en"));
     await page.reload();
-    await expect(page.getByText("Train an AI to judge strawberry ripeness")).toBeVisible();
+    await expect(page.getByText("Train a leaf AI and a strawberry AI")).toBeVisible();
     const table = page.getByRole("table").filter({ hasText: "conf" });
     await expect(table.getByText("Strawberry")).toHaveCount(3);
     await expect(table.getByText("Possible disease")).toBeVisible();
@@ -2356,6 +1764,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(table.getByText(/^Between half-ripe and ripe\s·\s72% ripe$/)).toBeVisible();
     await expect(table.getByText("딸기")).toHaveCount(0);
   });
+
 
   // ━━━ 2026-07-25 QA 에서 고친 것들의 회귀 방지 ━━━
 
@@ -2386,7 +1795,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toEqual({ i: 4, done: ["board", "lcd", "gpio", "measure", "control"] });
   });
 
-  test("10. STEP 1~4·캡스톤 헤더에서 선생님 확인 화면을 바로 열 수 있다", async ({ page }) => {
+  test("10. STEP 1~4·AI 성능 대결 헤더에서 선생님 확인 화면을 바로 열 수 있다", async ({ page }) => {
     // 교사가 순회 없이 "다 같이 화면 들어보세요"를 하려면 학생이 허브로 돌아갈 필요가 없어야 한다
     await lockRoom(page);
     await page.route("**/rest/v1/**", (route) => route.abort());
@@ -2394,8 +1803,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       "/control/weather",
       "/control/yolo",
       "/control/sensor",
-      "/control/camera",
-      "/control/app",
+      "/control/auto",
+      "/control/battle",
     ]) {
       await page.goto(path);
       await page.getByRole("button", { name: "선생님 확인" }).click();
@@ -2403,50 +1812,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       await expect(page.getByText("R01-", { exact: false })).toBeVisible();
       await page.getByRole("button", { name: "닫기" }).click();
     }
-    // 캡스톤에도 방·스테이션 진행 배지가 붙었다
+    // 대결 화면에도 방·스테이션 진행 배지가 붙었다
     await expect(page.getByText("방 01")).toBeVisible();
-  });
-
-  test("11. STEP 4 파일명 — 테이블 상한(80행)을 넘겨도 이전 번호에서 이어진다", async ({
-    page,
-  }) => {
-    await lockRoom(page);
-    await page.addInitScript(() => {
-      navigator.mediaDevices.getUserMedia = () =>
-        Promise.reject(new DOMException("denied", "NotAllowedError"));
-    });
-    // 이미 85장을 찍어 앞쪽이 잘려나간 상태 (배열 길이 80, 마지막 번호 0085)
-    await page.addInitScript(
-      ([key, state]) => {
-        const now = new Date().toISOString();
-        const seeded = state as Record<string, any>;
-        // 카메라는 미연결로 되돌린다 — 연결 흐름(라이브 켜기)부터 밟아야 새 프레임이 생긴다
-        seeded.stations.camera = { active: false, payload: {} };
-        seeded.camera_frames = Array.from({ length: 80 }, (_, i) => ({
-          id: 1000 + i,
-          created_at: now,
-          file: `frame_${String(i + 6).padStart(4, "0")}.jpg`,
-          note: "딸기 잎 감지",
-        }));
-        localStorage.setItem(key as string, JSON.stringify(seeded));
-      },
-      [STATE_KEY, seededState()] as const
-    );
-    await page.goto("/control/camera");
-
-    const before = await readState(page);
-    expect(before.camera_frames).toHaveLength(80);
-    expect(before.camera_frames.at(-1).file).toBe("frame_0085.jpg");
-
-    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
-    await page.getByRole("button", { name: "카메라 연결하기" }).click();
-    await page.getByRole("button", { name: "다음 ›" }).click();
-    await page.getByRole("button", { name: "라이브 켜기" }).click();
-
-    // 배열 길이로 번호를 매기던 때는 frame_0081.jpg 로 되돌아가 파일명이 겹쳤다
-    await expect
-      .poll(async () => (await readState(page)).camera_frames.at(-1).file)
-      .toBe("frame_0086.jpg");
   });
 
   test("12. 단계 잠금 — 앞 단계를 끝내야 다음으로, 테스트 모드는 그 잠금을 푼다", async ({
@@ -2477,10 +1844,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled();
     await expect(step2Chip).toBeEnabled();
 
-    // 캡스톤 게이트도 같은 규칙으로 풀린다 — 0/4 인데도 허브에 입구가 생기고 화면이 열린다
+    // AI 성능 대결 게이트도 같은 규칙으로 풀린다 — 0/4 인데도 허브에 입구가 생기고 화면이 열린다
     await page.goto("/control");
-    await page.getByRole("link", { name: "캡스톤 시작 →" }).click();
-    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "AI 성능 대결 →" }).click();
+    await expect(page.getByRole("heading", { name: "AI 성능 대결", exact: true })).toBeVisible();
     await page.goto("/control/sensor");
 
     // 끄면 잠금이 그대로 돌아온다 — 끄기는 모든 화면 위 노란 띠에 있다
@@ -2488,35 +1855,40 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeDisabled();
     await expect(step2Chip).toBeDisabled();
   });
-  test("12b. 캡스톤 게이트 — 4/4 전에는 허브에 입구가 없고 직접 들어가도 잠기며, 4/4 면 열린다", async ({
+  test("12b. AI 성능 대결 게이트 — 4/4 전에는 허브에 입구가 없고 직접 들어가도 잠기며, 4/4 면 열린다 · 옛 STEP 4 카메라 완료는 세지 않는다", async ({
     page,
   }) => {
     await lockRoom(page);
+    await page.route("**/api/battle", (route) => route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } }));
     await page.goto("/control");
     await expect(page.getByText("0 / 4")).toBeVisible();
-    await expect(page.getByRole("link", { name: "캡스톤 시작 →" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0);
     // 4/4 전 허브의 주 버튼은 다음 STEP 으로 간다. 테스트 모드 스위치는 /teacher 에만 있다
     await expect(page.getByRole("link", { name: "STEP 1 시작 →" })).toBeVisible();
     await expect(page.getByRole("button", { name: "테스트 모드", exact: true })).toHaveCount(0);
 
-    // 주소로 직접 들어가도 잠김 카드만 보인다 (규칙 만들기 섹션은 렌더되지 않는다)
-    await page.goto("/control/app");
-    await expect(page.getByRole("heading", { name: "캡스톤은 4단계를 모두 연결하면 열려요" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "스마트팜 자동화 규칙 만들기" })).toHaveCount(0);
+    // 주소로 직접 들어가도 잠김 카드만 보인다
+    await page.goto("/control/battle");
+    await expect(page.getByRole("heading", { name: "AI 성능 대결은 아직 잠겨 있어요" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "대결 시작" })).toHaveCount(0);
     await page.getByRole("link", { name: "허브로 돌아가기 →" }).click();
     await expect(page).toHaveURL(/\/control$/);
 
-    // 4/4 시드 → 입구가 생기고 캡스톤이 열린다
-    await page.addInitScript(
-      ([key, state]) => {
-        localStorage.setItem(key as string, JSON.stringify(state));
-      },
-      [STATE_KEY, seededState()] as const
-    );
-    await page.goto("/control");
+    // 예전 저장분(STEP 4 = 카메라)은 네 번째 STEP 으로 세지 않는다 — 3/4, STEP 4 카드는 /control/auto
+    const s = seededState();
+    const old = { ...s, stations: { weather: s.stations.weather, yolo: s.stations.yolo, sensor: s.stations.sensor, camera: { active: true, payload: {} } } };
+    await page.evaluate(([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)), [STATE_KEY, old] as const);
+    await page.reload();
+    await expect(page.getByText("3 / 4")).toBeVisible();
+    await expect(page.getByRole("link", { name: "STEP 4 시작 →" })).toHaveAttribute("href", "/control/auto");
+    await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0);
+
+    // 4/4 시드 → 입구가 생기고 대결이 열린다
+    await page.evaluate(([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)), [STATE_KEY, s] as const);
+    await page.reload();
     await expect(page.getByText("4 / 4")).toBeVisible();
-    await page.getByRole("link", { name: "캡스톤 시작 →" }).click();
-    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "AI 성능 대결 →" }).click();
+    await expect(page.getByRole("heading", { name: "AI 성능 대결", exact: true })).toBeVisible();
   });
 
   test("13. STEP 2 ① — 학생이 올린 사진이 학습 데이터로 들어간다", async ({ page }) => {
@@ -2795,7 +2167,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(resultBlock).toHaveAttribute("data-cam-method", "cam");
     // 실험 ③ 은 학습 묶음 사진이라 범위 검사를 하지 않고(A012), 잎 모드 이름은 ⑧ 진단과 같다(「병해 잎」이 아니라 「병해 의심」)
     await expect(resultBlock).not.toContainText("학습 범위 밖");
-    await expect(resultBlock.getByText(/^(병해 의심|건강한 잎|판단보류)$/).first()).toBeVisible();
+    await expect(resultBlock.getByText(/^\s*(병해 의심|건강한 잎|판단보류)\s*$/).first()).toBeVisible();
 
     // 오버레이가 grid·opacity 값을 실제로 반영해 그려지는지 — 격자 칸 여러 자리를 표본으로
     // 찍어 RGBA를 비교한다. 오버레이를 칠하는 이중 for 루프를 통째로 지워도(예전 검사는 이걸
@@ -2956,10 +2328,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       "/control/weather",
       "/control/yolo",
       "/control/sensor",
-      "/control/camera",
-      "/control/app",
+      "/control/auto",
+      "/control/battle",
       "/control/quiz",
       "/teacher",
+      "/teacher/board",
     ];
     // 영어 화면에 한국어로 남아 있는 것이 맞는 것들
     const ALLOWED = new Set([

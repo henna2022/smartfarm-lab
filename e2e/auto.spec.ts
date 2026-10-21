@@ -216,7 +216,9 @@ test.describe("화면 /control/auto", () => {
     await save.click();
     await expect(page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.")).toBeVisible();
     expect(posts[1]).toEqual({ deviceId: "esp32-01", patch: { soil_th: 55 } });
-    expect(await page.evaluate(() => localStorage.getItem("dg_autodone:1"))).toContain('"soil_th":55');
+    // 완료는 STEP 4 스테이션 상태(허브 4/4 → AI 성능 대결)
+    const st = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_sim_state:1") ?? "{}").stations?.auto);
+    expect(st).toEqual({ active: true, payload: { auto_on: true, light_th: 40, hum_th: 70, soil_th: 55 } });
   });
 
   test("실물: 서버가 꺼진 보드로 거절하면 이유를 보인다", async ({ page }) => {

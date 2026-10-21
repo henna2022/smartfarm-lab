@@ -205,7 +205,7 @@ test("AI 성능 대결: 딸기 모델만 있으면 잎은 보내지 않는다(nu
 
 test("AI 성능 대결: STEP 4 전에는 잠김 · 자리 코드 전·모델이 없으면 시작 못 함 · 375px 가로 넘침 없음 · 접근성 · 정답이 화면 스크립트에 없다", async ({ page }) => {
   const s = seededState();
-  await openBattlePage(page, { token: false, state: { ...s, stations: { ...s.stations, camera: { active: false, payload: {} } } } });
+  await openBattlePage(page, { token: false, state: { ...s, stations: { ...s.stations, auto: { active: false, payload: {} } } } });
   await page.route("**/api/battle", (route) => route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } }));
   await page.goto("/control/battle");
   await expect(page.getByRole("heading", { name: "AI 성능 대결은 아직 잠겨 있어요" })).toBeVisible();
@@ -262,11 +262,72 @@ test("전자칠판 보기 AI 성능 대결: 15방 순위가 한 화면에, 같�
   await expect(rows.nth(4)).toContainText("4위2번70 / 190-70");
   await expect(rows.nth(5)).toContainText("-1번-");
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
-  await expect(page.getByRole("link", { name: "AI 성능 대결" })).toHaveAttribute("aria-current", "page");
+  // 예전 보기(farm·exam)로 가는 단추는 없다
+  await expect(page.getByRole("link")).toHaveCount(0);
 
+  // ?view 가 없어도(예전 farm·exam 주소도) 대결 순위판이다
   const page2 = await page.context().newPage();
   await blockWrites(page2);
   await page2.route("**/api/battle", (route) => route.fulfill({ json: { tableMissing: true, rows: [], max: { leaf: 100, ripeness: 90 } } }));
-  await page2.goto("/teacher/board?view=battle");
+  await page2.goto("/teacher/board?view=farm");
+  await expect(page2.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
   await expect(page2.getByText("migration-012-battle.sql", { exact: false })).toBeVisible({ timeout: 30_000 });
+});
+
+test("자리 코드 — 틀리면 알리고, 맞히면 그 방 표시가 남아 새로 고쳐도 대결을 시작할 수 있다", async ({ page }) => {
+  await openBattlePage(page, { token: false });
+  await page.route("**/api/battle", (route) => route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } }));
+  const tries: unknown[] = [];
+  await page.route("**/api/room-code", (route) => {
+    const b = route.request().postDataJSON();
+    tries.push(b);
+    return b.code === "4821" ? route.fulfill({ json: { token: fakeRoomToken() } }) : route.fulfill({ status: 403, json: { error: "BAD_CODE" } });
+  });
+  await seedModels(page, { leaf: [10, 0] });
+  await page.goto("/control/battle");
+  await skipIfNoDb(page);
+  await expect(page.getByRole("button", { name: "대결 시작" })).toBeDisabled();
+  const gate = page.locator("section", { has: page.getByRole("heading", { name: "자리 코드" }) });
+  const input = gate.getByLabel("1번 방 코드");
+  await input.fill("12ab345");
+  await expect(input).toHaveValue("1234"); // 숫자 4자리만
+  await gate.getByRole("button", { name: "코드 확인" }).click();
+  await expect(gate.getByRole("alert")).toHaveText("코드가 맞지 않아요.");
+  await input.fill("4821");
+  await gate.getByRole("button", { name: "코드 확인" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1번 방으로 확인됐어요." })).toBeVisible();
+  expect(tries).toEqual([
+    { action: "verify", room: 1, code: "1234" },
+    { action: "verify", room: 1, code: "4821" },
+  ]);
+  await expect(page.getByRole("button", { name: "대결 시작" })).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "1번 방으로 확인됐어요." })).toBeVisible();
+});
+
+test("자리 코드표 — 비밀번호를 넣으면 15개 방 코드가 인쇄용으로 뜬다", async ({ page }) => {
+  await blockWrites(page);
+  await page.route("**/api/room-code", (route) =>
+    route.request().postDataJSON().pin === "1111"
+      ? route.fulfill({ json: { day: "2026-10-18", codes: Array.from({ length: 15 }, (_, i) => ({ room: i + 1, code: String(1000 + i) })) } })
+      : route.fulfill({ status: 403, json: { error: "BAD_PIN" } })
+  );
+  await page.goto("/teacher/codes");
+  const pin = page.getByLabel("비밀번호");
+  await pin.fill("0000");
+  await page.getByRole("button", { name: "코드표 보기" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("비밀번호가 맞지 않아요.");
+  await pin.fill("1111");
+  await page.getByRole("button", { name: "코드표 보기" }).click();
+  await expect(page.getByRole("listitem")).toHaveCount(15);
+  await expect(page.getByRole("listitem").nth(14)).toContainText("15번 방");
+  await expect(page.getByRole("listitem").nth(14)).toContainText("1014");
+  await expect(page.getByText("2026-10-18 수업용")).toBeVisible();
+  await expect(page.getByRole("button", { name: "인쇄" })).toBeVisible();
+  const axe = await new AxeBuilder({ page }).analyze();
+  expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => v.id)).toEqual([]);
+  // 인쇄하면 비밀번호 칸·단추는 빠지고 코드 15칸만 남는다
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("button", { name: "코드표 보기" })).toBeHidden();
+  await expect(page.getByRole("listitem")).toHaveCount(15);
 });

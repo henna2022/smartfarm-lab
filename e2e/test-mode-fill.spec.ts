@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import Module from "node:module";
-import { blockWrites, enableTestMode, lockRoom, STATE_KEY } from "./helpers";
+import { blockWrites, enableTestMode, lockRoom } from "./helpers";
 
 // ━━━ '@/…' 별칭을 Node 쪽에서도 풀어 준다 ━━━
 //   테스트 A는 검사기 파일을 상대 경로로 직접 import한다(위 안내대로). 그런데 그
@@ -47,36 +47,13 @@ const EXPECTED_KEYS = [
   "sensor.lcdSql",
   "sensor.gpioSql",
   "sensor.selectSql",
-  "camera.judgeCode",
-  "camera.holdCell",
-  "app.farmVar.soil",
-  "app.farmVar.hum",
-  "app.farmVar.temp",
-  "app.farmVar.outside_temp",
-  "app.farmVar.rain_forecast",
-  "app.farmVar.disease",
-  "app.farmVar.pest",
-  "app.farmVar.fruit",
-  "app.farmVar.wilting",
-  "app.ruleCell.soilWater",
-  "app.ruleCell.humFan",
-  "app.ruleCell.weatherLed",
-  "app.ruleCell.andExample",
-  "app.combo.mission1",
-  "app.combo.mission2",
-  "app.hyst.on",
-  "app.hyst.off",
 ].sort();
-
-// RuleBuilder(app/control/app/page.tsx)의 ruleKey와 같은 식 — export되어 있지 않아 그대로 옮겨 둔다
-const ruleKey = (r: { condition: string; condition2?: string; action: string }) =>
-  `${[r.condition, r.condition2 ?? ""].sort().join("|")}→${r.action}`;
 
 test("A. 정답표 검사기 통과 — TEST_ANSWERS 전 항목이 실제 검사기를 통과한다", async () => {
   const { TEST_ANSWERS } = await import("../app/api/test-mode/answers");
   const sub = (s: string) => s.replace("{device}", DEVICE);
 
-  expect(Object.keys(TEST_ANSWERS).length).toBe(32);
+  expect(Object.keys(TEST_ANSWERS).length).toBe(13);
   expect(Object.keys(TEST_ANSWERS).sort()).toEqual(EXPECTED_KEYS);
 
   const { checkEnvLine } = await import("../app/control/weather/checkEnvLine");
@@ -124,43 +101,6 @@ test("A. 정답표 검사기 통과 — TEST_ANSWERS 전 항목이 실제 검사
     checkEduSelectSql(sub(TEST_ANSWERS["sensor.selectSql"]), DEVICE, "ko").ok,
     "sensor.selectSql"
   ).toBe(true);
-
-  const { checkCameraCode, checkHoldCell } = await import(
-    "../app/control/camera/checkCameraCode"
-  );
-  expect(checkCameraCode(TEST_ANSWERS["camera.judgeCode"], "ko").ok, "camera.judgeCode").toBe(
-    true
-  );
-  expect(checkHoldCell(TEST_ANSWERS["camera.holdCell"], "ko").ok, "camera.holdCell").toBe(true);
-
-  const { FARM_VARS, checkVarName } = await import("../app/control/app/farmVars");
-  for (const v of FARM_VARS) {
-    const res = checkVarName(v, TEST_ANSWERS[`app.farmVar.${v.name}`], "ko");
-    expect(res.ok, `app.farmVar.${v.name}`).toBe(true);
-  }
-
-  const { parseRuleCell } = await import("../app/control/app/parseRuleCell");
-  const ruleAnswerKeys = [
-    "app.ruleCell.soilWater",
-    "app.ruleCell.humFan",
-    "app.ruleCell.weatherLed",
-    "app.ruleCell.andExample",
-    "app.combo.mission1",
-    "app.combo.mission2",
-  ];
-  const parsed = ruleAnswerKeys.map((k) => {
-    const res = parseRuleCell(TEST_ANSWERS[k], "ko");
-    if (!res.ok) throw new Error(`${k}: ${res.error}`);
-    return res;
-  });
-  const keys = parsed.map((r) => ruleKey(r));
-  expect(new Set(keys).size, "규칙 6개의 ruleKey가 서로 달라야 한다").toBe(6);
-
-  const { checkHysteresis } = await import("../app/control/app/checkHysteresis");
-  expect(
-    checkHysteresis(TEST_ANSWERS["app.hyst.on"], TEST_ANSWERS["app.hyst.off"], "ko").ok,
-    "app.hyst"
-  ).toBe(true);
 });
 
 test("B. import 경계 — answers.ts 는 route.ts 외에는 아무도 import하지 않는다", async () => {
@@ -186,11 +126,10 @@ test("B. import 경계 — answers.ts 는 route.ts 외에는 아무도 import하
     // "test-mode/answers" 뿐 아니라 "test-mode/route" (그 안에서 정적으로 answers를
     // import해 함께 번들에 실을 수 있다)도, 그리고 "./answers"·"../answers" 같은
     // 상대 경로 어디서든 answers 파일을 가리키는 지정자도 잡는다.
-    if (
-      /from\s+["'][./]*answers["']|import\(\s*["'][./]*answers["']\s*\)|test-mode\/(answers|route)/.test(
-        src
-      )
-    ) {
+    //   (app/api/battle/answers.ts 는 다른 파일이라 상대 경로는 실제로 가리키는 파일로 따진다)
+    const target = join("app", "api", "test-mode", "answers");
+    const specs = [...src.matchAll(/(?:from\s+|import\(\s*)["']([^"']+)["']/g)].map((m) => m[1]);
+    if (specs.some((sp) => (sp.startsWith(".") && join(dirname(file), sp) === target) || /test-mode\/(answers|route)/.test(sp))) {
       offenders.push(file);
     }
   }
@@ -295,46 +234,6 @@ test.describe("브라우저 — 실물 보드 차단", () => {
 
     await page.getByRole("button", { name: "테스트 모드 끄기" }).click();
     await expect(page.locator("#kma-key-input")).toHaveValue("");
-  });
-
-  test("F. 캡스톤 — farm_data 아홉 줄과 규칙 체인이 채워지고, 끄면 채운 규칙만 사라진다", async ({
-    page,
-  }) => {
-    await lockRoom(page);
-    // 정답은 모듈 메모리뿐이라 새로고침·완전 이동을 거치면 사라진다 — /teacher 에서 켜고
-    // 허브로 완전 이동한 **뒤에** 채우고, 캡스톤 게이트가 테스트 모드에서 열리는 것을 이용해
-    // Link로 그대로 들어간다 (0/4인 방을 page.goto("/control/app")로 바로 열면 잠김 화면만 뜬다).
-    await enableTestMode(page, TEST_PIN);
-    await page.goto("/control");
-    await page.getByRole("button", { name: "정답 채우기" }).click();
-    await page.getByRole("link", { name: "캡스톤 시작 →" }).click();
-
-    await expect(page.locator("#farmvar-soil")).toHaveValue("soil");
-    await page.locator("#farmvar-soil").click();
-    for (let i = 0; i < 9; i++) {
-      await page.keyboard.press("Enter");
-    }
-
-    await expect(page.locator("#rule-code-cell")).toHaveValue("if outside_temp > 30: led_on()");
-    await page.getByRole("button", { name: "추가", exact: true }).click();
-    await expect(page.locator("#rule-code-cell")).toHaveValue("if hum > 80: fan_on()");
-
-    // 0/4인 방이라 테스트 모드를 끄면 캡스톤이 곧장 잠겨 RuleBuilder가 통째로
-    // unmount된다 — 그래서 규칙 카드 수만 보면 removeRule이 실제로 돌았는지와
-    // 무관하게 항상 0이 된다. 끄기 전 카드가 1장(추가한 weatherLed)인 것과, 끈
-    // 뒤 저장된 automation_rules 자체가 비는 것을 함께 확인해야 실제로 지워졌다는
-    // 증거가 된다.
-    await expect(page.getByRole("button", { name: "규칙 삭제" })).toHaveCount(1);
-
-    await page.getByRole("button", { name: "테스트 모드 끄기" }).click();
-    await expect(page.getByRole("button", { name: "규칙 삭제" })).toHaveCount(0);
-    await expect
-      .poll(async () => {
-        const raw = await page.evaluate((k) => localStorage.getItem(k), STATE_KEY);
-        if (!raw) return null;
-        return (JSON.parse(raw) as { automation_rules: unknown[] }).automation_rules.length;
-      })
-      .toBe(0);
   });
 
   test("G. 버튼이 안 보임 — 테스트 모드가 꺼져 있으면 정답 채우기 버튼이 없다", async ({

@@ -272,38 +272,18 @@ test.describe("axe-core 접근성 감사", () => {
     await scan(page, "07f-sensor-gpio");
   });
 
-  test("STEP 4 /control/camera — 위저드 단계별(연결·판정·기록) 스캔", async ({ page }) => {
+  test("STEP 4 /control/auto — 체험 모드(보드 조용함)", async ({ page }) => {
     await lockRoom(page);
-    await page.goto("/control/camera");
-    const nextBtn = page.getByRole("button", { name: "다음 ›" });
-
-    // 1단계 — 실물 웹캠(가짜 카메라) 라이브 켠 후
-    await page.getByRole("button", { name: "웹캠 연결하기" }).click();
-    await expect(page.getByText("LIVE", { exact: true })).toBeVisible({
-      timeout: 30_000,
-    });
-    await scan(page, "08-camera-live");
-
-    // 2단계 — 모델 안내 + F10: 판정 코드 2줄을 직접 타이핑해 게이트를 통과한 뒤 촬영
-    await nextBtn.click();
-    await page
-      .getByPlaceholder("코드 두 줄을 입력해요")
-      .fill("const shot = webcam.capture();\nconst result = model.predict(shot);");
-    await page.getByRole("button", { name: "실행", exact: true }).click();
-    await expect(page.getByText("코드를 실행했어요", { exact: false })).toBeVisible();
-    await page.getByRole("button", { name: "촬영 (스냅샷 저장)" }).click();
-    await expect(page.getByAltText("방금 촬영한 스냅샷")).toBeVisible({
-      timeout: 30_000,
-    });
-    await scan(page, "08b-camera-judge");
-
-    // 3단계 — DB 기록(camera_frames 표) + 타임라인
-    await nextBtn.click();
-    await expect(page.getByText("판정 로그 타임라인")).toBeVisible();
-    await scan(page, "08c-camera-record");
+    // 보드가 조용하면(측정값 없음) 체험 모드로 열린다 — 운영 DB 를 읽지 않게 목으로
+    await page.route("**/rest/v1/sensor_readings**", (route) => route.fulfill({ json: [] }));
+    await page.route("**/rest/v1/devices**", (route) => route.fulfill({ json: [] }));
+    await page.goto("/control/auto");
+    await expect(page.getByRole("heading", { name: "미니 캡스톤 자동화" })).toBeVisible();
+    await expect(page.getByText("체험 모드", { exact: true })).toBeVisible();
+    await scan(page, "08-auto-virtual");
   });
 
-  test("캡스톤 /control/app — 4 STEP 완료 시드", async ({ page }) => {
+  test("AI 성능 대결 /control/battle — 4 STEP 완료 시드", async ({ page }) => {
     await lockRoom(page);
     await page.addInitScript(
       ([key, state]) => {
@@ -311,9 +291,12 @@ test.describe("axe-core 접근성 감사", () => {
       },
       [STATE_KEY, seededState()] as const
     );
-    await page.goto("/control/app");
-    await expect(page.getByRole("heading", { name: "캡스톤 · 스마트팜 자동화", exact: true })).toBeVisible();
-    await scan(page, "09-app-seeded");
+    await page.route("**/api/battle", (route) =>
+      route.fulfill({ json: { rows: [{ room: 5, score: 120, leaf_score: 70, ripe_score: 50, correct: 12, held: 0, wrong: 7, updated_at: new Date().toISOString() }], max: { leaf: 100, ripeness: 90 } } })
+    );
+    await page.goto("/control/battle");
+    await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+    await scan(page, "09-battle-seeded");
   });
 
   test("퀴즈 /control/quiz", async ({ page }) => {
@@ -328,7 +311,7 @@ test.describe("axe-core 접근성 감사", () => {
   //   권고했고, 8회차에서 en 문구를 대량으로 고쳤다(초기화 결과·테스트 모드 실패·표시 맵
   //   네 곳·lang 속성). 영어는 같은 자리에서 글자가 길어져 대비·겹침이 달라질 수 있으므로
   //   대표 화면을 en 으로 한 바퀴 더 돈다.
-  test("영어 모드 — 허브·캡스톤·퀴즈·선생님 화면 axe 스캔", async ({ page }) => {
+  test("영어 모드 — 허브·AI 성능 대결·퀴즈·선생님 화면 axe 스캔", async ({ page }) => {
     await lockRoom(page);
     await page.addInitScript(
       ([key, state]) => {
@@ -351,9 +334,10 @@ test.describe("axe-core 접근성 감사", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await scan(page, "11-en-hub");
 
-    await page.goto("/control/app");
-    await expect(page.getByRole("heading", { name: "Capstone · Smart farm automation", exact: true })).toBeVisible();
-    await scan(page, "12-en-app");
+    await page.route("**/api/battle", (route) => route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } }));
+    await page.goto("/control/battle");
+    await expect(page.getByRole("heading", { name: "AI performance battle" })).toBeVisible();
+    await scan(page, "12-en-battle");
 
     await page.goto("/control/quiz");
     await expect(page.locator("fieldset")).toHaveCount(10);

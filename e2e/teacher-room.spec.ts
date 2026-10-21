@@ -2,15 +2,10 @@ import { test, expect } from "@playwright/test";
 import { lockRoom, seededState, blockWrites, deviceRow, freshReadings } from "./helpers";
 
 // ━━━ 교사용 방 0번 (보드 없는 화면 시연용, lib/sim 의 TEACHER_ROOM) ━━━
-//   ▸ /teacher 「교사용 방 열기」(?room=0)로만 들어가고, 학생 방 고르기·순위표·자리 코드·공통 시험에는 없다.
+//   ▸ /teacher 「교사용 방 열기」(?room=0)로만 들어가고, 학생 방 고르기·순위표·자리 코드·AI 성능 대결에는 없다.
 //   ▸ 서버 보호는 그대로: esp32-00 명령은 테스트 모드 쿠키가 있을 때만 서버가 받는다. 검사는 빈 patch 로 해서 보드까지 가지 않는다.
 
 const TEST_PIN = process.env.EDU_TEST_PIN?.trim() || "0526";
-const WATER = { id: 1, source: "sensor", condition: "토양수분이 40% 아래로 내려가면(마름)", action: "물을 준다" };
-const TESTS = [
-  ...Array.from({ length: 6 }, () => ({ truth: "병", pred: "병" })),
-  ...Array.from({ length: 6 }, () => ({ truth: "건강", pred: "건강" })),
-];
 
 test("교사용 방 — /teacher 링크로만 들어가고, 학생 방 고르기에는 없다", async ({ page }) => {
   await page.goto("/teacher");
@@ -28,32 +23,22 @@ test("교사용 방 — /teacher 링크로만 들어가고, 학생 방 고르기
   await expect(page.getByText("교사용 방", { exact: true }).first()).toBeVisible();
 });
 
-test("교사용 방 — 캡스톤에서 자리 코드·공통 시험이 없고, 대결 점수를 순위표로 보내지 않는다", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("교사용 방 — AI 성능 대결에는 자리 코드가 없고 대결하지 않는다(순위표로 보내지 않는다)", async ({ page }) => {
   await blockWrites(page);
   const posts: string[] = [];
-  await page.route("**/api/farm-score", (route) => {
-    posts.push(route.request().postData() ?? "");
-    return route.fulfill({ json: { posted: true, score: 0 } });
+  await page.route("**/api/battle", (route) => {
+    if (route.request().method() === "POST") posts.push(route.request().postData() ?? "");
+    return route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } });
   });
   await lockRoom(page, "0");
-  await page.addInitScript(
-    (state) => localStorage.setItem("dg_sim_state:0", JSON.stringify(state)),
-    { ...seededState(), yolo_tests: TESTS, automation_rules: [WATER] }
-  );
-  await page.goto("/control/app");
-  await expect(page.getByRole("heading", { name: "자동 스마트팜 대결" })).toBeVisible();
+  await page.addInitScript((state) => localStorage.setItem("dg_sim_state:0", JSON.stringify(state)), seededState());
+  await page.goto("/control/battle");
+  await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
   if (await page.getByText("교육용 데이터베이스가 연결된 수업에서", { exact: false }).isVisible())
     test.skip(true, "교육용 Supabase 환경변수 미설정 빌드");
-
+  await expect(page.getByText("교사용 방에서는 대결하지 않아요.")).toBeVisible();
   await expect(page.locator("#cap-code")).toHaveCount(0);
-  await expect(page.getByText("교사용 방에서는 답안을 내지 않아요.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "시험 시작" })).toHaveCount(0);
-
-  const p = page.getByRole("group", { name: "④ 병해 대결 · 가상 7일" });
-  await p.getByRole("button", { name: "병해 대결 시작" }).click();
-  await expect(p.getByRole("status").getByText(/^\d+점$/)).toBeVisible();
-  await expect(p.getByText("자리 코드", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "대결 시작" })).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(posts).toHaveLength(0);
 });
