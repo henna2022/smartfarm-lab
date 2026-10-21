@@ -10,7 +10,7 @@
     과학관 시그니처(img_sig02), 오른쪽 아래에는 쪽 번호가 와야 한다.
   · 답지는 같은 문항 순서를 그대로 두고 답과 채점 포인트만 얹는다. 두 문서가
     한 소스에서 나오므로 문항이 어긋날 수 없다.
-  · 심화(E-1~E-4)는 **별도 기록지로 빼지 않고** 각 활동 안에 '한 걸음 더'로 들어가 있다.
+  · 심화(E-1~E-3)는 **별도 기록지로 빼지 않고** 각 활동 안에 '한 걸음 더'로 들어가 있다.
     수업의 한 부분이지 부록이 아니다. 전원이 같은 종이에 같은 칸을 채운다.
 """
 from __future__ import annotations
@@ -58,7 +58,6 @@ INK = RGBColor(0x1A, 0x1A, 0x1A)    # 팔레트 먹. "이번 활동에서 하는
 # 라틴/숫자와 한글 조사 사이에 원래 공백이 없던 자리에 끼워 그 사이가 갈라지지 않게 한다.
 NBSP = " "
 WJ = "⁠"
-ENV_LOCAL = f".{WJ}env.{WJ}local"    # ".env.local" 이 마침표 뒤에서 줄바꿈되지 않도록
 
 # 코디네이터 지시(조사 떨어짐 전면 수정): 영문 낱말·숫자·빈칸 바로 뒤에 붙는 조사가 줄 첫머리에
 # 혼자 떨어지지 않게 한다. 사람이 하나하나 찾은 10곳 말고 문서 전체에 같은 규칙을 건다.
@@ -91,17 +90,16 @@ def fix_line_breaks(text: str) -> str:
         return WJ.join(value.replace(" ", NBSP))
 
     for phrase in (
-        "떨어졌다」고", "north-south 성분", "말한 것 →",
+        "떨어졌다」고", "말한 것 →",
         "□ 하나만 눌렀을 때", "□ 둘 다 눌렀을 때", "「수분 상태 판정」은",
-        "「AI 종합 소견」은", "(값은 적지 않습니다)",
-        "(활동 4에서 적은 값)", "판정? 명령?)", "(강수 형태)",
+        "「AI 종합 소견」은",
+        "(활동 3에서 적은 값)", "판정? 명령?)",
         "비용(점) = 틀림 × 10 + 보류 × 3", "비용(점) =", "÷ 30 = 초당", "2 * precision * recall",
         "병해 (+과습 경고)",
     ):
         text = text.replace(phrase, bind(phrase))
     text = re.sub(r"\((?:변화|라벨이 전부 맞을 때) [^()]+\)",
                   lambda m: bind(m.group()), text)
-    text = re.sub(r"\b(?:200|401|404) =", lambda m: bind(m.group()), text)
     # 짧은 라벨과 쓰기 칸은 함께 이동하되 긴 문장 전체를 묶지는 않는다.
     text = re.sub(r"(?:가장 최근 시각|자바스크립트는|파이썬은|오래된 센서값은)[ \u00a0]+_{3,}",
                   lambda m: bind(m.group()), text)
@@ -332,7 +330,7 @@ def section(doc, text, note=None, *, page_break=False):
     if match:
         # 활동 이름 전체를 칩으로 묶고, 마침표 대신 가운뎃점으로 제목을 잇는다.
         # 가운뎃점은 흰 글씨라 제목에서는 칩 뒤 여백으로만 보이고, 쪽 머리(STYLEREF)에는
-        # 「활동 2 · STEP 2: …」로 찍힌다(칩 없이 「활동 2 STEP 2」로 붙어 읽히던 것).
+        # 「활동 1 · STEP 2: …」로 찍힌다(칩 없이 「활동 1 STEP 2」로 붙어 읽히던 것).
         # 칩 안 여백은 아래 테두리의 space로 확보해 머리글 텍스트에 여분 공백을 넣지 않는다.
         for value, chip in ((match[1], True), (" ·", None), (" " + match[2], False)):
             r = p.add_run(fix_line_breaks(value))
@@ -355,7 +353,7 @@ def section(doc, text, note=None, *, page_break=False):
     p.paragraph_format.keep_with_next = True
     p.style = doc.styles["활동 제목"]   # 머리글 STYLEREF 가 이 스타일로 지금 절 이름을 찾는다
     if page_break:
-        # 활동 1~8 은 새 쪽에서 시작한다(지휘자 지시). 이러면 "제목만 앞 쪽에 남고 내용은
+        # 활동 2~7 은 새 쪽에서 시작한다(활동 1 은 1쪽 이름 줄 바로 아래)(지휘자 지시). 이러면 "제목만 앞 쪽에 남고 내용은
         # 다음 쪽" 문제와 "STYLEREF 가 그 쪽 첫 제목을 집어 머리글이 한 활동 앞서 보이는"
         # 문제가 함께 풀린다. 활동이 끝난 쪽에 남는 여백은 그대로 둔다(사용자가 넉넉한 여백을 원함).
         p.paragraph_format.page_break_before = True
@@ -702,106 +700,12 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
         p.paragraph_format.space_after = Pt(6)
         r = p.add_run("이름 ______________________            방 번호(= 보드 번호) ________ 번")
         r.font.size, r.font.bold = Pt(11), True
-    guide_figure(doc, "room.png", 16.8, after=8, label="방 번호와 보드 스티커")
-
-    _intro_start = len(doc.paragraphs)
-
-    # ── 수업 전 셀프체크 ────────────────────────────────
-    section(doc, "수업 전 셀프체크 (O / X)")
-    bullet(doc, "① 공공데이터 API(기상청 날씨)를 부르려면 인증키(접속 열쇠)가 필요하다 ( O / X )")
-    bullet(doc, "② AI 학습을 무한정 반복하면 정확도도 끝없이 올라간다 ( O / X )")
-    bullet(doc, "③ 좋은 AI는 확신이 없어도 반드시 답해야 한다 ( O / X )")
-    A("① O   ② X (수확체감·과적합)   ③ X (판단보류가 있어야 좋은 AI)\n"
-      "정답은 수업 전에 공개하지 않음.")
-
-    # ── 오늘의 지도 (슬라이드 3·4) ──────────────────────
-    #   도입 이론(4가지 기술의 조합 → 캡스톤)이 활동지에 한 칸도 없었다. 이 그림이 오늘 한 일의 뼈대다.
-    section(doc, "오늘의 지도: 네 가지 기술을 연결합니다",
-            "슬라이드 3·4를 보고 상자에 기술 이름을 적습니다.", page_break=True)
-    _intro_map = figure(doc, "map.png", 16.8, label="오늘의 지도")
-    bullet(doc, f"농장에 사람 대신 데이터가 필요한 이유 한 가지 (슬라이드 2-a·2-b): {BLANK*8}")
-    A("공공데이터 날씨 · AI 비전 · IoT 센서 · 카메라 → 캡스톤(자동화 규칙). "
-      "이유: 고령화·일손 부족·기후 변화 중 하나.")
-
-    # 지도 제목부터 둘째 쪽에 모아 그림만 넘어간 짧은 쪽을 없앤다.
-    # 도입의 짧은 체크 문항에 적용한 5차 간격은 유지한다.
-    for p in doc.paragraphs[_intro_start:]:
-        if p.text.startswith("· "):
-            p.paragraph_format.space_before = Pt(18)
-            p.paragraph_format.space_after = Pt(4)
-    # 지도와 마지막 이유 문항은 공간이 모자라면 함께 다음 쪽으로 이동한다.
-    _intro_map.paragraph_format.keep_with_next = True
 
     # ── 활동 1 ─────────────────────────────────────────
-    section_icon(section(doc, act_title(1, "활동 1. STEP 1: 공공데이터 날씨 연결"),
-            page_break=True),
-        "icon-weather.png")
-    # 인증키 값은 학생 개인 발급 값이라도 종이에 남기지 않는다 · 이름 칸만 채우게 한다(FIX-SPEC r2 §2-SHEET-3).
-    bullet(doc, f"내가 {ENV_LOCAL}(비밀 설정 파일)에 쓴 한 줄:{NBSP} {BLANK*3} = (값은 적지 않습니다)")
-    A("KMA_SERVICE_KEY(전부 대문자·밑줄). 등호 양옆 빈칸·따옴표·세미콜론 없음.")
-    bullet(doc, f"기상청 답장의 값:   T1H = {BLANK} °C  ·  REH = {BLANK} %")
-    A("실측값이라 정답 없음. 휴대폰 날씨와 비슷하면 통과.")
-    para(doc, "지역별 기온: 다섯 지역 버튼을 모두 눌러 적습니다", size=11, before=14, after=8)
-    grid(doc,
-         ["지역", "기온(°C)", "내 위치(권한이 없으면 서울)와의 차이"],
-         [[r, "", ""] for r in ("서울", "양평", "광주", "부산", "제주")],
-         widths=[2.6, 3.0, 12.0])
-    write_box(doc, "가장 따뜻한 지역과 그 이유", indent=0.0)
-    A("보통 남쪽(광주·부산·제주). 날씨에 따라 뒤집혀도 이유가 있으면 정답.")
-
-    deeper(doc, "공공데이터를 해부하기")
-    _p_weather = para(doc, "㉠ 「응답 원문 보기」에서 나머지 여섯 칸의 값과 뜻을 적습니다",
-         size=11, after=8, indent=0.35)
-    _p_weather.paragraph_format.keep_with_next = True
-    para(doc, "뜻 고르기: 강수형태 · 1시간 강수량 · 동서 바람 성분 · 남북 바람 성분 · 풍향 · 풍속",
-         size=10, color=GREY, after=8, indent=0.35)
-    # 여섯 칸의 뜻은 수업 어디에서도 가르치지 않는다. 약자 힌트가 없으면 고등학생이 UUU·VVV·VEC 를 가를 수 없다.
-    grid(doc, ["원문 이름", "힌트 (영어 약자)", "오늘 값", "무슨 뜻일까"],
-         [["PTY", "Precipitation TYpe", "", ""],
-          ["RN1", "RaiN, 1 hour", "", ""],
-          ["UUU", "wind U = east-west 성분", "", ""],
-          ["VVV", "wind V = north-south 성분", "", ""],
-          ["VEC", "VECtor = 방향", "", ""],
-          ["WSD", "Wind SpeeD", "", ""]],
-         widths=[2.4, 5.6, 2.8, 6.8])
-    # 「성분(m/s)」처럼 괄호 앞에서 줄이 갈리지 않게 WJ 로 붙인다(어절 중간 줄바꿈 금지)
-    A(f"PTY=강수형태{WJ}(0이면 없음) · RN1=1시간 강수량{WJ}(mm) · UUU=동서 바람 성분{WJ}(m/s) · "
-      f"VVV=남북 바람 성분{WJ}(m/s) · VEC=풍향{WJ}(도, 270=서풍) · WSD=풍속{WJ}(m/s). "
-      "여섯 칸은 원문 여덟 칸 중 화면이 풀어 준 T1H·REH를 뺀 나머지. "
-      "날씨 카드의 하늘 상태는 PTY가 비·눈이면 그것으로, 아니면 초단기예보 SKY로 정함.")
-    # 지시 순서를 실제로 하는 순서(화면에서 먼저 → 종이에 옮겨 적기)에 맞춘다(FIX-SPEC r2 §2-SHEET-13).
-    _p_url = para(doc, "㉡ 요청 주소를 네 부위로 자릅니다. "
-              "화면의 「한 걸음 더: 요청 URL 해부」 셀에서 통과시킨 뒤 옮겨 적습니다",
-         size=11, after=8, indent=0.35)
-    _p_url.paragraph_format.keep_with_next = True
-    # 활동지에는 밑줄·번호 없는 원문만 싣는다(그림을 옮겨 적으면 끝나지 않게). 밑줄 그림은 답지에만.
-    figure(doc, "url.png" if key else "url-plain.png", 16.8, after=8, label="요청 URL 해부")
-    # 네 부위는 한 묶음이다. 쪽 경계에서 ①~③과 ④가 갈리지 않게 서로 붙이고 간격을 좁힌다.
-    # 답지는 답을 사이사이에 넣으면 묶음이 길어지므로 ④ 뒤에 한 줄로 모은다.
-    url_parts = [bullet(doc, f"① 프로토콜{NBSP}{BLANK*2}"),
-                 bullet(doc, f"② 호스트{NBSP}{BLANK*5}"),
-                 bullet(doc, f"③ 경로의 마지막 조각{NBSP}{BLANK*5}"),
-                 bullet(doc, f"④ 쿼리스트링을 여는 글자{NBSP}{BLANK}")]
-    for p in url_parts[1:]:
-        p.paragraph_format.space_before = Pt(4)
-    for p in url_parts[:-1]:
-        p.paragraph_format.keep_with_next = True
-    A("① https  ·  ② apis.data.go.kr  ·  ③ getUltraSrtNcst  ·  ④ ?")
-    bullet(doc, "화면에 「찾은 부위 4/4」가 떴나요?  ( O / X )")
-    para(doc, "㉢ 응답 상태 번호: 「응답 원문 보기」 맨 위에 있습니다",
-         size=11, after=8, indent=0.35).paragraph_format.keep_with_next = True   # 쪽 끝에 홀로 남지 않게
-    bullet(doc, f"오늘 내 화면의 번호 ={NBSP}{BLANK*2}")
-    # 한 줄에 셋을 늘어놓으면 404 칸만 다음 줄로 떨어졌다. 번호마다 한 칸씩 표로 둔다.
-    grid(doc, ["번호", "뜻"], [["200", ""], ["401", ""], ["404", ""]], widths=[3.0, 14.6])
-    A("오늘은 200. 200 = 성공 · 401 = 인증키 문제 · 404 = 주소 없음.")
-    write_box(doc, f"㉣ 열쇠를 코드가 아니라 {ENV_LOCAL} 에 둔 이유", height_cm=2.2 if key else 3.2)
-    A("‘비밀을 코드에서 떼어 놓는다’는 뜻이면 정답(코드를 공개하면 키도 유출됨).")
-
-    # ── 활동 2 ─────────────────────────────────────────
     # 제목에서 "(전이학습)" 을 뺀다 · 같은 쪽 빈칸 "이 방식의 이름: ___" 의 답을 제목이 미리
     # 밝히고 있었다(FIX-SPEC r2 §2-SHEET-2). 개념은 뒤에서 그림·빈칸으로 여전히 배운다.
-    section_icon(section(doc, act_title(2, "활동 2. STEP 2: AI 비전 학습"),
-            page_break=True),
+    section_icon(section(doc, act_title(1, "활동 1. STEP 2: AI 비전 학습"),
+            page_break=False),
         "icon-ai.png")
     guide_figure(doc, "ai-flow.png", 16.8, label="AI를 가르치는 다섯 단계")
     # 수업 순서대로 슬라이드 12(전이학습) → 슬라이드 13(내 사진·시험 문제)
@@ -879,7 +783,9 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("대체로 떨어짐. 연습판 실험이라 저장된 내 모델은 바뀌지 않음.")
     # hold.png 는 "실험 ② · 판단보류 기준" 문항 바로 위로(FIX-SPEC r2 §2-SHEET-10). 폭도 그림의
     # 작은 글자가 읽히도록 폭 15cm로 배치한다.
-    guide_figure(doc, "hold.png", 15.0, before=14, label="모르면 모른다고 하기")
+    # 그림을 실험 ② 문항과 붙인다. 답지에서 그림만 앞 쪽 끝에 남고 실험 ②부터 다음 쪽 절반만 차던 것.
+    guide_figure(doc, "hold.png", 15.0, before=14,
+                 label="모르면 모른다고 하기").paragraph_format.keep_with_next = True
     # 한 줄로 이으면 마지막 「___ %」만 다음 줄로 떨어졌다. 둘째 줄을 직접 연다
     bullet(doc, f"실험 ② · 판단보류 기준: 기준을 {BLANK} % 로 올리니\n"
                 f"판정한 비율 {BLANK} %, 판정한 것 중 정확도 {BLANK} %")
@@ -959,7 +865,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"범위를 ± 5%p 로 좁히려면 시험 사진이 몇 장 필요할까요? {BLANK} 장")
     A("400장. 1 ÷ √n = 0.05 → √n = 20 → n = 400.")
 
-    # ⑨ 데이터 편향 찾기(슬라이드 19-a, 잎 모드만). 수업에서는 19장 '한 걸음 더' 뒤에 오므로 활동 2 맨 끝에 둔다.
+    # ⑨ 데이터 편향 찾기(슬라이드 19-a, 잎 모드만). 수업에서는 19장 '한 걸음 더' 뒤에 오므로 활동 1 맨 끝에 둔다.
     # 위 '한 걸음 더' 띠와 섞이지 않게 전원 활동 소제목을 따로 단다. 앱에서 정답을 열기 전에 적는 칸.
     _p_bias = para(doc, "데이터 편향 찾기 (전원)", size=12, bold=True, color=GREEN, before=18, after=8, indent=0.0)
     _p_bias.paragraph_format.keep_with_next = True
@@ -972,8 +878,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("각도·거리·배경처럼 찍은 방식의 차이를 하나라도 짚으면 정답. 건강 견본은 잎 한 장을 가운데에 반듯하게, "
       "병해 견본은 병든 부분을 가까이·비스듬히 찍은 사진이 많음(데이터 편향).")
 
-    # ── 활동 3 ─────────────────────────────────────────
-    section_icon(section(doc, act_title(3, "활동 3. STEP 3: 실물 보드(SQL · 입출력 핀 · 센서)"),
+    # ── 활동 2 ─────────────────────────────────────────
+    section_icon(section(doc, act_title(2, "활동 2. STEP 3: 실물 보드(SQL · 입출력 핀 · 센서)"),
             page_break=True),
         "icon-sensor.png")
     # 셋을 한 줄로 이으면 「틀렸던 ⏎ 곳 ___」으로 갈렸다. 셋째 칸은 줄을 직접 바꾼다
@@ -990,7 +896,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
       "미리 공개하지 않음(앱 채점 뒤 화면에 나옴).")
     bullet(doc, f"입김 불기 전 습도 {BLANK} % → 입김 뒤 {BLANK} % (변화 {BLANK} %p)")
     bullet(doc, f"물 주기(펌프 4초) 전 토양수분 {BLANK} % → 급수 뒤 {BLANK} % (변화 {BLANK} %p)")
-    A("입김 뒤 습도는 뚜렷이 오름. 토양수분은 변화가 작을 수 있음. 작은 흔들림은 센서 노이즈.")
+    A("입김 뒤 습도는 뚜렷이 오름. 토양수분은 급수 1회에 크게 오를 수 있음(예: 34% → 68%). 작은 흔들림은 센서 노이즈.")
     guide_figure(doc, "sql.png", 16.8, label="SQL 문장 읽는 법")
     bullet(doc, f"내 SELECT가 돌려준 행 수 {BLANK} 줄  ·  맨 윗줄 습도 {BLANK} %  "
                 f"·  가장 최근 시각 {BLANK*2}")
@@ -1014,11 +920,11 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"④ 켜고 끄기를 1초에 수백 번 반복해 밝기를 만드는 신호의 이름: {BLANK*2}")
     A("PWM(오늘 보드 펌웨어는 PWM을 쓰지 않음).")
 
-    # ── 활동 4 ─────────────────────────────────────────
-    section_icon(section(doc, act_title(4, "활동 4. STEP 4: 웹캠 촬영과 AI 판정"),
+    # ── 활동 3 ─────────────────────────────────────────
+    section_icon(section(doc, act_title(3, "활동 3. STEP 4: 웹캠 촬영과 AI 판정"),
             page_break=True),
         "icon-camera.png")
-    # 활동 4는 칸이 셋뿐이라 한 쪽의 30%만 차고 나머지가 비었다. 칸 수는 그대로 두고
+    # 활동 3은 칸이 셋뿐이라 한 쪽의 30%만 차고 나머지가 비었다. 칸 수는 그대로 두고
     # 손으로 쓸 자리를 넓힌다: 신뢰도 둘은 표로, 「어떻게 했더니」는 쓰기 칸으로.
     grid(doc, ["찍은 방법", "신뢰도(%)"],
          [["가까이 · 밝게 찍었을 때", ""], ["멀리 · 어둡게 찍었을 때", ""]],
@@ -1037,8 +943,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("낮추면(예: 0.6) 보류였던 사진이 판정되고, 높이면(예: 0.9) 판정되던 사진이 보류로 넘어감. 기본 HOLD = 0.75.")
     A("참고: 학습 범위 밖 사진은 HOLD 를 낮춰도 보류. 저장·채점에 쓰는 기준 75%는 그대로.")
 
-    # ── 활동 5 ─────────────────────────────────────────
-    section_icon(section(doc, act_title(5, "활동 5. 캡스톤: 변수에 이름 붙이고 규칙 쓰기"),
+    # ── 활동 4 ─────────────────────────────────────────
+    section_icon(section(doc, act_title(4, "활동 4. 캡스톤: 변수에 이름 붙이고 규칙 쓰기"),
             page_break=True),
         "icon-rule.png")
     para(doc, "① farm_data.py: 내가 붙인 아홉 개 이름", size=11, before=3, after=8, indent=0.35)
@@ -1070,7 +976,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
       "그 규칙은 「대기」로 남음(고장 아님, 시뮬레이터에서 확인). 나머지 조건은 실제로 평가됨.")
 
     deeper(doc, "시스템으로 보기")
-    bullet(doc, f"① 같은 잎, 다른 조건: 가까이·밝게 {BLANK} % vs 멀리·어둡게 {BLANK} % (활동 4에서 적은 값)")
+    bullet(doc, f"① 같은 잎, 다른 조건: 가까이·밝게 {BLANK} % vs 멀리·어둡게 {BLANK} % (활동 3에서 적은 값)")
     _same_leaf_box = write_box(doc, "왜 달라질까요?", height_cm=2.2, indent=0.7)
     if key:
         _keep_block(_same_leaf_box._tbl, doc)
@@ -1108,11 +1014,11 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A(("보드→DB: 측정값(INSERT) · DB→앱: 조회한 값(SELECT) · 앱→모델: 사진 · 모델→규칙: 판정(disease 등) · 규칙→보드: 명령(pump_on 등, 데이터베이스를 거쳐). "
        "낱말이 달라도 흐름의 종류가 맞으면 정답.").replace("→", f"{WJ}→{WJ}"))
 
-    # ── 활동 6: 심화 모듈(학생 실습) ────────────────────
-    #   활동 5 의 순환도 상자 바로 뒤에 이어 붙인다. 예전에는 새 쪽에서 시작했지만,
-    #   활동 6 이 실습 기록표로 커지면서 상자 하나만 남은 빈 쪽이 생겼다.
+    # ── 활동 5: 심화 모듈(학생 실습) ────────────────────
+    #   활동 4 의 순환도 상자 바로 뒤에 이어 붙인다. 예전에는 새 쪽에서 시작했지만,
+    #   활동 5 가 실습 기록표로 커지면서 상자 하나만 남은 빈 쪽이 생겼다.
     #   이제는 활동마다 새 쪽에서 시작하므로(지휘자 지시) 이 사정은 더 안 맞는다 · page_break=True 로 새 쪽을 연다.
-    section(doc, act_title(6, "활동 6. 두 데이터를 합쳐 결합 규칙을 직접 만듭니다"),
+    section(doc, act_title(5, "활동 5. 두 데이터를 합쳐 결합 규칙을 직접 만듭니다"),
             page_break=True)
     # 한 줄로 이으면 「만 압니다」만 다음 줄로 떨어졌다. 둘째 문장 앞에서 줄을 직접 바꾼다
     bullet(doc, f"① 잎만 보면 {BLANK*2} 만 알고, 흙만 보면 {BLANK*2} 만 압니다.\n"
@@ -1154,11 +1060,11 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("판단보류한다 · 지어내지 않는다(환각 방지) · 밝힌다(STEP 3 화면도 50초 넘게 새 값이 없으면 "
       "「50초 넘게 새 값이 없어요. 보드의 전원과 화면(LCD)을 확인해 보세요.」를 띄움)")
 
-    # ── 활동 7: 캡스톤 대결(덱 40-a ③ AI 공통 시험 · 40-b ④·⑤ 자동 스마트팜 대결) ──
+    # ── 활동 6: 캡스톤 대결(덱 40-a ③ AI 공통 시험 · 40-b ④·⑤ 자동 스마트팜 대결) ──
     #   점수는 방마다 달라 답지에 예시 숫자를 쓰지 않는다. 2시간판은 대결을 한 판만 하므로
     #   학생 문구는 「하지 않은 대결은 비워 둡니다」로 둔다(학생은 몇 시간판인지 모른다).
     #   칸 머리는 번호 대신 낱말로 쓴다: 캡스톤 화면의 ③·④·⑤ 번호와 섞이지 않게(교안 12절과 같은 이름).
-    section_icon(section(doc, act_title(7, "활동 7. 캡스톤 대결: AI 공통 시험과 자동 스마트팜 대결"),
+    section_icon(section(doc, act_title(6, "활동 6. 캡스톤 대결: AI 공통 시험과 자동 스마트팜 대결"),
             page_break=True),
         "icon-rule.png")
     para(doc, "공통 시험", size=11, before=3, after=8, indent=0.35)
@@ -1168,7 +1074,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
       "점수는 선생님이 시험을 마감한 뒤 화면에 나옴.")
     write_box(doc, "판단보류 7점의 까닭: 틀림(0점)보다 높은 까닭 한 줄", height_cm=2.2 if key else 3.2)
     A("모를 때 보류하면 잘못된 판단(예: 병든 잎을 건강하다고 해 약을 안 침)으로 생기는 손해를 막음. "
-      "결정이 사람에게 돌아가 다시 확인할 수 있음. 활동 6 ⑥ 「모를 땐 판단보류」와 같은 원칙.")
+      "결정이 사람에게 돌아가 다시 확인할 수 있음. 활동 5 ⑥ 「모를 땐 판단보류」와 같은 원칙.")
     para(doc, "대결 점수 (하지 않은 대결은 비워 둡니다)", size=11, before=14, after=8, indent=0.35)
     bullet(doc, f"병해 대결 {BLANK} 점", indent=0.7)
     bullet(doc, f"생육 대결 가상 순수익 {BLANK} 원", indent=0.7)
@@ -1180,13 +1086,13 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     A("예) if hum > 80: fan_on() 으로 병든 포기가 줄어듦, if disease: notify() 로 병을 일찍 찾음. "
       "물을 항상 주거나 LED를 항상 켜면 비용 때문에 순수익이 줄어듦. 점수는 방마다 다르니 규칙과 결과가 맞으면 정답.")
 
-    # ── 활동 8: 마지막 장(덱 46-a)의 열린 질문 ──────────────
+    # ── 활동 7: 마지막 장(덱 46-a)의 열린 질문 ──────────────
     #   과학관 모티브 「이야기가 시작되는 곳」으로 여는 정답 없는 질문 두 개. 수업 마지막
     #   3분(기본판 예비 시간, 3시간판은 시간표 안 3분)에 각자 적는다(짝 활동·발표 없음). 답지에는 정답 대신 채점 포인트만 둔다.
     #   제목·안내·Q1 물음을 keep_with_next 로 묶어 두므로 상자가 쪽 경계에서 갈라져도 물음과는
     #   떨어지지 않는다. 활동마다 새 쪽에서 시작하기로 하면서(지휘자 지시) 앞 쪽에 남는 여백은
     #   사용자가 원한 넉넉한 여백으로 그대로 둔다.
-    _p_q = section(doc, act_title(8, "활동 8. 이야기가 시작되는 곳: AI가 틀리면 누구 책임일까 (3시간판)"),
+    _p_q = section(doc, act_title(7, "활동 7. 이야기가 시작되는 곳: AI가 틀리면 누구 책임일까 (3시간판)"),
                    page_break=True)
     _p_q.paragraph_format.keep_with_next = True   # 제목은 안내문과만 붙인다(Q1까지 묶으면 앞쪽에 큰 빈 자리가 생긴다)
     _p_q1 = para(doc, "Q1. 내가 가르친 AI가 「건강한 잎」이라 했는데 사실은 병이었다면, 책임은 누구에게 있을까요? "
@@ -1201,21 +1107,21 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     _p_q2.paragraph_format.keep_with_next = True
     draw_box(doc, height_cm=3.0, label="내 생각 (잘한 일인지, 그러면 누가 결정하는지)")
     # "STEP 2 ⑦" 은 앱 내부 세부 단계 번호일 뿐 활동지 어디에도 나오지 않는다 · 활동지에 있는
-    # 이름(활동 2의 판단보류 기준 실험)으로 바꿔 부른다(FIX-SPEC r2 §2-SHEET-14).
+    # 이름(활동 1의 판단보류 기준 실험)으로 바꿔 부른다(FIX-SPEC r2 §2-SHEET-14).
     A("정답 없음. ‘모르겠다고 말하게 한 것’과 ‘그 뒤 누가 결정하는지’를 둘 다 다루면 통과.")
 
     # ── 수업 후 셀프체크 ────────────────────────────────
-    # 마지막 쪽이 80% 가까이 비어 있었다 · 1쪽 세 문항을 그대로 다시 물어 배운 뒤 달라진 것을
-    # 스스로 보게 한다(FIX-SPEC r2 §2-SHEET-8). 답지 채점 포인트는 1쪽과 같은 정답을 다시 쓴다.
+    # 마지막 쪽이 80% 가까이 비어 있었다 · 오늘 배운 핵심 세 가지를 O/X로 묻는다(FIX-SPEC r2 §2-SHEET-8).
+    # 수업 전 셀프체크는 2026-10-21 활동지에서 뺐다. 답지 채점 포인트에 틀린 문항의 까닭을 함께 쓴다.
     _check_start = len(doc.element.body) - 1
     section(doc, "수업 후 셀프체크 (O / X)",
-            "1쪽 세 문항을 다시 풉니다.")
+            "오늘 배운 내용으로 답합니다.")
     bullet(doc, "① 공공데이터 API(기상청 날씨)를 부르려면 인증키(접속 열쇠)가 필요하다 ( O / X )")
     bullet(doc, "② AI 학습을 무한정 반복하면 정확도도 끝없이 올라간다 ( O / X )")
     bullet(doc, "③ 좋은 AI는 확신이 없어도 반드시 답해야 한다 ( O / X )")
-    A("① O   ② X   ③ X (1쪽과 같음)")
-    write_box(doc, "수업 전과 비교해 달라진 것 한 줄", height_cm=1.5, indent=0.0)
-    A("바뀐 답의 이유가 오늘 배운 내용과 이어지면 정답. 그대로여도 이유가 있으면 인정.")
+    A("① O   ② X (수확체감·과적합)   ③ X (판단보류가 있어야 좋은 AI)")
+    write_box(doc, "오늘 수업에서 생각이 바뀐 것 한 줄", height_cm=1.5, indent=0.0)
+    A("인증키 · 과적합 · 판단보류 중 하나와 이어지면 정답. 바뀐 것이 없어도 이유가 있으면 인정.")
 
     # 마지막 셀프체크 전체를 한 묶음으로 둔다. 마지막 쓰기 칸만 남는 쪽을 막는다.
     check_blocks = [e for e in list(doc.element.body)[_check_start:]
@@ -1257,11 +1163,11 @@ def extract_activity_pages(pdf_path: Path) -> dict[int, int]:
     reader = pypdf.PdfReader(str(pdf_path))
     for i, page in enumerate(reader.pages, start=1):
         text = page.extract_text() or ""
-        for n in range(1, 9):
+        for n in range(1, 8):
             if n in page_map:
                 continue
-            # 제목은 칩 「활동 N」 + 「STEP …」 꼴(마침표 없음). 「활동지 활동 1 칸」 같은 본문 언급과 가르려고 뒤 낱말까지 본다.
-            if re.search(rf"활동 {n}[.\s\u2060]+(STEP|캡스톤|두 데이터|이야기)", text):
+            # 제목은 칩 「활동 N」 + 「 · 」 + 「STEP …」 꼴(마침표 없음, 가운뎃점을 빼먹으면 답지 쪽 표시가 통째로 빠진다). 「활동지 활동 1 칸」 같은 본문 언급과 가르려고 뒤 낱말까지 본다.
+            if re.search(rf"활동 {n}[.·\s\u2060]+(STEP|캡스톤|두 데이터|이야기)", text):
                 page_map[n] = i
     return page_map
 
