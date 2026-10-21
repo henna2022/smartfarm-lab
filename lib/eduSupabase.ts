@@ -298,17 +298,17 @@ export function pumpRefusalText(e: unknown, lang: Lang): string | null {
   if (!(e instanceof DeviceApiError)) return null;
   if (e.code === "BOARD_OFF")
     return lang === "en"
-      ? "The board hasn't sent readings for over 2 minutes, so the command wasn't sent. Check the board's power, Wi-Fi and temperature sensor wire."
-      : "보드가 2분 넘게 측정값을 보내지 않아 명령을 보내지 않았어요. 보드 전원과 와이파이, 온습도 센서 선을 확인해 주세요.";
+      ? "The board has been off for over 2 minutes, so it didn't water. Check its power, WiFi and temperature sensor wire."
+      : "보드가 2분 넘게 꺼져 있어 물을 주지 않았어요. 보드 전원과 WiFi, 온습도 센서 선을 확인해 주세요.";
   // EDU_PUMP_LOCK 은 펌프뿐 아니라 LED·팬·LCD·탐구 핀처럼 켜는 쪽 명령을 모두 잠근다
   if (e.code === "PUMP_LOCKED")
     return lang === "en" ? "Board controls are locked right now. Please tell your teacher." : "지금은 보드 조작이 잠겨 있어요. 선생님께 알려 주세요.";
   return null;
 }
 
-// 서버(/api/device)가 상류에 보내기 전에 거절한 이유들. 이때는 물·펄스가 확실히 안 나갔다.
-// 시간 초과·네트워크 오류·상류 오류는 나갔는지 모르므로 넣지 않는다
-const REFUSED_BEFORE_SEND = new Set(["BOARD_OFF", "PUMP_LOCKED", "TEACHER_ONLY", "RATE_LIMITED", "BAD_PATCH"]);
+// 서버(/api/device)가 상류에 보내기 전에 거절한 이유들. 이때는 물·펄스가 확실히 안 나갔다(CHECK_FAILED 는 PATCH 전 측정값 확인 실패).
+// 시간 초과·네트워크 오류·PATCH 상류 오류(UPSTREAM_ERROR·FETCH_FAILED)는 나갔는지 모르므로 넣지 않는다
+const REFUSED_BEFORE_SEND = new Set(["BOARD_OFF", "PUMP_LOCKED", "TEACHER_ONLY", "RATE_LIMITED", "BAD_PATCH", "CHECK_FAILED"]);
 export const refusedBeforeSend = (e: unknown) => e instanceof DeviceApiError && REFUSED_BEFORE_SEND.has(e.code ?? "");
 
 async function patchDevice(

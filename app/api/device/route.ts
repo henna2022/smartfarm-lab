@@ -207,16 +207,20 @@ export async function POST(req: NextRequest) {
     // 꺼진 보드에는 펌프 명령을 보내지 않는다. 보드는 켜지자마자, 측정값을 하나도 보내기 전에 남은 pump_on 을
     // 읽고 4초 급수한다(firmware/src/main.cpp loop). 이미 남은 명령은 migration-010 매분 정리가 지운다.
     if (movesPump) {
-      const lastRes = await fetch(
-        `${EDU_URL}/rest/v1/sensor_readings?device_id=eq.${encodeURIComponent(deviceId)}&select=created_at&order=created_at.desc&limit=1`,
-        // 측정값 확인은 따로 2초. 둘이 한도 하나를 나눠 쓰면 상류가 느릴 때 PATCH 가 도중에 끊긴다
-        { signal: AbortSignal.timeout(2000), cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${key}` } }
-      );
-      if (!lastRes.ok) {
-        console.error("device proxy: readings status", lastRes.status);
-        return NextResponse.json({ error: "UPSTREAM_ERROR", status: lastRes.status }, { status: 502 });
+      let last: { created_at: string } | undefined;
+      try {
+        const lastRes = await fetch(
+          `${EDU_URL}/rest/v1/sensor_readings?device_id=eq.${encodeURIComponent(deviceId)}&select=created_at&order=created_at.desc&limit=1`,
+          // 측정값 확인은 따로 2초. 둘이 한도 하나를 나눠 쓰면 상류가 느릴 때 PATCH 가 도중에 끊긴다
+          { signal: AbortSignal.timeout(2000), cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${key}` } }
+        );
+        if (!lastRes.ok) throw new Error(`status ${lastRes.status}`);
+        [last] = (await lastRes.json()) as { created_at: string }[];
+      } catch (e) {
+        // PATCH 전이라 확실히 안 나갔다. PATCH 실패(나갔는지 모름)와 코드를 나눠야 화면이 찍어 둔 급수 시각을 되돌린다
+        console.error("device proxy: readings check", String(e));
+        return NextResponse.json({ error: "CHECK_FAILED" }, { status: 502 });
       }
-      const [last] = (await lastRes.json()) as { created_at: string }[];
       const age = last ? Date.now() - Date.parse(last.created_at) : NaN;
       if (!(age >= -CLOCK_SLACK_MS && age <= BOARD_FRESH_MS)) {
         return NextResponse.json({ error: "BOARD_OFF" }, { status: 409 });

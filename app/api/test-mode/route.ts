@@ -39,10 +39,14 @@ const MAX_AGE_S = 12 * 60 * 60; // 수업 하루치 — 다음 날에는 다시 
 //   ▸ 1분 8회: 틀린 시도만 늦춘다(넘으면 틀린 값에 429). 맞는 비밀번호는 그대로 통과한다.
 //     교실은 공인 IP 하나를 함께 쓰므로, 여기서 맞는 값까지 막으면 학생 몇 명이 한두 번씩 넣어 본 것만으로
 //     선생님이 테스트 모드를 못 켠다.
-//   ▸ 1시간 40회: 넘으면 맞는 비밀번호도 거절한다. 그러지 않으면 「틀리면 403·429, 맞으면 200」으로 끝까지
-//     대입해 볼 수 있다. IP 하나로는 시간당 40개라 네 자리 전부에 250시간이 걸린다.
+//   ▸ 1시간 40개: 같은 IP 의 「서로 다른 틀린 값」이 40개 쌓이면 맞는 비밀번호도 거절한다. 그러지 않으면
+//     「틀리면 403·429, 맞으면 200」으로 끝까지 대입해 볼 수 있다. IP 하나로는 시간당 40개라 네 자리 전부에 250시간이 걸린다.
+//     1분 한도에 걸려 429 를 받은 시도와 같은 값을 되풀이한 시도는 세지 않는다. 대입에 쓸모가 없고, 세면 한 번에 40번을
+//     보내는 것만으로 교실 IP 전체가 한 시간 동안 테스트 모드를 못 켠다. 그래도 공유 IP 라 마음먹고 다른 값을 천천히
+//     넣는 학생은 막을 수 없다. 그래서 수업 날에는 학생이 들어오기 전에 켜 둔다(12시간 유지, 점검표 9장).
 const tryLimit = createRateLimiter({ windowMs: 60_000, max: 8, maxKeys: 500 });
 const hourLimit = createRateLimiter({ windowMs: 60 * 60_000, max: 40, maxKeys: 500 });
+const seenWrong = createRateLimiter({ windowMs: 60 * 60_000, max: 1, maxKeys: 5000 }); // 「IP|틀린 값」을 한 시간 기억
 // GET 은 서명 검사만 하는 값싼 경로지만(상류 호출 없음), 그래도 상한은 둔다.
 // 화면마다 마운트 때 한 번 부르므로 넉넉해야 한다.
 const checkLimit = createRateLimiter({ windowMs: 60_000, max: 600 });
@@ -73,6 +77,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // 다른 사이트의 숨은 요청으로 이 IP 의 시도 한도를 태우거나 {off:true} 로 끄지 못하게 한다. 브라우저는 POST 에 Origin 을
+  // 늘 붙이므로 다른 출처면 거절한다. Origin 이 없는 요청(curl·시험 도구)은 Origin 을 마음대로 적을 수도 있어 막아도 얻는 것이 없다
+  const origin = req.headers.get("origin");
+  if (origin && origin !== new URL(req.url).origin) {
+    return noStore(NextResponse.json({ error: "BAD_ORIGIN" }, { status: 403 }));
+  }
+
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -117,9 +128,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 세는 것은 **틀린 시도만**이다.
+  // 세는 것은 **틀린 시도만**이다. 1시간 한도는 1분 한도를 지난 시도 가운데 처음 보는 값만 센다(위 주석).
   if (typeof body.pin !== "string" || !body.pin || body.pin !== pinNow) {
-    hourLimit.over(ip);
     if (tryLimit.over(ip)) {
       return noStore(
         NextResponse.json(
@@ -130,6 +140,11 @@ export async function POST(req: NextRequest) {
           { status: 429 }
         )
       );
+    }
+    const tried = `${ip}|${typeof body.pin === "string" ? body.pin.slice(0, 64) : ""}`;
+    if (!seenWrong.blocked(tried)) {
+      seenWrong.over(tried);
+      hourLimit.over(ip);
     }
     return noStore(NextResponse.json({ error: "BAD_PIN" }, { status: 403 }));
   }

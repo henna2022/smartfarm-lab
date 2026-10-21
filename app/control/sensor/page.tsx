@@ -992,7 +992,10 @@ function RealSensorLab({
         setDevice(updated); // pump_on=true 반영 → 버튼이 즉시 "급수 중"으로 잠긴다
         markPumpSent(room); // 23번 탐구·캡스톤 연동이 같은 시각을 보고 쿨다운을 안내한다
         pumpSentAtRef.current = Date.now();
-        setPumpForceUnlocked(false); // 새로 보낸 시도이니 강제 해제 상태는 다시 잠근다
+        // 새로 켠 명령이면 강제 해제 상태를 다시 잠근다. 이미 true 인 명령을 「다시 시도」로 덮어쓴 경우는 그대로 둔다:
+        // true→true 는 명령 시각(cmd_at)을 새로 찍지 않아 매분 정리가 첫 명령 기준으로 곧 지울 수 있고, 그때 완료 판정이
+        // 「급수를 마쳤어요」 대신 「자동으로 취소됐어요」(다시 보낸 뒤 측정값이 안 왔으면)로 나와야 한다
+        if (!pumpOn) setPumpForceUnlocked(false);
         armPumpTimer(); // 이번 시도도 PUMP_MAX_LOCK_MS 안에 안 풀리면 다시 강제로 푼다
         setPumpMsg(pick(lang, "급수 명령을 보냈어요. 보드가 4초 동안 물을 주고 스스로 멈춰요…", "Watering command sent. The board waters for 4 seconds, then stops on its own…"));
       } else {
@@ -1051,8 +1054,8 @@ function RealSensorLab({
         cancelled
           ? pick(
               lang,
-              "보드가 2분 안에 명령을 가져가지 않아 자동으로 취소됐어요. 전원과 와이파이를 확인하고 다시 눌러 주세요.",
-              "The board didn't pick up the command within 2 minutes, so it was cancelled. Check its power and Wi-Fi, then press again."
+              "보드가 2분 안에 명령을 가져가지 않아 자동으로 취소됐어요. 전원과 WiFi를 확인하고 다시 눌러 주세요.",
+              "The board didn't pick up the command within 2 minutes, so it was cancelled. Check its power and WiFi, then press again."
             )
           : pick(lang, "급수를 마쳤어요. 보드가 스스로 펌프를 껐어요.", "Watering done. The board turned the pump off by itself.")
       );

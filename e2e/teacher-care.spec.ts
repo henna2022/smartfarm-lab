@@ -38,7 +38,6 @@ async function mockCare(page: Page, { testOn = false } = {}) {
   });
   await blockWrites(page);
   await page.route("**/api/test-mode", (r) => (r.request().method() === "GET" ? r.fulfill({ json: { on: testOn } }) : r.abort()));
-  const now = Date.now();
   await page.route("**/rest/v1/sensor_readings**", (r) => {
     const url = decodeURIComponent(r.request().url());
     const dev = url.match(/device_id=eq\.(esp32-\d+)/)?.[1] ?? "";
@@ -46,10 +45,15 @@ async function mockCare(page: Page, { testOn = false } = {}) {
     if (url.includes("or=(")) return r.fulfill({ json: trendRows(dev, url) });
     const L = LATEST[dev];
     return r.fulfill({
-      json: L ? [{ id: 1, device_id: dev, temp: L.temp, hum: L.hum, soil: L.soil, created_at: new Date(now - L.age * 1000).toISOString() }] : [],
+      // 요청 때마다 「지금으로부터 age 초 전」. 물 주기는 확인창 직전에 다시 읽으므로 첫 컴파일이 느려도 켜짐이 유지된다
+      json: L ? [latestRow(dev, L)] : [],
     });
   });
   return { asked, nonGet };
+}
+
+function latestRow(dev: string, L: { soil: number; temp: number; hum: number; age: number }) {
+  return { id: 1, device_id: dev, temp: L.temp, hum: L.hum, soil: L.soil, created_at: new Date(Date.now() - L.age * 1000).toISOString() };
 }
 
 const rooms = (page: Page) => page.locator("article h2").allTextContents();
@@ -154,9 +158,12 @@ test("스마트팜 관리 물 주기: 테스트 모드면 켜진 방에만 버�
 
 test("스마트팜 관리 물 주기: 서버가 거절한 이유를 방마다 글로 알리고, 전달 여부를 모르면 2분 잠근다", async ({ page }) => {
   await mockCare(page, { testOn: true });
+  let room1 = 0;
   await mockDevice(page, (id) =>
     id === "esp32-01"
-      ? { status: 409, json: { error: "BOARD_OFF" } }
+      ? room1++ === 0
+        ? { status: 409, json: { error: "BOARD_OFF" } }
+        : { status: 502, json: { error: "CHECK_FAILED" } }
       : id === "esp32-05"
         ? { status: 403, json: { error: "PUMP_LOCKED" } }
         : id === "esp32-07"
@@ -170,6 +177,10 @@ test("스마트팜 관리 물 주기: 서버가 거절한 이유를 방마다 �
 
   await card(page, 1).getByRole("button", { name: WATER }).click();
   await expect(card(page, 1).getByRole("status")).toContainText("2분 넘게 측정값을 보내지 않아");
+  await expect(card(page, 1).getByRole("button", { name: WATER })).toBeEnabled();
+  // 서버가 PATCH 전 측정값 확인에 실패(CHECK_FAILED): 확실히 안 나갔으니 잠그지 않는다
+  await card(page, 1).getByRole("button", { name: WATER }).click();
+  await expect(card(page, 1).getByRole("status")).toContainText("보드 상태를 확인하지 못해 보내지 않았습니다.");
   await expect(card(page, 1).getByRole("button", { name: WATER })).toBeEnabled();
 
   await card(page, 5).getByRole("button", { name: WATER }).click();
@@ -187,6 +198,39 @@ test("스마트팜 관리 물 주기: 서버가 거절한 이유를 방마다 �
   await card(page, 3).getByRole("button", { name: WATER }).click();
   await expect(card(page, 3).getByRole("status")).toContainText("명령이 전달됐는지 확인하지 못했습니다.");
   await expect(card(page, 3).getByRole("button", { name: WAITING })).toBeDisabled();
+});
+
+test("스마트팜 관리 물 주기: 확인창 직전에 그 방 값을 다시 읽어, 카드의 옛 값이 아니라 지금 값으로 묻는다", async ({ page }) => {
+  await mockCare(page, { testOn: true });
+  const sent = await mockDevice(page, () => ({ status: 200, json: [{ id: "esp32-01", pump_on: true }] }));
+  const texts = onDialogs(page, false);
+  await open(page);
+  // 카드는 22%(물 필요)인데 그사이 손으로 물을 줘 지금은 70%. 나중에 건 경로가 먼저 받는다
+  let now1: (() => unknown) | "abort" = () => [latestRow("esp32-01", { ...LATEST["esp32-01"], soil: 70 })];
+  await page.route("**/rest/v1/sensor_readings**", (r) => {
+    const url = decodeURIComponent(r.request().url());
+    if (!url.includes("device_id=eq.esp32-01") || url.includes("or=(")) return r.fallback();
+    return now1 === "abort" ? r.abort() : r.fulfill({ json: now1() });
+  });
+
+  await card(page, 1).getByRole("button", { name: WATER }).click();
+  await expect.poll(() => texts.length).toBe(1);
+  expect(texts[0]).toContain("지금 흙 수분 70%");
+  expect(texts[0]).toContain("20%p 이상 높습니다");
+  await expect(card(page, 1)).toContainText("괜찮음");
+
+  // 다시 읽기에 실패하면 묻지도 보내지도 않는다
+  now1 = "abort";
+  await card(page, 1).getByRole("button", { name: WATER }).click();
+  await expect(card(page, 1).getByRole("status")).toContainText("지금 값을 다시 읽지 못해 보내지 않았습니다.");
+
+  // 그새 응답이 늦어졌으면(조용함) 묻지 않고 버튼을 감춘다
+  now1 = () => [latestRow("esp32-01", { ...LATEST["esp32-01"], age: 90 })];
+  await card(page, 1).getByRole("button", { name: WATER }).click();
+  await expect(card(page, 1)).toContainText("조용함");
+  await expect(card(page, 1).getByRole("button", { name: WATER })).toHaveCount(0);
+  expect(texts).toHaveLength(1);
+  expect(sent).toEqual([]);
 });
 
 test("스마트팜 관리: 물 필요 기준을 바꾸면 판정과 순서가 바뀌고, 다시 열어도 남는다", async ({ page }) => {

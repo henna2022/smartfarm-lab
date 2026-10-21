@@ -100,6 +100,7 @@ const REAL_BRIDGE_COPY = {
     firedFan: "발동 → 팬 ON",
     firedPump: "발동 → 급수 1회",
     firedPumpHeld: "발동 · 급수는 대기 중",
+    firedPumpRefused: "발동 · 물 주기 못 보냄",
     fetchError: "보드·데이터베이스와 통신하지 못했어요. 인터넷 확인 후 다시 시도해 보세요.",
     // 보드가 응답하지 않는 방 — STEP 3 과 같은 신선도 판정(hasFreshReading)을 쓴다
     introNoBoard: (deviceId: string) => (
@@ -174,6 +175,7 @@ const REAL_BRIDGE_COPY = {
     firedFan: "Fired → Fan ON",
     firedPump: "Fired → 1 watering",
     firedPumpHeld: "Fired · watering on hold",
+    firedPumpRefused: "Fired · watering not sent",
     fetchError: "Couldn't reach the board or database. Check your internet and try again.",
     introNoBoard: (deviceId: string) => (
       <>
@@ -473,9 +475,11 @@ export function RealActuatorBridge({ room, state }: { room: string; state: RoomS
       ? c.firedLed
       : kind === "fan"
         ? c.firedFan
-        : result?.pump === "cooldown" || result?.pump === "capped" || result?.pump === "refused"
+        : result?.pump === "cooldown"
           ? c.firedPumpHeld
-          : c.firedPump;
+          : result?.pump === "refused" || result?.pump === "capped" // 서버 거절·연동당 상한: 기다려도 나가지 않는다
+            ? c.firedPumpRefused
+            : c.firedPump;
 
   return (
     <section className="mt-8 rounded-3xl bg-bg-card p-6 sm:p-8 shadow-sm">

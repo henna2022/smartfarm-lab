@@ -22,14 +22,17 @@
 --        · 3시간 넘은 측정값은 UTC 30분 경계마다 첫 30초 안의 행만 남긴다.
 --          /teacher/care 흐름 그래프가 읽는 창 그대로다(app/teacher/care/care.ts sampleTimes·WINDOW_SEC 30).
 --          3시간 경계는 30분 경계에 들어 있어 7일 보기도 그대로 나온다. 둘을 바꾸면 이 함수도 고친다.
---        · 14일 넘은 행은 지운다.
+--        · 8일 넘은 행은 지운다(가장 긴 소비자는 /teacher/care 7일 보기, 하루 여유).
+--          남긴 창은 행이 몇 개뿐이어도 (device_id, created_at) 색인 잎 페이지를 하나씩 붙잡아, 보관 날수만큼 색인이 커진다.
 --        · 보드마다 가장 최근 1행은 기간과 상관없이 남긴다(관리 화면 「꺼짐 n일 전」과 마지막 값).
 --        · 한 문장으로 수백만 행을 지우면 SQL Editor 1분·postgres 역할 2분 상한에 걸려 통째로 취소(롤백)되고,
 --          표는 날마다 커져 다음 날도 실패한다. 그래서 한 번에 50만 행까지만 지우고 새벽에 네 번 돈다.
 --          평소에는 첫 회차가 다 지우고 나머지는 1초 안팎이다. 밀린 표도 며칠 밤에 나눠 정리된다.
 --     2) expire_device_commands(): 매분. pump_on·probe_pin 이 명령 시각(cmd_at)부터 2분 넘게 그대로면 지운다.
 --        살아 있는 보드는 5~16초(길어도 45초) 안에 가져가 스스로 되돌린다.
---        cmd_at 은 켜는 방향(pump_on false→true, probe_pin 새 값)일 때만 찍힌다. updated_at 은 LED·팬·LCD 명령과
+--        cmd_at 은 켜는 방향(pump_on false→true, probe_pin 새 값)일 때만 찍힌다. 다만 pump_on 이 남아 있는 동안의 탐구 핀
+--        변경은 찍지 않는다. 찍으면 꺼진 보드에 남은 급수 명령의 2분이 탐구 핀을 바꿀 때마다 밀린다(/api/device 는 23번이
+--        아닌 핀은 보드가 켜져 있는지 보지 않는다). 그때 탐구 핀은 급수 명령과 함께 만료된다. updated_at 은 LED·팬·LCD 명령과
 --        공개 anon 키로 보낸 아무 PATCH(값은 guard 가 되돌려도 행 UPDATE 는 일어남)에도 새로 찍혀, 그것으로 재면
 --        1분마다 PATCH 하나로 꺼진 보드의 명령을 끝없이 살려 둘 수 있다.
 --        이 파일을 실행하는 순간에도 한 번 돈다.
@@ -37,7 +40,9 @@
 --   ▸ 바꾸지 않는 것: migration-007 의 측정 간격(1초), 보드·펌웨어, 수업 화면.
 --   ▸ 지우기는 파일 크기를 줄이지 않는다. 지운 자리를 다음 날 다시 써서 더 커지지 않게 할 뿐이다.
 --     이미 커진 표는 vacuum full 로만 줄어든다(아래 사용법 3번).
---     15대 상시 켜짐, 3초 간격 기준 정상 상태는 표만 약 220MB(그중 색인 약 150MB)로, 무료 한도 500MB 안이다.
+--     15대 상시 켜짐, 3초 간격 기준 정상 상태는 표만 약 180MB(대부분 색인)로, 무료 한도 500MB 안이다
+--     (로컬 PostgreSQL 16 에서 날마다 넣고 지우기를 되풀이해 잰 값. 14일 보관이면 약 220MB 였다).
+--     남는 위험: 공개 anon 키로 17대 모두 보드당 1초(migration-007 상한)씩 계속 넣으면 정리를 돌려도 500MB 언저리까지 간다.
 --   ▸ 사용법
 --     1) 수업이 없을 때, 보드 전원을 켜기 전에 SQL Editor 에 전체를 붙여 넣고 Run.
 --        앱 배포 전에, 늦어도 같은 날 바로 Run 한다. 앱(/api/device 꺼진 보드 확인)만 먼저 나가면 그 사이에는
@@ -46,12 +51,13 @@
 --        마지막 결과 줄의 「pg_cron 켜짐」이 false 면 대시보드 Integrations → Cron
 --        (또는 Database → Extensions)에서 pg_cron 을 켜고 다시 Run 한다.
 --        0)~2)의 함수와 지금 남은 명령 지우기는 그와 상관없이 이미 적용된다.
---     2) 첫 정리(수업 밖): select public.prune_sensor_readings(); 를 0 이 나올 때까지 여러 번 Run.
---        한 번에 50만 행까지라 밀린 표는 여러 번 걸린다.
+--     2) 첫 정리(수업 밖): select public.prune_sensor_readings(); 를 50만보다 작은 수가 나올 때까지 여러 번 Run.
+--        한 번에 50만 행까지라 그보다 작은 수가 나오면 밀린 행은 다 지운 것이다. 보드가 켜져 있거나 3시간 안에 켜져
+--        있었으면 Run 할 때마다 그 사이 3시간 선을 넘은 몇십 행이 새로 지워져 0 은 나오지 않는다.
 --     3) 그다음 select pg_size_pretty(pg_total_relation_size('public.sensor_readings')); 로 크기를 본다.
 --        250MB 를 넘으면 vacuum full public.sensor_readings; 만 따로 Run 한다(표를 잠그므로 수업 밖,
 --        남은 행이 10만 남짓이라 짧다). 결과 줄의 「DB 크기」는 정리 전 값이라 이 판단에 쓰지 않는다.
---     4) 예약 정리 실행 기록(아래 「검증」 2번)이 statement timeout 으로 failed 면 위 2번처럼 손으로 0 이 될 때까지 Run.
+--     4) 예약 정리 실행 기록(아래 「검증」 2번)이 statement timeout 으로 failed 면 위 2번처럼 손으로 50만보다 작은 수가 나올 때까지 Run.
 -- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 -- 0) 측정 시각은 DB 가 정한다 (같은 시점 트리거는 이름순: stamp_now 가 throttle 보다 먼저 돈다)
@@ -84,12 +90,12 @@ as $$
        select r.id
          from public.sensor_readings r
         where r.created_at < now() - interval '3 hours'
-          and (r.created_at < now() - interval '14 days'
+          and (r.created_at < now() - interval '8 days'
                or mod(extract(epoch from r.created_at)::numeric, 1800) >= 30)
           and r.created_at < (select max(s.created_at)
                                 from public.sensor_readings s
                                where s.device_id = r.device_id)
-        limit 500000)     -- 한 번에 이만큼만(위 1) 설명). 0 이 될 때까지 여러 번 돌면 전부 지워진다
+        limit 500000)     -- 한 번에 이만큼만(위 1) 설명). 이보다 작은 수가 나올 때까지 여러 번 돌면 전부 지워진다
     returning 1
   )
   select count(*)::integer from gone;
@@ -106,7 +112,7 @@ language plpgsql
 as $$
 begin
   if (new.pump_on and not old.pump_on)
-     or (new.probe_pin is not null and new.probe_pin is distinct from old.probe_pin) then
+     or (new.probe_pin is not null and new.probe_pin is distinct from old.probe_pin and not coalesce(old.pump_on, false)) then
     new.cmd_at := now();
   end if;
   return new;
@@ -171,8 +177,8 @@ select
 --        select j.jobname, d.status, d.return_message, d.start_time
 --          from cron.job_run_details d join cron.job j using (jobid)
 --         order by d.start_time desc limit 10;          → succeeded
---      edu-prune-sensor-readings 가 failed(statement timeout)면 사용법 2번처럼 손으로 0 이 될 때까지 Run.
---   3) 첫 정리(수업 밖에서): select public.prune_sensor_readings(); → 0 이 나올 때까지 여러 번 Run
+--      edu-prune-sensor-readings 가 failed(statement timeout)면 사용법 2번처럼 손으로 50만보다 작은 수가 나올 때까지 Run.
+--   3) 첫 정리(수업 밖에서): select public.prune_sensor_readings(); → 50만보다 작은 수가 나올 때까지 여러 번 Run
 --   4) 크기: select pg_size_pretty(pg_total_relation_size('public.sensor_readings'));
 --      250MB 를 넘으면 vacuum full public.sensor_readings; 만 따로 Run(사용법 3번)
 --   5) /teacher/care 7일 보기: 꺼진 보드의 「꺼짐 n일 전」과 흐름 선이 그대로인지
@@ -193,9 +199,12 @@ select
 -- drop trigger if exists sensor_readings_stamp_now on public.sensor_readings;
 -- drop function if exists public.sensor_readings_stamp_now();
 --
--- (한도를 넘어 읽기 전용이 됐을 때, Supabase 문서 절차)
--- set session characteristics as transaction read write;
--- truncate public.sensor_readings;          -- 파일 크기가 바로 줄어드는 확실한 방법(전부 지움)
--- set default_transaction_read_only = 'off';
--- (일부만 지우려면 prune 뒤 vacuum full public.sensor_readings; 표를 잠그므로 수업 밖에서)
+-- (한도를 넘어 읽기 전용이 됐을 때) 각 덩어리를 따로 한 번씩 Run 한다. SQL Editor 는 붙여 넣은 여러 문장을 트랜잭션
+-- 하나로 돌리고 그 트랜잭션은 시작부터 읽기 전용이라, 「set session characteristics …」 다음 줄은 같은 Run 안에서 막힌다.
+--   전부 지울 때(파일 크기가 바로 줄어드는 확실한 방법):
+--     begin transaction read write; truncate public.sensor_readings; commit;
+--   일부만 지울 때: 아래 한 줄을 50만보다 작은 수가 나올 때까지 되풀이한 뒤
+--     begin transaction read write; select public.prune_sensor_readings(); commit;
+--   vacuum full public.sensor_readings; 만 따로 Run(표를 잠그므로 수업 밖에서).
+--   그다음 set default_transaction_read_only = 'off'; 를 따로 Run.
 -- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
