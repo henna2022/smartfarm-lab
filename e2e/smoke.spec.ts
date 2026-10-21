@@ -1228,12 +1228,17 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(
       page.getByText("내 보드(esp32-01)만 조회할 수 있어요", { exact: false })
     ).toBeVisible();
-    // (정상) 판서 그대로 — 방금 만든 내 행이 결과로 돌아온다
-    await sqlInput.fill(
-      "select hum, soil, created_at from public.sensor_readings where device_id = 'esp32-01' order by created_at desc limit 5;"
+    // (정상) 판서(24장) 그대로 세 줄로 — Enter 는 줄바꿈일 뿐 실행하지 않고, Ctrl/⌘+Enter 로 실행하면
+    // 방금 만든 내 행이 결과로 돌아온다 (2026-10-21 수업 시연: 판서는 여러 줄인데 앱이 한 줄만 받았다)
+    const selectFound = page.getByText(/SELECT \d+: \d+개 행을 찾았어요/);
+    await sqlInput.fill("");
+    await sqlInput.pressSequentially(
+      "select hum, soil, created_at\nfrom public.sensor_readings where device_id = 'esp32-01'\norder by created_at desc limit 5;"
     );
-    await runSqlBtn.click();
-    await expect(page.getByText(/SELECT \d+: \d+개 행을 찾았어요/)).toBeVisible();
+    await expect(sqlInput).toHaveValue(/created_at\nfrom .*\norder by/);
+    await expect(selectFound).toHaveCount(0);
+    await sqlInput.press("ControlOrMeta+Enter");
+    await expect(selectFound).toBeVisible();
   });
 
   test("4b. STEP 3 실물 모드 — SQL 콘솔 엄격 검사(대문자·세미콜론·컬럼·남의 보드 거부)와 정상 실행·GPIO 채점", async ({
@@ -1295,8 +1300,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 오류 4건 동안 PATCH 요청은 한 건도 나가지 않았다
     expect(patches.filter((p) => "lcd_name" in p || "probe_pin" in p)).toHaveLength(0);
 
-    // 정상 실행 → 성공 줄 + lcd_name PATCH 1건
-    await lcdInput.fill(`update public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
+    // 정상 실행 → 성공 줄 + lcd_name PATCH 1건 (중간에 줄을 바꿔 써도 같은 문장으로 읽는다)
+    await lcdInput.fill(`update public.devices set lcd_name = 'HANA'\nwhere id = '${deviceId}';`);
     await runBtn.click();
     await expect(page.getByText("UPDATE 1: 1개 행이 바뀌었어요")).toBeVisible();
     expect(patches.filter((p) => p.lcd_name === "HANA")).toHaveLength(1);

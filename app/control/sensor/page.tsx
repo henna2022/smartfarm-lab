@@ -14,7 +14,7 @@
 //     (실행 시 앱이 Supabase REST 로 같은 내용의 PATCH 를 보낸다). 마지막 SQL 조회
 //     단계는 같은 연출의 SELECT 문 — 값을 바꾸지 않고 읽기만 하며, 실물은 anon 읽기로
 //     실제 조회, 체험은 시뮬레이션 저장분(state.sensor_readings)을 같은 문법으로 조회한다.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts";
@@ -218,6 +218,36 @@ function ExploreLockedNotice() {
   );
 }
 
+// ━━━ SQL 콘솔 (②·③·⑥ 공용) — 판서처럼 여러 줄로 쳐도 된다 ━━━
+//   Enter 는 줄바꿈이고, 실행은 「실행」 버튼 또는 Ctrl/⌘+Enter. 줄바꿈은 검사기가 한 칸 공백으로
+//   읽는다(checkEduSql.ts joinLines). 줄 번호 열은 실제 줄 수를 따라간다(wrap="off" 라 보이는 줄 = 실제 줄).
+function SqlCell(props: Omit<ComponentProps<typeof CodeCell>, "gutterRows" | "taRows" | "placeholder">) {
+  const lang = useLang();
+  return (
+    <div
+      onKeyDown={(e) => {
+        // 실행 버튼 위에서 누른 Ctrl+Enter 는 버튼 클릭과 겹쳐 두 번 실행되므로 입력 칸에서만 받는다
+        if (
+          e.key === "Enter" &&
+          (e.ctrlKey || e.metaKey) &&
+          !e.nativeEvent.isComposing &&
+          e.target instanceof HTMLTextAreaElement
+        ) {
+          e.preventDefault();
+          if (!props.runDisabled) props.onRun();
+        }
+      }}
+    >
+      <CodeCell
+        {...props}
+        gutterRows={props.value.split("\n").length}
+        taRows={3}
+        placeholder={pick(lang, "SQL 문장을 입력해요", "Type the SQL statement")}
+      />
+    </div>
+  );
+}
+
 // ━━━ SELECT 결과 표 (U3-1) — 학생이 고른 컬럼만, 최대 20행 ━━━
 function SelectResultTable({
   columns,
@@ -404,7 +434,7 @@ function SqlSelectStep({
           )}
         </p>
 
-        <CodeCell
+        <SqlCell
           id="select-sql-input"
           label={pick(lang, "SELECT 조회 SQL 입력", "SELECT query SQL input")}
           filename="farm.sql"
@@ -414,9 +444,6 @@ function SqlSelectStep({
             setError(null);
           }}
           onRun={run}
-          gutterRows={1}
-          taRows={3}
-          placeholder={pick(lang, "SQL 문장을 한 줄로 입력해요", "Type the SQL statement on one line")}
           inputDisabled={pending}
           runDisabled={pending}
           error={error}
@@ -1595,7 +1622,7 @@ function RealSensorLab({
                 )}
               </p>
 
-              <CodeCell
+              <SqlCell
                 id="lcd-sql-input"
                 label={pick(lang, "LCD 이름 변경 SQL 입력", "LCD name-change SQL input")}
                 filename="farm.sql"
@@ -1605,9 +1632,6 @@ function RealSensorLab({
                   setLcdErr(null);
                 }}
                 onRun={runLcd}
-                gutterRows={1}
-                taRows={3}
-                placeholder={pick(lang, "SQL 문장을 한 줄로 입력해요", "Type the SQL statement on one line")}
                 inputDisabled={lcdPending}
                 runDisabled={lcdPending}
                 error={lcdErr}
@@ -1718,7 +1742,7 @@ function RealSensorLab({
                   ))}
                 </div>
 
-                <CodeCell
+                <SqlCell
                   id="probe-sql-input"
                   label={pick(lang, "GPIO 신호 보내기 SQL 입력", "GPIO signal SQL input")}
                   filename="farm.sql"
@@ -1728,9 +1752,6 @@ function RealSensorLab({
                     setProbeErr(null);
                   }}
                   onRun={runProbeSql}
-                  gutterRows={1}
-                  taRows={3}
-                  placeholder={pick(lang, "SQL 문장을 한 줄로 입력해요", "Type the SQL statement on one line")}
                   inputDisabled={probeCooling}
                   runDisabled={probeCooling}
                   error={probeErr}

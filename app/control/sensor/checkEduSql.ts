@@ -5,6 +5,8 @@
 //       update public.devices set probe_pin = PIN where id = 'esp32-NN';
 //   ▸ 코딩 수업이므로 관대하지 않다 — 소문자·띄어쓰기 한 칸·세미콜론까지 정확해야
 //     통과하고, 처음 어긋난 지점을 짚어 주는 오류 메시지로 스스로 고치게 한다.
+//   ▸ 판서처럼 여러 줄로 나눠 써도 된다 — 줄바꿈(앞뒤 공백 포함)은 한 칸 공백으로 읽는다.
+//     한 줄 안에서 띄어쓰기 두 칸은 그대로 오류다.
 //   ▸ 보안: 임의 SQL은 절대 실행하지 않는다 — 검사에 통과한 두 형태만 값을 뽑아
 //     같은 내용의 REST PATCH 로 바꿔 보낸다. 그 외에는 요청 자체가 나가지 않는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -17,6 +19,12 @@ export type SqlCheck = { ok: true; value: string | null } | { ok: false; error: 
 // 값(또는 SELECT의 보드 id) 바로 뒤에 세미콜론이 있어도, 그 뒤로 공백·세미콜론을 건너뛴
 // 자리에 아직 내용이 남아 있으면 절(where/order by)을 빠뜨린 게 아니라 세미콜론을 하나
 // 더 찍었을 뿐이다 — checkEduSql·checkEduSelectSql 두 곳의 절 누락 검사가 공유한다.
+// 줄바꿈과 그 앞뒤 공백(들여쓰기·줄 끝 빈칸)을 한 칸 공백으로 — 두 검사기가 공유한다.
+// PPT에서 복사할 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)도 일반 공백으로 (검사 완화 아님).
+function joinLines(input: string): string {
+  return normalizeSpaces(input).replace(/\s*\n\s*/g, " ").trim();
+}
+
 function hasMoreAfterSemicolon(s: string, i: number): boolean {
   let j = i;
   while (j < s.length && (s[j] === ";" || /\s/.test(s[j]))) j++;
@@ -32,15 +40,9 @@ export function checkEduSql(
   const err = (error: string): SqlCheck => ({ ok: false, error });
   // ko 메시지는 글자 그대로 보존 — en은 병렬로 추가한 안내문
   const m = (ko: string, en: string): SqlCheck => err(pick(lang, ko, en));
-  // PPT에서 복사할 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)만 일반 공백으로 (검사 완화 아님)
-  const s = normalizeSpaces(input).trim();
+  const s = joinLines(input);
   if (!s)
     return m("SQL 문장을 입력한 뒤 실행을 눌러요.", "Type the SQL statement, then press Run.");
-  if (s.includes("\n"))
-    return m(
-      "문장은 줄바꿈 없이 한 줄로 이어 써요.",
-      "Write the statement on one line, with no line breaks."
-    );
   { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
 
   const iRef = { i: 0 };
@@ -395,14 +397,9 @@ export type SelectCheck =
 export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = "ko"): SelectCheck {
   const err = (error: string): SelectCheck => ({ ok: false, error });
   const m = (ko: string, en: string): SelectCheck => err(pick(lang, ko, en));
-  const s = normalizeSpaces(input).trim();
+  const s = joinLines(input);
   if (!s)
     return m("SQL 문장을 입력한 뒤 실행을 눌러요.", "Type the SQL statement, then press Run.");
-  if (s.includes("\n"))
-    return m(
-      "문장은 줄바꿈 없이 한 줄로 이어 써요.",
-      "Write the statement on one line, with no line breaks."
-    );
   { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
 
   const iRef = { i: 0 };
