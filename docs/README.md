@@ -16,6 +16,7 @@
 | `스마트팜실습실_방배정표_인쇄용.pdf` | 좌석·방(보드) 배정표(1쪽) | 교안 부록 C와 같은 본문을 장 번호 없는 한 쪽 문서로: `python3 scripts/make_roomsheet.py` |
 | `스마트팜실습실_딸기익음_사진.pdf` | 3시간판 딸기 익음 확장용 A4 한 장(자리마다, 컬러 인쇄) | `print/딸기익음_사진.html` → `node scripts/make_ripe_sheet.mjs` (사진은 `public/train-samples/{unripe,half,ripe}`) |
 | `스마트팜실습실_바뀐점_한눈에.pdf` | 꾸러미 10: 강사님용 9월판 대비 바뀐 점(A4 가로 2쪽) | `delivery/10_바뀐 점 한눈에(9월판 대비).html` → `node scripts/make_manual.mjs "docs/delivery/10_바뀐 점 한눈에(9월판 대비).html" docs/스마트팜실습실_바뀐점_한눈에.pdf` (넘치면 실패) |
+| `스마트팜실습실_웹페이지_지도.pdf` | 꾸러미 11: 앱 페이지 주소와 할 수 있는 일(A4 가로 1쪽) | `delivery/11_웹 페이지 지도.html` → `node scripts/make_manual.mjs "docs/delivery/11_웹 페이지 지도.html" docs/스마트팜실습실_웹페이지_지도.pdf` (넘치면 실패) |
 | `스마트팜실습실_수업대본.md` | 읽고 진행하는 줄글 대본 | `python3 scripts/make_daebon_docx.py --out <경로>.docx`로 docx 변환(꾸러미 07은 아래 make_bundle.sh가 만듦) |
 | `스마트팜실습실_캡스톤_발표.pptx` / `.pdf` | 교내 캡스톤 발표 덱(발표는 글꼴이 든 PDF 권장). 캡처는 `capstone-img/` | `npm i --no-save pptxgenjs` 후 `node scripts/make_capstone_deck.mjs docs/스마트팜실습실_캡스톤_발표.pptx --pdf`(pptx와 PDF를 같이 씀, LibreOffice·Paperlogy 필요). `soffice --convert-to pdf`를 바로 쓰면 한글·숫자 간격이 벌어진다 |
 | `delivery/*.md` → PDF | 꾸러미 00 안내문·08 문제해결 카드 PDF(사용설명서와 같은 디자인) | `node scripts/make_docpdf.mjs <입력.md> <출력.pdf> ["문서 제목"]` (make_bundle.sh가 00·08에 씀) |

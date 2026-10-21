@@ -24,6 +24,7 @@
 #   08_수업중_1분_문제해결카드.pdf    ← docs/delivery/08_수업중_1분_문제해결카드.md (make_docpdf.mjs)
 #   09_딸기익음_사진(3시간판).pdf     ← docs/스마트팜실습실_딸기익음_사진.pdf
 #   10_바뀐 점 한눈에(9월판 대비).pdf ← docs/스마트팜실습실_바뀐점_한눈에.pdf (원본 docs/delivery/10_…html, make_manual.mjs)
+#   11_웹 페이지 지도.pdf           ← docs/스마트팜실습실_웹페이지_지도.pdf (원본 docs/delivery/11_…html, make_manual.mjs)
 #
 # 01~05·09·10 PDF 는 여기서 다시 만들지 않고 복사만 한다. 원본을 고쳤으면 docs/README.md 의
 # 생성 명령으로 docs/ 의 PDF 부터 다시 만든 뒤 이 스크립트를 돌린다.
@@ -55,7 +56,8 @@ COPIES="01_사용설명서(교사용).pdf|docs/스마트팜실습실_사용설�
 04_활동지_답지(교사용).pdf|docs/스마트팜실습실_활동지_답지.pdf
 05_방배정표(인쇄용).pdf|docs/스마트팜실습실_방배정표_인쇄용.pdf
 09_딸기익음_사진(3시간판).pdf|docs/스마트팜실습실_딸기익음_사진.pdf
-10_바뀐 점 한눈에(9월판 대비).pdf|docs/스마트팜실습실_바뀐점_한눈에.pdf"
+10_바뀐 점 한눈에(9월판 대비).pdf|docs/스마트팜실습실_바뀐점_한눈에.pdf
+11_웹 페이지 지도.pdf|docs/스마트팜실습실_웹페이지_지도.pdf"
 DOC00="docs/delivery/00_먼저 읽어주세요.md"
 DOC08="docs/delivery/08_수업중_1분_문제해결카드.md"
 DAEBON="docs/스마트팜실습실_수업대본.md"
