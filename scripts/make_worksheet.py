@@ -1110,24 +1110,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # 이름(활동 1의 판단보류 기준 실험)으로 바꿔 부른다(FIX-SPEC r2 §2-SHEET-14).
     A("정답 없음. ‘모르겠다고 말하게 한 것’과 ‘그 뒤 누가 결정하는지’를 둘 다 다루면 통과.")
 
-    # ── 수업 후 셀프체크 ────────────────────────────────
-    # 마지막 쪽이 80% 가까이 비어 있었다 · 오늘 배운 핵심 세 가지를 O/X로 묻는다(FIX-SPEC r2 §2-SHEET-8).
-    # 수업 전 셀프체크는 2026-10-21 활동지에서 뺐다. 답지 채점 포인트에 틀린 문항의 까닭을 함께 쓴다.
-    _check_start = len(doc.element.body) - 1
-    section(doc, "수업 후 셀프체크 (O / X)",
-            "오늘 배운 내용으로 답합니다.")
-    bullet(doc, "① 공공데이터 API(기상청 날씨)를 부르려면 인증키(접속 열쇠)가 필요하다 ( O / X )")
-    bullet(doc, "② AI 학습을 무한정 반복하면 정확도도 끝없이 올라간다 ( O / X )")
-    bullet(doc, "③ 좋은 AI는 확신이 없어도 반드시 답해야 한다 ( O / X )")
-    A("① O   ② X (수확체감·과적합)   ③ X (판단보류가 있어야 좋은 AI)")
-    write_box(doc, "오늘 수업에서 생각이 바뀐 것 한 줄", height_cm=1.5, indent=0.0)
-    A("인증키 · 과적합 · 판단보류 중 하나와 이어지면 정답. 바뀐 것이 없어도 이유가 있으면 인정.")
-
-    # 마지막 셀프체크 전체를 한 묶음으로 둔다. 마지막 쓰기 칸만 남는 쪽을 막는다.
-    check_blocks = [e for e in list(doc.element.body)[_check_start:]
-                    if e.tag != qn("w:sectPr")]
-    for element in check_blocks[:-1]:
-        _keep_block(element, doc)
+    # 수업 전·후 셀프체크(O/X)는 2026-10-21 본인 결정으로 활동지·답지에서 뺐다(활동지는 중요한 이론만).
 
 
 def emit(key: bool, out: Path, *, page_map: dict[int, int] | None = None,
