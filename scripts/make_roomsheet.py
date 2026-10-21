@@ -3,9 +3,9 @@
 
   python3 scripts/make_roomsheet.py
 
-교안 부록 D 와 같은 본문(make_guideline.room_sheet_body)을 머리글·바닥글 없는 새 문서에 싣고,
+교안 부록 C 와 같은 본문(make_guideline.room_sheet_body)을 머리글·바닥글 없는 새 문서에 싣고,
 장 번호 없는 제목을 단다. 예전처럼 교안 PDF 에서 쪽을 떼어 머리글을 흰 사각형으로 덮으면
-「17. 부록 D」 장 번호와 가린 머리글 글자가 PDF 에 남았다.
+「16. 부록 C」 장 번호와 가린 머리글 글자가 PDF 에 남았다.
 """
 from __future__ import annotations
 
