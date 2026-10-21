@@ -45,15 +45,18 @@
 --     남는 위험: 공개 anon 키로 17대 모두 보드당 1초(migration-007 상한)씩 계속 넣으면 정리를 돌려도 500MB 언저리까지 간다.
 --   ▸ 사용법
 --     1) 수업이 없을 때, 보드 전원을 켜기 전에 SQL Editor 에 전체를 붙여 넣고 Run.
---        앱 배포 전에, 늦어도 같은 날 바로 Run 한다. 앱(/api/device 꺼진 보드 확인)만 먼저 나가면 그 사이에는
---        anon 이 넣은 미래 시각 측정값 한 행으로 그 방의 물 주기·23번 탐구가 계속 BOARD_OFF 로 막힌다.
+--        앱 배포 전에 Run 하고, 결과 줄의 「pg_cron 켜짐」이 true 인 것을 확인한 뒤에 앱을 배포한다. 앱(/api/device 꺼진 보드 확인)만
+--        먼저 나가면 그 사이에는 anon 이 넣은 미래 시각 측정값 한 행으로 그 방의 물 주기·23번 탐구가 계속 BOARD_OFF 로 막히고,
+--        매분 정리가 없으면 꺼진 보드에 보낸 급수 명령이 취소되지 않아 STEP 3 화면이 3분 30초쯤 뒤 「선생님께 알려 주세요」를 띄운다
+--        (그때는 /teacher 초기화 패널의 「보드 상태」로 되돌린다).
 --        여러 번 실행해도 안전하다.
 --        마지막 결과 줄의 「pg_cron 켜짐」이 false 면 대시보드 Integrations → Cron
 --        (또는 Database → Extensions)에서 pg_cron 을 켜고 다시 Run 한다.
 --        0)~2)의 함수와 지금 남은 명령 지우기는 그와 상관없이 이미 적용된다.
 --        Run 이 「cannot execute … in a read-only transaction」 오류로 실패하면(DB 가 이미 500MB 를 넘어 읽기 전용)
 --        파일 맨 앞에 begin transaction read write; 맨 끝에 commit; 을 붙여 다시 Run 한다. 이때 마지막 결과가 commit 이라
---        결과 줄이 보이지 않으니, 아래 「결과」 select 를 따로 Run 해 확인한다. 그다음 2)·3)으로 크기를 줄인다.
+--        결과 줄이 보이지 않으니, 아래 「결과」 select 를 따로 Run 해 확인한다. 그다음 파일 맨 아래 「한도를 넘어 읽기 전용이
+--        됐을 때」 절의 감싼 정리와 vacuum full 로 크기를 줄인다(2)를 그대로 Run 하면 읽기 전용 오류가 난다).
 --     2) 첫 정리(수업 밖): select public.prune_sensor_readings(); 를 50만보다 작은 수가 나올 때까지 여러 번 Run.
 --        한 번에 50만 행까지라 그보다 작은 수가 나오면 밀린 행은 다 지운 것이다. 보드가 켜져 있거나 3시간 안에 켜져
 --        있었으면 Run 할 때마다 그 사이 3시간 선을 넘은 몇십 행이 새로 지워져 0 은 나오지 않는다.
@@ -146,13 +149,16 @@ $$;
 revoke all on function public.prune_sensor_readings()  from public, anon, authenticated;
 revoke all on function public.expire_device_commands() from public, anon, authenticated;
 
--- 이 파일 전부터 남아 있던 명령은 cmd_at 이 비어 updated_at 으로 잰다. 그대로 두면 Run 직전 2분 안에 들어간 명령이 아래
--- 정리에 걸리지 않고, 그 뒤 anon 이 1분마다 아무 PATCH 만 보내도(updated_at 이 새로 찍힘) 끝없이 살아남는다.
--- 그래서 지금의 updated_at 을 명령 시각으로 굳힌다(SET 오른쪽의 updated_at 은 바뀌기 전 값이고, set_updated_at 트리거는
--- updated_at 만 바꾸며, stamp_cmd 는 pump_on·probe_pin 이 그대로라 덮어쓰지 않는다). 다시 실행하면 비어 있는 행이 없어 그냥 지나간다
-update public.devices set cmd_at = updated_at where cmd_at is null and (pump_on or probe_pin is not null);
+-- 이 파일 전부터 남아 있던 명령은 cmd_at 이 비어 updated_at 으로 잰다. 그대로 두면 anon 이 1분마다 아무 PATCH 만 보내도
+-- (updated_at 이 새로 찍힘) 끝없이 살아남는다. 그래서 명령 시각을 굳히되, 2분보다 앞선 시각으로 굳혀 아래 정리가 바로 지우게 한다.
+-- 이 파일은 보드를 모두 끈 뒤 Run 하므로 남은 명령은 모두 묵은 명령이다. updated_at 은 LED·팬·LCD 명령이나 값 없는 PATCH 에도
+-- 새로 찍혀 며칠 묵은 급수 명령도 최근으로 보일 수 있다. 켜진 보드에 막 들어간 명령까지 지워질 수 있지만 물이 안 나가는 쪽이다.
+-- (SQL Editor 는 한 Run 을 트랜잭션 하나로 돌려 now() 가 같으므로 정리 조건 「< now() - 2분」에 걸리게 3분 앞으로 둔다.
+--  set_updated_at 트리거는 updated_at 만 바꾸고, stamp_cmd 는 pump_on·probe_pin 이 그대로라 덮어쓰지 않는다.) 다시 실행하면 비어 있는 행이 없어 그냥 지나간다
+update public.devices set cmd_at = least(updated_at, now() - interval '3 minutes')
+ where cmd_at is null and (pump_on or probe_pin is not null);
 
--- 지금 남아 있는 명령을 바로 한 번 지운다(보드가 모두 꺼져 있어 2분 넘은 것은 전부 묵은 명령)
+-- 지금 남아 있는 명령을 바로 한 번 지운다(처음 Run 이면 위에서 굳힌 명령이 모두 지워져 결과 줄 「남은 명령」이 0 이 된다)
 select public.expire_device_commands();
 
 -- 3) 예약 작업. 실패하면 이 블록만 취소되고 위 내용은 그대로 적용된다
@@ -183,10 +189,10 @@ select
 -- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 -- 검증
 --   1) 예약 작업 3개: select jobname, schedule, active from cron.job where jobname like 'edu-%';
---   2) 2분 뒤, 그리고 다음 날 실행 기록:
---        select j.jobname, d.status, d.return_message, d.start_time
+--   2) 2분 뒤, 그리고 다음 날 작업마다 마지막 실행 기록(매분 도는 expire 기록에 묻히지 않게 작업마다 1행):
+--        select distinct on (j.jobname) j.jobname, d.status, d.return_message, d.start_time
 --          from cron.job_run_details d join cron.job j using (jobid)
---         order by d.start_time desc limit 10;          → succeeded
+--         order by j.jobname, d.start_time desc;          → succeeded
 --      edu-prune-sensor-readings 가 failed(statement timeout)면 사용법 2번처럼 손으로 50만보다 작은 수가 나올 때까지 Run.
 --   3) 첫 정리(수업 밖에서): select public.prune_sensor_readings(); → 50만보다 작은 수가 나올 때까지 여러 번 Run
 --   4) 크기: select pg_size_pretty(pg_total_relation_size('public.sensor_readings'));
@@ -194,7 +200,8 @@ select
 --   5) /teacher/care 7일 보기: 꺼진 보드의 「꺼짐 n일 전」과 흐름 선이 그대로인지
 --   6) 보드를 켠 뒤 측정값이 계속 쌓이는지(STEP 3 그래프가 평소대로 움직이면 정상).
 --      시각 덮어쓰기 확인: insert into sensor_readings (device_id, temp, created_at)
---      values ('esp32-16', 20, '2099-01-01') returning created_at; → 지금 시각이 나오면 정상
+--      values ('esp32-16', 20, '2099-01-01') returning created_at, created_at = now() as "정상";
+--      → 「정상」이 true 면 된다(created_at 은 세션 시간대로 보인다. 0행이면 1초 간격 검사에 걸린 것이니 1초 뒤 다시)
 --
 -- (되돌리기) 구조만 되돌린다. 이미 지운 측정값·지운 명령·실행 기록은 돌아오지 않는다.
 --   예약을 먼저 지운 뒤 함수를 지운다. pg_cron 이 켜진 적 없으면 첫 문장은 건너뛴다.
@@ -213,8 +220,9 @@ select
 -- 하나로 돌리고 그 트랜잭션은 시작부터 읽기 전용이라, 「set session characteristics …」 다음 줄은 같은 Run 안에서 막힌다.
 --   전부 지울 때(파일 크기가 바로 줄어드는 확실한 방법):
 --     begin transaction read write; truncate public.sensor_readings; commit;
---   일부만 지울 때(이 파일을 적용한 뒤에만 된다. 아직이면 위 사용법 1)의 감싼 Run 으로 먼저 적용): 아래 한 줄을 50만보다 작은 수가 나올 때까지 되풀이한 뒤
---     begin transaction read write; select public.prune_sensor_readings(); commit;
+--   일부만 지울 때(이 파일을 적용한 뒤에만 된다. 아직이면 위 사용법 1)의 감싼 Run 으로 먼저 적용): 아래 한 줄을 「지운 행」이 50만보다
+--   작은 수가 될 때까지 되풀이한 뒤(commit 뒤 select 라 지운 행 수가 마지막 결과로 보인다)
+--     begin transaction read write; select set_config('edu.pruned', public.prune_sensor_readings()::text, false); commit; select current_setting('edu.pruned') as "지운 행";
 --   vacuum full public.sensor_readings; 만 따로 Run(표를 잠그므로 수업 밖에서).
 --   크기가 한도 아래로 내려가면 Supabase 가 읽기 전용을 자동으로 푼다.
 --   set default_transaction_read_only = 'off'; 는 그 Run(연결) 안에서만 효과가 있어, 따로 Run 해도 읽기 전용은 풀리지 않는다.
