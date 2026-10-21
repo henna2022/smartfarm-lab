@@ -64,7 +64,10 @@ test("/teacher 1366×768: 오른쪽 단이 화면 안에 들어가고 테스트 
   await page.goto("/teacher");
   const heading = page.getByRole("heading", { name: "테스트 모드 (단계 잠금 풀기)" });
   await expect(heading).toBeAttached();
+  // 공통 시험·대결 순위 칸을 빼서(2026-10-21) 왼쪽 단이 짧아졌다 — 900 이 안 되면 끝까지 내린다
   await page.evaluate(() => scrollTo(0, 900));
+  const before = await page.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(0);
   const box = await heading.evaluate((h) => {
     let col = h.parentElement!;
     while (col && getComputedStyle(col).overflowY !== "auto") col = col.parentElement!;
@@ -74,7 +77,7 @@ test("/teacher 1366×768: 오른쪽 단이 화면 안에 들어가고 테스트 
   });
   expect(box.colBottom).toBeLessThanOrEqual(768);
   expect(box.headBottom).toBeLessThanOrEqual(768);
-  expect(box.scrollY).toBe(900); // 바깥 화면은 그대로
+  expect(box.scrollY).toBe(before); // 바깥 화면은 그대로
   await expect(page.getByRole("button", { name: "테스트 모드 켜기" })).toBeInViewport();
 });
 
