@@ -825,9 +825,10 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
          [[f"{v} %", "", "", "", "", ""] for v in (50, 60, 75, 85, 95)],
          widths=[2.4, 3.0, 3.6, 2.6, 2.6, 3.4])
     # 빈 좌표축: 위 표를 채운 다섯 점을 손으로 직접 찍어 곡선을 눈으로 본다(FIX-SPEC r2 §2-SHEET-11).
-    figure(doc, "axes.png", 11.2, before=14, label="판정 기준과 정확도")   # 11.2cm 면 표 아래 빈 자리에 함께 든다(10쪽 아래 절반이 비었음)
+    _f_axes = figure(doc, "axes.png", 11.2, before=14, label="판정 기준과 정확도")   # 11.2cm 면 표 아래 빈 자리에 함께 든다(10쪽 아래 절반이 비었음)
     A("기준을 올리면 판정한 비율은 내려가고 정확도는 대체로 오름(왼쪽 위로). 보류는 늘고 틀림은 줄어듦. "
       f"5{WJ}0%에서도 학습 범위 밖 사진은 보류로 남을 수 있음. 점이 매끈하지 않아도 정상.")
+    _f_axes.paragraph_format.keep_with_next = False   # 답지: 그림이 답 줄에 묶여 다음 쪽으로 가면 앞 쪽 아래 절반이 비었다
     _p_cost = para(doc, "⑤ 비용으로 기준 고르기",
          size=11, before=14, after=8, indent=0.35)
     _p_cost.paragraph_format.keep_with_next = True
@@ -849,18 +850,18 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     _p_err = para(doc, "⑦ 점수의 오차 범위",
          size=11, before=14, after=8, indent=0.35)
     # 활동지는 ⑥과 ⑦을 자연스럽게 이어 한두 줄짜리 넘침 쪽을 흡수한다.
-    # 답지는 실험 ①-A 해석 앞 나눔만 유지해 범위 계산과 뒤 해석의 분량을 나눈다.
+    # 답지도 나눔 없이 잇는다(그림 4가 표와 같은 쪽에 남은 뒤로는 나눔이 뒤쪽을 두 줄짜리로 만들었다).
     _p_err.paragraph_format.keep_with_next = True
     term_note(doc, "오차 범위: 시험 사진이 적어 생기는 점수의 흔들림. 어림식 ± 1 ÷ √n (n = 시험 장수). "
                    "시험 사진을 새로 뽑으면 100번 중 95번쯤 이 폭 안에 듭니다")
     bullet(doc, f"내 시험 장수 n = {BLANK} 장  →  한 장 = 100 ÷ n ≈ {BLANK} %p")
     A("24장이면 약 4.2%p(100 ÷ 24).")
-    bullet(doc, f"1 ÷ √n ≈ {BLANK}  →  오차 범위 ± {BLANK} %p")
+    bullet(doc, f"1 ÷ √n ≈ {BLANK}  →  오차 범위 ± {BLANK} %p").paragraph_format.keep_with_next = True   # 답 줄이 두 칸을 함께 풀어 쪽 사이로 갈리지 않게
     bullet(doc, f"내 홀드아웃 정확도 {BLANK} % 의 범위: {BLANK} % ~ {BLANK} %")
     A("24장이면 √24 ≈ 4.9, 1 ÷ 4.9 ≈ 0.20 → ± 약 20%p. 75%면 55% ~ 95%(100%를 넘으면 100%에서 자름).")
     write_box(doc, f"· 실험 ①-A 점수 {BLANK} % 는 이 범위 ( 안 / 밖 ). 이 한 번으로 「데이터가 줄어 실력이 떨어졌다」고 "
                    f"단정할 수 있을까요? ({NBSP}O{NBSP}/{NBSP}X{NBSP}) 이유 한 줄", height_cm=2.2,
-              page_break=key)
+              page_break=False)
     A("범위 안이면 X, 밖이면 O. ‘이 시험지로는 판정할 수 없다’는 이유면 정답. 참고: 90번 평균은 91.0% → 67.4%로 실제로 떨어짐(여러 번 재야 보임).")
     bullet(doc, f"범위를 ± 5%p 로 좁히려면 시험 사진이 몇 장 필요할까요? {BLANK} 장")
     A("400장. 1 ÷ √n = 0.05 → √n = 20 → n = 400.")
@@ -887,13 +888,14 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
                 f"틀렸던 곳{NBSP}{BLANK*2}")
     A("update public.devices set lcd_name = '내이름' where id = 'esp32-NN'; "
       "자주 틀리는 곳: 키워드 소문자(수업 약속), 등호 양옆 한 칸씩 띄기(.env 줄과 반대), 마지막 세미콜론, 남의 보드 번호.")
-    para(doc, "GPIO 관찰 기록표: 다섯 핀을 모두 시험합니다", size=11, before=14, after=8)
+    para(doc, "GPIO 관찰 기록표: 다섯 핀을 기록합니다", size=11, before=14, after=8)
     grid(doc,
          ["핀 번호", "관찰한 것", "내 추측(무엇이 연결됐을까요?)"],
          [[p, "", ""] for p in ("18", "19", "23", "26", "27")],
          widths=[2.4, 7.4, 7.8])
     A("18 = LED 조명 · 19 = 환기팬 · 23 = 물 펌프 · 26 · 27 = 미배선(아무 일 없음). "
-      "미리 공개하지 않음(앱 채점 뒤 화면에 나옴).")
+      "미리 공개하지 않음(앱 채점 뒤 화면에 나옴). 2시간판 · 자르는 순서 2번은 실행하지 않는 핀만 "
+      "선생님이 23장에서 말로 알려 주고, 학생은 그 값을 적음.")
     bullet(doc, f"입김 불기 전 습도 {BLANK} % → 입김 뒤 {BLANK} % (변화 {BLANK} %p)")
     bullet(doc, f"물 주기(펌프 4초) 전 토양수분 {BLANK} % → 급수 뒤 {BLANK} % (변화 {BLANK} %p)")
     A("입김 뒤 습도는 뚜렷이 오름. 토양수분은 급수 1회에 크게 오를 수 있음(예: 34% → 68%). 작은 흔들림은 센서 노이즈.")

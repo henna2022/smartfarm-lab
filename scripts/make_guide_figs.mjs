@@ -414,10 +414,10 @@ function prepHtml() {
   const cols = [
     { ic: "wrench", head: "전날 · 기술 담당자", items: [
       "교육용 Supabase 깨우기",
-      "데이터베이스 설정 003 (필수)<br><span class='mono' style='white-space:nowrap'>migration-003</span>",
-      "데이터베이스 설정 007 (필수)<br><span class='mono' style='white-space:nowrap'>migration-007</span>",
+      "데이터베이스 설정 003 · 007 (필수)<br><span class='mono' style='white-space:nowrap'>migration-003 · 007</span>",
       "추가 설정: 004 · 006 권장, 005 선택<br><span class='mono' style='white-space:nowrap'>migration-004 · 005 · 006</span>",
       "대결 · 공통 시험 설정 008 · 009 (필수)<br><span class='mono' style='white-space:nowrap'>migration-008 · 009</span>",
+      "물 주기 정리 설정 010 (필수, 앱 배포 전)<br><span class='mono' style='white-space:nowrap'>migration-010</span>",
       "종합 점검 명령 실행",
       "테스트 모드 · 초기화 비밀번호를 선생님에게 전달",
     ] },
@@ -487,7 +487,7 @@ function troubleHtml() {
       <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">한 대만인가, 모두인가?</span>
     </div>
     <div style="display:flex;gap:24px;margin-bottom:30px;">
-      ${branch("monitor", "한 대만", "화면 멈춤 · 방 번호 오선택 · 보드 고장", `<div>1. 새로고침(F5)</div><div>2. 방 번호 확인</div><div style="padding-left:20px;">잘못 골랐다면 선생님이 /teacher에서 방 배정 다시 하기</div><div>3. 보드 고장이면 기술 담당자가 교체</div><div style="padding-left:20px;">그 자리는 체험 모드로 계속</div>`)}
+      ${branch("monitor", "한 대만", "화면 멈춤 · 방 번호 오선택 · 보드 고장", `<div>1. 새로고침(F5)</div><div>2. 방 번호 확인</div><div style="padding-left:20px;">잘못 골랐다면 선생님이 /teacher에서 방 배정 다시 하기</div><div>3. 보드 고장이면 체험 모드로 계속</div><div style="padding-left:20px;">기술 담당자에게 재플래시 요청</div>`)}
       ${branch("wifiOff", "모두 다", "WiFi 끊김 · 인터넷 끊김", "앱은 스스로 체험 모드로 이어 갑니다<br>보드는 뒤에서 자동 재접속을 시도합니다<br>인터넷이 돌아오면 선생님이<br>「실물 보드 다시 찾기」를 누릅니다")}
     </div>
 
