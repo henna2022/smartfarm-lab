@@ -194,7 +194,8 @@ select
 --   2) 2분 뒤, 그리고 다음 날 작업마다 마지막 실행 기록(매분 도는 expire 기록에 묻히지 않게 작업마다 1행):
 --        select distinct on (j.jobname) j.jobname, d.status, d.return_message, d.start_time
 --          from cron.job_run_details d join cron.job j using (jobid)
---         order by j.jobname, d.start_time desc;          → succeeded
+--         order by j.jobname, d.start_time desc;
+--      → 모두 succeeded 면 정상(위 세 줄만 복사해 Run).
 --      edu-prune-sensor-readings 가 failed(statement timeout)면 사용법 2번처럼 손으로 50만보다 작은 수가 나올 때까지 Run.
 --   3) 첫 정리(수업 밖에서): select public.prune_sensor_readings(); → 50만보다 작은 수가 나올 때까지 여러 번 Run
 --   4) 크기: select pg_size_pretty(pg_total_relation_size('public.sensor_readings'));
@@ -206,6 +207,8 @@ select
 --      → 「정상」이 true 면 된다(created_at 은 세션 시간대로 보인다. 0행이면 1초 간격 검사에 걸린 것이니 1초 뒤 다시)
 --
 -- (되돌리기) 구조만 되돌린다. 이미 지운 측정값·지운 명령·실행 기록은 돌아오지 않는다.
+--   앱을 migration-010 전 판으로 먼저 되돌린 뒤 Run 한다. 앱만 남으면 사용법 1)의 BOARD_OFF·3분 30초 안내가 다시 생긴다
+--   (앱은 cmd_at 없는 DB 로 내려가 오류는 나지 않는다).
 --   예약을 먼저 지운 뒤 함수를 지운다. pg_cron 이 켜진 적 없으면 첫 문장은 건너뛴다.
 --   pg_cron 확장 자체는 다른 예약이 쓸 수 있으니 지우지 않는다.
 -- select cron.unschedule(jobname) from cron.job
