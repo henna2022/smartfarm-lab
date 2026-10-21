@@ -138,6 +138,13 @@ const pumpCancelledText = (lang: Lang) =>
     "보드가 2분 안에 명령을 가져가지 않아 자동으로 취소됐어요. 전원과 WiFi를 확인하고 다시 눌러 주세요.",
     "The board didn't pick up the command within 2 minutes, so it was cancelled. Check its power and WiFi, then press again."
   );
+// 명령 시각(cmd_at)이 비면 매분 정리 또는 선생님 초기화가 지운 것이다(보드는 pump_on 만 되돌린다). 둘 다에 맞는 문구
+const pumpClearedText = (lang: Lang) =>
+  pick(
+    lang,
+    "보드가 가져가기 전에 명령이 취소돼 물을 주지 않았어요. 전원과 WiFi를 확인하고 다시 눌러 주세요.",
+    "The command was cancelled before the board picked it up, so no water was given. Check its power and WiFi, then press again."
+  );
 // 펌프(23번)는 급수 쿨다운 55초를 급수와 공유한다. 쿨다운 중이면 보드가 펄스를
 // 생략하고 플래그만 되돌리는데, 앱에서는 그것이 "정상 처리"와 똑같이 보인다 —
 // 학생은 23번을 "아무 일 없음"으로 확신하고 채점에서 틀린다. 그래서 앱이 마지막
@@ -1075,9 +1082,10 @@ function RealSensorLab({
         clearTimeout(pumpTimer.current);
         pumpTimer.current = null;
       }
-      // 되돌린 주체가 보드가 아닐 수 있다: migration-010 매분 정리가 명령 시각부터 2분 넘게 안 가져간 명령을 지운다(물은 안 나왔다).
-      // 이 탭이 보낸 명령이 PUMP_MAX_LOCK_MS 안에 풀렸으면 보드다(정리는 2분 뒤에야 지운다). 응답 없음이었거나 이 탭이 보낸
-      // 명령이 아니면(새로고침·다른 화면) 명령 시각(cmd_at)이 비었는지로 정리·초기화를 먼저 가른다. 남아 있거나 칸이 없는
+      // 되돌린 주체가 보드가 아닐 수 있다: migration-010 매분 정리(명령 시각부터 2분 넘게 안 가져간 명령)와 선생님 초기화도
+      // 지운다(물은 안 나왔다). 둘 다 명령 시각(cmd_at)까지 비우고 보드는 pump_on 만 되돌리므로, cmd_at 이 비었으면 언제든
+      // 보드가 아니다(초기화는 누르고 30초 안에도 올 수 있어 onTime 보다 먼저 본다). 그다음 이 탭이 보낸 명령이
+      // PUMP_MAX_LOCK_MS 안에 풀렸으면 보드다. 응답 없음이었거나 이 탭이 보낸 명령이 아니면(새로고침·다른 화면), 칸이 없는
       // DB(migration-010 전)면 바로는 알 수 없다. 펌웨어는 급수하고 pump_on 을 되돌린 **다음에** 측정값을 보내므로
       // (firmware/src/main.cpp loop), 그 뒤 새 측정값이 PUMP_CHECK_MS 안에 오는지 본다(아래 확인 효과).
       // 측정값과 pump_on 은 한 폴링에서 따로 읽으므로 측정값이 한 폴링 먼저 보였을 수 있어, 한 폴링 앞부터 센다.
@@ -1088,10 +1096,12 @@ function RealSensorLab({
       const now = Date.now();
       const from = now - POLL_MS - 1000;
       const onTime = mine && !noResponse;
-      if (!onTime && device?.cmd_at === null) {
-        // 매분 정리·선생님 초기화는 명령 시각까지 비운다(보드는 pump_on 만 되돌려 남는다). 물은 안 나왔으니 확인 창 없이 끝내고
-        // 가드도 찍지 않는다. 확인 창을 열면 정리 뒤 막 켜진 보드의 첫 측정값을 급수 뒤 측정값으로 잘못 본다
-        setPumpMsg(pumpCancelledText(lang));
+      if (device?.cmd_at === null) {
+        // 물은 안 나왔으니 확인 창 없이 끝내고 가드도 찍지 않는다. 확인 창을 열면 정리 뒤 막 켜진 보드의 첫 측정값을 급수 뒤
+        // 측정값으로 잘못 본다. ponytail: 정리가 꺼졌던 보드의 4초 급수와 겹치면 물이 나왔는데도 여기로 온다(보드가 완료를
+        // 남기지 않아 앱만으로는 못 가른다, 펌웨어 후속 과제). 강사 가이드는 이 문구 직후 1분 기다렸다 누르게 한다
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 폴링으로 pump_on 이 풀린 순간 한 번 내리는 판정이다(아래 분기들과 같다)
+        setPumpMsg(pumpClearedText(lang));
       } else if (onTime || (lastArrivalAt != null && lastArrivalAt >= from)) {
         // 늦게 급수했거나 이 탭이 보내지 않은 명령이면 첫 누름 기준(또는 기록 없음)이던 95초 가드를 지금부터 다시 센다.
         // 보드 쿨다운 55초는 급수를 시작한 순간부터라, 그대로 두면 곧바로 누른 급수·23번·캡스톤을 보드가 조용히 건너뛴다
@@ -1110,11 +1120,12 @@ function RealSensorLab({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- armPumpTimer는 이 렌더의 최신 lang을 이미 캡처한다(재실행 대상 아님)
   }, [pumpOn, lang]);
 
-  // 확인 중: 새 측정값이 오면 급수를 마친 것, PUMP_CHECK_MS 안에 안 오면 매분 정리가 지운 것으로 본다
+  // 확인 중: 새 측정값이 오면 급수를 마친 것, PUMP_CHECK_MS 안에 안 오면 매분 정리가 지운 것으로 본다.
+  // 가드는 확인을 시작할 때(pump_on false 관측) 이미 찍었다. 보드는 급수를 마친 뒤에야 되돌리므로 그 시각이 급수 시작보다
+  // 늦어 충분하고, 측정값 도착 시각으로 다시 찍으면 늦게 온 만큼 23번·캡스톤 가드만 늘어난다
   useEffect(() => {
     if (!pumpChecking) return;
     if (lastArrivalAt != null && lastArrivalAt >= pumpCheckFromRef.current) {
-      markPumpSent(room); // 위와 같은 이유로 가드를 급수 확인 시각부터 다시 센다
       setPumpChecking(false);
       setPumpMsg(pumpDoneText(lang));
       return;

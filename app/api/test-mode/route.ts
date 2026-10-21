@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, createRateLimiter, pinFromEnv, pumpLocked } from "@/lib/rateLimit";
 import { TEST_ANSWERS } from "./answers";
@@ -137,8 +138,11 @@ export async function POST(req: NextRequest) {
     return noStore(NextResponse.json({ error: "RATE_LIMITED", friendly: "여러 번 틀렸습니다. 1분 뒤 다시 넣어 주세요." }, { status: 429 }));
   }
 
-  // 세는 것은 **틀린 시도만**이다. 1시간 한도는 처음 보는 틀린 값만 센다
-  if (typeof body.pin !== "string" || !body.pin || body.pin !== pinNow) {
+  // 세는 것은 **틀린 시도만**이다. 1시간 한도는 처음 보는 틀린 값만 센다.
+  // 비교는 쿠키 서명(validTestCookie)처럼 길이를 먼저 보고 timingSafeEqual 로 한다
+  const given = Buffer.from(typeof body.pin === "string" ? body.pin : "");
+  const want = Buffer.from(pinNow);
+  if (!given.length || given.length !== want.length || !timingSafeEqual(given, want)) {
     tryLimit.over(ip);
     const tried = `${ip}|${typeof body.pin === "string" ? body.pin.slice(0, 64) : ""}`;
     if (!seenWrong.blocked(tried)) {
