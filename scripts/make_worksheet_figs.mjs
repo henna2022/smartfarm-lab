@@ -68,7 +68,7 @@ const urlPlainHtml = `<div id="fig" style="width:1180px;padding:12px;">
 
 // ── 3. 빈 좌표축(활동 1 한 걸음 더 ④) ──
 // 판단보류 기준 5개를 손으로 찍는 그래프. 점은 넣지 않는다(학생이 직접 찍는다).
-// 인쇄 폭 11.2cm / 여백 포함 772px: 눈금 23px = 9.48pt, 축 제목 28px = 11.54pt.
+// 인쇄 폭 10.4cm / 여백 포함 772px: 눈금 23px = 8.8pt, 축 제목 28px = 10.7pt.
 // 축은 0부터 둔다(자르면 변화가 과장됨). 점이 몰리는 80~100에만 옅은 5% 보조선을 넣는다.
 const AX = 760, AY = 700, AM = { l: 112, r: 40, t: 32, b: 100 };
 const plotW = AX - AM.l - AM.r, plotH = AY - AM.t - AM.b;
