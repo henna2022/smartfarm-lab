@@ -501,7 +501,7 @@ function SqlSelectStep({
         <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
         <div>
           <h3 className="text-sm font-extrabold text-[#B45309]">
-            {pick(lang, "한 걸음 더 (심화 · 전원)", "One step further (advanced · everyone)")}
+            {pick(lang, "한 걸음 더", "One step further")}
           </h3>
           {/* 체험 모드에는 스스로 보내는 보드가 없다 — 30초를 기다려도 행이 늘지 않으므로
               「30초 뒤 다시 세어 보라」를 그대로 시키면 학생은 아무 변화도 못 보고 실패로 읽는다.

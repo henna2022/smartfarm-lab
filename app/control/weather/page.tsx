@@ -243,7 +243,7 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
     <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
       <h3 className="text-base font-extrabold mb-1 flex items-center gap-1.5">
         <FlaskConical className="w-4 h-4 text-g1 shrink-0" />
-        {pick(lang, "한 걸음 더: 요청 URL 해부 (심화 · 전원)", "One step further: dissect the request URL (advanced · everyone)")}
+        {pick(lang, "한 걸음 더: 요청 URL 해부", "One step further: dissect the request URL")}
       </h3>
       <p className="text-sm text-txt2 mb-3 leading-relaxed">
         {pick(

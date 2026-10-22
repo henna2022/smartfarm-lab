@@ -390,14 +390,11 @@ def cell_shade(cell, hex_fill):
 
 def deeper(doc, text):
     """활동 안의 '한 걸음 더' 소제목. 부록이 아니라 그 활동의 마지막 칸이다.
-    왼쪽 세로 막대로 본문과 구분하고, 앱(「한 걸음 더 (심화 · 전원)」)·교안처럼 전원이 한다고 알린다."""
+    왼쪽 세로 막대로 본문과 구분한다. 진행 안내(누가 하는지·시간)는 학생 종이에 쓰지 않는다."""
     p = para(doc, f"한 걸음 더: {text}", size=12, bold=True, color=INK, before=20, after=8, indent=0.0)
     _heading_border(p, "left", ACCENT, 12)
-    n = para(doc, "심화 · 전원이 합니다. 시간이 끝나면 못 한 칸은 비워 둡니다.",
-             size=10, color=GREY, after=10)
-    # 소제목과 안내가 쪽 끝에 홀로 남지 않게 다음 문단과 붙여 둔다
+    # 소제목이 쪽 끝에 홀로 남지 않게 다음 문단과 붙여 둔다
     p.paragraph_format.keep_with_next = True
-    n.paragraph_format.keep_with_next = True
     return p
 
 
@@ -703,7 +700,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     # 답지는 답 줄이 더해져 낱말 풀이~실험 ④ 묶음이 통째로 2쪽으로 넘어가 1쪽 아래가 비었다.
     # 답지에서만 낱말 풀이를 1쪽에 남긴다(학생 활동지는 1쪽에 다 들어가 그대로).
     _t_acc.paragraph_format.keep_with_next = not key
-    _p_exp4 = para(doc, "실험 ④ · loss를 더 낮춰 보기 (전원). epochs·learningRate를 "
+    _p_exp4 = para(doc, "실험 ④ · loss를 더 낮춰 보기. epochs·learningRate를 "
                "바꿔 세 번 이상 다시 학습합니다",
          size=11, before=14, after=8)
     _p_exp4.paragraph_format.keep_with_next = True   # 안내문이 문항과 떨어져 쪽 끝에 홀로 남지 않게
@@ -713,7 +710,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     # 그림은 학생이 기록표에서 반전을 스스로 찾은 뒤 확인하는 순서로 둔다
     # (교안 설계: 실험 ④는 학생이 먼저 발견하게 한다 · 그림을 문항보다 앞에 두면 정답을 먼저 보여준다).
     guide_figure(doc, "overfit.png", 16.8, label="외우기와 실력은 다르다")
-    write_box(doc, "실험 ④에서 알게 된 것 한 줄", height_cm=2.4)
+    write_box(doc, "실험 ④에서 알게 된 것", height_cm=2.4)
     A("‘loss가 낮아도 검증 정확도가 늘 높지는 않다’ 또는 "
       "‘learningRate가 너무 크면 loss가 내려가지 않는다’면 정답.")
 
@@ -749,11 +746,11 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     bullet(doc, "실험 ② · 판단보류 기준: 기준을 올리면 판정한 비율은 ( 늘어남 / 줄어듦 ),\n"
                 "판정한 것 중 정확도는 ( 오름 / 내림 )")
     A("줄어듦 · 대체로 오름. AI가 확신이 높은 사진만 골라 판정하기 때문.")
-    bullet(doc, f"(시간 되면) 실험 ③ · AI가 가장 크게 본 자리 {BLANK}(잎 안 / 배경)  ·  "
+    bullet(doc, f"실험 ③ · AI가 가장 크게 본 자리 {BLANK}(잎 안 / 배경)  ·  "
                 f"배경이면 믿어도 될까요? ( O / X )")
     A("잎 안이면 O, 배경이면 X(판정 근거가 어긋남).")
     term_note(doc, "라벨(정답표): 사진마다 붙인 정답(건강/병해)")
-    write_box(doc, "실험 ①(데이터 양 · 라벨 오염)과 ②에서 알게 된 것 한 줄", height_cm=2.4)
+    write_box(doc, "실험 ①(데이터 양 · 라벨 오염)과 ②에서 알게 된 것", height_cm=2.4)
     A("‘데이터가 적거나 라벨(정답표)이 틀리면 실력이 떨어진다’ 또는 ‘기준을 높이면 덜 판정한다’면 정답.")
 
     deeper(doc, "점수를 의심하기")
@@ -768,7 +765,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
           ["f1.js", "const f1 =", ""]],
          widths=[3.6, 9.0, 4.8])
     A("const precision = tp / (tp + fp); · const recall = tp / (tp + fn); · const f1 = 2 * precision * recall / (precision + recall);")
-    write_box(doc, "② 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까요? 이유도 한 줄", height_cm=2.4)
+    write_box(doc, "② 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까요? 그 이유는?", height_cm=2.4)
     A("근거가 있으면 어느 쪽이든 정답. 오탐 = 농약·물 낭비, 놓침 = 병이 번짐.")
     write_box(doc, "③ F1을 그냥 평균으로 바꾸면 무엇이 달라질까요?", height_cm=2.4)
     A(f"평균은 한쪽이 0이어도 높게 나오지만 F{WJ}1{WJ}은 0. ‘한쪽만 좋은 모델에 속지 않는다’는 요지면 정답.")
@@ -794,10 +791,10 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     A("자기 표에서 비용이 가장 작은 기준이면 정답. "
       "예(가정한 숫자): 보류 0·1·4·9·16장, 틀림 6·5·3·1·0장 → 비용 60·53·42·37·48점 → 85%. "
       "다섯 칸이 모두 같으면 ‘어느 기준이든 같다’.")
-    write_box(doc, "보류 1장이 6점이면 가장 좋은 기준은 ( 올라간다 / 내려간다 ). 이유 한 줄",
+    write_box(doc, "보류 1장이 6점이면 가장 좋은 기준은 ( 올라간다 / 내려간다 ). 그 이유는?",
               height_cm=2.4 if key else 3.0)
     A("내려간다. 보류가 비싸지면 기준을 낮춰야 비용이 줄어듦. 위 예로는 60·56·54·64·96점 → 75%.")
-    bullet(doc, f"(도전) 신뢰도가 p인 사진을 판정하면 예상 손해는 (1 − p) × 10점, 보류하면 3점. 둘이 같아지는 p = {BLANK} %  ·  "
+    bullet(doc, f"신뢰도가 p인 사진을 판정하면 예상 손해는 (1 − p) × 10점, 보류하면 3점. 둘이 같아지는 p = {BLANK} %  ·  "
                 f"기준 75%는 보류 1장을 {BLANK} 점으로 본 셈")
     A("70% · 2.5점. (1 − p) × 10 = 3 → p = 0.7, (1 − 0.75) × 10 = 2.5. 표에서 고른 기준과 달라도 정상.")
     bullet(doc, f"⑥ learningRate 를 0.1 로 올려 다시 학습했을 때 loss는 어떻게 되나요?{NBSP}{BLANK*6}")
@@ -815,7 +812,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     bullet(doc, f"내 홀드아웃 정확도 {BLANK} % 의 범위: {BLANK} % ~ {BLANK} %")
     A("24장이면 √24 ≈ 4.9, 1 ÷ 4.9 ≈ 0.20 → ± 약 20%p. 75%면 55% ~ 95%(100%를 넘으면 100%에서 자름).")
     write_box(doc, f"· 실험 ①-A 점수 {BLANK} % 는 이 범위 ( 안 / 밖 ). 한 번 잰 점수로 「데이터가 줄어 실력이 떨어졌다」고 "
-                   f"단정할 수 있을까요? ({NBSP}O{NBSP}/{NBSP}X{NBSP}) 이유 한 줄",
+                   f"단정할 수 있을까요? ({NBSP}O{NBSP}/{NBSP}X{NBSP}) 그 이유는?",
               height_cm=2.4 if key else 3.0)   # 학생 쪽은 넉넉히 · 이 상자가 7쪽으로 넘어가 편향 찾기 쪽이 반만 차지 않게
     A("범위 안이면 X(오차 범위 안의 차이라 가릴 수 없음), 밖이면 O. 참고: 90번 평균은 91.0% → 67.4%로 실제로 떨어짐(여러 번 재야 보임).")
     bullet(doc, f"범위를 ± 5%p 로 좁히려면 시험 사진이 몇 장 필요할까요? {BLANK} 장")
@@ -823,7 +820,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
 
     # ⑨ 데이터 편향 찾기(22장, 잎 모드만). 수업에서는 21장 '한 걸음 더' 뒤에 오므로 활동 1 맨 끝에 둔다.
     # 위 '한 걸음 더' 띠와 섞이지 않게 전원 활동 소제목을 따로 단다. 앱에서 정답을 열기 전에 적는 칸.
-    _p_bias = para(doc, "데이터 편향 찾기 (전원)", size=12, bold=True, color=GREEN, before=18, after=8, indent=0.0)
+    _p_bias = para(doc, "데이터 편향 찾기", size=12, bold=True, color=GREEN, before=18, after=8, indent=0.0)
     _p_bias.paragraph_format.keep_with_next = True
     _p_bias_note = para(doc, "건강한 잎 10장을 판정해 본 뒤, 정답을 보기 전에 적습니다",
                         size=11, after=8, indent=0.35)
@@ -840,7 +837,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
             page_break=True),
         "icon-camera.png")
     write_box(doc, "① 「익음 정도 70%」와 「신뢰도 70%」는 같은 말일까요? ( 같다 / 다르다 )\n"
-                   "차이를 한 줄로 적습니다", height_cm=2.2 if key else 3.6)
+                   "다르다면 무엇이 다를까요?", height_cm=2.2 if key else 3.6)
     A("다르다. 신뢰도는 AI가 고른 단계를 얼마나 확신하는지, 익음 정도는 세 단계 확률에 0·50·100을 곱해 더한 값"
       "(얼마나 익었는지의 눈금). 예: 「반쯤 익음」을 96% 확신하면 신뢰도 96%, 익음 정도 약 50%.")
     # ①·③ 쓰기 칸 물음과 같은 꼴(가운뎃점 없음)로 둔다
@@ -851,7 +848,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
            indent=0.7)
     A("50% · 약 33%. 딸기 3단계(60 − 33 = 약 27%p, 잎은 60 − 50 = 10%p).")
     write_box(doc, "③ AI는 배운 것 가운데서만 답을 고릅니다. 잎 사진을 딸기 모델에 보여 주면 "
-                   "어떤 일이 생길 수 있을까요? 한 줄", height_cm=2.2 if key else 3.6)
+                   "어떤 일이 생길 수 있을까요?", height_cm=2.2 if key else 3.6)
     A("「판단보류 · 학습 범위 밖」(학습한 사진들과 많이 달라 판단하지 않음)으로 답하거나, 배운 세 단계 가운데 하나로 "
       "잘못 답할 수 있음. 「배운 범위 밖이라 믿을 수 없다」는 취지면 정답.")
 
@@ -862,7 +859,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
             page_break=True),
         "icon-sensor.png")
     write_box(doc, "26·27번 핀에 신호를 보냈을 때는 아무 일도 없었습니다. 까닭은 무엇이고, "
-                   "핀마다 하는 일은 무엇이 정할까요? 한 줄", height_cm=2.2 if key else 3.0)
+                   "핀마다 하는 일은 무엇이 정할까요?", height_cm=2.2 if key else 3.0)
     A("26·27번에는 아무것도 연결하지 않았음(미배선). 핀이 하는 일은 그 핀에 연결한 부품(배선)이 정함. "
       "골든벨 7번과 같은 내용. 참고: 18 = LED 조명 · 19 = 환기팬 · 23 = 물 펌프.")
     write_box(doc, "버튼을 누르면 실물은 몇 초 뒤에 반응합니다. 왜 바로가 아닐까요? (명령이 거치는 곳)",
@@ -900,16 +897,16 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
             page_break=True),
         "icon-rule.png")
     write_box(doc, "① 자동화를 켜면 LED·팬·펌프를 켤지 말지 판단하는 곳은? ( 내 PC의 앱 / 보드 )\n"
-                   "그쪽이 판단하면 좋은 점 한 줄", height_cm=2.2 if key else 3.0)
+                   "그쪽이 판단하면 좋은 점은?", height_cm=2.2 if key else 3.0)
     A("보드. 앱 창을 닫거나 인터넷이 끊겨도 보드는 마지막으로 받은 기준값과 자기 센서값으로 "
       "조명·환기·급수를 계속 판단함.")
     write_box(doc, "② 펌프는 물을 4초 준 뒤 3분 쉽니다. 보드가 쉬지 않고 바로 다시 판단하면 "
-                   "무슨 일이 생길까요? 한 줄", height_cm=2.2 if key else 3.0)
+                   "무슨 일이 생길까요?", height_cm=2.2 if key else 3.0)
     A("물이 스며 센서 값이 오르기까지 시간이 걸림. 그사이 보드는 마른 값을 보고 물을 또 줌(물이 넘침). "
       "참고: 흙이 젖지 않은 채 연속 3번 주면 보드가 자동 급수를 멈춤(센서가 빠졌거나 물통이 빈 경우의 안전장치).")
     deeper(doc, "켜는 기준과 끄는 기준")
     write_box(doc, "③ LED는 밝기 40%보다 어두우면 켜지고, 43%까지 밝아져야 꺼집니다.\n"
-                   "켜는 기준과 끄는 기준을 다르게 둔 까닭 한 줄", height_cm=2.2 if key else 3.0)
+                   "켜는 기준과 끄는 기준을 다르게 둔 까닭은?", height_cm=2.2 if key else 3.0)
     bullet(doc, f"이 설계의 이름:{NBSP}{BLANK*2}", indent=0.7)
     A("기준이 하나면 밝기 40% 근처에서 LED가 켜졌다 꺼졌다를 되풀이함(깜빡임). 그래서 끄는 쪽에 3%p 여유를 둠. "
       "히스테리시스(이중 경계). 습도 팬도 같은 방식(70% 넘으면 켜고 67%까지 내려가면 멈춤).")
@@ -919,12 +916,12 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     section_icon(section(doc, act_title(5, "활동 5. AI 성능 대결"),
             page_break=True),
         "icon-ai.png")
-    write_box(doc, "① 틀리면 0점인데 판단보류는 7점입니다. 판단보류를 틀림보다 높게 치는 까닭 한 줄",
+    write_box(doc, "① 틀리면 0점인데 판단보류는 7점입니다. 판단보류를 틀림보다 높게 치는 까닭은?",
               height_cm=3.6 if key else 4.5)
     A("AI가 모를 때 보류하면 사람이 다시 확인할 수 있음. 아는 척 틀려서 생기는 손해(병든 잎을 건강하다고 해 약을 안 침, "
       "덜 익은 딸기를 땀)를 막음. 맞힘(10점)보다 낮은 까닭은 사람이 다시 봐야 하는 품이 들기 때문.")
     write_box(doc, "② 대결 시험지는 학습에 쓰지 않은 사진으로만 만들었습니다.\n"
-                   "학습에 쓴 사진으로 시험하면 무엇이 문제일까요? 한 줄", height_cm=3.6 if key else 4.5)
+                   "학습에 쓴 사진으로 시험하면 무엇이 문제일까요?", height_cm=3.6 if key else 4.5)
     A("외운 사진으로 시험하면 점수가 실력보다 높게 나옴(홀드아웃 평가와 같은 이유).")
 
     # 수업 전·후 셀프체크(O/X)는 2026-10-21 본인 결정으로 활동지·답지에서 뺐다(활동지는 중요한 이론만).

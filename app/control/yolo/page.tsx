@@ -2614,12 +2614,12 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               {pick(
                 lang,
                 <>
-                  미션(심화 · 전원): <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가{" "}
+                  미션: <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가{" "}
                   <b>더 안 내려가고</b> 검증 점수가 <b>{isRipeness ? "약 33%에 붙어요" : "50%에 붙어요"}</b>.
                   보폭이 너무 커서 최저점을 계속 건너뛰기 때문이에요.
                 </>,
                 <>
-                  Mission (advanced · everyone): raise <b>learningRate</b> to <b>0.1</b> and train again. The
+                  Mission: raise <b>learningRate</b> to <b>0.1</b> and train again. The
                   loss <b>stops coming down</b> and the validation score{" "}
                   <b>{isRipeness ? "sticks at about 33%" : "sticks at 50%"}</b>: the steps are so big
                   that it keeps stepping over the bottom.
@@ -3215,8 +3215,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   <Lightbulb className="w-4 h-4 text-g1 shrink-0" />
                   {pick(
                     lang,
-                    "한 걸음 더: 성적 지표 코드 셀 3개 (심화 · 전원)",
-                    "One step further: three score-metric code cells (advanced · everyone)"
+                    "한 걸음 더: 성적 지표 코드 셀 3개",
+                    "One step further: three score-metric code cells"
                   )}
                 </h3>
                 <p className="text-sm text-txt2 mb-3">
