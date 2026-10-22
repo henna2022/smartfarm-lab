@@ -91,18 +91,10 @@ def fix_line_breaks(text: str) -> str:
 
     for phrase in (
         "떨어졌다」고", "말한 것 →",
-        "□ 하나만 눌렀을 때", "□ 둘 다 눌렀을 때", "「수분 상태 판정」은",
-        "「AI 종합 소견」은",
-        "(활동 3에서 적은 값)", "판정? 명령?)",
         "비용(점) = 틀림 × 10 + 보류 × 3", "비용(점) =", "÷ 30 = 초당", "2 * precision * recall",
-        "병해 (+과습 경고)",
     ):
         text = text.replace(phrase, bind(phrase))
-    text = re.sub(r"\((?:변화|라벨이 전부 맞을 때) [^()]+\)",
-                  lambda m: bind(m.group()), text)
-    # 짧은 라벨과 쓰기 칸은 함께 이동하되 긴 문장 전체를 묶지는 않는다.
-    text = re.sub(r"(?:가장 최근 시각|자바스크립트는|파이썬은|오래된 센서값은)[ \u00a0]+_{3,}",
-                  lambda m: bind(m.group()), text)
+    text = re.sub(r"\(변화 [^()]+\)", lambda m: bind(m.group()), text)
     # 밑줄 개수는 유지하고 연속된 쓰기 칸 내부의 줄바꿈만 막는다.
     text = re.sub(r"_{3,}", lambda m: WJ.join(m.group()), text)
     text = re.sub(r"·( +)", lambda m: "·" + NBSP * len(m.group(1)), text)
@@ -353,7 +345,7 @@ def section(doc, text, note=None, *, page_break=False):
     p.paragraph_format.keep_with_next = True
     p.style = doc.styles["활동 제목"]   # 머리글 STYLEREF 가 이 스타일로 지금 절 이름을 찾는다
     if page_break:
-        # 활동 2~7 은 새 쪽에서 시작한다(활동 1 은 1쪽 이름 줄 바로 아래)(지휘자 지시). 이러면 "제목만 앞 쪽에 남고 내용은
+        # 활동 2~5 는 새 쪽에서 시작한다(활동 1 은 1쪽 이름 줄 바로 아래)(지휘자 지시). 이러면 "제목만 앞 쪽에 남고 내용은
         # 다음 쪽" 문제와 "STYLEREF 가 그 쪽 첫 제목을 집어 머리글이 한 활동 앞서 보이는"
         # 문제가 함께 풀린다. 활동이 끝난 쪽에 남는 여백은 그대로 둔다(사용자가 넉넉한 여백을 원함).
         p.paragraph_format.page_break_before = True
@@ -477,20 +469,6 @@ def term_note(doc, text):
     body = p.add_run(fix_line_breaks(f" · {text}"))
     body.font.size, body.font.color.rgb = Pt(11), G1
     return p
-
-
-def cell_icon(cell, name, height_cm=0.55):
-    """표 칸의 글 앞에 작은 그림을 붙인다"""
-    p = cell.paragraphs[0]
-    p.paragraph_format.line_spacing = Pt(21)
-    p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.AT_LEAST
-    pic = p.add_run()
-    pic.add_picture(str(IMG / name), height=Cm(height_cm))
-    gap = p.add_run("  ")
-    if len(p.runs) > 2:
-        first = p.runs[0]._r
-        first.addprevious(pic._r)
-        first.addprevious(gap._r)
 
 
 def _keep_block(element, doc):
@@ -702,53 +680,40 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
         r.font.size, r.font.bold = Pt(11), True
 
     # ── 활동 1 ─────────────────────────────────────────
-    # 제목에서 "(전이학습)" 을 뺀다 · 같은 쪽 빈칸 "이 방식의 이름: ___" 의 답을 제목이 미리
-    # 밝히고 있었다(FIX-SPEC r2 §2-SHEET-2). 개념은 뒤에서 그림·빈칸으로 여전히 배운다.
-    section_icon(section(doc, act_title(1, "활동 1. STEP 2: AI 비전 학습"),
+    # 제목에 "(전이학습)" 을 넣지 않는다 · 같은 쪽 빈칸 "이 방식의 이름: ___" 의 답을 제목이 미리
+    # 밝히게 된다(FIX-SPEC r2 §2-SHEET-2). 개념은 뒤에서 그림·빈칸으로 여전히 배운다.
+    # 값 옮겨 적기 칸(내 사진 장수·시험 문제 장수·실험 ④ 기록표·판단보류 장수·①-B 값·진단 결과·
+    # 편향 찾기 장수)은 2026-10-22 운영자 승인으로 뺐다(plan150 3-2, 활동지는 중요한 이론만).
+    section_icon(section(doc, act_title(1, "활동 1. STEP 2: AI 비전 학습(잎 질병)"),
             page_break=False),
         "icon-ai.png")
     guide_figure(doc, "ai-flow.png", 16.8, label="AI를 가르치는 다섯 단계")
-    # 수업 순서대로 슬라이드 12(전이학습) → 슬라이드 13(내 사진·시험 문제)
+    # 수업 순서대로 슬라이드 12(전이학습)
     bullet(doc, f"사진 100장 정도로도 되는 이유(슬라이드 12): 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델{WJ}(MobileNet) 위에 "
                 f"내 {BLANK*2}만 얹어 배웁니다.\n이 방식의 이름:{NBSP}{BLANK*2}")
     # 「이 방식의 이름:」 앞은 줄을 직접 바꾼다. 저절로 갈리게 두면 「이름:」 뒤에서 빈칸만 다음 줄로
     # 떨어졌다(밑줄 칸 앞은 NBSP·WJ 로도 LibreOffice 가 줄을 가른다)
     A("특징 / 판별기 / 전이학습.")
-    bullet(doc, f"내 딸기 모종을 건강한 잎으로 찍은 사진:  {BLANK} 장")
-    A("잎 모드는 건강한 잎 4장이면 통과(병해 잎은 견본으로 배움). 익음 모드는 단계마다 2장부터 다음이 열림(수업 권장 4장).")
-    bullet(doc, f"내가 고른 시험 문제(홀드아웃, 클래스마다 약 25%):  건강 {BLANK} 장 · 병해 {BLANK} 장")
-    # 앱 기본 선택: defaultHoldCount(50) = floor(50 × 0.25) = 12 (app/control/yolo/parseCells.ts)
-    A("기본 선택은 견본 50장의 약 25%로 건강 12장 · 병해 12장(합계 24장). 학생이 직접 바꿨으면 그 장수. "
-      "클래스마다 1장 이상, 학습용은 3장 이상 남아야 다음이 열림.")
 
     term_note(doc, "loss: 정답과 다른 정도(낮을수록 좋음) · "
                    "epochs: 사진 전체를 몇 바퀴 돌며 배울지 · "
                    "learningRate: 한 번에 값을 바꾸는 보폭")
-    # 실험 ④(15-a)가 ⑤보다 먼저라 앱 기록표의 홀드아웃 칸은 실험 중 모두 「-」다. 빈칸을 오류로 여기지 않게
-    # 여기서 알린다(표 아래 따로 두면 줄이 늘어 표가 다음 쪽으로 밀렸다).
     _t_acc = term_note(doc, "검증 정확도: 학습 중 바퀴마다 시험 문제로 매기는 점수 · "
-                   "홀드아웃 정확도: 학습 뒤 시험 문제로 매긴 최종 점수. 아래 표에는 ⑤ 채점 뒤 마지막 회차만(앞 회차는 -)")
-    # 답지는 답 줄이 더해져 낱말 풀이~실험 ④ 표 묶음이 통째로 다음 쪽으로 넘어가며 두 쪽이 60%씩만 찼다.
-    # 답지에서만 낱말 풀이를 앞 쪽에 남긴다(학생 활동지는 한 쪽에 다 들어가 그대로).
+                   "홀드아웃 정확도: 학습 뒤 시험 문제로 매긴 최종 점수")
+    # 답지는 답 줄이 더해져 낱말 풀이~실험 ④ 묶음이 통째로 2쪽으로 넘어가 1쪽 아래가 비었다.
+    # 답지에서만 낱말 풀이를 1쪽에 남긴다(학생 활동지는 1쪽에 다 들어가 그대로).
     _t_acc.paragraph_format.keep_with_next = not key
     _p_exp4 = para(doc, "실험 ④ · loss를 더 낮춰 보기 (전원). epochs·learningRate를 "
                "바꿔 세 번 이상 다시 학습합니다",
          size=11, before=14, after=8)
-    _p_exp4.paragraph_format.keep_with_next = True   # 안내문이 표와 떨어져 쪽 끝에 홀로 남지 않게
-    grid(doc, ["회차", "epochs", "learningRate", "훈련 loss", "검증 정확도(%)", "홀드아웃 정확도(%)"],
-         [[str(i), "", "", "", "", ""] for i in (1, 2, 3)],
-         widths=[1.2, 1.9, 3.0, 2.1, 3.4, 3.4])
-    A("채워진 홀드아웃 값은 검증 정확도와 같은 시험 사진으로 매겨 같을 수 있음. "
-      "이 수업은 검증과 최종 시험에 같은 홀드아웃 한 묶음을 씀(실무에서는 학습·검증·시험 셋으로 나눔).")
-    bullet(doc, f"가장 낮은 loss {BLANK}")
-    A("표의 훈련 loss 최솟값(학생마다 다름).")
-    bullet(doc, "그때 검증 점수도 가장 높았나요? ( 예 / 아니요 )")
+    _p_exp4.paragraph_format.keep_with_next = True   # 안내문이 문항과 떨어져 쪽 끝에 홀로 남지 않게
+    bullet(doc, "앱 기록표에서 훈련 loss가 가장 낮았던 회차가 검증 정확도도 가장 높았나요? ( 예 / 아니요 )")
     A("최저 loss 배지와 최고 검증 정확도 배지가 같은 줄이면 ‘예’, 다른 줄이면 ‘아니요’. "
       "다른 줄이면 훈련 loss만으로 실력을 알 수 없다는 증거(과적합이거나 시험 24장의 오차, 한 장이 약 4.2%p).")
-    # 그림은 학생이 표를 채우고 반전을 스스로 찾은 뒤, 정리 상자 앞에서 확인하는 순서로 둔다
-    # (교안 설계: 실험 ④는 학생이 먼저 발견하게 한다 · 그림을 표보다 앞에 두면 정답을 먼저 보여준다).
+    # 그림은 학생이 기록표에서 반전을 스스로 찾은 뒤 확인하는 순서로 둔다
+    # (교안 설계: 실험 ④는 학생이 먼저 발견하게 한다 · 그림을 문항보다 앞에 두면 정답을 먼저 보여준다).
     guide_figure(doc, "overfit.png", 16.8, label="외우기와 실력은 다르다")
-    write_box(doc, "이 실험에서 알게 된 것 한 줄", height_cm=1.5)
+    write_box(doc, "이 실험에서 알게 된 것 한 줄", height_cm=2.4)
     A("‘loss가 낮아도 검증 정확도가 늘 높지는 않다’ 또는 "
       "‘learningRate가 너무 크면 학습이 무너진다’면 정답.")
 
@@ -772,31 +737,24 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
                    "판단보류: 확신이 75% 미만이거나 학습한 사진과 많이 달라(학습 범위 밖) 답하지 않는 것")
     bullet(doc, f"홀드아웃 정확도 {BLANK} %")
     bullet(doc, f"정밀도 = TP ÷ (TP + FP) = {BLANK} %")
-    bullet(doc, f"판단보류가 나온 장수 {BLANK} 장")
-    A("홀드아웃 정확도 = (TP+TN) ÷ 전체 시험 장수, 정밀도 = TP ÷ (TP+FP). 판단보류는 화면에 없으면 0장. "
+    A("홀드아웃 정확도 = (TP+TN) ÷ 전체 시험 장수, 정밀도 = TP ÷ (TP+FP). "
       "판단보류 사진도 정확도에서는 AI가 가장 높게 본 칸으로 맞음·틀림을 셈.")
     term_note(doc, "%p(퍼센트포인트): 두 퍼센트의 차이(80% → 90%는 10%p)")
     bullet(doc, f"실험 ①-A(데이터 양): 전체 학습 {BLANK} % → 클래스당 4장 {BLANK} % (변화 {BLANK} %p)")
     A("대체로 떨어짐(실측 90번 평균: 91.0% → 67.4%, 한 번 돌리면 ±6~9%p 흔들림). 오르거나 그대로여도 정상(시험 24장이면 한 장에 약 4%p).")
-    term_note(doc, "라벨(정답표): 사진마다 붙인 정답(건강/병해)")
-    bullet(doc, f"실험 ①-B(라벨 오염): {BLANK} 장 오염 시 {BLANK} % (라벨이 전부 맞을 때 {BLANK} %)")
-    A("대체로 떨어짐. 연습판 실험이라 저장된 내 모델은 바뀌지 않음.")
-    # hold.png 는 "실험 ② · 판단보류 기준" 문항 바로 위로(FIX-SPEC r2 §2-SHEET-10). 폭도 그림의
-    # 작은 글자가 읽히도록 폭 15cm로 배치한다.
-    # 그림을 실험 ② 문항과 붙인다. 답지에서 그림만 앞 쪽 끝에 남고 실험 ②부터 다음 쪽 절반만 차던 것.
+    # hold.png 는 "실험 ② · 판단보류 기준" 문항 바로 위로(FIX-SPEC r2 §2-SHEET-10). 그림의
+    # 작은 글자가 읽히도록 폭 15cm로 배치하고 문항과 붙인다.
     guide_figure(doc, "hold.png", 15.0, before=14,
                  label="모르면 모른다고 하기").paragraph_format.keep_with_next = True
-    # 한 줄로 이으면 마지막 「___ %」만 다음 줄로 떨어졌다. 둘째 줄을 직접 연다
-    bullet(doc, f"실험 ② · 판단보류 기준: 기준을 {BLANK} % 로 올리니\n"
-                f"판정한 비율 {BLANK} %, 판정한 것 중 정확도 {BLANK} %")
-    A("기준을 올리면 판정한 비율은 줄고 판정한 것 중 정확도는 대체로 오름.")
+    bullet(doc, "실험 ② · 판단보류 기준: 기준을 올리면 판정한 비율은 ( 늘어남 / 줄어듦 ),\n"
+                "판정한 것 중 정확도는 ( 오름 / 내림 )")
+    A("줄어듦 · 대체로 오름. 확신이 높은 사진만 골라 판정하기 때문.")
     bullet(doc, f"(시간 되면) 실험 ③ · AI가 가장 크게 본 자리 {BLANK}(잎 안 / 배경)  ·  "
                 f"배경이면 믿어도 될까요? ( O / X )")
     A("잎 안이면 O, 배경이면 X(판정 근거가 어긋남).")
-    bullet(doc, f"진단한 사진의 판정 {BLANK*2}  ·  신뢰도 {BLANK} %")
-    A("건강한 잎 / 병해 의심 / 판단보류 중 하나(신뢰도 75% 미만이면 판단보류, 학습 범위 밖은 퍼센트 없이 판단보류).")
-    write_box(doc, "실험에서 알게 된 것 한 줄", height_cm=1.5)
-    A("‘데이터가 적거나 정답표가 틀리면 실력이 떨어진다’ 또는 ‘기준을 높이면 덜 판정한다’면 정답.")
+    term_note(doc, "라벨(정답표): 사진마다 붙인 정답(건강/병해)")
+    write_box(doc, "실험 ①(데이터 양 · 라벨 오염)과 ②에서 알게 된 것 한 줄", height_cm=2.4)
+    A("‘데이터가 적거나 라벨(정답표)이 틀리면 실력이 떨어진다’ 또는 ‘기준을 높이면 덜 판정한다’면 정답.")
 
     deeper(doc, "점수를 의심하기")
     _p_metric_cells = para(doc, "① 화면 아래 「성적 지표 코드 셀 3개」에 식을 칩니다",
@@ -810,9 +768,9 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
           ["f1.js", "const f1 =", ""]],
          widths=[3.6, 9.0, 4.8])
     A("const precision = tp / (tp + fp); · const recall = tp / (tp + fn); · const f1 = 2 * precision * recall / (precision + recall);")
-    write_box(doc, "② 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까요? 이유도 한 줄", height_cm=1.5)
+    write_box(doc, "② 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까요? 이유도 한 줄", height_cm=2.4)
     A("근거가 있으면 어느 쪽이든 정답. 오탐 = 농약·물 낭비, 놓침 = 병이 번짐.")
-    write_box(doc, "③ F1을 그냥 평균으로 바꾸면 무엇이 달라질까요?", height_cm=2.2)
+    write_box(doc, "③ F1을 그냥 평균으로 바꾸면 무엇이 달라질까요?", height_cm=2.4)
     A(f"평균은 한쪽이 0이어도 높게 나오지만 F{WJ}1{WJ}은 0. ‘한쪽만 좋은 모델에 속지 않는다’는 요지면 정답.")
     _p_sweep = para(doc, "④ 기준을 옮기며 점 다섯 개를 찍습니다. "
               "보류 장수는 화면의 「n/N장 판정 · m장 판단보류」에서 읽습니다",
@@ -825,7 +783,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
          [[f"{v} %", "", "", "", "", ""] for v in (50, 60, 75, 85, 95)],
          widths=[2.4, 3.0, 3.6, 2.6, 2.6, 3.4])
     # 빈 좌표축: 위 표를 채운 다섯 점을 손으로 직접 찍어 곡선을 눈으로 본다(FIX-SPEC r2 §2-SHEET-11).
-    _f_axes = figure(doc, "axes.png", 11.2, before=14, label="판정 기준과 정확도")   # 11.2cm 면 표 아래 빈 자리에 함께 든다(10쪽 아래 절반이 비었음)
+    _f_axes = figure(doc, "axes.png", 11.2, before=14, label="판정 기준과 정확도")
     A("기준을 올리면 판정한 비율은 내려가고 정확도는 대체로 오름(왼쪽 위로). 보류는 늘고 틀림은 줄어듦. "
       f"5{WJ}0%에서도 학습 범위 밖 사진은 보류로 남을 수 있음. 점이 매끈하지 않아도 정상.")
     _f_axes.paragraph_format.keep_with_next = False   # 답지: 그림이 답 줄에 묶여 다음 쪽으로 가면 앞 쪽 아래 절반이 비었다
@@ -837,20 +795,17 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
       "예(가정한 숫자): 보류 0·1·4·9·16장, 틀림 6·5·3·1·0장 → 비용 60·53·42·37·48점 → 85%. "
       "다섯 칸이 모두 같으면 ‘어느 기준이든 같다’.")
     write_box(doc, "보류 1장이 6점이면 가장 좋은 기준은 ( 올라간다 / 내려간다 ). 이유 한 줄",
-              height_cm=2.2)
+              height_cm=2.4 if key else 3.0)
     A("내려간다. 보류가 비싸지면 기준을 낮춰야 비용이 줄어듦. 위 예로는 60·56·54·64·96점 → 75%.")
     bullet(doc, f"(도전) 신뢰도가 p인 사진을 판정하면 예상 손해는 (1 − p) × 10점, 보류하면 3점. 둘이 같아지는 p = {BLANK} %  ·  "
                 f"기준 75%는 보류 1장을 {BLANK} 점으로 본 셈")
     A("70% · 2.5점. (1 − p) × 10 = 3 → p = 0.7, (1 − 0.75) × 10 = 2.5. 표에서 고른 기준과 달라도 정상.")
-    # ⑥ 앞 강제 나눔을 없애 앞의 도전 문항만 별도 쪽에 남지 않게 한다.
     bullet(doc, f"⑥ learningRate 를 0.1 로 올려 다시 학습했을 때 loss는 어떻게 되나요?{NBSP}{BLANK*6}")
     # 「7.8」이 줄 끝 소수점 뒤에서 갈렸다(ko-KR 줄바꿈이라 WJ 로도 못 막음). 실측 줄을 직접 내린다
     A("큰 값에서 내려가지 않고 조금 오른 뒤 평평해짐(검증 점수 50%). 「널뛴다」는 정답 아님.\n"
       "실측 30번 평균: loss 6.3 → 7.8 → 8.0, 검증 점수 30번 모두 50%.")
     _p_err = para(doc, "⑦ 점수의 오차 범위",
          size=11, before=14, after=8, indent=0.35)
-    # 활동지는 ⑥과 ⑦을 자연스럽게 이어 한두 줄짜리 넘침 쪽을 흡수한다.
-    # 답지도 나눔 없이 잇는다(그림 4가 표와 같은 쪽에 남은 뒤로는 나눔이 뒤쪽을 두 줄짜리로 만들었다).
     _p_err.paragraph_format.keep_with_next = True
     term_note(doc, "오차 범위: 시험 사진이 적어 생기는 점수의 흔들림. 어림식 ± 1 ÷ √n (n = 시험 장수). "
                    "시험 사진을 새로 뽑으면 100번 중 95번쯤 이 폭 안에 듭니다")
@@ -860,257 +815,115 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     bullet(doc, f"내 홀드아웃 정확도 {BLANK} % 의 범위: {BLANK} % ~ {BLANK} %")
     A("24장이면 √24 ≈ 4.9, 1 ÷ 4.9 ≈ 0.20 → ± 약 20%p. 75%면 55% ~ 95%(100%를 넘으면 100%에서 자름).")
     write_box(doc, f"· 실험 ①-A 점수 {BLANK} % 는 이 범위 ( 안 / 밖 ). 이 한 번으로 「데이터가 줄어 실력이 떨어졌다」고 "
-                   f"단정할 수 있을까요? ({NBSP}O{NBSP}/{NBSP}X{NBSP}) 이유 한 줄", height_cm=2.2,
-              page_break=False)
+                   f"단정할 수 있을까요? ({NBSP}O{NBSP}/{NBSP}X{NBSP}) 이유 한 줄",
+              height_cm=2.4 if key else 3.0)   # 학생 쪽은 넉넉히 · 이 상자가 7쪽으로 넘어가 편향 찾기 쪽이 반만 차지 않게
     A("범위 안이면 X, 밖이면 O. ‘이 시험지로는 판정할 수 없다’는 이유면 정답. 참고: 90번 평균은 91.0% → 67.4%로 실제로 떨어짐(여러 번 재야 보임).")
     bullet(doc, f"범위를 ± 5%p 로 좁히려면 시험 사진이 몇 장 필요할까요? {BLANK} 장")
     A("400장. 1 ÷ √n = 0.05 → √n = 20 → n = 400.")
 
-    # ⑨ 데이터 편향 찾기(슬라이드 19-a, 잎 모드만). 수업에서는 19장 '한 걸음 더' 뒤에 오므로 활동 1 맨 끝에 둔다.
+    # ⑨ 데이터 편향 찾기(22장, 잎 모드만). 수업에서는 21장 '한 걸음 더' 뒤에 오므로 활동 1 맨 끝에 둔다.
     # 위 '한 걸음 더' 띠와 섞이지 않게 전원 활동 소제목을 따로 단다. 앱에서 정답을 열기 전에 적는 칸.
     _p_bias = para(doc, "데이터 편향 찾기 (전원)", size=12, bold=True, color=GREEN, before=18, after=8, indent=0.0)
     _p_bias.paragraph_format.keep_with_next = True
     _p_bias_note = para(doc, "건강한 잎 10장을 판정해 본 뒤, 정답을 보기 전에 적습니다",
                         size=11, after=8, indent=0.35)
     _p_bias_note.paragraph_format.keep_with_next = True
-    bullet(doc, f"10장 중 건강으로 맞힌 장수 {BLANK} 장 → 다시 학습 뒤 {BLANK} 장", indent=0.7)
-    A("대체로 늘어남(측정 평균 0.5장 → 9.5장).")
-    write_box(doc, "왜 그럴까요? 견본 두 상자는 병 말고 무엇이 다를까요?", height_cm=2.2)
+    write_box(doc, "건강한 잎을 AI가 병해라고 했다면 왜 그럴까요? 견본 두 상자는 병 말고 무엇이 다를까요?",
+              height_cm=3.0 if key else 4.0)
     A("각도·거리·배경처럼 찍은 방식의 차이를 하나라도 짚으면 정답. 건강 견본은 잎 한 장을 가운데에 반듯하게, "
-      "병해 견본은 병든 부분을 가까이·비스듬히 찍은 사진이 많음(데이터 편향).")
+      "병해 견본은 병든 부분을 가까이·비스듬히 찍은 사진이 많음(데이터 편향). 다시 학습하면 맞힌 장수가 늘어남(평균 0.5장 → 9.5장).")
 
     # ── 활동 2 ─────────────────────────────────────────
-    section_icon(section(doc, act_title(2, "활동 2. STEP 3: 실물 보드(SQL · 입출력 핀 · 센서)"),
+    # 23~25장: 딸기 익음 모델 ①~⑤ → 두 모델 카메라 판정 → 익음 정도와 신뢰도(plan150 3-3).
+    section_icon(section(doc, act_title(2, "활동 2. STEP 2: 딸기 익음 모델과 카메라 판정"),
+            page_break=True),
+        "icon-camera.png")
+    write_box(doc, "① 「익음 정도 70%」와 「신뢰도 70%」는 같은 말일까요? ( 같다 / 다르다 )\n"
+                   "차이를 한 줄로 적습니다", height_cm=2.2 if key else 3.6)
+    A("다르다. 신뢰도는 AI가 고른 단계를 얼마나 확신하는지, 익음 정도는 세 단계 확률에 0·50·100을 곱해 더한 값"
+      "(얼마나 익었는지의 눈금). 예: 「반쯤 익음」을 96% 확신하면 신뢰도 96%, 익음 정도 약 50%.")
+    # ①·③ 쓰기 칸 물음과 같은 꼴(가운뎃점 없음)로 둔다
+    para(doc, f"② 아무것도 배우지 않고 찍기만 해도 맞히는 비율은\n"
+              f"두 가지 중 고르기 {BLANK} %, 세 가지 중 고르기 {BLANK} % 입니다",
+         size=11, before=20, after=8, indent=0.35)
+    bullet(doc, "두 모델의 정확도가 똑같이 60%라면 우연에서 더 멀리 온 모델은? ( 잎 2가지 / 딸기 3단계 )",
+           indent=0.7)
+    A("50% · 약 33%. 딸기 3단계(60 − 33 = 약 27%p, 잎은 60 − 50 = 10%p).")
+    write_box(doc, "③ AI는 배운 것 가운데서만 답을 고릅니다. 잎 사진을 딸기 모델에 보여 주면 "
+                   "어떤 일이 생길 수 있을까요? 한 줄", height_cm=2.2 if key else 3.6)
+    A("「판단보류 · 학습 범위 밖」으로 답하거나, 배운 세 단계 가운데 하나로 잘못 답할 수 있음. "
+      "그래서 학습 범위 검사(판단보류)가 필요함. 어느 쪽이든 「배운 범위 밖이라 믿을 수 없다」는 취지면 정답.")
+
+    # ── 활동 3 ─────────────────────────────────────────
+    # 27~30장. LCD·SQL 셀프체크, GPIO 관찰표, 입김·급수 값, SELECT 결과 값, 반응 초는 뺐다(plan150 3-2).
+    # GPIO 관찰표 자리는 개념 문항(핀이 하는 일은 배선이 정함, 골든벨 7번)으로 바꿨다.
+    section_icon(section(doc, act_title(3, "활동 3. STEP 3: 실물 보드(SQL · 입출력 핀 · 센서)"),
             page_break=True),
         "icon-sensor.png")
-    # 셋을 한 줄로 이으면 「틀렸던 ⏎ 곳 ___」으로 갈렸다. 셋째 칸은 줄을 직접 바꾼다
-    bullet(doc, f"LCD 에 띄운 내 이름(영문){NBSP}{BLANK*2}  ·  SQL 이 한 번에 통과했나요? ( O / X )\n"
-                f"틀렸던 곳{NBSP}{BLANK*2}")
-    A("update public.devices set lcd_name = '내이름' where id = 'esp32-NN'; "
-      "자주 틀리는 곳: 키워드 소문자(수업 약속), 등호 양옆 한 칸씩 띄기(.env 줄과 반대), 마지막 세미콜론, 남의 보드 번호.")
-    para(doc, "GPIO 관찰 기록표: 다섯 핀을 기록합니다", size=11, before=14, after=8)
-    grid(doc,
-         ["핀 번호", "관찰한 것", "내 추측(무엇이 연결됐을까요?)"],
-         [[p, "", ""] for p in ("18", "19", "23", "26", "27")],
-         widths=[2.4, 7.4, 7.8])
-    A("18 = LED 조명 · 19 = 환기팬 · 23 = 물 펌프 · 26 · 27 = 미배선(아무 일 없음). "
-      "미리 공개하지 않음(앱 채점 뒤 화면에 나옴). 2시간판 · 자르는 순서 2번은 실행하지 않는 핀만 "
-      "선생님이 23장에서 말로 알려 주고, 학생은 그 값을 적음.")
-    bullet(doc, f"입김 불기 전 습도 {BLANK} % → 입김 뒤 {BLANK} % (변화 {BLANK} %p)")
-    bullet(doc, f"물 주기(펌프 4초) 전 토양수분 {BLANK} % → 급수 뒤 {BLANK} % (변화 {BLANK} %p)")
-    A("입김 뒤 습도는 뚜렷이 오름. 토양수분은 급수 1회에 크게 오를 수 있음(예: 34% → 68%). 작은 흔들림은 센서 노이즈.")
-    guide_figure(doc, "sql.png", 16.8, label="SQL 문장 읽는 법")
-    bullet(doc, f"내 SELECT가 돌려준 행 수 {BLANK} 줄  ·  맨 윗줄 습도 {BLANK} %  "
-                f"·  가장 최근 시각 {BLANK*2}")
-    A("행 수 = limit 숫자(limit 5면 5줄). 맨 윗줄이 가장 최근 값.")
-    bullet(doc, f"버튼을 누르고 실물이 반응할 때까지 {BLANK} 초")
-    write_box(doc, "왜 바로가 아닐까요? (명령이 거치는 곳)", height_cm=1.6)
+    write_box(doc, "26·27번 핀에 신호를 보냈을 때는 아무 일이 없었습니다. 그 까닭과, "
+                   "핀이 하는 일을 정하는 것은 무엇인지 한 줄", height_cm=2.2 if key else 3.0)
+    A("26·27번에는 아무것도 연결하지 않았음(미배선). 핀이 하는 일은 핀 번호가 아니라 그 핀에 무엇을 연결했는지(배선)가 정함. "
+      "골든벨 7번과 같은 내용. 참고: 18 = LED 조명 · 19 = 환기팬 · 23 = 물 펌프.")
+    write_box(doc, "버튼을 누르면 실물은 몇 초 뒤에 반응합니다. 왜 바로가 아닐까요? (명령이 거치는 곳)",
+              height_cm=2.2 if key else 3.0)
     A("보통 10초 안팎. 명령이 데이터베이스를 거치고 보드가 주기적으로 읽어 가기 때문(폴링).")
+    # 앱 순서(⑤ 원격 제어 → ⑥ SELECT)대로 폴링 문항 뒤에 둔다. 한 걸음 더 ①·②도 이 표를 쓴다.
+    guide_figure(doc, "sql.png", 13.0 if key else 16.8, label="SQL 문장 읽는 법")
 
     deeper(doc, "보드와 데이터베이스의 속사정")
     # 한 줄로 이으면 「초당 ⏎ ___ 개」로 갈렸다. 계산 줄을 직접 내린다
-    bullet(doc, f"① count(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄\n"
+    _p_count = bullet(doc, f"① count(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄\n"
                 f"→ 늘어난 수 ÷ 30 = 초당 {BLANK} 개")
-    write_box(doc, "설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유", height_cm=1.6, indent=0.7)
+    write_box(doc, "설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유", height_cm=1.6 if key else 2.4, indent=0.7)
+    # 답지는 답 줄 때문에 한 걸음 더 전체가 한 덩어리로 다음 쪽에 넘어가 끝 두 문항만 또 그다음 쪽에 남았다.
+    # 답지에서만 ① 계산 줄과 그 아래 쓰기 칸 사이에서 쪽이 나뉠 수 있게 묶음을 푼다.
+    _p_count.paragraph_format.keep_with_next = not key
     A("예) 11,300 → 11,303이면 3 ÷ 30 ≈ 0.1/초(8~10초에 한 줄). 이유에 ‘보드가 한 번에 한 가지 일만 한다(블로킹)’ "
       "또는 ‘보낼 때마다 서버와 새로 연결한다’가 있으면 정답.")
-    bullet(doc, f"② 표가 두 개인 이유: sensor_readings 는{NBSP}{BLANK*3}, devices 는{NBSP}{BLANK*3}")
+    # ②·③은 쓰기 칸을 표·상자로 넓혀 둔다(밑줄 한 줄이면 이 묶음만 다음 쪽에 몇 줄로 남았다).
+    para(doc, "② 표가 두 개인 이유: 표마다 하는 일을 적습니다",
+         size=11, before=20, after=8, indent=0.35).paragraph_format.keep_with_next = True
+    grid(doc, ["표", "하는 일"], [["sensor_readings", ""], ["devices", ""]], widths=[4.6, 12.4])
     A("sensor_readings = 측정값을 계속 쌓음 · devices = 현재 상태를 덮어씀.")
     bullet(doc, f"③ 앱이 2초마다 ‘새 거 있어요?’ 하고 묻는 방식의 이름{NBSP}{BLANK*2}  ·  서버가 먼저 알려주는 방식의 이름{NBSP}{BLANK*2}")
-    bullet(doc, f"먼저 알려주는 쪽이 좋은 점 하나:{NBSP}{BLANK*6}", indent=0.7)
+    write_box(doc, "먼저 알려주는 쪽이 좋은 점 하나", height_cm=1.2 if key else 2.4, indent=0.7)
     A("폴링 / 푸시. 좋은 점: 즉시 알 수 있음 또는 헛질문이 없음.")
     bullet(doc, f"④ 켜고 끄기를 1초에 수백 번 반복해 밝기를 만드는 신호의 이름: {BLANK*2}")
     A("PWM(오늘 보드 펌웨어는 PWM을 쓰지 않음).")
 
-    # ── 활동 3 ─────────────────────────────────────────
-    section_icon(section(doc, act_title(3, "활동 3. STEP 4: 웹캠 촬영과 AI 판정"),
-            page_break=True),
-        "icon-camera.png")
-    # 활동 3은 칸이 셋뿐이라 한 쪽의 30%만 차고 나머지가 비었다. 칸 수는 그대로 두고
-    # 손으로 쓸 자리를 넓힌다: 신뢰도 둘은 표로, 「어떻게 했더니」는 쓰기 칸으로.
-    grid(doc, ["찍은 방법", "신뢰도(%)"],
-         [["가까이 · 밝게 찍었을 때", ""], ["멀리 · 어둡게 찍었을 때", ""]],
-         widths=[8.5, 8.5])
-    para(doc, "학습 범위 밖이면 퍼센트 대신 「범위 밖」으로 적습니다",
-         size=10, color=GREY, after=8, indent=0.35)
-    A("대체로 가까이·밝게 쪽이 높음.")
-    bullet(doc, "「판단보류」가 나온 적이 있나요? ( O / X )")
-    write_box(doc, "어떻게 했더니 판정이 됐나요?", height_cm=2.2 if key else 3.2, indent=0.7)
-    A("신뢰도 75% 미만이면 판단보류. 가까이·밝게·초점을 맞춰 다시 찍으면 대개 판정됨. 학습 범위 밖이면 잎이 화면을 가득 채우게 찍음.")
-    # (한 걸음 더, 전원): 앱 STEP 4 「한 걸음 더 (심화 · 전원)」 칸. 34장 「한 걸음 더」 3분에 전원이 한다(2026-10-18 본인 결정).
-    bullet(doc, f"(한 걸음 더, 전원) 「한 걸음 더」 칸의 HOLD 를{NBSP}{BLANK} 로 바꾸니 같은 사진의 "
-                f"판정이{NBSP}{BLANK*3} 로 달라졌습니다")
-    # "STEP 2 ⑦" 은 앱 내부 세부 단계 번호일 뿐 활동지 어디에도 나오지 않는다 · 활동지에 있는
-    # 이름(판단보류 기준 실험)으로 바꿔 부른다(FIX-SPEC r2 §2-SHEET-14).
-    A("낮추면(예: 0.6) 보류였던 사진이 판정되고, 높이면(예: 0.9) 판정되던 사진이 보류로 넘어감. 기본 HOLD = 0.75.")
-    A("참고: 학습 범위 밖 사진은 HOLD 를 낮춰도 보류. 저장·채점에 쓰는 기준 75%는 그대로.")
-
     # ── 활동 4 ─────────────────────────────────────────
-    section_icon(section(doc, act_title(4, "활동 4. 캡스톤: 변수에 이름 붙이고 규칙 쓰기"),
+    # 32~33장 미니 캡스톤 자동화. 수치는 펌웨어(firmware/src/main.cpp autoStep)와 같다:
+    # 펌프 4초 뒤 180초 쉼·연속 3회 한도, 끄는 쪽 AUTO_HYST 3%p(밝기 40 미만 켜짐 · 43 이상 꺼짐).
+    section_icon(section(doc, act_title(4, "활동 4. STEP 4: 미니 캡스톤 자동화"),
             page_break=True),
         "icon-rule.png")
-    para(doc, "① farm_data.py: 내가 붙인 아홉 개 이름", size=11, before=3, after=8, indent=0.35)
-    grid(doc,
-         ["뜻", "내가 쓴 이름", "뜻", "내가 쓴 이름"],
-         [["토양수분(%)", "", "비 예보(참/거짓)", ""],
-          ["공기 습도(%)", "", "병해 의심(참/거짓)", ""],
-          ["센서 온도(°C)", "", "해충 흔적(참/거짓)", ""],
-          ["바깥 기온(°C)", "", "열매 감지(참/거짓)", ""],
-          ["(없음)", "", "잎 시듦(참/거짓)", ""]],
-         widths=[4.2, 4.2, 4.6, 4.6])
-    A("soil · hum · temp · outside_temp / rain_forecast · disease · pest · fruit · wilting. "
-      "전부 소문자, 두 단어는 밑줄(_).")
-    # 위 표와 괘선이 겹치지 않게 그림 앞에 간격을 준다(FIX-SPEC r2 §2-SHEET-10).
-    guide_figure(doc, "rule.png", 16.8, before=10, label="자동화 규칙 한 줄")
-    para(doc, "② farm_rules.py: 내가 타이핑한 대표 규칙", size=11, before=20, after=8, indent=0.35)
-    grid(doc,
-         ["대표 규칙 코드 한 줄 (if 조건: 행동())", "왜 그 조건에 그 행동인가 (근거 한 줄)"],
-         [["", ""], ["", ""], ["", ""]],
-         widths=[9.0, 8.6])
-    A("② 표: if 조건: 행동() 형태(세미콜론 없음)이고 이름이 판서와 같으면 정답. 물 주기 조건은 hum이 아니라 soil.")
-    # "예) if soil < 40…" 줄은 뺀다 · 바로 위 rule.png 그림이 같은 예시를 이미 보여 준다(FIX-SPEC r2 §2-SHEET-10).
-    # "SQL은" 처럼 라틴 낱말과 조사 사이에 공백이 없으면 그 사이에서 줄이 갈리기도 한다
-    # ("F1도" 와 같은 문제, FIX-SPEC r2 §2-SHEET-7) · SQL 뒤에만 WJ 를 끼운다.
-    bullet(doc, f"오늘 친 세 언어의 끝맺음 (슬라이드 32): 자바스크립트는{NBSP}{BLANK*2} · SQL{WJ}은{NBSP}{BLANK*3} · 파이썬은{NBSP}{BLANK*3}")
-    A("자바스크립트 = 문장 끝 세미콜론 · SQL = 완성된 문장에 세미콜론 · 파이썬 = 콜론과 들여쓰기(세미콜론 없음).")
-    bullet(doc, "내 규칙이 실물을 움직였다면 체크:  □ LED   □ 환기팬   □ 펌프(급수 1회)")
-    A("실물 행동은 LED·환기팬·급수 세 가지. 실물 연동에서 fruit·wilting·pest는 늘 거짓이라 "
-      "그 규칙은 「대기」로 남음(고장 아님, 시뮬레이터에서 확인). 나머지 조건은 실제로 평가됨.")
-
-    deeper(doc, "시스템으로 보기")
-    bullet(doc, f"① 같은 잎, 다른 조건: 가까이·밝게 {BLANK} % vs 멀리·어둡게 {BLANK} % (활동 3에서 적은 값)")
-    _same_leaf_box = write_box(doc, "왜 달라질까요?", height_cm=2.2, indent=0.7)
-    if key:
-        _keep_block(_same_leaf_box._tbl, doc)
-    A("대체로 가까이·밝게가 높음(견본 촬영 조건과 비슷해서). 반대여도 ‘조건이 바뀌면 성능이 바뀐다’를 짚으면 정답.")
-    term_note(doc, "채터링(chattering): 경계값 근처에서 켜짐·꺼짐이 짧게 반복되는 현상")
-    # 「한 걸음 더」는 전원이지만 ② 이중 경계는 38장 결합 미션 ①을 마친 학생만 한다(앱·교안·대본과 같은 기준).
-    _p_hyst = para(doc, "② 이중 경계: 결합 미션 ①을 마친 학생만", size=10, color=GREY, before=20, after=4, indent=0.35)
-    _p_hyst.paragraph_format.keep_with_next = True
-    bullet(doc, "② 40% 근처의 채터링 막기: 화면의 「채터링과 이중 경계」 칸에 넣고 옮겨 적습니다").paragraph_format.space_before = Pt(4)
-    bullet(doc, f"켜는 경계 {BLANK} %", indent=0.7)
-    bullet(doc, f"끄는 경계 {BLANK} %", indent=0.7)
-    bullet(doc, f"완충 구간 {BLANK} %p", indent=0.7)
-    bullet(doc, f"경계를 두 개 두는 설계의 이름: {BLANK*2}", indent=0.7)
-    A("히스테리시스. 켜는 경계 < 끄는 경계면 통과(수치는 자유, 완충 구간 3%p 미만이면 앱이 되돌림). "
-      "② 이중 경계는 결합 미션 ①을 마친 학생만(못 했으면 빈칸).")
-    # 활동지는 ③부터 다음 쪽으로 보내 ④만 남던 짧은 쪽에 함께 배치한다.
-    write_box(doc, "③ 펌프는 왜 앱이 아니라 보드가 스스로 멈출까요?", height_cm=2.2,
-              page_break=not key)
+    write_box(doc, "① 자동화를 켜면 켤지 말지를 판단하는 곳은? ( 내 PC의 앱 / 보드 )\n"
+                   "그쪽이 판단하면 좋은 점 한 줄", height_cm=2.2 if key else 3.0)
+    A("보드. 앱 창을 닫거나 인터넷이 끊겨도 보드는 마지막으로 받은 기준값과 자기 센서값으로 "
+      "조명·환기·급수를 계속 판단함.")
+    write_box(doc, "② 펌프는 물을 4초 준 뒤 3분 동안 다시 주지 않습니다. 쉬지 않고 바로 다시 판단하면 "
+                   "무슨 일이 생길까요? 한 줄", height_cm=2.2 if key else 3.0)
+    A("물이 흙에 스며 토양수분 센서 값이 오르기까지 시간이 걸려, 센서가 아직 마른 값을 읽고 물을 또 줌(물이 넘침). "
+      "참고: 흙이 젖지 않은 채 연속 3번 주면 보드가 멈춤(센서가 빠졌거나 물통이 빈 경우의 안전장치).")
+    deeper(doc, "켜는 기준과 끄는 기준")
+    write_box(doc, "③ LED는 밝기 40%보다 어두우면 켜지고, 43%까지 밝아져야 꺼집니다.\n"
+                   "켜는 기준과 끄는 기준을 다르게 둔 까닭 한 줄", height_cm=2.2 if key else 3.0)
     bullet(doc, f"이 설계의 이름:{NBSP}{BLANK*2}", indent=0.7)
-    A("fail-safe. ‘앱·인터넷이 끊겨도 보드가 스스로 멈춘다’면 정답.")
-    A("참고: 보드는 4초 뒤 스스로 끄기 · 55초 안 재급수 거부 · 명령 자가 리셋. 앱은 60초 간격 · 연동 한 번에 5회.")
-    _p_and = para(doc, "④ 조건 두 개를 and 로 묶은 규칙 (예: 습도도 높고 온도도 높으면)",
-         size=11, after=8, indent=0.35)
-    _p_and.paragraph_format.keep_with_next = True
-    bullet(doc, f"if {BLANK*2} and {BLANK*2}: {BLANK*2}", indent=0.7)
-    bullet(doc, f"같은 내용을 규칙 두 개로 나눠 만들면 {BLANK} 가 됩니다", indent=0.7)
-    write_box(doc, "무엇이 달라지나요?", height_cm=2.2, indent=0.7)
-    A("예) if hum > 80 and temp > 30: fan_on(). 빈칸은 OR. and는 둘 다 참일 때만, 두 규칙은 한쪽만 참이어도 발동.")
-    _p_loop_diagram = para(doc, "⑤ 오늘의 순환도: 화살표마다 흐르는 것을 점선 칸에 적습니다 (측정값? 조회? 사진? 판정? 명령?)",
-         size=11, after=8, indent=0.35)
-    _p_loop_diagram.paragraph_format.keep_with_next = True
-    # 좌우 2cm 여백에 맞춰 본문 폭 17cm 안에 배치한다. 빈 칸의 인쇄 크기는 렌더 때 확인한다.
-    figure(doc, "loop.png", 16.8, label="오늘의 순환도")
-    # 「규칙→보드」가 화살표 뒤에서 갈리지 않게 화살표 양옆을 WJ 로 붙인다
-    A(("보드→DB: 측정값(INSERT) · DB→앱: 조회한 값(SELECT) · 앱→모델: 사진 · 모델→규칙: 판정(disease 등) · 규칙→보드: 명령(pump_on 등, 데이터베이스를 거쳐). "
-       "낱말이 달라도 흐름의 종류가 맞으면 정답.").replace("→", f"{WJ}→{WJ}"))
+    A("밝기가 40% 근처에서 오르내리면 켜짐과 꺼짐이 계속 반복(깜빡임)되므로 끄는 쪽에 3%p 여유를 둠. "
+      "히스테리시스(이중 경계). 습도 팬도 같은 방식(70% 넘으면 켜고 67% 이하에서 끔).")
 
-    # ── 활동 5: 심화 모듈(학생 실습) ────────────────────
-    #   활동 4 의 순환도 상자 바로 뒤에 이어 붙인다. 예전에는 새 쪽에서 시작했지만,
-    #   활동 5 가 실습 기록표로 커지면서 상자 하나만 남은 빈 쪽이 생겼다.
-    #   이제는 활동마다 새 쪽에서 시작하므로(지휘자 지시) 이 사정은 더 안 맞는다 · page_break=True 로 새 쪽을 연다.
-    section(doc, act_title(5, "활동 5. 두 데이터를 합쳐 결합 규칙을 직접 만듭니다"),
-            page_break=True)
-    # 한 줄로 이으면 「만 압니다」만 다음 줄로 떨어졌다. 둘째 문장 앞에서 줄을 직접 바꾼다
-    bullet(doc, f"① 잎만 보면 {BLANK*2} 만 알고, 흙만 보면 {BLANK*2} 만 압니다.\n"
-                f"둘을 합치면 {BLANK*2} 라고 말할 수 있습니다.")
-    A("잎만 보면 ‘노랗다(황화)’만, 흙만 보면 ‘젖었다’만. 둘을 합치면 ‘과습’.")
-    _p_leaf_matrix = para(doc, "② 같은 노란 잎, 흙 상태에 따라 달라지는 결론", size=11, before=14, after=8, indent=0.35)
-    _p_leaf_matrix.paragraph_format.keep_with_next = True
-    t6 = grid(doc, ["잎 판정", "흙 상태", "결론은?"],
-         [["노란 잎(황화)", "젖어 있음", ""],
-          ["노란 잎(황화)", "적정", ""],
-          ["노란 잎(황화)", "말라 있음", ""]],
-         widths=[5.0, 4.6, 8.0])
-    for i, soil_img in enumerate(("soil-wet.png", "soil-ok.png", "soil-dry.png"), start=1):
-        cell_icon(t6.rows[i].cells[0], "leaf.png")
-        cell_icon(t6.rows[i].cells[1], soil_img)
-    A("젖음 → 과습 · 적정 → 영양·기타 의심 · 마름 → 판단보류(신호가 엇갈려 단정하지 않음).")
-    # 활동지는 ③ 앞 나눔을 해제해 두 짧은 쪽을 합친다.
-    # 답지는 해설 분량이 있으므로 ③ 앞 나눔을 유지한다.
-    para(doc, "③ 캡스톤 「한 걸음 더: 결합 진단」 미션 ①을 만듭니다(②는 다 한 학생만). 변수 이름은 판서의 표에 있습니다",
-         size=11, before=14, after=8, indent=0.35, page_break=key)
-    grid(doc, ["미션", "내가 친 규칙 한 줄", "완성?"],
-         [["① 젖은 흙 + 병해 의심", "if", "O / X"],
-          ["② 마른 흙 + 시든 잎", "if", "O / X"]],
-         widths=[4.6, 10.0, 2.8])
-    A("if soil > 60 and disease: notify()  ·  if soil < 40 and wilting: give_water()  (행동은 자유). "
-      "미션 ①이 되면 통과.")
-    A("참고: 미션 ① 「흙이 젖었는데 AI가 병해를 의심하면 → 과습을 의심한다」는 교안 결합 판정 매트릭스 첫 줄 "
-      "「병해 (+과습 경고)」의 과습 경고. ②까지 하면 화면 아래에 「결합 규칙 2/2」.")
-    bullet(doc, "④ 시뮬레이터의 「폭우」·「병해 발생」을 눌러 봅니다. 규칙이 반응한 쪽에 체크: "
-                "□ 하나만 눌렀을 때  □ 둘 다 눌렀을 때")
-    A("둘 다 눌렀을 때만 발동(and).")
-    # 한 줄로 이으면 「계산한 ⏎ 답,」으로 갈렸다. 둘째 칸 앞에서 줄을 직접 바꾸고, 첫 줄이 넘치지 않게 첫 빈칸을 한 칸 줄인다
-    bullet(doc, f"⑤ 슬라이드의 두 칸(실제 서비스 예시): "
-                f"「수분 상태 판정」은{NBSP}{BLANK*2} 로 계산한 답,\n"
-                f"「AI 종합 소견」은{NBSP}{BLANK*3} 가 사람의 말로 쓴 것입니다")
-    A("정해진 조합표(규칙) / 생성형 AI.")
-    bullet(doc, "⑥ AI를 믿을 수 있게 만드는 규칙 세 가지")
-    bullet(doc, f"모를 땐 {BLANK*2}      · 없는 값은 {BLANK*2}      · 오래된 센서값은 {BLANK*2}", indent=0.7)
-    A("판단보류한다 · 지어내지 않는다(환각 방지) · 밝힌다(STEP 3 화면도 50초 넘게 새 값이 없으면 "
-      "「50초 넘게 새 값이 없어요. 보드의 전원과 화면(LCD)을 확인해 보세요.」를 띄움)")
-
-    # ── 활동 6: 캡스톤 대결(덱 40-a ③ AI 공통 시험 · 40-b ④·⑤ 자동 스마트팜 대결) ──
-    #   점수는 방마다 달라 답지에 예시 숫자를 쓰지 않는다. 2시간판은 대결을 한 판만 하므로
-    #   학생 문구는 「하지 않은 대결은 비워 둡니다」로 둔다(학생은 몇 시간판인지 모른다).
-    #   칸 머리는 번호 대신 낱말로 쓴다: 캡스톤 화면의 ③·④·⑤ 번호와 섞이지 않게(교안 12절과 같은 이름).
-    section_icon(section(doc, act_title(6, "활동 6. 캡스톤 대결: AI 공통 시험과 자동 스마트팜 대결"),
+    # ── 활동 5 ─────────────────────────────────────────
+    # 34장 AI 성능 대결(맞힘 10 · 판단보류 7 · 틀림 0, 학습에 쓰지 않은 잎 10장 · 딸기 9장).
+    section_icon(section(doc, act_title(5, "활동 5. AI 성능 대결"),
             page_break=True),
-        "icon-rule.png")
-    para(doc, "공통 시험", size=11, before=3, after=8, indent=0.35)
-    bullet(doc, f"내 점수 {BLANK} 점", indent=0.7)
-    bullet(doc, f"맞힘 {BLANK} 장  ·  판단보류 {BLANK} 장  ·  틀림 {BLANK} 장", indent=0.7)
-    A("점수 = 맞힘 × 10 + 판단보류 × 7 (틀림 0점). 세 장수의 합 = 시험 사진 장수. "
-      "점수는 선생님이 시험을 마감한 뒤 화면에 나옴.")
-    write_box(doc, "판단보류 7점의 까닭: 틀림(0점)보다 높은 까닭 한 줄", height_cm=2.2 if key else 3.2)
-    A("모를 때 보류하면 잘못된 판단(예: 병든 잎을 건강하다고 해 약을 안 침)으로 생기는 손해를 막음. "
-      "결정이 사람에게 돌아가 다시 확인할 수 있음. 활동 5 ⑥ 「모를 땐 판단보류」와 같은 원칙.")
-    para(doc, "대결 점수 (하지 않은 대결은 비워 둡니다)", size=11, before=14, after=8, indent=0.35)
-    bullet(doc, f"병해 대결 {BLANK} 점", indent=0.7)
-    bullet(doc, f"생육 대결 가상 순수익 {BLANK} 원", indent=0.7)
-    A("병해 대결 = 병 없이 지킨 포기 − 헛걸음 · 전기 · 마른 흙 시간(100점 만점). 생육 대결 = 수확 × 품질 − 물 · 전기 · 헛걸음 인건비. "
-      "2시간판은 대결을 한 판만 하므로 한 칸이 빈칸이어도 정상.")
-    para(doc, "바꾼 규칙: 점수를 올리려고 바꾸거나 더한 규칙 한 줄", size=11, before=14, after=8, indent=0.35)
-    bullet(doc, f"if {BLANK*4}: {BLANK*2}", indent=0.7)
-    write_box(doc, "다시 돌리니 점수가 어떻게 달라졌나요?", height_cm=2.2 if key else 3.2, indent=0.7)
-    A("예) if hum > 80: fan_on() 으로 병든 포기가 줄어듦, if disease: notify() 로 병을 일찍 찾음. "
-      "물을 항상 주거나 LED를 항상 켜면 비용 때문에 순수익이 줄어듦. 점수는 방마다 다르니 규칙과 결과가 맞으면 정답.")
-
-    # ── 활동 7: 마지막 장(덱 46-a)의 열린 질문 ──────────────
-    #   과학관 모티브 「이야기가 시작되는 곳」으로 여는 정답 없는 질문 두 개. 수업 마지막
-    #   3분(기본판 예비 시간, 3시간판은 시간표 안 3분)에 각자 적는다(짝 활동·발표 없음). 답지에는 정답 대신 채점 포인트만 둔다.
-    #   제목·안내·Q1 물음을 keep_with_next 로 묶어 두므로 상자가 쪽 경계에서 갈라져도 물음과는
-    #   떨어지지 않는다. 활동마다 새 쪽에서 시작하기로 하면서(지휘자 지시) 앞 쪽에 남는 여백은
-    #   사용자가 원한 넉넉한 여백으로 그대로 둔다.
-    _p_q = section(doc, act_title(7, "활동 7. 이야기가 시작되는 곳: AI가 틀리면 누구 책임일까 (3시간판)"),
-                   page_break=True)
-    _p_q.paragraph_format.keep_with_next = True   # 제목은 안내문과만 붙인다(Q1까지 묶으면 앞쪽에 큰 빈 자리가 생긴다)
-    _p_q1 = para(doc, "Q1. 내가 가르친 AI가 「건강한 잎」이라 했는데 사실은 병이었다면, 책임은 누구에게 있을까요? "
-                 "(가르친 사람 · 규칙을 쓴 사람 · 판정을 믿고 약을 안 친 농부)",
-                 size=11, before=2, after=8, indent=0.35)
-    _p_q1.paragraph_format.keep_with_next = True
-    draw_box(doc, height_cm=3.0, label="내 생각 (누구에게, 왜)")
-    A("정답 없음. 누구를 골랐든 이유가 한 줄이라도 있으면 통과.")
-    _p_q2 = para(doc, "Q2. 신뢰도 75% 아래면 「판단보류」입니다. AI가 ‘모르겠어요’라고 말하게 한 것은 잘한 일일까요? "
-                 "그때 결정은 다시 사람에게 돌아옵니다.",
-                 size=11, before=20, after=8, indent=0.35)
-    _p_q2.paragraph_format.keep_with_next = True
-    draw_box(doc, height_cm=3.0, label="내 생각 (잘한 일인지, 그러면 누가 결정하는지)")
-    # "STEP 2 ⑦" 은 앱 내부 세부 단계 번호일 뿐 활동지 어디에도 나오지 않는다 · 활동지에 있는
-    # 이름(활동 1의 판단보류 기준 실험)으로 바꿔 부른다(FIX-SPEC r2 §2-SHEET-14).
-    A("정답 없음. ‘모르겠다고 말하게 한 것’과 ‘그 뒤 누가 결정하는지’를 둘 다 다루면 통과.")
+        "icon-ai.png")
+    write_box(doc, "① 틀리면 0점인데 판단보류는 7점입니다. 판단보류를 틀림보다 높게 치는 까닭 한 줄",
+              height_cm=3.6 if key else 4.5)
+    A("모를 때 보류하면 사람이 다시 확인할 수 있어, 아는 척 틀려서 생기는 손해(병든 잎을 건강하다고 해 약을 안 침, "
+      "덜 익은 딸기를 땀)를 막음. 맞힘(10점)보다 낮은 까닭은 사람이 다시 봐야 하는 품이 들기 때문.")
+    write_box(doc, "② 대결 시험지는 학습에 쓰지 않은 사진으로만 만들었습니다.\n"
+                   "학습에 쓴 사진으로 시험하면 무엇이 문제일까요? 한 줄", height_cm=3.6 if key else 4.5)
+    A("외운 사진으로 시험하면 점수가 실력보다 높게 나옴(홀드아웃과 같은 이유). 처음 보는 사진을 맞혀야 실력.")
 
     # 수업 전·후 셀프체크(O/X)는 2026-10-21 본인 결정으로 활동지·답지에서 뺐다(활동지는 중요한 이론만).
 
@@ -1148,11 +961,11 @@ def extract_activity_pages(pdf_path: Path) -> dict[int, int]:
     reader = pypdf.PdfReader(str(pdf_path))
     for i, page in enumerate(reader.pages, start=1):
         text = page.extract_text() or ""
-        for n in range(1, 8):
+        for n in range(1, 6):
             if n in page_map:
                 continue
             # 제목은 칩 「활동 N」 + 「 · 」 + 「STEP …」 꼴(마침표 없음, 가운뎃점을 빼먹으면 답지 쪽 표시가 통째로 빠진다). 「활동지 활동 1 칸」 같은 본문 언급과 가르려고 뒤 낱말까지 본다.
-            if re.search(rf"활동 {n}[.·\s\u2060]+(STEP|캡스톤|두 데이터|이야기)", text):
+            if re.search(rf"활동 {n}[.·\s\u2060]+(STEP|AI 성능 대결)", text):
                 page_map[n] = i
     return page_map
 
