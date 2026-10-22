@@ -557,13 +557,14 @@ function CompareStat({
   baseAcc: number;
   baseCorrect: number;
   expLabel: string;
-  expAcc: number;
+  /** 없으면 비교 학습 중 — 오른쪽 칸을 「학습 중…」으로 채운다 */
+  expAcc?: number;
   /** 같은 시험 문제를 채점한 결과 — 차이는 반올림한 % 끼리 빼지 않고 맞힌 장수 차로 낸다(91.7−83.3 = 8.4 가 아니라 실제 차이 8.3) */
-  expResults: ExpResult[];
+  expResults?: ExpResult[];
   lang: Lang;
 }) {
-  const expCorrect = expResults.filter((r) => r.ok).length;
-  const delta = Math.round(((baseCorrect - expCorrect) / Math.max(1, expResults.length)) * 1000) / 10;
+  const expCorrect = expResults?.filter((r) => r.ok).length ?? 0;
+  const delta = Math.round(((baseCorrect - expCorrect) / Math.max(1, expResults?.length ?? 0)) * 1000) / 10;
   return (
     <div className="mt-4">
       <div className="grid grid-cols-2 gap-3 max-w-md">
@@ -573,10 +574,14 @@ function CompareStat({
         </div>
         <div className="rounded-xl bg-bg-main p-4">
           <p className="text-xs font-bold text-txt3">{expLabel}</p>
-          <p className="text-3xl font-extrabold text-txt2 leading-none mt-1.5">{expAcc}%</p>
+          {expResults ? (
+            <p className="text-3xl font-extrabold text-txt2 leading-none mt-1.5">{expAcc}%</p>
+          ) : (
+            <p className="text-xl font-extrabold text-txt3 leading-[30px] mt-1.5">{pick(lang, "학습 중…", "Training…")}</p>
+          )}
         </div>
       </div>
-      <p className="text-xs text-txt3 mt-2">
+      {expResults && <p className="text-xs text-txt3 mt-2">
         {delta > 0
           ? pick(lang, `검증 정확도가 ${delta}%p 떨어졌어요.`, `Validation accuracy dropped by ${delta} points.`)
           : delta < 0
@@ -586,7 +591,43 @@ function CompareStat({
               `It actually rose ${Math.abs(delta)} points. Random sampling can turn out this way.`
             )
           : pick(lang, "점수가 같았어요.", "The scores were the same.")}
-      </p>
+      </p>}
+    </div>
+  );
+}
+
+// ⑥ 비교 학습 진행 — epoch n/N 만큼 채운다(버튼 글자의 「epoch n/N」과 같은 값)
+function EpochBar({ done, total, lang }: { done: number; total: number; lang: Lang }) {
+  return (
+    <div
+      role="progressbar"
+      aria-label={pick(lang, "비교 학습 진행", "Comparison training progress")}
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={done}
+      className="mt-3 h-2 w-full max-w-xl overflow-hidden rounded-full bg-g5"
+    >
+      <div className="h-full rounded-full bg-g3 transition-[width] duration-300" style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }} />
+    </div>
+  );
+}
+
+// 실험에 넣은 사진 줄 — ⑥ ①-B 라벨을 뒤집은 사진, ⑨ 건강한 잎 상자에 더한 사진. 사진 아래 띠에 붙은 라벨을 적는다
+function TaggedThumbs({ title, thumbs, tag, color }: { title: string; thumbs: readonly string[]; tag: string; color: string }) {
+  return (
+    <div className="mt-4">
+      <p className="text-xs font-bold text-txt3 mb-1.5">{title}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {thumbs.map((thumb, i) => (
+          <div key={i} className="flex w-14 flex-col rounded-md overflow-hidden border-2" style={{ borderColor: color }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
+            <img src={thumb} alt="" className="w-full h-[52px] object-cover" />
+            <span className="flex-1 text-white text-xs font-bold text-center leading-4 py-0.5 break-keep" style={{ background: color }}>
+              {tag}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -759,6 +800,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
   // ── ⑥ 데이터 품질 실험 (임시 헤드로만 학습 — 저장 모델은 안 건드림) ──
   const [expPhase, setExpPhase] = useState<null | "A" | "B">(null);
+  const [expBN, setExpBN] = useState(0); // 지금 돌고 있는 ①-B 의 오염 장수
   const expRunId = useRef(0);
   const [expProgress, setExpProgress] = useState<[number, number]>([0, 0]);
   const [expA, setExpA] = useState<{
@@ -926,6 +968,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [biasAfter, setBiasAfter] = useState<BiasRun | null>(null);
   const [biasReveal, setBiasReveal] = useState(false);
   const [biasBusy, setBiasBusy] = useState<null | "test" | "fix">(null);
+  const [biasFixProgress, setBiasFixProgress] = useState<[number, number]>([0, 0]);
   const biasTestSet = useRef<{ thumb: string; emb: Float32Array }[] | null>(null);
 
   const running =
@@ -1535,6 +1578,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     const t = await ensureTrainer();
 
     setExpPhase(mode);
+    if (mode === "B") setExpBN(nBad);
     setOpError(null);
     const epochsUsed = trainedEpochs.current; // 본 학습과 같은 반복 횟수로 공정 비교
     setExpProgress([0, epochsUsed]);
@@ -1650,16 +1694,18 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // ━━━ ⑨ 데이터 편향 찾기 ━━━
   //   bias_test(판정만)와 bias_fix(학습에 더함)는 서로 다른 사진이다. 공부한 사진으로 시험 보지 않게.
   //   ② 촬영 거르기도 이 함수로 견본(클래스 키)을 받는다.
-  const loadManifestImages = async (key: string) => {
+  const loadManifestImages = async (key: string, onProgress?: (done: number, total: number) => void) => {
     const t = await ensureTrainer();
     const res = await fetch("/train-samples/manifest.json");
     if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
     const files = ((await res.json()) as Record<string, string[]>)[key] ?? [];
     if (files.length === 0) throw new Error(`manifest has no ${key}`);
     const out: { thumb: string; emb: Float32Array }[] = [];
+    onProgress?.(0, files.length);
     for (const file of files) {
       const url = `/train-samples/${key}/${file}`;
       out.push({ thumb: url, emb: await t.embedImage(await t.loadImageEl(url)) });
+      onProgress?.(out.length, files.length);
       await t.nextFrame();
     }
     return out;
@@ -1715,9 +1761,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
   const addBiasFix = async () => {
     setBiasBusy("fix");
+    setBiasFixProgress([0, 0]);
     setOpError(null);
     try {
-      const fix = await loadManifestImages("bias_fix");
+      const fix = await loadManifestImages("bias_fix", (done, total) => setBiasFixProgress([done, total]));
       setSamples((s) => ({
         ...s,
         healthy: [
@@ -3470,7 +3517,16 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     ? pick(lang, "실험 ①-A 다시 돌리기", "Run experiment 1-A again")
                     : pick(lang, `실험 ①-A 시작: 클래스당 ${expAPlannedLabel}장으로 학습`, `Start experiment 1-A: train on ${expAPlannedLabel} per class`)}
                 </button>
-                {expA && finalAcc != null && (
+                {expPhase === "A" && <EpochBar done={expProgress[0]} total={expProgress[1]} lang={lang} />}
+                {expPhase === "A" && finalAcc != null ? (
+                  <CompareStat
+                    baseLabel={pick(lang, `전체 데이터 ${trainCount}장`, `Full data (${trainCount})`)}
+                    baseAcc={finalAcc}
+                    baseCorrect={gradedCorrect}
+                    expLabel={pick(lang, `클래스당 ${expAPlannedLabel}장`, `${expAPlannedLabel} per class`)}
+                    lang={lang}
+                  />
+                ) : expA && finalAcc != null && (
                   <>
                     <CompareStat
                       baseLabel={pick(lang, `전체 데이터 ${trainCount}장`, `Full data (${trainCount})`)}
@@ -3573,34 +3629,30 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       disabled={running}
                       className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {expPhase === "B"
+                      {expPhase === "B" && expBN === n
                         ? pick(lang, `비교 학습 중… epoch ${expProgress[0]}/${expProgress[1]}`, `Comparison training… epoch ${expProgress[0]}/${expProgress[1]}`)
                         : pick(lang, `${n}장 오염해 학습`, `Train with ${n} flipped`)}
                     </button>
                   ))}
                 </div>
                 {expPhase === "A" && <p role="status" className="text-xs text-txt3 mt-2">{pick(lang, "실험 ①-A가 끝나면 라벨 오염 실험을 시작할 수 있어요.", "Start the label experiment after Experiment 1-A finishes.")}</p>}
-                {expB && finalAcc != null && (
+                {expPhase === "B" && <EpochBar done={expProgress[0]} total={expProgress[1]} lang={lang} />}
+                {expPhase === "B" && finalAcc != null ? (
+                  <CompareStat
+                    baseLabel={pick(lang, "라벨이 전부 맞을 때", "All labels correct")}
+                    baseAcc={finalAcc}
+                    baseCorrect={gradedCorrect}
+                    expLabel={pick(lang, `라벨 ${expBN}장 오염`, `${expBN} label(s) flipped`)}
+                    lang={lang}
+                  />
+                ) : expB && finalAcc != null && (
                   <>
-                    <div className="mt-4">
-                      <p className="text-xs font-bold text-txt3 mb-1.5">
-                        {pick(lang, `라벨을 뒤집은 사진 ${expB.nBad}장`, `${expB.nBad} photo(s) with flipped labels`)}
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {expB.thumbs.map((thumb, i) => (
-                          <div
-                            key={i}
-                            className="flex w-14 flex-col rounded-md overflow-hidden border-2 border-red"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
-                            <img src={thumb} alt="" className="w-full h-[52px] object-cover" />
-                            <span className="flex-1 bg-red text-white text-xs font-bold text-center leading-4 py-0.5 break-keep">
-                              {pick(lang, "라벨 뒤집음", "flipped")}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                    <TaggedThumbs
+                      title={pick(lang, `라벨을 뒤집은 사진 ${expB.nBad}장`, `${expB.nBad} photo(s) with flipped labels`)}
+                      thumbs={expB.thumbs}
+                      tag={pick(lang, "라벨 뒤집음", "flipped")}
+                      color="var(--color-red)"
+                    />
                     <CompareStat
                       baseLabel={pick(lang, "라벨이 전부 맞을 때", "All labels correct")}
                       baseAcc={finalAcc}
@@ -4327,7 +4379,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       >
                         <Upload className="w-4 h-4 shrink-0" />
                         {biasBusy === "fix"
-                          ? pick(lang, "사진 특징 뽑는 중…", "Extracting embeddings…")
+                          ? biasFixProgress[1] > 0
+                            ? pick(lang, `사진 특징 뽑는 중… ${biasFixProgress[0]}/${biasFixProgress[1]}`, `Extracting embeddings… ${biasFixProgress[0]}/${biasFixProgress[1]}`)
+                            : pick(lang, "사진 특징 뽑는 중…", "Extracting embeddings…")
                           : biasFixCount > 0
                           ? pick(lang, `여러 각도 건강한 잎 ${biasFixCount}장 더했어요`, `Added ${biasFixCount} healthy leaves from many angles`)
                           : pick(lang, "여러 각도로 찍은 건강한 잎 더하기", "Add healthy leaves from many angles")}
@@ -4347,6 +4401,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                           : pick(lang, "다시 학습하고 채점하기", "Train again and grade")}
                       </button>
                     </div>
+                    {biasFixCount > 0 && (
+                      <TaggedThumbs
+                        title={pick(lang, `건강한 잎 상자에 더한 사진 ${biasFixCount}장`, `${biasFixCount} photos added to Healthy leaf`)}
+                        thumbs={(samples.healthy ?? []).filter((x) => x.source === "보충").map((x) => x.thumb)}
+                        tag={clsName(CLASS_DEFS[0], lang)}
+                        color={CLASS_DEFS[0].color}
+                      />
+                    )}
 
                     {biasBefore && biasAfter && (
                       <div className="mt-5">
@@ -4418,6 +4480,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       ),
     },
   ].filter((s) => !isRipeness || !LEAF_ONLY_STEPS.has(s.key));
+  // 두 모델이 다 저장되면 카메라 판정 바로 앞 단계(딸기 ⑤ · 잎 ⑨)의 「다음」이 「카메라 판정하기 ›」가 되고 늘 열린다. 판정은 저장된 두 모델을
+  //   다시 불러 쓰므로 ⑤ 채점 화면(메모리)이 없어도 된다. 예전에는 새로고침·모드 전환 뒤 딸기 ⑤ 가 잠겨 잎 ⑩ 으로 돌아가야 판정할 수 있었다
+  if (modelAcc.leaf != null && modelAcc.ripeness != null)
+    Object.assign(steps[steps.length - 2], { ready: true, nextLabel: pick(lang, "카메라 판정하기 ›", "Camera check ›") });
 
   // ━━━ 위저드 ✓·열림을 실제 데이터로 맞춘다 (준호 M3·태윤 L3) ━━━
   //   StepWizard(공용)는 ✓·위치를 저장분에서 그대로 복원한다. 사진·학습은 메모리라 새로고침하면 사라지는데 ✓와 칩이 남아

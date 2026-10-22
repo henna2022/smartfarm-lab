@@ -28,6 +28,8 @@ export interface WizardSubStep {
   ready?: boolean;
   /** 다음 버튼이 잠겨 있을 때 옆에 보여줄 안내 한 줄 */
   readyHint?: string;
+  /** 「다음 ›」 대신 쓸 버튼 글자 (예: STEP 2 카메라 판정 바로 앞의 「카메라 판정하기 ›」) */
+  nextLabel?: string;
   /** 건너뛰어도 되는 단계 표시 */
   optional?: boolean;
   content: React.ReactNode;
@@ -275,7 +277,7 @@ export function StepWizard({
               aria-describedby={!ready && cur.readyHint ? `${headingId}-nexthint` : undefined}
               className="inline-flex items-center gap-1.5 text-base font-extrabold text-white bg-g1 rounded-2xl px-8 py-3.5 disabled:opacity-40 active:scale-[0.98] transition shrink-0"
             >
-              {pick(lang, "다음 ›", "Next ›")}
+              {cur.nextLabel ?? pick(lang, "다음 ›", "Next ›")}
             </button>
           </div>
         )}

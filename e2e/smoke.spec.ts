@@ -473,6 +473,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     };
 
     // 잎: 견본 → 내 모종 4장(진짜 잎이라 학습에 들어간다) → ③ → ④ → ⑤. ⑤ 만으로는 STEP 2 완료가 아니다
+    const toCamera = page.getByRole("button", { name: "카메라 판정하기 ›" });
     await loadAll(["건강한 잎", "병해 잎"]);
     await page.getByRole("button", { name: "웹캠 켜기" }).click();
     const shootLeaf = page.getByRole("button", { name: /건강한 잎으로 캡처$/ });
@@ -485,6 +486,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.locator("#model-status-leaf")).toHaveText(/^모델 [\d.]+%$/);
     await expect(page.locator("#model-status-ripeness")).toHaveText("모델 없음");
     expect((await readState(page)).stations.yolo.active).toBe(false);
+    await expect(toCamera).toHaveCount(0); // 딸기 모델이 없으니 「다음 ›」 그대로
 
     // 딸기로 바꾼다 — ⑤ 평가로 잎 모델을 저장했으니 묻지 않고, 잎 모델은 남는다
     let asked = "";
@@ -500,7 +502,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await loadAll(["덜 익음", "반쯤 익음", "다 익음"]);
     await passWebcamStep(page);
     await trainAndGrade();
-    await next.click();
+    // 두 모델이 다 준비되면 딸기 ⑤ 의 다음 버튼이 「카메라 판정하기 ›」. 새로고침으로 ⑤ 채점 화면이 사라져도 열려 있다
+    //   (예전에는 잠겨 잎 ⑩ 으로 돌아가야 판정할 수 있었다)
+    await expect(toCamera).toBeEnabled();
+    await expect(next).toHaveCount(0);
+    page.once("dialog", (d) => d.accept()); // 새로고침 확인(불러온 사진이 지워져요)
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible({ timeout: 60_000 });
+    await expect(toCamera).toBeEnabled({ timeout: 90_000 });
+    await toCamera.click();
     await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
     await expect(page.getByRole("button", { name: "6단계 카메라 판정" })).toHaveAttribute("aria-current", "step");
     const meta = await page.evaluate((room) => [
@@ -903,6 +913,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 실험 A — 클래스당 4장으로 다시 학습(임시 헤드), 실측 비교 숫자가 나란히 뜬다
     await page.getByRole("button", { name: /실험 ①-A 시작/ }).click();
+    // 학습 중에는 epoch 진행 막대와 「학습 중…」 칸, 끝나면 둘 다 사라지고 점수
+    const expBar = page.getByRole("progressbar", { name: "비교 학습 진행" });
+    await expect(expBar).toBeVisible();
+    await expect(page.getByText("학습 중…", { exact: true })).toBeVisible();
     // 결론 문구는 결과에 따라 갈린다 — 정확도가 떨어졌으면 "배울 재료가 부족해요",
     // 올랐으면 "이번 판은 적은 데이터가 더 나았네요…", 같으면 "두 모델의 점수가 같았어요…". 홀드아웃이 24장뿐이라
     // 뒤의 둘도 나올 수 있으므로 셋 중 하나가 뜨는 것으로 검증한다.
@@ -912,6 +926,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         .first()
     ).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText("전체 데이터 76장")).toBeVisible(); // 견본 100장 − 시험 24장(②에서 가짜 카메라 화면은 막힘)
+    await expect(expBar).toHaveCount(0);
+    await expect(page.getByText("학습 중…", { exact: true })).toHaveCount(0);
     // 나란히 비교 라벨 — 실험 기록 표에도 같은 문구가 있어 first()로 짚는다
     await expect(page.getByText("클래스당 4장", { exact: true }).first()).toBeVisible();
 
@@ -1057,6 +1073,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("heading", { name: "3. 데이터 편향" })).toBeVisible();
     await page.getByRole("button", { name: "여러 각도로 찍은 건강한 잎 더하기" }).click();
     await expect(page.getByRole("button", { name: "여러 각도 건강한 잎 20장 더했어요" })).toBeVisible({ timeout: 60_000 });
+    const addedTitle = page.getByText("건강한 잎 상자에 더한 사진 20장", { exact: true });
+    await expect(addedTitle).toBeVisible();
+    await expect(addedTitle.locator("xpath=following-sibling::div[1]//img")).toHaveCount(20);
     await page.getByRole("button", { name: "다시 학습하고 채점하기" }).click();
     await expect(page.getByText("건강한 잎 새 사진", { exact: true })).toBeVisible({ timeout: 120_000 });
     // 다시 학습한 모델도 ⑤와 같은 길로 채점·기록된다 (실험 로그 2건, 혼동행렬은 이번 모델 24건)
