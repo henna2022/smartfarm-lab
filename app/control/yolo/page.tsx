@@ -46,7 +46,7 @@ import {
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, judgementLabel, taskMetaKey, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, OUT_OF_SCOPE_NOTE, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, judgementLabel, taskMetaKey, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill, useTestMode } from "@/lib/testMode";
 import {
   StationTitle,
@@ -1741,55 +1741,36 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     if (acc != null) await runBiasTest("after", acc);
   };
 
-  const diagnose = async () => {
+  // ⑧ 진단 — 시험 문제 한 장(무작위) 또는 웹캠 한 장. 웹캠은 ② 촬영과 같은 스트림·전처리(중앙 정사각형 224×224)이고,
+  //   ⑩ 카메라 판정처럼 학습 범위 검사를 한다(학습 사진과 너무 다르면 「학습 범위 밖」 보류). 사진은 이 컴퓨터 밖으로 나가지 않는다.
+  const diagnose = async (fromCam: boolean) => {
     const head = headRef.current;
-    if (!head || judging || holdout.length === 0) return;
+    const video = videoRef.current;
+    if (!head || judging || (fromCam ? !video || video.videoWidth === 0 : holdout.length === 0)) return;
     setJudging(true);
     setOpError(null);
     try {
       const t = await ensureTrainer();
-      const { sample } = holdout[Math.floor(Math.random() * holdout.length)];
-      const pred = await t.predictEmbedding(head, sample.emb, classNames, { skipScope: sample.source === "견본" });
+      let pred: Prediction;
+      let thumb: string;
+      if (fromCam) {
+        const canvas = t.snapshotToCanvas(video!);
+        pred = await t.predictImage(head, canvas, classNames);
+        thumb = canvas.toDataURL("image/jpeg", 0.85);
+      } else {
+        const { sample } = holdout[Math.floor(Math.random() * holdout.length)];
+        pred = await t.predictEmbedding(head, sample.emb, classNames, { skipScope: sample.source === "견본" });
+        thumb = sample.thumb;
+      }
       const d = diagnosisOf(pred, isRipeness, classNames);
       setDiagPercent(d.percent);
       setDiagOutOfScope(!!pred.outOfScope);
       insertDiagnosis(room, { crop: "딸기", label: d.label, confidence: pred.outOfScope ? null : pred.confidence });
-      setLastDiagThumb(sample.thumb);
+      setLastDiagThumb(thumb);
     } catch {
       setOpError(pick(lang, "판정에 실패했어요. 다시 눌러보세요.", "Diagnosis failed: try again."));
     }
     setJudging(false);
-  };
-
-  // ━━━ ⑧ 내 사진으로 진단 — 파일 하나를 골라 그 자리에서 판정한다 ━━━
-  //   ▸ 홀드아웃 무작위 진단과 같은 모델(headRef)을 쓰되, 입력만 학생이 고른 사진.
-  //   ▸ 사진은 이 컴퓨터 안에서만 읽고 계산한다 — 어디로도 전송되지 않는다.
-  const diagnoseFile = async (file: File | undefined) => {
-    const head = headRef.current;
-    if (!file || !head || judging) return;
-    if (!file.type.startsWith("image/")) {
-      setOpError(pick(lang, "이미지 파일만 넣을 수 있어요 (jpg·png 등).", "Only image files are allowed (jpg, png, etc.)."));
-      return;
-    }
-    setJudging(true);
-    setOpError(null);
-    const url = URL.createObjectURL(file);
-    try {
-      const t = await ensureTrainer();
-      const img = await t.loadImageEl(url);
-      const canvas = t.snapshotToCanvas(img); // 중앙 정사각형 224×224 — 학습·평가와 같은 전처리
-      const pred = await t.predictImage(head, canvas, classNames);
-      const d = diagnosisOf(pred, isRipeness, classNames);
-      setDiagPercent(d.percent);
-      setDiagOutOfScope(!!pred.outOfScope);
-      insertDiagnosis(room, { crop: "딸기", label: d.label, confidence: pred.outOfScope ? null : pred.confidence });
-      setLastDiagThumb(canvas.toDataURL("image/jpeg", 0.85));
-    } catch {
-      setOpError(pick(lang, "판정에 실패했어요. 다른 사진으로 다시 시도해 보세요.", "Diagnosis failed: try a different photo."));
-    } finally {
-      URL.revokeObjectURL(url);
-      setJudging(false);
-    }
   };
 
   // ━━━ 실험 ③ 「AI는 어디를 봤을까」 ━━━
@@ -4006,20 +3987,21 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   {pick(
                     lang,
                     <>
-                      <b>내 모델</b>에 시험 문제 한 장을 무작위로 넣어봐요. 신뢰도가{" "}
+                      시험 문제 한 장을 무작위로 넣거나 웹캠으로 한 장 찍어 <b>내 모델</b>로 진단해요. 신뢰도가{" "}
                       <b>{HOLD_THRESHOLD}% 미만</b>
                       {isRipeness ? <>이어도 이웃 두 단계로 좁혀지면 구간으로, 그것도 안 되면 {holdLabelText(lang)}로 남겨요.</> : <>이면 {holdLabelText(lang)}로 남겨요.</>}
                     </>,
                     <>
-                      Feed <b>your model</b> a random test question. Below{" "}
+                      Diagnose a random test question or one webcam shot with <b>your model</b>. Below{" "}
                       <b>{HOLD_THRESHOLD}% confidence</b>{" "}
                       {isRipeness ? <>it still gives a range if two neighboring stages cover the answer, otherwise {holdLabelText(lang)}.</> : <>it says {holdLabelText(lang)}.</>}
                     </>
                   )}
                 </p>
+                <StopWebcamOnLeave stop={stopWebcam} />
                 <div className="flex flex-wrap gap-3 items-center">
                   <button
-                    onClick={diagnose}
+                    onClick={() => diagnose(false)}
                     disabled={judging}
                     className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -4027,26 +4009,56 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     {judging ? pick(lang, "판정 중…", "Judging…") : pick(lang, (isRipeness ? "새 딸기 사진 진단하기" : "새 잎 사진 진단하기"), (isRipeness ? "Diagnose a new strawberry photo" : "Diagnose a new leaf photo"))}
                   </button>
 
-                  {/* 내 사진으로 진단 — ①의 addFiles 와 같은 label+sr-only input 패턴, 단일 파일 */}
-                  <label
-                    className={`inline-flex items-center gap-2 border-2 border-dashed border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl transition ${
-                      judging ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:border-g3 hover:text-g1"
-                    }`}
-                  >
-                    <Upload className="w-4 h-4 shrink-0" />
-                    {pick(lang, "내 사진으로 진단하기", "Diagnose with my photo")}
-                    <input
-                      type="file"
-                      accept="image/*"
+                  {/* 카메라로 진단 — ② 촬영과 같은 웹캠(startWebcam·camBlocked). 켠 뒤 한 장씩 찍어 진단한다 */}
+                  {webcam === "on" ? (
+                    <>
+                      <button
+                        onClick={() => diagnose(true)}
+                        disabled={judging || !camReady}
+                        className="inline-flex items-center gap-2 border-2 border-g1 bg-g5 text-g1 font-extrabold text-base px-6 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <Camera className="w-4 h-4 shrink-0" />
+                        {pick(lang, "카메라로 진단하기", "Diagnose with the camera")}
+                      </button>
+                      <button
+                        onClick={stopWebcam}
+                        aria-label={pick(lang, "웹캠 끄기", "Turn off webcam")}
+                        className="text-txt3 border border-brd rounded-xl px-3 py-3 hover:border-g3"
+                      >
+                        <VideoOff className="w-4 h-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      onClick={startWebcam}
                       disabled={judging}
-                      className="sr-only"
-                      onChange={(e) => {
-                        void diagnoseFile(e.target.files?.[0]);
-                        e.target.value = ""; // 같은 파일을 다시 골라도 onChange 가 뜨도록
-                      }}
-                    />
-                  </label>
+                      className="inline-flex items-center gap-2 border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl transition hover:border-g3 hover:text-g1 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Video className="w-4 h-4 shrink-0" />
+                      {camBlocked ? pick(lang, "웹캠 다시 켜기", "Try the webcam again") : pick(lang, "웹캠 켜기", "Turn on webcam")}
+                    </button>
+                  )}
                 </div>
+                {camBlocked && !camReady && (
+                  <p role="status" className="text-sm text-txt2 mt-2">
+                    {webcam === "on"
+                      ? pick(lang, "카메라가 켜졌는데 화면이 안 들어와요. 선생님께 알려 주세요.", "The camera turned on but no picture is coming through. Tell your teacher.")
+                      : camDenied
+                      ? pick(lang, "카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.", "Camera permission is blocked, so the webcam can't open. Tell your teacher.")
+                      : pick(lang, "웹캠을 열 수 없어요. 선생님께 알려 주세요.", "Couldn't open the webcam. Tell your teacher.")}
+                  </p>
+                )}
+                {webcam === "on" && (
+                  <video
+                    ref={attachVideo}
+                    autoPlay
+                    playsInline
+                    muted
+                    onLoadedData={() => setCamReady(true)}
+                    aria-label={pick(lang, "웹캠 미리보기", "Webcam preview")}
+                    className="mt-4 w-full max-w-md rounded-xl border border-brd bg-txt aspect-video object-cover"
+                  />
+                )}
 
                 {lastDiag && lastDiagThumb && (
                   <div
@@ -4068,11 +4080,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                           <p className="text-sm text-txt2 mt-1.5">
                             {/* 학습 범위 밖(학습한 사진들과 너무 다른 사진)이면 신뢰도와 상관없이 그 이유를 먼저 말한다 */}
                             {diagOutOfScope || lastDiag.label === OUT_OF_SCOPE_LABEL || (lastDiag.confidence ?? 0) >= HOLD_THRESHOLD
-                              ? pick(
-                                  lang,
-                                  "학습 사진과 충분히 닮지 않아 판정하지 않았어요.",
-                                  "This photo isn't similar enough to the training photos, so it did not judge it."
-                                )
+                              ? OUT_OF_SCOPE_NOTE[lang]
                               : pick(
                                   lang,
                                   `신뢰도 ${lastDiag.confidence}%: ${HOLD_THRESHOLD}% 미만${isRipeness ? "이고 이웃 두 단계로도 좁혀지지 않아" : "이라"} 판정을 보류했어요.`,
@@ -4132,7 +4140,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               table="diagnoses"
               columns={DIAG_COLUMNS}
               rows={state.diagnoses}
-              emptyHint={isRipeness ? pick(lang, "'새 딸기 사진 진단하기'를 누르면 결과가 쌓여요.", "Tap 'Diagnose a new strawberry photo' to start stacking results.") : pick(lang, "'새 잎 사진 진단하기'를 누르면 결과가 쌓여요.", "Tap 'Diagnose a new leaf photo' to start stacking results.")}
+              emptyHint={isRipeness ? pick(lang, "'새 딸기 사진 진단하기'를 누르면 결과가 쌓여요.", "Tap 'Diagnose a new strawberry photo' to start stacking results.") : pick(lang, "'새 잎 사진 진단하기'나 '카메라로 진단하기'를 누르면 결과가 쌓여요.", "Tap 'Diagnose a new leaf photo' or 'Diagnose with the camera' to start stacking results.")}
               format={diagFormat}
             />
           </aside>

@@ -645,12 +645,20 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await next.click();
     await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").press("End");
     await next.click();
+    // 웹캠이 막힌 자리: 카메라 진단은 이유만 말하고, 데이터 사진 진단으로 ⑨ 까지 간다
+    const denied = page.getByText("카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.");
+    await expect(denied).toBeVisible();
+    await page.getByRole("button", { name: "웹캠 다시 켜기" }).click();
+    await expect(denied).toBeVisible();
+    await expect(page.getByRole("button", { name: "카메라로 진단하기" })).toHaveCount(0);
     for (let i = 1; i <= 15; i++) {
       await page.getByRole("button", { name: "새 잎 사진 진단하기", exact: true }).click();
       await expect.poll(async () => (await readState(page)).diagnoses.length).toBe(i);
     }
     const labels: string[] = (await readState(page)).diagnoses.map((d: { label: string }) => d.label);
     expect(labels.filter((l) => l.includes("학습 범위 밖"))).toEqual([]);
+    await next.click();
+    await expect(page.getByRole("heading", { name: "데이터 편향 찾기" })).toBeVisible();
   });
 
   test("딸기 익음 모드: 3단계 학습·평가, 데이터 실험 없이 카메라 판정으로", async ({ page }) => {
@@ -983,6 +991,52 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         expect(d.label.startsWith("판단보류")).toBe(true);
       }
     }
+
+    // ⑧ 카메라로 진단 — ② 와 같은 웹캠. 가짜 카메라(캔버스)에 견본 잎을 비추면 학습 범위 안, 빈 화면이면 학습 범위 밖
+    await page.evaluate(() => {
+      const w = window as unknown as { __camSrc: string };
+      w.__camSrc = "/train-samples/healthy/healthy_01.jpg";
+      navigator.mediaDevices.getUserMedia = async () => {
+        const c = document.createElement("canvas");
+        c.width = 640;
+        c.height = 480;
+        const ctx = c.getContext("2d")!;
+        const img = new Image();
+        let cur = "";
+        const draw = async () => {
+          if (!w.__camSrc) return void ctx.fillRect(0, 0, 640, 480);
+          if (cur !== w.__camSrc) {
+            cur = w.__camSrc;
+            img.src = cur;
+            await img.decode().catch(() => undefined);
+          }
+          ctx.drawImage(img, 80, 0, 480, 480);
+        };
+        await draw();
+        setInterval(draw, 100);
+        return c.captureStream(10);
+      };
+    });
+    await expect(page.getByRole("button", { name: "카메라로 진단하기" })).toHaveCount(0); // 웹캠을 켜야 찍는다
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    const camDiagBtn = page.getByRole("button", { name: "카메라로 진단하기" });
+    await expect(camDiagBtn).toBeEnabled({ timeout: 30_000 });
+    await camDiagBtn.click();
+    await expect.poll(async () => (await readState(page)).diagnoses.length, { timeout: 30_000 }).toBe(6);
+    state = await readState(page);
+    const camDiag = state.diagnoses[5];
+    expect(DIAG_LABELS).toContain(camDiag.label);
+    expect(camDiag.label).not.toBe("판단보류 · 학습 범위 밖");
+    expect(camDiag.confidence).toBeGreaterThanOrEqual(0);
+    await expect(page.getByAltText("방금 진단한 잎 사진")).toBeVisible();
+    await expect(page.getByRole("cell", { name: `${camDiag.confidence}%`, exact: true }).first()).toBeVisible(); // diagnoses 표에 쌓였다
+    await page.evaluate(() => ((window as unknown as { __camSrc: string }).__camSrc = ""));
+    await page.waitForTimeout(500);
+    await camDiagBtn.click();
+    await expect.poll(async () => (await readState(page)).diagnoses.length, { timeout: 30_000 }).toBe(7);
+    state = await readState(page);
+    expect(state.diagnoses[6]).toMatchObject({ crop: "딸기", label: "판단보류 · 학습 범위 밖", confidence: null });
+    await expect(page.getByText("학습한 사진들과 많이 달라 판단하지 않았어요.")).toBeVisible();
 
     // 19장 발산 실험: ⑤까지 마친 뒤 learningRate 0.1 로 다시 학습해도 임시 학습이라 ⑤ 결과·⑨ 잠금은 그대로
     await page.getByRole("button", { name: "4단계 학습" }).click();
