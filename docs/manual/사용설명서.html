@@ -449,6 +449,18 @@
   .air .section-title { margin-top: 16pt; }
   .air .hairline + .section-title, .air .hairline + .step-label { margin-top: 0; }
   .side-note { font-size: 9pt; color: var(--ink2); line-height: 1.7; }
+  /* 5장 시간 배분: 구간별 비중 막대 */
+  .share-chart { display: grid; gap: 0; margin-top: 5mm; word-break: keep-all; }
+  .share-head, .share-row { display: grid; grid-template-columns: 55mm 17mm minmax(0, 1fr) 18mm; align-items: center; column-gap: 3mm; }
+  .share-head { font-size: 10pt; font-weight: 600; color: var(--ink2); background: var(--g5); padding: 2.5mm 3mm; }
+  .share-row { min-height: 15.5mm; padding: 3.5mm 3mm; border-bottom: 1px solid var(--g5); font-size: 10.5pt; line-height: 1.5; }
+  .share-name { font-weight: 600; }
+  .share-ch { color: var(--ink2); font-size: 9.5pt; }
+  .share-track { height: 8mm; background: var(--g5); border-radius: 2px; overflow: hidden; }
+  .share-bar { display: block; height: 100%; background: var(--g2); border-radius: 2px; }
+  .share-row.core .share-bar { background: var(--g1); }
+  .share-row.rest .share-bar { background: var(--g5); border: 1.5px dashed var(--g2); box-sizing: border-box; }
+  .share-pct { text-align: right; font-size: 11pt; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -462,7 +474,7 @@
 <span class="brand-word">스마트팜 실습실</span>
 </div>
 <h1 class="cover-title">수업 진행·사용 설명서</h1>
-<p class="cover-subtitle">고등학생 대상 웹앱 실습실 운영 (교사용) · 150분 수업</p>
+<p class="cover-subtitle">고등학생 대상 웹앱 실습실 운영 (교사용)</p>
 <div class="version-pill">2026년 10월판</div><dl class="cover-definitions">
 <dt>이 문서는</dt><dd>수업 진행·사용법과 문제 해결</dd>
 <dt>읽는 멘트는</dt><dd>「07 수업대본」(워드)</dd>
@@ -492,7 +504,7 @@
 <div class="toc-row" data-toc-target="ch2"><span class="toc-num">2.</span><span class="toc-title-txt">수업 전 준비</span><span class="toc-desc">기술 담당자 · 선생님 체크리스트</span><span class="toc-leader"></span><span class="toc-page">5</span></div>
 <div class="toc-row" data-toc-target="ch3"><span class="toc-num">3.</span><span class="toc-title-txt">접속과 방 배정</span><span class="toc-desc">아이콘으로 열기 · 방 고르기 · 재배정</span><span class="toc-leader"></span><span class="toc-page">8</span></div>
 <div class="toc-row" data-toc-target="ch4"><span class="toc-num">4.</span><span class="toc-title-txt">화면 구성</span><span class="toc-desc">허브 · STEP 1~4 · AI 성능 대결 · 골든벨</span><span class="toc-leader"></span><span class="toc-page">10</span></div>
-<div class="toc-row" data-toc-target="ch5"><span class="toc-num">5.</span><span class="toc-title-txt">수업 진행</span><span class="toc-desc">150분 시간표 · 자르는 순서</span><span class="toc-leader"></span><span class="toc-page">24</span></div>
+<div class="toc-row" data-toc-target="ch5"><span class="toc-num">5.</span><span class="toc-title-txt">수업 진행</span><span class="toc-desc">시간 배분(비중) · 자르는 순서</span><span class="toc-leader"></span><span class="toc-page">24</span></div>
 <div class="toc-row" data-toc-target="ch6"><span class="toc-num">6.</span><span class="toc-title-txt">선생님 화면</span><span class="toc-desc">보드 현황 · 리더보드 · AI 성능 대결 · 초기화 · 테스트 모드</span><span class="toc-leader"></span><span class="toc-page">26</span></div>
 <div class="toc-row" data-toc-target="ch7"><span class="toc-num">7.</span><span class="toc-title-txt">문제 해결</span><span class="toc-desc">증상별 조치</span><span class="toc-leader"></span><span class="toc-page">32</span></div>
 <div class="toc-row" data-toc-target="ch8"><span class="toc-num">8.</span><span class="toc-title-txt">부록</span><span class="toc-desc">문서 지도 · 기술 담당자 카드</span><span class="toc-leader"></span><span class="toc-page">36</span></div>
@@ -515,12 +527,12 @@
 <div class="page-inner">
 <div class="chapter-head"><span class="chapter-chip">1.</span><span class="chapter-title">시스템 한눈에</span></div>
 <div class="hairline"></div>
-<div class="section-title"><span class="bar"></span>수업 흐름 (150분)</div>
+<div class="section-title"><span class="bar"></span>수업 흐름</div>
 <div class="flow-row journey">
 <span class="flow-chip">도입 · 접속</span><span class="flow-arrow">›</span>
 <span class="flow-chip">STEP 1 날씨</span><span class="flow-arrow">›</span>
 <span class="flow-chip">STEP 2 잎 모델</span><span class="flow-arrow">›</span>
-<span class="flow-chip rest">휴식 7분</span><span class="flow-arrow">›</span>
+<span class="flow-chip rest">휴식</span><span class="flow-arrow">›</span>
 <span class="flow-chip">딸기 모델 · 카메라 판정</span><span class="flow-arrow">›</span>
 <span class="flow-chip">STEP 3 센서 · 보드</span><span class="flow-arrow">›</span>
 <span class="flow-chip">STEP 4 자동화</span><span class="flow-arrow">›</span>
@@ -1114,36 +1126,31 @@ STEP 4에서 켠 자동화는 대결 · 골든벨 동안 그대로 돌아, 흙 �
 <!-- ============================================================ -->
 <div class="page" data-chapter="ch5">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">5.</span><span class="chapter-title">수업 진행: 150분 시간표</span></div>
+<div class="chapter-head"><span class="chapter-chip">5.</span><span class="chapter-title">수업 진행: 시간 배분</span></div>
 <div class="hairline"></div>
-<table class="doc-table schedule-150">
-<tr><th>구간</th><th>장</th><th class="num">분</th><th class="num">시각</th></tr>
-<tr><td>도입</td><td>01~04</td><td class="num">5</td><td class="num">00:00~05:00</td></tr>
-<tr class="rest"><td>예비(도입 끝)</td><td></td><td class="num">1</td><td class="num">05:00~06:00</td></tr>
-<tr><td>접속 · 방 선택</td><td>05</td><td class="num">4</td><td class="num">06:00~10:00</td></tr>
-<tr><td>STEP 1 공공데이터 날씨</td><td>06~10</td><td class="num">9</td><td class="num">10:00~19:00</td></tr>
-<tr class="rest"><td>예비(STEP 1 끝, 인증키 따라잡기)</td><td></td><td class="num">3</td><td class="num">19:00~22:00</td></tr>
-<tr><td>STEP 2 잎 질병 모델(①~⑨)</td><td>11~22</td><td class="num">47</td><td class="num">22:00~69:00</td></tr>
-<tr class="rest"><td>휴식(앱 창은 켜 둠)</td><td></td><td class="num">7</td><td class="num">69:00~76:00</td></tr>
-<tr><td>STEP 2 딸기 익음 모델(①~⑤)</td><td>23</td><td class="num">9</td><td class="num">76:00~85:00</td></tr>
-<tr><td>STEP 2 카메라 판정 · 익음 정도</td><td>24~25</td><td class="num">6</td><td class="num">85:00~91:00</td></tr>
-<tr><td>STEP 3 IoT 센서 · 실물 보드</td><td>26~30</td><td class="num">26</td><td class="num">91:00~117:00</td></tr>
-<tr><td>STEP 4 미니 캡스톤 자동화</td><td>31~33</td><td class="num">12</td><td class="num">117:00~129:00</td></tr>
-<tr class="rest"><td>예비(허브 4/4 확인 · 따라잡기)</td><td></td><td class="num">3</td><td class="num">129:00~132:00</td></tr>
-<tr><td>AI 성능 대결</td><td>34</td><td class="num">9</td><td class="num">132:00~141:00</td></tr>
-<tr><td>마무리 골든벨</td><td>35</td><td class="num">6</td><td class="num">141:00~147:00</td></tr>
-<tr><td>대학 연계 · 진로 · 인사</td><td>36~38</td><td class="num">2</td><td class="num">147:00~149:00</td></tr>
-<tr class="rest"><td>예비(수업 끝)</td><td></td><td class="num">1</td><td class="num">149:00~150:00</td></tr>
-<tr><td><b>합계</b></td><td></td><td class="num"><b>150</b></td><td></td></tr>
-</table>
+<p class="body-text">수업 길이는 선생님에 따라 다릅니다. 길이가 달라도 구간마다 쓰는 몫은 아래 비중을 따릅니다. 막대가 길수록 시간을 많이 두는 구간입니다.</p>
+<div class="share-chart">
+<div class="share-head"><span>구간</span><span>장</span><span></span><span>비중</span></div>
+<div class="share-row"><span class="share-name">도입 · 접속</span><span class="share-ch">01~05장</span><span class="share-track"><span class="share-bar" style="width:16.7%"></span></span><span class="share-pct">약 5%</span></div>
+<div class="share-row"><span class="share-name">STEP 1 공공데이터 날씨</span><span class="share-ch">06~10장</span><span class="share-track"><span class="share-bar" style="width:16.7%"></span></span><span class="share-pct">약 5%</span></div>
+<div class="share-row core"><span class="share-name">STEP 2 잎 모델</span><span class="share-ch">11~22장</span><span class="share-track"><span class="share-bar" style="width:100.0%"></span></span><span class="share-pct">약 30%</span></div>
+<div class="share-row"><span class="share-name">STEP 2 딸기 모델 · 카메라 판정</span><span class="share-ch">23~25장</span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
+<div class="share-row"><span class="share-name">STEP 3 실물 보드</span><span class="share-ch">26~30장</span><span class="share-track"><span class="share-bar" style="width:66.7%"></span></span><span class="share-pct">약 20%</span></div>
+<div class="share-row"><span class="share-name">STEP 4 자동화</span><span class="share-ch">31~33장</span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
+<div class="share-row"><span class="share-name">AI 성능 대결</span><span class="share-ch">34장</span><span class="share-track"><span class="share-bar" style="width:16.7%"></span></span><span class="share-pct">약 5%</span></div>
+<div class="share-row"><span class="share-name">골든벨 · 마무리</span><span class="share-ch">35~38장</span><span class="share-track"><span class="share-bar" style="width:16.7%"></span></span><span class="share-pct">약 5%</span></div>
+<div class="share-row rest"><span class="share-name">휴식 · 여유</span><span class="share-ch"></span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
+</div>
 <ul class="dot-list mt-4">
-<li>시각은 「경과 분:초」(00:00 = 수업 시작). 쓰지 않은 예비는 기다리지 않고 다음 구간을 바로 시작합니다.</li>
-<li><b>「한 걸음 더」</b>는 전원이 하고 자르지 않습니다: 21장 9분 · 30장 3.5분 · 33장 3분. 시간이 끝나면 못 한 칸은 비워 둔 채 넘어갑니다.</li>
+<li><b>STEP 2 잎 모델</b>이 가장 큰 구간이고, <b>STEP 3 실물 보드</b>가 그다음입니다.</li>
+<li><b>휴식</b>은 잎 모델을 마친 뒤(22장 뒤) 짧게, 앱 창은 켜 둔 채 쉽니다.</li>
+<li><b>여유</b>는 도입 끝 · STEP 1 끝 · STEP 4 끝(허브 4/4 확인) · 수업 끝에 나눠 둡니다. 쓰지 않은 여유는 기다리지 않고 다음 구간을 바로 시작합니다.</li>
+<li><b>「한 걸음 더」</b>(21 · 30 · 33장)는 자르지 않습니다.</li>
 </ul>
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
-<span class="right"><span class="page-num">24</span> / <span class="page-total">1</span></span>
+<span class="right"><span class="page-num">25</span> / <span class="page-total">1</span></span>
 </div>
 </div>
 
@@ -1152,34 +1159,31 @@ STEP 4에서 켠 자동화는 대결 · 골든벨 동안 그대로 돌아, 흙 �
 <div class="chapter-head"><span class="chapter-chip">5.</span><span class="chapter-title">수업 진행: 밀릴 때 자르는 순서</span></div>
 <div class="hairline"></div>
 <table class="doc-table">
-<tr><th style="width:9%">순서</th><th>무엇을</th><th class="num">회수</th><th class="num">점검</th></tr>
-<tr><td>1</td><td>실험 ①-B(라벨 오염)는 19장 화면으로 설명, 앱은 ①-A만</td><td class="num">2분</td><td class="num">40:00</td></tr>
-<tr><td>2</td><td>(5분 이상 밀렸을 때만) 실험 ④는 값을 한 번만 바꿔 학습, 나머지는 16장 시연 기록표로</td><td class="num">3분</td><td class="num">40:00</td></tr>
-<tr><td>3</td><td>휴식 7분 → 5분</td><td class="num">2분</td><td class="num">69:00</td></tr>
-<tr><td>4</td><td>GPIO 23번(펌프)은 실행하지 않고 29장 「나머지 핀 결과」로 설명</td><td class="num">2분</td><td class="num">91:00</td></tr>
-<tr><td>5</td><td>대결 재도전 생략, 전자칠판 순위 1분</td><td class="num">3분</td><td class="num">129:00</td></tr>
-<tr><td>6</td><td>(최후) 36 · 37장 생략, 38장 인사 한 문장</td><td class="num">1.5분</td><td class="num">129:00</td></tr>
+<tr><th style="width:9%">순서</th><th>무엇을</th><th style="width:22%">구간</th></tr>
+<tr><td>1</td><td>실험 ①-B(라벨 오염)는 19장 화면으로 설명, 앱은 ①-A만</td><td>STEP 2 잎 모델</td></tr>
+<tr><td>2</td><td>(많이 밀렸을 때만) 실험 ④는 값을 한 번만 바꿔 학습, 나머지는 16장 시연 기록표로</td><td>STEP 2 잎 모델</td></tr>
+<tr><td>3</td><td>휴식을 더 짧게</td><td>휴식</td></tr>
+<tr><td>4</td><td>GPIO 23번(펌프)은 실행하지 않고 29장 「나머지 핀 결과」로 설명</td><td>STEP 3</td></tr>
+<tr><td>5</td><td>대결 재도전 생략, 전자칠판 순위만 짧게</td><td>AI 성능 대결</td></tr>
+<tr><td>6</td><td>(최후) 36 · 37장 생략, 38장 인사 한 문장</td><td>마무리</td></tr>
 </table>
 <div class="callout">
 <span class="callout-title">밀렸을 때</span>
 <ol class="steps">
-<li>회수: 1~5번 12분 · 6번까지 13.5분. 예비 8분과 합쳐 최대 21.5분</li>
-<li>점검은 네 번: 16장 시작(40:00) · 휴식 들어갈 때(69:00) · STEP 3 시작(91:00) · STEP 4 끝(129:00)</li>
+<li>위에서부터 차례로 자릅니다. 먼저 여유를 쓰고, 그래도 모자랄 때 자릅니다</li>
+<li>점검은 네 번: 실험 ④(16장)를 시작할 때 · 잎 모델을 마치고 쉬기 전 · STEP 3를 시작할 때 · STEP 4를 마칠 때</li>
 <li>그 자리에서 줄이고, 다음 구간에서 만회하지 않습니다</li>
 <li>자르지 않는 것: 설명 블록, 「한 걸음 더」, 22장 편향 찾기, 23장 진짜 딸기 촬영, 24장 카메라 판정</li>
-<li>회차가 120분 · 180분으로 잡히면 별도 판을 만들지 않고 이 순서로 줄이거나 예비로 씁니다</li>
+<li>수업이 짧게 잡힌 날은 별도 판을 만들지 않고 이 순서로 줄입니다. 길게 잡힌 날은 남는 시간을 여유로 씁니다</li>
 </ol>
 </div>
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
-<span class="right"><span class="page-num">25</span> / <span class="page-total">1</span></span>
+<span class="right"><span class="page-num">26</span> / <span class="page-total">1</span></span>
 </div>
 </div>
 
-<!-- ============================================================ -->
-<!-- 6장 선생님 화면 -->
-<!-- ============================================================ -->
 <div class="page manual-boards board-layout" data-chapter="ch6">
 <div class="page-inner">
 <div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 보드 현황</span></div>
@@ -1408,7 +1412,7 @@ STEP 4에서 켠 자동화는 대결 · 골든벨 동안 그대로 돌아, 흙 �
 <table class="doc-table">
 <tr><th style="width:30%">증상</th><th>조치</th></tr>
 <tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">STEP 3 · IoT 센서</td></tr>
-<tr><td><b>SQL 실행이 계속 오류</b></td><td>정상 학습 과정. <b>3분 룰</b>: 3분이 지나거나 오류가 두 번 연속이면 손을 들게 해 위치만 가리킴. 여러 줄로 나눠 쳐도 통과.</td></tr>
+<tr><td><b>SQL 실행이 계속 오류</b></td><td>정상 학습 과정. 오류가 두 번 연속이면 손을 들게 해 위치만 가리킴. 여러 줄로 나눠 쳐도 통과.</td></tr>
 <tr><td><b>LCD · GPIO에 <span class="nowrap">「선생님 준비 후 열려요」</span></b></td><td>기술 담당자에게 migration-003 실행 요청. 실행 후 새로고침하면 그 자리에서 이어짐.</td></tr>
 <tr><td><b>GPIO 실행 버튼이 잠김</b></td><td>정상. 보드가 신호를 처리할 때까지(보통 10~16초, 최대 30초).</td></tr>
 <tr><td><b>23번(펌프)인데 반응 없음</b></td><td>침수 방지 쿨다운. 화면이 알려 주는 초만큼 기다렸다 재시험.</td></tr>
@@ -1435,7 +1439,7 @@ STEP 4에서 켠 자동화는 대결 · 골든벨 동안 그대로 돌아, 흙 �
 <table class="doc-table">
 <tr><th style="width:30%">증상</th><th>조치</th></tr>
 <tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">AI 성능 대결</td></tr>
-<tr><td><b>「STEP 1~4를 모두 마치면 열려요. 지금 n/4」</b></td><td>허브에서 연결 안 된 STEP 카드부터 마침(4/4 확인은 129:00 예비).</td></tr>
+<tr><td><b>「STEP 1~4를 모두 마치면 열려요. 지금 n/4」</b></td><td>허브에서 연결 안 된 STEP 카드부터 마침(STEP 4 끝 여유에서 4/4 확인).</td></tr>
 <tr><td><b>「STEP 2에서 잎 모델이나 딸기 모델을 학습해요.」</b></td><td>이 PC에 저장된 모델이 없음. STEP 2에서 ⑤ 평가까지 다시.</td></tr>
 <tr><td><b>「코드가 맞지 않아요.」 / 「자리 코드를 다시 넣어요.」</b></td><td>방 번호와 종이가 맞는지, 오늘 코드표인지 확인. 위 자리 코드 칸에 다시 넣음.</td></tr>
 <tr><td><b>「잠시 뒤 다시 도전해요.」</b></td><td>방마다 1분에 6번까지. 1분 기다림.</td></tr>
@@ -1471,7 +1475,7 @@ STEP 4에서 켠 자동화는 대결 · 골든벨 동안 그대로 돌아, 흙 �
 <tr><td><b>02 수업교안</b></td><td>상세 교안(타임라인 · 활동지 근거)</td></tr>
 <tr><td><b>03 활동지</b> · <b>04 활동지 답지</b></td><td>활동 1~5, 학생 배부용 · 교사용 답지</td></tr>
 <tr><td><b>05 방배정표</b></td><td>학생 이름과 방 번호를 미리 채우는 표</td></tr>
-<tr><td><b>06 수업슬라이드</b></td><td>51장(시간표 안 38장 + 보강 13장). 폴더 안 <span class="chip-code">index.html</span> 더블클릭, 인터넷 없이도 열림(영상만 새 탭)</td></tr>
+<tr><td><b>06 수업슬라이드</b></td><td>51장(본 장 38장 + 보강 13장). 폴더 안 <span class="chip-code">index.html</span> 더블클릭, 인터넷 없이도 열림(영상만 새 탭)</td></tr>
 <tr><td><b>07 수업대본</b> (워드)</td><td>그대로 읽는 수업 대본</td></tr>
 <tr><td><b>08 1분 문제해결 카드</b></td><td>수업 중 증상별 조치 요약(교사용)</td></tr>
 <tr><td><b>09 딸기 익음 사진</b></td><td>예비 인쇄물. 모종에 없는 익음 단계를 찍을 때(자리마다 한 장, 컬러)</td></tr>
