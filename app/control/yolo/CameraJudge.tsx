@@ -10,6 +10,7 @@ import { insertCameraFrame, getLockedRoom, useRoomState, type CameraRow } from "
 import {
   HOLD_LABEL,
   OUT_OF_SCOPE_LABEL,
+  OUT_OF_SCOPE_NOTE,
   TASK_DEFS,
   judgementLabel,
   judgementName,
@@ -54,11 +55,17 @@ const CAM_COLUMNS = [
 
 export function CameraJudge({
   room,
+  task,
   onJudged,
+  onGoTrain,
 }: {
   room: string;
+  /** 지금 위저드의 모드 — 없는 모델 중 다른 모드 것만 「학습하러 가기」를 보인다 */
+  task: TaskKey;
   /** 두 모델이 모두 판정했을 때 — 두 모델의 홀드아웃 정확도를 넘긴다 */
   onJudged: (accuracy: Record<TaskKey, number>) => void;
+  /** 「학습하러 가기」 — 그 모드로 바꾼다 */
+  onGoTrain: (mode: TaskKey) => void;
 }) {
   const lang = useLang();
   const state = useRoomState(room);
@@ -184,13 +191,27 @@ export function CameraJudge({
       <div className="bg-bg-card rounded-2xl border border-brd p-5 sm:p-6 shadow-sm min-w-0 space-y-4">
         {/* 두 모델의 정확도는 위 모드 버튼에 보인다 — 여기서는 없는 모델만 말한다(하나라도 없으면 촬영 잠금) */}
         {models && !ready && (
-          <p className="text-sm font-bold text-[#B45309]">
-            {pick(
-              lang,
-              `${MODES.filter((m) => typeof models[m] !== "object").map((m) => MODE_NAME[m][0]).join("·")} 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.`,
-              `Finish step 5 for the ${MODES.filter((m) => typeof models[m] !== "object").map((m) => MODE_NAME[m][1].toLowerCase()).join(" and ")} model to judge.`
-            )}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-sm font-bold text-[#B45309]">
+              {pick(
+                lang,
+                `${MODES.filter((m) => typeof models[m] !== "object").map((m) => MODE_NAME[m][0]).join("·")} 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.`,
+                `Finish step 5 for the ${MODES.filter((m) => typeof models[m] !== "object").map((m) => MODE_NAME[m][1].toLowerCase()).join(" and ")} model to judge.`
+              )}
+            </p>
+            {MODES.filter((m) => m !== task && typeof models[m] !== "object").map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => onGoTrain(m)}
+                className="text-sm font-extrabold text-g1 border-2 border-g1 rounded-xl px-4 py-2 hover:bg-g5"
+              >
+                {m === "ripeness"
+                  ? pick(lang, "딸기 익음 모델 학습하러 가기", "Go train the strawberry ripeness model")
+                  : pick(lang, "잎 모델 학습하러 가기", "Go train the leaf model")}
+              </button>
+            ))}
+          </div>
         )}
 
         {cam === "on" ? (
@@ -278,12 +299,14 @@ export function CameraJudge({
                       {aiLabelText(judgementLabel(pred, isRipe, classNames), lang)}
                     </dd>
                     <dd className="min-h-5 text-sm leading-relaxed text-pretty text-txt2">
-                      {[
-                        !pred.outOfScope && !pred.range && pick(lang, `신뢰도 ${pred.confidence}%`, `Confidence ${pred.confidence}%`),
-                        isRipe && (!pred.hold || pred.range) && pick(lang, `익음 정도 약 ${ripenessPercent(pred.probs)}%`, `About ${ripenessPercent(pred.probs)}% ripe`),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {pred.outOfScope
+                        ? OUT_OF_SCOPE_NOTE[lang]
+                        : [
+                            !pred.range && pick(lang, `신뢰도 ${pred.confidence}%`, `Confidence ${pred.confidence}%`),
+                            isRipe && (!pred.hold || pred.range) && pick(lang, `익음 정도 약 ${ripenessPercent(pred.probs)}%`, `About ${ripenessPercent(pred.probs)}% ripe`),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                     </dd>
                   </div>
                 );

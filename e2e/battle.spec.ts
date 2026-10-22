@@ -204,6 +204,35 @@ test("AI 성능 대결: 딸기 모델만 있으면 잎은 보내지 않는다(nu
   expect((posts[0].ripeness as object[]).length).toBe(9);
 });
 
+// 채점 요청이 서버 문제(502)로 실패하면 인터넷 탓을 하지 않고 선생님께 알리게 하고, 그 문구는 언어를 바꾸면 따라 바뀐다(태윤 L7).
+// 순위를 못 읽으면 「아직 점수를 올린 방이 없어요」 대신 그렇게 말한다. 부제의 배점은 「채점:」으로 밝히고, 학습 범위 밖 판정엔 뜻을 붙인다(M3·M8)
+test("AI 성능 대결: 채점 서버 502·순위 못 읽음 문구 · 「채점:」 부제 · 학습 범위 밖 설명", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openBattlePage(page);
+  await page.route("**/api/battle", (route) => route.fulfill({ status: 502, body: "Bad Gateway" }));
+  await seedModels(page, { leaf: [10, 0] });
+  // 학습 범위 하한을 닿을 수 없는 값으로 바꿔 모든 판정을 학습 범위 밖으로 만든다
+  await page.evaluate(() => {
+    const meta = JSON.parse(localStorage.getItem("dg_model_meta_leaf:1")!);
+    localStorage.setItem("dg_model_meta_leaf:1", JSON.stringify({ ...meta, scope: { ...meta.scope, threshold: 2 } }));
+  });
+  await page.goto("/control/battle");
+  await skipIfNoDb(page);
+  await expect(page.getByText("채점: 맞힘 10점 · 판단보류 7점 · 틀림 0점", { exact: false })).toBeVisible();
+  await expect(page.getByText("순위를 불러오지 못했어요.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("아직 점수를 올린 방이 없어요.")).toHaveCount(0);
+  await page.getByRole("button", { name: "대결 시작" }).click();
+  await expect(page.getByText("채점 서버에 닿지 못했어요. 선생님께 알려요.")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("인터넷을 확인", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("판단보류 · 학습 범위 밖", { exact: true })).toHaveCount(10);
+  await expect(page.getByText("학습한 사진들과 많이 달라 판단하지 않았어요.")).toHaveCount(10);
+  await page.getByRole("button", { name: "Switch to English" }).click();
+  await expect(page.getByText("Couldn't reach the scoring server. Tell your teacher.")).toBeVisible();
+  await expect(page.getByText("Scoring: correct 10 · hold 7 · wrong 0", { exact: false })).toBeVisible();
+  await expect(page.getByText("Couldn't load the ranking.")).toBeVisible();
+  await expect(page.getByText("Too different from the training photos, so the model didn't judge.")).toHaveCount(10);
+});
+
 test("AI 성능 대결: STEP 4 전에는 잠김 · 자리 코드 전·모델이 없으면 시작 못 함 · 375px 가로 넘침 없음 · 접근성 · 정답이 화면 스크립트에 없다", async ({ page }) => {
   const s = seededState();
   await openBattlePage(page, { token: false, state: { ...s, stations: { ...s.stations, auto: { active: false, payload: {} } } } });

@@ -47,7 +47,7 @@ import {
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, type Lang } from "@/lib/lang";
 import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, judgementLabel, taskMetaKey, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
-import { useTestAnswers, useTestFill } from "@/lib/testMode";
+import { useTestAnswers, useTestFill, useTestMode } from "@/lib/testMode";
 import {
   StationTitle,
   ConceptCard,
@@ -1861,11 +1861,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const minLossIdx = lossRuns.length
     ? lossRuns.reduce((best, r, i) => (r.trainLoss < lossRuns[best].trainLoss ? i : best), 0)
     : -1;
-  const maxValAccIdx = lossRuns.length
-    ? lossRuns.reduce((best, r, i) => (r.valAcc > lossRuns[best].valAcc ? i : best), 0)
-    : -1;
-  // 두 배지가 서로 다른 행에 붙을 때만 "반전을 발견했다"고 말한다 — 같은 행이면 아직
-  // 갈리지 않은 것이므로 다른 문구를 보여준다(거짓을 참으로 말하지 않는다)
+  // 검증 정확도는 시험 문제 25장 남짓이라 4%p 단위로 동점이 잦다 — 동점이면 「최고」를 loss 최저 판에 붙인다
+  const maxValAcc = Math.max(...lossRuns.map((r) => r.valAcc));
+  const maxValAccIdx =
+    minLossIdx >= 0 && lossRuns[minLossIdx].valAcc === maxValAcc ? minLossIdx : lossRuns.findIndex((r) => r.valAcc === maxValAcc);
+  // loss 최저 판의 검증 정확도가 최고보다 엄격히 낮을 때만 "반전을 발견했다"고 말한다(거짓을 참으로 말하지 않는다)
   const lossReversalFound = lossRuns.length > 0 && minLossIdx !== maxValAccIdx;
 
   // ⑤ 채점이 진행되는 동안(또는 끝난 뒤) 실시간으로 보여줄 분수 — "맞음 n장 ÷ 시험 m장"
@@ -1916,8 +1916,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   //   아예 열 수 없는 자리(camBlocked)에서만 잠금이 풀린다 — 학생 선택이 아니라 기자재 사정.
   const camShots = (key: ClassKey) =>
     samples[key].filter((s) => s.source === "웹캠").length;
-  const webcamReady =
-    camBlocked || camGaveUp || CLASS_DEFS.every((c) => camShots(c.key) >= camQuota(isRipeness, c.key));
+  const camShotsMet = CLASS_DEFS.every((c) => camShots(c.key) >= camQuota(isRipeness, c.key));
+  const webcamReady = camBlocked || camGaveUp || camShotsMet;
   // 직접 찍는 클래스만(잎 모드는 건강한 잎 하나) — 진행 배지·캡처 버튼이 이것만 보여 준다
   const camClasses = CLASS_DEFS.filter((c) => camQuota(isRipeness, c.key) > 0);
 
@@ -2048,23 +2048,65 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const onCameraJudged = (acc: Record<TaskKey, number>) =>
     activateStation(room, "yolo", { accuracy: acc.leaf, ripenessAccuracy: acc.ripeness });
 
-  // 모드 바꾸기 — 저장된 모델·기록은 그대로 두고 화면만 그 모드로 다시 그린다(불러온 사진·학습 화면은 메모리라 사라진다)
+  // 저장 안 한 작업 — 불러온·찍은 사진과 학습은 메모리라 모드를 바꾸거나 페이지를 떠나면 사라진다. ⑤ 평가로 저장했으면 묻지 않는다
+  const unsavedWork = totalSamples > 0 && !(evaluated && modelSaved === true);
+
+  // 모드 바꾸기 — 저장된 모델·기록은 그대로 두고 화면만 그 모드로 다시 그린다. 바꿨으면 true
   const pickTask = (key: TaskKey) => {
-    if (key === task) return;
+    if (key === task) return false;
     if (
-      totalSamples > 0 &&
+      unsavedWork &&
       !window.confirm(
-        pick(
-          lang,
-          "모드를 바꾸면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 바꿀까요?",
-          "Changing modes clears the loaded photos and training screen. Saved models stay. Continue?"
-        )
+        savedMeta
+          ? pick(
+              lang,
+              `${isRipeness ? "딸기 익음" : "잎"} 모델은 저장돼 있어요.\n모드를 바꾸면 불러온 사진과 학습 화면이 지워져요. 바꿀까요?`,
+              `The ${isRipeness ? "strawberry ripeness" : "leaf"} model is saved.\nChanging modes clears the loaded photos and training screen. Continue?`
+            )
+          : pick(
+              lang,
+              "모드를 바꾸면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 바꿀까요?",
+              "Changing modes clears the loaded photos and training screen. Saved models stay. Continue?"
+            )
       )
     )
-      return;
+      return false;
     safeSet(taskKey(room), key);
     onTaskChange(key);
+    return true;
   };
+
+  // 페이지를 떠날 때도 묻는다(H3). 앱 안 링크(뒤로·로고·머리글)는 공용 머리글을 고치지 않고 문서 캡처 단계에서 가로채고,
+  //   새로고침·탭 닫기는 beforeunload 로 막는다. 묻지 않고 넘기는 건 새 탭으로 여는 클릭과 같은 페이지 주소뿐
+  const leaveMsg = pick(
+    lang,
+    "페이지를 나가면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 나갈까요?",
+    "Leaving this page clears the loaded photos and training screen. Saved models stay. Leave?"
+  );
+  useEffect(() => {
+    if (!unsavedWork) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || url.pathname === location.pathname) return;
+      if (!window.confirm(leaveMsg)) {
+        e.preventDefault();
+        e.stopPropagation(); // next/link 의 클라이언트 이동까지 막는다
+      }
+    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // 옛 크롬은 이 값이 있어야 묻는다
+    };
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [unsavedWork, leaveMsg]);
 
   const steps: WizardSubStep[] = [
     // ── ① 견본 데이터 불러오기 ──
@@ -2776,9 +2818,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               })()}
             </p>
 
-            {/* 반전 발견 문구는 조건부 — 두 배지가 서로 다른 행에 붙을 때만(사실일 때만)
-                띄운다. 같은 행이면 아직 갈리지 않은 것이므로 다른 문구를 보여준다
-                (거짓을 참으로 말하지 않는다) */}
+            {/* 반전 발견 문구는 조건부 — 두 배지가 서로 다른 행에 붙을 때만(사실일 때만) 띄운다 */}
             {lossReversalFound ? (
               <p className="text-sm font-bold text-g1 mt-4 flex items-start gap-1.5">
                 <Eye className="w-4 h-4 shrink-0 mt-0.5" />
@@ -2802,8 +2842,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       )
                     : pick(
                         lang,
-                        "아직 갈리지 않았어요. 값을 바꿔 몇 번 더 학습해 보세요.",
-                        "They haven't diverged yet. Try a few more runs with different values."
+                        "지금까지는 훈련 loss가 가장 낮은 판이 검증 정확도도 가장 높아요.",
+                        "So far, the lowest-loss run also has the best validation accuracy."
                       )}
                 </span>
               </p>
@@ -4338,12 +4378,73 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       sub: pick(lang, "웹캠 한 장을 잎 모델과 딸기 모델이 함께 판정해요", "Both models judge one webcam shot"),
       content: (
         <div className="space-y-4">
-          <CameraJudge room={room} onJudged={onCameraJudged} />
+          <CameraJudge
+            room={room}
+            task={task}
+            onJudged={onCameraJudged}
+            onGoTrain={(m) => {
+              if (pickTask(m)) window.scrollTo(0, 0);
+            }}
+          />
           {active && <DoneNote>{pick(lang, "STEP 2를 마쳤어요.", "STEP 2 is done.")}</DoneNote>}
         </div>
       ),
     },
   ].filter((s) => !isRipeness || !LEAF_ONLY_STEPS.has(s.key));
+
+  // ━━━ 위저드 ✓·열림을 실제 데이터로 맞춘다 (준호 M3·태윤 L3) ━━━
+  //   StepWizard(공용)는 ✓·위치를 저장분에서 그대로 복원한다. 사진·학습은 메모리라 새로고침하면 사라지는데 ✓와 칩이 남아
+  //   「4단계 학습」 칩으로 건너뛰어 내 사진 0장으로 학습·저장할 수 있었다. 마운트할 때와 단계를 옮길 때마다 저장분을
+  //   실제 데이터로 고쳐 쓰고, 바뀌었으면 위저드를 다시 마운트해 그 값을 읽게 한다.
+  //   ▸ ✓: 그 단계를 마친 데이터가 지금 있다. ② 는 내가 찍은 사진 수로 센다(거르기·카메라 고장으로 넘어가면 열리기만 한다).
+  //   ▸ 위치: 처음 막힌 단계까지. 이 모드의 모델이 저장돼 있으면 ⑤부터의 단계는 그대로 둔다(저장 모델 안내·카메라 판정이 할 일을 말한다).
+  //   ▸ 테스트 모드는 잠금을 다 푸니 손대지 않는다.
+  const testMode = useTestMode();
+  const [wizRev, setWizRev] = useState(0);
+  const [navTick, setNavTick] = useState(0);
+  const wizBox = useRef<HTMLDivElement>(null);
+  const refocusWiz = useRef(false);
+  useEffect(() => {
+    const k = yoloWizardKey(room, task);
+    if (!k || testMode) return;
+    let saved: { i?: unknown; done?: unknown } | null = null;
+    try {
+      saved = JSON.parse(safeGet(k) ?? "null");
+    } catch {
+      /* 손상된 저장분은 StepWizard 가 무시한다 */
+    }
+    if (!saved) return;
+    const i0 = typeof saved.i === "number" ? saved.i : 0;
+    const done0 = Array.isArray(saved.done) ? (saved.done as string[]) : [];
+    const chain = samplesReady && webcamReady && holdoutReady;
+    const evalLive = evaluated || evaluating || phase === "train"; // 다시 학습·채점하는 동안은 ⑤ 결과가 있는 것으로 본다
+    const isDone = (key: string) =>
+      key === "samples"
+        ? samplesReady
+        : key === "webcam"
+        ? samplesReady && camShotsMet
+        : key === "holdout"
+        ? samplesReady && webcamReady && holdoutReady
+        : key === "train"
+        ? chain && phase !== "idle"
+        : chain && evalLive;
+    const blocked = steps.findIndex((s) =>
+      s.key === "train" ? phase === "idle" : s.key === "eval" ? !evalLive : s.ready === false
+    );
+    const i = blocked < 0 || i0 <= blocked || (i0 >= steps.findIndex((s) => s.key === "eval") && safeGet(taskMetaKey(room, task))) ? i0 : blocked;
+    const done = done0.filter(isDone);
+    if (i === i0 && done.length === done0.length) return;
+    safeSet(k, JSON.stringify({ i, done }));
+    refocusWiz.current = navTick > 0; // 단계를 옮기다 다시 마운트했으면 새 단계 제목으로 포커스를 돌려준다
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 공용 위저드가 고친 저장분을 다시 읽게 하는 마운트·이동 뒤 동기화
+    setWizRev((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 데이터가 바뀔 때마다가 아니라 마운트·단계 이동 때만 맞춘다(학습 도중 위저드를 다시 그리지 않게)
+  }, [room, task, navTick, testMode]);
+  useEffect(() => {
+    if (!refocusWiz.current) return;
+    refocusWiz.current = false;
+    wizBox.current?.querySelector<HTMLElement>("h2[tabindex]")?.focus();
+  }, [wizRev]);
 
   return (
     <StationShell room={room} state={state}>
@@ -4437,18 +4538,23 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       </div>
 
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
-      <StepWizard
-        key={task}
-        storageKey={yoloWizardKey(room, task)}
-        onStepChange={() => setOpError(null)}
-        steps={steps}
-        finish={{
-          href: "/control",
-          label: pick(lang, "STEP 2 끝 · 실습실로 ›", "STEP 2 done · Back to the lab ›"),
-          ready: active,
-          hint: pick(lang, "잎·딸기 모델 평가와 카메라 판정을 마치면 열려요", "Opens after both models are evaluated and the camera check"),
-        }}
-      />
+      <div ref={wizBox}>
+        <StepWizard
+          key={`${task}:${wizRev}`}
+          storageKey={yoloWizardKey(room, task)}
+          onStepChange={() => {
+            setOpError(null);
+            setNavTick((n) => n + 1);
+          }}
+          steps={steps}
+          finish={{
+            href: "/control",
+            label: pick(lang, "STEP 2 끝 · 실습실로 ›", "STEP 2 done · Back to the lab ›"),
+            ready: active,
+            hint: pick(lang, "잎·딸기 모델 평가와 카메라 판정을 마치면 열려요", "Opens after both models are evaluated and the camera check"),
+          }}
+        />
+      </div>
     </StationShell>
   );
 }

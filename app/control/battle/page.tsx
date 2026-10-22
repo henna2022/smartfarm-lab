@@ -17,7 +17,7 @@ import { aiLabelText } from "../displayMaps";
 import { setRoomToken, useRoomToken } from "@/lib/roomToken";
 import { useTestMode } from "@/lib/testMode";
 import { eduConfigured } from "@/lib/eduSupabase";
-import { TASK_DEFS, judgementLabel } from "@/lib/leafModelConstants";
+import { OUT_OF_SCOPE_NOTE, TASK_DEFS, judgementLabel } from "@/lib/leafModelConstants";
 import { EXAM_POINTS, type ExamMark, type ExamMode } from "@/lib/examScore";
 import { useLang, type Lang } from "@/lib/lang";
 import { BATTLE_PHOTOS, fetchBattle, postBattle, rankOf, sortBattle, type BattleMax, type BattleResult, type BattleRow } from "./battleApi";
@@ -33,7 +33,7 @@ type Sheets = Record<ExamMode, Judged[] | null>;
 const COPY = {
   ko: {
     title: "AI 성능 대결",
-    info: `잎 사진 ${BATTLE_PHOTOS.leaf.length}장 · 딸기 사진 ${BATTLE_PHOTOS.ripeness.length}장 · 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점`,
+    info: `잎 사진 ${BATTLE_PHOTOS.leaf.length}장 · 딸기 사진 ${BATTLE_PHOTOS.ripeness.length}장 · 채점: 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점`,
     model: { leaf: "잎 모델", ripeness: "딸기 모델" } as Record<ExamMode, string>,
     ready: "준비됨",
     none: "없음",
@@ -52,9 +52,11 @@ const COPY = {
     badToken: "자리 코드를 다시 넣어요.",
     rateLimited: "잠시 뒤 다시 도전해요.",
     sendFail: "채점하지 못했어요. 인터넷을 확인하고 다시 도전해요.",
+    serverFail: "채점 서버에 닿지 못했어요. 선생님께 알려요.",
     photoLoadFail: "시험 사진을 불러오지 못했어요. 잠시 뒤 다시 눌러요.",
     ranking: "방별 순위",
     rankingEmpty: "아직 점수를 올린 방이 없어요.",
+    rankingFail: "순위를 불러오지 못했어요.",
     rank: (n: number) => `${n}위`,
     room: (n: number) => `${n}번 방`,
     photoAlt: (mode: ExamMode, i: number) => `${mode === "leaf" ? "잎" : "딸기"} 시험 사진 ${i}`,
@@ -68,7 +70,7 @@ const COPY = {
   },
   en: {
     title: "AI performance battle",
-    info: `${BATTLE_PHOTOS.leaf.length} leaf photos · ${BATTLE_PHOTOS.ripeness.length} strawberry photos · correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}`,
+    info: `${BATTLE_PHOTOS.leaf.length} leaf photos · ${BATTLE_PHOTOS.ripeness.length} strawberry photos · Scoring: correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}`,
     model: { leaf: "Leaf model", ripeness: "Ripeness model" } as Record<ExamMode, string>,
     ready: "ready",
     none: "none",
@@ -87,9 +89,11 @@ const COPY = {
     badToken: "Enter the seat code again.",
     rateLimited: "Try again in a moment.",
     sendFail: "Couldn't score. Check the internet and try again.",
+    serverFail: "Couldn't reach the scoring server. Tell your teacher.",
     photoLoadFail: "Couldn't load the test photos. Try again in a moment.",
     ranking: "Room ranking",
     rankingEmpty: "No room has posted a score yet.",
+    rankingFail: "Couldn't load the ranking.",
     rank: (n: number) => `#${n}`,
     room: (n: number) => `Room ${n}`,
     photoAlt: (mode: ExamMode, i: number) => `${mode === "leaf" ? "Leaf" : "Strawberry"} test photo ${i}`,
@@ -103,6 +107,8 @@ const COPY = {
   },
 } as const;
 type C = (typeof COPY)[Lang];
+// 오류는 문구 대신 키로 둔다 — 도중에 언어를 바꿔도 지금 언어로 보인다(태윤 L7)
+type ErrKey = "badToken" | "rateLimited" | "sendFail" | "serverFail" | "photoLoadFail" | "noModel";
 
 const MARK_TONE: Record<ExamMark, string> = { ok: "text-g1", hold: "text-orange", wrong: "text-red" };
 const MARK_CARD: Record<ExamMark, string> = {
@@ -130,8 +136,9 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
   const [running, setRunning] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<BattleResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrKey | null>(null);
   const [board, setBoard] = useState<{ rows: BattleRow[]; max: BattleMax; missing: boolean } | null>(null);
+  const [boardFail, setBoardFail] = useState(false); // 아직 한 번도 순위를 못 읽었다(읽은 뒤의 실패는 지난 순위를 그대로 둔다)
 
   useEffect(() => {
     let alive = true;
@@ -152,7 +159,9 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
     let alive = true;
     const tick = async () => {
       const b = await fetchBattle();
-      if (alive && b) setBoard(b);
+      if (!alive) return;
+      if (b) setBoard(b);
+      setBoardFail(!b);
     };
     tick();
     const id = setInterval(tick, POLL_MS);
@@ -169,7 +178,9 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
     setSending(false);
     if (!r.ok) {
       if (r.error === "BAD_TOKEN") setRoomToken(room, null);
-      return setError(r.error === "BAD_TOKEN" ? c.badToken : r.error === "RATE_LIMITED" ? c.rateLimited : c.sendFail);
+      // 학생 쪽 인터넷이 끊긴 것(요청 자체 실패)만 인터넷을 확인하라고 하고, 서버가 답한 실패(5xx 등)는 선생님께 알리게 한다
+      const net = r.error === "FETCH_FAILED" || !navigator.onLine;
+      return setError(r.error === "BAD_TOKEN" ? "badToken" : r.error === "RATE_LIMITED" ? "rateLimited" : net ? "sendFail" : "serverFail");
     }
     setResult(r.data);
     setPoke((n) => n + 1);
@@ -199,13 +210,13 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
     } catch {
       setRunning(false);
       setSheets(null);
-      return setError(c.photoLoadFail);
+      return setError("photoLoadFail");
     }
     setRunning(false);
     if (!out.leaf && !out.ripeness) {
       setSheets(null);
       setModels({ leaf: false, ripeness: false });
-      return setError(c.noModel);
+      return setError("noModel");
     }
     await send(out, token);
   };
@@ -258,7 +269,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
         </div>
         {error && (
           <p role="alert" className="mt-3 text-sm font-bold text-red">
-            {error}
+            {c[error]}
           </p>
         )}
         {result && (
@@ -298,6 +309,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
                     <img src={src} alt={c.photoAlt(mode, i + 1)} className={`aspect-square w-full rounded-lg object-cover motion-safe:transition-opacity motion-safe:duration-300 ${j ? "opacity-100" : "opacity-60"}`} />
                     <p className="mt-3 min-h-[1.5em] text-sm font-medium leading-relaxed text-txt2">
                       {j ? <span className="block motion-safe:animate-[fadeIn_220ms_ease-out]">{judgedText(mode, j, lang)}</span> : " "}
+                      {j?.outOfScope && <span className="mt-1 block text-xs text-txt3">{OUT_OF_SCOPE_NOTE[lang]}</span>}
                     </p>
                     {mark && MarkIcon && (
                       <p className={`mt-2 flex items-center gap-1.5 border-t border-current/15 pt-2 text-base font-extrabold motion-safe:animate-[fadeIn_220ms_ease-out] ${MARK_TONE[mark]}`}>
@@ -317,7 +329,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
           <Trophy className="h-5 w-5 text-g1" /> {c.ranking}
         </h2>
         {rows.length === 0 ? (
-          <p className="text-sm text-txt2">{c.rankingEmpty}</p>
+          <p className="text-sm text-txt2">{board ? c.rankingEmpty : boardFail ? c.rankingFail : c.loading}</p>
         ) : (
           <ol className="grid gap-2">
             {sortBattle(rows).map((r) => {

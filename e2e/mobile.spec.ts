@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
   openVirtualSensorLab, lockRoom, STATE_KEY, blockWrites,
-  deviceRow, freshReadings,
+  deviceRow, freshReadings, enableTestMode,
 } from "./helpers";
 
 // ━━━ 모바일(375px) 가로 오버플로 회귀 테스트 ━━━
@@ -12,6 +12,7 @@ import {
 //     (smoke 스위트(npm run test:e2e)에서는 MOBILE 미설정으로 전부 skip — a11y와 같은 게이트 방식)
 
 const RUN_MOBILE = !!process.env.MOBILE;
+const TEST_PIN = process.env.EDU_TEST_PIN?.trim() || "0526";
 
 // 운영 데이터 보호 — a11y.spec.ts 와 같은 이유로 쓰기 경로를 통째로 끊는다.
 // 이 스위트는 가로 오버플로만 재므로 밖으로 쓸 일이 없다. 지금은 위저드 칩만
@@ -143,27 +144,8 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     test.setTimeout(180_000); // 특징 추출기(MobileNet) 로딩 대기
     await lockRoom(page);
     await seedState(page);
-    // 위저드 완료 목록을 시드 — 10개 칩이 전부 눌리는 상태로 만들어 화면별 폭을 검사
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "dg_wizard:yolo:1",
-        JSON.stringify({
-          i: 0,
-          done: [
-            "samples",
-            "webcam",
-            "holdout",
-            "train",
-            "eval",
-            "quality",
-            "threshold",
-            "diagnose",
-            "bias",
-            "camera",
-          ],
-        })
-      );
-    });
+    // 테스트 모드 — 10개 칩이 전부 눌리는 상태로 화면별 폭을 검사한다(✓·열림은 실제 데이터를 따라 시드로는 안 열린다)
+    await enableTestMode(page, TEST_PIN);
     await page.goto("/control/yolo");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
