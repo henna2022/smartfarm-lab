@@ -777,7 +777,7 @@ function SensorTrendChart({
         </span>
       </p>
       <ResponsiveContainer width="100%" height={180}>
-        <LineChart data={chart}>
+        <LineChart data={chart} margin={everyTick ? { top: 5, right: 16, bottom: 5, left: 5 } : undefined}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="time" tick={{ fontSize: 10 }} interval={everyTick ? 0 : "preserveEnd"} />
           <YAxis tick={{ fontSize: 10 }} domain={[0, 100]} />

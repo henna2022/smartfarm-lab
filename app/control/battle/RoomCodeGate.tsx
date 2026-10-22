@@ -29,7 +29,7 @@ const COPY = {
     submit: "코드 확인",
     ok: (room: string) => `${room}번 방으로 확인됐어요.`,
     err: {
-      BAD_CODE: "코드가 맞지 않아요. 선생님께 받은 4자리를 다시 넣어요.",
+      BAD_CODE: "코드가 맞지 않아요. 자리에 놓인 4자리를 다시 넣어요.",
       RATE_LIMITED: "여러 번 틀렸어요. 1분 뒤 다시 넣어요.",
       other: "확인하지 못했어요. 잠시 뒤 다시 넣어요.",
     } as Record<string, string>,
@@ -41,7 +41,7 @@ const COPY = {
     submit: "Check code",
     ok: (room: string) => `Confirmed as room ${room}.`,
     err: {
-      BAD_CODE: "That code doesn't match. Enter the 4-digit code from your teacher again.",
+      BAD_CODE: "That code doesn't match. Enter the 4-digit code at your seat again.",
       RATE_LIMITED: "Too many wrong tries. Try again in a minute.",
       other: "Couldn't check. Try again in a moment.",
     } as Record<string, string>,

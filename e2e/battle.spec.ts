@@ -209,7 +209,10 @@ test("AI 성능 대결: 딸기 모델만 있으면 잎은 보내지 않는다(nu
 test("AI 성능 대결: 채점 서버 502·순위 못 읽음 문구 · 「채점:」 부제 · 학습 범위 밖 설명", async ({ page }) => {
   test.setTimeout(180_000);
   await openBattlePage(page);
-  await page.route("**/api/battle", (route) => route.fulfill({ status: 502, body: "Bad Gateway" }));
+  // 실제 서버가 DB 실패 때 보내는 모양 그대로(app/api/battle/route.ts: {"error":"FETCH_FAILED"}, 502)
+  await page.route("**/api/battle", (route) =>
+    route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "FETCH_FAILED" }) }),
+  );
   await seedModels(page, { leaf: [10, 0] });
   // 학습 범위 하한을 닿을 수 없는 값으로 바꿔 모든 판정을 학습 범위 밖으로 만든다
   await page.evaluate(() => {
@@ -322,7 +325,7 @@ test("자리 코드 — 틀리면 알리고, 맞히면 그 방 표시가 남아 
   await input.fill("12ab345");
   await expect(input).toHaveValue("1234"); // 숫자 4자리만
   await gate.getByRole("button", { name: "코드 확인" }).click();
-  await expect(gate.getByRole("alert")).toHaveText("코드가 맞지 않아요. 선생님께 받은 4자리를 다시 넣어요.");
+  await expect(gate.getByRole("alert")).toHaveText("코드가 맞지 않아요. 자리에 놓인 4자리를 다시 넣어요.");
   await input.fill("4821");
   await gate.getByRole("button", { name: "코드 확인" }).click();
   await expect(page.getByRole("status").filter({ hasText: "1번 방으로 확인됐어요." })).toBeVisible();

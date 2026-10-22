@@ -52,7 +52,8 @@ export async function postBattle(body: {
     if (!res.ok || data.error) return { ok: false, error: data.error ?? `HTTP_${res.status}` };
     return { ok: true, data };
   } catch {
-    return { ok: false, error: "FETCH_FAILED" };
+    // 서버가 답한 FETCH_FAILED(DB 실패, 502)와 구분한다: 이쪽은 요청 자체가 나가지 못함(인터넷·시간 초과)
+    return { ok: false, error: "NETWORK" };
   }
 }
 

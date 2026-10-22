@@ -179,7 +179,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
     if (!r.ok) {
       if (r.error === "BAD_TOKEN") setRoomToken(room, null);
       // 학생 쪽 인터넷이 끊긴 것(요청 자체 실패)만 인터넷을 확인하라고 하고, 서버가 답한 실패(5xx 등)는 선생님께 알리게 한다
-      const net = r.error === "FETCH_FAILED" || !navigator.onLine;
+      const net = r.error === "NETWORK" || !navigator.onLine;
       return setError(r.error === "BAD_TOKEN" ? "badToken" : r.error === "RATE_LIMITED" ? "rateLimited" : net ? "sendFail" : "serverFail");
     }
     setResult(r.data);
