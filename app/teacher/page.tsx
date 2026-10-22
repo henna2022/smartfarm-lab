@@ -86,11 +86,11 @@ function resetDetail(r: ResetResult, lang: Lang): string {
   // 대상마다 그 자리에서 실행할 문장을 함께 준다 — 「서비스 키를 넣으세요」는 재배포가
   //   필요해 수업 중에는 따를 수 없는 조치다.
   const sqlFor: Record<ResetTarget, string> = {
-    leaderboard: "truncate room_scores;",
-    battle: "truncate battle_scores;",
-    readings: "truncate sensor_readings;",
+    leaderboard: "TRUNCATE room_scores;",
+    battle: "TRUNCATE battle_scores;",
+    readings: "TRUNCATE sensor_readings;",
     devices:
-      "update devices set led_on=false, fan_on=false, pump_on=false, lcd_name=null, probe_pin=null;",
+      "UPDATE devices SET led_on=FALSE, fan_on=FALSE, pump_on=FALSE, lcd_name=NULL, probe_pin=NULL;",
   };
   const needs =
     lang === "en"

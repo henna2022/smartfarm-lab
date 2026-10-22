@@ -1,8 +1,8 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SQL 검사기 — 학생이 처음부터 끝까지 직접 타이핑한 UPDATE 문을 엄격하게 검사한다
 //   ▸ 정답 형태(값만 다름, 나머지는 글자 그대로):
-//       update public.devices set lcd_name = 'NAME' where id = 'esp32-NN';
-//       update public.devices set probe_pin = PIN where id = 'esp32-NN';
+//       UPDATE public.devices SET lcd_name = 'NAME' WHERE id = 'esp32-NN';
+//       UPDATE public.devices SET probe_pin = PIN WHERE id = 'esp32-NN';
 //   ▸ 코딩 수업이므로 관대하지 않다 — 띄어쓰기 한 칸·세미콜론까지 정확해야
 //     통과하고, 처음 어긋난 지점을 짚어 주는 오류 메시지로 스스로 고치게 한다.
 //   ▸ SQL 키워드와 표·컬럼 이름은 대소문자를 가리지 않는다(SQL 과 같다, 운영자 결정 2026-10-22).
@@ -61,14 +61,14 @@ export function checkEduSql(
     const w = word();
     if (w.toLowerCase() !== "update") {
       return m(
-        `「${w}」는 알 수 없는 명령이에요. update로 시작해야 해요.`,
-        `"${w}" isn't a command we know. It should start with update.`
+        `「${w}」는 알 수 없는 명령이에요. UPDATE로 시작해야 해요.`,
+        `"${w}" isn't a command we know. It should start with UPDATE.`
       );
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("update");
+    const e = spaceAfter("UPDATE");
     if (e) return err(e);
   }
 
@@ -98,14 +98,14 @@ export function checkEduSql(
     const w = word();
     if (w.toLowerCase() !== "set") {
       return m(
-        `public.devices 다음에는 set이 와야 해요. 지금 입력: 「${w}」`,
-        `set should come after public.devices. You typed: "${w}"`
+        `public.devices 다음에는 SET이 와야 해요. 지금 입력: 「${w}」`,
+        `SET should come after public.devices. You typed: "${w}"`
       );
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("set");
+    const e = spaceAfter("SET");
     if (e) return err(e);
   }
 
@@ -160,8 +160,8 @@ export function checkEduSql(
         // 안내하면, 학생이 그대로 따옴표를 씌워 358행의 "null은 따옴표를 쓰지 않아요"와
         // 서로 반대로 안내하는 무한 루프가 된다. 실제 원인(빈칸 누락)을 짚는다.
         return m(
-          `null 다음에는 빈칸을 한 칸 띄우고 써요. 지금 입력: 「${w}」`,
-          `Put a space after null. You typed: "${w}"`
+          `NULL 다음에는 빈칸을 한 칸 띄우고 써요. 지금 입력: 「${w}」`,
+          `Put a space after NULL. You typed: "${w}"`
         );
       } else {
         return m(
@@ -176,8 +176,8 @@ export function checkEduSql(
       const raw = s.slice(iRef.i, close);
       if (raw === "null")
         return m(
-          "null은 값이 없다는 뜻이라 따옴표를 쓰지 않아요.",
-          "null means \"no value\", so don't wrap it in quotes."
+          "NULL은 값이 없다는 뜻이라 따옴표를 쓰지 않아요.",
+          "NULL means \"no value\", so don't wrap it in quotes."
         );
       if (!raw.trim())
         return m("이름을 한 글자 이상 적어요.", "Type at least one character for the name.");
@@ -237,8 +237,8 @@ export function checkEduSql(
   // 하는 사이를 오가게 된다. (값 뒤 ; 다음에 where 를 이어 쓴 경우는 맨 앞 세미콜론 검사가 짚는다.)
   if (iRef.i >= s.length || s[iRef.i] === ";")
     return m(
-      "where 절이 빠졌어요. where가 없으면 반 전체 보드가 바뀌어요.",
-      "The where clause is missing. Without it, every board in the class would change."
+      "WHERE 절이 빠졌어요. WHERE가 없으면 반 전체 보드가 바뀌어요.",
+      "The WHERE clause is missing. Without it, every board in the class would change."
     );
   {
     const e = spaceAfter("값", "value");
@@ -252,14 +252,14 @@ export function checkEduSql(
     const w = word();
     if (w.toLowerCase() !== "where") {
       return m(
-        `값 다음에는 where가 와야 해요. 지금 입력: 「${w}」`,
-        `where should come after the value. You typed: "${w}"`
+        `값 다음에는 WHERE가 와야 해요. 지금 입력: 「${w}」`,
+        `WHERE should come after the value. You typed: "${w}"`
       );
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("where");
+    const e = spaceAfter("WHERE");
     if (e) return err(e);
   }
 
@@ -283,8 +283,8 @@ export function checkEduSql(
         );
       const typed = w.split("=")[0] || w;
       return m(
-        `where 다음에는 id가 와야 해요. 지금 입력: 「${typed}」`,
-        `id should come after where. You typed: "${typed}"`
+        `WHERE 다음에는 id가 와야 해요. 지금 입력: 「${typed}」`,
+        `id should come after WHERE. You typed: "${typed}"`
       );
     }
     iRef.i += w.length;
@@ -352,9 +352,9 @@ export function checkEduSql(
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SELECT 검사기 (U3-1, 심화 U3-3) — checkEduSql과 같은 엄격성으로 새 분기.
 //   ▸ 정답 형태(방 07 예시, 컬럼 조합·limit 숫자만 달라도 됨):
-//       select hum, soil, created_at from public.sensor_readings where device_id = 'esp32-07' order by created_at desc limit 5;
-//   ▸ (심화) count(*) 변형:
-//       select count(*) from public.sensor_readings where device_id = 'esp32-07';
+//       SELECT hum, soil, created_at FROM public.sensor_readings WHERE device_id = 'esp32-07' ORDER BY created_at DESC LIMIT 5;
+//   ▸ (심화) COUNT(*) 변형:
+//       SELECT COUNT(*) FROM public.sensor_readings WHERE device_id = 'esp32-07';
 //   ▸ 허용 변형: 컬럼은 temp·hum·soil·created_at 중 1개 이상 조합(콤마 뒤 한 칸, 순서 무관),
 //     limit은 1~20, device_id는 내 보드(esp32-NN)만.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -384,14 +384,14 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const w = word();
     if (w.toLowerCase() !== "select") {
       return m(
-        `「${w}」는 알 수 없는 명령이에요. select로 시작해야 해요.`,
-        `"${w}" isn't a command we know. It should start with select.`
+        `「${w}」는 알 수 없는 명령이에요. SELECT로 시작해야 해요.`,
+        `"${w}" isn't a command we know. It should start with SELECT.`
       );
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("select");
+    const e = spaceAfter("SELECT");
     if (e) return err(e);
   }
 
@@ -405,8 +405,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       iRef.i += w0.length;
     } else if (w0.toLowerCase().startsWith("count")) {
       return m(
-        `개수를 셀 때는 count(*) 형태로 써요. 지금 입력: 「${w0}」`,
-        `To count rows, write it as count(*). You typed: "${w0}"`
+        `개수를 셀 때는 COUNT(*) 형태로 써요. 지금 입력: 「${w0}」`,
+        `To count rows, write it as COUNT(*). You typed: "${w0}"`
       );
     } else {
       for (;;) {
@@ -472,7 +472,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     }
   }
   {
-    const label = kind === "count" ? "count(*)" : columns[columns.length - 1];
+    const label = kind === "count" ? "COUNT(*)" : columns[columns.length - 1];
     const e = spaceAfter(label);
     if (e) return err(e);
   }
@@ -498,14 +498,14 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           `Join columns with a comma (,). The comma after "${columns[columns.length - 1]}" is missing.`
         );
       return m(
-        `${kind === "count" ? "count(*)" : "컬럼"} 다음에는 from이 와야 해요. 지금 입력: 「${w}」`,
-        `from should come after ${kind === "count" ? "count(*)" : "the columns"}. You typed: "${w}"`
+        `${kind === "count" ? "COUNT(*)" : "컬럼"} 다음에는 FROM이 와야 해요. 지금 입력: 「${w}」`,
+        `FROM should come after ${kind === "count" ? "COUNT(*)" : "the columns"}. You typed: "${w}"`
       );
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("from");
+    const e = spaceAfter("FROM");
     if (e) return err(e);
   }
 
@@ -516,8 +516,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     // 세미콜론까지 삼켜 "테이블 이름이 틀렸다"로 오진한다 — 진짜 문제는 where 누락이다.
     if (w.toLowerCase() === "public.sensor_readings;")
       return m(
-        "where 절이 빠졌어요. 내 보드만 골라야 해요.",
-        "The where clause is missing. You must select only your own board."
+        "WHERE 절이 빠졌어요. 내 보드만 골라야 해요.",
+        "The WHERE clause is missing. You must select only your own board."
       );
     if (w.toLowerCase() !== "public.sensor_readings") {
       if (w.toLowerCase() === "sensor_readings")
@@ -542,14 +542,14 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const w = word();
     if (w.toLowerCase() !== "where") {
       return m(
-        `public.sensor_readings 다음에는 where가 와야 해요. 지금 입력: 「${w}」`,
-        `where should come after public.sensor_readings. You typed: "${w}"`
+        `public.sensor_readings 다음에는 WHERE가 와야 해요. 지금 입력: 「${w}」`,
+        `WHERE should come after public.sensor_readings. You typed: "${w}"`
       );
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("where");
+    const e = spaceAfter("WHERE");
     if (e) return err(e);
   }
 
@@ -564,8 +564,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           `Put one space on each side of the equals sign (=). You typed: "${w}"`
         );
       return m(
-        `where 다음에는 device_id가 와야 해요. 지금 입력: 「${bare || w}」`,
-        `device_id should come after where. You typed: "${bare || w}"`
+        `WHERE 다음에는 device_id가 와야 해요. 지금 입력: 「${bare || w}」`,
+        `device_id should come after WHERE. You typed: "${bare || w}"`
       );
     }
     iRef.i += w.length;
@@ -615,8 +615,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         const tail = s.slice(iRef.i).trim().toLowerCase();
         if (tail.startsWith("order") || tail.startsWith("limit"))
           return m(
-            "세는 문장에는 order by·limit 을 쓰지 않아요.",
-            "A counting query doesn't take order by or limit."
+            "세는 문장에는 ORDER BY·LIMIT 을 쓰지 않아요.",
+            "A counting query doesn't take ORDER BY or LIMIT."
           );
         return m(
           "세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
@@ -635,8 +635,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       const tail = s.slice(iRef.i).trim().toLowerCase();
       if (tail.startsWith("order") || tail.startsWith("limit"))
         return m(
-          "세는 문장에는 order by·limit 을 쓰지 않아요.",
-          "A counting query doesn't take order by or limit."
+          "세는 문장에는 ORDER BY·LIMIT 을 쓰지 않아요.",
+          "A counting query doesn't take ORDER BY or LIMIT."
         );
       return m(
         `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
@@ -652,8 +652,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   //   (보드 id 뒤 ; 다음에 order by 를 이어 쓴 경우는 맨 앞 세미콜론 검사가 짚는다.)
   if (s[iRef.i] === ";")
     return m(
-      "order by 절이 빠졌어요. 최신 것부터 보려면 정렬과 개수를 함께 적어요.",
-      "The order by clause is missing. To see the newest rows first, add the sort and the row count."
+      "ORDER BY 절이 빠졌어요. 최신 것부터 보려면 정렬과 개수를 함께 적어요.",
+      "The ORDER BY clause is missing. To see the newest rows first, add the sort and the row count."
     );
   {
     const e = spaceAfter(deviceId, deviceId);
@@ -663,33 +663,33 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const w = word();
     if (w.toLowerCase() !== "order") {
       return m(
-        `'${deviceId}' 다음에는 order by가 와야 해요. 지금 입력: 「${w}」`,
-        `order by should come after '${deviceId}'. You typed: "${w}"`
+        `'${deviceId}' 다음에는 ORDER BY가 와야 해요. 지금 입력: 「${w}」`,
+        `ORDER BY should come after '${deviceId}'. You typed: "${w}"`
       );
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("order");
+    const e = spaceAfter("ORDER");
     if (e) return err(e);
   }
   {
     const w = word();
     if (w.toLowerCase() !== "by") {
-      return m(`order 다음에는 by가 와야 해요. 지금 입력: 「${w}」`, `by should come after order. You typed: "${w}"`);
+      return m(`ORDER 다음에는 BY가 와야 해요. 지금 입력: 「${w}」`, `BY should come after ORDER. You typed: "${w}"`);
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("order by");
+    const e = spaceAfter("ORDER BY");
     if (e) return err(e);
   }
   {
     const w = word();
     if (w.toLowerCase() !== "created_at") {
       return m(
-        `order by 다음에는 created_at이 와야 해요. 지금 입력: 「${w}」`,
-        `created_at should come after order by. You typed: "${w}"`
+        `ORDER BY 다음에는 created_at이 와야 해요. 지금 입력: 「${w}」`,
+        `created_at should come after ORDER BY. You typed: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -705,29 +705,29 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       // 되돌려 준다 — 진짜 빠진 것은 limit 이다.
       if (w.toLowerCase() === "desc;")
         return m(
-          "limit 절이 빠졌어요. 몇 행까지 가져올지 적어요 (1~20).",
-          "The limit clause is missing. Say how many rows to fetch (1-20)."
+          "LIMIT 절이 빠졌어요. 몇 행까지 가져올지 적어요 (1~20).",
+          "The LIMIT clause is missing. Say how many rows to fetch (1-20)."
         );
       return m(
-        `created_at 다음에는 desc가 와야 해요 (최신 순). 지금 입력: 「${w}」`,
-        `desc should come after created_at (newest first). You typed: "${w}"`
+        `created_at 다음에는 DESC가 와야 해요 (최신 순). 지금 입력: 「${w}」`,
+        `DESC should come after created_at (newest first). You typed: "${w}"`
       );
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("desc");
+    const e = spaceAfter("DESC");
     if (e) return err(e);
   }
   {
     const w = word();
     if (w.toLowerCase() !== "limit") {
-      return m(`desc 다음에는 limit이 와야 해요. 지금 입력: 「${w}」`, `limit should come after desc. You typed: "${w}"`);
+      return m(`DESC 다음에는 LIMIT이 와야 해요. 지금 입력: 「${w}」`, `LIMIT should come after DESC. You typed: "${w}"`);
     }
     iRef.i += w.length;
   }
   {
-    const e = spaceAfter("limit");
+    const e = spaceAfter("LIMIT");
     if (e) return err(e);
   }
 
@@ -738,12 +738,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const raw = word();
     const w = raw.replace(/;+$/, "");
     if (!/^\d+$/.test(w))
-      return m(`limit은 숫자로 써요. 지금 입력: 「${w}」`, `Write limit as digits. You typed: "${w}"`);
+      return m(`LIMIT은 숫자로 써요. 지금 입력: 「${w}」`, `Write LIMIT as digits. You typed: "${w}"`);
     const n = Number(w);
     if (n < 1 || n > 20)
       return m(
-        `limit은 1~20 사이 숫자로 써요. 지금 입력: 「${w}」`,
-        `Write limit as a number from 1 to 20. You typed: "${w}"`
+        `LIMIT은 1~20 사이 숫자로 써요. 지금 입력: 「${w}」`,
+        `Write LIMIT as a number from 1 to 20. You typed: "${w}"`
       );
     limit = n;
     iRef.i += w.length;

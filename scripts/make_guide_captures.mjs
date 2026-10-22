@@ -934,7 +934,7 @@ async function main() {
       keys: { "dg_wizard:sensor:7:virtual": JSON.stringify({ i: 3, done: ["power", "measure", "detective"] }) },
     });
     const page = await openPage(ctx, "/control/sensor", "내 데이터 SQL로 조회하기");
-    const SQL = "select hum, soil, created_at\nfrom public.sensor_readings where device_id = 'esp32-07'\norder by created_at desc limit 5;";
+    const SQL = "SELECT hum, soil, created_at\nFROM public.sensor_readings WHERE device_id = 'esp32-07'\nORDER BY created_at DESC LIMIT 5;";
     await page.locator("#select-sql-input").fill(SQL);
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await page.waitForFunction(() => document.body.innerText.includes("개 행을 찾았어요"));

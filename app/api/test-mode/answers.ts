@@ -24,9 +24,9 @@ export const TEST_ANSWERS: Readonly<Record<string, string>> = {
   "yolo.f1": "const f1 = 2 * precision * recall / (precision + recall);",
   "yolo.threshold": "const threshold = 0.85;",
 
-  "sensor.lcdSql": "update public.devices set lcd_name = 'TEST' where id = '{device}';",
-  "sensor.gpioSql": "update public.devices set probe_pin = 18 where id = '{device}';",
+  "sensor.lcdSql": "UPDATE public.devices SET lcd_name = 'TEST' WHERE id = '{device}';",
+  "sensor.gpioSql": "UPDATE public.devices SET probe_pin = 18 WHERE id = '{device}';",
   // 판서처럼 세 줄 (SQL 콘솔은 줄바꿈을 한 칸 공백으로 읽는다)
   "sensor.selectSql":
-    "select hum, soil, created_at\nfrom public.sensor_readings where device_id = '{device}'\norder by created_at desc limit 5;",
+    "SELECT hum, soil, created_at\nFROM public.sensor_readings WHERE device_id = '{device}'\nORDER BY created_at DESC LIMIT 5;",
 };

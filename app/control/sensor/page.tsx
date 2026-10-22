@@ -224,11 +224,11 @@ function ExploreLockedNotice() {
 //   읽는다(checkEduSql.ts joinLines). 줄 번호는 실제 줄마다 하나(긴 줄은 칸 폭에서 접혀도 번호는 그대로).
 //   ghost: 판서 문장을 입력 칸 뒤에 회색으로 깔아 그대로 따라 치게 한다(2026-10-22 운영자).
 //   덱 판서(28·29·30장, count 는 30장 노트·「한 걸음 더」)와 글자·줄 나눔까지 같고, 학생이 정하는 값만 ___.
-const LCD_GHOST = "update public.devices set lcd_name = '___' where id = 'esp32-___';";
-const PROBE_GHOST = "update public.devices set probe_pin = ___ where id = 'esp32-___';";
+const LCD_GHOST = "UPDATE public.devices SET lcd_name = '___' WHERE id = 'esp32-___';";
+const PROBE_GHOST = "UPDATE public.devices SET probe_pin = ___ WHERE id = 'esp32-___';";
 const SELECT_GHOSTS = [
-  "select hum, soil, created_at\nfrom public.sensor_readings where device_id = 'esp32-___'\norder by created_at desc limit ___;",
-  "select count(*) from public.sensor_readings where device_id = 'esp32-___';",
+  "SELECT hum, soil, created_at\nFROM public.sensor_readings WHERE device_id = 'esp32-___'\nORDER BY created_at DESC LIMIT ___;",
+  "SELECT COUNT(*) FROM public.sensor_readings WHERE device_id = 'esp32-___';",
 ] as const;
 
 function SqlCell(props: Omit<ComponentProps<typeof CodeCell>, "gutterRows" | "taRows" | "placeholder">) {
@@ -367,7 +367,7 @@ function SqlSelectStep({
     | null
   >(null);
 
-  const countExample = `select count(*) from public.sensor_readings where device_id = '${deviceId}';`;
+  const countExample = `SELECT COUNT(*) FROM public.sensor_readings WHERE device_id = '${deviceId}';`;
 
   const run = async () => {
     if (pending) return;
@@ -435,14 +435,14 @@ function SqlSelectStep({
           <>
             <b>SELECT</b> only <b>reads</b>{" "}rows in the database. Pick columns from{" "}
             <span className="font-mono text-xs">temp · hum · soil · created_at</span>, join them
-            with a comma and one space, and write <span className="font-mono text-xs">limit</span>{" "}
+            with a comma and one space, and write <span className="font-mono text-xs">LIMIT</span>{" "}
             as a number from 1 to 20.
           </>
         ) : (
           <>
             <b>SELECT</b>는 데이터베이스에 있는 값을 <b>읽기만</b> 해요. 컬럼은{" "}
             <span className="font-mono text-xs">temp · hum · soil · created_at</span> 중에서 골라
-            콤마 뒤 한 칸으로 잇고, <span className="font-mono text-xs">limit</span>은 1~20 사이
+            콤마 뒤 한 칸으로 잇고, <span className="font-mono text-xs">LIMIT</span>은 1~20 사이
             숫자로 써요.
           </>
         )}
@@ -492,7 +492,7 @@ function SqlSelectStep({
       {result?.kind === "select" && <SelectResultTable columns={result.columns} rows={result.rows} />}
       {result?.kind === "count" && (
         <div className="bg-g5 rounded-2xl p-5 text-center" style={{ animation: "fadeIn 0.3s ease-out" }}>
-          <p className="text-xs text-txt3">count(*)</p>
+          <p className="text-xs text-txt3">COUNT(*)</p>
           <p className="text-3xl font-extrabold text-g1">{result.value}</p>
         </div>
       )}
@@ -1220,8 +1220,8 @@ function RealSensorLab({
         setLcdMsg(
           res.value === null
             ? withStaleNote(
-                "값을 null로 되돌렸어요. 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
-                "Reset the value to null. The board returns to its default screen in about 10 seconds."
+                "값을 NULL로 되돌렸어요. 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
+                "Reset the value to NULL. The board returns to its default screen in about 10 seconds."
               )
             : withStaleNote(
                 "10초쯤 뒤에 내 보드의 LCD가 바뀌어요.",
@@ -1261,8 +1261,8 @@ function RealSensorLab({
         applyPatched(updated);
         setLcdMsg(
           withStaleNote(
-            "값을 null로 되돌렸어요. 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
-            "Reset the value to null. The board returns to its default screen in about 10 seconds."
+            "값을 NULL로 되돌렸어요. 보드가 10초쯤 뒤에 기본 화면으로 돌아가요.",
+            "Reset the value to NULL. The board returns to its default screen in about 10 seconds."
           )
         );
       } else {
@@ -1323,8 +1323,8 @@ function RealSensorLab({
         setProbeOk(pick(lang, "UPDATE 1: 1개 행이 바뀌었어요", "UPDATE 1: 1 row changed"));
         setProbeMsg(
           withStaleNote(
-            `GPIO ${n}에 신호를 보냈어요. 보드가 처리하면 probe_pin 값은 스스로 null로 돌아가요.`,
-            `Sent a signal to GPIO ${n}. Once the board handles it, probe_pin resets to null by itself.`
+            `GPIO ${n}에 신호를 보냈어요. 보드가 처리하면 probe_pin 값은 스스로 NULL로 돌아가요.`,
+            `Sent a signal to GPIO ${n}. Once the board handles it, probe_pin resets to NULL by itself.`
           )
         );
         // 실패 안전장치 — 보드가 끝내 리셋하지 않아도 이만큼 지나면 잠금을 푼다.
@@ -1691,7 +1691,7 @@ function RealSensorLab({
               <p className="mt-3 text-xs text-txt2">
                 {pick(lang, "지금 데이터베이스에 저장된 값:", "Value currently stored in the database:")}{" "}
                 <span className="font-mono font-bold text-g1">
-                  {device?.lcd_name ? `'${device.lcd_name}'` : pick(lang, "null (기본 화면)", "null (default screen)")}
+                  {device?.lcd_name ? `'${device.lcd_name}'` : pick(lang, "NULL (기본 화면)", "NULL (default screen)")}
                 </span>
               </p>
             </div>

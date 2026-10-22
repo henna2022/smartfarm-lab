@@ -251,7 +251,7 @@ test.describe("axe-core 접근성 감사", () => {
     await nextBtn.click();
     await page
       .getByLabel("LCD 이름 변경 SQL 입력")
-      .fill(`update public.devices;\nset lcd_name = 'HANA' where id = '${deviceId}';`);
+      .fill(`UPDATE public.devices;\nSET lcd_name = 'HANA' WHERE id = '${deviceId}';`);
     await page.getByRole("button", { name: "실행" }).click();
     await expect(page.getByText("세미콜론(;)은 문장 맨 끝에 한 번만 붙여요.")).toBeVisible();
     await scan(page, "07e-sensor-lcd-sql");
@@ -260,7 +260,7 @@ test.describe("axe-core 접근성 감사", () => {
     await expect(nextBtn).toBeDisabled();
     await page
       .getByLabel("LCD 이름 변경 SQL 입력")
-      .fill(`update public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
+      .fill(`UPDATE public.devices SET lcd_name = 'HANA' WHERE id = '${deviceId}';`);
     await page.getByRole("button", { name: "실행" }).click();
     await expect(nextBtn).toBeEnabled();
 

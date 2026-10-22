@@ -106,7 +106,7 @@ test("교사용 방 — 테스트 모드가 없어 보드 명령이 거절되면
   test.skip(!(await realBadge.isVisible()), "교육용 DB 미설정 빌드");
 
   await page.getByRole("button", { name: "다음 ›" }).click();
-  await page.getByLabel("LCD 이름 변경 SQL 입력").fill("update public.devices set lcd_name = 'HANA' where id = 'esp32-00';");
+  await page.getByLabel("LCD 이름 변경 SQL 입력").fill("UPDATE public.devices SET lcd_name = 'HANA' WHERE id = 'esp32-00';");
   await page.getByRole("button", { name: "실행" }).click();
   await expect(
     page.getByText("교사용 방 보드는 테스트 모드를 켠 PC에서만 움직여요. /teacher에서 테스트 모드를 다시 켜 주세요.")

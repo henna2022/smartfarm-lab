@@ -79,10 +79,10 @@ const QUIZZES_KO: Quiz[] = [
   {
     type: "mc",
     q: "데이터베이스에 이미 있는 줄의 값을 바꾸는 명령은?",
-    options: ["insert", "update", "select", "delete"], // 수업 약속(키워드는 소문자)과 같게 쓴다
-    answer: "update",
+    options: ["INSERT", "UPDATE", "SELECT", "DELETE"], // 수업 약속(키워드는 대문자)과 같게 쓴다
+    answer: "UPDATE",
     explain:
-      "update는 이미 있는 줄의 값을 바꾸고, insert는 새 줄을 넣어요. STEP 3의 update ... set ... where ... 문장이 update예요.",
+      "UPDATE는 이미 있는 줄의 값을 바꾸고, INSERT는 새 줄을 넣어요. STEP 3의 UPDATE ... SET ... WHERE ... 문장이 UPDATE예요.",
   },
   {
     type: "ox",
@@ -157,10 +157,10 @@ const QUIZZES_EN: Quiz[] = [
   {
     type: "mc",
     q: "Which command changes the value of a row that's already in the database?",
-    options: ["insert", "update", "select", "delete"],
-    answer: "update",
+    options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
+    answer: "UPDATE",
     explain:
-      "update changes a row that already exists; insert adds a new row. The update ... set ... where ... in STEP 3 was an update.",
+      "UPDATE changes a row that already exists; INSERT adds a new row. The UPDATE ... SET ... WHERE ... in STEP 3 was an UPDATE.",
   },
   {
     type: "ox",
