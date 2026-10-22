@@ -221,7 +221,16 @@ function ExploreLockedNotice() {
 
 // ━━━ SQL 콘솔 (②·③·⑥ 공용) — 판서처럼 여러 줄로 쳐도 된다 ━━━
 //   Enter 는 줄바꿈이고, 실행은 「실행」 버튼 또는 Ctrl/⌘+Enter. 줄바꿈은 검사기가 한 칸 공백으로
-//   읽는다(checkEduSql.ts joinLines). 줄 번호 열은 실제 줄 수를 따라간다(wrap="off" 라 보이는 줄 = 실제 줄).
+//   읽는다(checkEduSql.ts joinLines). 줄 번호는 실제 줄마다 하나(긴 줄은 칸 폭에서 접혀도 번호는 그대로).
+//   ghost: 판서 문장을 입력 칸 뒤에 회색으로 깔아 그대로 따라 치게 한다(2026-10-22 운영자).
+//   덱 판서(28·29·30장, count 는 30장 노트·「한 걸음 더」)와 글자·줄 나눔까지 같고, 학생이 정하는 값만 ___.
+const LCD_GHOST = "update public.devices set lcd_name = '___' where id = 'esp32-___';";
+const PROBE_GHOST = "update public.devices set probe_pin = ___ where id = 'esp32-___';";
+const SELECT_GHOSTS = [
+  "select hum, soil, created_at\nfrom public.sensor_readings where device_id = 'esp32-___'\norder by created_at desc limit ___;",
+  "select count(*) from public.sensor_readings where device_id = 'esp32-___';",
+] as const;
+
 function SqlCell(props: Omit<ComponentProps<typeof CodeCell>, "gutterRows" | "taRows" | "placeholder">) {
   const lang = useLang();
   return (
@@ -453,6 +462,7 @@ function SqlSelectStep({
 
         <SqlCell
           id="select-sql-input"
+          ghost={SELECT_GHOSTS}
           label={pick(lang, "SELECT 조회 SQL 입력", "SELECT query SQL input")}
           filename="farm.sql"
           value={sql}
@@ -1445,10 +1455,10 @@ function RealSensorLab({
             }
           : { tone: "ok", text: pick(lang, `마지막 수신 ${ageSec}초 전`, `Last received ${ageSec}s ago`) }
       }
-      // 보드는 실측 8~10초에 한 줄을 보내고(lib/eduSupabase.ts 의 측정 메모), 화면은 2초마다 묻는다
+      // 보드는 실측 3초 안팎에 한 줄을 보내고(운영 DB 중앙값 3.0초, 설정 2초), 화면은 2초마다 묻는다
       footer={
         `${deviceId} · rows: ${readings.length} · ` +
-        pick(lang, "화면은 2초마다 확인 · 보드는 보통 8~10초마다 보냄", "screen checks every 2s · board usually sends every 8 to 10s")
+        pick(lang, "화면은 2초마다 확인 · 보드는 보통 3초 안팎마다 보냄", "screen checks every 2s · board usually sends about every 3s")
       }
       showInsert={false}
     />
@@ -1489,7 +1499,7 @@ function RealSensorLab({
                     />
                     (database)
                   </b>{" "}
-                  every <b>8 to 10 seconds</b> or so, and this screen checks for a new row every 2
+                  about <b>every 3 seconds</b>, and this screen checks for a new row every 2
                   seconds (polling).
                 </>
               ) : (
@@ -1501,7 +1511,7 @@ function RealSensorLab({
                       desc="센서 값을 인터넷으로 보내는 역할을 하는 이 실습의 작은 컴퓨터예요."
                     />
                   </b>{" "}
-                  보드가 온도·습도·토양수분을 <b>보통 8~10초마다</b>{" "}
+                  보드가 온도·습도·토양수분을 <b>보통 3초 안팎마다</b>{" "}
                   <b>
                     <Term
                       word="Supabase"
@@ -1644,6 +1654,7 @@ function RealSensorLab({
 
               <SqlCell
                 id="lcd-sql-input"
+                ghost={LCD_GHOST}
                 label={pick(lang, "LCD 이름 변경 SQL 입력", "LCD name-change SQL input")}
                 filename="farm.sql"
                 value={lcdSql}
@@ -1764,6 +1775,7 @@ function RealSensorLab({
 
                 <SqlCell
                   id="probe-sql-input"
+                  ghost={PROBE_GHOST}
                   label={pick(lang, "GPIO 신호 보내기 SQL 입력", "GPIO signal SQL input")}
                   filename="farm.sql"
                   value={probeSql}

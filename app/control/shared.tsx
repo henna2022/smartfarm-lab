@@ -523,6 +523,50 @@ export function CodeView({ parts }: { parts: CodePart[] }) {
   );
 }
 
+// ━━━ 따라 치기 안내(ghost) — 판서 문장을 입력 칸 뒤에 회색으로 깔아 둔다 ━━━
+//   한 줄씩 앞에서부터 맞춰, 아직 안 친 안내 나머지를 돌려준다(타자 연습처럼).
+//   ▸ 대소문자는 가리지 않는다(검사기도 SQL 단어 대소문자를 가리지 않는다).
+//   ▸ 안내의 ___ 는 학생이 값을 쓰는 자리 — ___ 다음 안내 글자가 나올 때까지 아무 글자나 받는다.
+//     빈칸에 한 글자라도 쳤으면 ___ 는 감추고 그 뒤 안내부터 잇는다.
+//   ▸ 어긋난 글자(오타)가 나오면 null — 그 줄의 회색 나머지는 숨긴다(오류는 검사기가 알려 준다).
+export function ghostRest(typed: string, guide: string): string | null {
+  const t = typed.toLowerCase();
+  const g = guide.toLowerCase();
+  let j = 0;
+  let filled = 0; // 지금 빈칸(___)에 친 글자 수
+  for (let i = 0; i < t.length; ) {
+    if (g.startsWith("___", j)) {
+      const after = g[j + 3];
+      if (after !== undefined && t[i] === after) {
+        j += 3; // 빈칸 끝 — 이 글자는 아래 일반 비교로 맞춘다
+        filled = 0;
+        continue;
+      }
+      filled++;
+      i++;
+      continue;
+    }
+    if (t[i] !== g[j]) return null;
+    i++;
+    j++;
+  }
+  return guide.slice(filled > 0 ? j + 3 : j);
+}
+
+// 회색 층과 입력 칸이 똑같이 줄을 접도록 — 글자 어디서든 접어야 친 글과 안내가 같은 자리에서 꺾인다
+const GHOST_WRAP = "whitespace-pre-wrap break-words [line-break:anywhere]";
+
+/** 줄마다 { 친 글, 회색 나머지 }. 안내가 여럿이면 첫 줄이 맞는 안내를 고른다(없으면 첫 안내). */
+export function ghostRows(value: string, ghost: string | readonly string[]) {
+  const typed = value.split("\n");
+  const guides = typeof ghost === "string" ? [ghost] : ghost;
+  const guide = (guides.find((g) => ghostRest(typed[0], g.split("\n")[0]) !== null) ?? guides[0]).split("\n");
+  return Array.from({ length: Math.max(typed.length, guide.length) }, (_, k) => ({
+    typed: typed[k] ?? "",
+    rest: guide[k] == null ? "" : (ghostRest(typed[k] ?? "", guide[k]) ?? ""),
+  }));
+}
+
 // ━━━ VSCode풍 다크 코드 입력 셀 — 카메라·YOLO·앱·센서 4개 스테이션 공용 ━━━
 //   ▸ 컨테이너·타이틀 바(점 3개)·오류/안내/성공 콘솔·실행 바 구조는 네 스테이션이 전부
 //     같았고, 스테이션마다 그 부분집합만 복붙해 썼다 — 여기서 하나로 합친다.
@@ -553,6 +597,7 @@ export const CodeCell = memo(function CodeCell({
   success,
   statusText,
   extraButtons,
+  ghost,
 }: {
   id: string;
   /** sr-only 접근성 이름 — 생략하면 filename 을 그대로 쓴다 */
@@ -581,6 +626,9 @@ export const CodeCell = memo(function CodeCell({
   statusText?: string;
   /** 실행 버튼 옆 추가 버튼(예: 구제 버튼·지우기 버튼) */
   extraButtons?: React.ReactNode;
+  /** 따라 칠 문장(줄은 \n, 학생이 정하는 값은 ___). 주면 입력 칸 뒤에 회색으로 깔고, 줄 번호와
+   *  함께 칸 폭에서 줄을 접는다(회색이 칸 밖으로 잘리지 않게). 여럿이면 첫 줄이 맞는 것을 보여 준다. */
+  ghost?: string | readonly string[];
 }) {
   const lang = useLang();
   const taRef = useAutoGrowTextarea(value);
@@ -608,8 +656,58 @@ export const CodeCell = memo(function CodeCell({
         </span>
       </div>
       {/* 입력 영역 — gutterRows 가 있으면 줄 번호 열 + 자유 타이핑(카메라·센서),
-          없으면 줄 번호 없이 좌우 패딩 + prefixLines 안내 줄(YOLO·앱) */}
-      {gutterRows != null ? (
+          없으면 줄 번호 없이 좌우 패딩 + prefixLines 안내 줄(YOLO·앱).
+          ghost 가 있으면 회색 안내 층(줄 번호 포함)이 칸 크기를 정하고 입력 칸이 그 위에 겹친다.
+          두 층은 글꼴·크기·여백·줄 접기(GHOST_WRAP)가 같고, 친 글자는 회색 층에서 투명하게 자리만
+          차지해 안내 나머지가 학생 글자 바로 뒤에 이어진다. 회색 층은 읽히거나 눌리거나 복사되지 않는다. */}
+      {ghost != null ? (
+        <div className="py-3">
+          <div className="relative font-mono text-sm max-sm:text-[11px] leading-relaxed">
+            <div
+              aria-hidden="true"
+              data-ghost={id}
+              className={`pointer-events-none select-none ${inputDisabled ? "opacity-60" : ""}`}
+            >
+              {(() => {
+                const rows = ghostRows(value, ghost);
+                const numbered = rows.length;
+                while (rows.length < (taRows ?? 1)) rows.push({ typed: "", rest: "" });
+                return rows.map((r, k) => (
+                  <div key={k} className="flex">
+                    <span className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8]">
+                      {k < numbered ? k + 1 : ""}
+                    </span>
+                    <span className={`flex-1 min-w-0 pr-4 ${GHOST_WRAP}`}>
+                      <span className="text-transparent">{r.typed}</span>
+                      <span data-ghost-rest="" className="text-[#738399]">
+                        {r.rest || (r.typed ? "" : " ")}
+                      </span>
+                    </span>
+                  </div>
+                ));
+              })()}
+            </div>
+            <label htmlFor={id} className="sr-only">
+              {srLabel}
+            </label>
+            <div className="absolute inset-y-0 right-0 left-10 max-sm:left-7">
+              <textarea
+                id={id}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                onKeyDown={onKeyDown}
+                disabled={inputDisabled}
+                wrap="soft"
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                className={`block w-full h-full resize-none bg-transparent font-mono text-sm max-sm:text-[11px] leading-relaxed text-[#fde68a] focus:outline-none code-focus disabled:opacity-60 pr-4 overflow-hidden ${GHOST_WRAP}`}
+              />
+            </div>
+          </div>
+        </div>
+      ) : gutterRows != null ? (
         <div className="flex py-3">
           <span
             aria-hidden="true"

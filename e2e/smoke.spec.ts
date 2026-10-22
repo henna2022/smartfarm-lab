@@ -1365,6 +1365,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const table = page.getByRole("table", { name: /학습 시도 기록/ });
     const reversal = page.getByText("훈련 loss가 가장 낮은 판이 실력(검증 정확도)도 가장 좋지는 않았어요", { exact: false });
     await page.getByRole("button", { name: "4단계 학습" }).click();
+    // STEP 3 SQL 칸의 따라 치기 안내(ghost)는 이 코드 칸에 없다 — 입력 칸은 그대로(가로 스크롤)
+    await expect(page.locator("#yolo-config-cell")).toHaveAttribute("wrap", "off");
+    await expect(page.locator("[data-ghost]")).toHaveCount(0);
     await expect(table.locator("tbody tr").nth(1).getByText("최고", { exact: true })).toBeVisible();
     await expect(table.getByText("최고", { exact: true })).toHaveCount(1);
     await expect(page.getByText("지금까지는 훈련 loss가 가장 낮은 판이 검증 정확도도 가장 높아요.")).toBeVisible();
@@ -1467,6 +1470,20 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
     const sqlInput = page.getByLabel("SELECT 조회 SQL 입력");
     const runSqlBtn = page.getByRole("button", { name: "실행", exact: true });
+    // 따라 치기 안내(2026-10-22): 빈 칸이면 판서(30장) 세 줄이 회색, ___ 에 값을 치면 그 뒤 안내가 이어지고,
+    // 오타 줄은 회색이 숨고, 「select c」부터는 한 걸음 더 count(*) 안내로 바뀐다
+    const selectGhost = page.locator('[data-ghost="select-sql-input"] [data-ghost-rest]');
+    await expect(selectGhost).toHaveText([
+      "select hum, soil, created_at",
+      "from public.sensor_readings where device_id = 'esp32-___'",
+      "order by created_at desc limit ___;",
+    ]);
+    await sqlInput.fill("select hum, soil, created_at\nfrom public.sensor_readings where device_id = 'esp32-01");
+    await expect(selectGhost).toHaveText(["", "'", "order by created_at desc limit ___;"]);
+    await sqlInput.fill("selct hum");
+    await expect(selectGhost).toHaveText(["", "from public.sensor_readings where device_id = 'esp32-___'", "order by created_at desc limit ___;"]);
+    await sqlInput.fill("SELECT c");
+    await expect(selectGhost).toHaveText(["ount(*) from public.sensor_readings where device_id = 'esp32-___';", "", ""]);
     // (오류) 남의 보드 조회 거부
     await sqlInput.fill(
       "select hum, soil, created_at from public.sensor_readings where device_id = 'esp32-05' order by created_at desc limit 5;"
@@ -1483,6 +1500,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       "select hum, soil, created_at\nfrom public.sensor_readings where device_id = 'esp32-01'\norder by created_at desc limit 5;"
     );
     await expect(sqlInput).toHaveValue(/created_at\nfrom .*\norder by/);
+    await expect(selectGhost).toHaveText(["", "", ""]);
     await expect(selectFound).toHaveCount(0);
     await sqlInput.press("ControlOrMeta+Enter");
     await expect(selectFound).toBeVisible();
@@ -1544,6 +1562,19 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       page.getByRole("heading", { name: "LCD에 내 이름 띄우기" })
     ).toBeVisible();
     const lcdInput = page.getByLabel("LCD 이름 변경 SQL 입력");
+    // 따라 치기 안내(판서 28장): 빈 칸이면 전체가 회색, 앞부분을 치면 나머지만, 이름(___)을 치고
+    // 이어 치면 안내가 이어지고, 오타가 나오면 그 줄 회색은 숨는다. 회색 층은 스크린리더에서 빠지고 값은 그대로
+    const lcdGhostLayer = page.locator('[data-ghost="lcd-sql-input"]');
+    const lcdGhost = lcdGhostLayer.locator("[data-ghost-rest]").first();
+    await expect(lcdGhost).toHaveText("update public.devices set lcd_name = '___' where id = 'esp32-___';");
+    await lcdInput.fill("update public.devices set ");
+    await expect(lcdGhost).toHaveText("lcd_name = '___' where id = 'esp32-___';");
+    await lcdInput.fill("update public.devices set lcd_name = 'SEOYEON' wh");
+    await expect(lcdGhost).toHaveText("ere id = 'esp32-___';");
+    await lcdInput.fill("update public.devices sat");
+    await expect(lcdGhost).toHaveText("");
+    await expect(lcdGhostLayer).toHaveAttribute("aria-hidden", "true");
+    await expect(lcdInput).toHaveValue("update public.devices sat");
 
     // (오류 1) 판서 줄마다 세미콜론 → 다른 검사보다 먼저 「맨 끝에 한 번만」(2026-10-22 서연 M1)
     await lcdInput.fill(`update public.devices;\nset lcd_name = 'HANA';\nwhere id = '${deviceId}';`);
@@ -1577,6 +1608,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       page.getByRole("heading", { name: "GPIO 탐구", exact: true })
     ).toBeVisible();
     const probeInput = page.getByLabel("GPIO 신호 보내기 SQL 입력");
+    const probeGhost = page.locator('[data-ghost="probe-sql-input"] [data-ghost-rest]').first();
+    await expect(probeGhost).toHaveText("update public.devices set probe_pin = ___ where id = 'esp32-___';");
+    await probeInput.fill("update public.devices set probe_pin = 18");
+    await expect(probeGhost).toHaveText("where id = 'esp32-___';");
     await probeInput.fill(`update public.devices set probe_pin = 99 where id = '${deviceId}';`);
     await runBtn.click();
     await expect(page.getByText("핀만 시험할 수 있어요")).toBeVisible();
