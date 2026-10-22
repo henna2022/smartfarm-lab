@@ -824,7 +824,7 @@
 <div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 허브 (계속)</span></div>
 <div class="hairline"></div>
 <ul class="dot-list">
-<li><b>① 진행도</b>: STEP 1~4를 마칠 때마다 오릅니다. 「AI 성능 대결 →」은 허브가 아닌 STEP 4 화면 할 일 목록 아래에 생깁니다.</li>
+<li><b>① 진행도</b>: STEP 1~4를 마칠 때마다 오릅니다. 「AI 성능 대결 →」은 허브에 없고, STEP 4를 마치면 STEP 4 화면 제목 아래에 생깁니다.</li>
 <li><b>실습용 데이터베이스</b>: STEP 1~3이 만든 데이터(날씨 · 진단 · 카메라 판정 · 측정값)를 표로 보여 주는 칸입니다. STEP 3의 클라우드 데이터베이스와는 다릅니다.</li>
 <li><b>⑤ 이 방 초기화</b> (확인 창 1회, 되돌릴 수 없음): 이 PC의 이 방 기록을 지우고 방 선택 화면으로 돌아갑니다.<br/>지우는 것: STEP 연결 · 표, STEP 1 인증키, STEP 2 잎 · 딸기 모델, STEP 3 SQL · GPIO 기록, 위저드 위치<br/>남는 것: 서버 기록(리더보드 · AI 성능 대결 순위)</li>
 </ul>
@@ -1088,7 +1088,7 @@
 <li>기준값 세 개를 정합니다(기본 밝기 40 · 습도 70 · 흙 수분 40)</li>
 <li><b>자동화</b> 스위치를 켜고 <span class="chip-btn">보드에 저장</span>. 기준값을 한 번 이상 바꿔 저장하면 진행도 4/4</li>
 <li>지켜보기: 교실 불 끄기 · 습도 센서에 입김 · 흙 수분 기준을 지금 값보다 높여 저장</li>
-<li>할 일 네 가지(체험 모드는 1 · 4번)를 다 하면 할 일 목록 아래에 <span class="chip-btn">AI 성능 대결 →</span></li>
+<li>자동화를 켜고 기준값을 바꿔 저장하면 제목 아래에 <span class="chip-btn">AI 성능 대결 →</span></li>
 </ol>
 </div>
 <div class="footer">
@@ -1137,7 +1137,7 @@
 <ul class="dot-list">
 <li><b>시험지</b>: 학습에 쓰지 않은 잎 10장 · 딸기 9장. 모든 방이 같은 사진입니다.</li>
 <li><b>점수</b>: 맞힘 10 · 판단보류 7 · 틀림 0, 190점 만점. 방마다 최고 점수가 순위표에 남습니다.</li>
-<li><b>열리는 때</b>: STEP 1~4를 모두 마치면(STEP 4 할 일 목록 아래 「AI 성능 대결 →」). 그 전에는 「STEP 1~4를 모두 마치면 열려요. 지금 n/4」</li>
+<li><b>열리는 때</b>: STEP 1~4를 모두 마치면(STEP 4 화면 제목 아래 「AI 성능 대결 →」). 그 전에는 「STEP 1~4를 모두 마치면 열려요. 지금 n/4」</li>
 </ul>
 <ol class="steps mt-4">
 <li>자리 코드 4자리 → <span class="chip-btn">코드 확인</span>. 「7번 방으로 확인됐어요.」가 뜨면 그날 그 PC에서는 다시 넣지 않습니다</li>
@@ -1499,7 +1499,7 @@
 <table class="doc-table">
 <tr><th style="width:30%">증상</th><th>조치</th></tr>
 <tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">AI 성능 대결</td></tr>
-<tr><td><b>「AI 성능 대결 →」이 안 보임</b></td><td>STEP 4 할 일 목록에서 남은 일을 마침(체험 모드는 1 · 4번).</td></tr>
+<tr><td><b>「AI 성능 대결 →」이 안 보임</b></td><td>STEP 4 화면에서 자동화를 켜고 기준값을 바꿔 저장(버튼은 제목 아래).</td></tr>
 <tr><td><b>「STEP 1~4를 모두 마치면 열려요. 지금 n/4」</b></td><td>허브에서 연결 안 된 STEP 카드부터 마침(STEP 4 끝 여유에서 4/4 확인).</td></tr>
 <tr><td><b>「STEP 2에서 잎 모델이나 딸기 모델을 학습해요.」</b></td><td>이 PC에 저장된 모델이 없음. STEP 2에서 ⑤ 평가까지 다시.</td></tr>
 <tr><td><b>「코드가 맞지 않아요.」 / 「자리 코드를 다시 넣어요.」</b></td><td>방 번호와 종이가 맞는지, 오늘 코드표인지 확인. 위 자리 코드 칸에 다시 넣음.</td></tr>
