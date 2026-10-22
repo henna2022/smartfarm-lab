@@ -18,9 +18,8 @@
 | `스마트팜실습실_바뀐점_한눈에.pdf` | 꾸러미 10: 강사님용 9월판 대비 바뀐 점(A4 가로 2쪽) | `delivery/10_바뀐 점 한눈에(9월판 대비).html` → `node scripts/make_manual.mjs "docs/delivery/10_바뀐 점 한눈에(9월판 대비).html" docs/스마트팜실습실_바뀐점_한눈에.pdf` (넘치면 실패) |
 | `스마트팜실습실_웹페이지_지도.pdf` | 꾸러미 11: 앱 페이지 주소와 할 수 있는 일(A4 가로 1쪽) | `delivery/11_웹 페이지 지도.html` → `node scripts/make_manual.mjs "docs/delivery/11_웹 페이지 지도.html" docs/스마트팜실습실_웹페이지_지도.pdf` (넘치면 실패) |
 | `스마트팜실습실_수업대본.md` | 읽고 진행하는 줄글 대본 | `python3 scripts/make_daebon_docx.py --out <경로>.docx`로 docx 변환(꾸러미 07은 아래 make_bundle.sh가 만듦) |
-| `스마트팜실습실_캡스톤_발표.pptx` / `.pdf` | 교내 캡스톤 발표 덱(발표는 글꼴이 든 PDF 권장). 캡처는 `capstone-img/` | `npm i --no-save pptxgenjs` 후 `node scripts/make_capstone_deck.mjs docs/스마트팜실습실_캡스톤_발표.pptx --pdf`(pptx와 PDF를 같이 씀, LibreOffice·Paperlogy 필요). `soffice --convert-to pdf`를 바로 쓰면 한글·숫자 간격이 벌어진다 |
 | `delivery/*.md` → PDF | 꾸러미 00 안내문·08 문제해결 카드 PDF(사용설명서와 같은 디자인) | `node scripts/make_docpdf.mjs <입력.md> <출력.pdf> ["문서 제목"]` (make_bundle.sh가 00·08에 씀) |
-| 배포 꾸러미 00~10(저장소 밖 폴더) | 경기공유학교에 보내는 묶음. 꾸러미 이름과 원본의 짝은 스크립트 머리말에 있음 | `scripts/make_bundle.sh <꾸러미 폴더>` (docs PDF를 먼저 다시 만들어 커밋한 뒤. 덮어쓰기 전 상위 폴더 `_백업/`에 백업하고, 끝에 원본과 같은지 검사하며, 통과하면 폴더 이름 끝 날짜를 오늘로 바꿈. docs·deck에 커밋 안 된 변경이나 꾸러미 이름이 아닌 파일이 있으면 덮기 전에 멈춤) |
+| 배포 꾸러미 00~11(저장소 밖 폴더) | 경기공유학교에 보내는 묶음. 꾸러미 이름과 원본의 짝은 스크립트 머리말에 있음 | `scripts/make_bundle.sh <꾸러미 폴더>` (docs PDF를 먼저 다시 만들어 커밋한 뒤. 덮어쓰기 전 상위 폴더 `_백업/`에 백업하고, 끝에 원본과 같은지 검사하며, 통과하면 폴더 이름 끝 날짜를 오늘로 바꿈. docs·deck에 커밋 안 된 변경이나 꾸러미 이름이 아닌 파일이 있으면 덮기 전에 멈춤) |
 | `instructor-guide.md` | 강사용 운영 가이드(앱 운영 관점 요약) | |
 | `quick-troubleshooting.md` | 1분 문제해결 카드 내부판 안내(비밀번호를 부르는 말만) | 카드 정본은 `delivery/08_수업중_1분_문제해결카드.md` 하나다. 카드는 08만 고친다 |
 | `student-help.md` | 막혔을 때 볼 14가지(학생용) | |

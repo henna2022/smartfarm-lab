@@ -5,7 +5,7 @@
 <title>스마트팜 실습실 웹 페이지 지도</title>
 <!-- PDF: node scripts/make_manual.mjs "docs/delivery/11_웹 페이지 지도.html" docs/스마트팜실습실_웹페이지_지도.pdf
      A4 가로 1쪽. .page·.page-inner·data-manual-ready 는 make_manual.mjs 의 약속(넘침 검사)이다.
-     주소·버튼 이름은 앱 화면 그대로(2026-10-21, 28616a1). 페이지가 바뀌면 이 표도 고친다. -->
+     주소·버튼 이름은 앱 화면 그대로(2026-10-22, 830fd35). 페이지가 바뀌면 이 표도 고친다. -->
 <style>
   @font-face { font-family: 'Paperlogy'; src: url('../../deck/assets/fonts/Paperlogy-4Regular.ttf') format('truetype'); font-weight: 400; }
   @font-face { font-family: 'Paperlogy'; src: url('../../deck/assets/fonts/Paperlogy-6SemiBold.ttf') format('truetype'); font-weight: 600; }
@@ -46,7 +46,7 @@
   .sub code { font-family: inherit; font-weight: 700; color: var(--g1); }
 
   .lane { display: flex; flex-direction: column; gap: 2mm; min-height: 0; }
-  .lane-student { flex: 1.3 1 0; }
+  .lane-student { flex: 1.15 1 0; }
   .lane-teacher { flex: 1 1 0; }
   .lane h2 { font-size: 12pt; font-weight: 700; border-left: 3px solid var(--g3); padding-left: 2.5mm; }
   .lane h2 small { font-size: 9pt; font-weight: 400; color: var(--ink2); margin-left: 2mm; }
@@ -54,7 +54,7 @@
   .lane-student .flow { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .lane-teacher .flow { grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: 0; }
   .card {
-    position: relative; min-width: 0; border: 1px solid var(--ink3); border-radius: 2mm; padding: 3mm;
+    position: relative; min-width: 0; border: 1px solid var(--ink3); border-radius: 2mm; padding: 4mm 2.5mm;
     display: flex; flex-direction: column; gap: 1mm; background: var(--paper);
   }
   .card-hub { border: 2px solid var(--g1); background: var(--g5); }
@@ -64,6 +64,9 @@
   .when { font-size: 8.5pt; color: var(--ink2); font-weight: 400; }
   .card li { font-size: 8.5pt; line-height: 1.35; color: var(--ink); }
   .card li::before { content: "· "; color: var(--ink3); }
+  .phrase { white-space: nowrap; }
+  .lane-teacher .card li { font-size: 9pt; line-height: 1.45; }
+  .teacher-option { font-size: 8.5pt; color: var(--ink3); line-height: 1.45; margin-top: 1mm; }
   .links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink2); stroke-width: 1.2; }
   .links path { vector-effect: non-scaling-stroke; }
   .links .return { stroke-dasharray: 4 3; }
@@ -106,8 +109,8 @@
           <ul>
             <li>첫 방문에 방 번호 고르기(이후 잠김)</li>
             <li>STEP 1~4 카드와 진행도 n/4</li>
-            <li>4/4 이면 「캡스톤 시작」</li>
-            <li>「마무리 퀴즈」 · 「선생님 확인」 · 언어 바꾸기</li>
+            <li>4/4면 <span class="phrase">「AI 성능 대결 →」</span></li>
+            <li><span class="phrase">「마무리 퀴즈」 ·</span> <span class="phrase">「선생님 확인」 ·</span> <span class="phrase">언어 바꾸기</span></li>
           </ul>
         </article>
         <article class="card">
@@ -123,10 +126,10 @@
           <p class="path"><span>/control</span><wbr><span>/yolo</span></p>
           <p class="name">STEP 2 AI 비전 학습</p>
           <ul>
-            <li>모드 고르기(잎 질병 · 딸기 익음)</li>
-            <li>견본 · 내 사진 · 시험 문제 · 학습</li>
-            <li>⑤ 평가 · 데이터 실험</li>
-            <li>⑨ 데이터 편향 찾기(잎 모드)</li>
+            <li>잎 질병 · 딸기 익음 두 모델 학습</li>
+            <li>견본 · 내 사진 · <span class="phrase">시험 문제</span> · 학습</li>
+            <li>⑤ 평가 · 데이터 실험 · ⑨ 편향 찾기(잎)</li>
+            <li>카메라 판정(웹캠 <span class="phrase">한 장을</span> 두 모델이)</li>
           </ul>
         </article>
         <article class="card">
@@ -140,23 +143,21 @@
           </ul>
         </article>
         <article class="card">
-          <p class="path"><span>/control</span><wbr><span>/camera</span></p>
-          <p class="name">STEP 4 실물 카메라</p>
+          <p class="path"><span>/control</span><wbr><span>/auto</span></p>
+          <p class="name">STEP 4 미니 캡스톤 자동화</p>
           <ul>
-            <li>웹캠으로 「촬영 · AI 판정」</li>
-            <li>STEP 2 내 모델로 판정</li>
-            <li>DB 판정 기록 확인</li>
+            <li>기준값 세 개와 자동화 스위치</li>
+            <li>보드가 측정마다 스스로 판단</li>
+            <li>교실 불 · 입김 · <span class="phrase">흙 수분으로</span> 확인</li>
           </ul>
         </article>
         <article class="card">
-          <p class="path"><span>/control</span><wbr><span>/app</span></p>
-          <p class="name">캡스톤(4/4 뒤)</p>
+          <p class="path"><span>/control</span><wbr><span>/battle</span></p>
+          <p class="name">AI 성능 대결(4/4 뒤)</p>
           <ul>
             <li>자리 코드 4자리 넣기</li>
-            <li>① 변수 이름 · ② 자동화 규칙</li>
-            <li>③ AI 공통 시험</li>
-            <li>④ 병해 대결 · ⑤ 생육 대결</li>
-            <li>실물 연동 · 심화(결합 규칙)</li>
+            <li><span class="phrase">잎 10 · 딸기 9장,</span> <span class="phrase">190점</span></li>
+            <li><span class="phrase">여러 번 도전,</span> <span class="phrase">방별 최고 점수</span></li>
           </ul>
         </article>
         <article class="card">
@@ -164,7 +165,7 @@
           <p class="name">마무리 골든벨</p>
           <ul>
             <li>10문항 채점과 해설</li>
-            <li>점수는 「선생님 확인」에 보임</li>
+            <li>점수는 <span class="phrase">「선생님 확인」에</span> 보임</li>
           </ul>
         </article>
       </div>
@@ -186,18 +187,18 @@
           <p class="when">수업 전 · 수업 중</p>
           <ul>
             <li>보드 현황(15대 응답)</li>
-            <li>리더보드 · 대결 순위</li>
-            <li>공통 시험 내기 · 「시험 마감하고 정답 공개」</li>
-            <li>「실습 데이터 초기화」(초기화 비밀번호)</li>
+            <li>리더보드 · AI 성능 대결 순위</li>
+            <li><span class="phrase">「실습 데이터 초기화」</span><span class="phrase">(초기화 비밀번호,</span> <span class="phrase">자동화도 끔)</span></li>
             <li>이 PC 정리 · 테스트 모드 칸</li>
           </ul>
+          <p class="teacher-option"><span class="phrase">「교사용 방 열기」는</span> <span class="phrase">선생님 옵션</span><br><span class="phrase">(보드 없이 화면 시연)</span></p>
         </article>
         <article class="card">
           <p class="path"><span>/teacher</span><wbr><span>/test</span></p>
           <p class="name">테스트 모드</p>
           <p class="when">수업 전 · 리허설</p>
           <ul>
-            <li>이 PC만 단계 잠금 · 캡스톤 4/4 잠금 풀기</li>
+            <li>이 PC만 단계 잠금 · 대결 4/4 잠금 풀기</li>
             <li>12시간 뒤 저절로 꺼짐</li>
             <li>학생 PC에서는 켜지 않음</li>
           </ul>
@@ -213,11 +214,11 @@
           </ul>
         </article>
         <article class="card">
-          <p class="path"><span>/teacher</span><wbr><span>/board?view=farm · exam</span></p>
+          <p class="path"><span>/teacher</span><wbr><span>/board</span></p>
           <p class="name">「전자칠판 보기」</p>
-          <p class="when">캡스톤 중</p>
+          <p class="when">AI 성능 대결 중</p>
           <ul>
-            <li>대결 순위판(farm) · 공통 시험 순위판(exam)</li>
+            <li>AI 성능 대결 순위판</li>
             <li>15개 방이 한 화면, 읽기만</li>
           </ul>
         </article>
@@ -239,7 +240,41 @@
   <div class="footer"><span>스마트팜 실습실 · 웹 페이지 지도</span><span>1 / 1</span></div>
 </div>
 <script>
-  document.fonts.ready.then(() => document.documentElement.setAttribute('data-manual-ready', 'true'));
+  document.fonts.ready.then(() => {
+    // 카드의 실제 좌표로 연결선을 맞춰 레인 비율과 인쇄 배율에 대응한다.
+    document.querySelectorAll('.flow').forEach(flow => {
+      const svg = flow.querySelector('.links');
+      const bounds = flow.getBoundingClientRect();
+      const cards = [...flow.querySelectorAll('.card')].map(card => {
+        const r = card.getBoundingClientRect();
+        return { left: r.left - bounds.left, right: r.right - bounds.left,
+          top: r.top - bounds.top, bottom: r.bottom - bounds.top,
+          x: (r.left + r.right) / 2 - bounds.left, y: (r.top + r.bottom) / 2 - bounds.top };
+      });
+      svg.setAttribute('viewBox', `0 0 ${bounds.width} ${bounds.height}`);
+      const paths = [...svg.children].filter(el => el.tagName.toLowerCase() === 'path');
+      const top = cards[0].top / 3;
+      let routes;
+      if (flow.closest('.lane-student')) {
+        const [start, hub, weather, yolo, sensor, auto, battle, quiz] = cards;
+        const back = hub.bottom + (bounds.height - hub.bottom) / 2;
+        routes = [
+          `M${start.right} ${start.y}H${hub.left}`,
+          `M${hub.x} ${hub.top}V${top}H${auto.x}`,
+          ...[weather, yolo, sensor, auto].map(c => `M${c.x} ${top}V${c.top}`),
+          `M${weather.x} ${weather.bottom}V${back}H${hub.x}V${hub.bottom}`,
+          `M${yolo.x} ${yolo.bottom}V${back} M${sensor.x} ${sensor.bottom}V${back} M${auto.x} ${auto.bottom}V${back}H${weather.x}`,
+          `M${hub.right} ${hub.bottom - 8}H${(hub.right + weather.left) / 2}V${bounds.height - 1}H${battle.x}V${battle.bottom}`,
+          `M${battle.right} ${battle.y}H${quiz.left}`
+        ];
+      } else {
+        routes = [`M${cards[0].x} ${cards[0].top}V${top}H${cards[4].x}`,
+          ...cards.slice(1).map(c => `M${c.x} ${top}V${c.top}`)];
+      }
+      paths.forEach((path, i) => path.setAttribute('d', routes[i]));
+    });
+    document.documentElement.setAttribute('data-manual-ready', 'true');
+  });
 </script>
 </body>
 </html>
