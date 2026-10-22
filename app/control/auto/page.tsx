@@ -6,15 +6,14 @@
 //   ▸ 실물 모드: 내 방 보드(esp32-NN)의 최근 측정값이 120초 안에 있으면. 2초마다 측정값(밝기·습도·흙 수분과
 //     보드가 실제로 한 일)을 읽는다(lib/automation fetchAutoState).
 //   ▸ 체험 모드: 보드가 조용하거나 DB 에 닿지 못하면. 가짜 값과 lib/automation decide()(펌웨어와 같은 규칙)로 흐름을 보여 준다.
+//     체험 모드의 가짜 값은 교실 불·입김을 느끼지 못한다(사람이 직접 하는 일이라 버튼이 없다, 2026-10-22 운영자).
 //   ▸ 완료: 자동화를 켜고 기준값을 한 번 이상 바꿔 저장 → lib/automation markAutoDone.
 //     완료 배너는 보드 자동화가 켜져 있을 때만 보인다(끈 채 저장하면 「자동화는 꺼져 있어요」).
-//   ▸ 할 일 2~4 체크: 자동화가 켜진 채 LED·환기팬이 켜졌을 때, 흙 수분 기준을 지금 값보다 높게 저장했을 때.
-//     방마다 dg_autotasks:<방> 에 남는다(새로고침해도 그대로, 방 초기화가 함께 지운다).
-//     체험 모드의 가짜 값은 교실 불·입김을 느끼지 못한다(사람이 직접 하는 일이라 버튼이 없다, 2026-10-22 운영자).
-//   ▸ AI 성능 대결 입구: 할 일을 모두 마치면 할 일 목록 아래에 생긴다(실물 1~4, 체험 1·4, 테스트 모드는 바로).
+//   ▸ AI 성능 대결 입구: STEP 4 를 마치면 규칙 카드 위에 생긴다(테스트 모드는 바로). 할 일 목록은 지웠다(2026-10-22 운영자).
+//     교실 불을 꺼도 밝기가 기준 아래로 떨어질지 몰라, LED 같은 실물 반응을 조건으로 쓰지 않는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Lightbulb, Fan, Droplets, RadioTower, FlaskConical, RotateCcw, Bot, Check } from "lucide-react";
+import { Lightbulb, Fan, Droplets, RadioTower, FlaskConical, RotateCcw, Bot } from "lucide-react";
 import { useRoom, useRoomState, safeGet, safeSet, safeRemove } from "@/lib/sim";
 import { eduConfigured, DeviceApiError, teacherOnlyText, pumpRefusalText } from "@/lib/eduSupabase";
 import {
@@ -158,33 +157,6 @@ function saveErrorText(e: unknown, lang: Lang): string {
   return pick(lang, "저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.", "Couldn't save. Check the internet and press again.");
 }
 
-// 할 일 2~4 — 한 번 끝나면 체크가 남는다
-type Tasks = { lights: boolean; breath: boolean; soil: boolean };
-const mark = (k: keyof Tasks) => (t: Tasks) => (t[k] ? t : { ...t, [k]: true });
-function loadTasks(key: string): Tasks {
-  try {
-    const t = JSON.parse(safeGet(key) ?? "null");
-    if (t) return { lights: !!t.lights, breath: !!t.breath, soil: !!t.soil };
-  } catch {
-    /* 손상된 저장분은 처음부터 */
-  }
-  return { lights: false, breath: false, soil: false };
-}
-
-function Task({ lang, done, children }: { lang: Lang; done: boolean; children: React.ReactNode }) {
-  return (
-    <li data-done={done} className={done ? "text-g1" : undefined}>
-      {children}
-      {done && (
-        <>
-          <Check className="inline w-4 h-4 ml-1 align-[-0.15em]" strokeWidth={3} aria-hidden="true" />
-          <span className="sr-only">{pick(lang, " 완료", " done")}</span>
-        </>
-      )}
-    </li>
-  );
-}
-
 // 체험 모드 가짜 환경 — 밝은 교실·보통 습도·마르는 흙
 const SIM_BRIGHT = 86;
 const SIM_HUM = 58;
@@ -216,15 +188,7 @@ function AutoLab({
   const done = state.stations.auto.active;
   const changedTh = useRef(false); // 기준값을 바꿔 저장한 적이 있나 (완료 조건의 절반)
   const [now, setNow] = useState(() => Date.now());
-  const tasksKey = `dg_autotasks:${room}`;
-  const [tasks, setTasks] = useState<Tasks>(() => loadTasks(tasksKey));
-  useEffect(() => {
-    // 체크는 켜지기만 한다 — 하나라도 켜진 뒤에만 쓴다(방이 정해지기 전 빈 키에 쓰지 않게)
-    if (room && (tasks.lights || tasks.breath || tasks.soil)) safeSet(tasksKey, JSON.stringify(tasks));
-  }, [room, tasksKey, tasks]);
-  const testMode = useTestMode();
-  // 체험 모드의 할 일 2·3(교실 불·입김)은 가짜 값이 느끼지 못하므로 대결 입구 조건에서 뺀다
-  const battleOpen = testMode || (done && tasks.soil && (!real || (tasks.lights && tasks.breath)));
+  const battleOpen = useTestMode() || done;
 
   // ━━━ 실물: 2초마다 읽기 ━━━
   useEffect(() => {
@@ -244,10 +208,6 @@ function AutoLab({
           }
         }
         const r = readings[0];
-        if (device?.auto_on && r) {
-          if (r.led_on ?? device.led_on) setTasks(mark("lights"));
-          if (r.fan_on ?? device.fan_on) setTasks(mark("breath"));
-        }
         setLive((prev) => {
           let lastPumpAt = prev.lastPumpAt;
           for (const x of readings) if (x.pump_ran) lastPumpAt = Math.max(lastPumpAt ?? 0, Date.parse(x.created_at));
@@ -293,7 +253,6 @@ function AutoLab({
         const { next, pumped } = decide(s.act, { light, hum: SIM_HUM, soil: Math.round(s.soil) }, cfg, t);
         s.act = next;
         if (pumped) s.soil = Math.min(80, s.soil + 15);
-        // 할 일 2·3(교실 불·입김)은 체크하지 않는다: 가짜 값이 사람이 한 일을 느끼지 못한다
       } else {
         s.act = { ...s.act, led: false, fan: false };
       }
@@ -338,7 +297,6 @@ function AutoLab({
       if (changedTh.current && next.auto_on && !done) {
         markAutoDone(room, next);
       }
-      if (next.auto_on && live.soil != null && next.soil_th > live.soil) setTasks(mark("soil"));
       setMsg({
         ok: true,
         text: !next.auto_on
@@ -415,23 +373,14 @@ function AutoLab({
           </div>
         )}
 
-        {/* 대결 입구는 할 일 목록 바로 아래 — 같은 상자에 묶어 캡처(make_guide_captures cap-auto)가 둘을 한 덩어리로 잡는다 */}
-        <div className="flex flex-col items-start gap-4">
-          <ol className="grid w-full gap-x-10 gap-y-1.5 sm:grid-cols-2 text-sm leading-relaxed text-txt2 list-decimal pl-5 marker:text-txt3">
-            <Task lang={lang} done={done}>{pick(lang, "기준값을 정하고 자동화를 켠 뒤 저장해요", "Set the thresholds, turn automation on, then save")}</Task>
-            <Task lang={lang} done={tasks.lights}>{pick(lang, "교실 불을 꺼 보세요", "Turn off the classroom lights")}</Task>
-            <Task lang={lang} done={tasks.breath}>{pick(lang, "습도 센서에 입김을 불어 보세요", "Breathe on the humidity sensor")}</Task>
-            <Task lang={lang} done={tasks.soil}>{pick(lang, "흙 수분 기준을 지금 값보다 높여 저장해 보세요", "Raise the soil threshold above the current value and save")}</Task>
-          </ol>
-          {battleOpen && (
-            <Link
-              href="/control/battle"
-              className="inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
-            >
-              {pick(lang, "AI 성능 대결 →", "AI performance battle →")}
-            </Link>
-          )}
-        </div>
+        {battleOpen && (
+          <Link
+            href="/control/battle"
+            className="self-start inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
+          >
+            {pick(lang, "AI 성능 대결 →", "AI performance battle →")}
+          </Link>
+        )}
 
         <section aria-label={pick(lang, "자동화 규칙", "Automation rules")} className="grid gap-4 md:grid-cols-3">
           {RULES.map(({ key, sense, Icon }) => {

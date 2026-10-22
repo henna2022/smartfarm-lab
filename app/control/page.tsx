@@ -258,7 +258,7 @@ export default function ControlHubPage() {
             {/* 허브의 주 버튼은 이 자리 하나 — 상태가 바뀌어도 자리가 같아 매번 찾지 않는다.
                 예전에는 0~3/4 에 채운 버튼이 하나도 없어, 빈 허브에서 학생이 처음 보는 버튼이
                 「테스트 모드」였다 (2026-10-16 화면 점검). AI 성능 대결 입구는 허브에 두지 않고
-                STEP 4 할 일 목록 아래에 생긴다(2026-10-22 운영자, app/control/auto). */}
+                STEP 4 화면에 생긴다(2026-10-22 운영자, app/control/auto). */}
             {next && (
               <Link
                 href={next.href}

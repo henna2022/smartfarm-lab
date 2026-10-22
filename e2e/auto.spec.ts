@@ -183,8 +183,11 @@ async function mockBoard(page: Page, dev: Dev, reading: Record<string, unknown>,
   });
 }
 
+// 지운 할 일 목록(2026-10-22 운영자) — 실물·체험 모두 화면에 없어야 한다
+const OLD_TASKS = ["기준값을 정하고 자동화를 켠 뒤 저장해요", "교실 불을 꺼 보세요", "습도 센서에 입김을 불어 보세요", "흙 수분 기준을 지금 값보다 높여 저장해 보세요"];
+
 test.describe("화면 /control/auto", () => {
-  test("실물: 보드가 보낸 실제 상태를 보이고, 바꾼 칸만 저장하며, 자동화를 켜고 기준값을 바꿔 저장하면 완료", async ({ page }) => {
+  test("실물: 보드가 보낸 실제 상태를 보이고, 바꾼 칸만 저장하며, 자동화를 켜고 기준값을 바꿔 저장하면 완료 · AI 성능 대결 입구는 그때 생긴다", async ({ page }) => {
     await lockRoom(page);
     await blockNonGet(page);
     const dev: Dev = { auto_on: false, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false };
@@ -205,6 +208,9 @@ test.describe("화면 /control/auto", () => {
     await expect(page.getByTestId("act-hum")).toHaveText("켜짐");
     await expect(page.getByTestId("act-soil")).toHaveText("방금 물을 줬어요");
     await expect(page.getByText("체험 모드", { exact: true })).toHaveCount(0);
+    for (const t of OLD_TASKS) await expect(page.getByText(t)).toHaveCount(0);
+    const battle = page.getByRole("link", { name: "AI 성능 대결 →" });
+    await expect(battle).toHaveCount(0); // 저장 전에는 대결 입구가 없다
 
     const save = page.getByRole("button", { name: "보드에 저장" });
     await expect(save).toBeDisabled(); // 바뀐 것이 없으면 못 누른다
@@ -215,19 +221,15 @@ test.describe("화면 /control/auto", () => {
     await expect(page.getByText("저장했어요. 몇 초 안에 보드가 반응해요.")).toBeVisible();
     expect(posts).toEqual([{ deviceId: "esp32-01", patch: { auto_on: true } }]);
     await expect(page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.")).toHaveCount(0);
-    await expect(page.getByRole("listitem").filter({ hasText: "교실 불을 꺼 보세요" })).toHaveAttribute("data-done", "true");
-    await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0);
+    await expect(battle).toHaveCount(0);
 
     await page.getByLabel("흙 수분 기준값").fill("55");
     await expect(page.getByText("흙 수분이 55%보다 낮으면 물을 4초 줘요")).toBeVisible();
     await save.click();
     await expect(page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.")).toBeVisible();
     expect(posts[1]).toEqual({ deviceId: "esp32-01", patch: { soil_th: 55 } });
-    // 실물은 할 일 1~4 를 모두 마치면 대결 입구가 생긴다(2·3 은 자동화가 켜진 채 보드가 보낸 LED·팬 켜짐)
-    const task = (t: string) => page.getByRole("listitem").filter({ hasText: t });
-    for (const t of ["교실 불을 꺼 보세요", "습도 센서에 입김을 불어 보세요", "흙 수분 기준을 지금 값보다 높여 저장해 보세요"])
-      await expect(task(t)).toHaveAttribute("data-done", "true");
-    await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toBeVisible();
+    // STEP 4 를 마치면 대결 입구가 생긴다(LED·팬 같은 실물 반응은 조건이 아니다)
+    await expect(battle).toBeVisible();
     // 완료는 STEP 4 스테이션 상태(허브 4/4 → AI 성능 대결)
     const st = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_sim_state:1") ?? "{}").stations?.auto);
     expect(st).toEqual({ active: true, payload: { auto_on: true, light_th: 40, hum_th: 70, soil_th: 55 } });
@@ -258,7 +260,7 @@ test.describe("화면 /control/auto", () => {
     await expect(page.getByRole("alert").filter({ hasText: "자동화를 켜지 않았어요" })).toBeVisible();
   });
 
-  test("체험: 측정값이 오래됐으면 체험 모드로 열리고, 교실 불·입김 버튼 없이 같은 규칙으로 LED가 움직이며, 할 일 1·4를 마치면 AI 성능 대결 입구가 생겨 새로고침해도 남는다(서버에는 아무것도 보내지 않는다)", async ({ page }) => {
+  test("체험: 측정값이 오래됐으면 체험 모드로 열리고, 교실 불·입김 버튼과 할 일 목록 없이 같은 규칙으로 LED가 움직이며, STEP 4 를 마치면 AI 성능 대결 입구가 생겨 새로고침해도 남는다(서버에는 아무것도 보내지 않는다)", async ({ page }) => {
     await lockRoom(page);
     await blockNonGet(page);
     await mockBoard(page, { auto_on: false, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false }, {}, 600_000);
@@ -271,32 +273,25 @@ test.describe("화면 /control/auto", () => {
     await expect(page.getByText("체험 모드", { exact: true })).toBeVisible();
     await expect(page.getByTestId("now-light")).toHaveText("86%");
     await expect(page.getByTestId("now-hum")).toHaveText("58%");
-    // 교실 불·입김은 사람이 직접 하는 일이라 버튼이 없고(2026-10-22 운영자), 할 일 문구는 실물과 같다
+    // 교실 불·입김은 사람이 직접 하는 일이라 버튼이 없다(2026-10-22 운영자)
     await expect(page.getByRole("button", { name: /교실 불|입김/ })).toHaveCount(0);
-    const task = (t: string) => page.getByRole("listitem").filter({ hasText: t });
-    await expect(task("교실 불을 꺼 보세요")).toHaveAttribute("data-done", "false");
-    await expect(task("습도 센서에 입김을 불어 보세요")).toHaveAttribute("data-done", "false");
+    for (const t of OLD_TASKS) await expect(page.getByText(t)).toHaveCount(0);
     const battle = page.getByRole("link", { name: "AI 성능 대결 →" });
     await expect(battle).toHaveCount(0);
 
-    // 할 일 1·4: 자동화를 켜고 흙 수분 기준을 지금 값(45% 안팎)보다 높여, 밝기 기준은 가짜 밝기(86%)보다 높여 저장
+    // 자동화를 켜고 흙 수분 기준을 지금 값(45% 안팎)보다 높여, 밝기 기준은 가짜 밝기(86%)보다 높여 저장
     await page.getByRole("switch", { name: "자동화" }).click();
     await page.getByLabel("흙 수분 기준값").fill("70");
     await page.getByLabel("밝기 기준값").fill("90");
     await page.getByRole("button", { name: "보드에 저장" }).click();
     await expect(page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.")).toBeVisible();
-    await expect(task("기준값을 정하고 자동화를 켠 뒤 저장해요")).toHaveAttribute("data-done", "true");
-    await expect(task("흙 수분 기준을 지금 값보다 높여 저장해 보세요")).toHaveAttribute("data-done", "true");
-    // 같은 규칙으로 LED 가 켜지지만, 가짜 값은 교실 불을 느끼지 못하므로 할 일 2 는 체크하지 않는다
-    await expect(page.getByTestId("act-light")).toHaveText("켜짐");
-    await expect(task("교실 불을 꺼 보세요")).toHaveAttribute("data-done", "false");
+    await expect(page.getByTestId("act-light")).toHaveText("켜짐"); // 같은 규칙으로 LED 가 켜진다
     await expect(battle).toBeVisible();
     await expect(battle).toHaveAttribute("href", "/control/battle");
 
-    // 할 일 체크는 방마다 남는다 — 새로고침해도 입구가 그대로
+    // STEP 4 완료는 방마다 남는다 — 새로고침해도 입구가 그대로
     await page.reload();
     await expect(page.getByText("체험 모드", { exact: true })).toBeVisible();
-    await expect(task("흙 수분 기준을 지금 값보다 높여 저장해 보세요")).toHaveAttribute("data-done", "true");
     await expect(battle).toBeVisible();
     // 대결 화면 잠금(STEP 1~4 4/4)은 그대로 — 여기서는 STEP 4 만 마쳤다
     await battle.click();
@@ -360,7 +355,7 @@ test.describe("화면 /control/auto", () => {
     await expect(pump).toHaveText("방금 물을 줬어요");
   });
 
-  test("실물: 펌프가 쉬는 중이면 3분 쉼을 알리고, 흙 수분 기준을 지금 값보다 높여 저장하면 할 일 4에 체크", async ({ page }) => {
+  test("실물: 펌프가 쉬는 중이면 3분 쉼을 알리고, 쉬는 중에도 기준값을 저장할 수 있다", async ({ page }) => {
     await lockRoom(page);
     await blockNonGet(page);
     const dev: Dev = { auto_on: true, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false };
@@ -374,11 +369,8 @@ test.describe("화면 /control/auto", () => {
     await expect(page.getByTestId("act-soil")).toHaveText(/^쉬는 중 \d+초$/);
     await expect(page.getByText("물을 준 뒤 3분은 쉬어요(물 넘침 방지).")).toBeVisible();
 
-    const task4 = page.getByRole("listitem").filter({ hasText: "흙 수분 기준을 지금 값보다 높여 저장해 보세요" });
-    await expect(task4).toHaveAttribute("data-done", "false");
     await page.getByLabel("흙 수분 기준값").fill("60");
     await page.getByRole("button", { name: "보드에 저장" }).click();
     await expect(page.getByText("저장했어요. 몇 초 안에 보드가 반응해요.")).toBeVisible();
-    await expect(task4).toHaveAttribute("data-done", "true");
   });
 });

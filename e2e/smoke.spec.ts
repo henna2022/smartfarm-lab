@@ -81,7 +81,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 상단 버튼/링크
     await expect(page.getByRole("link", { name: "마무리 퀴즈" })).toBeVisible();
     await expect(page.getByRole("button", { name: "선생님 확인" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0); // 허브에는 대결 입구가 없다(STEP 4 할 일 아래에 생긴다)
+    await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0); // 허브에는 대결 입구가 없다(STEP 4 화면에 생긴다)
 
     // localStorage에 잠금 저장 + 새로고침해도 진입 화면 없이 허브 유지
     expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("3");
@@ -2188,7 +2188,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled();
     await expect(step2Chip).toBeEnabled();
 
-    // AI 성능 대결 게이트도 같은 규칙으로 풀린다 — 0/4 인데도 STEP 4 할 일 아래에 입구가 바로 생기고 화면이 열린다
+    // AI 성능 대결 게이트도 같은 규칙으로 풀린다 — 0/4 인데도 STEP 4 화면에 입구가 바로 생기고 화면이 열린다
     await page.goto("/control");
     await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0);
     await page.goto("/control/auto");
@@ -2229,7 +2229,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("link", { name: "STEP 4 시작 →" })).toHaveAttribute("href", "/control/auto");
     await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0);
 
-    // 4/4 시드 → 허브에는 여전히 입구가 없고(STEP 4 할 일 아래에 생긴다, e2e/auto.spec), 대결 화면은 열린다
+    // 4/4 시드 → 허브에는 여전히 입구가 없고(STEP 4 화면에 생긴다, e2e/auto.spec), 대결 화면은 열린다
     await page.evaluate(([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)), [STATE_KEY, s] as const);
     await page.reload();
     await expect(page.getByText("4 / 4")).toBeVisible();
