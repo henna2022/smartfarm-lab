@@ -658,9 +658,9 @@ def grid(doc, headers, rows, widths=None):
 BLANK = "_________"   # 손글씨가 들어갈 길이로 늘렸다(사용자 지시, 6칸 → 9칸)
 
 
-def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
+def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     """key=False → 학생 배포용 활동지 / key=True → 교사용 답지.
-    page_map: {활동 번호: 활동지 쪽 번호} · 답지 절 제목 옆에 "(활동지 N쪽)" 을 달 때 쓴다
+    page_map: {활동 번호: 활동지 쪽 범위 "1~7"} · 답지 절 제목 옆에 "(활동지 1~7쪽)" 을 달 때 쓴다
     (FIX-SPEC r2 §2-SHEET-14). 학생 활동지 PDF 를 먼저 뽑아 실측한 값을 받는다."""
     A = (lambda text: answer(doc, text)) if key else (lambda text: None)
 
@@ -687,7 +687,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     section_icon(section(doc, act_title(1, "활동 1. STEP 2: AI 비전 학습(잎 질병)"),
             page_break=False),
         "icon-ai.png")
-    guide_figure(doc, "ai-flow.png", 16.8, label="AI를 가르치는 다섯 단계")
+    guide_figure(doc, "ai-flow.png", 16.8, label="AI를 가르치는 흐름")
     # 수업 순서대로 슬라이드 12(전이학습)
     bullet(doc, f"사진 100장 정도로도 되는 이유(슬라이드 12): 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델{WJ}(MobileNet) 위에 "
                 f"내 {BLANK*2}만 얹어 배웁니다.\n이 방식의 이름:{NBSP}{BLANK*2}")
@@ -879,7 +879,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # 답지는 답 줄 때문에 한 걸음 더 전체가 한 덩어리로 다음 쪽에 넘어가 끝 두 문항만 또 그다음 쪽에 남았다.
     # 답지에서만 ① 계산 줄과 그 아래 쓰기 칸 사이에서 쪽이 나뉠 수 있게 묶음을 푼다.
     _p_count.paragraph_format.keep_with_next = not key
-    A("예) 11,300 → 11,303이면 3 ÷ 30 ≈ 0.1/초(8~10초에 한 줄). 이유에 ‘보드가 한 번에 한 가지 일만 한다(블로킹)’ "
+    A(f"예) 300 → 310이면 10 ÷ 30 ≈ 0.3/초(보통 3초 안팎에 한 줄). 수업 직전 초기화가 측정값을 지워 count는 수백{WJ}~{WJ}천대. "
+      "이유에 ‘보드가 한 번에 한 가지 일만 한다(블로킹)’ "
       "또는 ‘보낼 때마다 서버와 새로 연결한다’가 있으면 정답.")
     # ②·③은 쓰기 칸을 표·상자로 넓혀 둔다(밑줄 한 줄이면 이 묶음만 다음 쪽에 몇 줄로 남았다).
     para(doc, "② 표가 두 개인 이유: 표마다 하는 일을 적습니다",
@@ -911,7 +912,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
                    "켜는 기준과 끄는 기준을 다르게 둔 까닭 한 줄", height_cm=2.2 if key else 3.0)
     bullet(doc, f"이 설계의 이름:{NBSP}{BLANK*2}", indent=0.7)
     A("기준이 하나면 밝기 40% 근처에서 LED가 켜졌다 꺼졌다를 되풀이함(깜빡임). 그래서 끄는 쪽에 3%p 여유를 둠. "
-      "히스테리시스(이중 경계). 습도 팬도 같은 방식(70% 넘으면 켜고 67% 이하에서 끔).")
+      "히스테리시스(이중 경계). 습도 팬도 같은 방식(70% 넘으면 켜고 67%까지 내려가면 멈춤).")
 
     # ── 활동 5 ─────────────────────────────────────────
     # 34장 AI 성능 대결(맞힘 10 · 판단보류 7 · 틀림 0, 학습에 쓰지 않은 잎 10장 · 딸기 9장).
@@ -929,7 +930,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, int] | None = None):
     # 수업 전·후 셀프체크(O/X)는 2026-10-21 본인 결정으로 활동지·답지에서 뺐다(활동지는 중요한 이론만).
 
 
-def emit(key: bool, out: Path, *, page_map: dict[int, int] | None = None,
+def emit(key: bool, out: Path, *, page_map: dict[int, str] | None = None,
          tight: dict[str, int] | None = None):
     doc = new_doc()
     start_page_numbering_at_one(doc)
@@ -955,9 +956,10 @@ def to_pdf(paths: list[Path]):
         print(f"  wrote {(DOCS / (p.stem + '.pdf')).relative_to(ROOT)}")
 
 
-def extract_activity_pages(pdf_path: Path) -> dict[int, int]:
-    """학생 활동지 PDF 에서 활동 N 제목이 처음 나오는 쪽 번호를 찾는다(1부터).
-    답지 절 제목 옆 "(활동지 N쪽)" 을 달 때 쓴다(FIX-SPEC r2 §2-SHEET-14)."""
+def extract_activity_pages(pdf_path: Path) -> dict[int, str]:
+    """학생 활동지 PDF 에서 활동 N 이 차지하는 쪽 범위("1~7", 한 쪽이면 "8")를 찾는다.
+    답지 절 제목 옆 "(활동지 1~7쪽)" 을 달 때 쓴다(FIX-SPEC r2 §2-SHEET-14). 시작 쪽만 달면
+    답지 머리글이 활동 1 답 내내 「(활동지 1쪽)」으로 남았다."""
     page_map: dict[int, int] = {}
     reader = pypdf.PdfReader(str(pdf_path))
     for i, page in enumerate(reader.pages, start=1):
@@ -968,7 +970,13 @@ def extract_activity_pages(pdf_path: Path) -> dict[int, int]:
             # 제목은 칩 「활동 N」 + 「 · 」 + 「STEP …」 꼴(마침표 없음, 가운뎃점을 빼먹으면 답지 쪽 표시가 통째로 빠진다). 「활동지 활동 1 칸」 같은 본문 언급과 가르려고 뒤 낱말까지 본다.
             if re.search(rf"활동 {n}[.·\s\u2060]+(STEP|AI 성능 대결)", text):
                 page_map[n] = i
-    return page_map
+    last = len(reader.pages)
+    starts = sorted(page_map.items(), key=lambda kv: kv[1])
+    ranges: dict[int, str] = {}
+    for k, (n, s) in enumerate(starts):
+        e = starts[k + 1][1] - 1 if k + 1 < len(starts) else last
+        ranges[n] = f"{s}~{e}" if e > s else str(s)
+    return ranges
 
 
 def main() -> int:
@@ -987,7 +995,7 @@ def main() -> int:
         return DOCS / (docx.stem + ".pdf")
 
     student = emit(False, student_path)
-    page_map: dict[int, int] = {}
+    page_map: dict[int, str] = {}
     if args.pdf:
         # 꼬리 줄 끌어올리기는 렌더해 봐야 하므로 PDF 를 만들 때만 한다. 활동지를 먼저 다듬어야
         # 그 쪽수로 답지에 활동마다 몇 쪽인지를 채울 수 있다.
