@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
-import { lockRoom, STATE_KEY, seededState, blockWrites, fakeRoomToken, seedRoomToken } from "./helpers";
+import { lockRoom, STATE_KEY, seededState, blockWrites, fakeRoomToken, seedRoomToken, seedModels } from "./helpers";
 import { roomCodeReady, signRoomToken } from "../lib/roomCode";
 import { scoreExam, type ExamMode } from "../lib/examScore";
 import { BATTLE_ANSWERS } from "../app/api/battle/answers";
@@ -33,6 +33,11 @@ test("AI 성능 대결: 서버 검사·채점(DB 전), 방·토큰·판정 모�
   const { checkBattle } = await import("../app/api/battle/check");
   const right = (m: ExamMode) => BATTLE_ANSWERS[m].map((cls) => ({ cls, hold: false }));
   expect(checkBattle({})).toMatchObject({ ok: false, error: "BAD_ROOM", status: 400 });
+  // 교사용 방(0번): 자리 코드 대신 테스트 모드 쿠키(route.ts 가 확인해 넘긴다). 쿠키가 학생 방 자리 코드를 대신하지는 않는다
+  expect(checkBattle({ room: 0, leaf: right("leaf") })).toMatchObject({ ok: false, error: "TEACHER_ONLY", status: 403 });
+  expect(checkBattle({ room: 0, leaf: right("leaf") }, true)).toMatchObject({ ok: true, room: 0, row: { score: 100, leaf_score: 100, ripe_score: null } });
+  expect(checkBattle({ room: 1, leaf: right("leaf") }, true)).toMatchObject({ ok: false, error: "BAD_TOKEN", status: 401 });
+  expect(checkBattle({ room: -1, leaf: right("leaf") }, true)).toMatchObject({ ok: false, error: "BAD_ROOM" });
   expect(checkBattle({ room: 1, token: fakeRoomToken(), leaf: right("leaf") })).toMatchObject({ ok: false, error: "BAD_TOKEN", status: 401 });
   test.skip(!roomCodeReady(), "테스트 쪽에 서버와 같은 비밀값(.env.local)이 없음");
   const token = signRoomToken(1);
@@ -51,6 +56,41 @@ test("AI 성능 대결: 서버 검사·채점(DB 전), 방·토큰·판정 모�
   const r = checkBattle({ room: 1, token, leaf: allHealthy });
   expect(r).toMatchObject({ ok: true, row: { score: 50, correct: 5, wrong: 5 } });
   if (r.ok) expect(r.parts.leaf!.marks).toEqual(scoreExam(BATTLE_ANSWERS.leaf, allHealthy).marks);
+});
+
+test("AI 성능 대결 서버: 교사용 방(0번)은 테스트 모드 쿠키가 있을 때만 채점하고 순위표(DB)에는 쓰지 않는다", async () => {
+  const { testSecretReady, signTestCookie, TEST_COOKIE } = await import("../lib/testModeCookie");
+  test.skip(!testSecretReady(), "테스트 쪽에 서버와 같은 EDU_TEST_SECRET(.env.local)이 없음");
+  const { POST } = await import("../app/api/battle/route");
+  const leaf = BATTLE_ANSWERS.leaf.map((cls) => ({ cls, hold: false }));
+  const post = async (cookie?: string) => {
+    const res = await POST(
+      new NextRequest("http://localhost/api/battle", {
+        method: "POST",
+        headers: { origin: "http://localhost", "content-type": "application/json", "x-real-ip": "10.0.0.30", ...(cookie && { cookie }) },
+        body: JSON.stringify({ room: 0, token: null, leaf, ripeness: null }),
+      })
+    );
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+  // DB(교육용 Supabase)로 나가는 요청은 하나도 없어야 한다 — 나가면 세고 빈 표로 답한다
+  const realFetch = globalThis.fetch;
+  let dbCalls = 0;
+  globalThis.fetch = (async () => {
+    dbCalls++;
+    return new Response("[]", { status: 201, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const off = await post();
+    test.skip(off.status === 503, "서버 env(교육용 DB 주소·서비스 키) 없음");
+    expect(off).toEqual({ status: 403, body: { error: "TEACHER_ONLY" } });
+    const on = await post(`${TEST_COOKIE}=${signTestCookie(String(Date.now() + 60_000))}`);
+    expect(on.status).toBe(200);
+    expect(on.body).toMatchObject({ score: 100, saved: false, best: false, leaf: { score: 100, correct: 10 }, ripeness: null });
+    expect(dbCalls).toBe(0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 
 test("AI 성능 대결: 시험지 사진은 학습 견본(⑨ 편향 사진 포함)과 같은 사진이 아니다(픽셀 지문)", async ({ page }) => {
@@ -87,31 +127,6 @@ test("AI 성능 대결: 시험지 사진은 학습 견본(⑨ 편향 사진 포�
   expect(nearest).toHaveLength(19);
   for (const d of nearest) expect(d).toBeGreaterThan(40);
 });
-
-/** 이 PC 저장소에 방 1의 잎·딸기 모델을 넣는다. bias: 마지막 층 치우침(가장 큰 칸으로 99.9% 답한다) */
-async function seedModels(page: Page, models: Partial<Record<ExamMode, number[]>>) {
-  await page.goto("/teacher/board?view=battle");
-  await page.addScriptTag({ path: join(__dirname, "..", "node_modules", "@tensorflow", "tfjs", "dist", "tf.min.js") });
-  await page.evaluate(async (models) => {
-    const tf = (window as unknown as { tf: typeof import("@tensorflow/tfjs") }).tf;
-    for (const [mode, bias] of Object.entries(models)) {
-      const k = bias!.length;
-      const head = tf.sequential({
-        layers: [tf.layers.dense({ inputShape: [1280], units: 64, activation: "relu" }), tf.layers.dense({ units: k, activation: "softmax" })],
-      });
-      head.layers[1].setWeights([tf.zeros([64, k]), tf.tensor1d(bias!)]);
-      await head.save(`indexeddb://dg-head-${mode}:1`);
-      const classNames = mode === "leaf" ? ["건강한 잎", "병해 잎"] : ["덜 익음", "반쯤 익음", "다 익음"];
-      localStorage.setItem(
-        `dg_model_meta_${mode}:1`,
-        JSON.stringify({
-          task: mode, classNames, accuracy: 90, samples: 80, epochs: 15, savedAt: new Date().toISOString(),
-          scope: { centroids: classNames.map(() => new Array(1280).fill(0)), threshold: -1 },
-        })
-      );
-    }
-  }, models);
-}
 
 async function openBattlePage(page: Page, { token = true, state = seededState() as object } = {}) {
   await blockWrites(page);

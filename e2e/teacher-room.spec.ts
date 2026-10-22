@@ -1,8 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { lockRoom, seededState, blockWrites, deviceRow, freshReadings } from "./helpers";
+import { lockRoom, seededState, blockWrites, deviceRow, freshReadings, enableTestMode, seedModels } from "./helpers";
+import { scoreExam } from "../lib/examScore";
+import { BATTLE_ANSWERS } from "../app/api/battle/answers";
 
 // ━━━ 교사용 방 0번 (보드 없는 화면 시연용, lib/sim 의 TEACHER_ROOM) ━━━
-//   ▸ /teacher 「교사용 방 열기」(?room=0)로만 들어가고, 학생 방 고르기·순위표·자리 코드·AI 성능 대결에는 없다.
+//   ▸ /teacher 「교사용 방 열기」(?room=0)로만 들어가고, 학생 방 고르기·순위표·자리 코드에는 없다.
+//     AI 성능 대결은 테스트 모드 PC 에서만 시연으로 열린다(채점만 받고 순위표에 남지 않는다).
 //   ▸ 서버 보호는 그대로: esp32-00 명령은 테스트 모드 쿠키가 있을 때만 서버가 받는다. 검사는 빈 patch 로 해서 보드까지 가지 않는다.
 
 const TEST_PIN = process.env.EDU_TEST_PIN?.trim() || "0526";
@@ -50,12 +53,18 @@ test("?room — 이 PC에 고른 방과 다르면 묻고, 취소하면 지금 �
   expect(asked).toHaveLength(2);
 });
 
-test("교사용 방 — AI 성능 대결에는 자리 코드가 없고 대결하지 않는다(순위표로 보내지 않는다)", async ({ page }) => {
+test("교사용 방 — AI 성능 대결은 테스트 모드가 아니면 안내만, 테스트 모드면 자리 코드 없이 열려 채점만 받고 순위표에 남지 않는다", async ({ page }) => {
+  test.setTimeout(180_000);
   await blockWrites(page);
-  const posts: string[] = [];
+  const posts: Record<string, unknown>[] = [];
+  const max = { leaf: 100, ripeness: 90 };
   await page.route("**/api/battle", (route) => {
-    if (route.request().method() === "POST") posts.push(route.request().postData() ?? "");
-    return route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } });
+    if (route.request().method() !== "POST") return route.fulfill({ json: { rows: [], max } });
+    const body = route.request().postDataJSON() as { leaf: { cls: string; hold: boolean }[] };
+    posts.push(body);
+    // 서버가 0번에 돌려주는 모양 그대로(app/api/battle/route.ts: 표에 쓰지 않고 saved:false)
+    const leaf = scoreExam(BATTLE_ANSWERS.leaf, body.leaf);
+    return route.fulfill({ json: { score: leaf.score, max, leaf, ripeness: null, saved: false, best: false } });
   });
   await lockRoom(page, "0");
   await page.addInitScript((state) => localStorage.setItem("dg_sim_state:0", JSON.stringify(state)), seededState());
@@ -63,11 +72,24 @@ test("교사용 방 — AI 성능 대결에는 자리 코드가 없고 대결하
   await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
   if (await page.getByText("교육용 데이터베이스가 연결된 수업에서", { exact: false }).isVisible())
     test.skip(true, "교육용 Supabase 환경변수 미설정 빌드");
-  await expect(page.getByText("교사용 방에서는 대결하지 않아요.")).toBeVisible();
+  await expect(page.getByText("교사용 방에서는 대결하지 않아요. 테스트 모드를 켜면 시연할 수 있어요.")).toBeVisible();
   await expect(page.locator("#cap-code")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "대결 시작" })).toHaveCount(0);
-  await page.waitForTimeout(500);
-  expect(posts).toHaveLength(0);
+
+  // 테스트 모드: 학생과 같은 대결 화면, 자리 코드 칸은 없다
+  await seedModels(page, { leaf: [10, 0] }, "0");
+  await enableTestMode(page, TEST_PIN);
+  await page.goto("/control/battle");
+  const start = page.getByRole("button", { name: "대결 시작" });
+  await expect(start).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByText("교사용 방에서는 대결하지 않아요.", { exact: false })).toHaveCount(0);
+  await expect(page.locator("#cap-code")).toHaveCount(0);
+  await expect(page.getByText("「자리 코드」를 넣으면", { exact: false })).toHaveCount(0);
+  await start.click();
+  await expect(page.getByText("교사용 방 점수는 순위표에 남지 않아요.")).toBeVisible({ timeout: 120_000 });
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toMatchObject({ room: 0, token: null, ripeness: null });
+  await expect(page.getByText("순위표가 아직 없어 점수만 보여요.")).toHaveCount(0);
 });
 
 test("교탁 보드 — esp32-00 명령은 테스트 모드 PC 에서만 받는다", async ({ page }) => {

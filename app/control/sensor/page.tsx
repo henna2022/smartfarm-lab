@@ -2310,10 +2310,10 @@ function VirtualSensorLab({
   }, [sentKey]);
 
   const send = useCallback(
-    (breath = false, water = false) => {
+    (water = false) => {
       const t = +(temp + (Math.random() * 1.2 - 0.6)).toFixed(1);
-      let h = hum + (Math.random() * 3 - 1.5) + (breath ? 22 : 0);
-      h = +Math.max(0, Math.min(100, h)).toFixed(1);
+      // 습도를 올리는 「입김」은 실물 센서에 사람이 직접 한다(체험 모드는 슬라이더로 바꾼다, 2026-10-22 운영자)
+      const h = +Math.max(0, Math.min(100, hum + (Math.random() * 3 - 1.5))).toFixed(1);
       // 토양수분: ±1 노이즈, '물 주기'를 누르면 +25 튄다 (정수)
       const sm = Math.round(
         Math.max(0, Math.min(100, soil + (Math.random() * 2 - 1) + (water ? 25 : 0)))
@@ -2343,7 +2343,7 @@ function VirtualSensorLab({
 
   useEffect(() => {
     if (!auto || !power) return;
-    const id = setInterval(() => sendRef.current(false), 1500);
+    const id = setInterval(() => sendRef.current(), 1500);
     return () => clearInterval(id);
   }, [auto, power]);
 
@@ -2403,7 +2403,7 @@ function VirtualSensorLab({
   const chart = toChartRows(rows, 30, lang);
   const last = rows[rows.length - 1];
   // 탐정이 도는 동안(시작~결과)은 이번 판 측정값만, x축은 1~16 순번. 최근 30개를 그리면 ②에서 보낸
-  // 값(입김으로 튄 값 포함)이 섞이고 시각만 보여 「몇 번째」를 셀 수 없었다(2026-10-22 H1).
+  // 값(습도를 올려 보낸 값 포함)이 섞이고 시각만 보여 「몇 번째」를 셀 수 없었다(2026-10-22 H1).
   const detChart = toChartRows(detSamples.map((d) => d.row), DET_TOTAL, lang).map((c, k) => {
     const seq = detSamples[k].seq;
     return { ...c, time: String(seq), tip: pick(lang, `${seq}번째 · ${c.time}`, `#${seq} · ${c.time}`) };
@@ -2676,7 +2676,7 @@ function VirtualSensorLab({
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
-                  onClick={() => send(false)}
+                  onClick={() => send()}
                   disabled={detBusy}
                   className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
@@ -2704,14 +2704,6 @@ function VirtualSensorLab({
                 </button>
                 <button
                   onClick={() => send(true)}
-                  disabled={detBusy}
-                  className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-                >
-                  <Wind className="w-4 h-4 shrink-0" />
-                  {pick(lang, "입김 불기 (습도 ↑)", "Breathe on it (humidity ↑)")}
-                </button>
-                <button
-                  onClick={() => send(false, true)}
                   disabled={detBusy}
                   className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >

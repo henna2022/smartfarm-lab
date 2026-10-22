@@ -37,7 +37,7 @@ export async function fetchBattle(): Promise<{ rows: BattleRow[]; max: BattleMax
 
 export async function postBattle(body: {
   room: number;
-  token: string;
+  token: string | null; // 교사용 방(0번)은 자리 코드가 없다 — 서버가 테스트 모드 쿠키로 확인한다
   leaf: ExamPred[] | null;
   ripeness: ExamPred[] | null;
 }): Promise<{ ok: true; data: BattleResult } | { ok: false; error: string }> {

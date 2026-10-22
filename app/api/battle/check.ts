@@ -32,10 +32,14 @@ function cleanPreds(mode: ExamMode, v: unknown): ExamPred[] | null | false {
   return v.map((p: ExamPred) => ({ cls: p.cls, hold: p.hold }));
 }
 
-export function checkBattle(body: Record<string, unknown>): BattleCheck {
+/** testCookie: 요청에 유효한 테스트 모드 쿠키가 있나(route.ts 가 lib/testModeCookie 로 확인해 넘긴다) */
+export function checkBattle(body: Record<string, unknown>, testCookie = false): BattleCheck {
   const { room, token } = body;
-  if (typeof room !== "number" || !Number.isInteger(room) || room < 1 || room > 15) return { ok: false, error: "BAD_ROOM", status: 400 };
-  if (!verifyRoomToken(token, room)) return { ok: false, error: "BAD_TOKEN", status: 401 };
+  if (typeof room !== "number" || !Number.isInteger(room) || room < 0 || room > 15) return { ok: false, error: "BAD_ROOM", status: 400 };
+  // 교사용 방(0번)은 자리 코드표에 없다 — 테스트 모드를 켠 PC 의 시연만 채점한다(/api/device 의 TEACHER_ONLY 와 같은 규칙)
+  if (room === 0) {
+    if (!testCookie) return { ok: false, error: "TEACHER_ONLY", status: 403 };
+  } else if (!verifyRoomToken(token, room)) return { ok: false, error: "BAD_TOKEN", status: 401 };
   const leaf = cleanPreds("leaf", body.leaf);
   const ripeness = cleanPreds("ripeness", body.ripeness);
   if (leaf === false || ripeness === false || (!leaf && !ripeness)) return { ok: false, error: "BAD_PREDS", status: 400 };

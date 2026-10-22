@@ -6,7 +6,6 @@ import { useEffect, useState, useRef } from "react";
 import { ROOMS, Station, TEACHER_ROOM, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
 import { resetRoomFully } from "@/lib/resetLocal";
 import { diagCellText, noteDisplay, REGION_EN, SKY_EN } from "./displayMaps";
-import { useTestMode } from "@/lib/testMode";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
 import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
 import { getLang, useLang, fmtTime } from "@/lib/lang";
@@ -78,7 +77,6 @@ const COPY = {
     ),
     credit: "본 교육 프로그램 제작 · 이주원",
     completion: "AI 성능 대결까지",
-    battleBtn: "AI 성능 대결 →",
     startStep: (n: number) => `STEP ${n} 시작 →`,
     nextBadge: "다음",
     roomLine: (room: string) => (room === TEACHER_ROOM ? "교사용 방" : `${room}번 방`),
@@ -113,7 +111,6 @@ const COPY = {
     ),
     credit: "Program created by Lee Juwon",
     completion: "To the AI battle",
-    battleBtn: "AI performance battle →",
     startStep: (n: number) => `Start STEP ${n} →`,
     nextBadge: "Next",
     roomLine: (room: string) => (room === TEACHER_ROOM ? "Teacher room" : `Room ${room}`),
@@ -179,7 +176,6 @@ export default function ControlHubPage() {
   const state = useRoomState(room);
   const done = completedCount(state);
   const next = STATIONS.find((s) => !state.stations[s.key].active);
-  const testMode = useTestMode();
 
   // SSR/하이드레이션 중에는 방 값이 아직 없어(NO_ROOM) 진입 화면이 잘못 스치듯 보일 수
   // 있다 → 마운트 후에 진입 화면/허브를 결정한다.
@@ -261,32 +257,14 @@ export default function ControlHubPage() {
             </div>
             {/* 허브의 주 버튼은 이 자리 하나 — 상태가 바뀌어도 자리가 같아 매번 찾지 않는다.
                 예전에는 0~3/4 에 채운 버튼이 하나도 없어, 빈 허브에서 학생이 처음 보는 버튼이
-                「테스트 모드」였다 (2026-10-16 화면 점검). AI 성능 대결 입구는 4/4 에 열린다. */}
-            {done === 4 ? (
+                「테스트 모드」였다 (2026-10-16 화면 점검). AI 성능 대결 입구는 허브에 두지 않고
+                STEP 4 할 일 목록 아래에 생긴다(2026-10-22 운영자, app/control/auto). */}
+            {next && (
               <Link
-                href="/control/battle"
+                href={next.href}
                 className="mt-3 inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
               >
-                {c.battleBtn}
-              </Link>
-            ) : (
-              next && (
-                <Link
-                  href={next.href}
-                  className="mt-3 inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
-                >
-                  {c.startStep(next.n)}
-                </Link>
-              )
-            )}
-            {/* 테스트 모드(/teacher 에서 켬)는 STEP 잠금과 같은 규칙으로 대결 문도 연다 —
-                리허설·화면 점검에서 4 STEP 을 거치지 않고 들어갈 보조 길 */}
-            {testMode && done < 4 && (
-              <Link
-                href="/control/battle"
-                className="mt-3 ml-3 inline-flex items-center text-sm font-bold text-g1 underline underline-offset-2"
-              >
-                {c.battleBtn}
+                {c.startStep(next.n)}
               </Link>
             )}
           </div>

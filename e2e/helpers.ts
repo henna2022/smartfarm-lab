@@ -1,4 +1,6 @@
 import { expect, type Page } from "@playwright/test";
+import { join } from "node:path";
+import type { ExamMode } from "../lib/examScore";
 
 // ━━━ 방 배정 잠금 헬퍼 ━━━
 //   방 번호는 이제 진입 화면에서 한 번 고르면 잠긴다(localStorage dg_sim_room).
@@ -168,4 +170,29 @@ export const fakeRoomToken = (room = "1") =>
   `v1.${room}.${new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}.e2e-not-signed`;
 export async function seedRoomToken(page: Page, room = "1") {
   await page.addInitScript(([r, t]) => localStorage.setItem("dg_room_tokens", JSON.stringify({ [r]: t })), [room, fakeRoomToken(room)] as const);
+}
+
+/** 이 PC 저장소에 그 방(기본 1)의 잎·딸기 모델을 넣는다(lib/trainer 의 모드별 자리와 같은 이름). bias: 마지막 층 치우침(가장 큰 칸으로 99.9% 답한다) */
+export async function seedModels(page: Page, models: Partial<Record<ExamMode, number[]>>, room = ROOM) {
+  await page.goto("/teacher/board?view=battle");
+  await page.addScriptTag({ path: join(__dirname, "..", "node_modules", "@tensorflow", "tfjs", "dist", "tf.min.js") });
+  await page.evaluate(async ([models, room]) => {
+    const tf = (window as unknown as { tf: typeof import("@tensorflow/tfjs") }).tf;
+    for (const [mode, bias] of Object.entries(models)) {
+      const k = bias!.length;
+      const head = tf.sequential({
+        layers: [tf.layers.dense({ inputShape: [1280], units: 64, activation: "relu" }), tf.layers.dense({ units: k, activation: "softmax" })],
+      });
+      head.layers[1].setWeights([tf.zeros([64, k]), tf.tensor1d(bias!)]);
+      await head.save(`indexeddb://dg-head-${mode}:${room}`);
+      const classNames = mode === "leaf" ? ["건강한 잎", "병해 잎"] : ["덜 익음", "반쯤 익음", "다 익음"];
+      localStorage.setItem(
+        `dg_model_meta_${mode}:${room}`,
+        JSON.stringify({
+          task: mode, classNames, accuracy: 90, samples: 80, epochs: 15, savedAt: new Date().toISOString(),
+          scope: { centroids: classNames.map(() => new Array(1280).fill(0)), threshold: -1 },
+        })
+      );
+    }
+  }, [models, room] as const);
 }

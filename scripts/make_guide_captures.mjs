@@ -28,7 +28,7 @@
 // 만드는 파일
 //   cap-room.png            방 선택 화면 ① 방 번호 버튼 ② 보드 스티커 안내
 //   cap-hub-top.png         허브 헤더 ③ 선생님 확인 ④ 언어 토글
-//   cap-hub-progress.png    허브 진행도 4/4 와 「AI 성능 대결 →」 ①
+//   cap-hub-progress.png    허브 진행도 4/4 ① (대결 입구는 허브에 없다: STEP 4 할 일 아래에 생긴다)
 //   cap-hub-steps.png       STEP 카드 넷(STEP 1~3 연결됨, STEP 4 다음) ②
 //   cap-hub-bottom.png      허브 아래 ⑤ 이 방 초기화 ⑥ 방별 리더보드 링크
 //   cap-check-room.png      선생님 확인 ① 방 번호
@@ -771,7 +771,7 @@ async function main() {
       ]);
     }
 
-    // cap-hub-progress: 「AI 성능 대결까지 4 / 4」 막대와 「AI 성능 대결 →」 버튼
+    // cap-hub-progress: 「AI 성능 대결까지 4 / 4」 막대(4/4 여도 허브에는 대결 버튼이 없다, 2026-10-22 운영자)
     {
       const r = await page.evaluate(() => {
         const label = [...document.querySelectorAll("span")].find((s) => s.textContent.trim() === "AI 성능 대결까지");

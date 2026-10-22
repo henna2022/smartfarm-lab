@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
-import { readBody } from "@/lib/tokenHash";
+// 상대 경로로 부른다: e2e(Node, battle.spec)가 이 라우트를 직접 부르는데 「@/」 별칭을 풀지 못한다(room-code/route.ts 와 같다)
+import { clientIp, createRateLimiter, sameOrigin } from "../../../lib/rateLimit";
+import { readBody } from "../../../lib/tokenHash";
+import { TEST_COOKIE, validTestCookie } from "../../../lib/testModeCookie";
 import { BATTLE_MAX, checkBattle } from "./check";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -11,6 +13,8 @@ import { BATTLE_MAX, checkBattle } from "./check";
 //   ▸ 정답은 answers.ts 에만 있고 응답에 싣지 않는다. 사진별 맞힘·보류·틀림 표시(marks)만 돌려준다.
 //   ▸ 방 확인: 자리 코드 서명 토큰(lib/roomCode.ts). 표는 anon 이 읽지도 쓰지도 못해
 //     서비스 키를 가진 이 라우트만 다룬다.
+//   ▸ 교사용 방(0번): 자리 코드 대신 테스트 모드 쿠키(lib/testModeCookie)가 있을 때만 채점해 돌려주고,
+//     표에는 쓰지 않는다(순위표에 0번이 남지 않게). 쿠키가 없으면 TEACHER_ONLY.
 //   ▸ 한계: 판정은 학생 PC가 알려 주는 값이라, 개발자도구로 꾸며 보내는 것은 막지 못한다.
 //     방마다 1분 6번으로, 판정을 하나씩 바꿔 보내며 정답을 알아내는 것만 늦춘다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -75,13 +79,14 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return json({ error: "BAD_ORIGIN" }, 403);
   const bad = guard(req);
   if (bad) return bad;
-  const checked = checkBattle(await readBody(req));
+  const checked = checkBattle(await readBody(req), validTestCookie(req.cookies.get(TEST_COOKIE)?.value));
   if (!checked.ok) return json({ error: checked.error }, checked.status);
   const { room, parts } = checked;
   if (roomLimit.over(`room:${room}`)) return json({ error: "RATE_LIMITED" }, 429);
 
   const row = { ...checked.row, updated_at: new Date().toISOString() };
   const result = { score: row.score, max: BATTLE_MAX, leaf: parts.leaf, ripeness: parts.ripeness };
+  if (room === 0) return json({ ...result, saved: false, best: false });
   try {
     // 첫 판이면 넣고, 이미 있으면 더 높을 때만 바꾼다: 두 요청 모두 DB 가 한 번에 판단해 동시에 낸 판이 서로 덮지 않는다
     const ins = await rows("battle_scores?select=room", {

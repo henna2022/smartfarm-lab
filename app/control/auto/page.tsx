@@ -8,8 +8,12 @@
 //   ▸ 체험 모드: 보드가 조용하거나 DB 에 닿지 못하면. 가짜 값과 lib/automation decide()(펌웨어와 같은 규칙)로 흐름을 보여 준다.
 //   ▸ 완료: 자동화를 켜고 기준값을 한 번 이상 바꿔 저장 → lib/automation markAutoDone.
 //     완료 배너는 보드 자동화가 켜져 있을 때만 보인다(끈 채 저장하면 「자동화는 꺼져 있어요」).
-//   ▸ 할 일 2~4 체크: 자동화가 켜진 채 LED·환기팬이 켜졌을 때, 흙 수분 기준을 지금 값보다 높게 저장했을 때(이 화면에서만, 새로고침하면 다시).
+//   ▸ 할 일 2~4 체크: 자동화가 켜진 채 LED·환기팬이 켜졌을 때, 흙 수분 기준을 지금 값보다 높게 저장했을 때.
+//     방마다 dg_autotasks:<방> 에 남는다(새로고침해도 그대로, 방 초기화가 함께 지운다).
+//     체험 모드의 가짜 값은 교실 불·입김을 느끼지 못한다(사람이 직접 하는 일이라 버튼이 없다, 2026-10-22 운영자).
+//   ▸ AI 성능 대결 입구: 할 일을 모두 마치면 할 일 목록 아래에 생긴다(실물 1~4, 체험 1·4, 테스트 모드는 바로).
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Lightbulb, Fan, Droplets, RadioTower, FlaskConical, RotateCcw, Bot, Check } from "lucide-react";
 import { useRoom, useRoomState, safeGet, safeSet, safeRemove } from "@/lib/sim";
 import { eduConfigured, DeviceApiError, teacherOnlyText, pumpRefusalText } from "@/lib/eduSupabase";
@@ -30,6 +34,7 @@ import {
 import { LabShell, RoomBadge, StationTitle, DoneBanner, useRequireRoom } from "../shared";
 import { StationShell } from "../stationShell";
 import { useLang, pick, type Lang } from "@/lib/lang";
+import { useTestMode } from "@/lib/testMode";
 
 type Mode = "checking" | "real" | "virtual";
 // 체험 모드인 이유 — 배너 문구가 다르다
@@ -156,6 +161,15 @@ function saveErrorText(e: unknown, lang: Lang): string {
 // 할 일 2~4 — 한 번 끝나면 체크가 남는다
 type Tasks = { lights: boolean; breath: boolean; soil: boolean };
 const mark = (k: keyof Tasks) => (t: Tasks) => (t[k] ? t : { ...t, [k]: true });
+function loadTasks(key: string): Tasks {
+  try {
+    const t = JSON.parse(safeGet(key) ?? "null");
+    if (t) return { lights: !!t.lights, breath: !!t.breath, soil: !!t.soil };
+  } catch {
+    /* 손상된 저장분은 처음부터 */
+  }
+  return { lights: false, breath: false, soil: false };
+}
 
 function Task({ lang, done, children }: { lang: Lang; done: boolean; children: React.ReactNode }) {
   return (
@@ -171,9 +185,8 @@ function Task({ lang, done, children }: { lang: Lang; done: boolean; children: R
   );
 }
 
-// 체험 모드 가짜 환경 — 교실 불·입김·마르는 흙
+// 체험 모드 가짜 환경 — 밝은 교실·보통 습도·마르는 흙
 const SIM_BRIGHT = 86;
-const SIM_DARK = 12;
 const SIM_HUM = 58;
 
 function AutoLab({
@@ -203,7 +216,15 @@ function AutoLab({
   const done = state.stations.auto.active;
   const changedTh = useRef(false); // 기준값을 바꿔 저장한 적이 있나 (완료 조건의 절반)
   const [now, setNow] = useState(() => Date.now());
-  const [tasks, setTasks] = useState<Tasks>({ lights: false, breath: false, soil: false });
+  const tasksKey = `dg_autotasks:${room}`;
+  const [tasks, setTasks] = useState<Tasks>(() => loadTasks(tasksKey));
+  useEffect(() => {
+    // 체크는 켜지기만 한다 — 하나라도 켜진 뒤에만 쓴다(방이 정해지기 전 빈 키에 쓰지 않게)
+    if (room && (tasks.lights || tasks.breath || tasks.soil)) safeSet(tasksKey, JSON.stringify(tasks));
+  }, [room, tasksKey, tasks]);
+  const testMode = useTestMode();
+  // 체험 모드의 할 일 2·3(교실 불·입김)은 가짜 값이 느끼지 못하므로 대결 입구 조건에서 뺀다
+  const battleOpen = testMode || (done && tasks.soil && (!real || (tasks.lights && tasks.breath)));
 
   // ━━━ 실물: 2초마다 읽기 ━━━
   useEffect(() => {
@@ -255,11 +276,8 @@ function AutoLab({
   }, [real, deviceId]);
 
   // ━━━ 체험: 2초마다 가짜 값 + 펌웨어와 같은 판단 ━━━
-  const [lightsOn, setLightsOn] = useState(true);
   const sim = useRef({
-    hum: SIM_HUM,
     soil: 45,
-    lightsOn: true,
     saved: { auto_on: false, ...AUTO_DEFAULTS } as AutoSettings, // 체험 보드가 아는 저장값 (save 가 넣는다)
     act: { led: false, fan: false, lastPumpAt: null, runs: 0 } as AutoActuators,
   });
@@ -268,21 +286,19 @@ function AutoLab({
     const step = () => {
       const t = Date.now();
       const s = sim.current;
-      s.hum = Math.max(SIM_HUM, s.hum - 3); // 입김은 천천히 빠진다
       s.soil = Math.max(20, s.soil - 0.4); // 흙은 조금씩 마른다
-      const light = s.lightsOn ? SIM_BRIGHT : SIM_DARK;
+      const light = SIM_BRIGHT;
       const cfg = s.saved;
       if (cfg.auto_on) {
-        const { next, pumped } = decide(s.act, { light, hum: s.hum, soil: Math.round(s.soil) }, cfg, t);
+        const { next, pumped } = decide(s.act, { light, hum: SIM_HUM, soil: Math.round(s.soil) }, cfg, t);
         s.act = next;
         if (pumped) s.soil = Math.min(80, s.soil + 15);
-        if (next.led) setTasks(mark("lights"));
-        if (next.fan) setTasks(mark("breath"));
+        // 할 일 2·3(교실 불·입김)은 체크하지 않는다: 가짜 값이 사람이 한 일을 느끼지 못한다
       } else {
         s.act = { ...s.act, led: false, fan: false };
       }
       setNow(t);
-      setLive({ light, hum: Math.round(s.hum), soil: Math.round(s.soil), led: s.act.led, fan: s.act.fan, lastPumpAt: s.act.lastPumpAt, ageSec: 0 });
+      setLive({ light, hum: SIM_HUM, soil: Math.round(s.soil), led: s.act.led, fan: s.act.fan, lastPumpAt: s.act.lastPumpAt, ageSec: 0 });
     };
     step();
     const t = setInterval(step, 2000);
@@ -399,20 +415,23 @@ function AutoLab({
           </div>
         )}
 
-        <ol className="grid gap-x-10 gap-y-1.5 sm:grid-cols-2 text-sm leading-relaxed text-txt2 list-decimal pl-5 marker:text-txt3">
-          <Task lang={lang} done={done}>{pick(lang, "기준값을 정하고 자동화를 켠 뒤 저장해요", "Set the thresholds, turn automation on, then save")}</Task>
-          <Task lang={lang} done={tasks.lights}>
-            {real
-              ? pick(lang, "교실 불을 꺼 보세요", "Turn off the classroom lights")
-              : pick(lang, "「교실 불 끄기」를 눌러 보세요", "Press “Lights off”")}
-          </Task>
-          <Task lang={lang} done={tasks.breath}>
-            {real
-              ? pick(lang, "습도 센서에 입김을 불어 보세요", "Breathe on the humidity sensor")
-              : pick(lang, "「입김 불기」를 눌러 보세요", "Press “Breathe”")}
-          </Task>
-          <Task lang={lang} done={tasks.soil}>{pick(lang, "흙 수분 기준을 지금 값보다 높여 저장해 보세요", "Raise the soil threshold above the current value and save")}</Task>
-        </ol>
+        {/* 대결 입구는 할 일 목록 바로 아래 — 같은 상자에 묶어 캡처(make_guide_captures cap-auto)가 둘을 한 덩어리로 잡는다 */}
+        <div className="flex flex-col items-start gap-4">
+          <ol className="grid w-full gap-x-10 gap-y-1.5 sm:grid-cols-2 text-sm leading-relaxed text-txt2 list-decimal pl-5 marker:text-txt3">
+            <Task lang={lang} done={done}>{pick(lang, "기준값을 정하고 자동화를 켠 뒤 저장해요", "Set the thresholds, turn automation on, then save")}</Task>
+            <Task lang={lang} done={tasks.lights}>{pick(lang, "교실 불을 꺼 보세요", "Turn off the classroom lights")}</Task>
+            <Task lang={lang} done={tasks.breath}>{pick(lang, "습도 센서에 입김을 불어 보세요", "Breathe on the humidity sensor")}</Task>
+            <Task lang={lang} done={tasks.soil}>{pick(lang, "흙 수분 기준을 지금 값보다 높여 저장해 보세요", "Raise the soil threshold above the current value and save")}</Task>
+          </ol>
+          {battleOpen && (
+            <Link
+              href="/control/battle"
+              className="inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
+            >
+              {pick(lang, "AI 성능 대결 →", "AI performance battle →")}
+            </Link>
+          )}
+        </div>
 
         <section aria-label={pick(lang, "자동화 규칙", "Automation rules")} className="grid gap-4 md:grid-cols-3">
           {RULES.map(({ key, sense, Icon }) => {
@@ -464,26 +483,6 @@ function AutoLab({
             </p>
           )}
         </section>
-
-        {!real && (
-          <div className="flex flex-wrap items-center gap-2 md:justify-end">
-            <button type="button" onClick={() => {
-                sim.current.lightsOn = !sim.current.lightsOn;
-                setLightsOn(sim.current.lightsOn);
-              }} className="border border-brd text-txt2 font-bold text-sm px-4 py-2.5 rounded-xl hover:border-g4 hover:text-g1">
-              {lightsOn ? pick(lang, "교실 불 끄기", "Lights off") : pick(lang, "교실 불 켜기", "Lights on")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                sim.current.hum = 88;
-              }}
-              className="border border-brd text-txt2 font-bold text-sm px-4 py-2.5 rounded-xl hover:border-g4 hover:text-g1"
-            >
-              {pick(lang, "입김 불기", "Breathe")}
-            </button>
-          </div>
-        )}
 
         <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 rounded-2xl border border-g4 bg-bg-card p-4 sm:flex sm:flex-wrap sm:gap-5 sm:px-6 sm:py-5">
           <button

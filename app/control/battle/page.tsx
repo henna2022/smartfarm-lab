@@ -7,6 +7,8 @@
 //   ▸ 판정은 STEP 2 와 같은 함수(predictImage, 학습 범위 검사 포함)라 판단보류 기준도 같다.
 //   ▸ 정답은 서버만 안다: 채점 뒤에도 사진별 맞힘·보류·틀림 표시만 받는다.
 //   ▸ 방 확인은 자리 코드(RoomCodeGate, /teacher/codes 에서 출력). 코드를 넣기 전에는 시작하지 못한다.
+//   ▸ 교사용 방(0번)은 이 PC 가 테스트 모드일 때만 열린다(시연). 자리 코드 없이 시작하고, 서버는 테스트 모드
+//     쿠키로 확인해 채점만 돌려준다: 순위표에는 남지 않는다(app/api/battle/route.ts).
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRoom, useRoomState, completedCount, TEACHER_ROOM } from "@/lib/sim";
@@ -47,10 +49,12 @@ const COPY = {
     best: "최고 점수 갱신",
     myBest: (s: number, rank: number) => `우리 방 최고 ${s}점 · ${rank}위`,
     notSaved: "순위표가 아직 없어 점수만 보여요.",
+    teacherNotSaved: "교사용 방 점수는 순위표에 남지 않아요.",
     noModel: "STEP 2에서 잎 모델이나 딸기 모델을 학습해요.",
     needCode: "위 「자리 코드」를 넣으면 시작할 수 있어요.",
     badToken: "자리 코드를 다시 넣어요.",
     rateLimited: "잠시 뒤 다시 도전해요.",
+    teacherOnly: "테스트 모드가 꺼져 있어 채점하지 못했어요. /teacher에서 테스트 모드를 다시 켜 주세요.",
     sendFail: "채점하지 못했어요. 인터넷을 확인하고 다시 도전해요.",
     serverFail: "채점 서버에 닿지 못했어요. 선생님께 알려요.",
     photoLoadFail: "시험 사진을 불러오지 못했어요. 잠시 뒤 다시 눌러요.",
@@ -62,7 +66,7 @@ const COPY = {
     photoAlt: (mode: ExamMode, i: number) => `${mode === "leaf" ? "잎" : "딸기"} 시험 사진 ${i}`,
     mark: { ok: "맞힘", hold: "판단보류", wrong: "틀림" } as Record<ExamMark, string>,
     noDb: "AI 성능 대결은 교육용 데이터베이스가 연결된 수업에서 열려요.",
-    teacherRoom: "교사용 방에서는 대결하지 않아요.",
+    teacherRoom: "교사용 방에서는 대결하지 않아요. 테스트 모드를 켜면 시연할 수 있어요.",
     lockedTitle: "AI 성능 대결은 아직 잠겨 있어요",
     lockedBody: (done: number) => `STEP 1~4를 모두 마치면 열려요. 지금 ${done}/4`,
     lockedLink: "허브로 돌아가기 →",
@@ -84,10 +88,12 @@ const COPY = {
     best: "New best",
     myBest: (s: number, rank: number) => `Our best ${s} pts · #${rank}`,
     notSaved: "The ranking table isn't there yet, so only your score is shown.",
+    teacherNotSaved: "Teacher-room scores don't go on the ranking.",
     noModel: "Train a leaf or ripeness model in STEP 2.",
     needCode: "Enter the seat code above to start.",
     badToken: "Enter the seat code again.",
     rateLimited: "Try again in a moment.",
+    teacherOnly: "Test mode is off, so it wasn't scored. Turn test mode on again in /teacher.",
     sendFail: "Couldn't score. Check the internet and try again.",
     serverFail: "Couldn't reach the scoring server. Tell your teacher.",
     photoLoadFail: "Couldn't load the test photos. Try again in a moment.",
@@ -99,7 +105,7 @@ const COPY = {
     photoAlt: (mode: ExamMode, i: number) => `${mode === "leaf" ? "Leaf" : "Strawberry"} test photo ${i}`,
     mark: { ok: "Correct", hold: "Hold", wrong: "Wrong" } as Record<ExamMark, string>,
     noDb: "The AI battle opens in classes connected to the education database.",
-    teacherRoom: "The teacher room doesn't battle.",
+    teacherRoom: "The teacher room doesn't battle. Turn test mode on to demo it.",
     lockedTitle: "The AI battle is still locked",
     lockedBody: (done: number) => `It opens after STEP 1-4. Now ${done}/4`,
     lockedLink: "Back to the hub →",
@@ -108,7 +114,7 @@ const COPY = {
 } as const;
 type C = (typeof COPY)[Lang];
 // 오류는 문구 대신 키로 둔다 — 도중에 언어를 바꿔도 지금 언어로 보인다(태윤 L7)
-type ErrKey = "badToken" | "rateLimited" | "sendFail" | "serverFail" | "photoLoadFail" | "noModel";
+type ErrKey = "badToken" | "rateLimited" | "teacherOnly" | "sendFail" | "serverFail" | "photoLoadFail" | "noModel";
 
 const MARK_TONE: Record<ExamMark, string> = { ok: "text-g1", hold: "text-orange", wrong: "text-red" };
 const MARK_CARD: Record<ExamMark, string> = {
@@ -131,6 +137,8 @@ const judgedText = (mode: ExamMode, j: Judged, lang: Lang) => {
 
 function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
   const token = useRoomToken(room);
+  const teacher = room === TEACHER_ROOM; // 자리 코드 없이 시작한다(테스트 모드일 때만 이 화면이 열린다)
+  const canStart = teacher || !!token;
   const [models, setModels] = useState<Record<ExamMode, boolean> | null>(null);
   const [sheets, setSheets] = useState<Sheets | null>(null);
   const [running, setRunning] = useState(false);
@@ -171,7 +179,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
     };
   }, [poke]);
 
-  const send = async (out: Sheets, tok: string) => {
+  const send = async (out: Sheets, tok: string | null) => {
     setSending(true);
     const strip = (list: Judged[] | null) => list?.map(({ cls, hold }) => ({ cls, hold })) ?? null;
     const r = await postBattle({ room: Number(room), token: tok, leaf: strip(out.leaf), ripeness: strip(out.ripeness) });
@@ -180,14 +188,16 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
       if (r.error === "BAD_TOKEN") setRoomToken(room, null);
       // 학생 쪽 인터넷이 끊긴 것(요청 자체 실패)만 인터넷을 확인하라고 하고, 서버가 답한 실패(5xx 등)는 선생님께 알리게 한다
       const net = r.error === "NETWORK" || !navigator.onLine;
-      return setError(r.error === "BAD_TOKEN" ? "badToken" : r.error === "RATE_LIMITED" ? "rateLimited" : net ? "sendFail" : "serverFail");
+      return setError(
+        r.error === "BAD_TOKEN" ? "badToken" : r.error === "RATE_LIMITED" ? "rateLimited" : r.error === "TEACHER_ONLY" ? "teacherOnly" : net ? "sendFail" : "serverFail"
+      );
     }
     setResult(r.data);
     setPoke((n) => n + 1);
   };
 
   const run = async () => {
-    if (!token) return;
+    if (!canStart) return;
     setError(null);
     setResult(null);
     setRunning(true);
@@ -249,7 +259,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
             <button
               type="button"
               onClick={run}
-              disabled={!token || !hasModel || busy}
+              disabled={!canStart || !hasModel || busy}
               className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-g1 px-8 py-3.5 text-lg font-extrabold text-bg-card hover:bg-g2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 motion-safe:transition motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
               {result ? <RotateCcw className="h-4 w-4" /> : <Play className="h-4 w-4" />} {result ? c.again : c.start}
@@ -263,7 +273,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
               </div>
             )}
             {sending && <p className="text-sm font-bold text-txt2">{c.sending}</p>}
-            {!token && !busy && <p className="text-sm font-bold text-orange">{c.needCode}</p>}
+            {!canStart && !busy && <p className="text-sm font-bold text-orange">{c.needCode}</p>}
             {models && !hasModel && <p className="text-sm font-bold text-orange">{c.noModel}</p>}
           </div>
         </div>
@@ -288,7 +298,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
                 </span>
               )}
               {mine && <span className="text-base font-bold text-txt2">{c.myBest(mine.score, rankOf(rows, mine.score))}</span>}
-              {!result.saved && <span className="text-sm font-bold text-txt2">{c.notSaved}</span>}
+              {!result.saved && <span className="text-sm font-bold text-txt2">{teacher ? c.teacherNotSaved : c.notSaved}</span>}
             </div>
           </div>
         )}
@@ -366,7 +376,7 @@ export default function BattlePage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- 하이드레이션 완료 후에만 저장된 진행 상태를 믿을 수 있다
   useEffect(() => setMounted(true), []);
   const locked = mounted && !testMode && done < 4;
-  const open = eduConfigured() && room !== TEACHER_ROOM;
+  const open = eduConfigured() && (room !== TEACHER_ROOM || testMode);
 
   return (
     <StationShell room={room} state={state}>
@@ -390,7 +400,7 @@ export default function BattlePage() {
           </div>
           {open && (
             <>
-              <RoomCodeGate room={room} />
+              {room !== TEACHER_ROOM && <RoomCodeGate room={room} />}
               <Battle room={room} c={c} lang={lang} />
             </>
           )}
