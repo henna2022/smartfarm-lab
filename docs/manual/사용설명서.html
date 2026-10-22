@@ -1038,8 +1038,8 @@
 </div>
 <div class="mini-card mt-4">
 <div class="mini-card-title">학생이 치는 SQL 세 가지 (판서 28 · 29 · 30장, 방 7 예시)</div>
-<div class="mini-row"><span class="mini-label">② LCD</span><span class="chip-code">update public.devices set lcd_name = 'RAIM' where id = 'esp32-07';</span></div>
-<div class="mini-row"><span class="mini-label">③ GPIO</span><span class="chip-code">update public.devices set probe_pin = 18 where id = 'esp32-07';</span></div>
+<div class="mini-row"><span class="mini-label">② LCD</span><span class="chip-code">UPDATE public.devices SET lcd_name = 'RAIM' WHERE id = 'esp32-07';</span></div>
+<div class="mini-row"><span class="mini-label">③ GPIO</span><span class="chip-code">UPDATE public.devices SET probe_pin = 18 WHERE id = 'esp32-07';</span></div>
 <div class="mini-row"><span class="mini-label">⑥ SELECT</span><span>아래 그림 10의 문장. 판서(30장)는 세 줄로 나눠 씁니다</span></div>
 </div>
 <p class="fig-label">그림 10 · SELECT 문장 읽는 법</p>
@@ -1058,10 +1058,10 @@
 <div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 3 SQL 칸</span></div>
 <div class="hairline"></div>
 <ul class="dot-list">
-<li><b>빈 칸에는 판서 문장이 연한 회색으로 깔립니다</b>: 학생은 그 위에 따라 치고, <span class="chip-code">___</span> 자리(방 번호 · 이름 · 핀 · limit)에 자기 값을 넣습니다. 오타가 난 줄은 회색이 사라집니다.</li>
+<li><b>빈 칸에는 판서 문장이 연한 회색으로 깔립니다</b>: 학생은 그 위에 따라 치고, <span class="chip-code">___</span> 자리(방 번호 · 이름 · 핀 · LIMIT)에 자기 값을 넣습니다. 오타가 난 줄은 회색이 사라집니다.</li>
 <li><b>여러 줄로 쳐도 됩니다</b>: Enter로 줄을 바꾸고, <span class="chip-btn">실행</span> 또는 Ctrl(⌘)+Enter로 실행합니다.</li>
 <li>한 줄 안에서 두 칸 띄우면 「띄어쓰기는 한 칸만」 오류. 앱은 오류 지점만 짚어 줍니다.</li>
-<li><span class="chip-code">count(*)</span> 문장은 판서에 없고, ⑥ 아래 「한 걸음 더」 칸의 예시로만 칩니다. SQL 칸에 select c 까지 치면 회색 안내가 count(*) 문장으로 바뀝니다.</li>
+<li><span class="chip-code">COUNT(*)</span> 문장은 판서에 없고, ⑥ 아래 「한 걸음 더」 칸의 예시로만 칩니다. SQL 칸에 SELECT C 까지 치면 회색 안내가 COUNT(*) 문장으로 바뀝니다.</li>
 </ul>
 <div class="capture-card cap-auto">
 <img alt="STEP 3 SQL 칸에 SELECT 문장을 세 줄로 친 모습과 결과 표 다섯 행" src="../guide-img/cap/cap-sensor-sql.png"/>
@@ -1567,11 +1567,11 @@
 </div>
 <div class="mini-card mt-4">
 <div class="mini-card-title">수업 직전 DB 비우기 (서비스 키가 없을 때 SQL Editor)</div>
-<div class="mini-row"><span class="mini-label">리더보드</span><span class="chip-code">truncate room_scores;</span></div>
-<div class="mini-row"><span class="mini-label">대결 순위</span><span class="chip-code">truncate battle_scores;</span></div>
-<div class="mini-row"><span class="mini-label">측정값</span><span class="chip-code">truncate sensor_readings;</span></div>
-<div class="mini-row"><span class="mini-label">보드 상태</span><span class="chip-code" style="white-space:normal">update devices set led_on=false, fan_on=false, pump_on=false, auto_on=false, lcd_name=null, probe_pin=null;</span></div>
-<div class="mini-row"><span class="mini-label">기준값</span><span class="chip-code" style="white-space:normal">update public.devices set light_th = 40, hum_th = 70, soil_th = 40;</span></div>
+<div class="mini-row"><span class="mini-label">리더보드</span><span class="chip-code">TRUNCATE room_scores;</span></div>
+<div class="mini-row"><span class="mini-label">대결 순위</span><span class="chip-code">TRUNCATE battle_scores;</span></div>
+<div class="mini-row"><span class="mini-label">측정값</span><span class="chip-code">TRUNCATE sensor_readings;</span></div>
+<div class="mini-row"><span class="mini-label">보드 상태</span><span class="chip-code" style="white-space:normal">UPDATE devices SET led_on=FALSE, fan_on=FALSE, pump_on=FALSE, auto_on=FALSE, lcd_name=NULL, probe_pin=NULL;</span></div>
+<div class="mini-row"><span class="mini-label">기준값</span><span class="chip-code" style="white-space:normal">UPDATE public.devices SET light_th = 40, hum_th = 70, soil_th = 40;</span></div>
 </div>
 </div>
 <div class="footer">

@@ -517,11 +517,11 @@ function troubleHtml() {
 function sqlHtml() {
   const W = 1100, CODE = 26, MEAN = 26;
   const rows = [
-    ["select hum, soil, created_at", "무엇을 고를까"],
-    ["from public.sensor_readings", "어느 표에서"],
-    ["where device_id = 'esp32-07'", "어떤 줄만"],
-    ["order by created_at desc", "어떤 순서로"],
-    ["limit 5;", "몇 줄만"],
+    ["SELECT hum, soil, created_at", "무엇을 고를까"],
+    ["FROM public.sensor_readings", "어느 표에서"],
+    ["WHERE device_id = 'esp32-07'", "어떤 줄만"],
+    ["ORDER BY created_at DESC", "어떤 순서로"],
+    ["LIMIT 5;", "몇 줄만"],
   ];
   const rowHtml = ([code, mean]) => `<div style="display:flex;align-items:center;gap:18px;margin-top:12px;">
     <div class="mono" style="background:${CODE_BG};color:${CODE_FG};border-radius:8px;padding:10px 16px;font-size:${CODE}px;white-space:pre;flex:none;">${esc(code)}</div>

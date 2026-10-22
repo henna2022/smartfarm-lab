@@ -1247,7 +1247,7 @@ def sec2(doc):
         ["AI 비전", "사진 모으기 · 학습 · 평가를 브라우저에서 직접, 학습 곡선 읽기"],
         ["정직한 평가", "시험(홀드아웃) 점수로 실력 판단. 데이터 · 정답표 · 기준을 바꿔 비교"],
         ["IoT 센서", "입김 · 급수로 실제 센서 값이 변하는 것 관찰"],
-        ["SQL · 데이터베이스", "update · select를 직접 쓰고 오류를 스스로 고치기"],
+        ["SQL · 데이터베이스", "UPDATE · SELECT를 직접 쓰고 오류를 스스로 고치기"],
         ["피지컬 컴퓨팅", "GPIO 신호로 배선 추리. 버튼 → 데이터베이스 → 보드 경로 설명"],
         ["카메라 + AI", "잎 질병 · 딸기 익음 두 모델로 웹캠 한 장 판정"],
         ["자동화", "기준값으로 보드가 스스로 판단(센서 → 판단 → 구동)"],
@@ -1365,7 +1365,7 @@ def sec4(doc):
        "각 STEP 끝 슬라이드에서 전원이 합니다. 자르지 않고, 못 한 칸은 비워 둔 채 넘어갑니다.")
     table(doc, ["슬라이드", "앱에서", "활동지 · 발문", "활동지"], [
         ["21", "지표 코드 셀 3개\n곡선 다섯 점 · 발산 실험", "비용으로 기준 고르기\n오차 범위 · 오탐과 놓침", "활동 1"],
-        ["30", "「한 걸음 더」 칸\ncount(*) 두 번", "표 두 개\n폴링과 푸시 · PWM", "활동 3"],
+        ["30", "「한 걸음 더」 칸\nCOUNT(*) 두 번", "표 두 개\n폴링과 푸시 · PWM", "활동 3"],
         ["33", "없음", "보드가 판단하는 까닭\n3분 쉼 · 끄는 기준 3%p", "활동 4 ③"],
     ], [2.1, 5.6, 5.8, 3.5], bold_first=True, num_cols=(0,))   # 칸 안 줄은 직접 나눈다(짧은 꼬리 줄 방지)
 
@@ -1576,25 +1576,25 @@ def sec8(doc):
         ["29", "판서: GPIO 다섯 핀 시험 · 채점"],
         ["", "센서 실험(입김 · 물 주기) · 원격 제어"],
         ["30", "판서: SELECT 조회"],
-        ["30", "한 걸음 더: count(*) · 표 두 개 · 폴링과 푸시 · PWM"],
+        ["30", "한 걸음 더: COUNT(*) · 표 두 개 · 폴링과 푸시 · PWM"],
     ], [2.4, 15.4], num_cols=(0,))
 
     h2(doc, "학생이 치는 것: 회색 안내를 따라 문장 전체 타이핑")
-    note(doc, "학생 화면 SQL 칸에 아래 문장이 연한 회색으로 깔리고, 방 번호 · 이름 · 핀 · limit 자리만 ___로 비어 있습니다. 학생은 그 위에 따라 치고 ___ 자리에 자기 값을 넣습니다. 오타가 난 줄은 회색 안내가 사라집니다.")
+    note(doc, "학생 화면 SQL 칸에 아래 문장이 연한 회색으로 깔리고, 방 번호 · 이름 · 핀 · LIMIT 자리만 ___로 비어 있습니다. 학생은 그 위에 따라 치고 ___ 자리에 자기 값을 넣습니다. 오타가 난 줄은 회색 안내가 사라집니다.")
     note(doc, "② LCD 이름(영문 · 숫자 16자, id는 내 방 번호)")
-    code(doc, "update public.devices set lcd_name = 'RAIM' where id = 'esp32-07';")
+    code(doc, "UPDATE public.devices SET lcd_name = 'RAIM' WHERE id = 'esp32-07';")
     note(doc, "③ GPIO(핀 번호만 바꿔 다섯 번)")
-    code(doc, "update public.devices set probe_pin = 18 where id = 'esp32-07';")
+    code(doc, "UPDATE public.devices SET probe_pin = 18 WHERE id = 'esp32-07';")
     note(doc, "⑥ 내 데이터 조회(판서처럼 세 줄)")
-    code(doc, "select hum, soil, created_at\nfrom public.sensor_readings where device_id = 'esp32-07'\norder by created_at desc limit 5;")
+    code(doc, "SELECT hum, soil, created_at\nFROM public.sensor_readings WHERE device_id = 'esp32-07'\nORDER BY created_at DESC LIMIT 5;")
     figure(doc, "sql.png", caption="⑥ SELECT 문장을 조각마다 읽는 법입니다.")
 
     table(doc, None, [
         ["성공하면", "「UPDATE 1: 1개 행이 바뀌었어요」. LCD는 10초쯤 뒤 바뀜"],
         ["검사 기준", "한 줄 안 띄어쓰기 한 칸 · 세미콜론은 맨 끝에 한 번. SQL 단어는 대문자 · 소문자 모두 통과. 여러 줄로 나눠 쳐도 통과(Enter는 줄바꿈, 실행은 버튼 또는 Ctrl/⌘+Enter)"],
-        ["SELECT 변형", "컬럼 조합 · limit 1~20 허용, 내 보드만"],
-        ["칸 이름 주의", "devices는 where id, sensor_readings는 where device_id"],
-        ["구제 경로", "「이름 지우기 (버튼)」: LCD 이름을 비우는 구제 버튼(null 문장은 치지 않음)"],
+        ["SELECT 변형", "컬럼 조합 · LIMIT 1~20 허용, 내 보드만"],
+        ["칸 이름 주의", "devices는 WHERE id, sensor_readings는 WHERE device_id"],
+        ["구제 경로", "「이름 지우기 (버튼)」: LCD 이름을 비우는 구제 버튼(NULL 문장은 치지 않음)"],
     ], [3.4, 14.4], bold_first=True)
 
     callout(doc, "주의 · 안전: 물과 전기",
@@ -1792,7 +1792,7 @@ def sec11(doc):
         ["「순위표가 아직 없어 점수만 보여요.」", "migration-012 실행(배포 뒤 SQL Editor) 뒤 새로고침"],
         ["초기화에 「서비스 키가 설정돼 있지 않아 일부 항목은 지우지 못했을 수 있어요.」", "배포 환경변수 EDU_SUPABASE_SERVICE_KEY 등록 뒤 재배포"],
         ["자리 코드표에 「서버에 비밀값…이 없어 쓸 수 없어요.」", "배포 환경변수 EDU_SUPABASE_SERVICE_KEY 또는 EDU_ROOM_SECRET 등록 뒤 재배포"],
-        ["수업 후 정리", "truncate sensor_readings; · devices 값 초기화"],
+        ["수업 후 정리", "TRUNCATE sensor_readings; · devices 값 초기화"],
     ], [6.0, 11.8], bold_first=True)
 
 
@@ -1843,7 +1843,7 @@ GLOSSARY = [
     ["데이터베이스(DB)", "데이터를 표(테이블)로 저장하는 시스템"],
     ["Supabase", "클라우드 데이터베이스(STEP 3)"],
     ["SQL", "데이터베이스에 명령을 내리는 언어"],
-    ["SQL 명령 세 가지", "insert 새 행 추가 · update 값 바꾸기 · select 읽기"],
+    ["SQL 명령 세 가지", "INSERT 새 행 추가 · UPDATE 값 바꾸기 · SELECT 읽기"],
     ["IndexedDB", "브라우저 안의 작은 데이터베이스(STEP 2 모델 저장)"],
     "보드 · IoT",
     ["ESP32", "WiFi 내장 소형 컴퓨터(보드의 두뇌)"],
@@ -1906,7 +1906,7 @@ def sec15(doc):
 
     h2(doc, "D-2. STEP 3: 데이터베이스와 보드의 속사정", "슬라이드 30 · 활동지 활동 3 · 연계: 데이터베이스 · 임베디드")
     note(doc, "앱 「한 걸음 더」 칸의 예시 문장")
-    code(doc, "select count(*) from public.sensor_readings where device_id = 'esp32-07';")
+    code(doc, "SELECT COUNT(*) FROM public.sensor_readings WHERE device_id = 'esp32-07';")
     table(doc, heads, [
         ["저장 속도 재기", "앱", "위 문장을 30초 간격으로 두 번 → 늘어난 수 ÷ 30. 예) 300 → 310이면 30초에 10줄, 약 0.3/초(보통 3초 안팎에 한 줄). 수업 직전 초기화가 측정값을 지워 수는 수백~천대. 설정 0.5/초보다 느린 이유는 블로킹 · 보낼 때마다 새 연결"],
         ["표가 두 개인 이유", "발문", "sensor_readings는 쌓기, devices는 덮어쓰기"],
