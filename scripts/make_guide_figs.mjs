@@ -7,13 +7,13 @@
 //   node scripts/make_guide_figs.mjs   →   docs/guide-img/*.png  (+ .done)
 //
 // 그림 속 사실의 출처(지어내지 않음):
-//   - scripts/make_guideline.py:1109-1157  §3 사전 준비 체크리스트 (전날까지/수업 직전)
-//   - scripts/make_guideline.py:1893-1896  "수업 후 체크" 목록
-//   - scripts/make_guideline.py:1898-1932  §13 트러블슈팅: 증상으로 찾기
-//   - scripts/make_guideline.py:1935-2001  GLOSSARY (홀드아웃·과적합·전이학습·혼동행렬·판단보류·폴링 등)
-//   - scripts/make_guideline.py:1163-1179  §4 수업 타임라인 표 (구간별 분)
-//   - scripts/make_guideline.py:1694-1697,1704  if soil < 40: give_water() (파이썬 판정 규칙)
-//   - deck/slides.dc.html:1756-1758        슬라이드 24 SQL 문장 원문
+//   - scripts/make_guideline.py sec3   사전 준비 체크리스트 (전날까지/수업 직전)
+//   - scripts/make_guideline.py sec10  "수업 후 체크" 목록
+//   - scripts/make_guideline.py sec11  트러블슈팅: 증상으로 찾기
+//   - scripts/make_guideline.py GLOSSARY (홀드아웃·과적합·전이학습·혼동행렬·판단보류·폴링 등)
+//   - scripts/make_guideline.py sec4   수업 타임라인 구간표 (150분, 구간별 분)
+//   - app/control/auto/page.tsx ruleText · lib/automation.ts AUTO_DEFAULTS  STEP 4 규칙 세 줄
+//   - 덱 30장 SQL 문장 원문
 // 총 수업 시간(합계)은 어디에도 쓰지 않는다 (SPEC §1-2).
 
 import { chromium } from "playwright";
@@ -68,6 +68,7 @@ const ICON = {
   target: `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/>`,
   clipboard: `<rect x="7" y="3" width="10" height="4" rx="1"/><path d="M7 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1"/><path d="M9 12h6M9 16h5M9 8.5h2.5"/>`,
   eye: `<path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>`,
+  sun: `<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`,
   droplet: `<path d="M12 2.5s6.5 7.6 6.5 12a6.5 6.5 0 0 1-13 0c0-4.4 6.5-12 6.5-12Z"/>`,
 };
 const icon = (k, size = 28, color = G1, sw = 1.8) =>
@@ -114,18 +115,18 @@ const card = (inner, { bg = "#fff", pad = "18px 16px" } = {}) =>
 // 1. journey.png — 그림으로 보는 오늘 수업 (SPEC §5, §4 수업 타임라인 표)
 // ============================================================
 function journeyHtml() {
-  // 분 배분: scripts/make_guideline.py:1228-1240. 기울어진 글자 대신 위→아래 가로 막대로 쌓는다.
+  // 분 배분: scripts/make_guideline.py sec4 구간표(150분 한 판). 기울어진 글자 대신 위→아래 가로 막대로 쌓는다.
   const LABEL = 27, VALUE = 27, FOOT = 25;
   const BARMAX = 640, ROWH = 42, GAP = 18;
-  const segs = [["도입 · 접속",9],["STEP 1 날씨",9],["STEP 2 AI",47],
-    ["STEP 3 센서",27],["STEP 4 카메라",7],["파이썬 · 캡스톤 · 실물 연동",21],
-    ["심화",12],["캡스톤 대결",12],["마무리",11],["예비",7]];
+  const segs = [["도입 · 접속",9],["STEP 1 날씨",9],["STEP 2 잎 모델",47],["휴식",7],
+    ["STEP 2 딸기 · 카메라 판정",15],["STEP 3 센서",26],["STEP 4 자동화",12],
+    ["AI 성능 대결",9],["마무리",8],["예비",8]];
   const max = Math.max(...segs.map((s) => s[1]));
   const scale = BARMAX / max;
   const rows = segs.map(([name, min], i) => {
-    const isPrep = i === segs.length - 1;
+    const isPrep = name === "예비" || name === "휴식";
     const w = Math.round(min * scale);
-    const tag = name === "STEP 2 AI" ? " · 수업의 핵심" : "";
+    const tag = name === "STEP 2 잎 모델" ? " · 수업의 핵심" : "";
     return `
       <div style="text-align:right;white-space:nowrap;font:700 ${LABEL}px 'Paperlogy';color:${INK};">${name}</div>
       <div style="width:${BARMAX}px;height:${ROWH}px;background:#fff;border-radius:6px;">
@@ -157,7 +158,7 @@ function dataflowHtml() {
   </div>`;
 
   const row1 = `<div style="display:flex;align-items:stretch;gap:0;width:${W - 32}px;">
-    ${node(1, "board", "보드", "온도 · 습도 · 흙 수분", G5)}${arrow()}
+    ${node(1, "board", "보드", "온도 · 습도 · 흙 수분 · 밝기", G5)}${arrow()}
     ${node(2, "cloud", "인터넷", "", "#fff")}${arrow()}
     ${node(3, "db", "클라우드 데이터베이스", "측정값이 표에 쌓임", G5)}${arrow()}
     ${node(4, "monitor", "학생 PC 화면", "표 · 그래프", G5)}
@@ -208,6 +209,8 @@ function deskHtml() {
       ${part('refresh',525,160)}${label(510,150,'환기팬')}
       ${part('sensor',820,313)}${label(870,340,'온습도 센서')}
       ${part('monitor',820,374)}${label(875,403,'LCD')}
+      <path d="M760 440H815" fill="none" stroke="${G1}" stroke-width="2"/>
+      ${part('sun',820,423)}${label(870,452,'조도센서')}
       <circle cx="200" cy="545" r="73" fill="${G5}" stroke="${G1}" stroke-width="2"/>
       <path d="M193 455V500 M207 455V500 M193 455H207" stroke="${G1}" stroke-width="5" stroke-linecap="square"/>
       ${label(215,440,'흙 수분 센서')}${label(170,553,'화분')}
@@ -416,8 +419,10 @@ function prepHtml() {
       "교육용 Supabase 깨우기",
       "데이터베이스 설정 003 · 007 (필수)<br><span class='mono' style='white-space:nowrap'>migration-003 · 007</span>",
       "추가 설정: 004 · 006 권장, 005 선택<br><span class='mono' style='white-space:nowrap'>migration-004 · 005 · 006</span>",
-      "대결 · 공통 시험 설정 008 · 009 (필수)<br><span class='mono' style='white-space:nowrap'>migration-008 · 009</span>",
       "물 주기 정리 설정 010 (필수, 앱 배포 전)<br><span class='mono' style='white-space:nowrap'>migration-010</span>",
+      "자동화 · 대결 순위 설정 011 · 012 (필수)<br><span class='mono' style='white-space:nowrap'>migration-011 · 012</span>",
+      "펌웨어 STEP 4판 15대 업로드",
+      "조도센서 15대 장착 확인",
       "종합 점검 명령 실행",
       "테스트 모드 · 초기화 비밀번호를 선생님에게 전달",
     ] },
@@ -426,21 +431,20 @@ function prepHtml() {
       "물통 · 호스, 토양수분 프로브 확인",
       "웹캠 연결, 브라우저 저장 점검",
       "앱 설치 · 접속 테스트 (PC마다)",
+      "교실 조명 스위치 · 창가 자리 확인",
+      "자리 모종 딸기 열매 단계 확인",
       "좌석 · 방 배정표, 인쇄물 준비",
       "2-a 영상 구간 정하기 (대본 2장 여백)",
-      "공통 시험 사진 · 정답 준비",
     ] },
     { ic: "clock", owner: "user", head: "수업 직전", items: [
       tech("/teacher 「실습 데이터 초기화」"),
-      "공통 시험 내기 (초기화 뒤)",
       "자리 코드표 인쇄 · 자리마다 (날마다 바뀜)",
       "테스트 모드 익혀 두기",
-      "교사용 방 준비 (STEP 2 ⑤까지)",
       "판서 슬라이드 점검",
       "학생 초기화 안내 준비",
     ] },
     { ic: "check", owner: "user", head: "수업 후", items: [
-      "/teacher 「실습 데이터 초기화」",
+      "/teacher 「실습 데이터 초기화」 (자동화도 꺼짐)",
       "각 PC의 모든 방 초기화",
       tech("데이터베이스 정리 · 보드 설정 초기화"),
       "보드 전원 차단 · 물통 회수",
@@ -523,38 +527,40 @@ function sqlHtml() {
     <div style="font:600 ${MEAN}px 'Paperlogy';color:${INK};word-break:keep-all;">${mean}</div>
   </div>`;
 
-  // 조각마다 줄을 나눠 읽기 쉽게 보였지만, 이 모양 그대로 줄을 바꿔 치면 「한 줄로 이어 써요」 오류가 난다
-  // (2026-08-25 수업 사고와 같은 모양). 실제로는 한 줄이라는 걸 그림 안에서 말해 둔다.
+  // 앱 SQL 칸은 여러 줄 입력을 받는다(Enter 줄바꿈). 줄 안의 두 칸 띄우기만 오류라 그것만 말해 둔다.
   return `<div id="fig" style="width:${W}px;">
     ${rows.map(rowHtml).join("")}
-    <div style="display:flex;align-items:center;gap:8px;margin-top:20px;font:600 ${MEAN - 2}px 'Paperlogy';color:${WARN_INK};">${icon("alert", 26, WARN_INK)}실제로 칠 때는 줄바꿈 없이 한 줄로 이어 씁니다</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:20px;font:600 ${MEAN - 2}px 'Paperlogy';color:${WARN_INK};">${icon("alert", 26, WARN_INK)}여러 줄로 나눠 쳐도 됩니다 · 한 줄 안에서 띄어쓰기는 한 칸</div>
   </div>`;
 }
 
 // ============================================================
-// 13. rule.png — 자동화 규칙 한 줄 (scripts/make_guideline.py:1694)
+// 13. rule.png — STEP 4 자동화 규칙 세 줄 (app/control/auto ruleText, 기본 기준값 lib/automation AUTO_DEFAULTS)
 // ============================================================
 function ruleHtml() {
   const W = 900, LABEL = 26, SMALL = 22, ICONSZ = 36;
-  return `<div id="fig" style="width:${W}px;">
-    <div style="display:flex;align-items:center;gap:18px;">
+  const row = (ic, cond, act, actIc) => `<div style="display:flex;align-items:center;gap:18px;margin-top:14px;">
       <div style="flex:1;background:${G5};border-radius:14px;padding:22px 18px;text-align:center;">
         <div style="font:600 ${SMALL}px 'Paperlogy';color:${GREY};margin-bottom:8px;">만약 … 이면</div>
         <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
-          ${plantIcon(ICONSZ, G1)}
-          <span style="font:700 ${LABEL}px 'Paperlogy';color:${INK};">흙 수분 &lt; 40</span>
+          ${ic}
+          <span style="font:700 ${LABEL}px 'Paperlogy';color:${INK};">${cond}</span>
         </div>
       </div>
       <div style="flex:none;font:800 ${Math.round(ICONSZ)}px 'Paperlogy';color:${G1};">→</div>
       <div style="flex:1;background:${G1};border-radius:14px;padding:22px 18px;text-align:center;">
         <div style="font:600 ${SMALL}px 'Paperlogy';color:${G4};margin-bottom:8px;">그러면</div>
         <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
-          ${icon("droplet", ICONSZ, "#fff")}
-          <span style="font:700 ${LABEL}px 'Paperlogy';color:#fff;">물 주기</span>
+          ${icon(actIc, ICONSZ, "#fff")}
+          <span style="font:700 ${LABEL}px 'Paperlogy';color:#fff;">${act}</span>
         </div>
       </div>
-    </div>
-    <div style="margin-top:16px;font:500 ${SMALL}px 'Paperlogy';color:${GREY};">캡스톤에서 치는 코드: <span class="mono" style="white-space:nowrap;font-size:${SMALL}px;">if soil &lt; 40: give_water()</span></div>
+    </div>`;
+  return `<div id="fig" style="width:${W}px;">
+    ${row(icon("sun", ICONSZ, G1), "밝기 &lt; 40", "LED 켜기", "bulb")}
+    ${row(icon("sensor", ICONSZ, G1), "습도 &gt; 70", "환기팬 돌리기", "refresh")}
+    ${row(plantIcon(ICONSZ, G1), "흙 수분 &lt; 40", "물 4초 · 3분 쉼", "droplet")}
+    <div style="margin-top:16px;font:500 ${SMALL}px 'Paperlogy';color:${GREY};">숫자는 기본 기준값 · 보드가 측정할 때마다 판단</div>
   </div>`;
 }
 
