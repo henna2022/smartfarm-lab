@@ -115,16 +115,16 @@ const card = (inner, { bg = "#fff", pad = "18px 16px" } = {}) =>
 // 1. journey.png — 그림으로 보는 오늘 수업 (SPEC §5, §4 수업 타임라인 표)
 // ============================================================
 function journeyHtml() {
-  // 분 배분: scripts/make_guideline.py sec4 구간표(150분 한 판). 기울어진 글자 대신 위→아래 가로 막대로 쌓는다.
+  // 시간 비중(%): scripts/make_guideline.py sec4 비중표(수업 시간은 선생님마다 달라 분·시각은 쓰지 않는다). 기울어진 글자 대신 위→아래 가로 막대로 쌓는다.
   const LABEL = 27, VALUE = 27, FOOT = 25;
   const BARMAX = 640, ROWH = 42, GAP = 18;
-  const segs = [["도입 · 접속",9],["STEP 1 날씨",9],["STEP 2 잎 모델",47],["휴식",7],
-    ["STEP 2 딸기 · 카메라 판정",15],["STEP 3 센서",26],["STEP 4 자동화",12],
-    ["AI 성능 대결",9],["마무리",8],["예비",8]];
+  const segs = [["도입 · 접속",5],["STEP 1 날씨",5],["STEP 2 잎 모델",30],
+    ["STEP 2 딸기 · 카메라 판정",10],["STEP 3 실물 보드",20],["STEP 4 자동화",10],
+    ["AI 성능 대결",5],["골든벨 · 마무리",5],["휴식 · 여유",10]];
   const max = Math.max(...segs.map((s) => s[1]));
   const scale = BARMAX / max;
   const rows = segs.map(([name, min], i) => {
-    const isPrep = name === "예비" || name === "휴식";
+    const isPrep = name === "휴식 · 여유";
     const w = Math.round(min * scale);
     const tag = name === "STEP 2 잎 모델" ? " · 수업의 핵심" : "";
     return `
@@ -133,13 +133,13 @@ function journeyHtml() {
         <div style="width:${w}px;height:100%;border-radius:6px;box-sizing:border-box;
           background:${isPrep ? G5 : G2};${isPrep ? `border:2px dashed ${G1};` : ""}"></div>
       </div>
-      <div style="white-space:nowrap;font:700 ${VALUE}px 'Paperlogy';color:${INK};">${min}분${tag}</div>`;
+      <div style="white-space:nowrap;font:700 ${VALUE}px 'Paperlogy';color:${INK};">약 ${min}%${tag}</div>`;
   }).join("");
   return `<div id="fig">
     <div style="display:grid;grid-template-columns:max-content ${BARMAX}px max-content;column-gap:22px;row-gap:${GAP}px;align-items:center;">
       ${rows}
     </div>
-    <div style="font:500 ${FOOT}px 'Paperlogy';color:${GREY};margin-top:24px;">구간별 권장 분이며 분 단위로 맞추지 않아도 됨</div>
+    <div style="font:500 ${FOOT}px 'Paperlogy';color:${GREY};margin-top:24px;">구간별 시간 비중 · 회차 길이에 맞춰 같은 비율로 나눔</div>
   </div>`;
 }
 
