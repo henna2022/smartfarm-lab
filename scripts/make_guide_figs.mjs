@@ -126,14 +126,13 @@ function journeyHtml() {
   const rows = segs.map(([name, min], i) => {
     const isPrep = name === "휴식 · 여유";
     const w = Math.round(min * scale);
-    const tag = name === "STEP 2 잎 모델" ? " · 수업의 핵심" : "";
     return `
       <div style="text-align:right;white-space:nowrap;font:700 ${LABEL}px 'Paperlogy';color:${INK};">${name}</div>
       <div style="width:${BARMAX}px;height:${ROWH}px;background:#fff;border-radius:6px;">
         <div style="width:${w}px;height:100%;border-radius:6px;box-sizing:border-box;
           background:${isPrep ? G5 : G2};${isPrep ? `border:2px dashed ${G1};` : ""}"></div>
       </div>
-      <div style="white-space:nowrap;font:700 ${VALUE}px 'Paperlogy';color:${INK};">약 ${min}%${tag}</div>`;
+      <div style="white-space:nowrap;font:700 ${VALUE}px 'Paperlogy';color:${INK};">약 ${min}%</div>`;
   }).join("");
   return `<div id="fig">
     <div style="display:grid;grid-template-columns:max-content ${BARMAX}px max-content;column-gap:22px;row-gap:${GAP}px;align-items:center;">
@@ -505,7 +504,7 @@ function troubleHtml() {
       <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">급하면 「체험 모드」로 계속합니다</span>
     </div>
 
-    <div style="font:500 ${ITEM}px 'Paperlogy';color:${GREY};">대부분 학생 잘못이 아니고, 수업은 멈추지 않음</div>
+    <div style="font:500 ${ITEM}px 'Paperlogy';color:${GREY};">대부분 학생 잘못이 아님</div>
   </div>`;
 }
 
