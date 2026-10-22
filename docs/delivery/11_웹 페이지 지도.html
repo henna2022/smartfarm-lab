@@ -95,7 +95,7 @@
           <path d="M754 8V24" marker-end="url(#tip)"/>
           <path class="return" d="M339 326V337H200V326" marker-end="url(#tip)"/>
           <path class="return" d="M477 326V337 M616 326V337 M754 326V337H339"/>
-          <path d="M244 292H252V349H892V326" marker-end="url(#tip)"/>
+          <path d="M815 175H831" marker-end="url(#tip)"/>
           <path d="M954 175H970" marker-end="url(#tip)"/>
         </svg>
         <article class="card">
@@ -109,7 +109,6 @@
           <ul>
             <li>첫 방문에 방 번호 고르기(이후 잠김)</li>
             <li>STEP 1~4 카드와 진행도 n/4</li>
-            <li>4/4면 <span class="phrase">「AI 성능 대결 →」</span></li>
             <li><span class="phrase">「마무리 퀴즈」 ·</span> <span class="phrase">「선생님 확인」 ·</span> <span class="phrase">언어 바꾸기</span></li>
           </ul>
         </article>
@@ -149,6 +148,7 @@
             <li>기준값 세 개와 자동화 스위치</li>
             <li>보드가 측정마다 스스로 판단</li>
             <li>교실 불 · 입김 · <span class="phrase">흙 수분으로</span> 확인</li>
+            <li>할 일을 다 하면 <span class="phrase">「AI 성능 대결 →」</span></li>
           </ul>
         </article>
         <article class="card">
@@ -264,7 +264,7 @@
           ...[weather, yolo, sensor, auto].map(c => `M${c.x} ${top}V${c.top}`),
           `M${weather.x} ${weather.bottom}V${back}H${hub.x}V${hub.bottom}`,
           `M${yolo.x} ${yolo.bottom}V${back} M${sensor.x} ${sensor.bottom}V${back} M${auto.x} ${auto.bottom}V${back}H${weather.x}`,
-          `M${hub.right} ${hub.bottom - 8}H${(hub.right + weather.left) / 2}V${bounds.height - 1}H${battle.x}V${battle.bottom}`,
+          `M${auto.right} ${auto.y}H${battle.left}`,
           `M${battle.right} ${battle.y}H${quiz.left}`
         ];
       } else {
