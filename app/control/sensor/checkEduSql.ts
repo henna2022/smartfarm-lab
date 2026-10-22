@@ -3,8 +3,10 @@
 //   ▸ 정답 형태(값만 다름, 나머지는 글자 그대로):
 //       update public.devices set lcd_name = 'NAME' where id = 'esp32-NN';
 //       update public.devices set probe_pin = PIN where id = 'esp32-NN';
-//   ▸ 코딩 수업이므로 관대하지 않다 — 소문자·띄어쓰기 한 칸·세미콜론까지 정확해야
+//   ▸ 코딩 수업이므로 관대하지 않다 — 띄어쓰기 한 칸·세미콜론까지 정확해야
 //     통과하고, 처음 어긋난 지점을 짚어 주는 오류 메시지로 스스로 고치게 한다.
+//   ▸ SQL 키워드와 표·컬럼 이름은 대소문자를 가리지 않는다(SQL 과 같다, 운영자 결정 2026-10-22).
+//     작은따옴표 안 값(이름·보드 id)은 글자 그대로 비교하고 그대로 보낸다.
 //   ▸ 판서처럼 여러 줄로 나눠 써도 된다 — 줄바꿈(앞뒤 공백 포함)은 한 칸 공백으로 읽는다.
 //     한 줄 안에서 띄어쓰기 두 칸은 그대로 오류다.
 //   ▸ 보안: 임의 SQL은 절대 실행하지 않는다 — 검사에 통과한 두 형태만 값을 뽑아
@@ -16,20 +18,24 @@ import { normalizeSpaces, makeWord, makeSpaceAfter, fullwidthHint } from "@/lib/
 
 export type SqlCheck = { ok: true; value: string | null } | { ok: false; error: string };
 
-// 값(또는 SELECT의 보드 id) 바로 뒤에 세미콜론이 있어도, 그 뒤로 공백·세미콜론을 건너뛴
-// 자리에 아직 내용이 남아 있으면 절(where/order by)을 빠뜨린 게 아니라 세미콜론을 하나
-// 더 찍었을 뿐이다 — checkEduSql·checkEduSelectSql 두 곳의 절 누락 검사가 공유한다.
 // 줄바꿈과 그 앞뒤 공백(들여쓰기·줄 끝 빈칸)을 한 칸 공백으로 — 두 검사기가 공유한다.
 // PPT에서 복사할 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)도 일반 공백으로 (검사 완화 아님).
 function joinLines(input: string): string {
   return normalizeSpaces(input).replace(/\s*\n\s*/g, " ").trim();
 }
 
-function hasMoreAfterSemicolon(s: string, i: number): boolean {
-  let j = i;
-  while (j < s.length && (s[j] === ";" || /\s/.test(s[j]))) j++;
-  return j < s.length;
+// 판서 줄마다 ; 를 붙이면 그 자리 낱말을 엉뚱하게 짚었다(2026-10-22 서연 M1) — 맨 끝이 아닌 ;
+// (작은따옴표 밖)는 두 검사기 모두 다른 검사보다 먼저 짚는다. 따옴표 안 ; 는 값 검사가 짚는다.
+function semicolonNotAtEnd(s: string): boolean {
+  let quoted = false;
+  for (let i = 0; i < s.length - 1; i++) {
+    if (s[i] === "'") quoted = !quoted;
+    else if (s[i] === ";" && !quoted) return true;
+  }
+  return false;
 }
+const SEMI_KO = "세미콜론(;)은 문장 맨 끝에 한 번만 붙여요.";
+const SEMI_EN = "A statement has one semicolon (;), at the very end.";
 
 export function checkEduSql(
   input: string,
@@ -44,6 +50,7 @@ export function checkEduSql(
   if (!s)
     return m("SQL 문장을 입력한 뒤 실행을 눌러요.", "Type the SQL statement, then press Run.");
   { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
+  if (semicolonNotAtEnd(s)) return m(SEMI_KO, SEMI_EN);
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);
@@ -52,12 +59,7 @@ export function checkEduSql(
   // 1) update
   {
     const w = word();
-    if (w !== "update") {
-      if (w.toLowerCase() === "update")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "update") {
       return m(
         `「${w}」는 알 수 없는 명령이에요. update로 시작해야 해요.`,
         `"${w}" isn't a command we know. It should start with update.`
@@ -73,12 +75,7 @@ export function checkEduSql(
   // 2) public.devices
   {
     const w = word();
-    if (w !== "public.devices") {
-      if (w.toLowerCase() === "public.devices")
-        return m(
-          `이 수업에서는 테이블 이름을 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, table names are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "public.devices") {
       if (w.toLowerCase() === "devices")
         return m(
           `테이블은 public.devices라고 정확히 써요. 지금 입력: 「${w}」`,
@@ -99,12 +96,7 @@ export function checkEduSql(
   // 3) set
   {
     const w = word();
-    if (w !== "set") {
-      if (w.toLowerCase() === "set")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "set") {
       return m(
         `public.devices 다음에는 set이 와야 해요. 지금 입력: 「${w}」`,
         `set should come after public.devices. You typed: "${w}"`
@@ -120,9 +112,9 @@ export function checkEduSql(
   // 4) 바꿀 컬럼 — 이 실습에서 허용된 한 개만
   {
     const w = word();
-    if (w !== column) {
+    if (w.toLowerCase() !== column) {
       const bare = w.split("=")[0];
-      if (bare === column && w.length > column.length)
+      if (bare.toLowerCase() === column && w.length > column.length)
         return m(
           `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
           `Put one space on each side of the equals sign (=). You typed: "${w}"`
@@ -159,19 +151,11 @@ export function checkEduSql(
       // word()는 빈칸에서만 끊기므로, where 절을 빠뜨린 줄에서는 "null;" 이 통째로 잡힌다.
       // 그대로 두면 "이름은 작은따옴표로 감싸요"가 되어 null 은 따옴표를 쓰지 않는다는
       // 이 단계의 가르침과 정면으로 어긋난다.
-      const wBare = w.replace(/;+$/, "");
-      if (w === "null") {
-        value = null;
-        iRef.i += w.length;
-      } else if (wBare === "null") {
+      const wBare = w.replace(/;+$/, "").toLowerCase();
+      if (wBare === "null") {
         value = null;
         iRef.i += wBare.length;
-      } else if (w.toLowerCase() === "null") {
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
-      } else if (/^null[^;\s]/.test(w)) {
+      } else if (/^null[^;\s]/i.test(w)) {
         // null 바로 뒤에 빈칸 없이 다음 글자(주로 where)가 붙은 경우 — "따옴표로 감싸라"고
         // 안내하면, 학생이 그대로 따옴표를 씌워 358행의 "null은 따옴표를 쓰지 않아요"와
         // 서로 반대로 안내하는 무한 루프가 된다. 실제 원인(빈칸 누락)을 짚는다.
@@ -199,7 +183,7 @@ export function checkEduSql(
         return m("이름을 한 글자 이상 적어요.", "Type at least one character for the name.");
       // 닫는 따옴표를 빠뜨리면 뒤 절이 통째로 이름 안으로 들어온다 — 이름 글자 규칙이 아니라
       // 따옴표를 짚어야 학생이 고칠 곳을 찾는다.
-      if (/\bwhere\b|=/.test(raw))
+      if (/\bwhere\b|=/i.test(raw))
         return m(
           "이름 뒤의 닫는 작은따옴표(')가 빠졌어요. 이름 양쪽을 따옴표로 감싸요.",
           "The closing single quote (') after the name is missing. Wrap the name in quotes on both sides."
@@ -250,15 +234,7 @@ export function checkEduSql(
   }
   // 값 뒤에서 문장이 끝나 버렸다면 where 절을 통째로 빠뜨린 것이다. 그대로 spaceAfter 로
   // 넘기면 「값」 뒤에 빈칸을 띄우라는 반대 방향 안내가 나가고, 세미콜론을 지웠다 붙였다
-  // 하는 사이를 오가게 된다.
-  // 다만 값 바로 뒤에 세미콜론을 하나 더 찍고 그 뒤로 where 절을 정상적으로 이어 쓴
-  // 경우("... = 'HANA'; where id = ...")는 where 절이 빠진 게 아니라 세미콜론이 하나
-  // 더 있는 것이다 — 뒤에 내용이 더 남아 있는지 먼저 확인해 진짜 원인을 짚는다.
-  if (iRef.i < s.length && s[iRef.i] === ";" && hasMoreAfterSemicolon(s, iRef.i))
-    return m(
-      "값 바로 뒤의 세미콜론(;)을 지우고 where로 이어 써요. 세미콜론은 문장 맨 끝에 한 번만 써요.",
-      "Remove the semicolon (;) right after the value and continue with where. A statement has one semicolon, at the very end."
-    );
+  // 하는 사이를 오가게 된다. (값 뒤 ; 다음에 where 를 이어 쓴 경우는 맨 앞 세미콜론 검사가 짚는다.)
   if (iRef.i >= s.length || s[iRef.i] === ";")
     return m(
       "where 절이 빠졌어요. where가 없으면 반 전체 보드가 바뀌어요.",
@@ -274,12 +250,7 @@ export function checkEduSql(
   // 7) where
   {
     const w = word();
-    if (w !== "where") {
-      if (w.toLowerCase() === "where")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "where") {
       return m(
         `값 다음에는 where가 와야 해요. 지금 입력: 「${w}」`,
         `where should come after the value. You typed: "${w}"`
@@ -295,8 +266,8 @@ export function checkEduSql(
   // 8) id
   {
     const w = word();
-    if (w !== "id") {
-      const bare = w.split("=")[0];
+    if (w.toLowerCase() !== "id") {
+      const bare = w.split("=")[0].toLowerCase();
       if (bare === "id" && w.length > 2)
         return m(
           `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
@@ -310,9 +281,10 @@ export function checkEduSql(
           "이 표(devices)에서 보드를 가리키는 칸은 id예요. device_id는 측정값 표(sensor_readings)의 칸 이름이에요.",
           "In this table (devices) the board column is id. device_id is the column in the readings table (sensor_readings)."
         );
+      const typed = w.split("=")[0] || w;
       return m(
-        `where 다음에는 id가 와야 해요. 지금 입력: 「${bare || w}」`,
-        `id should come after where. You typed: "${bare || w}"`
+        `where 다음에는 id가 와야 해요. 지금 입력: 「${typed}」`,
+        `id should come after where. You typed: "${typed}"`
       );
     }
     iRef.i += w.length;
@@ -401,6 +373,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   if (!s)
     return m("SQL 문장을 입력한 뒤 실행을 눌러요.", "Type the SQL statement, then press Run.");
   { const fw = fullwidthHint(s); if (fw) return m(fw[0], fw[1]); }
+  if (semicolonNotAtEnd(s)) return m(SEMI_KO, SEMI_EN);
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);
@@ -409,12 +382,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   // 1) select
   {
     const w = word();
-    if (w !== "select") {
-      if (w.toLowerCase() === "select")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "select") {
       return m(
         `「${w}」는 알 수 없는 명령이에요. select로 시작해야 해요.`,
         `"${w}" isn't a command we know. It should start with select.`
@@ -433,11 +401,6 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   {
     const w0 = word();
     if (w0.toLowerCase() === "count(*)") {
-      if (w0 !== "count(*)")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w0}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w0}"`
-        );
       kind = "count";
       iRef.i += w0.length;
     } else if (w0.toLowerCase().startsWith("count")) {
@@ -455,16 +418,17 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           );
         const hasComma = raw.endsWith(",");
         const name = hasComma ? raw.slice(0, -1) : raw;
+        const key = name.toLowerCase(); // 컬럼 이름은 대소문자 무관, 결과 표 키는 소문자
         if (!name)
           return m(
             `콤마(,) 앞에 컬럼 이름이 있어야 해요. 지금 입력: 「${raw}」`,
             `There should be a column name before the comma. You typed: "${raw}"`
           );
-        if (!(SELECT_COLUMNS as readonly string[]).includes(name)) {
+        if (!(SELECT_COLUMNS as readonly string[]).includes(key)) {
           // 콤마 뒤에 공백 없이 다음 컬럼이 바로 붙은 경우(예: temp,soil) — word()가 콤마를
           // 토큰 끝이 아니라 중간에서 만나 name 전체가 통째로 무효 컬럼처럼 보인다.
           // 콤마 앞부분이 유효 컬럼이면 "무효 컬럼" 대신 진짜 원인(빈칸 누락)을 짚어준다.
-          const mid = name.split(",");
+          const mid = key.split(",");
           if (mid.length > 1 && (SELECT_COLUMNS as readonly string[]).includes(mid[0]))
             return m(
               `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${name}」`,
@@ -475,7 +439,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           // 학생에게 되돌려 준다(시킨 대로 고치면 더 멀어진다). 단, 이 예약어가 columns
           // 없이(루프 첫 반복, 즉 "select from …"처럼 컬럼을 하나도 안 쓴 경우) 나타나면
           // 콤마는 애초에 없다 — 그 경우는 "컬럼을 안 썼다"는 진짜 원인을 짚어준다.
-          if (["from", "where", "order", "limit"].includes(name.toLowerCase())) {
+          if (["from", "where", "order", "limit"].includes(key)) {
             if (columns.length === 0)
               return m(
                 `「${name}」 앞에 조회할 컬럼이 없어요. temp·hum·soil·created_at 중에서 적어요.`,
@@ -491,12 +455,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
             `The only columns you can select are temp, hum, soil, and created_at. You typed: "${name}"`
           );
         }
-        if (columns.includes(name))
+        if (columns.includes(key))
           return m(
             `같은 컬럼을 두 번 쓰지 않아도 돼요: 「${name}」`,
             `You don't need to write the same column twice: "${name}"`
           );
-        columns.push(name);
+        columns.push(key);
         iRef.i += raw.length;
         if (hasComma) {
           const e = spaceAfter(",", ",");
@@ -523,16 +487,11 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         "콤마(,)는 앞 컬럼에 붙여 쓰고 뒤만 한 칸 띄어요: temp, hum",
         "Attach the comma (,) to the column before it and put one space after: temp, hum"
       );
-    if (w !== "from") {
-      if (w.toLowerCase() === "from")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "from") {
       // 컬럼 사이 콤마를 빠뜨리면 다음 컬럼이 여기까지 흘러온다 — 그대로 두면 판서에서
       // 그대로 옮겨 적은 유효 컬럼을 짚어 "여기에 from 을 쓰라"고 하고, 시킨 대로 고치면
       // 이번엔 테이블 이름 오진으로 주제까지 튄다.
-      const bareCol = w.endsWith(",") ? w.slice(0, -1) : w;
+      const bareCol = (w.endsWith(",") ? w.slice(0, -1) : w).toLowerCase();
       if (kind !== "count" && (SELECT_COLUMNS as readonly string[]).includes(bareCol))
         return m(
           `컬럼 사이는 콤마(,)로 이어요. 「${columns[columns.length - 1]}」 뒤에 콤마가 빠졌어요.`,
@@ -555,17 +514,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const w = word();
     // word()는 빈칸에서만 끊기므로 where 절을 통째로 빠뜨린 줄(`… public.sensor_readings;`)이
     // 세미콜론까지 삼켜 "테이블 이름이 틀렸다"로 오진한다 — 진짜 문제는 where 누락이다.
-    if (w === "public.sensor_readings;")
+    if (w.toLowerCase() === "public.sensor_readings;")
       return m(
-        "where 절이 빠졌어요. 내 보드만 골라야 해요. 세미콜론(;)은 문장 맨 끝에만 붙여요.",
-        "The where clause is missing. You must select only your own board. The semicolon (;) goes at the very end of the statement."
+        "where 절이 빠졌어요. 내 보드만 골라야 해요.",
+        "The where clause is missing. You must select only your own board."
       );
-    if (w !== "public.sensor_readings") {
-      if (w.toLowerCase() === "public.sensor_readings")
-        return m(
-          `이 수업에서는 테이블 이름을 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, table names are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "public.sensor_readings") {
       if (w.toLowerCase() === "sensor_readings")
         return m(
           `테이블은 public.sensor_readings라고 정확히 써요. 지금 입력: 「${w}」`,
@@ -586,12 +540,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   // 5) where
   {
     const w = word();
-    if (w !== "where") {
-      if (w.toLowerCase() === "where")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "where") {
       return m(
         `public.sensor_readings 다음에는 where가 와야 해요. 지금 입력: 「${w}」`,
         `where should come after public.sensor_readings. You typed: "${w}"`
@@ -607,9 +556,9 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   // 6) device_id
   {
     const w = word();
-    if (w !== "device_id") {
+    if (w.toLowerCase() !== "device_id") {
       const bare = w.split("=")[0];
-      if (bare === "device_id" && w.length > "device_id".length)
+      if (bare.toLowerCase() === "device_id" && w.length > "device_id".length)
         return m(
           `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
           `Put one space on each side of the equals sign (=). You typed: "${w}"`
@@ -700,13 +649,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   // 9) order by created_at desc limit N (컬럼 목록일 때만)
   //   여기서 문장이 세미콜론으로 끝나 버렸다면 order by 절을 통째로 빠뜨린 것이다.
   //   그대로 spaceAfter 로 넘기면 「'esp32-01'」 뒤에 빈칸을 띄우라는 엉뚱한 안내가 나간다.
-  //   다만 보드 id 바로 뒤에 세미콜론을 하나 더 찍고 order by를 정상적으로 이어 쓴
-  //   경우는 order by 절이 빠진 게 아니라 세미콜론이 하나 더 있는 것이다.
-  if (s[iRef.i] === ";" && hasMoreAfterSemicolon(s, iRef.i))
-    return m(
-      "보드 id 바로 뒤의 세미콜론(;)을 지우고 order by로 이어 써요. 세미콜론은 문장 맨 끝에 한 번만 써요.",
-      "Remove the semicolon (;) right after the board id and continue with order by. A statement has one semicolon, at the very end."
-    );
+  //   (보드 id 뒤 ; 다음에 order by 를 이어 쓴 경우는 맨 앞 세미콜론 검사가 짚는다.)
   if (s[iRef.i] === ";")
     return m(
       "order by 절이 빠졌어요. 최신 것부터 보려면 정렬과 개수를 함께 적어요.",
@@ -718,12 +661,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   }
   {
     const w = word();
-    if (w !== "order") {
-      if (w.toLowerCase() === "order")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "order") {
       return m(
         `'${deviceId}' 다음에는 order by가 와야 해요. 지금 입력: 「${w}」`,
         `order by should come after '${deviceId}'. You typed: "${w}"`
@@ -737,12 +675,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   }
   {
     const w = word();
-    if (w !== "by") {
-      if (w.toLowerCase() === "by")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "by") {
       return m(`order 다음에는 by가 와야 해요. 지금 입력: 「${w}」`, `by should come after order. You typed: "${w}"`);
     }
     iRef.i += w.length;
@@ -753,12 +686,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   }
   {
     const w = word();
-    if (w !== "created_at") {
-      if (w.toLowerCase() === "created_at")
-        return m(
-          `이 수업에서는 컬럼 이름을 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, column names are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "created_at") {
       return m(
         `order by 다음에는 created_at이 와야 해요. 지금 입력: 「${w}」`,
         `created_at should come after order by. You typed: "${w}"`
@@ -772,18 +700,13 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   }
   {
     const w = word();
-    if (w !== "desc") {
+    if (w.toLowerCase() !== "desc") {
       // limit 절을 빠뜨리면 word()가 "desc;"를 잡아 "desc를 쓰라"고 학생이 방금 쓴 낱말을
       // 되돌려 준다 — 진짜 빠진 것은 limit 이다.
-      if (w === "desc;")
+      if (w.toLowerCase() === "desc;")
         return m(
           "limit 절이 빠졌어요. 몇 행까지 가져올지 적어요 (1~20).",
           "The limit clause is missing. Say how many rows to fetch (1-20)."
-        );
-      if (w.toLowerCase() === "desc")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
         );
       return m(
         `created_at 다음에는 desc가 와야 해요 (최신 순). 지금 입력: 「${w}」`,
@@ -798,12 +721,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   }
   {
     const w = word();
-    if (w !== "limit") {
-      if (w.toLowerCase() === "limit")
-        return m(
-          `이 수업에서는 SQL 키워드를 소문자로 써요. 지금 입력: 「${w}」`,
-          `In this class, SQL keywords are lowercase. You typed: "${w}"`
-        );
+    if (w.toLowerCase() !== "limit") {
       return m(`desc 다음에는 limit이 와야 해요. 지금 입력: 「${w}」`, `limit should come after desc. You typed: "${w}"`);
     }
     iRef.i += w.length;
@@ -816,9 +734,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   let limit = 0;
   {
     // word()는 공백에서만 끊기므로, 바로 붙는 세미콜론(limit 5;)은 떼어내고 검사한다.
-    // 세미콜론이 두 개 이상(limit 5;;)이어도 숫자 자체는 맞으므로 전부 떼어낸다 — 하나만
-    // 떼면 "5;"가 남아 숫자 검사에서 걸려 "limit은 숫자로 써요"라는 엉뚱한 오진이 나간다.
-    // 남은 세미콜론은 뒤 10)에서 정확히 "세미콜론 뒤에는 아무것도 쓰지 않아요"로 짚는다.
+    // (limit 5;; 처럼 두 개 이상은 맨 앞 세미콜론 검사가 먼저 짚는다.)
     const raw = word();
     const w = raw.replace(/;+$/, "");
     if (!/^\d+$/.test(w))

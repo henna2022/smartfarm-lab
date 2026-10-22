@@ -1273,10 +1273,37 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const lastSoil = state.sensor_readings[base + 1].soil;
     expect(lastSoil - firstSoil).toBeGreaterThanOrEqual(20);
 
+    // 습도 기준을 끝값(100)에 두고 자동측정을 켠 채 ③으로 — 자동측정은 ②를 떠나면 꺼진다(2026-10-22 하은 M6)
+    await page.getByLabel("습도 (0~100퍼센트)").fill("100");
+    await page.getByRole("button", { name: "자동측정 시작" }).click();
+
     // 위저드 3단계 — 이상치 탐정 화면 진입
     await nextBtn.click();
     await expect(page.getByRole("heading", { name: "이상치 탐정" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "탐정 시작" })).toBeVisible();
+    const sentBefore = ((await readState(page))?.sensor_readings ?? []).length;
+    await page.waitForTimeout(2000); // 자동측정 간격(1.5초)보다 길게
+    expect(((await readState(page))?.sensor_readings ?? []).length).toBe(sentBefore);
+
+    // 탐정이 도는 동안 그래프는 이번 판 16개만, 가로축 1~16 순번(2026-10-22 H1).
+    // 습도 기준 100 은 중간값으로 되돌아가 튄 값이 보인다(태윤).
+    const xTicks = page.locator(".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value");
+    const sixteen = Array.from({ length: 16 }, (_, i) => String(i + 1));
+    const playRound = async () => {
+      await expect(page.getByText("습도가 튄 건 몇 번째였나요?")).toBeVisible({ timeout: 20_000 });
+      await expect(xTicks).toHaveText(sixteen);
+      const hums: number[] = (await readState(page)).sensor_readings.slice(-16).map((r: { hum: number }) => r.hum);
+      const sorted = [...hums].sort((a, b) => a - b);
+      expect(sorted[15] - sorted[7]).toBeGreaterThanOrEqual(15);
+      return hums.indexOf(sorted[15]) + 1;
+    };
+    await page.getByRole("button", { name: "탐정 시작" }).click();
+    const spike = await playRound();
+    await page.getByRole("button", { name: String(spike), exact: true }).click();
+    await expect(page.getByText(`정답: ${spike}번째에서 습도가 확 튀었어요`)).toBeVisible();
+    // 다시 하기 → 곧바로 새 판, 그래프도 새 판 16개만
+    await page.getByRole("button", { name: "다시 하기" }).click();
+    await expect(page.getByText(/측정값을 보내는 중/)).toBeVisible();
+    await playRound();
 
     // 위저드 4단계 — F6(U3-1): 내 데이터 SQL로 조회하기 (마지막 단계, 뒤 게이트 없음)
     await nextBtn.click();
@@ -1304,9 +1331,26 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(selectFound).toHaveCount(0);
     await sqlInput.press("ControlOrMeta+Enter");
     await expect(selectFound).toBeVisible();
+
+    // 대문자 키워드도 받는다(2026-10-22 운영자 결정) → count 카드
+    const countCard = page.getByText("count(*)", { exact: true });
+    await sqlInput.fill("SELECT COUNT(*) FROM public.sensor_readings WHERE device_id = 'esp32-01';");
+    await runSqlBtn.click();
+    await expect(countCard).toBeVisible();
+    // 줄 끝마다 ; → 다른 검사보다 먼저 짚고, 이전 결과(count 카드)는 지운다
+    const brokenSql = "select count(*);\nfrom public.sensor_readings\nwhere device_id = 'esp32-01';";
+    await sqlInput.fill(brokenSql);
+    await runSqlBtn.click();
+    await expect(page.getByText("세미콜론(;)은 문장 맨 끝에 한 번만 붙여요.")).toBeVisible();
+    await expect(countCard).toHaveCount(0);
+    // ②에 다녀와도 SQL 칸 글이 남는다
+    await page.getByRole("button", { name: "2단계 측정 실험" }).click();
+    await expect(page.getByRole("heading", { name: "측정값 보내기" })).toBeVisible();
+    await page.getByRole("button", { name: /^4단계 SQL 조회/ }).click();
+    await expect(sqlInput).toHaveValue(brokenSql);
   });
 
-  test("4b. STEP 3 실물 모드 — SQL 콘솔 엄격 검사(대문자·세미콜론·컬럼·남의 보드 거부)와 정상 실행·GPIO 채점", async ({
+  test("4b. STEP 3 실물 모드 — SQL 콘솔 엄격 검사(세미콜론·컬럼·남의 보드 거부, 대문자 키워드 허용)와 정상 실행·GPIO 채점", async ({
     page,
   }) => {
     // 교육용 Supabase REST를 라우트 목으로 대체해 실물 모드를 결정적으로 재현한다.
@@ -1346,10 +1390,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
     const lcdInput = page.getByLabel("LCD 이름 변경 SQL 입력");
 
-    // (오류 1) 대문자 키워드 거부
-    await lcdInput.fill(`UPDATE public.devices set lcd_name = 'HANA' where id = '${deviceId}';`);
+    // (오류 1) 판서 줄마다 세미콜론 → 다른 검사보다 먼저 「맨 끝에 한 번만」(2026-10-22 서연 M1)
+    await lcdInput.fill(`update public.devices;\nset lcd_name = 'HANA';\nwhere id = '${deviceId}';`);
     await runBtn.click();
-    await expect(page.getByText("이 수업에서는 SQL 키워드를 소문자로 써요")).toBeVisible();
+    await expect(page.getByText("세미콜론(;)은 문장 맨 끝에 한 번만 붙여요.")).toBeVisible();
     // (오류 2) 세미콜론 누락 거부
     await lcdInput.fill(`update public.devices set lcd_name = 'HANA' where id = '${deviceId}'`);
     await runBtn.click();
@@ -1365,8 +1409,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 오류 4건 동안 PATCH 요청은 한 건도 나가지 않았다
     expect(patches.filter((p) => "lcd_name" in p || "probe_pin" in p)).toHaveLength(0);
 
-    // 정상 실행 → 성공 줄 + lcd_name PATCH 1건 (중간에 줄을 바꿔 써도 같은 문장으로 읽는다)
-    await lcdInput.fill(`update public.devices set lcd_name = 'HANA'\nwhere id = '${deviceId}';`);
+    // 정상 실행 → 성공 줄 + lcd_name PATCH 1건 (중간에 줄을 바꿔 써도 같은 문장으로 읽는다).
+    // 키워드는 대문자도 받고(2026-10-22), 따옴표 안 값은 친 글자 그대로 보낸다
+    await lcdInput.fill(`UPDATE public.devices SET lcd_name = 'HANA'\nWHERE id = '${deviceId}';`);
     await runBtn.click();
     await expect(page.getByText("UPDATE 1: 1개 행이 바뀌었어요")).toBeVisible();
     expect(patches.filter((p) => p.lcd_name === "HANA")).toHaveLength(1);

@@ -32,6 +32,7 @@ import {
   safeGet,
   safeSet,
   safeRemove,
+  type SensorRow,
 } from "@/lib/sim";
 import {
   eduConfigured,
@@ -248,6 +249,15 @@ function SqlCell(props: Omit<ComponentProps<typeof CodeCell>, "gutterRows" | "ta
   );
 }
 
+// SQL 콘솔 실행 바의 대기 문구 — Ctrl/⌘+Enter 실행을 화면에도 적는다(2026-10-22 서연 L6)
+function sqlIdleText(lang: Lang) {
+  return pick(
+    lang,
+    "문장을 다 쓰고 실행을 눌러요 · Ctrl+Enter(맥은 ⌘+Enter)로도 실행해요",
+    "Finish the statement, then press Run · Ctrl+Enter (⌘+Enter on Mac) also runs it"
+  );
+}
+
 // ━━━ SELECT 결과 표 (U3-1) — 학생이 고른 컬럼만, 최대 20행 ━━━
 function SelectResultTable({
   columns,
@@ -315,6 +325,8 @@ interface SelectableRow {
 function SqlSelectStep({
   room,
   deviceId,
+  sql,
+  setSql,
   rows,
   getCount,
   onSuccess,
@@ -322,6 +334,9 @@ function SqlSelectStep({
 }: {
   room: string;
   deviceId: string;
+  /** SQL 칸 글 — 부모(실습 화면)가 들고 있어 ② 등 다른 단계에 다녀와도 남는다(2026-10-22 서연 M3) */
+  sql: string;
+  setSql: (v: string) => void;
   rows: SelectableRow[];
   getCount: () => Promise<number>;
   /** 실물 모드인가 — 체험 모드에는 입김을 불 센서도, 앞서 실행한 UPDATE 도 없다 */
@@ -331,7 +346,6 @@ function SqlSelectStep({
   onSuccess?: () => void;
 }) {
   const lang = useLang();
-  const [sql, setSql] = useState("");
   const ta = useTestAnswers();
   useTestFill(sql, setSql, ta?.["sensor.selectSql"]?.replace("{device}", deviceId));
   const [error, setError] = useState<string | null>(null);
@@ -351,8 +365,11 @@ function SqlSelectStep({
     const res = checkEduSelectSql(sql, deviceId, lang);
     recordSqlAttempt(room, res.ok);
     if (!res.ok) {
+      // 이전 결과(표·count 카드)를 남겨 두면 지금 친 문장의 결과로 읽힌다(2026-10-22 태윤 M5·서연 L7)
       setError(res.error);
       setOkMsg(null);
+      setResult(null);
+      setNote(null);
       return;
     }
     setError(null);
@@ -449,11 +466,7 @@ function SqlSelectStep({
           error={error}
           success={okMsg}
           runLabel={pick(lang, "실행", "Run")}
-          statusText={pick(
-            lang,
-            pending ? "실행 중…" : "문장을 다 쓰고 실행을 눌러요",
-            pending ? "Running…" : "Finish the statement, then press Run"
-          )}
+          statusText={pending ? pick(lang, "실행 중…", "Running…") : sqlIdleText(lang)}
         />
 
         {note && (
@@ -487,8 +500,8 @@ function SqlSelectStep({
             {lang === "en" ? (
               real ? (
                 <>
-                  Run <span className="font-mono">{countExample}</span>: it counts rows instead of
-                  listing them. Run it again in 30 seconds and see how many were added. It is set to every 2
+                  Type <span className="font-mono">{countExample}</span> in the SQL box above and
+                  run it: it counts rows instead of listing them. Run it again in 30 seconds and see how many were added. It is set to every 2
                   seconds, but the board does{" "}
                   <b className="text-txt2">one thing at a time (blocking)</b>, so rows pile up more
                   slowly.
@@ -496,20 +509,22 @@ function SqlSelectStep({
               ) : (
                 <>
                   <span className="font-mono">{countExample}</span> counts rows instead of listing
-                  them. Run it, send a few more readings in <b>② Measurement</b>, and count again. A
+                  them. Type it in the SQL box above and run it, send a few more readings in <b>② Measurement</b>, and count again. A
                   real board does this <b>by itself</b> every few seconds.
                 </>
               )
             ) : real ? (
               <>
-                <span className="font-mono">{countExample}</span> 를 실행하면 행 대신 개수를 세요. 30초 뒤
+                위 SQL 칸에 <span className="font-mono">{countExample}</span> 를 쳐서 실행하면 행 대신
+                개수를 세요. 30초 뒤
                 다시 실행해 몇 개 늘었는지 확인해요. 설정은 2초마다지만, 보드가{" "}
                 <b className="text-txt2">한 번에 한 가지 일만 하는(블로킹) 구조</b>라 실제로는 더
                 느리게 쌓여요.
               </>
             ) : (
               <>
-                <span className="font-mono">{countExample}</span> 는 행 대신 개수를 세요. 실행한 뒤{" "}
+                <span className="font-mono">{countExample}</span> 는 행 대신 개수를 세요. 위 SQL 칸에
+                쳐서 실행한 뒤{" "}
                 <b>② 측정 실험</b>에서 몇 번 더 보내고 다시 세어 보세요. 실물 보드는 이걸{" "}
                 <b className="text-txt2">몇 초마다 스스로</b> 해요.
               </>
@@ -741,10 +756,14 @@ function SensorTrendChart({
   chart,
   title,
   lang,
+  everyTick = false,
 }: {
-  chart: { time: string; 온도?: number; 습도?: number; 토양수분?: number }[];
+  /** tip: 툴팁 제목(없으면 time) */
+  chart: { time: string; tip?: string; 온도?: number; 습도?: number; 토양수분?: number }[];
   title: string;
   lang: Lang;
+  /** x축 눈금을 거르지 않고 전부 — 이상치 탐정의 1~16 순번 */
+  everyTick?: boolean;
 }) {
   if (chart.length === 0) return null;
   return (
@@ -760,9 +779,9 @@ function SensorTrendChart({
       <ResponsiveContainer width="100%" height={180}>
         <LineChart data={chart}>
           <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="time" tick={{ fontSize: 10 }} interval="preserveEnd" />
+          <XAxis dataKey="time" tick={{ fontSize: 10 }} interval={everyTick ? 0 : "preserveEnd"} />
           <YAxis tick={{ fontSize: 10 }} domain={[0, 100]} />
-          <Tooltip />
+          <Tooltip labelFormatter={(label, payload) => payload?.[0]?.payload?.tip ?? label} />
           <Line type="monotone" dataKey="온도" name={pick(lang, "온도", "Temp")} stroke="#FFA500" strokeWidth={2} dot={false} isAnimationActive={false} />
           <Line type="monotone" dataKey="습도" name={pick(lang, "습도", "Humidity")} stroke="#4A90E2" strokeWidth={2} dot={false} isAnimationActive={false} />
           {/* 색약 대응: 토양수분은 점선 — 색이 없어도 다른 두 실선과 구분된다 */}
@@ -835,6 +854,7 @@ function RealSensorLab({
   }, [gradedKey]);
 
   // ── ⑥ SQL 조회 — 성공 여부(잠금 아님, 칩·헤더의 부드러운 완료/미완 표시용) ──
+  const [selectSql, setSelectSql] = useState(""); // 단계를 오가도 SQL 칸 글 유지
   const sqlDoneKey = `dg_sqldone:${room}:real`;
   const [sqlDone, setSqlDone] = useState(false);
   useEffect(() => {
@@ -1637,7 +1657,7 @@ function RealSensorLab({
                 error={lcdErr}
                 success={lcdOk}
                 runLabel={pick(lang, "실행", "Run")}
-                statusText={pick(lang, lcdPending ? "실행 중…" : "문장을 다 쓰고 실행을 눌러요", lcdPending ? "Running…" : "Finish the statement, then press Run")}
+                statusText={lcdPending ? pick(lang, "실행 중…", "Running…") : sqlIdleText(lang)}
                 extraButtons={
                   <button
                     onClick={clearLcd}
@@ -1757,15 +1777,15 @@ function RealSensorLab({
                   error={probeErr}
                   success={probeOk}
                   runLabel={pick(lang, "실행", "Run")}
-                  statusText={pick(
-                    lang,
+                  statusText={
                     probeCooling
-                      ? "보드가 신호를 처리하는 중… 보드를 지켜보세요. 다 되면 잠금이 풀려요."
-                      : "문장을 다 쓰고 실행을 눌러요",
-                    probeCooling
-                      ? "The board is handling the signal… watch the board. It unlocks when done."
-                      : "Finish the statement, then press Run"
-                  )}
+                      ? pick(
+                          lang,
+                          "보드가 신호를 처리하는 중… 보드를 지켜보세요. 다 되면 잠금이 풀려요.",
+                          "The board is handling the signal… watch the board. It unlocks when done."
+                        )
+                      : sqlIdleText(lang)
+                  }
                 />
 
                 {/* 펌프 핀(23)은 보드측 급수 쿨다운(55초)을 공유한다 — 쿨다운 중에는
@@ -2160,6 +2180,8 @@ function RealSensorLab({
         <SqlSelectStep
           room={room}
           deviceId={deviceId}
+          sql={selectSql}
+          setSql={setSelectSql}
           rows={readings}
           getCount={() => fetchDeviceReadingCount(deviceId)}
           onSuccess={() => {
@@ -2237,6 +2259,7 @@ function VirtualSensorLab({
   // 이 방이 실물 보드로 LCD·GPIO 를 이미 끝냈는가 — 끝냈으면 "연결되면 할 수 있어요"가 거짓이다
   const didRealWork = safeGet(`dg_gpiograded:${room}`) === "1";
   const sqlDoneKey = `dg_sqldone:${room}:virtual`;
+  const [selectSql, setSelectSql] = useState(""); // 단계를 오가도 SQL 칸 글 유지
   const [sqlDone, setSqlDone] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
@@ -2247,7 +2270,7 @@ function VirtualSensorLab({
   const DET_TOTAL = 16; // 이번 라운드에 보낼 측정 횟수
   type DetPhase = "idle" | "running" | "choosing";
   const [detPhase, setDetPhase] = useState<DetPhase>("idle");
-  const [detSamples, setDetSamples] = useState<{ seq: number; time: string }[]>([]);
+  const [detSamples, setDetSamples] = useState<{ seq: number; time: string; row: SensorRow }[]>([]);
   const [spikeSeq, setSpikeSeq] = useState<number | null>(null); // 정답 순번(1-based)
   const [guess, setGuess] = useState<number | null>(null); // 학생이 고른 순번
   const detTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -2317,6 +2340,9 @@ function VirtualSensorLab({
   const startDetective = () => {
     clearDetTimers();
     setAuto(false); // 자동측정과 동시 진행 방지
+    // 습도 기준이 끝값이면 튄 값이 0·100 에 눌려 보이지 않는다(2026-10-22 태윤: 100%) — 중간값으로 되돌린다
+    const baseHum = hum >= 90 || hum <= 10 ? 60 : hum;
+    if (baseHum !== hum) setHum(baseHum);
     setGuess(null);
     setDetSamples([]);
     setDetPhase("running");
@@ -2327,13 +2353,13 @@ function VirtualSensorLab({
       const seq = i;
       const timer = setTimeout(() => {
         const t = +(temp + (Math.random() * 1.2 - 0.6)).toFixed(1);
-        let h = hum + (Math.random() * 3 - 1.5);
+        let h = baseHum + (Math.random() * 3 - 1.5);
         if (seq === spike) h += 22 + Math.random() * 4; // +22~26 스파이크
         h = +Math.max(0, Math.min(100, h)).toFixed(1);
         const sm = Math.round(Math.max(0, Math.min(100, soil + (Math.random() * 2 - 1))));
         const row = insertSensor(room, { device_id: deviceId, temp: t, hum: h, soil: sm });
         setPing((p) => p + 1);
-        setDetSamples((prev) => [...prev, { seq, time: fmtTime(row.created_at, lang) }]);
+        setDetSamples((prev) => [...prev, { seq, time: fmtTime(row.created_at, lang), row }]);
         if (seq === DET_TOTAL) setDetPhase("choosing");
       }, seq * 600);
       detTimers.current.push(timer);
@@ -2364,6 +2390,12 @@ function VirtualSensorLab({
   const rows = state.sensor_readings;
   const chart = toChartRows(rows, 30, lang);
   const last = rows[rows.length - 1];
+  // 탐정이 도는 동안(시작~결과)은 이번 판 측정값만, x축은 1~16 순번. 최근 30개를 그리면 ②에서 보낸
+  // 값(입김으로 튄 값 포함)이 섞이고 시각만 보여 「몇 번째」를 셀 수 없었다(2026-10-22 H1).
+  const detChart = toChartRows(detSamples.map((d) => d.row), DET_TOTAL, lang).map((c, k) => {
+    const seq = detSamples[k].seq;
+    return { ...c, time: String(seq), tip: pick(lang, `${seq}번째 · ${c.time}`, `#${seq} · ${c.time}`) };
+  });
 
   // ── 여러 단계에서 재사용하는 조각들 ──
   const statCards = last ? <SensorStatCards last={last} lang={lang} /> : null;
@@ -2814,7 +2846,7 @@ function VirtualSensorLab({
                     </p>
                   </div>
                   <button
-                    onClick={resetDetective}
+                    onClick={startDetective}
                     className="mt-3 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
                   >
                     <RotateCcw className="w-4 h-4 shrink-0" />
@@ -2833,7 +2865,16 @@ function VirtualSensorLab({
             </div>
           </div>
           <aside className="space-y-4 min-w-0">
-            {chartCard}
+            {detPhase === "idle" ? (
+              chartCard
+            ) : (
+              <SensorTrendChart
+                chart={detChart}
+                title={pick(lang, "이번 판 측정값 (가로축: 순번)", "This round's readings (x-axis: reading #)")}
+                lang={lang}
+                everyTick
+              />
+            )}
             {statCards}
           </aside>
         </div>
@@ -2858,6 +2899,8 @@ function VirtualSensorLab({
         <SqlSelectStep
           room={room}
           deviceId={deviceId}
+          sql={selectSql}
+          setSql={setSelectSql}
           rows={rows}
           getCount={() => Promise.resolve(rows.filter((r) => r.device_id === deviceId).length)}
           onSuccess={() => {
@@ -2887,6 +2930,8 @@ function VirtualSensorLab({
         <StepWizard
           storageKey={wizardKey("sensor", room, "virtual")}
           steps={steps}
+          // ②에서 켠 자동측정은 ②를 떠나면 끈다 — 켤 수 있는 곳이 ②뿐이라 단계가 바뀔 때 끄면 된다(2026-10-22 하은 M6)
+          onStepChange={() => setAuto(false)}
           finish={{
             href: "/control",
             label: pick(lang, "STEP 3 끝 · 실습실로 ›", "STEP 3 done · Back to the lab ›"),
