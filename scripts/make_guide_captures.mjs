@@ -1,62 +1,55 @@
 // scripts/make_guide_captures.mjs
 //
-// ─────────────────────────────────────────────────────────────────────────
 // 실행법
-//   npm run dev 로 dev 서버를 먼저 띄운 뒤(기본 http://localhost:3000):
-//     node scripts/make_guide_captures.mjs
-//   E2E_BASE_URL 환경변수로 주소를 바꿀 수 있다(playwright.config.ts와 같은 규약).
-//   이 스크립트는 서버를 직접 띄우지 않는다 — /control 이 200을 주지 않으면
-//   그대로 멈추고 오류를 출력한다.
+//   개발 서버를 먼저 띄운 뒤(기본 http://localhost:3000):
+//     E2E_BASE_URL=http://localhost:3000 node scripts/make_guide_captures.mjs [묶음 이름 …]
+//   묶음 이름: cap-room cap-hub cap-hub-steps cap-check cap-wizard cap-sensor-sql cap-yolo cap-battle
+//              cap-room-code cap-auto cap-teacher cap-teacher-codes cap-board-battle cap-quiz
+//   (cap-yolo 는 cap-yolo-modes·cap-yolo-camera, cap-battle 은 cap-yolo 와 같은 컨텍스트에서 모델을 만들고 찍는다)
+//   이 스크립트는 서버를 띄우지 않는다. /control 이 200을 주지 않으면 멈춘다.
 //
-// 무엇을 만드는가 — docs/guide-img/cap/*.png
-//   실제 앱 화면(Playwright chromium)을 CSS 760px 이하 너비로 "부분 확대"해 자르고,
-//   그 위에 g1(#0F4636) 동그라미·흰 숫자 번호 주석을 얹는다. 전체 화면을 그대로 축소
-//   인쇄하면 앱의 12px 글자가 17cm 폭에서 7.5pt 밑으로 떨어져 읽을 수 없어진다 —
-//   그래서 필요한 요소만 잘라 낸다(FIX-SPEC-r2.md §1-2·§CAPS).
+// 무엇을 만드는가: docs/guide-img/cap/*.png (교안 make_guideline.py · 사용설명서가 함께 쓴다)
+//   실제 앱 화면(Playwright chromium, DPR 2)을 CSS 760px 안팎 폭으로 잘라 찍고, 필요한 곳만
+//   g1(#0F4636) 동그라미 번호를 얹는다. 전체 화면을 그대로 줄여 인쇄하면 글자가 7pt 밑으로 떨어진다.
 //
-// 시드하는 로컬 상태 (앱 코드는 건드리지 않는다 — lib/sim.ts 의 저장 형식을 그대로 흉내)
-//   dg_sim_room = "7"                 방 번호 잠금. 보드 스티커 esp32-07과 맞춘다.
-//   dg_sim_state:7                    허브 진행도 — weather·yolo만 연결(진행 코드
-//                                      R07-W1Y1S0C0. 캡스톤 발표 자료에서 이미 쓰는
-//                                      예시 코드와 맞춰 문서 간 화면 예시를 통일한다).
-//   dg_sensormode:7 = "virtual"       센서 스테이션이 실물 보드 탐색 없이 곧장 체험 모드로.
-//   방 선택 화면(cap-room)만 빈 컨텍스트(방 미배정)로 따로 찍는다.
-//   테스트 모드는 서버 비밀번호가 있어야 켜지므로 켜지 않는다 — 버튼만 보여준다.
-//   비밀번호는 어디에도 읽거나 입력하지 않는다.
+// 바깥으로 아무것도 쓰지 않는다
+//   ▸ 컨텍스트마다 guard(): 교육용 DB(REST) 읽기·/api/battle·/api/room-code(코드표)는 화면 예시 응답으로
+//     받고, 그 밖의 GET·HEAD·OPTIONS 아닌 요청은 전부 끊는다. 운영 DB·실물 보드로 나가는 요청은 없다.
+//   ▸ 그래서 리더보드·보드 현황·자동화 측정값·대결 순위·자리 코드는 「화면 예시」다(문서 캡션에 적는다).
+//   ▸ 비밀번호는 어디에도 읽거나 넣지 않는다. 테스트 모드는 켜지 않는다.
 //
-// 만드는 파일과 번호 주석 (FIX-SPEC-r2.md §1-2 cap-hub·cap-room·cap-wizard·cap-check·
-//   cap-teacher 행과 같은 번호를 쓴다. 폭 예산 때문에 표 한 줄을 여러 PNG로 나눴다 —
-//   같은 표의 "두 조각으로 나눠도 된다" 허용 범위 안)
-//   cap-room.png          방 선택 화면      ① 방 번호 버튼(7)  ② 보드 스티커 번호와 같다는 안내
-//   cap-hub-top.png       허브 헤더 버튼 줄  ③ 선생님 확인 버튼  ④ 언어 토글
-//   cap-hub-progress.png  허브 진행도 카드   ① 진행도(x/4)
-//                          (헤더와 진행도 카드 사이에 빈 연녹색 sticky 띠가 끼어 있어
-//                          cap-hub-top 에서 분리했다. GUIDE·MANUAL 참조명 보존을 위해
-//                          기존 세 파일 이름은 그대로 두고 이 파일만 새로 추가했다)
-//   cap-hub-steps.png     허브 STEP 카드    ② STEP 카드(연결됨·미연결 대비)
-//   cap-hub-bottom.png    허브 하단         ⑤ 이 방 초기화  ⑥ 방별 리더보드 링크
-//   cap-capstone-vars.png  캡스톤 farm_data.py 변수 칸  ① 변수 이름 칸  ② 확인 버튼
-//   cap-capstone-rule.png  캡스톤 farm_rules.py 규칙 칸  ① 규칙 칸  ② 추가 버튼
-//                          ③ 추가된 규칙 카드
-//   cap-quiz.png           마무리 퀴즈 문제 카드 한 장(번호 배지 없음 — 앱이 이미
-//                          문제 번호 원을 그리고 보기는 라디오라 배지를 놓을 자리가
-//                          없다. 문서 쪽 캡션으로 "위 숫자=문제, 아래 두 줄=보기"를
-//                          설명한다)
-//   cap-wizard.png        STEP 위저드(센서·체험 모드)
-//                          ① 단계 표시줄(테스트 모드 스위치는 2026-10-16부터 /teacher 「이 PC 정리」)
-//                          ② 다음 버튼과 잠긴 이유 한 줄  ③ 체험 모드 배너
-//   cap-check-room.png     "선생님 확인" 전체화면 방 번호  ① 방 번호
-//   cap-check-code.png     "선생님 확인" 전체화면 진행 코드  ② 진행 코드
-//                          (방 번호·코드 사이의 스테이션·깊이 배지 줄이 760px보다 넓어
-//                          한 장에 못 담는다 — 둘로 나눴다)
-//   cap-teacher-table.png  /teacher 리더보드 표 + "N개 방이 기록을 올렸어요" 줄
-//   cap-teacher-reset.png  /teacher 서버 초기화 패널(PIN 입력칸 — 값은 넣지 않는다)
-//   cap-teacher-local.png  /teacher "이 PC 정리" 구역(모든 방 초기화·방 배정 다시 하기)
+// 방 상태 시드(lib/sim.ts 저장 형식 그대로, 앱 코드는 건드리지 않는다)
+//   방 7(보드 esp32-07). 허브·선생님 확인은 4/4(진행 코드 R07-W1Y1S1A1).
+//   STEP 2 모델: 견본(public/train-samples)으로 이 스크립트가 브라우저 안에서 직접 학습해 IndexedDB 에 넣는다
+//     (앱과 같은 특징 추출기·헤드 구조·학습 범위 규칙). 그래서 카메라 판정·대결의 판정은 그 모델이 실제로 낸 값이고,
+//     대결 점수는 서버 정답(app/api/battle/answers.ts)으로 이 스크립트가 같은 규칙(맞힘 10·판단보류 7·틀림 0)으로 매긴다.
+//   웹캠: getUserMedia 를 견본 딸기 사진을 흘려보내는 캔버스로 바꾼다(e2e/smoke.spec.ts 와 같은 방법).
 //
-// 재현성: 고정 시드·고정 뷰포트·애니메이션 의존 없이 짠다. 다만 /teacher 리더보드는
-//   실제 교육용 Supabase의 실측 기록을 그대로 그린다(지어낸 화면을 만들지 않기 위해) —
-//   그 표 안의 숫자 자체는 이후 실제 수업 기록이 쌓이면 달라질 수 있다.
-// ─────────────────────────────────────────────────────────────────────────
+// 만드는 파일
+//   cap-room.png            방 선택 화면 ① 방 번호 버튼 ② 보드 스티커 안내
+//   cap-hub-top.png         허브 헤더 ③ 선생님 확인 ④ 언어 토글
+//   cap-hub-progress.png    허브 진행도 4/4 와 「AI 성능 대결 →」 ①
+//   cap-hub-steps.png       STEP 카드 넷(STEP 1~3 연결됨, STEP 4 다음) ②
+//   cap-hub-bottom.png      허브 아래 ⑤ 이 방 초기화 ⑥ 방별 리더보드 링크
+//   cap-check-room.png      선생님 확인 ① 방 번호
+//   cap-check-code.png      선생님 확인 ② 진행 코드(R07-W1Y1S1A1)
+//   cap-wizard.png          STEP 위저드(센서·체험 모드) ① 단계 표시줄 ② 다음 버튼과 잠긴 이유 ③ 체험 모드 배너
+//   cap-sensor-sql.png      STEP 3 SQL 칸에 SELECT 세 줄과 결과 표
+//   cap-yolo-modes.png      STEP 2 모드 버튼(두 모델 정확도)
+//   cap-yolo-camera.png     STEP 2 카메라 판정 결과(두 모델)와 camera_frames 표
+//   cap-auto.png            STEP 4 미니 캡스톤 자동화(지금 값 · 기준값 · 장치 상태 · 자동화 스위치 · 보드에 저장)
+//   cap-battle.png          AI 성능 대결 채점 뒤(점수 · 잎 시험지 첫 줄)
+//   cap-room-code.png       AI 성능 대결 위 자리 코드 칸(숫자만 넣고 누르지 않음)
+//   cap-teacher-boards.png  /teacher 보드 현황(교사용 방 열기 포함)
+//   cap-teacher-table.png   /teacher 리더보드 ① 표 ② 「N개 방이 기록을 올렸어요」
+//   cap-teacher-battle.png  /teacher AI 성능 대결 칸(전자칠판 보기 · 자리 코드표)
+//   cap-teacher-reset.png   /teacher 실습 데이터 초기화 ③
+//   cap-teacher-local.png   /teacher 이 PC 정리 ④
+//   cap-teacher-codes.png   /teacher/codes 자리 코드표(첫 줄)
+//   cap-board-battle.png    /teacher/board 전자칠판 AI 성능 대결 순위판(1280×720)
+//   cap-quiz.png            마무리 골든벨 문제 카드 한 장
+//
+// 화면 밖 검사: shoot() 은 크롭이 뷰포트를 넘으면 멈춘다. 그때는 그 캡처의 뷰포트를 키운다.
 
 import { chromium } from "playwright";
 import fs from "node:fs";
@@ -66,14 +59,255 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = path.join(ROOT, "docs/guide-img/cap");
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const TF_JS = path.join(ROOT, "node_modules/@tensorflow/tfjs/dist/tf.min.js");
 const DSF = 2;
 const ROOM = "7";
-// R07-W1Y1S0C0 — 덱 캡스톤 발표(scripts/make_capstone_deck.mjs)가 이미 쓰는 예시 진행
-// 코드와 같은 상태로 맞춰, 여러 문서에 흩어진 화면 예시가 서로 다른 방 상태를 보여주지
-// 않게 한다.
-const CANON_ACTIVE = { weather: true, yolo: true, sensor: false, camera: false };
+const ALL4 = { weather: true, yolo: true, sensor: true, auto: true };
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
+
+// ━━━ 화면 예시 데이터(목 응답) ━━━
+const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+const dev = (n) => `esp32-${String(n).padStart(2, "0")}`;
+
+// 리더보드(⑤ 홀드아웃 정확도) — 12개 방이 올린 상태
+const ROOM_SCORES = [0.917, 0.875, 0.958, 0.833, 0.917, 0.792, 0.958, 0.875, 0.917, 0.875, 0.833, 0.958].map((v, i) => ({
+  room: i + 1,
+  val_acc: v,
+  samples: 24,
+  updated_at: ago(900 - i * 50),
+}));
+// 보드 현황: 13대 응답 · 9번 조용함 · 14번 응답 없음
+const DEVICES = Array.from({ length: 15 }, (_, i) => ({
+  id: dev(i + 1),
+  led_on: i % 3 === 0,
+  fan_on: i % 4 === 1,
+  pump_on: false,
+  lcd_name: i % 5 === 0 ? "RAIM" : null,
+  probe_pin: null,
+  updated_at: ago(60),
+}));
+const READINGS_ALL = Array.from({ length: 15 }, (_, i) => i + 1)
+  .filter((n) => n !== 14)
+  .map((n) => ({
+    id: 1000 + n,
+    device_id: dev(n),
+    temp: 23.5 + (n % 4) * 0.4,
+    hum: 54 + (n % 6) * 2,
+    soil: 36 + (n % 7) * 3,
+    created_at: ago(n === 9 ? 78 : 4 + (n % 8) * 3),
+  }));
+// STEP 4 자동화: 교실 불을 끈 직후(밝기 12% → LED 켜짐), 45초 전에 자동 급수(펌프 쉬는 중)
+const AUTO_DEVICE = { auto_on: true, light_th: 40, hum_th: 70, soil_th: 40, led_on: true, fan_on: false };
+const AUTO_READINGS = [
+  { hum: 63, soil: 37, light: 12, led_on: true, fan_on: false, pump_ran: false, created_at: ago(3) },
+  { hum: 62, soil: 36, light: 13, led_on: true, fan_on: false, pump_ran: false, created_at: ago(12) },
+  { hum: 62, soil: 35, light: 84, led_on: false, fan_on: false, pump_ran: false, created_at: ago(21) },
+  { hum: 61, soil: 33, light: 85, led_on: false, fan_on: false, pump_ran: false, created_at: ago(36) },
+  { hum: 61, soil: 31, light: 85, led_on: false, fan_on: false, pump_ran: true, created_at: ago(45) },
+];
+
+function restMock(url) {
+  const u = new URL(url);
+  const table = u.pathname.split("/rest/v1/")[1];
+  const q = decodeURIComponent(u.search);
+  if (table === "room_scores") return ROOM_SCORES;
+  if (table === "devices") return q.includes("auto_on") ? [AUTO_DEVICE] : q.includes("id=eq.") ? DEVICES.filter((d) => q.includes(d.id)) : DEVICES;
+  if (table === "sensor_readings") return q.includes("light") ? AUTO_READINGS : q.includes("device_id=eq.") ? READINGS_ALL.filter((r) => q.includes(r.device_id)) : READINGS_ALL;
+  return [];
+}
+
+// AI 성능 대결: 서버 정답으로 같은 규칙(lib/examScore)으로 채점하고, 방별 최고 점수를 순위표에 둔다
+const ANSWERS = (() => {
+  const src = fs.readFileSync(path.join(ROOT, "app/api/battle/answers.ts"), "utf8");
+  const list = (k) => JSON.parse(new RegExp(`${k}:\\s*(\\[[^\\]]*\\])`).exec(src)[1]);
+  return { leaf: list("leaf"), ripeness: list("ripeness") };
+})();
+const BATTLE_MAX = { leaf: ANSWERS.leaf.length * 10, ripeness: ANSWERS.ripeness.length * 10 };
+let battleRows = [
+  [3, 100, 76],
+  [12, 97, 76],
+  [5, 93, 73],
+  [1, 90, 70],
+  [9, 97, 59],
+  [2, 83, 66],
+  [11, 90, 56],
+  [6, 80, 63],
+  [10, 87, 49],
+  [4, 73, 56],
+].map(([room, l, r], i) => ({ room, score: l + r, leaf_score: l, ripe_score: r, correct: 0, held: 0, wrong: 0, updated_at: ago(400 - i * 20) }));
+function scorePart(answers, preds) {
+  if (!preds) return null;
+  const marks = answers.map((a, i) => (preds[i].hold ? "hold" : preds[i].cls === a ? "ok" : "wrong"));
+  const n = (m) => marks.filter((x) => x === m).length;
+  return { marks, correct: n("ok"), held: n("hold"), wrong: n("wrong"), score: n("ok") * 10 + n("hold") * 7 };
+}
+function scoreBattle(body) {
+  const leaf = scorePart(ANSWERS.leaf, body.leaf);
+  const ripeness = scorePart(ANSWERS.ripeness, body.ripeness);
+  const score = (leaf?.score ?? 0) + (ripeness?.score ?? 0);
+  battleRows = [
+    ...battleRows.filter((r) => r.room !== body.room),
+    { room: body.room, score, leaf_score: leaf?.score ?? null, ripe_score: ripeness?.score ?? null, correct: 0, held: 0, wrong: 0, updated_at: ago(0) },
+  ];
+  return { score, max: BATTLE_MAX, leaf, ripeness, saved: true, best: true };
+}
+// 자리 코드표 예시 값(실제 코드는 날마다 서버가 만든다)
+const CODES = ["4821", "0937", "5164", "7302", "2689", "8415", "3076", "6250", "1948", "5713", "9062", "2384", "7529", "0651", "4197"];
+
+/** 쓰기는 모두 끊고, 읽기 가운데 교육용 DB·대결·코드표만 예시 응답으로 받는다 */
+async function guard(ctx) {
+  await ctx.route("**/*", (route) => {
+    const req = route.request();
+    const url = req.url();
+    const m = req.method();
+    const p = new URL(url).pathname;
+    if (url.includes("/rest/v1/")) return m === "GET" || m === "HEAD" ? route.fulfill({ json: restMock(url) }) : route.abort();
+    if (p === "/api/battle") return m === "GET" ? route.fulfill({ json: { rows: battleRows, max: BATTLE_MAX } }) : route.fulfill({ json: scoreBattle(req.postDataJSON()) });
+    if (p === "/api/room-code" && m === "POST" && req.postDataJSON()?.action === "sheet")
+      return route.fulfill({ json: { day: today(), codes: CODES.map((code, i) => ({ room: i + 1, code })) } });
+    if (m !== "GET" && m !== "HEAD" && m !== "OPTIONS") {
+      console.log(`[make_guide_captures] 막음 ${m} ${url}`);
+      return route.abort();
+    }
+    return route.continue();
+  });
+}
+
+async function newCtx(browser, viewport, { dsf = DSF } = {}) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: dsf, locale: "ko-KR" });
+  await guard(ctx);
+  return ctx;
+}
+
+function roomStateJSON(active, extra = {}) {
+  const stations = Object.fromEntries(["weather", "yolo", "sensor", "auto"].map((k) => [k, { active: !!active[k], payload: {} }]));
+  return JSON.stringify({ stations, ...extra });
+}
+
+/** 방 상태 시드. keep=true 면 이미 있는 값은 두고(같은 컨텍스트에서 화면을 옮겨 가며 상태가 이어지게) 없을 때만 넣는다 */
+async function seedRoom(ctx, { room = ROOM, active = ALL4, sensorMode = null, extra = {}, keys = {}, keep = false } = {}) {
+  await ctx.addInitScript(
+    ([room, stateJSON, sensorMode, keys, keep]) => {
+      const set = (k, v) => {
+        if (!keep || localStorage.getItem(k) == null) localStorage.setItem(k, v);
+      };
+      set("dg_sim_room", room);
+      set(`dg_sim_state:${room}`, stateJSON);
+      if (sensorMode) set(`dg_sensormode:${room}`, sensorMode);
+      for (const [k, v] of Object.entries(keys)) set(k, v);
+    },
+    [room, roomStateJSON(active, extra), sensorMode, keys, keep]
+  );
+}
+
+/** 견본으로 잎·딸기 모델을 학습해 이 컨텍스트의 IndexedDB·localStorage 에 넣는다(앱 lib/trainer.ts 와 같은 구조·규칙).
+ *  돌려주는 값: 모드별 홀드아웃 정확도(%) */
+async function trainModels(ctx, room = ROOM) {
+  const page = await ctx.newPage();
+  await page.goto(`${BASE_URL}/teacher/board`, { waitUntil: "networkidle" }); // 같은 출처면 어느 화면이든 된다
+  await page.addScriptTag({ path: TF_JS });
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/train-samples/manifest.json"), "utf8"));
+  const acc = await page.evaluate(
+    async ({ room, manifest }) => {
+      const tf = window.tf;
+      const ext = await tf.loadGraphModel("/models/mobilenet_v2_050_224/model.json");
+      const embed = async (url) => {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = c.height = 224;
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 224, 224);
+        const t = tf.tidy(() => ext.predict(tf.browser.fromPixels(c).toFloat().div(255).expandDims(0)).squeeze());
+        const d = await t.data();
+        t.dispose();
+        return Array.from(d);
+      };
+      const unit = (v) => {
+        const n = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
+        return v.map((x) => x / n);
+      };
+      const out = {};
+      const MODES = {
+        leaf: { keys: ["healthy", "diseased"], names: ["건강한 잎", "병해 잎"] },
+        ripeness: { keys: ["unripe", "half", "ripe"], names: ["덜 익음", "반쯤 익음", "다 익음"] },
+      };
+      for (const [mode, { keys, names }] of Object.entries(MODES)) {
+        const train = [];
+        const test = [];
+        for (const [ci, key] of keys.entries()) {
+          for (const [i, f] of manifest[key].entries()) (i % 4 === 3 ? test : train).push({ e: await embed(`/train-samples/${key}/${f}`), y: ci });
+        }
+        const head = tf.sequential({
+          layers: [
+            tf.layers.dense({ inputShape: [1280], units: 64, activation: "relu" }),
+            tf.layers.dropout({ rate: 0.25 }),
+            tf.layers.dense({ units: keys.length, activation: "softmax" }),
+          ],
+        });
+        head.compile({ optimizer: tf.train.adam(0.001), loss: "categoricalCrossentropy", metrics: ["accuracy"] });
+        const xs = tf.tensor2d(train.map((s) => s.e));
+        const ys = tf.oneHot(tf.tensor1d(train.map((s) => s.y), "int32"), keys.length);
+        await head.fit(xs, ys, { epochs: 15, batchSize: 16, shuffle: true });
+        const pred = head.predict(tf.tensor2d(test.map((s) => s.e))).argMax(1).dataSync();
+        const accuracy = Math.round((test.filter((s, i) => pred[i] === s.y).length / test.length) * 1000) / 10;
+        // 학습 범위(lib/trainer.ts buildScope 와 같은 규칙)
+        const units = train.map((s) => unit(s.e));
+        const centroids = keys.map((_, c) => {
+          const sum = new Array(1280).fill(0);
+          units.forEach((u, i) => train[i].y === c && u.forEach((x, k) => (sum[k] += x)));
+          return unit(sum).map((x) => Math.round(x * 1e5) / 1e5);
+        });
+        const sims = units.map((u) => Math.max(...centroids.map((c) => c.reduce((s, x, k) => s + x * u[k], 0)))).sort((a, b) => a - b);
+        const q = (p) => sims[Math.floor((sims.length - 1) * p)];
+        const threshold = Math.max(sims[0], q(0.25) - 1.5 * (q(0.75) - q(0.25)));
+        await head.save(`indexeddb://dg-head-${mode}:${room}`);
+        localStorage.setItem(
+          `dg_model_meta_${mode}:${room}`,
+          JSON.stringify({ task: mode, classNames: names, accuracy, samples: train.length, epochs: 15, savedAt: new Date().toISOString(), scope: { centroids, threshold } })
+        );
+        out[mode] = accuracy;
+      }
+      return out;
+    },
+    { room, manifest }
+  );
+  await page.close();
+  console.log(`[make_guide_captures] 견본으로 학습한 모델 홀드아웃 정확도: 잎 ${acc.leaf}% · 딸기 ${acc.ripeness}%`);
+  return acc;
+}
+
+/** 웹캠 대신 사진 한 장을 흘려보낸다(e2e/smoke.spec.ts 와 같은 방법) */
+async function fakeWebcam(ctx, src) {
+  await ctx.addInitScript((src) => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 480;
+      const g = c.getContext("2d");
+      const img = new Image();
+      img.src = src;
+      await img.decode().catch(() => undefined);
+      const draw = () => {
+        g.fillStyle = "#20302a";
+        g.fillRect(0, 0, 640, 480);
+        g.drawImage(img, 80, 0, 480, 480);
+      };
+      draw();
+      setInterval(draw, 100);
+      return c.captureStream(10);
+    };
+  }, src);
+}
+
+const rectOf = (loc) =>
+  loc.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
+  });
 
 function fail(msg) {
   console.error(`[make_guide_captures] ${msg}`);
@@ -92,39 +326,13 @@ async function preflight() {
   }
 }
 
-function stationsStateJSON(active) {
-  const stations = {
-    weather: { active: false, payload: {} },
-    yolo: { active: false, payload: {} },
-    sensor: { active: false, payload: {} },
-    camera: { active: false, payload: {} },
-  };
-  for (const k of Object.keys(active)) stations[k].active = !!active[k];
-  return JSON.stringify({ stations });
-}
-
-/** 방 상태 시드 — lib/sim.ts 의 키 형식을 그대로 흉내(앱 코드는 읽기만 했다) */
-async function seedRoom(ctx, { room = ROOM, active = CANON_ACTIVE, sensorMode = null } = {}) {
-  await ctx.addInitScript(
-    ([room, stateJSON, sensorMode]) => {
-      localStorage.setItem("dg_sim_room", room);
-      localStorage.setItem(`dg_sim_state:${room}`, stateJSON);
-      if (sensorMode) localStorage.setItem(`dg_sensormode:${room}`, sensorMode);
-    },
-    [room, stationsStateJSON(active), sensorMode]
-  );
-}
-
-async function newCtx(browser, viewport) {
-  return browser.newContext({ viewport, deviceScaleFactor: DSF, locale: "ko-KR" });
-}
-
 /** Next.js 개발 표시(왼쪽 아래 배지)를 숨긴다 — 앱 코드는 건드리지 않고 뷰어 쪽 CSS만 */
 async function hideDevIndicator(page) {
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
 }
 
 async function ready(page) {
+  await page.mouse.move(0, 0); // 방금 누른 버튼의 hover 색이 남지 않게
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -478,31 +686,33 @@ async function shootWithCanvas(page, file, coreRect, margins, bg, marks) {
   console.log(`wrote ${path.relative(ROOT, path.join(OUT_DIR, file))} (canvas ${W}x${H} css px, 여백 확장)`);
 }
 
-// 인자로 그림 이름을 주면 그 묶음만 다시 찍는다(예: node scripts/make_guide_captures.mjs cap-wizard)
+// 인자로 묶음 이름을 주면 그 묶음만 다시 찍는다(예: node scripts/make_guide_captures.mjs cap-auto cap-battle)
 const ONLY = process.argv.slice(2);
 const want = (name) => ONLY.length === 0 || ONLY.includes(name);
+
+async function openPage(ctx, url, waitText, timeout = 60_000) {
+  const page = await ctx.newPage();
+  await page.goto(`${BASE_URL}${url}`, { waitUntil: "networkidle" });
+  await hideDevIndicator(page);
+  if (waitText) await page.waitForFunction((t) => document.body.innerText.includes(t), waitText, { timeout });
+  await ready(page);
+  return page;
+}
 
 async function main() {
   await preflight();
   const browser = await chromium.launch();
 
-  // ── cap-room.png — 방 선택 화면 (빈 컨텍스트, 방 미배정) ──
+  // ── cap-room.png — 방 선택 화면 (방 미배정) ──
   if (want("cap-room")) {
     const ctx = await newCtx(browser, { width: 1440, height: 900 });
-    const page = await ctx.newPage();
-    await page.goto(`${BASE_URL}/control`, { waitUntil: "networkidle" });
-    await hideDevIndicator(page);
-    await page.waitForFunction(() => /스티커/.test(document.body.innerText));
-    await ready(page);
-
+    const page = await openPage(ctx, "/control", "스티커");
     const r = await page.evaluate(() => {
       const rect = (el) => {
         const b = el.getBoundingClientRect();
         return { x: b.x, y: b.y, w: b.width, h: b.height };
       };
-      // entrySub는 부모(text-center)때문에 실제 글자가 672px 블록 한가운데서 시작한다 —
-      // getBoundingClientRect()는 그 672px 블록을 통째로 주므로, ②를 "글자 옆"에 놓으려면
-      // 글자 자체의 범위(Range)를 따로 재야 한다.
+      // 안내문은 가운데 정렬이라 블록 폭이 아니라 글자 범위를 잰다
       const textRect = (el) => {
         const range = document.createRange();
         range.selectNodeContents(el);
@@ -510,56 +720,27 @@ async function main() {
         return { x: b.x, y: b.y, w: b.width, h: b.height };
       };
       const room7 = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "7");
-      const room6 = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "6");
-      const room2 = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "2");
       const grid = document.querySelector(".grid.grid-cols-5");
       const entrySub = [...document.querySelectorAll("p")].find((p) => p.textContent.includes("스티커"));
       const heading = document.querySelector("h1");
-      return {
-        room7: rect(room7),
-        room6: rect(room6),
-        room2: rect(room2),
-        grid: rect(grid),
-        entrySub: rect(entrySub),
-        entrySubText: textRect(entrySub),
-        heading: rect(heading),
-      };
+      return { room7: rect(room7), grid: rect(grid), entrySub: rect(entrySub), entrySubText: textRect(entrySub), heading: rect(heading) };
     });
-    if (!r.room7 || !r.grid || !r.entrySub || !r.heading) fail("cap-room: 필요한 요소를 찾지 못했습니다");
-
-    // ① 7번 버튼의 왼쪽 위 모서리 바깥 대각선 쪽 — 6·7 사이(가로 12px)·2·7 사이(세로
-    // 12px) 틈에 24px 배지가 걸치지 않을 만큼만 살짝 바깥으로(각 6px), 버튼들의
-    // rounded-2xl 모서리가 접히는 자리라 배지 흰 테두리(2px)까지 더하면 실제 버튼 칠과는
-    // 닿지 않는다.
-    const room7Mark = { x: r.room7.x - 6, y: r.room7.y - 6, n: 1 };
-    // ② 안내문 "내" 글자 바로 왼쪽 12px 안쪽 — entrySubText(실제 글자 범위) 기준.
-    const entrySubMark = { x: r.entrySubText.x - 12 - 12, y: r.entrySubText.y + r.entrySubText.h / 2, n: 2 };
-
-    await shoot(
-      page,
-      "cap-room.png",
-      // heading을 통째로 포함해 위쪽이 잘린 글자 조각처럼 보이지 않게 한다
-      [r.grid, r.entrySub, r.heading],
-      [room7Mark, entrySubMark]
-    );
+    // ① 7번 버튼 왼쪽 위 모서리 바깥 · ② 안내문 글자 바로 왼쪽
+    await shoot(page, "cap-room.png", [r.grid, r.entrySub, r.heading], [
+      { x: r.room7.x - 6, y: r.room7.y - 6, n: 1 },
+      { x: r.entrySubText.x - 24, y: r.entrySubText.y + r.entrySubText.h / 2, n: 2 },
+    ]);
     await ctx.close();
   }
 
-  // ── cap-hub-top / cap-hub-steps / cap-hub-bottom — 허브 /control ──
+  // ── cap-hub-top / cap-hub-progress / cap-hub-bottom — 허브 4/4 ──
   if (want("cap-hub")) {
     const ctx = await newCtx(browser, { width: 1440, height: 1000 });
-    await seedRoom(ctx); // weather+yolo 연결(R07-W1Y1S0C0)
-    const page = await ctx.newPage();
-    await page.goto(`${BASE_URL}/control`, { waitUntil: "networkidle" });
-    await hideDevIndicator(page);
-    await page.waitForFunction(() => /캡스톤까지/.test(document.body.innerText));
-    await ready(page);
+    await seedRoom(ctx); // 4/4 (R07-W1Y1S1A1)
+    const page = await openPage(ctx, "/control", "AI 성능 대결까지");
 
-    // cap-hub-top: 헤더 버튼 줄만 — 선생님 확인 · 마무리 퀴즈 · 언어 토글.
-    //   왼쪽의 방 배지(RoomBadge, 진한 초록 알약)와 오른쪽의 과학관 로고는 통째로 뺀다
-    //   (여백이 좁아 어설프게 자르면 조각만 남는다). 헤더가 65px로 낮아 버튼 위/아래에
-    //   24px 배지가 들어갈 자리가 없으므로(위는 화면 밖, 아래는 곧장 진행도 띠) 각
-    //   버튼 안쪽(아이콘 옆)에 얹는다.
+    // cap-hub-top: 헤더 버튼 줄(선생님 확인 · 마무리 퀴즈 · 언어 토글). 왼쪽 방 배지와 오른쪽 로고는 뺀다.
+    //   헤더가 낮아 버튼 위아래에 배지 자리가 없으므로 캔버스 위쪽을 흰 여백으로 늘려 거기에 놓는다.
     {
       const r = await page.evaluate(() => {
         const rect = (el) => {
@@ -567,90 +748,43 @@ async function main() {
           const b = el.getBoundingClientRect();
           return { x: b.x, y: b.y, w: b.width, h: b.height };
         };
-        const teacherBtn = [...document.querySelectorAll("button")].find((b) =>
-          b.textContent.includes("선생님 확인")
-        );
-        const langToggle = [...document.querySelectorAll("header button")].find((b) =>
-          /전환|English/.test(b.getAttribute("aria-label") || "")
-        );
-        const quizLink = [...document.querySelectorAll("a")].find((a) => a.textContent.includes("마무리 퀴즈"));
-        const roomBadge = [...document.querySelectorAll("header span")].find(
-          (s) => s.textContent.includes("번 방") && s.textContent.includes("esp32")
-        );
+        const teacherBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("선생님 확인"));
+        const langToggle = [...document.querySelectorAll("header button")].find((b) => /전환|English/.test(b.getAttribute("aria-label") || ""));
+        const roomBadge = [...document.querySelectorAll("header span")].find((s) => s.textContent.includes("번 방") && s.textContent.includes("esp32"));
         const logo = document.querySelector("header img");
         const header = document.querySelector("header");
-        return {
-          teacherBtn: rect(teacherBtn),
-          langToggle: rect(langToggle),
-          quizLink: rect(quizLink),
-          roomBadge: rect(roomBadge),
-          logo: rect(logo),
-          header: rect(header),
-        };
+        return { teacherBtn: rect(teacherBtn), langToggle: rect(langToggle), roomBadge: rect(roomBadge), logo: rect(logo), header: rect(header) };
       });
-      if (!r.teacherBtn || !r.langToggle || !r.quizLink || !r.roomBadge || !r.logo || !r.header)
-        fail("cap-hub-top: 필요한 요소를 찾지 못했습니다");
-
-      // 왼쪽 여백: 방 배지 오른쪽 끝과 선생님 확인 버튼 사이(실측 10px 안팎)를 절대
-      // 넘지 않는 만큼만 — 3px는 항상 남긴다. 오른쪽 여백도 같은 방식으로 로고 앞에서 멈춘다.
+      if (!r.teacherBtn || !r.langToggle || !r.roomBadge || !r.logo || !r.header) fail("cap-hub-top: 필요한 요소를 찾지 못했습니다");
       const padLeft = Math.max(2, r.teacherBtn.x - (r.roomBadge.x + r.roomBadge.w) - 3);
       const padRight = Math.max(2, r.logo.x - (r.langToggle.x + r.langToggle.w) - 3);
-      // 아래 여백: 헤더 바닥(진행도 띠가 시작하는 자리) 전에서 멈춘다.
       const padBottom = Math.max(2, r.header.y + r.header.h - r.teacherBtn.y - r.teacherBtn.h - 2);
-
-      // ③④를 버튼 안쪽(아이콘 옆)에 두면 클립보드·번역 아이콘을 덮는다(기계 검사가
-      // 잡아낸 실제 위반). 버튼 위·아래 모두 여유가 없으므로(위는 화면 밖, 아래는 곧장
-      // 진행도 띠) 캔버스 위쪽을 흰 배경으로 늘려 그 여백에 배지를 놓는다.
       const coreRect = {
         x: r.teacherBtn.x - padLeft,
         y: 0,
         width: r.langToggle.x + r.langToggle.w + padRight - (r.teacherBtn.x - padLeft),
         height: r.teacherBtn.y + r.teacherBtn.h + padBottom,
       };
-      const TOP_MARGIN = 32; // 배지 반지름12+흰테두리2+그림자여유 를 넉넉히
-      await shootWithCanvas(
-        page,
-        "cap-hub-top.png",
-        coreRect,
-        { top: TOP_MARGIN, right: 0, bottom: 0, left: 0 },
-        "#ffffff",
-        [
-          { x: r.teacherBtn.x + r.teacherBtn.w / 2, y: -14, n: 3 },
-          { x: r.langToggle.x + r.langToggle.w / 2, y: -14, n: 4 },
-        ]
-      );
+      await shootWithCanvas(page, "cap-hub-top.png", coreRect, { top: 32, right: 0, bottom: 0, left: 0 }, "#ffffff", [
+        { x: r.teacherBtn.x + r.teacherBtn.w / 2, y: -14, n: 3 },
+        { x: r.langToggle.x + r.langToggle.w / 2, y: -14, n: 4 },
+      ]);
     }
 
-    // cap-hub-progress.png (새 파일) — 진행도 x/4 카드만. 위 헤더 버튼 줄과 이 카드
-    // 사이에는 허브 상단 sticky 진행 배지(방 07·날씨✓AI✓…)의 빈 연녹색 띠가 끼어
-    // 있어서, 한 크롭에 같이 담으면 그 띠만큼 의미 없는 높이가 낭비된다 — 따로 찍는다.
-    // (GUIDE·MANUAL은 cap-hub-top.png·cap-hub-steps.png·cap-hub-bottom.png 이름을
-    // 그대로 참조하므로 그 세 파일 이름은 유지하고, 이 파일만 새로 추가한다.)
+    // cap-hub-progress: 「AI 성능 대결까지 4 / 4」 막대와 「AI 성능 대결 →」 버튼
     {
       const r = await page.evaluate(() => {
-        const rect = (el) => {
-          if (!el) return null;
-          const b = el.getBoundingClientRect();
-          return { x: b.x, y: b.y, w: b.width, h: b.height };
-        };
-        const doneLabel = [...document.querySelectorAll("span")].find((s) =>
-          s.textContent.includes("캡스톤까지")
-        );
-        // JSX: <div w-280><div flex>label·fraction</div><progressbar/>...</div>
-        const progressBlock = doneLabel?.parentElement?.parentElement ?? null;
-        return { progressBlock: rect(progressBlock) };
+        const label = [...document.querySelectorAll("span")].find((s) => s.textContent.trim() === "AI 성능 대결까지");
+        const block = label?.parentElement?.parentElement;
+        if (!block) return null;
+        const b = block.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
       });
-      if (!r.progressBlock) fail("cap-hub-progress: 필요한 요소를 찾지 못했습니다");
-
-      await shoot(
-        page,
-        "cap-hub-progress.png",
-        [r.progressBlock],
-        [{ ...besideLeft({ x: r.progressBlock.x, y: r.progressBlock.y, w: 0, h: 24 }), n: 1 }]
-      );
+      if (!r) fail("cap-hub-progress: 필요한 요소를 찾지 못했습니다");
+      await shoot(page, "cap-hub-progress.png", [r], [{ ...besideLeft({ x: r.x, y: r.y, w: 0, h: 24 }), n: 1 }]);
     }
 
-    // cap-hub-steps: STEP 카드 — STEP2(연결됨)·STEP3(미연결) 나란히
+    // cap-hub-bottom: 이 방 초기화 · 방별 리더보드 링크(바로 위 데이터베이스 표 네 장 아래에서 자른다)
     {
       const r = await page.evaluate(() => {
         const rect = (el) => {
@@ -658,64 +792,14 @@ async function main() {
           const b = el.getBoundingClientRect();
           return { x: b.x, y: b.y, w: b.width, h: b.height };
         };
-        // 위 「STEP n 시작 →」 주 버튼도 같은 주소라, 배지(span.rounded-full)가 있는 카드만 고른다
-        const cardOf = (href) => [...document.querySelectorAll(`a[href="${href}"]`)].find((a) => a.querySelector("span.rounded-full"));
-        const pillOf = (card) => card?.querySelector("span.rounded-full");
-        const yolo = cardOf("/control/yolo");
-        const sensor = cardOf("/control/sensor");
-        return {
-          yolo: rect(yolo),
-          sensor: rect(sensor),
-          yoloPill: rect(pillOf(yolo)),
-          sensorPill: rect(pillOf(sensor)),
-        };
-      });
-      if (!r.yolo || !r.sensor || !r.yoloPill || !r.sensorPill)
-        fail("cap-hub-steps: 필요한 요소를 찾지 못했습니다");
-
-      await shoot(
-        page,
-        "cap-hub-steps.png",
-        [r.yolo, r.sensor],
-        [
-          { ...above(r.yoloPill), n: 2 },
-          { ...above(r.sensorPill), n: 2 },
-        ]
-      );
-    }
-
-    // cap-hub-bottom: 이 방 초기화 · 방별 리더보드 링크
-    //   바로 위에 SupabasePanel 카드 4장(rows: 0 · 실시간 반영됨)이 있다 — above()로
-    //   배지를 위에 놓으면 그 카드들의 아래 끝이 크롭에 걸쳐 들어온다. ⑤는 왼쪽(열린
-    //   공간). ⑥은 ⑤와 8px밖에 안 떨어져 있어 왼쪽에 두면 "방"자를 가리거나(글자
-    //   위반) ⑤ 버튼과 겹친다(기계 검사가 잡아낸 실제 위반) — 링크 오른쪽 끝
-    //   뒤(열린 공간)에 둔다.
-    {
-      const r = await page.evaluate(() => {
-        const rect = (el) => {
-          if (!el) return null;
-          const b = el.getBoundingClientRect();
-          return { x: b.x, y: b.y, w: b.width, h: b.height };
-        };
-        const resetBtn = [...document.querySelectorAll("button")].find((b) =>
-          b.textContent.includes("이 방 초기화")
-        );
-        const leaderboardLink = [...document.querySelectorAll("a")].find((a) =>
-          a.textContent.includes("방별 리더보드")
-        );
-        // 바로 위 SupabasePanel 카드 4장의 가장 낮은 아래 끝 — 크롭이 이 아래로만
-        // 오게 만드는 안전판.
+        const resetBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("이 방 초기화"));
+        const leaderboardLink = [...document.querySelectorAll("a")].find((a) => a.textContent.includes("방별 리더보드"));
         const panelsBottom = [...document.querySelectorAll("div")]
-          .filter((d) => /STEP\s*\d에서/.test(d.textContent) && d.getBoundingClientRect().width < 400)
-          .reduce((max, d) => {
-            const b = d.getBoundingClientRect();
-            return Math.max(max, b.y + b.height);
-          }, 0);
+          .filter((d) => /STEP\s*\d (끝)?에서/.test(d.textContent) && d.getBoundingClientRect().width < 400)
+          .reduce((max, d) => Math.max(max, d.getBoundingClientRect().bottom), 0);
         return { resetBtn: rect(resetBtn), leaderboardLink: rect(leaderboardLink), panelsBottom };
       });
-      if (!r.resetBtn || !r.leaderboardLink || !r.panelsBottom)
-        fail("cap-hub-bottom: 필요한 요소를 찾지 못했습니다");
-
+      if (!r.resetBtn || !r.leaderboardLink || !r.panelsBottom) fail("cap-hub-bottom: 필요한 요소를 찾지 못했습니다");
       await shoot(
         page,
         "cap-hub-bottom.png",
@@ -727,92 +811,41 @@ async function main() {
         { minY: r.panelsBottom + 6 }
       );
     }
-
     await ctx.close();
   }
 
-  // ── cap-wizard.png — STEP 위저드(센서, 체험 모드) ──
-  if (want("cap-wizard")) {
-    // 780px 뷰포트: 단계 표시줄(왼쪽)과 테스트 모드 버튼(ml-auto로 맨 오른쪽)이
-    // 1440px 전체 폭 컨테이너에서는 760px 크롭 예산 안에 함께 들어오지 않는다 —
-    // 컨테이너 자체를 좁혀 둘을 한 크롭에 담는다(문구 줄바꿈은 그대로, 모바일 전용
-    // max-sm: 분기점(640px) 위라 레이아웃은 데스크톱 그대로다).
-    const ctx = await newCtx(browser, { width: 774, height: 1100 });
-    await seedRoom(ctx, { sensorMode: "virtual" }); // sensor는 CANON_ACTIVE에서 미연결 → 전원 단계가 잠긴 채 시작
-    const page = await ctx.newPage();
-    await page.goto(`${BASE_URL}/control/sensor`, { waitUntil: "networkidle" });
-    await hideDevIndicator(page);
-    await page.waitForFunction(() => /체험 모드로 진행 중/.test(document.body.innerText), null, {
-      timeout: 10000,
-    });
-    await ready(page);
-
+  // ── cap-hub-steps.png — STEP 카드 넷(2×2, 776px). STEP 1~3 연결됨 · STEP 4 다음 ──
+  if (want("cap-hub-steps")) {
+    const ctx = await newCtx(browser, { width: 776, height: 1400 });
+    await seedRoom(ctx, { active: { weather: true, yolo: true, sensor: true } });
+    const page = await openPage(ctx, "/control", "AI 성능 대결까지");
     const r = await page.evaluate(() => {
       const rect = (el) => {
         if (!el) return null;
         const b = el.getBoundingClientRect();
         return { x: b.x, y: b.y, w: b.width, h: b.height };
       };
-      const stepList = document.querySelector(
-        'nav[aria-label="세부 단계"] ol, nav[aria-label="Sub-steps"] ol'
-      );
-      const testModeBtn = [...document.querySelectorAll("button")].find((b) =>
-        b.textContent.includes("테스트 모드")
-      );
-      const nextBtn = [...document.querySelectorAll("button")].find((b) =>
-        b.textContent.trim().startsWith("다음")
-      );
-      const readyHint = [...document.querySelectorAll("p")].find((p) => p.textContent.includes("전원을 켜면"));
-      const banner = [...document.querySelectorAll("div")].find((d) => d.className.includes("FFF8E7"));
-      // StationTitle의 부제 줄(배너 바로 위) — 크롭 위쪽이 여기 아래로만 오게 막는
-      // 안전판(안 막으면 배지④의 상자가 이 줄을 살짝 걸친다).
-      const subTitle = [...document.querySelectorAll("p")].find((p) => p.textContent.includes("실시간으로 전송해요"));
-      return {
-        stepList: rect(stepList),
-        testModeBtn: rect(testModeBtn),
-        nextBtn: rect(nextBtn),
-        readyHint: rect(readyHint),
-        banner: rect(banner),
-        subTitle: rect(subTitle),
-      };
+      // 위 「STEP 4 시작 →」 주 버튼도 같은 주소라, 배지(span.rounded-full)가 있는 카드만 고른다
+      const cardOf = (href) => [...document.querySelectorAll(`a[href="${href}"]`)].find((a) => a.querySelector("span.rounded-full"));
+      const cards = ["/control/weather", "/control/yolo", "/control/sensor", "/control/auto"].map(cardOf);
+      return { cards: cards.map(rect), sensorPill: rect(cards[2]?.querySelector("span.rounded-full")), autoPill: rect(cards[3]?.querySelector("span.rounded-full")) };
     });
-    if (!r.stepList || !r.nextBtn || !r.readyHint || !r.banner || !r.subTitle)
-      fail("cap-wizard: 필요한 요소를 찾지 못했습니다");
-
-    const nextCluster = unionRects([r.nextBtn, r.readyHint]);
-    await shoot(
-      page,
-      "cap-wizard.png",
-      [r.banner, r.stepList, r.nextBtn, r.readyHint],
-      [
-        { ...above(r.stepList), n: 1 },
-        { x: nextCluster.x - 4, y: nextCluster.y - 16, n: 2 },
-        // 배너 왼쪽 위 모서리는 아이콘(FlaskConical)이 바로 거기 있어 겹친다(기계
-        // 검사가 잡아낸 실제 위반). 오른쪽 위 — 안내 문단도 버튼("실물 보드 다시
-        // 찾기")도 거기까지 안 닿는 빈 자리 — 로 옮긴다.
-        { x: r.banner.x + r.banner.w - 30, y: r.banner.y, n: 3 },
-      ],
-      // minY: 배지④ 상자(배너 위 테두리 기준, ±12)가 부제 줄 아래로만 오게 막는다
-      // (안 막으면 그 줄이 살짝 걸친다 — 네 변 잘림 기계 검사로 확인됨).
-      { pad: 16, minY: r.subTitle.y + r.subTitle.h + 4 }
-    );
-    // 이 크롭은 y=0(헤더)부터 시작해야 화면 맥락이 보인다 — union이 이미 banner(y 최상단
-    // 후보)를 포함해 자연히 위쪽 여백이 생기므로 별도 처리 없이 그대로 둔다.
+    if (r.cards.some((c) => !c) || !r.sensorPill || !r.autoPill) fail("cap-hub-steps: 필요한 요소를 찾지 못했습니다");
+    await shoot(page, "cap-hub-steps.png", r.cards, [
+      { ...above(r.sensorPill), n: 2 },
+      { ...above(r.autoPill), n: 2 },
+    ]);
     await ctx.close();
   }
 
-  // ── cap-check.png — "선생님 확인" 전체화면 ──
+  // ── cap-check-room / cap-check-code — 「선생님 확인」 전체화면(4/4, R07-W1Y1S1A1) ──
   if (want("cap-check")) {
     const ctx = await newCtx(browser, { width: 1440, height: 1000 });
-    await seedRoom(ctx); // R07-W1Y1S0C0
-    const page = await ctx.newPage();
-    await page.goto(`${BASE_URL}/control`, { waitUntil: "networkidle" });
-    await hideDevIndicator(page);
-    await page.waitForFunction(() => /캡스톤까지/.test(document.body.innerText));
+    await seedRoom(ctx);
+    const page = await openPage(ctx, "/control", "AI 성능 대결까지");
     await page.click('button:has-text("선생님 확인")');
     await page.waitForSelector('[role="dialog"]');
     await ready(page);
-
     const r = await page.evaluate(() => {
       const rect = (el) => {
         if (!el) return null;
@@ -827,84 +860,275 @@ async function main() {
         return { x: b.x, y: b.y, w: b.width, h: b.height };
       };
       const heading = [...document.querySelectorAll("p")].find((p) => p.textContent.trim() === "선생님 확인 화면");
-      const roomNum = [...document.querySelectorAll("p")].find(
-        (p) => /\d+번$/.test(p.textContent.trim()) && p.className.includes("leading-none")
-      );
+      const roomNum = [...document.querySelectorAll("p")].find((p) => /\d+번$/.test(p.textContent.trim()) && p.className.includes("leading-none"));
       const progressCode = [...document.querySelectorAll("p")].find((p) => /^R\d{2}-/.test(p.textContent.trim()));
-      // "깊이" 요약 배지 줄(자동화 규칙·데이터·AI 실험·카메라 요약·퀴즈) — 진행 코드 바로
-      // 위에 있고 폭이 넓다. 이 줄의 아랫변까지는 진행 코드 크롭이 올라가지 않게 잰다.
+      // 진행 코드 바로 위 「깊이」 배지 줄(AI 실험 · 퀴즈) — 폭이 넓어 진행 코드 크롭이 이 줄 아래에서 시작하게 잰다
       const depthRow = [...document.querySelectorAll("div")]
         .filter((d) => d.textContent.includes("AI 실험") && d.textContent.includes("퀴즈"))
         .sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width)[0];
-      // 방 번호 아래 스테이션 카드 4개(날씨✓·AI✓·센서–·카메라–) — 이 카드들의 위쪽
-      // 끝보다 아래로는 cap-check-room 크롭이 내려가지 않게 막는 안전판(안 막으면
-      // roomNumText가 커서 카드 위쪽이 살짝 걸쳐 들어온다).
       const stationCard = document.querySelector('[role="dialog"] .rounded-3xl.min-w-\\[110px\\]');
-      return {
-        heading: textRect(heading),
-        roomNum: rect(roomNum),
-        roomNumText: textRect(roomNum), // 아래 참고: 실제 글자 높이가 요소 박스보다 크다
-        progressCode: rect(progressCode),
-        depthRow: rect(depthRow),
-        stationCard: rect(stationCard),
-      };
+      return { heading: textRect(heading), roomNumText: textRect(roomNum), progressCode: rect(progressCode), depthRow: rect(depthRow), stationCard: rect(stationCard) };
     });
-    if (!r.heading || !r.roomNum || !r.progressCode || !r.depthRow || !r.stationCard)
-      fail("cap-check: 필요한 요소를 찾지 못했습니다");
+    if (!r.heading || !r.roomNumText || !r.progressCode || !r.depthRow || !r.stationCard) fail("cap-check: 필요한 요소를 찾지 못했습니다");
+    await shoot(page, "cap-check-room.png", [r.heading, r.roomNumText], [{ x: r.roomNumText.x - 30, y: r.roomNumText.y + r.roomNumText.h / 2, n: 1 }], {
+      pad: 24,
+      maxY: r.stationCard.y - 6,
+    });
+    await shoot(page, "cap-check-code.png", [r.progressCode], [{ x: r.progressCode.x - 30, y: r.progressCode.y + r.progressCode.h / 2, n: 2 }], {
+      pad: 24,
+      minY: r.depthRow.y + r.depthRow.h + 6,
+    });
+    await ctx.close();
+  }
 
-    // 방 번호(큰 숫자)와 진행 코드 사이에는 스테이션 카드 4개 + "깊이" 배지 5개가 있는데,
-    // 둘 다 폭이 1100px대라 760px 예산 안에 같이 담을 수 없다 — 그 넓은 줄들이 잘린 채
-    // 섞여 보이지 않도록 방 번호와 진행 코드를 아예 별도 PNG 두 장으로 나눈다.
-    // ① 배지: clamp(64px,16vw,160px) 큰 글자라 실제 글자 Range 높이(roomNumText)가
-    // 요소 박스(roomNum)보다 위아래로 더 크다(실측: 박스 y290-450, 글자 y276-464).
-    // 위에 놓으면 "선생님 확인 화면" 제목과 글자 사이 틈이 20px뿐이라(32px 필요)
-    // 위든 아래든 어느 한쪽과 겹친다(기계 검사 위반 확인) — 글자 왼쪽(빈 배경)에 둔다.
+  // ── cap-wizard.png — STEP 위저드(센서, 체험 모드, 전원 단계가 잠긴 채) ──
+  if (want("cap-wizard")) {
+    // 774px: 단계 표시줄과 다음 버튼을 한 크롭(760px)에 담는다(데스크톱 배치 그대로인 sm 이상)
+    const ctx = await newCtx(browser, { width: 774, height: 1100 });
+    await seedRoom(ctx, { active: { weather: true, yolo: true }, sensorMode: "virtual" });
+    const page = await openPage(ctx, "/control/sensor", "체험 모드로 진행 중");
+    const r = await page.evaluate(() => {
+      const rect = (el) => {
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      };
+      const stepList = document.querySelector('nav[aria-label="세부 단계"] ol');
+      const nextBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith("다음"));
+      const readyHint = [...document.querySelectorAll("p")].find((p) => p.textContent.includes("전원을 켜면"));
+      const banner = [...document.querySelectorAll("div")].find((d) => d.className.includes("FFF8E7"));
+      const subTitle = [...document.querySelectorAll("p")].find((p) => p.textContent.includes("실시간으로 전송해요"));
+      return { stepList: rect(stepList), nextBtn: rect(nextBtn), readyHint: rect(readyHint), banner: rect(banner), subTitle: rect(subTitle) };
+    });
+    if (!r.stepList || !r.nextBtn || !r.readyHint || !r.banner || !r.subTitle) fail("cap-wizard: 필요한 요소를 찾지 못했습니다");
+    const nextCluster = unionRects([r.nextBtn, r.readyHint]);
     await shoot(
       page,
-      "cap-check-room.png",
-      [r.heading, r.roomNumText],
-      [{ x: r.roomNumText.x - 30, y: r.roomNumText.y + r.roomNumText.h / 2, n: 1 }],
-      // maxY: roomNumText 아래 여백(pad 24)이 그 아래 스테이션 카드 4개의 위쪽 끝을
-      // 살짝 걸치는 것을 막는다(실측: 카드 위 y482, roomNumText 아래+pad로는 y488).
-      { pad: 24, maxY: r.stationCard.y - 6 }
-    );
-    await shoot(
-      page,
-      "cap-check-code.png",
-      [r.progressCode],
-      // 위쪽 배지 줄(depthRow)과 너무 가까워 above()로 위에 놓으면 그 줄이 잘려 섞인다.
-      // 상자 안쪽 왼쪽 위 모서리는 "R07-…" 글자 자체와 겹친다(기계 검사 위반, 상자
-      // 좌우 패딩이 25px뿐이라 글자를 피할 만큼 안쪽으로 못 들어간다) — 상자 왼쪽
-      // 바깥(빈 배경)에 둔다.
-      [{ x: r.progressCode.x - 30, y: r.progressCode.y + r.progressCode.h / 2, n: 2 }],
-      { pad: 24, minY: r.depthRow.y + r.depthRow.h + 6 }
+      "cap-wizard.png",
+      [r.banner, r.stepList, r.nextBtn, r.readyHint],
+      [
+        { ...above(r.stepList), n: 1 },
+        { x: nextCluster.x - 4, y: nextCluster.y - 16, n: 2 },
+        { x: r.banner.x + r.banner.w - 30, y: r.banner.y, n: 3 }, // 배너 왼쪽 위에는 아이콘이 있다
+      ],
+      { pad: 16, minY: r.subTitle.y + r.subTitle.h + 4 }
     );
     await ctx.close();
   }
 
-  // ── cap-teacher-*.png — /teacher ──
-  if (want("cap-teacher")) {
-    // "이 PC 정리" 구역이 리더보드 15행 아래 y~1560까지 내려간다 — page.screenshot({clip})는
-    // 클립이 현재 뷰포트 높이를 넘으면 뷰포트 경계에서 그냥 잘라 버리므로(스크롤해 주지
-    //않는다), 뷰포트를 그 구역 아래까지 넉넉히 잡아야 한다.
-    const ctx = await newCtx(browser, { width: 1440, height: 2800 });
-    const page = await ctx.newPage();
-    await page.goto(`${BASE_URL}/teacher`, { waitUntil: "networkidle" });
-    await hideDevIndicator(page);
-    try {
-      await page.waitForFunction(() => /방이 기록을 올렸어요/.test(document.body.innerText), null, {
-        timeout: 15000,
+  // ── cap-sensor-sql.png — STEP 3 SQL 칸에 SELECT 세 줄 + 결과 표(체험 모드 ④, 로컬 실행) ──
+  if (want("cap-sensor-sql")) {
+    const ctx = await newCtx(browser, { width: 784, height: 2000 });
+    const readings = [58, 61, 63, 60, 59, 62].map((hum, i) => ({
+      id: i + 1,
+      created_at: ago(60 - i * 10),
+      device_id: "esp32-07",
+      temp: 24.1 + i * 0.1,
+      hum,
+      soil: 44 - i,
+    }));
+    await seedRoom(ctx, {
+      active: { weather: true, yolo: true, sensor: true },
+      sensorMode: "virtual",
+      extra: { sensor_readings: readings },
+      keys: { "dg_wizard:sensor:7:virtual": JSON.stringify({ i: 3, done: ["power", "measure", "detective"] }) },
+    });
+    const page = await openPage(ctx, "/control/sensor", "내 데이터 SQL로 조회하기");
+    const SQL = "select hum, soil, created_at\nfrom public.sensor_readings where device_id = 'esp32-07'\norder by created_at desc limit 5;";
+    await page.locator("#select-sql-input").fill(SQL);
+    await page.getByRole("button", { name: "실행", exact: true }).click();
+    await page.waitForFunction(() => document.body.innerText.includes("개 행을 찾았어요"));
+    await ready(page);
+    const r = await page.evaluate(() => {
+      const ta = document.getElementById("select-sql-input");
+      const card = ta?.closest(".bg-bg-card");
+      const table = card?.nextElementSibling;
+      const rect = (el) => {
+        const b = el.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      };
+      return card && table ? { card: rect(card), table: rect(table) } : null;
+    });
+    if (!r) fail("cap-sensor-sql: 필요한 요소를 찾지 못했습니다");
+    await shoot(page, "cap-sensor-sql.png", [r.card, r.table], [], { pad: 12 });
+    await ctx.close();
+  }
+
+  // ── cap-yolo-modes / cap-yolo-camera / cap-battle — 견본으로 학습한 두 모델로 한 컨텍스트에서 이어 간다 ──
+  //   3/4(STEP 2만 아직)에서 시작 → 딸기 ⑥ 카메라 판정 한 번으로 STEP 2 완료(4/4) → AI 성능 대결
+  if (want("cap-yolo") || want("cap-battle")) {
+    const ctx = await newCtx(browser, { width: 784, height: 2200 });
+    await seedRoom(ctx, {
+      active: { weather: true, sensor: true, auto: true },
+      keep: true,
+      keys: {
+        "dg_yolo_task:7": "ripeness",
+        "dg_wizard:yolo:7:ripeness": JSON.stringify({ i: 5, done: [] }),
+        dg_room_tokens: JSON.stringify({ [ROOM]: `v1.${ROOM}.${today()}.capture-not-signed` }),
+      },
+    });
+    await fakeWebcam(ctx, "/train-samples/ripe/ripe_05.jpg");
+    await trainModels(ctx);
+
+    const page = await openPage(ctx, "/control/yolo", "카메라로 판정하기", 120_000);
+    await page.waitForFunction(() => /^모델 [\d.]+%$/.test(document.getElementById("model-status-ripeness")?.textContent ?? ""), null, { timeout: 60_000 });
+    if (want("cap-yolo")) {
+      const r = await rectOf(page.locator('[role="group"][aria-label="학습 모드"]'));
+      await shoot(page, "cap-yolo-modes.png", [r], [], { pad: 12 });
+    }
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    const shootBtn = page.getByRole("button", { name: "촬영 · 판정" });
+    await shootBtn.waitFor();
+    await page.waitForFunction(() => {
+      const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("촬영 · 판정"));
+      return b && !b.disabled;
+    }, null, { timeout: 60_000 });
+    await shootBtn.click();
+    await page.waitForFunction(() => document.body.innerText.includes("STEP 2를 마쳤어요."), null, { timeout: 60_000 });
+    await page.waitForTimeout(800);
+    await ready(page);
+    if (want("cap-yolo")) {
+      // 판정 결과 카드(두 모델)와 camera_frames 표 — 오른쪽 단(좁은 화면에서는 아래)
+      const r = await page.evaluate(() => {
+        const col = document.querySelector('dl[aria-live="polite"]')?.closest(".bg-bg-card")?.parentElement;
+        if (!col) return null;
+        const b = col.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
       });
-    } catch {
-      console.warn(
-        "[make_guide_captures] /teacher 리더보드가 15초 안에 뜨지 않았습니다 — 지금 상태로 계속 찍습니다."
+      if (!r) fail("cap-yolo-camera: 필요한 요소를 찾지 못했습니다");
+      await shoot(page, "cap-yolo-camera.png", [r], [], { pad: 12 });
+    }
+
+    if (want("cap-battle")) {
+      const bp = await openPage(ctx, "/control/battle", "딸기 모델 · 준비됨", 60_000);
+      await bp.waitForFunction(() => document.body.innerText.includes("잎 모델 · 준비됨"));
+      await bp.getByRole("button", { name: "대결 시작" }).click();
+      await bp.waitForFunction(() => [...document.querySelectorAll('[role="status"]')].some((s) => /점 \/ 190점/.test(s.textContent)), null, { timeout: 180_000 });
+      await bp.waitForFunction(() => /우리 방 최고/.test(document.body.innerText), null, { timeout: 30_000 });
+      await bp.waitForTimeout(800);
+      await ready(bp);
+      const r = await bp.evaluate(() => {
+        const rect = (el) => {
+          const b = el.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const start = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("다시 도전"));
+        const bar = start?.closest(".rounded-2xl");
+        const status = [...document.querySelectorAll('[role="status"]')].find((s) => /점 \/ 190점/.test(s.textContent));
+        const h2 = [...document.querySelectorAll("h2")].find((h) => h.textContent.trim() === "잎 시험지");
+        const items = h2 ? [...h2.parentElement.querySelectorAll("li")] : [];
+        const firstTop = items[0]?.getBoundingClientRect().top;
+        const row1 = items.filter((li) => Math.abs(li.getBoundingClientRect().top - firstTop) < 2);
+        const row2 = items.find((li) => li.getBoundingClientRect().top > firstTop + 2);
+        return bar && status && h2 && row1.length
+          ? { bar: rect(bar), status: rect(status), h2: rect(h2), row1: row1.map(rect), row2Top: row2 ? row2.getBoundingClientRect().top : null }
+          : null;
+      });
+      if (!r) fail("cap-battle: 필요한 요소를 찾지 못했습니다");
+      await shoot(bp, "cap-battle.png", [r.bar, r.status, r.h2, ...r.row1], [], {
+        pad: 16,
+        ...(r.row2Top ? { maxY: r.row2Top - 4 } : {}),
+      });
+    }
+    await ctx.close();
+  }
+
+  // ── cap-room-code.png — AI 성능 대결 위 자리 코드 칸(숫자만 넣고 누르지 않는다) ──
+  if (want("cap-room-code")) {
+    const ctx = await newCtx(browser, { width: 776, height: 1400 });
+    await seedRoom(ctx);
+    const page = await openPage(ctx, "/control/battle", "자리 코드");
+    await page.locator("#cap-code input").fill(CODES[Number(ROOM) - 1]);
+    await page.locator("#cap-code input").blur();
+    await page.waitForFunction(() => !document.querySelector("#cap-code button[type=submit]")?.disabled);
+    await page.waitForTimeout(400); // 버튼 색 전환이 끝난 뒤
+    await ready(page);
+    await shoot(page, "cap-room-code.png", [await rectOf(page.locator("#cap-code"))], [], { pad: 16 });
+    await ctx.close();
+  }
+
+  // ── cap-auto.png — STEP 4 미니 캡스톤 자동화(실물 모드 화면 예시: 교실 불 끈 뒤, 흙 수분 기준을 50으로 옮긴 채 저장 전) ──
+  if (want("cap-auto")) {
+    const ctx = await newCtx(browser, { width: 800, height: 1600 });
+    await seedRoom(ctx, { active: { weather: true, yolo: true, sensor: true } });
+    const page = await openPage(ctx, "/control/auto", "보드: 자동화 켜짐");
+    await page.locator('input[type="range"][aria-label="흙 수분 기준값"]').fill("50");
+    await page.waitForFunction(() => document.body.innerText.includes("흙 수분이 50%보다 낮으면"));
+    await page.locator('input[type="range"][aria-label="흙 수분 기준값"]').blur();
+    await page.waitForTimeout(2500); // 2초마다 다시 읽는 값이 한 번 더 들어온 뒤
+    await ready(page);
+    const r = await page.evaluate(() => {
+      const rect = (el) => {
+        const b = el.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      };
+      const rules = document.querySelector('section[aria-label="자동화 규칙"]');
+      const ol = rules?.previousElementSibling;
+      const sw = document.querySelector('button[role="switch"]')?.parentElement;
+      return rules && ol && sw ? { ol: rect(ol), rules: rect(rules), sw: rect(sw) } : null;
+    });
+    if (!r) fail("cap-auto: 필요한 요소를 찾지 못했습니다");
+    await shoot(page, "cap-auto.png", [r.ol, r.rules, r.sw], [], { pad: 12 });
+    await ctx.close();
+  }
+
+  // ── cap-teacher-*.png — /teacher (776px: 칸들이 한 단으로 쌓여 760px 안에 든다) ──
+  if (want("cap-teacher")) {
+    const ctx = await newCtx(browser, { width: 776, height: 4200 });
+    const page = await openPage(ctx, "/teacher", "방이 기록을 올렸어요", 30_000);
+    await page.waitForFunction(() => /보드 응답 \d+대/.test(document.body.innerText));
+    await page.waitForTimeout(600);
+    const sectionOf = (title) =>
+      page.evaluate((title) => {
+        const h = [...document.querySelectorAll("h2")].find((x) => x.textContent.trim() === title);
+        const s = h?.closest("section");
+        if (!s) return null;
+        const b = s.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      }, title);
+
+    const boards = await sectionOf("보드 현황");
+    if (!boards) fail("cap-teacher-boards: 필요한 요소를 찾지 못했습니다");
+    await shoot(page, "cap-teacher-boards.png", [boards], [], { pad: 12 });
+
+    // 리더보드: ① 표 ② 「N개 방이 기록을 올렸어요」 줄
+    {
+      const r = await page.evaluate(() => {
+        const rect = (el) => {
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const textRect = (el) => {
+          if (!el) return null;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const b = range.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const table = document.querySelector("table");
+        const roomsPosted = [...document.querySelectorAll("p")].find((e) => /^\d+개 방 중 \d+개 방이 기록을 올렸어요/.test(e.textContent.trim()));
+        const lastUpdated = [...document.querySelectorAll("p")].find((e) => /^마지막 갱신/.test(e.textContent.trim()));
+        const outer = table?.closest("section");
+        return { table: rect(table), roomsPosted: textRect(roomsPosted), lastUpdated: textRect(lastUpdated), outer: rect(outer) };
+      });
+      if (!r.table || !r.roomsPosted || !r.lastUpdated || !r.outer) fail("cap-teacher-table: 필요한 요소를 찾지 못했습니다");
+      await shoot(
+        page,
+        "cap-teacher-table.png",
+        [r.table, r.roomsPosted, r.lastUpdated],
+        [
+          { x: r.table.x - 18, y: r.table.y + 20, n: 1 },
+          { ...besideLeft(r.roomsPosted), n: 2 },
+        ],
+        { pad: { left: 40, right: 16, top: 16, bottom: 16 }, minY: r.outer.y + 2 }
       );
     }
-    await ready(page);
 
-    // 리더보드는 10초마다 스스로 새로 고친다(교사 화면이 그대로 떠 있는 용도라서) — 세
-    // 캡처 사이에 시간이 흐르면 아래쪽 요소들의 y좌표가 살짝 밀릴 수 있다. 그래서 한
-    // 번에 다 재지 않고, 캡처 직전마다 다시 잰다(찍기 직전 위치를 반영하라는 지시와도 맞다).
+    const battle = await sectionOf("AI 성능 대결");
+    if (!battle) fail("cap-teacher-battle: 필요한 요소를 찾지 못했습니다");
+    await shoot(page, "cap-teacher-battle.png", [battle], [], { pad: 12 });
+
     const measure = () =>
       page.evaluate(() => {
         const rect = (el) => {
@@ -912,8 +1136,6 @@ async function main() {
           const b = el.getBoundingClientRect();
           return { x: b.x, y: b.y, w: b.width, h: b.height };
         };
-        // heading/roomsPosted는 폭 100%짜리 블록이라 getBoundingClientRect가 실제 글자
-        // 폭이 아니라 컨테이너 폭(1136px)을 준다 — 안에 든 글자만큼만 잰다.
         const textRect = (el) => {
           if (!el) return null;
           const range = document.createRange();
@@ -924,70 +1146,16 @@ async function main() {
         const smallestWith = (needles) =>
           [...document.querySelectorAll("section, div")]
             .filter((d) => needles.every((s) => d.textContent.includes(s)))
-            .sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width)[0] ?? null;
-
-        const table = document.querySelector("table");
-        const roomsPosted = [...document.querySelectorAll("p,span,div")].find((e) =>
-          /^\d+개 방 중 \d+개 방이 기록을 올렸어요$/.test(e.textContent.trim())
-        );
-        // "마지막 갱신 …" 줄 — roomsPosted 바로 아래 줄인데 content 배열에서 빠져 있으면
-        // 크롭 bottom이 roomsPosted 기준으로만 정해져 이 줄이 반만 걸친다(실제 위반 원인).
-        const lastUpdated = [...document.querySelectorAll("p,span,div")].find((e) =>
-          /^마지막 갱신/.test(e.textContent.trim())
-        );
-        const resetWrap = smallestWith(["실습 데이터 초기화", "초기화 실행"]);
-        const localWrap = smallestWith(["이 PC 정리", "방 배정 다시 하기"]);
-        const resetHeading = [...document.querySelectorAll("h1,h2,h3")].find((h) =>
-          h.textContent.includes("실습 데이터 초기화")
-        );
-        const localHeading = [...document.querySelectorAll("h1,h2,h3")].find((h) =>
-          h.textContent.includes("이 PC 정리")
-        );
-        // 표를 감싸는 카드(bg-bg-card rounded-2xl) — 배지①을 카드 위 테두리보다 위로
-        // 올리지 않기 위한 기준(올리면 카드 왼쪽 위 둥근 모서리가 걸린다).
-        const outerCard = [...document.querySelectorAll("div, section")]
-          .filter((d) => d.className.includes("bg-bg-card") && d.className.includes("rounded-2xl") && d.contains(table))
-          .sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width)[0];
+            .sort((a, b) => a.getBoundingClientRect().width * a.getBoundingClientRect().height - b.getBoundingClientRect().width * b.getBoundingClientRect().height)[0] ?? null;
+        const resetHeading = [...document.querySelectorAll("h2,h3")].find((h) => h.textContent.includes("실습 데이터 초기화"));
+        const localHeading = [...document.querySelectorAll("h2,h3")].find((h) => h.textContent.includes("이 PC 정리"));
         return {
-          table: rect(table),
-          roomsPosted: textRect(roomsPosted),
-          lastUpdated: textRect(lastUpdated),
-          outerCard: rect(outerCard),
-          resetWrap: rect(resetWrap),
-          localWrap: rect(localWrap),
+          resetWrap: rect(smallestWith(["실습 데이터 초기화", "초기화 실행"])),
+          localWrap: rect(smallestWith(["이 PC 정리", "방 배정 다시 하기"])),
           resetHeading: textRect(resetHeading),
           localHeading: textRect(localHeading),
         };
       });
-
-    // heading(제목 글자)은 뺀다 — 그 위 안내 문단이 폭 1136px 한 줄이라 표(672px)와
-    // 함께 못 담는다. ①은 헤딩 글자가 아니라 스펙이 말하는 "리더보드 표" 자체를 가리킨다.
-    {
-      const r = await measure();
-      if (!r.table || !r.roomsPosted || !r.lastUpdated || !r.outerCard)
-        fail("cap-teacher-table: 필요한 요소를 찾지 못했습니다");
-      // ① 배지: 표 위 왼쪽 바깥(순위 머리글을 가리지 않게)에 두되, 감싸는 카드의
-      // 위쪽 테두리보다 위로는 못 올라가게 막는다(올리면 카드 왼쪽 위 둥근 모서리가
-      // 걸린다 — 네 변 잘림 기계 검사로 확인된 실제 위반). 배지 자체(반지름+흰테두리
-      // 14px)가 카드 위 테두리보다 아래에 있도록 +18 여유를 준다. 리더보드는 10초마다
-      // 새로고쳐 표 폭이 살짝 흔들릴 수 있어 오른쪽 여백을 넉넉히 둔다(16 → 40).
-      // 표 위 안내 문장(과열 안내)이 표에 바짝 붙어 있어 위쪽 배지는 글자와 겹친다 → 표 머리 줄 왼쪽 바깥.
-      const badge1Y = r.table.y + 20;
-      await shoot(
-        page,
-        "cap-teacher-table.png",
-        // "마지막 갱신" 줄을 반드시 포함 — 빠지면 크롭 bottom이 roomsPosted 기준으로만
-        // 정해져 이 줄이 반만 걸린다(실제 위반으로 확인됨).
-        [r.table, r.roomsPosted, r.lastUpdated],
-        [
-          { x: r.table.x - 18, y: badge1Y, n: 1 },
-          { ...besideLeft(r.roomsPosted), n: 2 },
-        ],
-        // minY: 크롭 위쪽이 카드 실제 위 테두리보다 위로 못 올라가게(=카드 왼쪽 위
-        // 둥근 모서리가 걸리지 않게) 하는 안전판.
-        { pad: { left: 40, right: 40, top: 16, bottom: 16 }, minY: r.outerCard.y + 2 }
-      );
-    }
     {
       const r = await measure();
       if (!r.resetWrap || !r.resetHeading) fail("cap-teacher-reset: 필요한 요소를 찾지 못했습니다");
@@ -998,228 +1166,51 @@ async function main() {
       if (!r.localWrap || !r.localHeading) fail("cap-teacher-local: 필요한 요소를 찾지 못했습니다");
       await shoot(page, "cap-teacher-local.png", [r.localWrap], [{ ...besideLeft(r.localHeading), n: 4 }]);
     }
-
     await ctx.close();
   }
 
-  // ── cap-capstone-vars.png / cap-capstone-rule.png / cap-quiz.png ──
-  //   사용설명서 13쪽(화면 구성: 캡스톤·마무리 퀴즈)이 아직 1440px 전체 화면 스크린샷이라
-  //   인쇄하면 글자가 4pt쯤으로 나온다 — 부분 확대로 다시 찍는다.
-  //   방 "9"를 쓴다 — 방 "7"(R07-W1Y1S0C0, 위 캡처들이 쓰는 진행 코드)과 섞이지 않게
-  //   완전히 다른 컨텍스트·다른 방 번호로 분리한다.
-  const CAPSTONE_ROOM = "9";
-
-  // ── cap-capstone-vars.png — farm_data.py 변수 이름 칸 ──
-  if (want("cap-capstone-vars")) {
-    const ctx = await newCtx(browser, { width: 1440, height: 1400 });
-    // 캡스톤(/control/app)은 4/4 연결이 있어야 잠금이 풀린다(테스트 모드 PIN은 쓰지
-    // 않는다 — 대신 이 방만 4개 스테이션을 실제로 "연결됨" 상태로 시드한다).
-    await seedRoom(ctx, {
-      room: CAPSTONE_ROOM,
-      active: { weather: true, yolo: true, sensor: true, camera: true },
-    });
-    await ctx.addInitScript(
-      ([room, farmvars]) => localStorage.setItem(`dg_farmvars:${room}`, farmvars),
-      [CAPSTONE_ROOM, JSON.stringify({ soil: true, hum: true, temp: true, outside_temp: true })]
-    );
-    const page = await ctx.newPage();
-    await page.goto(`${BASE_URL}/control/app`, { waitUntil: "networkidle" });
-    await hideDevIndicator(page);
-    await page.waitForFunction(() => document.body.innerText.includes("farm_data.py"));
+  // ── cap-teacher-codes.png — 자리 코드표(비밀번호는 넣지 않고 폼을 바로 낸다. 코드는 화면 예시 응답) ──
+  if (want("cap-teacher-codes")) {
+    const ctx = await newCtx(browser, { width: 776, height: 1600 });
+    const page = await openPage(ctx, "/teacher/codes", "자리 코드표");
+    await page.locator("form").first().evaluate((f) => f.requestSubmit());
+    await page.getByText("15번 방").waitFor();
     await ready(page);
-
     const r = await page.evaluate(() => {
       const rect = (el) => {
-        if (!el) return null;
         const b = el.getBoundingClientRect();
         return { x: b.x, y: b.y, w: b.width, h: b.height };
       };
-      // farm_data.py 셀은 코드 칼럼 전체 폭(1072px)짜리 박스라 통째로는 못 담는다 —
-      // 통과한 줄(3·4번) 두 개와 아직 안 채운 줄(5·6번) 두 개가 보이는 네 줄만 자른다.
-      // ▸ 줄들은 서로 빈틈없이 붙어 있다(각 줄 div 아래변 = 다음 줄 div 위변, 실측
-      //   확인됨) — pad를 조금이라도 주면 위아래 이웃 줄이 반만 걸쳐 들어온다. 그래서
-      //   위/아래는 pad 0으로 줄 div의 실제 경계에 정확히 맞춘다(3번 줄 위변 ~ 6번 줄
-      //   아래변). 그 경계에서 딱 끊기니 2번·7번 줄은 한 픽셀도 안 보인다.
-      // 이 querySelectorAll은 맨 위 제목줄(farm_data.py, 신호등 점 3개도 aria-hidden
-      // span)도 함께 걸려 index 0이 된다 — 그래서 실제 줄 번호 n과 배열 인덱스 n이
-      // 그대로 맞는다(1-based처럼 보이지만 우연이 아니라 제목줄이 0번을 차지해서다).
-      const rowsAll = [...document.querySelectorAll("div.px-3\\.5")].filter((d) =>
-        d.querySelector("span[aria-hidden=true]")
-      );
-      const rowOf = (n) => rowsAll[n];
-      const inputOf = (name) => document.getElementById(`farmvar-${name}`);
-      const btnOfInput = (input) =>
-        input
-          ? [...document.querySelectorAll("button")].find((b) => b.closest("div.px-3\\.5") === input.closest("div.px-3\\.5"))
-          : null;
-      const rainInput = inputOf("rain_forecast");
-      const diseaseInput = inputOf("disease");
-      const diseaseBtn = btnOfInput(diseaseInput);
-      return {
-        row3: rect(rowOf(3)), // temp (통과) — 위쪽 경계
-        row6: rect(rowOf(6)), // disease (미완) — 아래쪽 경계
-        rainInput: rect(rainInput),
-        diseaseBtn: rect(diseaseBtn),
-      };
+      const items = [...document.querySelectorAll("main li")];
+      const top = items[0].getBoundingClientRect().top;
+      const row1 = items.filter((li) => Math.abs(li.getBoundingClientRect().top - top) < 2);
+      const row2 = items.find((li) => li.getBoundingClientRect().top > top + 2);
+      return { h1: rect(document.querySelector("main h1")), row1: row1.map(rect), row2Top: row2.getBoundingClientRect().top };
     });
-    if (!r.row3 || !r.row6 || !r.rainInput || !r.diseaseBtn)
-      fail("cap-capstone-vars: 필요한 요소를 찾지 못했습니다");
-
-    // 위/아래 폭 1px 핀으로 줄 경계에 정확히 맞추고(pad 0), 좌우만 여유를 준다.
-    const topPin = { x: r.row3.x, y: r.row3.y, w: 1, h: 1 };
-    const bottomPin = { x: r.row6.x, y: r.row6.y + r.row6.h, w: 1, h: 1 };
-    await shoot(
-      page,
-      "cap-capstone-vars.png",
-      [topPin, bottomPin, r.rainInput, r.diseaseBtn],
-      [
-        // ① 변수 이름 칸 — 아직 안 채운 줄(rain_forecast)의 입력칸 오른쪽 안쪽(입력칸
-        // 자체는 자유입력칸이라 실제 글자("이름" 자리표시자, 칸 왼쪽 끝) 폭만
-        // 보호되므로 오른쪽 빈 자리는 안전하다)
-        { x: r.rainInput.x + r.rainInput.w - 14, y: r.rainInput.y + r.rainInput.h / 2, n: 1 },
-        // ② 확인 버튼 — 오른쪽 빈 배경 쪽에 둔다(바로 옆 줄과 위아래 간격이 없어
-        // 버튼을 덮지 않으려면 이 방향뿐이다). 버튼 가장자리와 최소 4px는 띄운다.
-        { x: r.diseaseBtn.x + r.diseaseBtn.w + 20, y: r.diseaseBtn.y + r.diseaseBtn.h / 2, n: 2 },
-      ],
-      // 왼쪽 pad 0 — 조금이라도 주면 박스의 실제 왼쪽 테두리선(줄 div 시작 x=185
-      // 바로 바깥)이 1px 걸쳐 보인다(실측 확인). 줄 div 시작점에서 정확히 끊는다.
-      { pad: { left: 0, right: 16, top: 0, bottom: 0 } }
-    );
+    await shoot(page, "cap-teacher-codes.png", [r.h1, ...r.row1], [], { pad: 16, maxY: r.row2Top - 4 });
     await ctx.close();
   }
 
-  // ── cap-capstone-rule.png — farm_rules.py 규칙 칸 + 추가된 규칙 카드 ──
-  if (want("cap-capstone-rule")) {
-    // wizard와 같은 요령: 뷰포트를 좁혀 코드 칼럼 자체를 760px 예산 안으로 줄인다.
-    // 1440px에서는 이 칼럼이 1072px라 "왼쪽 끝만 고정하고 오른쪽은 자른다"는 편법을
-    // 썼는데, 그러면 박스 오른쪽 테두리가 크롭 밖에서 잘려 "네 변 잘림 금지"를 어긴다.
-    // 800px 뷰포트에서는 칼럼이 688px로 줄어 박스 두 개를 완전한 채로 담을 수 있다.
-    // 높이는 넉넉히 — farm_data 주석이 길어지면(4f8dfd8) 규칙 칸이 1400px 아래로 밀려
-    // 화면 밖이 잘린 띠만 찍혔다(0364867, 1504×38). shoot() 의 화면 밖 검사가 막는다.
-    const ctx = await newCtx(browser, { width: 800, height: 2600 });
-    await seedRoom(ctx, {
-      room: CAPSTONE_ROOM,
-      active: { weather: true, yolo: true, sensor: true, camera: true },
-    });
-    await ctx.addInitScript(
-      ([room, farmvars, rulesJSON]) => {
-        localStorage.setItem(`dg_farmvars:${room}`, farmvars);
-        const key = `dg_sim_state:${room}`;
-        const state = JSON.parse(localStorage.getItem(key));
-        state.automation_rules = JSON.parse(rulesJSON);
-        localStorage.setItem(key, JSON.stringify(state));
-      },
-      [
-        CAPSTONE_ROOM,
-        // 규칙 칸을 열려면(varsDone) 9개 변수를 전부 통과해야 한다.
-        JSON.stringify({
-          soil: true,
-          hum: true,
-          temp: true,
-          outside_temp: true,
-          rain_forecast: true,
-          disease: true,
-          pest: true,
-          fruit: true,
-          wilting: true,
-        }),
-        // 실제 CONDITIONS/ACTIONS 목록(app/control/app/ruleDefs.ts)에 있는 문자열 그대로 —
-        // 지어낸 조건·행동이 아니다.
-        JSON.stringify([
-          { id: 1, source: "sensor", condition: "토양수분이 40% 아래로 내려가면(마름)", action: "물을 준다" },
-        ]),
-      ]
-    );
-    const page = await ctx.newPage();
-    await page.goto(`${BASE_URL}/control/app`, { waitUntil: "networkidle" });
-    await hideDevIndicator(page);
-    await page.waitForFunction(() => document.body.innerText.includes("farm_rules.py"));
-    await page.waitForFunction(() => document.body.innerText.includes("물을 준다"));
-    await ready(page);
-
-    const r = await page.evaluate(() => {
-      const rect = (el) => {
-        if (!el) return null;
-        const b = el.getBoundingClientRect();
-        return { x: b.x, y: b.y, w: b.width, h: b.height };
-      };
-      const ta = document.getElementById("rule-code-cell");
-      const cellBox = ta ? ta.closest("div.rounded-xl") : null;
-      const addBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "추가");
-      const ruleCard = [...document.querySelectorAll("div")].find(
-        (d) => d.className.includes("bg-bg-card") && d.className.includes("rounded-2xl") && d.textContent.includes("물을 준다")
-      );
-      // 규칙 문장(만약 …→ 물을 준다)의 실제 글자 폭만 — <p>가 flex-1이라
-      // getBoundingClientRect는 칸 전체 폭을 준다.
-      const ruleTextEl = ruleCard ? [...ruleCard.querySelectorAll("p")].find((p) => p.textContent.includes("물을 준다")) : null;
-      const textRect = (el) => {
-        if (!el) return null;
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const b = range.getBoundingClientRect();
-        return { x: b.x, y: b.y, w: b.width, h: b.height };
-      };
-      return {
-        cellBox: rect(cellBox),
-        ta: rect(ta),
-        addBtn: rect(addBtn),
-        ruleCard: rect(ruleCard),
-        ruleText: textRect(ruleTextEl),
-      };
-    });
-    if (!r.cellBox || !r.ta || !r.addBtn || !r.ruleCard || !r.ruleText)
-      fail("cap-capstone-rule: 필요한 요소를 찾지 못했습니다");
-
-    // 800px 뷰포트에서는 박스·카드 둘 다 688px — 두 개를 완전한 채로 담는다(왼쪽·
-    // 오른쪽 테두리·둥근 모서리 전부 포함). 둘 사이(접힌 <details> 요약 한 줄)는
-    // 테두리 없는 평범한 텍스트라 걸치는 요소가 없다.
-    // ① 규칙 칸 — placeholder 문장("if soil < 40: give_water()") 글자를 가리지 않게
-    // 그 문장이 끝난 뒤 빈 배경 쪽에 둔다.
-    // 글자 크기가 바뀌면(0bb6de2 코드 14px) 문장 끝 위치도 바뀌므로, 고정 거리 대신 칸 오른쪽 끝 빈 곳에.
-    const mark1 = { x: r.ta.x + r.ta.w - 28, y: r.ta.y + r.ta.h / 2, n: 1 };
-    const mark2 = { x: r.addBtn.x + r.addBtn.w / 2, y: r.addBtn.y - 14, n: 2 };
-    // ③ 추가된 규칙 카드 — "센서" 칩(카드 왼쪽 위)을 덮지 않게 카드 왼쪽 바깥
-    // 여백(감싸는 section의 안쪽 패딩, 빈 배경)에 둔다.
-    const mark3 = { x: r.ruleCard.x - 20, y: r.ruleCard.y + 20, n: 3 };
-    await shoot(
-      page,
-      "cap-capstone-rule.png",
-      [r.cellBox, r.ruleCard],
-      [mark1, mark2, mark3],
-      // 위: 0 — 박스 바로 위에 안내 문단("판서의 예: … temp > 30: fan_on()")이 있어
-      // pad를 조금이라도 주면 그 줄 일부가 걸쳐 들어온다(네 변 잘림 금지 위반, 실측 확인).
-      { pad: { left: 16, right: 16, top: 0, bottom: 16 } }
-    );
+  // ── cap-board-battle.png — 전자칠판 AI 성능 대결 순위판(1280×720 프로젝터 화면, 문서용 1.2배) ──
+  if (want("cap-board-battle")) {
+    if (!battleRows.some((r) => r.room === Number(ROOM)))
+      battleRows.push({ room: Number(ROOM), score: 163, leaf_score: 90, ripe_score: 73, correct: 0, held: 0, wrong: 0, updated_at: ago(30) });
+    const ctx = await newCtx(browser, { width: 1280, height: 720 }, { dsf: 1.2 });
+    const page = await openPage(ctx, "/teacher/board", "개 방이 도전했어요");
+    await page.screenshot({ path: path.join(OUT_DIR, "cap-board-battle.png") });
+    console.log("wrote docs/guide-img/cap/cap-board-battle.png (1280x720 css px)");
     await ctx.close();
   }
 
-  // ── cap-quiz.png — 마무리 퀴즈 문제 카드 한 장 ──
+  // ── cap-quiz.png — 마무리 골든벨 문제 카드 한 장(앱이 번호 원·라디오를 그려 배지는 두지 않는다) ──
   if (want("cap-quiz")) {
     const ctx = await newCtx(browser, { width: 1440, height: 900 });
-    await seedRoom(ctx, { room: CAPSTONE_ROOM, active: {} });
-    const page = await ctx.newPage();
-    await page.goto(`${BASE_URL}/control/quiz`, { waitUntil: "networkidle" });
-    await hideDevIndicator(page);
+    await seedRoom(ctx);
+    const page = await openPage(ctx, "/control/quiz");
     await page.waitForSelector("fieldset");
     await ready(page);
-
-    const r = await page.evaluate(() => {
-      const rect = (el) => {
-        if (!el) return null;
-        const b = el.getBoundingClientRect();
-        return { x: b.x, y: b.y, w: b.width, h: b.height };
-      };
-      const fieldset = document.querySelector("fieldset");
-      const card = fieldset?.parentElement ?? null;
-      return { card: rect(card) };
-    });
-    if (!r.card) fail("cap-quiz: 필요한 요소를 찾지 못했습니다");
-
-    // 번호 배지를 전부 뺀다 — 이 카드는 앱이 이미 자기 번호 원(짙은 초록 "1")을
-    // 그리고, 보기는 라디오 버튼이라 어디에 배지를 놓아도 그 원 또는 라디오와
-    // 겹친다(기계 검사가 실제로 잡아낸 위반). 문서 쪽 캡션으로 "① 문제 ② 보기"를
-    // 설명한다 — 카드 자체가 완전한 하나의 요소라 번호 없이도 무엇을 보여주는지 분명하다.
-    await shoot(page, "cap-quiz.png", [r.card], []);
+    const r = await rectOf(page.locator("fieldset").first().locator(".."));
+    await shoot(page, "cap-quiz.png", [r], []);
     await ctx.close();
   }
 
