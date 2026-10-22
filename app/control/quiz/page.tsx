@@ -3,7 +3,7 @@
 // ━━━ 마무리 골든벨 퀴즈 (PC 레이아웃, 로컬 채점) ━━━
 //   ▸ 4개 스테이션에서 배운 핵심 개념을 10문항으로 되짚어요.
 //   ▸ 답을 고르고 "채점하기"를 누르면 자동 채점 + 해설이 공개돼요.
-//   ▸ 점수는 방(room)별 실습 상태에 저장되어 교사확인 화면 배지에도 보여요.
+//   ▸ 점수는 방(room)별 실습 상태에 최고 점수로 저장되어 교사확인 화면 배지에도 보여요(다시 풀어 낮게 나와도 남는다).
 import { useEffect, useRef, useState } from "react";
 import {
   useRoom,
@@ -203,7 +203,7 @@ const QUIZ_PAGE_COPY = {
     section: "마무리",
     title: "마무리 골든벨",
     intro: `오늘 배운 개념 ${TOTAL}문제`,
-    lastScore: (score: number, total: number) => `지난 점수 ${score}/${total}`,
+    bestScore: (score: number, total: number) => `최고 점수 ${score}/${total}`,
     howToTitle: "골든벨, 이렇게 풀어요",
     howToBody: (
       <>
@@ -232,7 +232,7 @@ const QUIZ_PAGE_COPY = {
     section: "Wrap-up",
     title: "Final Golden Bell Quiz",
     intro: `${TOTAL} questions on today's ideas`,
-    lastScore: (score: number, total: number) => `Last score ${score}/${total}`,
+    bestScore: (score: number, total: number) => `Best score ${score}/${total}`,
     howToTitle: "How to play the Golden Bell",
     howToBody: (
       <>
@@ -270,6 +270,8 @@ export default function QuizPage() {
   const [graded, setGraded] = useState(false);
   // setQuizResult가 실제로 이 PC에 저장했는지 — false면 "저장됨" 문구를 보여주면 안 된다.
   const [savedOk, setSavedOk] = useState(true);
+  // 이번 채점 전에 기록이 있었나 — 첫 채점이면 최고 점수 배지가 이번 점수와 같아 숨긴다
+  const [hadRecord, setHadRecord] = useState(false);
 
   // 언어를 퀴즈 도중 바꾸면 picks(선택한 문자열)가 다른 언어의 options 문자열과 더 이상
   // 일치하지 않는다 — 채점이 어긋나므로 lang이 바뀌면 선택·채점 상태를 초기화한다.
@@ -309,7 +311,9 @@ export default function QuizPage() {
     if (!answeredAll) return;
     moveFocus.current = "score";
     setGraded(true);
-    setSavedOk(setQuizResult(room, score, TOTAL));
+    const prev = state.quiz?.total === TOTAL ? state.quiz.score : 0;
+    setHadRecord(state.quiz != null);
+    setSavedOk(setQuizResult(room, Math.max(score, prev), TOTAL));
   };
 
   const retry = () => {
@@ -330,9 +334,9 @@ export default function QuizPage() {
             <p className="text-sm text-txt2 mt-0.5">{c.intro}</p>
           </div>
         </div>
-        {state.quiz && (
+        {state.quiz && (!graded || hadRecord) && (
           <span className="text-sm font-bold px-3 py-1 rounded-full bg-g3 text-g1 whitespace-nowrap">
-            {c.lastScore(state.quiz.score, state.quiz.total)}
+            {c.bestScore(state.quiz.score, state.quiz.total)}
           </span>
         )}
       </div>

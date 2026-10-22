@@ -7,8 +7,10 @@
 //     보드가 실제로 한 일)을 읽는다(lib/automation fetchAutoState).
 //   ▸ 체험 모드: 보드가 조용하거나 DB 에 닿지 못하면. 가짜 값과 lib/automation decide()(펌웨어와 같은 규칙)로 흐름을 보여 준다.
 //   ▸ 완료: 자동화를 켜고 기준값을 한 번 이상 바꿔 저장 → lib/automation markAutoDone.
+//     완료 배너는 보드 자동화가 켜져 있을 때만 보인다(끈 채 저장하면 「자동화는 꺼져 있어요」).
+//   ▸ 할 일 2~4 체크: 자동화가 켜진 채 LED·환기팬이 켜졌을 때, 흙 수분 기준을 지금 값보다 높게 저장했을 때(이 화면에서만, 새로고침하면 다시).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Lightbulb, Fan, Droplets, RadioTower, FlaskConical, RotateCcw, Bot } from "lucide-react";
+import { Lightbulb, Fan, Droplets, RadioTower, FlaskConical, RotateCcw, Bot, Check } from "lucide-react";
 import { useRoom, useRoomState, safeGet, safeSet, safeRemove } from "@/lib/sim";
 import { eduConfigured, DeviceApiError, teacherOnlyText, pumpRefusalText } from "@/lib/eduSupabase";
 import {
@@ -151,6 +153,24 @@ function saveErrorText(e: unknown, lang: Lang): string {
   return pick(lang, "저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.", "Couldn't save. Check the internet and press again.");
 }
 
+// 할 일 2~4 — 한 번 끝나면 체크가 남는다
+type Tasks = { lights: boolean; breath: boolean; soil: boolean };
+const mark = (k: keyof Tasks) => (t: Tasks) => (t[k] ? t : { ...t, [k]: true });
+
+function Task({ lang, done, children }: { lang: Lang; done: boolean; children: React.ReactNode }) {
+  return (
+    <li data-done={done} className={done ? "text-g1" : undefined}>
+      {children}
+      {done && (
+        <>
+          <Check className="inline w-4 h-4 ml-1 align-[-0.15em]" strokeWidth={3} aria-hidden="true" />
+          <span className="sr-only">{pick(lang, " 완료", " done")}</span>
+        </>
+      )}
+    </li>
+  );
+}
+
 // 체험 모드 가짜 환경 — 교실 불·입김·마르는 흙
 const SIM_BRIGHT = 86;
 const SIM_DARK = 12;
@@ -183,6 +203,7 @@ function AutoLab({
   const done = state.stations.auto.active;
   const changedTh = useRef(false); // 기준값을 바꿔 저장한 적이 있나 (완료 조건의 절반)
   const [now, setNow] = useState(() => Date.now());
+  const [tasks, setTasks] = useState<Tasks>({ lights: false, breath: false, soil: false });
 
   // ━━━ 실물: 2초마다 읽기 ━━━
   useEffect(() => {
@@ -202,6 +223,10 @@ function AutoLab({
           }
         }
         const r = readings[0];
+        if (device?.auto_on && r) {
+          if (r.led_on ?? device.led_on) setTasks(mark("lights"));
+          if (r.fan_on ?? device.fan_on) setTasks(mark("breath"));
+        }
         setLive((prev) => {
           let lastPumpAt = prev.lastPumpAt;
           for (const x of readings) if (x.pump_ran) lastPumpAt = Math.max(lastPumpAt ?? 0, Date.parse(x.created_at));
@@ -251,6 +276,8 @@ function AutoLab({
         const { next, pumped } = decide(s.act, { light, hum: s.hum, soil: Math.round(s.soil) }, cfg, t);
         s.act = next;
         if (pumped) s.soil = Math.min(80, s.soil + 15);
+        if (next.led) setTasks(mark("lights"));
+        if (next.fan) setTasks(mark("breath"));
       } else {
         s.act = { ...s.act, led: false, fan: false };
       }
@@ -289,11 +316,14 @@ function AutoLab({
       if (changedTh.current && next.auto_on && !done) {
         markAutoDone(room, next);
       }
+      if (next.auto_on && live.soil != null && next.soil_th > live.soil) setTasks(mark("soil"));
       setMsg({
         ok: true,
-        text: real
-          ? pick(lang, "저장했어요. 몇 초 안에 보드가 반응해요.", "Saved. The board reacts within a few seconds.")
-          : pick(lang, "저장했어요.", "Saved."),
+        text: !next.auto_on
+          ? pick(lang, "저장했어요. 자동화는 꺼져 있어요.", "Saved. Automation is off.")
+          : real
+            ? pick(lang, "저장했어요. 몇 초 안에 보드가 반응해요.", "Saved. The board reacts within a few seconds.")
+            : pick(lang, "저장했어요.", "Saved."),
       });
     } catch (e) {
       setMsg({ ok: false, text: saveErrorText(e, lang) });
@@ -305,12 +335,13 @@ function AutoLab({
   const stale = real && (pollFails >= 3 || live.ageSec == null || live.ageSec > FRESH_SEC);
   const pumpLeftSec =
     live.lastPumpAt != null ? Math.ceil((AUTO_PUMP_COOLDOWN_MS - (now - live.lastPumpAt)) / 1000) : 0;
-  const pumpText =
-    live.lastPumpAt != null && now - live.lastPumpAt < 15_000
-      ? pick(lang, "방금 물을 줬어요", "Just watered")
-      : saved.auto_on && pumpLeftSec > 0
-        ? pick(lang, `쉬는 중 ${pumpLeftSec}초`, `Resting ${pumpLeftSec}s`)
-        : pick(lang, "대기", "Waiting");
+  const justWatered = live.lastPumpAt != null && now - live.lastPumpAt < 15_000;
+  const resting = !justWatered && saved.auto_on && pumpLeftSec > 0;
+  const pumpText = justWatered
+    ? pick(lang, "방금 물을 줬어요", "Just watered")
+    : resting
+      ? pick(lang, `쉬는 중 ${pumpLeftSec}초`, `Resting ${pumpLeftSec}s`)
+      : pick(lang, "대기", "Waiting");
   const onOff = (on: boolean) => (on ? pick(lang, "켜짐", "On") : pick(lang, "꺼짐", "Off"));
   const value = (v: number | null) => (v == null ? "—" : `${Math.round(v)}%`);
 
@@ -364,18 +395,18 @@ function AutoLab({
         )}
 
         <ol className="grid gap-x-10 gap-y-1.5 sm:grid-cols-2 text-sm leading-relaxed text-txt2 list-decimal pl-5 marker:text-txt3">
-          <li>{pick(lang, "기준값을 정하고 자동화를 켠 뒤 저장해요", "Set the thresholds, turn automation on, then save")}</li>
-          <li>
+          <Task lang={lang} done={done}>{pick(lang, "기준값을 정하고 자동화를 켠 뒤 저장해요", "Set the thresholds, turn automation on, then save")}</Task>
+          <Task lang={lang} done={tasks.lights}>
             {real
               ? pick(lang, "교실 불을 꺼 보세요", "Turn off the classroom lights")
               : pick(lang, "「교실 불 끄기」를 눌러 보세요", "Press “Lights off”")}
-          </li>
-          <li>
+          </Task>
+          <Task lang={lang} done={tasks.breath}>
             {real
               ? pick(lang, "습도 센서에 입김을 불어 보세요", "Breathe on the humidity sensor")
               : pick(lang, "「입김 불기」를 눌러 보세요", "Press “Breathe”")}
-          </li>
-          <li>{pick(lang, "흙 수분 기준을 지금 값보다 높여 저장해 보세요", "Raise the soil threshold above the current value and save")}</li>
+          </Task>
+          <Task lang={lang} done={tasks.soil}>{pick(lang, "흙 수분 기준을 지금 값보다 높여 저장해 보세요", "Raise the soil threshold above the current value and save")}</Task>
         </ol>
 
         <section aria-label={pick(lang, "자동화 규칙", "Automation rules")} className="grid gap-4 md:grid-cols-3">
@@ -406,10 +437,10 @@ function AutoLab({
                 </label>
                 <div className="flex flex-wrap items-center justify-between gap-2 min-h-12 border-t border-brd pt-4">
                   <span className="inline-flex shrink-0 items-center gap-2 text-sm font-bold text-txt2">
-                    <Icon className={`w-4 h-4 ${actOn || (actOn == null && live.lastPumpAt != null && (now - live.lastPumpAt < 15_000 || (saved.auto_on && pumpLeftSec > 0))) ? "text-g1" : "text-txt3"}`} aria-hidden="true" />
+                    <Icon className={`w-4 h-4 ${actOn || (actOn == null && (justWatered || resting)) ? "text-g1" : "text-txt3"}`} aria-hidden="true" />
                     {actName}
                   </span>
-                  <span className={`rounded-lg px-2.5 py-1.5 text-sm font-bold tabular-nums ${actOn || (actOn == null && live.lastPumpAt != null && (now - live.lastPumpAt < 15_000 || (saved.auto_on && pumpLeftSec > 0))) ? "bg-g5 text-g1" : "text-txt3"}`} data-testid={`act-${sense}`}>
+                  <span className={`rounded-lg px-2.5 py-1.5 text-sm font-bold tabular-nums ${actOn || (actOn == null && (justWatered || resting)) ? "bg-g5 text-g1" : "text-txt3"}`} data-testid={`act-${sense}`}>
                     {actOn == null ? pumpText : onOff(actOn)}
                   </span>
                 </div>
@@ -419,6 +450,12 @@ function AutoLab({
               </div>
             );
           })}
+          {/* 펌프 카드 바로 아래 칸(넓은 화면은 셋째 단). 카드 안에 두면 그 카드만 규칙 줄이 위로 밀린다 */}
+          {resting && (
+            <p className="md:col-start-3 -mt-1 text-sm text-txt2">
+              {pick(lang, "물을 준 뒤 3분은 쉬어요(물 넘침 방지).", "After watering, the pump rests for 3 minutes (prevents overflow).")}
+            </p>
+          )}
         </section>
 
         {!real && (
@@ -472,7 +509,7 @@ function AutoLab({
           </p>
         )}
 
-        {done && (
+        {done && saved.auto_on && (
           <DoneBanner href="/control" cta={pick(lang, "실습실로", "Back to the lab")}>
             {pick(lang, "자동화를 켜고 기준값을 바꿔 저장했어요.", "You turned automation on and saved new thresholds.")}
           </DoneBanner>

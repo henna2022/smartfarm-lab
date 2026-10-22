@@ -252,12 +252,67 @@ test.describe("화면 /control/auto", () => {
     await page.getByLabel("습도 기준값").fill("65");
     await page.getByRole("button", { name: "보드에 저장" }).click();
     await expect(page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.")).toBeVisible();
+    const task = (t: string) => page.getByRole("listitem").filter({ hasText: t });
+    await expect(task("기준값을 정하고 자동화를 켠 뒤 저장해요")).toHaveAttribute("data-done", "true");
+    await expect(task("「교실 불 끄기」를 눌러 보세요")).toHaveAttribute("data-done", "false");
 
     await expect(page.getByTestId("act-light")).toHaveText("꺼짐");
     await page.getByRole("button", { name: "교실 불 끄기" }).click();
     await expect(page.getByTestId("act-light")).toHaveText("켜짐");
+    await expect(task("「교실 불 끄기」를 눌러 보세요")).toHaveAttribute("data-done", "true");
     await page.getByRole("button", { name: "입김 불기" }).click();
     await expect(page.getByTestId("act-hum")).toHaveText("켜짐");
+    await expect(task("「입김 불기」를 눌러 보세요")).toHaveAttribute("data-done", "true");
     expect(posted).toBe(0);
+  });
+
+  test("체험: 자동화를 끈 채 저장하면 꺼져 있다고 알리고 완료가 아니다, 켠 뒤 끄고 저장하면 완료 배너를 숨긴다", async ({ page }) => {
+    await lockRoom(page);
+    await blockNonGet(page);
+    await mockBoard(page, { auto_on: false, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false }, {}, 600_000);
+    await page.goto("/control/auto");
+    await expect(page.getByText("체험 모드", { exact: true })).toBeVisible();
+    const save = page.getByRole("button", { name: "보드에 저장" });
+    const banner = page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.");
+    const stAuto = () => page.evaluate(() => JSON.parse(localStorage.getItem("dg_sim_state:1") ?? "{}").stations?.auto?.active ?? false);
+
+    await page.getByLabel("습도 기준값").fill("65");
+    await save.click();
+    await expect(page.getByText("저장했어요. 자동화는 꺼져 있어요.")).toBeVisible();
+    await expect(banner).toHaveCount(0);
+    expect(await stAuto()).toBe(false);
+
+    await page.getByRole("switch", { name: "자동화" }).click();
+    await save.click();
+    await expect(page.getByText("저장했어요.", { exact: true })).toBeVisible();
+    await expect(banner).toBeVisible();
+    expect(await stAuto()).toBe(true);
+
+    await page.getByRole("switch", { name: "자동화" }).click();
+    await save.click();
+    await expect(page.getByText("저장했어요. 자동화는 꺼져 있어요.")).toBeVisible();
+    await expect(banner).toHaveCount(0);
+  });
+
+  test("실물: 펌프가 쉬는 중이면 3분 쉼을 알리고, 흙 수분 기준을 지금 값보다 높여 저장하면 할 일 4에 체크", async ({ page }) => {
+    await lockRoom(page);
+    await blockNonGet(page);
+    const dev: Dev = { auto_on: true, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false };
+    await mockBoard(page, dev, { soil: 47, pump_ran: true }, 30_000); // 30초 전에 물을 줬다
+    await page.route("**/api/device", async (r) => {
+      if (r.request().method() !== "POST") return r.abort();
+      Object.assign(dev, (r.request().postDataJSON() as { patch: Partial<Dev> }).patch);
+      return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([dev]) });
+    });
+    await page.goto("/control/auto");
+    await expect(page.getByTestId("act-soil")).toHaveText(/^쉬는 중 \d+초$/);
+    await expect(page.getByText("물을 준 뒤 3분은 쉬어요(물 넘침 방지).")).toBeVisible();
+
+    const task4 = page.getByRole("listitem").filter({ hasText: "흙 수분 기준을 지금 값보다 높여 저장해 보세요" });
+    await expect(task4).toHaveAttribute("data-done", "false");
+    await page.getByLabel("흙 수분 기준값").fill("60");
+    await page.getByRole("button", { name: "보드에 저장" }).click();
+    await expect(page.getByText("저장했어요. 몇 초 안에 보드가 반응해요.")).toBeVisible();
+    await expect(task4).toHaveAttribute("data-done", "true");
   });
 });

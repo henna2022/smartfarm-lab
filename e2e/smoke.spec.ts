@@ -1629,6 +1629,25 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.quiz.total).toBe(QUIZ_COUNT);
     expect(state.quiz.score).toBeGreaterThanOrEqual(0);
     expect(state.quiz.score).toBeLessThanOrEqual(QUIZ_COUNT);
+    await expect(page.getByText(/^최고 점수/)).toHaveCount(0); // 첫 채점엔 이번 점수만
+  });
+
+  test("7b. 퀴즈 — 다시 풀어 낮게 나와도 최고 점수가 남고, 선생님 확인에도 최고 점수", async ({ page }) => {
+    await lockRoom(page);
+    await page.addInitScript(
+      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
+      [STATE_KEY, { ...seededState(), quiz: { score: 9, total: 10, at: new Date().toISOString() } }] as const
+    );
+    await page.goto("/control/quiz");
+    await expect(page.getByText("최고 점수 9/10")).toBeVisible();
+    const fieldsets = page.locator("fieldset");
+    for (let i = 0; i < 10; i++) await fieldsets.nth(i).locator("label").first().click(); // 1번 첫 보기 O 는 오답 → 9점 이하
+    await page.getByRole("button", { name: "채점하기" }).click();
+    await expect(page.getByText("이번 점수")).toBeVisible();
+    await expect(page.getByText("최고 점수 9/10")).toBeVisible();
+    expect((await readState(page)).quiz.score).toBe(9);
+    await page.getByRole("button", { name: "선생님 확인" }).click();
+    await expect(page.getByText("최고 9/10")).toBeVisible();
   });
 
   test("8. 초기화 — 키·상태 시드 후 '이 방 초기화'로 모두 삭제, 방 잠금도 풀려 방 선택 화면으로", async ({
