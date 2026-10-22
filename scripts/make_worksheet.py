@@ -794,8 +794,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     write_box(doc, "보류 1장이 6점이면 가장 좋은 기준은 ( 올라간다 / 내려간다 ). 그 이유는?",
               height_cm=2.4 if key else 3.0)
     A("내려간다. 보류가 비싸지면 기준을 낮춰야 비용이 줄어듦. 위 예로는 60·56·54·64·96점 → 75%.")
-    bullet(doc, f"신뢰도가 p인 사진을 판정하면 예상 손해는 (1 − p) × 10점, 보류하면 3점. 둘이 같아지는 p = {BLANK} %  ·  "
-                f"기준 75%는 보류 1장을 {BLANK} 점으로 본 셈")
+    bullet(doc, f"신뢰도가 p인 사진을 판정하면 예상 손해는 (1 − p) × 10점, 보류하면 3점. 둘이{NBSP}같아지는{NBSP}p{NBSP}={NBSP}{BLANK}{NBSP}%  ·  "
+                f"기준 75%는 보류{NBSP}1장을{NBSP}{BLANK}{NBSP}점으로 본 셈")
     A("70% · 2.5점. (1 − p) × 10 = 3 → p = 0.7, (1 − 0.75) × 10 = 2.5. 표에서 고른 기준과 달라도 정상.")
     bullet(doc, f"⑥ learningRate 를 0.1 로 올려 다시 학습했을 때 loss는 어떻게 되나요?{NBSP}{BLANK*6}")
     # 「7.8」이 줄 끝 소수점 뒤에서 갈렸다(ko-KR 줄바꿈이라 WJ 로도 못 막음). 실측 줄을 직접 내린다
