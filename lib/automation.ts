@@ -118,13 +118,14 @@ export interface AutoSensors {
 export function decide(prev: AutoActuators, s: AutoSensors, th: Thresholds, now: number): { next: AutoActuators; pumped: boolean } {
   let { led, fan, lastPumpAt, runs } = prev;
   let pumped = false;
+  // 끄는 값은 0~100 안으로 자른다(펌웨어와 같게). 안 자르면 밝기 기준 98 은 101%, 습도 기준 2 는 -1% 라 영영 안 꺼진다
   if (s.light != null) {
     if (s.light < th.light_th) led = true;
-    else if (s.light >= th.light_th + AUTO_HYST) led = false;
+    else if (s.light >= Math.min(th.light_th + AUTO_HYST, 100)) led = false;
   }
   if (s.hum > th.hum_th) fan = true;
-  else if (s.hum <= th.hum_th - AUTO_HYST) fan = false;
-  if (s.soil >= th.soil_th + AUTO_HYST) runs = 0;
+  else if (s.hum <= Math.max(th.hum_th - AUTO_HYST, 0)) fan = false;
+  if (s.soil >= Math.min(th.soil_th + AUTO_HYST, 100)) runs = 0;
   if (s.soil < th.soil_th && runs < AUTO_PUMP_MAX_RUNS && (lastPumpAt == null || now - lastPumpAt >= AUTO_PUMP_COOLDOWN_MS)) {
     runs += 1;
     lastPumpAt = now;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
+import { AUTO_DEFAULTS } from "@/lib/automation";
 import type { ResetTarget, ResetCode } from "./types";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -229,10 +230,11 @@ export async function POST(req: NextRequest) {
   //   지운 것(물 안 나옴)으로 본다. anon 은 이 칸 쓰기 권한이 없고, migration-010 전 DB 에는 칸이 없어 400 이면 빼고 다시 보낸다.
   //   STEP 4 자동화(auto_on, migration-011)도 서비스 키로 끈다 — 켜진 채 남으면 보드가 흙이 마를 때마다 스스로 급수한다.
   //   anon 은 이 칸도 쓰기 권한이 없다(남으면 아래 「더러운 보드」 검사가 알린다). 칸이 없는 DB(400)는 011 → 010 순으로 빼고 다시 보낸다.
+  //   STEP 4 기준값(light_th·hum_th·soil_th, 011)도 기본값 40·70·40 으로 되돌린다. 앞 반이 바꾼 값으로 다음 반이 시작하지 않게.
   const devReset = { led_on: false, fan_on: false, pump_on: false, lcd_name: null, probe_pin: null };
   const patchDevices = (body: object) =>
     call("devices?id=like.esp32-*", { method: "PATCH", body: JSON.stringify(body) });
-  let devPatch = await patchDevices(SERVICE_KEY ? { ...devReset, cmd_at: null, auto_on: false } : devReset);
+  let devPatch = await patchDevices(SERVICE_KEY ? { ...devReset, cmd_at: null, auto_on: false, ...AUTO_DEFAULTS } : devReset);
   if (SERVICE_KEY && devPatch.status === 400) devPatch = await patchDevices({ ...devReset, cmd_at: null });
   if (SERVICE_KEY && devPatch.status === 400) devPatch = await patchDevices(devReset);
   if (!devPatch.ok) {

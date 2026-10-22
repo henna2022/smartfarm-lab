@@ -410,7 +410,7 @@ void handleProbe(int pin) {
 #ifndef AUTO_PUMP_COOLDOWN_MS
 #define AUTO_PUMP_COOLDOWN_MS 180000UL
 #endif
-// 흙이 기준값 + AUTO_HYST 까지 젖지 않은 채 연속으로 이만큼 자동 급수하면 멈춘다.
+// 흙이 min(기준값 + AUTO_HYST, 100) 까지 젖지 않은 채 연속으로 이만큼 자동 급수하면 멈춘다.
 // 센서가 흙 밖으로 빠졌거나 기준값을 100 가까이 올려 두면 3분마다 끝없이 물을 주게 되기 때문(물넘침 방지).
 // 흙이 젖거나 자동화를 껐다 켜면 다시 센다.
 #ifndef AUTO_PUMP_MAX_RUNS
@@ -419,22 +419,29 @@ void handleProbe(int pin) {
 static uint8_t g_autoPumpRuns = 0;
 
 static void autoStep(float hum, int soil, int light) {
+  // 끄는 값은 센서 범위(0~100) 안으로 자른다. 안 자르면 밝기 기준 98 은 101%, 습도 기준 2 는 -1% 가 되어 영영 안 꺼진다.
+  // lib/automation.ts decide() 와 같은 규칙
+  const int ledOffAt  = min(g_lightTh + AUTO_HYST, 100);
+  const int fanOffAt  = max(g_humTh - AUTO_HYST, 0);
+  const int soilWetAt = min(g_soilTh + AUTO_HYST, 100);
   if (LIGHT_PIN >= 0) {
     if (light < g_lightTh) {
       if (!g_ledOn) { setLed(true);  Serial.printf("[AUTO] 밝기 %d%% < %d%% → LED ON\n", light, g_lightTh); }
-    } else if (light >= g_lightTh + AUTO_HYST) {
+    } else if (light >= ledOffAt) {
       if (g_ledOn)  { setLed(false); Serial.printf("[AUTO] 밝기 %d%% → LED OFF\n", light); }
     }
   }
   if (hum > g_humTh) {
     if (!g_fanOn) { setFan(true);  Serial.printf("[AUTO] 습도 %.0f%% > %d%% → FAN ON\n", hum, g_humTh); }
-  } else if (hum <= g_humTh - AUTO_HYST) {
+  } else if (hum <= fanOffAt) {
     if (g_fanOn)  { setFan(false); Serial.printf("[AUTO] 습도 %.0f%% → FAN OFF\n", hum); }
   }
-  if (soil >= g_soilTh + AUTO_HYST) g_autoPumpRuns = 0;
+  if (soil >= soilWetAt) g_autoPumpRuns = 0;
   if (soil < g_soilTh && g_autoPumpRuns < AUTO_PUMP_MAX_RUNS) {
     unsigned long since = millis() - g_pumpLastStartMs;  // 오버플로 안전 (unsigned 뺄셈)
-    if (!g_pumpHasRun || since >= AUTO_PUMP_COOLDOWN_MS) {
+    // 부팅 직후 AUTO_PUMP_COOLDOWN_MS 동안은 자동 급수를 하지 않는다. 급수 횟수·쉼 시각은 RAM 이라
+    // 재부팅(브라운아웃·전원 다시 꽂기)이면 0 이 되어 바로 또 물을 주기 때문. LED·팬은 바로 판단한다
+    if (millis() >= AUTO_PUMP_COOLDOWN_MS && (!g_pumpHasRun || since >= AUTO_PUMP_COOLDOWN_MS)) {
       g_autoPumpRuns++;
       Serial.printf("[AUTO] 흙 수분 %d%% < %d%% → PUMP %lu ms (연속 %u회)\n", soil, g_soilTh,
                     (unsigned long)PUMP_RUN_MS, g_autoPumpRuns);

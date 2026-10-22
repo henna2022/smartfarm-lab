@@ -114,7 +114,7 @@ const QUIZZES_KO: Quiz[] = [
     q: "STEP 4 '흙 수분이 40%보다 낮으면 물을 줘요'에서 40처럼, 보드가 켤지 말지 가르는 값을 무엇이라 할까요?",
     options: ["기준값", "신뢰도", "epoch", "인증키"],
     answer: "기준값",
-    explain: "보드는 측정값을 기준값과 비교해 LED·팬·펌프를 켜고 꺼요. 기준값을 바꿔 저장하면 보드가 바로 그 값으로 판단해요.",
+    explain: "보드는 측정값을 기준값과 비교해 LED·팬·펌프를 켜고 꺼요. 기준값을 바꿔 저장하면 보드가 다음 측정 때부터 그 값으로 판단해요.",
   },
 ];
 
@@ -190,7 +190,7 @@ const QUIZZES_EN: Quiz[] = [
     q: "In STEP 4's 'If soil moisture is below 40%, water for 4 s', what do we call a value like 40 that decides whether the board switches something on?",
     options: ["Threshold", "Confidence", "epoch", "API key"],
     answer: "Threshold",
-    explain: "The board compares each reading with the threshold to switch the LED, fan, and pump. Save a new threshold and the board decides with it right away.",
+    explain: "The board compares each reading with the threshold to switch the LED, fan, and pump. Save a new threshold and the board uses it from the next reading.",
   },
 ];
 

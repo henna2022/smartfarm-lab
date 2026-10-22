@@ -144,7 +144,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 위저드 1단계 — 발급 절차 안내 (항상 통과 가능, 첫 단계라 이전은 잠김)
     await expect(page.getByRole("heading", { name: "인증키 발급받기" })).toBeVisible();
     await expect(prevBtn).toBeDisabled();
-    await expect(page.getByText("인증키 발급 방법 (2분)")).toBeVisible();
+    await expect(page.getByText("인증키 발급 방법", { exact: true })).toBeVisible();
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
 
@@ -357,8 +357,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   });
 
   // 저장 안 한 작업(불러온·찍은 사진, 학습)이 있을 때만 모드 전환·앱 안 링크·새로고침을 묻는다(H3). 모드 전환은 저장 모델이 있으면 그것부터 말한다(H5)
-  test("STEP 2 저장 안 한 사진이 있으면 모드 전환·링크 이동·새로고침 때 묻고, 저장 모델이 있으면 그것부터 말한다", async ({ page }) => {
-    test.setTimeout(180_000);
+  test("STEP 2 저장 안 한 사진이 있으면 모드 전환·링크 이동·브라우저 뒤로·새로고침 때 묻고, 저장 모델이 있으면 그것부터 말한다", async ({ page }) => {
+    test.setTimeout(240_000);
     await lockRoom(page);
     await page.addInitScript(() =>
       localStorage.setItem("dg_model_meta_leaf:1", JSON.stringify({
@@ -376,7 +376,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       await expect.poll(() => dialogs.length).toBeGreaterThan(0);
       return dialogs.shift();
     };
-    await page.goto("/control/yolo");
+    await page.goto("/control"); // 허브 링크로 들어온다(같은 문서 안 이동이라 「뒤로」는 beforeunload 가 아니라 popstate)
+    await page.locator('a[href="/control/yolo"]').first().click();
+    await expect(page).toHaveURL(/\/control\/yolo$/);
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     await page.locator('input[type="file"]').first().setInputFiles("public/train-samples/healthy/healthy_01.jpg");
     await expect(page.getByText("1장", { exact: true })).toBeVisible({ timeout: 120_000 });
@@ -391,12 +393,29 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page).toHaveURL(/\/control\/yolo$/);
     await expect(page.getByText("1장", { exact: true })).toBeVisible();
 
+    // 브라우저 「뒤로」(popstate)도 같은 말로 묻는다(C6). 취소하면 그 자리에 사진 그대로
+    await page.goBack();
+    expect(await nextDialog()).toBe("confirm|페이지를 나가면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 나갈까요?");
+    await expect(page).toHaveURL(/\/control\/yolo$/);
+    await expect(page.getByText("1장", { exact: true })).toBeVisible();
+
     accept = true;
     await page.reload();
     expect(await nextDialog()).toMatch(/^beforeunload\|/);
     // 새로고침으로 사진이 사라져 저장할 것이 없으니 이제는 묻지 않고 나간다
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     await page.getByRole("link", { name: "‹ 뒤로" }).click();
+    await expect(page).toHaveURL(/\/control$/);
+    expect(dialogs).toEqual([]);
+
+    // 「뒤로」에서 확인하면 나간다. beforeunload 로 또 묻지 않는다
+    await page.locator('a[href="/control/yolo"]').first().click();
+    await expect(page).toHaveURL(/\/control\/yolo$/);
+    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
+    await page.locator('input[type="file"]').first().setInputFiles("public/train-samples/healthy/healthy_01.jpg");
+    await expect(page.getByText("1장", { exact: true })).toBeVisible({ timeout: 120_000 });
+    await page.goBack();
+    expect(await nextDialog()).toBe("confirm|페이지를 나가면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 나갈까요?");
     await expect(page).toHaveURL(/\/control$/);
     expect(dialogs).toEqual([]);
   });

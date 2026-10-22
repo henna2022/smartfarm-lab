@@ -113,6 +113,8 @@ type ClassKey = string;
 const clsName = (c: ClassDef, lang: Lang) => (lang === "en" ? c.nameEn : c.name);
 // 방별로 고른 학습 모드(잎/익음). `dg_*:<방>` 꼴이라 방 초기화가 함께 지운다
 const taskKey = (room: string) => `dg_yolo_task:${room}`;
+// 브라우저 「뒤로」 이탈 확인용으로 쌓은 같은 주소 기록의 표시(history.state 칸)
+const LEAVE_GUARD = "dgLeaveGuard";
 // 위저드 위치는 모드마다 따로 — 단계 수가 달라(잎 10·딸기 6) 키를 나눠 쓰면 모드를 바꿀 때 위치가 잘린다.
 //   잎은 예전 키 그대로, 딸기는 `:ripeness` 꼬리(방 초기화 스윕의 `:<방>:` 중간 일치에 걸린다). 방 미정이면 빈 키
 const yoloWizardKey = (room: string, task: TaskKey) => {
@@ -2078,6 +2080,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
   // 페이지를 떠날 때도 묻는다(H3). 앱 안 링크(뒤로·로고·머리글)는 공용 머리글을 고치지 않고 문서 캡처 단계에서 가로채고,
   //   새로고침·탭 닫기는 beforeunload 로 막는다. 묻지 않고 넘기는 건 새 탭으로 여는 클릭과 같은 페이지 주소뿐
+  //   브라우저 「뒤로」(C6): 같은 주소 기록을 하나 더 쌓아 두고, 거기서 물러나는 popstate 때 묻는다. 취소면 다시 쌓아 그 자리에 머물고,
+  //   확인이면 한 번 더 뒤로 가 진짜로 나간다. history.pushState 는 Next 가 감싸 둔 것이라 라우터 상태(__NA·tree)가 함께 복사된다.
+  //   남는 한계: 저장한 뒤나 이 화면에서 새로고침한 뒤에는 쌓아 둔 기록 때문에 「뒤로」를 한 번 더 눌러야 나갈 수 있다
   const leaveMsg = pick(
     lang,
     "페이지를 나가면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 나갈까요?",
@@ -2085,6 +2090,17 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   );
   useEffect(() => {
     if (!unsavedWork) return;
+    let leaving = false;
+    const pushGuard = () => history.pushState({ [LEAVE_GUARD]: true }, "", location.href);
+    if (!(history.state as Record<string, unknown> | null)?.[LEAVE_GUARD]) pushGuard();
+    const onPopState = (e: PopStateEvent) => {
+      if (leaving || (e.state as Record<string, unknown> | null)?.[LEAVE_GUARD]) return;
+      e.stopImmediatePropagation(); // 주소가 그대로라 Next 라우터가 할 일이 없다(캡처 단계라 Next 의 popstate 보다 먼저 온다)
+      if (window.confirm(leaveMsg)) {
+        leaving = true;
+        history.back();
+      } else pushGuard();
+    };
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
@@ -2097,14 +2113,17 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       }
     };
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (leaving) return; // 「뒤로」에서 이미 물었다
       e.preventDefault();
       e.returnValue = ""; // 옛 크롬은 이 값이 있어야 묻는다
     };
     document.addEventListener("click", onClick, true);
     window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("popstate", onPopState, true);
     return () => {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("popstate", onPopState, true);
     };
   }, [unsavedWork, leaveMsg]);
 

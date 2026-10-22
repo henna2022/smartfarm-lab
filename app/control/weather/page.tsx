@@ -632,7 +632,7 @@ export default function WeatherStationPage() {
           <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
             <p className="inline-flex items-center gap-1.5 text-sm font-extrabold text-g1 mb-3">
               <KeyRound className="w-4 h-4 shrink-0" />
-              {pick(lang, "인증키 발급 방법 (2분)", "How to get an API key (2 min)")}
+              {pick(lang, "인증키 발급 방법", "How to get an API key")}
             </p>
             <ol className="space-y-3">
               {KEY_STEPS.map((s, i) => (

@@ -154,6 +154,11 @@ test("decide: 켜는 쪽은 기준값 그대로, 끄는 쪽은 3%p 더, 펌프�
   const wet = d({ ...dry, soil: 43 }, s.next, 1000 + 9 * AUTO_PUMP_COOLDOWN_MS);
   expect(wet.next.runs).toBe(0);
   expect(d(dry, wet.next, 1000 + 10 * AUTO_PUMP_COOLDOWN_MS).pumped).toBe(true);
+
+  // 끄는 값은 0~100 안으로 자른다(C4): 밝기 기준 98 은 100 에서, 습도 기준 2 는 0 에서 끄고, 흙 기준 99 는 100 에서 다시 센다
+  const edge = { light_th: 98, hum_th: 2, soil_th: 99 };
+  const e = decide({ led: true, fan: true, lastPumpAt: 0, runs: 3 }, { light: 100, hum: 0, soil: 100 }, edge, 0).next;
+  expect([e.led, e.fan, e.runs]).toEqual([false, false, 0]);
 });
 
 // ━━━ 3) 화면 /control/auto ━━━
@@ -219,6 +224,17 @@ test.describe("화면 /control/auto", () => {
     // 완료는 STEP 4 스테이션 상태(허브 4/4 → AI 성능 대결)
     const st = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_sim_state:1") ?? "{}").stations?.auto);
     expect(st).toEqual({ active: true, payload: { auto_on: true, light_th: 40, hum_th: 70, soil_th: 55 } });
+  });
+
+  test("실물: 밝기 칸이 빈 측정값(예전 펌웨어)이면 자동화가 돌지 않는다고 알리고 「자동화 켜짐」을 보이지 않는다", async ({ page }) => {
+    await lockRoom(page);
+    await blockNonGet(page);
+    await mockBoard(page, { auto_on: true, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false }, { light: null, led_on: null, fan_on: null, pump_ran: null });
+    await page.goto("/control/auto");
+    await expect(page.getByTestId("now-soil")).toHaveText("47%");
+    await expect(page.getByText("이 보드는 예전 펌웨어라 자동화가 돌지 않아요. 선생님께 알려요.")).toBeVisible();
+    await expect(page.getByText("보드: 예전 펌웨어")).toBeVisible();
+    await expect(page.getByText("보드: 자동화 켜짐")).toHaveCount(0);
   });
 
   test("실물: 서버가 꺼진 보드로 거절하면 이유를 보인다", async ({ page }) => {
@@ -292,6 +308,34 @@ test.describe("화면 /control/auto", () => {
     await save.click();
     await expect(page.getByText("저장했어요. 자동화는 꺼져 있어요.")).toBeVisible();
     await expect(banner).toHaveCount(0);
+  });
+
+  test("체험: 연속 급수 3번에서 멈춘 뒤 자동화를 껐다 켜 저장하면 다시 센다(펌웨어와 같게)", async ({ page }) => {
+    await page.clock.install();
+    await lockRoom(page);
+    await blockNonGet(page);
+    await mockBoard(page, { auto_on: false, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false }, {}, 600_000);
+    await page.goto("/control/auto");
+    await expect(page.getByText("체험 모드", { exact: true })).toBeVisible();
+    const save = page.getByRole("button", { name: "보드에 저장" });
+    const autoSwitch = page.getByRole("switch", { name: "자동화" });
+    const pump = page.getByTestId("act-soil");
+
+    await page.getByLabel("흙 수분 기준값").fill("95"); // 가짜 흙은 80 까지만 젖어 기준+3 에 못 닿는다
+    await autoSwitch.click();
+    await save.click();
+    await page.clock.runFor(2000);
+    await expect(pump).toHaveText("방금 물을 줬어요");
+    await page.clock.runFor(10 * 60_000); // 3분마다 한 번씩 세 번 주고 멈춘다
+    await expect(pump).toHaveText("대기");
+
+    await autoSwitch.click();
+    await save.click();
+    await expect(page.getByText("저장했어요. 자동화는 꺼져 있어요.")).toBeVisible();
+    await autoSwitch.click();
+    await save.click();
+    await page.clock.runFor(2000);
+    await expect(pump).toHaveText("방금 물을 줬어요");
   });
 
   test("실물: 펌프가 쉬는 중이면 3분 쉼을 알리고, 흙 수분 기준을 지금 값보다 높여 저장하면 할 일 4에 체크", async ({ page }) => {

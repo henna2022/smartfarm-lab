@@ -296,6 +296,10 @@ function AutoLab({
     return () => clearInterval(t);
   }, [real]);
 
+  const stale = real && (pollFails >= 3 || live.ageSec == null || live.ageSec > FRESH_SEC);
+  // 밝기 칸이 빈 측정값 = STEP 4판 이전 펌웨어. 자동화 칸을 읽지 않아 LED·팬·펌프 모두 자동화가 돌지 않는다
+  const oldFw = real && !stale && live.light == null;
+
   const changedKeys = (Object.keys(draft) as (keyof AutoSettings)[]).filter((k) => draft[k] !== saved[k]);
   const dirty = changedKeys.length > 0;
 
@@ -311,6 +315,8 @@ function AutoLab({
         if (row) next = { auto_on: row.auto_on, light_th: row.light_th, hum_th: row.hum_th, soil_th: row.soil_th };
       }
       setSaved(next);
+      // 체험 보드도 펌웨어처럼 자동화를 껐다 켜면 연속 급수 횟수를 다시 센다(firmware/src/main.cpp pollControl AUTO 바뀜)
+      if (next.auto_on !== sim.current.saved.auto_on) sim.current.act = { ...sim.current.act, runs: 0 };
       sim.current.saved = next;
       if (changedKeys.some((k) => k !== "auto_on")) changedTh.current = true;
       if (changedTh.current && next.auto_on && !done) {
@@ -321,7 +327,7 @@ function AutoLab({
         ok: true,
         text: !next.auto_on
           ? pick(lang, "저장했어요. 자동화는 꺼져 있어요.", "Saved. Automation is off.")
-          : real
+          : real && !oldFw
             ? pick(lang, "저장했어요. 몇 초 안에 보드가 반응해요.", "Saved. The board reacts within a few seconds.")
             : pick(lang, "저장했어요.", "Saved."),
       });
@@ -332,7 +338,6 @@ function AutoLab({
     }
   };
 
-  const stale = real && (pollFails >= 3 || live.ageSec == null || live.ageSec > FRESH_SEC);
   const pumpLeftSec =
     live.lastPumpAt != null ? Math.ceil((AUTO_PUMP_COOLDOWN_MS - (now - live.lastPumpAt)) / 1000) : 0;
   const justWatered = live.lastPumpAt != null && now - live.lastPumpAt < 15_000;
@@ -444,8 +449,10 @@ function AutoLab({
                     {actOn == null ? pumpText : onOff(actOn)}
                   </span>
                 </div>
-                {sense === "light" && live.light == null && real && !stale && (
-                  <p className="text-xs text-txt3">{pick(lang, "조도센서가 없어 LED는 자동화에서 빠져요", "No light sensor, so the LED isn't automated")}</p>
+                {sense === "light" && oldFw && (
+                  <p className="text-sm font-bold text-[#B45309]">
+                    {pick(lang, "이 보드는 예전 펌웨어라 자동화가 돌지 않아요. 선생님께 알려요.", "This board has old firmware, so automation won't run. Tell your teacher.")}
+                  </p>
                 )}
               </div>
             );
@@ -499,8 +506,12 @@ function AutoLab({
           >
             {saving ? pick(lang, "저장 중…", "Saving…") : pick(lang, "보드에 저장", "Save to board")}
           </button>
-          <span className={`order-3 col-span-2 sm:order-2 text-sm ${saved.auto_on ? "text-g1" : "text-txt3"}`}>
-            {saved.auto_on ? pick(lang, "보드: 자동화 켜짐", "Board: automation on") : pick(lang, "보드: 자동화 꺼짐", "Board: automation off")}
+          <span className={`order-3 col-span-2 sm:order-2 text-sm ${oldFw ? "text-[#B45309]" : saved.auto_on ? "text-g1" : "text-txt3"}`}>
+            {oldFw
+              ? pick(lang, "보드: 예전 펌웨어", "Board: old firmware")
+              : saved.auto_on
+                ? pick(lang, "보드: 자동화 켜짐", "Board: automation on")
+                : pick(lang, "보드: 자동화 꺼짐", "Board: automation off")}
           </span>
         </div>
         {msg && (

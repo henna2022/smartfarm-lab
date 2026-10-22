@@ -223,7 +223,7 @@ const COPY = {
     teacherRoom: "교사용 방 열기",
     teacherRoomNote: "보드 없이 STEP 2 같은 화면 시연에 씁니다. 리더보드 · 자리 코드 · AI 성능 대결 순위에 오르지 않습니다.",
     // 방 번호는 PC(크롬 프로필)에 하나만 저장되고 열린 창이 모두 함께 쓴다(lib/sim.ts storage 동기화)
-    teacherRoomSwitch: "방은 PC 하나에 하나입니다. 이 버튼이나 다른 방을 열면 이 PC에 열린 창이 모두 그 방으로 바뀝니다. 다른 방에서 익음 학습을 준비했다면 이 버튼으로 0번에 돌아온 뒤 수업을 시작합니다.",
+    teacherRoomSwitch: "교사용 방은 선택입니다. 방은 PC 하나에 하나라, 이 버튼이나 다른 방을 열면 이 PC에 열린 창이 모두 그 방으로 바뀝니다.",
     boardOk: (s: number) => `응답 ${s}초 전`,
     boardQuiet: (s: number) => `조용함 ${s}초`,
     boardNone: "응답 없음",
@@ -332,7 +332,7 @@ const COPY = {
     boardDesc: "When each room's board last sent a reading to the cloud database. Press a cell to see the latest values and device state.",
     teacherRoom: "Open the teacher room",
     teacherRoomNote: "For on-screen demos such as STEP 2, with no board attached. Not counted on the leaderboard, seat codes or AI battle rankings.",
-    teacherRoomSwitch: "A PC has one room at a time. Opening this button or another room switches every open window on this PC to that room. If you prepared the ripeness demo in another room, come back to room 0 with this button before class starts.",
+    teacherRoomSwitch: "The teacher room is optional. A PC has one room at a time, so opening this button or another room switches every open window on this PC to that room.",
     boardOk: (s: number) => `Seen ${s}s ago`,
     boardQuiet: (s: number) => `Quiet ${s}s`,
     boardNone: "No response",
