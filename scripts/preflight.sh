@@ -35,8 +35,8 @@ npm run test:mobile --silent >/dev/null 2>&1 && ok "375px 통과" || bad "375px 
 printf "\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
 if [ "$FAIL" -eq 0 ]; then
   printf "기술 점검 전부 통과. 수업 준비 완료\n"
-  printf "   남은 수동 항목(교안 3절): 학생 PC 접속 테스트 · 학생 PC 브라우저 저장(IndexedDB) 점검 · 방 배정표(부록 D) · 견본 키 게시 · 프로젝터 확인\n"
+  printf "   남은 수동 항목(교안 3절): 학생 PC 접속 테스트 · 학생 PC 브라우저 저장(IndexedDB) 점검 · 방 배정표(부록 C) · 견본 키 게시 · 프로젝터 확인\n"
 else
-  printf "실패 항목이 있습니다. 위 [실패]를 교안 3절·13절 트러블슈팅과 함께 확인하세요.\n"
+  printf "실패 항목이 있습니다. 위 [실패]를 교안 3절·11절 트러블슈팅과 함께 확인하세요.\n"
   exit 1
 fi

@@ -126,16 +126,16 @@ const ANSWERS = (() => {
 })();
 const BATTLE_MAX = { leaf: ANSWERS.leaf.length * 10, ripeness: ANSWERS.ripeness.length * 10 };
 let battleRows = [
-  [3, 100, 76],
-  [12, 97, 76],
-  [5, 93, 73],
+  [3, 100, 77],   // 점수는 맞힘 10 · 판단보류 7 로 나올 수 있는 값(잎 10장 · 딸기 9장)
+  [12, 97, 77],
+  [5, 94, 74],
   [1, 90, 70],
-  [9, 97, 59],
-  [2, 83, 66],
-  [11, 90, 56],
-  [6, 80, 63],
-  [10, 87, 49],
-  [4, 73, 56],
+  [9, 97, 60],
+  [2, 84, 67],
+  [11, 90, 57],
+  [6, 80, 64],
+  [10, 87, 50],
+  [4, 74, 57],
 ].map(([room, l, r], i) => ({ room, score: l + r, leaf_score: l, ripe_score: r, correct: 0, held: 0, wrong: 0, updated_at: ago(400 - i * 20) }));
 function scorePart(answers, preds) {
   if (!preds) return null;
@@ -1194,7 +1194,7 @@ async function main() {
   // ── cap-board-battle.png — 전자칠판 AI 성능 대결 순위판(1280×720 프로젝터 화면, 문서용 1.2배) ──
   if (want("cap-board-battle")) {
     if (!battleRows.some((r) => r.room === Number(ROOM)))
-      battleRows.push({ room: Number(ROOM), score: 163, leaf_score: 90, ripe_score: 73, correct: 0, held: 0, wrong: 0, updated_at: ago(30) });
+      battleRows.push({ room: Number(ROOM), score: 161, leaf_score: 90, ripe_score: 71, correct: 0, held: 0, wrong: 0, updated_at: ago(30) });
     const ctx = await newCtx(browser, { width: 1280, height: 720 }, { dsf: 1.2 });
     const page = await openPage(ctx, "/teacher/board", "개 방이 도전했어요");
     await page.screenshot({ path: path.join(OUT_DIR, "cap-board-battle.png") });

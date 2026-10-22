@@ -70,6 +70,7 @@ const ICON = {
   eye: `<path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>`,
   sun: `<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`,
   droplet: `<path d="M12 2.5s6.5 7.6 6.5 12a6.5 6.5 0 0 1-13 0c0-4.4 6.5-12 6.5-12Z"/>`,
+  humidity: `<path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>`,
 };
 const icon = (k, size = 28, color = G1, sw = 1.8) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -434,11 +435,13 @@ function prepHtml() {
       "자리 모종 딸기 열매 단계 확인",
       "좌석 · 방 배정표, 인쇄물 준비",
       "2-a 영상 구간 정하기 (대본 2장 여백)",
+      "테스트 모드 익혀 두기 (리허설하는 날)",
     ] },
     { ic: "clock", owner: "user", head: "수업 직전", items: [
-      tech("/teacher 「실습 데이터 초기화」"),
+      "/teacher 「실습 데이터 초기화」",
       "자리 코드표 인쇄 · 자리마다 (날마다 바뀜)",
-      "테스트 모드 익혀 두기",
+      "칠판에 견본 인증키 적기",
+      "물통 수위 · 호스 방향 확인",
       "판서 슬라이드 점검",
       "학생 초기화 안내 준비",
     ] },
@@ -557,7 +560,7 @@ function ruleHtml() {
     </div>`;
   return `<div id="fig" style="width:${W}px;">
     ${row(icon("sun", ICONSZ, G1), "밝기 &lt; 40", "LED 켜기", "bulb")}
-    ${row(icon("sensor", ICONSZ, G1), "습도 &gt; 70", "환기팬 돌리기", "refresh")}
+    ${row(icon("humidity", ICONSZ, G1), "습도 &gt; 70", "환기팬 돌리기", "refresh")}
     ${row(plantIcon(ICONSZ, G1), "흙 수분 &lt; 40", "물 4초 · 3분 쉼", "droplet")}
     <div style="margin-top:16px;font:500 ${SMALL}px 'Paperlogy';color:${GREY};">숫자는 기본 기준값 · 보드가 측정할 때마다 판단</div>
   </div>`;
