@@ -1579,7 +1579,8 @@ def sec8(doc):
         ["30", "한 걸음 더: count(*) · 표 두 개 · 폴링과 푸시 · PWM"],
     ], [2.4, 15.4], num_cols=(0,))
 
-    h2(doc, "학생이 치는 것: 문장 전체 타이핑")
+    h2(doc, "학생이 치는 것: 회색 안내를 따라 문장 전체 타이핑")
+    note(doc, "학생 화면 SQL 칸에 아래 문장이 연한 회색으로 깔리고, 방 번호 · 이름 · 핀 · limit 자리만 ___로 비어 있습니다. 학생은 그 위에 따라 치고 ___ 자리에 자기 값을 넣습니다. 오타가 난 줄은 회색 안내가 사라집니다.")
     note(doc, "② LCD 이름(영문 · 숫자 16자, id는 내 방 번호)")
     code(doc, "update public.devices set lcd_name = 'RAIM' where id = 'esp32-07';")
     note(doc, "③ GPIO(핀 번호만 바꿔 다섯 번)")
