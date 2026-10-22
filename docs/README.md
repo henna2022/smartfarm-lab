@@ -9,12 +9,12 @@
 | `스마트팜실습실_수업_가이드라인.docx` / `.pdf` | 교안(교사용 운영 매뉴얼) | `python3 scripts/make_guideline.py --pdf` |
 | `스마트팜실습실_활동지.docx` / `.pdf` | 학생 활동지 | `python3 scripts/make_worksheet.py --pdf` (답지와 한 소스) |
 | `스마트팜실습실_활동지_답지.docx` / `.pdf` | 교사용 답지 | 위와 같음 |
-| `worksheet-img/` | 활동지에 실리는 그림(오늘의 지도 · URL 해부 · 순환도 · 잎/흙 아이콘). 덱과 같은 Paperlogy 서체 | `node scripts/make_worksheet_figs.mjs` (활동지를 다시 만들기 전에) |
+| `worksheet-img/` | 활동지에 실리는 그림(빈 좌표축 · URL 해부 · 아이콘). 덱과 같은 Paperlogy 서체 | `node scripts/make_worksheet_figs.mjs` (활동지를 다시 만들기 전에) |
 | `스마트팜실습실_사용설명서.pdf` | 강사용 수업 진행·사용 설명서 | `manual/사용설명서.html` → `node scripts/make_manual.mjs` |
-| `guide-img/*.png` | 교안·설명서·활동지가 함께 쓰는 그림 13장(수업 흐름·준비 시간표·문제 해결 등) | `node scripts/make_guide_figs.mjs` |
-| `guide-img/cap/` | 교안·설명서에 실리는 앱 화면 캡처 | 개발 서버를 띄운 뒤 `E2E_BASE_URL=… node scripts/make_guide_captures.mjs [그림 이름]`, 캡스톤 ③·④⑤, 선생님 시험·대결 화면, 자리 코드표·자리 코드 칸은 `BASE=… node scripts/make_capstone_captures.mjs [student teacher tools board codes]`(쓰기 차단, 점수·코드는 화면 예시) |
+| `guide-img/*.png` | 교안·설명서·활동지가 함께 쓰는 그림 13장(수업 흐름 · 데이터 길 · 책상 위 구성 · 방 배정 · AI 학습 흐름 · 전이학습 · 과적합 · 혼동행렬 · 판단보류 · 준비 순서 · 문제 해결 · SQL 여러 줄 · STEP 4 규칙 세 줄) | `node scripts/make_guide_figs.mjs` |
+| `guide-img/cap/` | 교안·설명서에 실리는 앱 화면 캡처(허브 · STEP 2 두 모델 · 카메라 판정 · STEP 3 SQL · STEP 4 자동화 · AI 성능 대결 · 선생님 화면 · 전자칠판 · 자리 코드표) | 개발 서버를 띄운 뒤 `E2E_BASE_URL=… node scripts/make_guide_captures.mjs [묶음 이름]`(쓰기 차단, 점수·코드·측정값은 화면 예시) |
 | `스마트팜실습실_방배정표_인쇄용.pdf` | 좌석·방(보드) 배정표(1쪽) | 교안 부록 C와 같은 본문을 장 번호 없는 한 쪽 문서로: `python3 scripts/make_roomsheet.py` |
-| `스마트팜실습실_딸기익음_사진.pdf` | 3시간판 딸기 익음 확장용 A4 한 장(자리마다, 컬러 인쇄) | `print/딸기익음_사진.html` → `node scripts/make_ripe_sheet.mjs` (사진은 `public/train-samples/{unripe,half,ripe}`) |
+| `스마트팜실습실_딸기익음_사진.pdf` | 꾸러미 09: 딸기 익음 사진 예비용 A4 한 장(모종에 없는 익음 단계, 자리마다 컬러 인쇄) | `print/딸기익음_사진.html` → `node scripts/make_ripe_sheet.mjs` (사진은 `public/train-samples/{unripe,half,ripe}`) |
 | `스마트팜실습실_바뀐점_한눈에.pdf` | 꾸러미 10: 강사님용 9월판 대비 바뀐 점(A4 가로 2쪽) | `delivery/10_바뀐 점 한눈에(9월판 대비).html` → `node scripts/make_manual.mjs "docs/delivery/10_바뀐 점 한눈에(9월판 대비).html" docs/스마트팜실습실_바뀐점_한눈에.pdf` (넘치면 실패) |
 | `스마트팜실습실_웹페이지_지도.pdf` | 꾸러미 11: 앱 페이지 주소와 할 수 있는 일(A4 가로 1쪽) | `delivery/11_웹 페이지 지도.html` → `node scripts/make_manual.mjs "docs/delivery/11_웹 페이지 지도.html" docs/스마트팜실습실_웹페이지_지도.pdf` (넘치면 실패) |
 | `스마트팜실습실_수업대본.md` | 읽고 진행하는 줄글 대본 | `python3 scripts/make_daebon_docx.py --out <경로>.docx`로 docx 변환(꾸러미 07은 아래 make_bundle.sh가 만듦) |
