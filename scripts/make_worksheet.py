@@ -879,28 +879,18 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     write_box(doc, "버튼을 누르면 실물은 몇 초 뒤에 반응합니다. 왜 바로가 아닐까요? (명령이 거치는 곳)",
               height_cm=2.2 if key else 3.0)
     A("보통 10초 안팎. 명령이 데이터베이스를 거치고 보드가 주기적으로 읽어 가기 때문(폴링).")
-    # 앱 순서(⑤ 원격 제어 → ⑥ SELECT)대로 폴링 문항 뒤에 둔다. 한 걸음 더 ①·②도 이 그림을 쓴다.
+    # 앱 순서(⑤ 원격 제어 → ⑥ SELECT)대로 폴링 문항 뒤에 둔다. 한 걸음 더 COUNT(*)도 이 그림을 쓴다.
     guide_figure(doc, "sql.png", 13.0 if key else 16.8, label="SQL 문장 읽는 법")
 
     deeper(doc, "보드와 데이터베이스의 속사정")
     # 한 줄로 이으면 「초당 ⏎ ___ 개」로 갈렸다. 계산 줄을 직접 내린다
-    _p_count = bullet(doc, f"① COUNT(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄\n"
-                f"→ 늘어난 수 ÷ 30 = 초당 {BLANK} 개")
+    bullet(doc, f"COUNT(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄\n"
+           f"→ 늘어난 수 ÷ 30 = 초당 {BLANK} 개")
     write_box(doc, "설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유", height_cm=1.6 if key else 2.4, indent=0.7)
-    # 답지는 답 줄 때문에 한 걸음 더 전체가 한 덩어리로 다음 쪽에 넘어가 끝 두 문항만 또 그다음 쪽에 남았다.
-    # 답지에서만 ① 계산 줄과 그 아래 쓰기 칸 사이에서 쪽이 나뉠 수 있게 묶음을 푼다.
-    _p_count.paragraph_format.keep_with_next = not key
     A(f"예) 300 → 310이면 10 ÷ 30 ≈ 0.3/초(보통 3초 안팎에 한 줄). 수업 직전 초기화가 측정값을 지워 COUNT(*) 결과는 수백{WJ}~{WJ}천대. "
       "이유에 ‘보드가 한 번에 한 가지 일만 한다(블로킹)’ "
       "또는 ‘보낼 때마다 서버와 새로 연결한다’가 있으면 정답.")
-    # ②·③은 쓰기 칸을 표·상자로 넓혀 둔다(밑줄 한 줄이면 이 묶음만 다음 쪽에 몇 줄로 남았다).
-    para(doc, "② 표가 두 개인 이유: 표마다 하는 일을 적습니다",
-         size=11, before=20, after=8, indent=0.35).paragraph_format.keep_with_next = True
-    grid(doc, ["표", "하는 일"], [["sensor_readings", ""], ["devices", ""]], widths=[4.6, 12.4])
-    A("sensor_readings = 측정값을 계속 쌓음 · devices = 현재 상태를 덮어씀.")
-    # 푸시·PWM 은 웹 화면에 없고 학생이 하는 활동도 아니라 뺐다(2026-10-22). 폴링은 ① 내 보드 확인 화면에 나온다.
-    bullet(doc, f"③ 앱이 2초마다 ‘새 거 있어요?’ 하고 묻는 방식의 이름{NBSP}{BLANK*2}")
-    A("폴링(① 내 보드 확인 화면 「이 화면은 2초마다 새 줄을 확인해요(폴링)」).")
+    # 표가 두 개인 이유 · 폴링 이름 · 푸시 · PWM 은 웹 화면에 없는 이야기라 뺐다(2026-10-22).
 
     # ── 활동 4 ─────────────────────────────────────────
     # 미니 캡스톤 자동화. 수치는 펌웨어(firmware/src/main.cpp autoStep)와 같다: 펌프 4초 뒤 180초 쉼·연속 3회 한도.
