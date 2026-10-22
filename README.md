@@ -57,7 +57,7 @@ vercel --prod     # 배포
 
 - **`npm run preflight`(e2e 회귀 포함)는 `/teacher` 「실습 데이터 초기화」보다 먼저 돌립니다.** 수업 전 순서는 preflight → 초기화입니다. 초기화 뒤에 돌리면 회귀 시험 점수가 운영 리더보드에 남을 수 있었습니다.
 
-- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·AI 성능 대결·퀴즈·초기화 흐름을 검증합니다. 11개 파일 123개(기본 실행 98 · 접근성 12 · 모바일 12 · 서버 검증 1, 기준: 2026-10-21 개편 통합)입니다. `test:e2e`는 smoke 47·AI 성능 대결 9·STEP 4 자동화 8·정답 채우기 7·교사용 방 3·교사 화면 3·관리 화면 8·펌프 판정 11·테스트 모드 페이지 2, 모두 98개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 아래 서버 검증 시험 1개는 `test:probes`로만 돕니다. 개수는 `npx playwright test --list`(서버 검증을 뺀 122개)에 `SERVER_PROBES=1 npx playwright test --list`(1개)를 더해 다시 셉니다.
+- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·AI 성능 대결·퀴즈·초기화 흐름을 검증합니다. 11개 파일 134개(기본 실행 109 · 접근성 12 · 모바일 12 · 서버 검증 1, 기준: 2026-10-22 최종 검토 반영)입니다. `test:e2e`는 smoke 50·AI 성능 대결 12·STEP 4 자동화 12·정답 채우기 7·교사용 방 4·교사 화면 3·관리 화면 8·펌프 판정 11·테스트 모드 페이지 2, 모두 109개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 아래 서버 검증 시험 1개는 `test:probes`로만 돕니다. 개수는 `npx playwright test --list`(서버 검증을 뺀 133개)에 `SERVER_PROBES=1 npx playwright test --list`(1개)를 더해 다시 셉니다.
 
 - **서버 검증 시험 1개**(`e2e/teacher-room.spec.ts`의 교탁 보드 esp32-00 명령)는 막을 수 없는 진짜 POST 를 보내 서버가 DB 에 닿기 전에 거절하는지 봅니다. 로컬 서버도 운영 교육용 DB 키를 쓰므로, 거절 로직이 회귀하면 쓰기가 운영 DB·보드로 나갈 수 있습니다. AI 성능 대결 점수 검사는 서버에 보내지 않는 Node 함수 시험(`app/api/battle/check`)으로, 초기화·펌프 판정은 라우트 함수를 Node 에서 직접 부르는 시험(`e2e/pump-lock.spec.ts`)으로 따로 봅니다. 그래서 `playwright.config.ts`가 이 시험을 기본 실행(로컬·운영 모두)에서 빼고, `npm run test:probes`(`SERVER_PROBES=1`)일 때만 이것만 돌립니다. `app/api/device`·`test-mode`의 거절 검사를 고친 날, 로컬에서만 돌립니다.
 

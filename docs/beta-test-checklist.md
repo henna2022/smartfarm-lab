@@ -31,7 +31,7 @@
 
 - [x] 커밋·푸시 완료(2026-07-26, `real-lab`): 보안(서버 경유 쓰기·migration 004·005), `/teacher` 분리, 캡스톤 온도 조건 분리, QA 반영 수정 2건
 - [x] **프로덕션 배포 완료**(2026-07-26): 배포본 상대 회귀 42종 통과, `/teacher`·`/api/device`·`/api/reset`·`/api/test-mode` 정상 응답 확인
-- [x] 검증 통과: tsc·lint·build, 로컬·프로덕션 회귀 각각 전량(2026-07-26 당시 42종), 접근성 위반 0건. 지금 회귀 시험은 11개 파일 132개(묶음으로는 기본 실행 107 · 접근성 12 · 모바일 12 · 서버 검증 1, 기준: 2026-10-22 `npx playwright test --list`, 파일별 개수는 저장소 README). `npm run test:e2e`는 a11y·mobile과 서버 검증 시험을 뺀 107개만 돌린다(a11y·mobile은 `A11Y=1`·`MOBILE=1`이 없으면 건너뜀). 접근성·375px는 `npm run test:a11y`·`npm run test:mobile`로 따로 돌린다. 서버 검증 시험(교탁 보드 esp32-00 명령 거절)은 막지 않은 POST 가 운영 DB 키를 가진 서버로 나가므로, `app/api/device`·`test-mode`의 거절 검사를 고친 날에만 로컬에서 `npm run test:probes`로 돌린다
+- [x] 검증 통과: tsc·lint·build, 로컬·프로덕션 회귀 각각 전량(2026-07-26 당시 42종), 접근성 위반 0건. 지금 회귀 시험은 11개 파일 134개(묶음으로는 기본 실행 109 · 접근성 12 · 모바일 12 · 서버 검증 1, 기준: 2026-10-22 `npx playwright test --list`, 파일별 개수는 저장소 README). `npm run test:e2e`는 a11y·mobile과 서버 검증 시험을 뺀 109개만 돌린다(a11y·mobile은 `A11Y=1`·`MOBILE=1`이 없으면 건너뜀). 접근성·375px는 `npm run test:a11y`·`npm run test:mobile`로 따로 돌린다. 서버 검증 시험(교탁 보드 esp32-00 명령 거절)은 막지 않은 POST 가 운영 DB 키를 가진 서버로 나가므로, `app/api/device`·`test-mode`의 거절 검사를 고친 날에만 로컬에서 `npm run test:probes`로 돌린다
 - [x] 배포 후 `npm run test:e2e:prod` 재실행: 전량 통과(당시 42종)
 - [ ] 배포본에서 신규 화면 육안 확인: `/teacher` 접속, 리더보드 표시, 초기화 패널 PIN 입력
 
