@@ -23,6 +23,33 @@ test("교사용 방 — /teacher 링크로만 들어가고, 학생 방 고르기
   await expect(page.getByText("교사용 방", { exact: true }).first()).toBeVisible();
 });
 
+test("?room — 이 PC에 고른 방과 다르면 묻고, 취소하면 지금 방 그대로·주소의 room 은 지운다", async ({ page }) => {
+  await page.goto("/control");
+  await page.evaluate(() => localStorage.setItem("dg_sim_room", "12"));
+  const asked: string[] = [];
+  page.once("dialog", (d) => (asked.push(d.message()), d.dismiss()));
+  await page.goto("/control?room=13");
+  await expect.poll(() => asked).toEqual(["이 PC는 12번 방이에요. 13번 방으로 바꿀까요?"]);
+  await expect(page.getByText("12번 방 · 보드 esp32-12").first()).toBeVisible();
+  await expect.poll(() => new URL(page.url()).search).toBe("");
+  expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("12");
+
+  // 「교사용 방 열기」(?room=0) — 확인을 누르면 바뀐다
+  page.once("dialog", (d) => (asked.push(d.message()), d.accept()));
+  await page.goto("/control?room=0");
+  await expect(page.getByText("교사용 방", { exact: true }).first()).toBeVisible();
+  expect(asked[1]).toBe("이 PC는 12번 방이에요. 교사용 방으로 바꿀까요?");
+  await expect.poll(() => new URL(page.url()).search).toBe("");
+
+  // 같은 방이면 묻지 않는다
+  page.on("dialog", (d) => (asked.push(d.message()), d.dismiss()));
+  await page.goto("/control?room=0");
+  await expect(page.getByText("교사용 방", { exact: true }).first()).toBeVisible();
+  await expect.poll(() => new URL(page.url()).search).toBe("");
+  await page.waitForTimeout(500);
+  expect(asked).toHaveLength(2);
+});
+
 test("교사용 방 — AI 성능 대결에는 자리 코드가 없고 대결하지 않는다(순위표로 보내지 않는다)", async ({ page }) => {
   await blockWrites(page);
   const posts: string[] = [];

@@ -510,7 +510,10 @@ export function completedCount(s: RoomState): number {
 //   ▸ 학생은 진입 화면에서 한 번 고르면 그 뒤로 바꿀 수 없다(잠금).
 //   ▸ 선생님용 예외: ① URL ?room=N 으로 덮어쓰기(하드 로드 시 반영),
 //     ② /teacher 화면의 "방 배정 다시 하기"(clearRoom)로 잠금 해제.
+//   ▸ ①은 이 PC에 이미 고른 방과 다르면 묻고 바꾼다(링크 하나로 남의 방이 되지 않게, 2026-10-22).
+//     스냅샷(렌더 중)에서는 묻지 않고 pendingRoom 에 담아 두기만 한다 — 마운트 뒤 resolveRoomQuery 가 한 번 묻는다.
 let currentRoom: string | null = null;
+let pendingRoom: string | null = null;
 const roomListeners = new Set<() => void>();
 
 // ?room 덮어쓰기는 1회용 — 소비했으면 주소에서 지운다. 남겨두면 새로고침 때마다
@@ -536,17 +539,33 @@ function getRoomSnapshot(): string {
     const rawQuery = new URLSearchParams(window.location.search).get("room");
     const fromQuery =
       rawQuery && /^\d+$/.test(rawQuery.trim()) ? String(Number(rawQuery.trim())) : rawQuery;
-    if (fromQuery && isRoomId(fromQuery)) {
+    const saved = safeGet(ROOM_KEY);
+    if (fromQuery && isRoomId(fromQuery) && saved && isRoomId(saved) && saved !== fromQuery) {
+      currentRoom = saved; // 고른 방이 따로 있다 — 바꿀지는 마운트 뒤에 묻는다(주소의 room 은 그때 지운다)
+      pendingRoom = fromQuery;
+    } else if (fromQuery && isRoomId(fromQuery)) {
       currentRoom = fromQuery;
       safeSet(ROOM_KEY, fromQuery);
       stripRoomParam(); // 소비 완료 — 주소에 남은 ?room이 이후 재배정을 되돌리지 않게
     } else {
       if (rawQuery != null) stripRoomParam(); // 못 알아들은 값은 주소에 남기지 않는다
-      const saved = safeGet(ROOM_KEY);
       currentRoom = saved && isRoomId(saved) ? saved : NO_ROOM;
     }
   }
   return currentRoom;
+}
+
+/** ?room 이 고른 방과 달라 미뤄 둔 전환을 마운트 뒤 한 번 처리한다(LabShell).
+ *  ask 가 true 면 바꾸고, 아니면 지금 방 그대로 두고 주소의 room 만 지운다. */
+export function resolveRoomQuery(ask: (from: string, to: string) => boolean) {
+  // 하이드레이션 첫 렌더는 서버 스냅샷만 쓰고, 부모의 스냅샷 확인 effect 는 이 자식 effect 뒤에 돈다 —
+  //   그래서 ?room 을 아직 아무도 안 읽었을 수 있다. 여기서 먼저 읽는다.
+  const from = getRoomSnapshot();
+  const to = pendingRoom;
+  if (to == null) return;
+  pendingRoom = null;
+  if (ask(from, to)) setRoom(to);
+  else stripRoomParam();
 }
 
 /** 현재 잠긴 방 번호 (미배정이면 NO_ROOM) — 훅 밖(가드·이벤트 핸들러)에서 사용 */

@@ -5,8 +5,8 @@
 // 값을 손으로 타이핑한다(checkEnvLine이 대문자·밑줄·등호·따옴표까지 엄격히 본다).
 // 그 값은 이 PC(방별 localStorage)에만 저장되고 네트워크로 전송하지 않는다.
 // 실제 기상청 호출은 서버 프록시 /api/kma가 수행한다(CORS 우회).
-// ⚠ 학생 화면 문구 원칙: '연습이라', '진짜 값은 따로 있다' 류의 김 빼는 표현을 쓰지 않는다.
-//    교사가 질문을 받으면 사실대로 답하도록 교사용 자료(교안·강사 가이드)에만 적어 둔다.
+// ⚠ 학생 화면 문구 원칙: '연습이라' 류의 김 빼는 표현은 쓰지 않는다. 다만 ③ 카드는 학생 키로 연 것처럼
+//    말하지 않는다 — 노란 칸은 키가 주소에 들어가는 모습이고, 실제 요청은 수업 서버의 키로 간다(2026-10-22).
 import { useEffect, useRef, useState } from "react";
 import {
   CloudSun,
@@ -995,13 +995,13 @@ export default function WeatherStationPage() {
             {/* 코드에 키가 들어가는 모습 */}
             <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
               <StepTitle n={1}>
-                {pick(lang, "내 열쇠가 이 문을 열었어요", "My key opened this door")}
+                {pick(lang, "인증키가 요청 주소에 이렇게 들어가요", "This is how the key goes into the request URL")}
               </StepTitle>
               <p className="text-sm text-txt2 mb-3">
                 {pick(
                   lang,
-                  `노란 칸의 값은 .env.local의 ${ENV_VAR_NAME}에서 찾아 왔어요.`,
-                  `The yellow value comes from ${ENV_VAR_NAME} in .env.local.`
+                  `노란 칸은 .env.local의 ${ENV_VAR_NAME} 값이에요. 실제 요청은 수업 서버의 인증키로 보내요.`,
+                  `The yellow value is ${ENV_VAR_NAME} from .env.local. The actual request uses the class server's key.`
                 )}
               </p>
               <CodeView
@@ -1015,7 +1015,7 @@ export default function WeatherStationPage() {
                         { slot: "…", value: lastGrid ? String(lastGrid.nx) : null, tone: "param" },
                         "&ny=",
                         { slot: "…", value: lastGrid ? String(lastGrid.ny) : null, tone: "param" },
-                        '";\nconst res = await fetch(url); // Real request to KMA!',
+                        '";\nconst res = await fetch(url); // Request to KMA',
                       ]
                     : [
                         `// serviceKey = process.env.${ENV_VAR_NAME}\n`,
@@ -1025,13 +1025,13 @@ export default function WeatherStationPage() {
                         { slot: "…", value: lastGrid ? String(lastGrid.nx) : null, tone: "param" },
                         "&ny=",
                         { slot: "…", value: lastGrid ? String(lastGrid.ny) : null, tone: "param" },
-                        '";\nconst res = await fetch(url); // 기상청에 진짜 요청!',
+                        '";\nconst res = await fetch(url); // 기상청에 요청',
                       ]
                 }
               />
               {/* 학생이 .env.local에 쓴 값은 이 PC 밖으로 나가지 않는다(실제 호출은 서버
-                  프록시가 수행). 파란 강조는 nx·ny(내 위치가 바뀐 자리), 노란 강조는
-                  process.env로 찾아 온 값 자리다. */}
+                  프록시가 서버 키로 수행, 부제가 그렇게 말한다). 파란 강조는 nx·ny(내 위치가
+                  바뀐 자리), 노란 강조는 process.env로 찾아 온 값 자리다. */}
             </div>
 
             {/* 실제 호출 — 인증키를 저장해야 잠금이 풀린다 (새로고침 후 키가 지워진 경우 대비) */}

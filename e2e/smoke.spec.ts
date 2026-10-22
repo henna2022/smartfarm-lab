@@ -100,6 +100,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     //    여기서는 1회성으로 저장해 실제 PC와 같은 상태를 만든다)
     await page.goto("/control");
     await page.evaluate(() => localStorage.setItem("dg_sim_room", "2"));
+    page.once("dialog", (d) => d.accept()); // 고른 방과 다르면 묻는다(teacher-room.spec)
     await page.goto("/control?room=5");
     await expect(page.getByText("0 / 4")).toBeVisible();
     await expect(page.getByText("5번 방 · 보드 esp32-05").first()).toBeVisible();
@@ -175,6 +176,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("인증키가 너무 짧아요")).toBeVisible();
     expect(await page.evaluate((k) => localStorage.getItem(k), KMA_KEY)).toBeNull();
 
+    // 한/영 키를 안 누르고 친 값·이름 → 저장하지 않고 한/영 키를 짚는다
+    await input.fill("KMA_SERVICE_KEY=" + "ㅋ".repeat(40));
+    await runBtn.click();
+    await expect(page.getByText("인증키에 한글이 섞였어요. 한/영 키를 누르고 다시 써요.")).toBeVisible();
+    expect(await page.evaluate((k) => localStorage.getItem(k), KMA_KEY)).toBeNull();
+    await input.fill("ㅏㅡㅁ_ㄴㄷㄱ퍋ㄷ_ㅏ됴=TESTKEY1234567890ABCDEF");
+    await runBtn.click();
+    await expect(page.getByText("이름이 한 글자라도 다르면 값을 못 찾아요", { exact: false })).toContainText("한/영 키를 누르고 다시 써요.");
+
     // 이름 오타 → **통과시키면 안 된다.** 4회차에서 고친 「시킨 대로 고치면 통과하며 깨진 값이
     // 저장」 루프가 길이 휴리스틱만으로는 절반밖에 안 막혔다(재검증에서 재현). 세 형태를 못박는다.
     const realKey = "Xk9pQ2v7Lm4Rt8Ns1Wb6Ye3Zh0Ac5Df2Gj9Kl4Mn7Pq0Rs3Tu6Vw9Xyz==";
@@ -217,6 +227,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(
       page.getByRole("heading", { name: "진짜 날씨 받아오기" })
     ).toBeVisible();
+    // 노란 칸은 키가 주소에 들어가는 모습, 실제 요청은 수업 서버 키 — 학생 키로 연 것처럼 말하지 않는다
+    await expect(page.getByText("인증키가 요청 주소에 이렇게 들어가요")).toBeVisible();
+    await expect(page.getByText("실제 요청은 수업 서버의 인증키로 보내요.", { exact: false })).toBeVisible();
+    await expect(page.getByText("내 열쇠가 이 문을 열었어요")).toHaveCount(0);
     await expect(page.getByText("켜짐")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "내 위치 날씨 가져오기" })

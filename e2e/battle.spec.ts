@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { NextRequest } from "next/server";
 import { lockRoom, STATE_KEY, seededState, blockWrites, fakeRoomToken, seedRoomToken } from "./helpers";
 import { roomCodeReady, signRoomToken } from "../lib/roomCode";
 import { scoreExam, type ExamMode } from "../lib/examScore";
@@ -292,17 +293,50 @@ test("자리 코드 — 틀리면 알리고, 맞히면 그 방 표시가 남아 
   await input.fill("12ab345");
   await expect(input).toHaveValue("1234"); // 숫자 4자리만
   await gate.getByRole("button", { name: "코드 확인" }).click();
-  await expect(gate.getByRole("alert")).toHaveText("코드가 맞지 않아요.");
+  await expect(gate.getByRole("alert")).toHaveText("코드가 맞지 않아요. 선생님께 받은 4자리를 다시 넣어요.");
   await input.fill("4821");
   await gate.getByRole("button", { name: "코드 확인" }).click();
   await expect(page.getByRole("status").filter({ hasText: "1번 방으로 확인됐어요." })).toBeVisible();
+  // 틀린 시도는 서버가 이 브라우저 id 단위로 센다 — 두 번 다 같은 id
+  const client = (tries[0] as { client?: unknown }).client;
+  expect(client).toMatch(/^[0-9a-f]{24}$/);
   expect(tries).toEqual([
-    { action: "verify", room: 1, code: "1234" },
-    { action: "verify", room: 1, code: "4821" },
+    { action: "verify", room: 1, code: "1234", client },
+    { action: "verify", room: 1, code: "4821", client },
   ]);
   await expect(page.getByRole("button", { name: "대결 시작" })).toBeEnabled();
   await page.reload();
   await expect(page.getByRole("status").filter({ hasText: "1번 방으로 확인됐어요." })).toBeVisible();
+});
+
+test("자리 코드 서버 — 틀린 시도는 브라우저마다 1분 8번, 방 전체 40번에서 막는다", async () => {
+  test.skip(!roomCodeReady(), "테스트 쪽에 서버와 같은 비밀값(.env.local)이 없음");
+  const { POST } = await import("../app/api/room-code/route");
+  const { roomCode } = await import("../lib/roomCode");
+  const verify = async (room: number, code: string, client?: string, ip = "10.0.0.9") =>
+    (
+      await POST(
+        new NextRequest("http://localhost/api/room-code", {
+          method: "POST",
+          headers: { origin: "http://localhost", "content-type": "application/json", "x-real-ip": ip },
+          body: JSON.stringify({ action: "verify", room, code, client }),
+        })
+      )
+    ).status;
+  const right = roomCode(3);
+  const wrong = right === "0000" ? "0001" : "0000";
+  const id = (c: string) => c.repeat(24);
+  for (let i = 0; i < 8; i++) expect(await verify(3, wrong, id("a"))).toBe(403);
+  expect(await verify(3, right, id("a"))).toBe(429); // 그 브라우저는 걸린 동안 맞는 코드도 거절
+  expect(await verify(3, right, id("b"))).toBe(200); // 같은 방 다른 브라우저는 그대로
+  // id 가 없거나 형식이 이상하면 IP+방으로 센다
+  for (let i = 0; i < 8; i++) expect(await verify(3, wrong, "x!", "10.0.0.7")).toBe(403);
+  expect(await verify(3, right, undefined, "10.0.0.7")).toBe(429);
+  expect(await verify(3, right, undefined, "10.0.0.8")).toBe(200);
+  // 방 전체 40번 — id 를 바꿔 가며 틀려도 막힌다(지금까지 16번)
+  for (let i = 0; i < 24; i++) expect(await verify(3, wrong, `c${String(i).padStart(20, "0")}`)).toBe(403);
+  expect(await verify(3, right, id("d"))).toBe(429);
+  expect(await verify(4, roomCode(4), id("d"))).toBe(200); // 다른 방은 그대로
 });
 
 test("자리 코드표 — 비밀번호를 넣으면 15개 방 코드가 인쇄용으로 뜬다", async ({ page }) => {

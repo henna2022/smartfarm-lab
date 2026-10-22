@@ -9,6 +9,8 @@ import { fullwidthHint } from "@/lib/typedCode";
 export const ENV_VAR_NAME = "KMA_SERVICE_KEY";
 /** 인증키로 인정하는 최소 길이 (공백 제거 후) */
 const ENV_MIN_VALUE_LEN = 16;
+/** 한글 음절·자모 — 한/영 키를 안 누르고 친 글자 */
+const HANGUL = /[가-힣ㄱ-ㅎㅏ-ㅣ]/;
 
 export type EnvCheck =
   | { ok: true; value: string }
@@ -131,11 +133,15 @@ export function checkEnvLine(raw: string): EnvCheck {
   //   그러나 **글자 자체가 다른 오타**(KMA_SERVICEe_KEY)는 대문자로 고쳐도 여전히 못 찾으므로,
   //   이름 비교를 먼저 둬서 "한 글자라도 다르면 값을 못 찾아요" 쪽이 나오게 한다.
   //   (전에는 소문자 검사가 먼저라, 오타에 소문자가 하나만 섞여도 엉뚱한 안내가 나갔다)
-  if (name.toUpperCase() !== ENV_VAR_NAME)
+  // 한글 자판 그대로 친 이름(ㅏㅡㅁ_ㄴㄷㄱ퍋ㄷ_ㅏ됴)은 같은 문구 뒤에 한/영 키 안내를 붙인다.
+  if (name.toUpperCase() !== ENV_VAR_NAME) {
+    const ko = HANGUL.test(name) ? " 한/영 키를 누르고 다시 써요." : "";
+    const en = ko ? " Switch your keyboard to English and type it again." : "";
     return m(
-      `weather.js가 찾는 이름은 ${ENV_VAR_NAME}예요. 이름이 한 글자라도 다르면 값을 못 찾아요. 지금 입력: 「${clip(name)}」`,
-      `weather.js looks for ${ENV_VAR_NAME}. If even one character differs it can't find the value. You typed: "${clip(name)}"`
+      `weather.js가 찾는 이름은 ${ENV_VAR_NAME}예요. 이름이 한 글자라도 다르면 값을 못 찾아요. 지금 입력: 「${clip(name)}」${ko}`,
+      `weather.js looks for ${ENV_VAR_NAME}. If even one character differs it can't find the value. You typed: "${clip(name)}"${en}`
     );
+  }
 
   if (/[a-z]/.test(name))
     return m(
@@ -162,6 +168,13 @@ export function checkEnvLine(raw: string): EnvCheck {
     return m(
       "등호(=) 뒤에 인증키를 붙여넣어요.",
       "Paste your API key after the equals sign (=)."
+    );
+
+  // 한글 자판으로 친 값(ㅋㅋ…·한글)은 인증키가 아니다. 전각 문자는 맨 위 fullwidthHint 가 먼저 막는다.
+  if (HANGUL.test(v))
+    return m(
+      "인증키에 한글이 섞였어요. 한/영 키를 누르고 다시 써요.",
+      "The key has Korean characters. Switch your keyboard to English and type it again."
     );
 
   // 세미콜론·따옴표는 **어디에 있든** 막는다. 짝이 맞을 때만 보면(따옴표) 또는 끝만 보면

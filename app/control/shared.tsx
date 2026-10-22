@@ -23,13 +23,14 @@ import {
   getLockedRoom,
   isStorageLimited,
   NO_ROOM,
+  resolveRoomQuery,
   SimRow,
   TEACHER_ROOM,
   useRoom,
   useStorageLimited,
 } from "@/lib/sim";
 import { clearTestAnswers, fillTestAnswers, turnOffTestMode, useTestAnswers, useTestMode } from "@/lib/testMode";
-import { pick, setLang, useLang } from "@/lib/lang";
+import { getLang, pick, setLang, useLang } from "@/lib/lang";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
@@ -106,6 +107,16 @@ export function LabShell({
     const observer = new ResizeObserver(updateBarHeight);
     observer.observe(bar);
     return () => observer.disconnect();
+  }, []);
+
+  // 주소의 ?room 이 이 PC에 고른 방과 다르면 바꾸기 전에 묻는다(lib/sim resolveRoomQuery, 하드 로드 때 한 번)
+  useEffect(() => {
+    const l = getLang();
+    const name = (r: string) =>
+      r === TEACHER_ROOM ? pick(l, "교사용 방", "the teacher room") : pick(l, `${r}번 방`, `Room ${r}`);
+    resolveRoomQuery((from, to) =>
+      window.confirm(pick(l, `이 PC는 ${name(from)}이에요. ${name(to)}으로 바꿀까요?`, `This PC is in ${name(from)}. Switch to ${name(to)}?`))
+    );
   }, []);
 
   return (

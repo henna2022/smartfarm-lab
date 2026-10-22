@@ -7,6 +7,19 @@ import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import { setRoomToken, useRoomToken } from "@/lib/roomToken";
 import { useLang } from "@/lib/lang";
+import { safeGet, safeSet } from "@/lib/sim";
+
+// 브라우저마다 임의 id — 서버가 틀린 시도를 방 전체가 아니라 이 브라우저 단위로 센다(app/api/room-code).
+//   safeGet/safeSet 은 저장이 막힌 PC에서도 던지지 않는다(메모리 폴백).
+const CLIENT_KEY = "dg_seat_client";
+function seatClientId(): string {
+  let id = safeGet(CLIENT_KEY);
+  if (!id || !/^[0-9a-f]{24}$/.test(id)) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    safeSet(CLIENT_KEY, id);
+  }
+  return id;
+}
 
 const COPY = {
   ko: {
@@ -16,7 +29,7 @@ const COPY = {
     submit: "코드 확인",
     ok: (room: string) => `${room}번 방으로 확인됐어요.`,
     err: {
-      BAD_CODE: "코드가 맞지 않아요.",
+      BAD_CODE: "코드가 맞지 않아요. 선생님께 받은 4자리를 다시 넣어요.",
       RATE_LIMITED: "여러 번 틀렸어요. 1분 뒤 다시 넣어요.",
       other: "확인하지 못했어요. 잠시 뒤 다시 넣어요.",
     } as Record<string, string>,
@@ -28,7 +41,7 @@ const COPY = {
     submit: "Check code",
     ok: (room: string) => `Confirmed as room ${room}.`,
     err: {
-      BAD_CODE: "Wrong code.",
+      BAD_CODE: "That code doesn't match. Enter the 4-digit code from your teacher again.",
       RATE_LIMITED: "Too many wrong tries. Try again in a minute.",
       other: "Couldn't check. Try again in a moment.",
     } as Record<string, string>,
@@ -59,7 +72,7 @@ export function RoomCodeGate({ room }: { room: string }) {
         method: "POST",
         signal: AbortSignal.timeout(12_000),
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "verify", room: Number(room), code }),
+        body: JSON.stringify({ action: "verify", room: Number(room), code, client: seatClientId() }),
       });
       const data = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
       if (res.ok && typeof data.token === "string") setRoomToken(room, data.token);
