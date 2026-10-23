@@ -1,19 +1,21 @@
 "use client";
 
-// ━━━ 「내 AI 성능 검토하기」 제한 시간 고르기 (5분 · 10분) ━━━
+// ━━━ 「내 AI 성능 검토하기」 제한 시간 고르기 (−·+ 1분 단위, 3~15분) ━━━
 //   /teacher 「AI 성능 대결」 칸 안. 바꾸려면 「실습 데이터 초기화」와 같은 선생님 비밀번호(EDU_RESET_PIN)를 서버가 확인한다.
 //   학생 PC는 검토 화면에 처음 들어온 때부터 이 시간을 잰다(app/control/battle/tuneLimit.ts). 표(migration-013)가 없으면 5분.
 import { useEffect, useState } from "react";
 import { useLang } from "@/lib/lang";
-import { DEFAULT_TUNE_MINUTES, TUNE_MINUTE_OPTIONS, fetchTuneMinutes, postTuneMinutes, type TuneMinutes } from "../control/battle/tuneLimit";
+import { DEFAULT_TUNE_MINUTES, TUNE_MAX_MINUTES, TUNE_MIN_MINUTES, fetchTuneMinutes, postTuneMinutes } from "../control/battle/tuneLimit";
 import { Timer } from "lucide-react";
 
 const COPY = {
   ko: {
     title: "내 AI 성능 검토하기 제한 시간",
-    desc: "학생 PC가 검토 화면에 처음 들어온 때부터 재요. 이미 시작한 PC도 새 시간으로 다시 계산해요.",
+    desc: "3~15분, 1분 단위. 학생 PC가 검토 화면에 처음 들어온 때부터 재요. 이미 시작한 PC도 새 시간으로 다시 계산해요.",
     now: (m: number) => `지금 ${m}분`,
     minutes: (m: number) => `${m}분`,
+    less: "1분 줄이기",
+    more: "1분 늘리기",
     pin: "비밀번호",
     save: "저장",
     saving: "저장 중…",
@@ -27,9 +29,11 @@ const COPY = {
   },
   en: {
     title: "Review my AI time limit",
-    desc: "Counted from when a student PC first opens the review page. PCs that already started are recalculated with the new limit.",
+    desc: "3-15 min, in 1-minute steps. Counted from when a student PC first opens the review page. PCs that already started are recalculated with the new limit.",
     now: (m: number) => `Now ${m} min`,
     minutes: (m: number) => `${m} min`,
+    less: "1 minute less",
+    more: "1 minute more",
     pin: "Password",
     save: "Save",
     saving: "Saving…",
@@ -47,12 +51,18 @@ type Code = "BAD_PIN" | "RATE_LIMITED" | "TABLE_MISSING" | "NO_SERVICE_KEY";
 export function TuneLimitPanel() {
   const lang = useLang();
   const c = COPY[lang];
-  const [current, setCurrent] = useState<TuneMinutes | null>(null);
+  const [current, setCurrent] = useState<number | null>(null);
   const [missing, setMissing] = useState(false);
-  const [pick, setPick] = useState<TuneMinutes>(DEFAULT_TUNE_MINUTES);
+  const [pick, setPick] = useState(DEFAULT_TUNE_MINUTES);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const step = (d: number) => {
+    setPick((p) => Math.min(TUNE_MAX_MINUTES, Math.max(TUNE_MIN_MINUTES, p + d)));
+    setMsg(null);
+  };
+  const stepBtn =
+    "w-11 h-11 shrink-0 rounded-xl border-2 border-brd text-xl font-extrabold text-txt2 hover:border-g3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 disabled:cursor-not-allowed disabled:opacity-50";
 
   useEffect(() => {
     fetchTuneMinutes().then((r) => {
@@ -95,19 +105,16 @@ export function TuneLimitPanel() {
           void save();
         }}
       >
-        <div role="radiogroup" aria-label={c.title} className="inline-flex rounded-2xl bg-bg-card p-1 shadow-sm">
-          {TUNE_MINUTE_OPTIONS.map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={pick === m}
-              onClick={() => setPick(m)}
-              className={`min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 min-h-11 rounded-xl px-4 py-2 text-sm font-extrabold ${pick === m ? "bg-g1 text-white" : "text-txt2 hover:text-g1"}`}
-            >
-              {c.minutes(m)}
-            </button>
-          ))}
+        <div role="group" aria-label={c.title} className="inline-flex items-center gap-2 rounded-2xl bg-bg-card p-1 shadow-sm">
+          <button type="button" onClick={() => step(-1)} disabled={pick <= TUNE_MIN_MINUTES} aria-label={c.less} className={stepBtn}>
+            −
+          </button>
+          <output aria-live="polite" className="min-w-16 text-center text-lg font-extrabold tabular-nums text-g1">
+            {c.minutes(pick)}
+          </output>
+          <button type="button" onClick={() => step(1)} disabled={pick >= TUNE_MAX_MINUTES} aria-label={c.more} className={stepBtn}>
+            +
+          </button>
         </div>
         <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold text-txt2">
           {c.pin}

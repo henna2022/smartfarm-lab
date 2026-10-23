@@ -7,15 +7,18 @@
 import { useEffect, useState } from "react";
 import { safeGet, safeSet } from "@/lib/sim";
 
-export const TUNE_MINUTE_OPTIONS = [5, 10] as const; // 서버 쪽 같은 값: app/api/tune-limit/route.ts
-export type TuneMinutes = (typeof TUNE_MINUTE_OPTIONS)[number];
-export const DEFAULT_TUNE_MINUTES: TuneMinutes = 5;
+// 1분 단위 3~15분. 서버 쪽 같은 값: app/api/tune-limit/route.ts · supabase/migration-013-class-settings.sql check
+export const TUNE_MIN_MINUTES = 3;
+export const TUNE_MAX_MINUTES = 15;
+export const DEFAULT_TUNE_MINUTES = 5;
+export const isTuneMinutes = (m: unknown): m is number =>
+  Number.isInteger(m) && (m as number) >= TUNE_MIN_MINUTES && (m as number) <= TUNE_MAX_MINUTES;
 
-export async function fetchTuneMinutes(): Promise<{ minutes: TuneMinutes; tableMissing: boolean } | null> {
+export async function fetchTuneMinutes(): Promise<{ minutes: number; tableMissing: boolean } | null> {
   try {
     const res = await fetch("/api/tune-limit", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
     const data = (await res.json()) as { minutes?: number; tableMissing?: boolean };
-    const m = TUNE_MINUTE_OPTIONS.find((x) => x === data.minutes) ?? DEFAULT_TUNE_MINUTES;
+    const m = isTuneMinutes(data.minutes) ? data.minutes : DEFAULT_TUNE_MINUTES;
     return { minutes: m, tableMissing: !!data.tableMissing };
   } catch {
     return null;
@@ -23,7 +26,7 @@ export async function fetchTuneMinutes(): Promise<{ minutes: TuneMinutes; tableM
 }
 
 /** 선생님 화면에서 바꾸기. 돌려주는 값은 화면이 문구를 고르는 코드 */
-export async function postTuneMinutes(pin: string, minutes: TuneMinutes): Promise<"OK" | string> {
+export async function postTuneMinutes(pin: string, minutes: number): Promise<"OK" | string> {
   try {
     const res = await fetch("/api/tune-limit", {
       method: "POST",

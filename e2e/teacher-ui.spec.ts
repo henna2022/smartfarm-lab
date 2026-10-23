@@ -96,7 +96,7 @@ test("/teacher AI 성능 대결 칸: 전자칠판 보기·자리 코드표는 �
   await expect(page.getByText("공통 시험", { exact: false })).toHaveCount(0);
 });
 
-test("/teacher 내 AI 성능 검토하기 제한 시간: 5분·10분 고르기, 비밀번호가 틀리면 알리고 맞으면 저장한다(서버는 목)", async ({ page }) => {
+test("/teacher 내 AI 성능 검토하기 제한 시간: −·+ 1분 단위 3~15분, 비밀번호가 틀리면 알리고 맞으면 저장한다(서버는 목)", async ({ page }) => {
   await blockWrites(page);
   await page.route("**/rest/v1/room_scores**", (route) => route.fulfill({ json: [] }));
   const posts: Record<string, unknown>[] = [];
@@ -111,14 +111,25 @@ test("/teacher 내 AI 성능 검토하기 제한 시간: 5분·10분 고르기, 
   if (!(await section.isVisible())) test.skip(true, "교육용 Supabase 환경변수 미설정 빌드");
   await expect(section.getByText("지금 5분")).toBeVisible();
   await expect(section.getByText("설정 표가 아직 없어 5분으로 돌아요(migration-013).")).toBeVisible();
-  await expect(section.getByRole("radio", { name: "5분" })).toHaveAttribute("aria-checked", "true");
-  await section.getByRole("radio", { name: "10분" }).click();
+  const less = section.getByRole("button", { name: "1분 줄이기" });
+  const more = section.getByRole("button", { name: "1분 늘리기" });
+  const shown = section.locator("output");
+  await expect(shown).toHaveText("5분");
+  await less.click();
+  await less.click();
+  await expect(shown).toHaveText("3분");
+  await expect(less).toBeDisabled(); // 3분 아래로는 못 내린다
+  for (let i = 0; i < 12; i++) await more.click();
+  await expect(shown).toHaveText("15분");
+  await expect(more).toBeDisabled(); // 15분 위로는 못 올린다
+  for (let i = 0; i < 5; i++) await less.click();
+  await expect(shown).toHaveText("10분");
   await section.getByLabel("비밀번호").fill("0000");
   await section.getByRole("button", { name: "저장" }).click();
   await expect(section.getByRole("alert")).toHaveText("비밀번호가 맞지 않아요.");
   await section.getByLabel("비밀번호").fill("4300");
   await section.getByRole("button", { name: "저장" }).click();
-  await expect(section.getByRole("status")).toHaveText("10분으로 저장했어요.");
+  await expect(section.getByRole("status").filter({ hasText: "저장했어요" })).toHaveText("10분으로 저장했어요."); // <output>(10분)도 status 역할
   await expect(section.getByText("지금 10분")).toBeVisible();
   expect(posts).toEqual([{ pin: "0000", minutes: 10 }, { pin: "4300", minutes: 10 }]);
 });

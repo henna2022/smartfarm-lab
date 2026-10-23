@@ -6,15 +6,16 @@ import { readBody } from "../../../lib/tokenHash";
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 「내 AI 성능 검토하기」 제한 시간 (class_settings, migration-013)
 //   GET : 지금 고른 시간(분). 표가 없거나 읽지 못하면 기본 5분 — 학생 화면은 그대로 돈다.
-//   POST: { pin, minutes: 5 | 10 } 선생님 비밀번호(EDU_RESET_PIN)를 서버가 확인한 뒤 바꾼다.
+//   POST: { pin, minutes: 3~15 정수 } 선생님 비밀번호(EDU_RESET_PIN)를 서버가 확인한 뒤 바꾼다.
 //          비밀번호 시도 제한은 /api/reset 과 같은 규칙(틀린 시도만 세고, 상한에 닿으면 맞는 값도 1분 거절).
 //   ▸ 표는 anon 이 읽지도 쓰지도 못해 서비스 키를 가진 이 라우트만 다룬다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 export const dynamic = "force-dynamic";
 
-const TUNE_MINUTES = [5, 10] as const; // 화면 쪽 같은 값: app/control/battle/tuneLimit.ts
+// 1분 단위 3~15분. 화면 쪽 같은 값: app/control/battle/tuneLimit.ts (그 파일은 「@/」 별칭을 써서 여기서 못 부른다)
 const DEFAULT_TUNE_MINUTES = 5;
+const isTuneMinutes = (m: unknown): m is number => Number.isInteger(m) && (m as number) >= 3 && (m as number) <= 15;
 
 const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
 const SERVICE_KEY = process.env.EDU_SUPABASE_SERVICE_KEY;
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
     if (!res.ok) return fallback(isMissingTable(res.status) ? { tableMissing: true } : { unavailable: true });
     const rows = (await res.json()) as { tune_minutes?: number }[];
     const m = rows[0]?.tune_minutes;
-    return json({ minutes: TUNE_MINUTES.includes(m as 5 | 10) ? m : DEFAULT_TUNE_MINUTES });
+    return json({ minutes: isTuneMinutes(m) ? m : DEFAULT_TUNE_MINUTES });
   } catch {
     return fallback({ unavailable: true });
   }
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
     return json({ error: "BAD_PIN" }, 403);
   }
   const minutes = body.minutes;
-  if (!TUNE_MINUTES.includes(minutes as 5 | 10)) return json({ error: "BAD_MINUTES" }, 400);
+  if (!isTuneMinutes(minutes)) return json({ error: "BAD_MINUTES" }, 400);
   if (!SERVICE_KEY) return json({ error: "NO_SERVICE_KEY" }, 503);
   try {
     const res = await db("class_settings", {

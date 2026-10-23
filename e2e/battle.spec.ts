@@ -552,7 +552,7 @@ test("내 AI 성능 검토하기 제한 시간: 지나면 학습·기준·사진
   await expect(page.getByRole("timer")).toHaveText(/남은 시간 [45]:\d\d/);
 });
 
-test("/api/tune-limit: 표가 없으면 5분, 비밀번호 확인 뒤에만 5·10분을 쓴다(DB 는 목)", async () => {
+test("/api/tune-limit: 표가 없으면 5분, 비밀번호 확인 뒤에만 3~15분 정수를 쓴다(DB 는 목)", async () => {
   const { GET, POST } = await import("../app/api/tune-limit/route");
   const realFetch = globalThis.fetch;
   const calls: { url: string; method: string; body?: string }[] = [];
@@ -580,15 +580,17 @@ test("/api/tune-limit: 표가 없으면 5분, 비밀번호 확인 뒤에만 5·1
     calls.length = 0;
     const bad = await POST(req("POST", { pin: "0000-wrong", minutes: 10 }));
     expect([bad.status, await bad.json()]).toEqual([403, { error: "BAD_PIN" }]);
-    const odd = await POST(req("POST", { pin, minutes: 7 }));
-    expect([odd.status, await odd.json()]).toEqual([400, { error: "BAD_MINUTES" }]);
+    for (const minutes of [2, 16, 7.5]) {
+      const odd = await POST(req("POST", { pin, minutes }));
+      expect([odd.status, await odd.json()]).toEqual([400, { error: "BAD_MINUTES" }]);
+    }
     expect(calls).toHaveLength(0); // 비밀번호·값이 틀리면 DB 에 닿지 않는다
     reply = () => new Response(null, { status: 201 });
-    const ok = await POST(req("POST", { pin, minutes: 10 }));
-    expect(await ok.json()).toEqual({ ok: true, minutes: 10 });
+    const ok = await POST(req("POST", { pin, minutes: 7 }));
+    expect(await ok.json()).toEqual({ ok: true, minutes: 7 });
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toContain("/rest/v1/class_settings");
-    expect(JSON.parse(calls[0].body!)).toMatchObject([{ id: 1, tune_minutes: 10 }]);
+    expect(JSON.parse(calls[0].body!)).toMatchObject([{ id: 1, tune_minutes: 7 }]);
     reply = () => new Response("{}", { status: 404 });
     const missing = await POST(req("POST", { pin, minutes: 5 }));
     expect([missing.status, await missing.json()]).toEqual([503, { error: "TABLE_MISSING" }]);
