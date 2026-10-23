@@ -705,7 +705,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
     // ⑤ 참고 수치(30회 평균) — epoch 5 로 학습했으니 같은 조건이 아니라고 말한다
-    await expect(page.getByText("90번 재면 평균 86.1%예요(66.7~100%)", { exact: false })).toBeVisible();
+    await expect(page.getByText("90번 재면 평균 93%예요(86.1~100%)", { exact: false })).toBeVisible();
     await expect(page.getByText("학습 설정(epoch·learningRate)을 바꿔서 조건이 달라", { exact: false })).toBeVisible();
     const state = await readState(page);
     expect(state.yolo_tests.length).toBeGreaterThan(0);

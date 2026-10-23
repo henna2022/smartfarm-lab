@@ -2200,7 +2200,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epoch"
                   desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "단계마다 20장, 모두 60장으로도" : "100장 정도로도"} 학습이 돼요.
+                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "단계마다 50장, 모두 150장으로도" : "100장 정도로도"} 학습이 돼요.
               </>,
               <>
                 <b>MobileNet</b>, already trained on millions of photos, turns each photo&apos;s
@@ -2214,7 +2214,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epochs"
                   desc="The number of times AI is shown the labeled photos, over and over."
                 />
-                . That&apos;s why training works with just {isRipeness ? "20 samples per stage, 60 in all" : "about 100 samples"}.
+                . That&apos;s why training works with just {isRipeness ? "50 samples per stage, 150 in all" : "about 100 samples"}.
               </>
             )}
           </ConceptCard>

@@ -78,9 +78,14 @@ const scopeSimilarity = (scope: ModelScope, emb: ArrayLike<number>) => {
  *  배수를 2.5로 넓히면 범위 안이 1~2%p 늘지만, 웹캠 빈 화면을 클래스마다 2장 섞었을 때 다른 과제
  *  사진이 6~15% 들어온다(2배 2~4%, 1.5배 0.1~0.3%, junk_check4 20회). 익음 모드 판단보류의 주원인은
  *  범위가 아니라 3단계 확신도 75% 기준(시험 사진 약 23% 보류)이다.
- *  ponytail: 엉뚱한 사진이 학습 사진의 25%를 넘으면(클래스당 5장쯤) Q1 이 그 묶음으로 내려가 다시
+ *  ponytail: 엉뚱한 사진이 학습 사진의 25%를 넘으면(견본 50장이면 클래스당 10장쯤) Q1 이 그 묶음으로 내려가 다시
  *  넓어진다(junk_check2: 다른 과제 사진 86% 통과). 실물 웹캠 사진 분포를 재 보고 견본만으로 범위를
- *  잡을지 정할 것. */
+ *  잡을지 정할 것.
+ *  익음(3단계)은 2.6배: 견본을 단계마다 50장으로 늘리니(2026-10-23) 사진끼리 더 닮아 IQR 이 0.070 → 0.051 로
+ *  좁아지고, 1.5배면 문턱이 0.662 → 0.719 로 올라 ② 진짜 딸기 웹캠 사진이 거의 막히고(6장 중 0.7장 통과)
+ *  ⑥ 카메라 판정이 모두 범위 밖이었다. 2.6배면 견본만 문턱이 60장 때와 같은 0.662(② 문턱 0.562), 수업 흐름
+ *  울타리 0.644(60장 때 0.639), 잎 사진은 그대로 0% 통과. docs/reports/모델_성능_측정_20261017.md */
+const fenceK = (numClasses: number) => (numClasses === 3 ? 2.6 : 1.5);
 function buildScope(embeddings: Float32Array[], labels: number[], numClasses: number): ModelScope {
   const units = embeddings.map(unit);
   const centroids = Array.from({ length: numClasses }, (_, c) => {
@@ -93,7 +98,7 @@ function buildScope(embeddings: Float32Array[], labels: number[], numClasses: nu
   const scope = { centroids, threshold: 1 };
   const sims = embeddings.map((e) => scopeSimilarity(scope, e)).sort((a, b) => a - b);
   const q = (p: number) => sims[Math.floor((sims.length - 1) * p)];
-  scope.threshold = Math.max(sims[0], q(0.25) - 1.5 * (q(0.75) - q(0.25)));
+  scope.threshold = Math.max(sims[0], q(0.25) - fenceK(numClasses) * (q(0.75) - q(0.25)));
   return scope;
 }
 
