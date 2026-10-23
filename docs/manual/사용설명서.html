@@ -413,7 +413,7 @@
   .teacher-flow > li:first-child .chip-btn { display: block; margin: 2mm 0; }
   .board-layout .section-title { margin-top: 5mm; }
   .appendix-technical .mini-row { padding-top: 3mm; padding-bottom: 3mm; }
-  .migration-air .mini-row { padding-top: 6mm; padding-bottom: 6mm; }
+  .migration-air .mini-row { padding-top: 5mm; padding-bottom: 5mm; }
   .answers-air .steps > li + li { margin-top: 14pt; }
   .answers-air .callout { padding: 6mm; }
 
@@ -911,8 +911,9 @@
 저장 안 한 사진이 있을 때만 확인 창: 「모드를 바꾸면 불러온 사진과 학습 화면이 지워져요…」. 저장된 모델은 그대로 남음.
 </div>
 <ul class="dot-list">
+<li><b>① 견본</b>: 잎은 건강한 잎 · 병해 잎 각 50장, 딸기는 덜 익음 · 반쯤 익음 · 다 익음 각 50장(모두 150장)</li>
 <li><b>② 내 사진</b>: 잎은 내 모종을 「건강한 잎으로 캡처」로 4장, 딸기는 진짜 열매를 단계마다 2장. 화면을 채우게 가까이 찍어야 들어갑니다. 5번 연속 막히면 다음이 열립니다(견본으로 계속).</li>
-<li><b>다음 버튼 잠금(잎)</b>: ① 4장 ② 내 모종 4장 ③ 시험 1 · 학습 3장 ④ 학습 끝 ⑤ 평가 끝 ⑥ 실험 ①-A 1회 ⑦ 슬라이더 한 번</li>
+<li><b>다음 버튼 잠금(잎)</b>: ① 4장 ② 내 모종 4장 ③ 시험 1 · 학습 3장 ④ 학습 끝 ⑤ 평가 끝 ⑥ 실험 ①-A 1회 ⑦ 기준 한 번 바꾸기(슬라이더 또는 −·+, 0.1% 단위)</li>
 <li><b>⑤ 참고 수치</b>: 90번 학습 평균 잎 91%(75~100%) · 딸기 93%(86.1~100%), 아래 줄에 「이 범위 안이에요」 등</li>
 <li><b>⑨ 편향 찾기</b>: 새 건강한 잎을 병해로 틀리는 까닭(견본 구도)을 찾고, 건강한 잎 20장을 더해 다시 학습합니다.</li>
 <li><b>「loss를 더 낮춰 보기」(실험 ④, 전원)</b>: 학습할 때마다 기록표에 한 줄씩 쌓입니다. 훈련 loss가 가장 낮은 줄과 검증 정확도가 가장 높은 줄이 다를 수 있음을 학생이 확인합니다(그림 8).</li>
@@ -1089,7 +1090,7 @@
 <li>기준값 세 개를 정합니다(기본 밝기 40 · 습도 70 · 흙 수분 40)</li>
 <li><b>자동화</b> 스위치를 켜고 <span class="chip-btn">보드에 저장</span>. 기준값을 한 번 이상 바꿔 저장하면 진행도 4/4</li>
 <li>지켜보기: 교실 불 끄기 · 습도 센서에 입김 · 흙 수분 기준을 지금 값보다 높여 저장</li>
-<li>자동화를 켜고 기준값을 바꿔 저장하면 제목 아래에 <span class="chip-btn">AI 성능 대결 →</span></li>
+<li>자동화를 켜고 기준값을 바꿔 저장하면 제목 아래에 <span class="chip-btn">AI 성능 대결 →</span>. 누르면 대결 규칙 화면이 먼저 열립니다</li>
 </ol>
 </div>
 <div class="footer">
@@ -1130,29 +1131,25 @@
 </div>
 </div>
 
-<div class="page air battle-overview">
+<div class="page air battle-intro">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결</span></div>
+<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (규칙 화면)</span></div>
 <div class="hairline"></div>
-<span class="step-label">AI 성능 대결 · /control/battle · 34장</span>
-<ul class="dot-list">
-<li><b>시험지</b>: 학습에 쓰지 않은 잎 10장 · 딸기 9장. 모든 방이 같은 사진입니다.</li>
-<li><b>점수</b>: 맞힘 10 · 판단보류 7 · 틀림 0, 190점 만점을 100점 만점으로 환산해 소수 둘째 자리까지 보입니다. 방마다 최고 점수가 순위표에 남습니다.</li>
-<li><b>열리는 때</b>: STEP 1~4를 모두 마치면(STEP 4 화면 제목 아래 「AI 성능 대결 →」). 그 전에는 「STEP 1~4를 모두 마치면 열려요. 지금 n/4」</li>
-</ul>
-<ol class="steps mt-4">
-<li>자리 코드 4자리 → <span class="chip-btn">코드 확인</span>. 「7번 방으로 확인됐어요.」가 뜨면 그날 그 PC에서는 다시 넣지 않습니다</li>
-<li><span class="chip-btn">대결 시작</span>: 내 잎 모델과 딸기 모델이 19장을 한 장씩 판정합니다(「판정 중 n / 19」)</li>
-<li>점수와 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림. 정답 낱말은 나오지 않습니다</li>
-<li>모델을 바꿨으면 <span class="chip-btn">다시 도전</span>(선택). 제한 시간 안에 내 AI 성능 검토하기에서 모델이 바뀐 뒤에 합니다. STEP 2로 돌아가 다시 학습하지 않습니다. 같은 모델로 다시 누르면 같은 점수입니다</li>
-</ol>
-<div class="capture-card cap-auto">
-<img alt="AI 성능 대결 위 자리 코드 칸. 7번 방 코드 입력 칸과 코드 확인 버튼" src="../guide-img/cap/cap-room-code.png"/>
-<p class="capture-caption">자리 코드 칸(대결 화면 맨 위). 코드표는 6장</p>
+<span class="step-label">규칙 화면 · /control/battle/intro · 34장</span>
+<div class="flow-row journey">
+<span class="flow-chip">STEP 4 「AI 성능 대결 →」</span><span class="flow-arrow">›</span>
+<span class="flow-chip">규칙 화면</span><span class="flow-arrow">›</span>
+<span class="flow-chip">② 내 AI 성능 검토하기</span><span class="flow-arrow">›</span>
+<span class="flow-chip goal">③ 대결 시작하기</span><span class="flow-arrow">›</span>
+<span class="flow-chip">점수 · 순위</span>
+</div>
+<div class="capture-card cap-auto" data-max-width="140">
+<img alt="AI 성능 대결 규칙 화면. ① 시험지, 채점, 판단보류 기준, 순위 네 줄과 내 AI 성능 검토하기 안내, 아래 ② 내 AI 성능 검토하기 버튼 ③ 대결 시작하기 버튼" src="../guide-img/cap/cap-battle-intro.png"/>
+<p class="capture-caption">① 규칙(시험지 · 채점 · 판단보류 기준 · 순위)<br/>② 「내 AI 성능 검토하기」: 검토 화면 ③ 「대결 시작하기」: 대결 화면</p>
 </div>
 <ul class="dot-list">
-<li><b>발문</b>: 틀리면 0점인데 판단보류는 왜 7점일까요? (활동지 활동 5)</li>
-<li>판정은 STEP 2와 같은 규칙이라 신뢰도 75% 미만 · 학습 범위 밖은 판단보류입니다.</li>
+<li><b>열리는 때</b>: STEP 1~4를 모두 마치면 STEP 4 화면 제목 아래 「AI 성능 대결 →」이 생기고, 누르면 이 화면이 먼저 열립니다. 그 전에는 「STEP 1~4를 모두 마치면 열려요. 지금 n/4」</li>
+<li><b>②와 ③</b>: 검토 화면 위쪽에도 「대결 시작하기」가 있습니다. ③은 검토를 건너뛰고 바로 대결 화면으로 갑니다</li>
 </ul>
 </div>
 <div class="footer">
@@ -1161,25 +1158,14 @@
 </div>
 </div>
 
-<div class="page air">
+<div class="page air tune-capture">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (규칙 · 검토)</span></div>
+<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 내 AI 성능 검토하기</span></div>
 <div class="hairline"></div>
-<span class="step-label">규칙 화면 · /control/battle/intro</span>
-<ul class="dot-list">
-<li>STEP 4 화면의 「AI 성능 대결 →」를 누르면 대결 화면보다 먼저 이 규칙 화면이 열립니다.</li>
-<li>시험지는 잎 사진 10장과 딸기 사진 9장이고, 학습 견본에 없는 사진입니다. 맞힘 10점 · 판단보류 7점 · 틀림 0점으로 채점하고, 190점을 100점 만점으로 환산해 소수 둘째 자리까지 냅니다.</li>
-<li>신뢰도가 판단보류 기준보다 낮으면 판단보류입니다. 틀릴 사진이 보류되면 0점 대신 7점, 맞힐 사진이 보류되면 10점 대신 7점입니다.</li>
-<li>여러 번 할 수 있고, 방마다 가장 높은 점수가 순위에 남습니다.</li>
-<li>맨 아래 버튼은 둘입니다. <span class="chip-btn">내 AI 성능 검토하기</span>는 검토 화면으로, <span class="chip-btn">대결 시작하기</span>는 앞 쪽의 대결 화면(자리 코드 → 대결 시작)으로 갑니다.</li>
-</ul>
-<div class="section-title"><span class="bar"></span>내 AI 성능 검토하기 (<span class="chip-code">/control/battle/tune</span>)</div>
-<ol class="steps">
-<li>들어가면 이미 저장된 모델(STEP 2 모델)을 먼저 채점해 검토 기록 1회차로 남깁니다. 이 점수가 첫 최고 점수입니다</li>
-<li>「잎 모델」「딸기 모델」 탭에서 「판단보류 기준 신뢰도」(50~95%) · 「반복 횟수 (epoch)」(5~30) · 「학습률 (learningRate)」 · 「예비 사진 더하기」(클래스마다 0~150장) · 「카메라로 더 찍기」를 바꿉니다</li>
-<li><span class="chip-btn">다시 학습하고 평가하기</span>는 견본 전체와 예비 사진, 찍은 사진으로 학습한 뒤 채점합니다. <span class="chip-btn">기준만 바꿔 다시 평가하기</span>는 학습 없이 기준만 바꿔 채점합니다</li>
-<li>카드 「대결에 쓰는 모델」의 「n점 / 100점」과 「이번 평가」의 「맞힘 a · 판단보류 b · 틀림 c」를 봅니다</li>
-</ol>
+<div class="capture-card cap-auto" data-max-width="144">
+<img alt="내 AI 성능 검토하기 화면. 위 ① 남은 시간과 대결 시작하기, ② 잎 모델 딸기 모델 탭, 왼쪽 설정(판단보류 기준, 반복 횟수, 학습률, 예비 사진, 카메라로 더 찍기)과 ③ 다시 학습하고 평가하기 · 기준만 바꿔 다시 평가하기 버튼, 오른쪽 ④ 대결에 쓰는 모델 점수, 평가 사진 판정, ⑤ 검토 기록 1회차 STEP 2 모델" src="../guide-img/cap/cap-tune.png"/>
+<p class="capture-caption">화면 예시 · <span class="chip-code">/control/battle/tune</span>(34-a장), 들어온 직후 1회차 채점 뒤 잎 모델 탭<br/>① 남은 시간 ② 잎 · 딸기 탭 ③ 학습 · 평가 버튼 두 개<br/>④ 대결에 쓰는 모델 점수 ⑤ 검토 기록(1회차 「STEP 2 모델」)</p>
+</div>
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
@@ -1189,15 +1175,32 @@
 
 <div class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (검토 계속)</span></div>
+<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 내 AI 성능 검토하기 (계속)</span></div>
 <div class="hairline"></div>
+<ol class="steps">
+<li>들어가면 저장된 모델(STEP 2 모델)을 평가 사진으로 먼저 채점해 ⑤ 검토 기록 1회차로 남깁니다. 이 점수가 첫 최고 점수입니다</li>
+<li>② 탭마다 「판단보류 기준 신뢰도」(50~95%, −·+로 0.1%씩) · 「반복 횟수 (epoch)」(5~30) · 「학습률 (learningRate)」(0.0001~0.5) · 「예비 사진 더하기」(클래스마다 0~150장) · 「카메라로 더 찍기」를 바꿉니다</li>
+<li>③ <span class="chip-btn">다시 학습하고 평가하기</span>는 견본 전체(잎은 ⑨ 보충 사진 포함)와 예비 사진, 찍은 사진으로 학습한 뒤 채점합니다. <span class="chip-btn">기준만 바꿔 다시 평가하기</span>는 학습 없이 바꾼 기준으로 다시 채점합니다</li>
+<li>④ 「대결에 쓰는 모델」의 「n점 / 100점」을 봅니다. 두 번째 평가부터 「이번 평가」 칸에 「맞힘 a · 판단보류 b · 틀림 c」가 나옵니다</li>
+</ol>
 <ul class="dot-list">
-<li>평가 사진은 잎 20장(건강 10 · 병해 10)과 딸기 15장(단계마다 5)이고, 학습 견본과 대결 시험지에 없는 사진입니다. 채점은 대결과 같습니다.</li>
-<li>점수가 최고 점수를 넘을 때만 「최고 점수를 넘어 대결에 쓰는 모델로 저장했어요.」가 뜨고, 모델이 STEP 2와 같은 자리에 판단보류 기준과 함께 저장됩니다. 넘지 못하면 「최고 점수를 넘지 못해 대결에 쓰는 모델은 그대로예요.」가 뜹니다. 대결은 저장된 기준으로 판정하므로, 평가 사진에서 STEP 2 모델보다 낮게 나온 모델은 대결에 쓰이지 않습니다.</li>
-<li>아래 「검토 기록」(회차 · 모델 · 기준 · 점수)에서 「대결 모델」 표시가 붙은 줄이 대결에 쓰는 모델입니다. 평가 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림이 나옵니다.</li>
-<li>화면 위에 「남은 시간 m:ss」와 「제한 시간 n분」이 뜹니다. 선생님이 정한 5분 또는 10분을 그 PC가 처음 연 때부터 세고, 새로고침해도 이어지며, 날이 바뀌면 새로 시작합니다.</li>
-<li>시간이 끝나면 「제한 시간이 지났어요. 대결을 시작해요.」가 뜨고 설정 · 학습 · 카메라가 잠겨 <span class="chip-btn">대결 시작하기</span>만 남습니다.</li>
+<li><b>평가 사진</b>: 잎 20장(건강 10 · 병해 10) · 딸기 15장(단계마다 5). 학습 견본과 대결 시험지에 없는 사진이고, 채점은 대결과 같습니다. 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림</li>
+<li><b>저장</b>: 최고 점수를 넘을 때만 「최고 점수를 넘어 대결에 쓰는 모델로 저장했어요.」 모델이 STEP 2와 같은 자리에 판단보류 기준과 함께 저장되고, 대결은 그 기준으로 판정합니다. 넘지 못하면 「최고 점수를 넘지 못해 대결에 쓰는 모델은 그대로예요.」</li>
+<li><b>⑤ 검토 기록</b>(회차 · 모델 · 기준 · 점수): 「대결 모델」 표시가 붙은 줄이 대결에 쓰는 모델입니다</li>
+<li><b>① 남은 시간 m:ss</b>: 선생님이 정한 5분 또는 10분(6장)을 그 PC가 처음 연 때부터 셉니다. 새로고침해도 이어지고, 날이 바뀌면 새로 시작합니다</li>
+<li><b>시간이 끝나면</b>: 「제한 시간이 지났어요. 대결을 시작해요.」 설정 · 학습 · 카메라가 잠기고 <span class="chip-btn">대결 시작하기</span>만 남습니다</li>
 </ul>
+</div>
+<div class="footer">
+<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
+<span class="right"><span class="page-num">24</span> / <span class="page-total">1</span></span>
+</div>
+</div>
+
+<div class="page air">
+<div class="page-inner">
+<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 내 AI 성능 검토하기 (계속)</span></div>
+<div class="hairline"></div>
 <div class="callout warn">
 <span class="callout-title">검토 뒤 STEP 2로 돌아가 다시 학습하지 않습니다</span>
 STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바뀝니다. 다시 도전은 제한 시간 안에 검토에서 모델을 바꾼 뒤 합니다.
@@ -1213,7 +1216,38 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
-<span class="right"><span class="page-num">24</span> / <span class="page-total">1</span></span>
+<span class="right"><span class="page-num">25</span> / <span class="page-total">1</span></span>
+</div>
+</div>
+
+<div class="page air battle-overview">
+<div class="page-inner">
+<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (대결 화면)</span></div>
+<div class="hairline"></div>
+<span class="step-label">대결 화면 · /control/battle · 34장</span>
+<ul class="dot-list">
+<li><b>시험지</b>: 학습에 쓰지 않은 잎 10장 · 딸기 9장. 모든 방이 같은 사진입니다.</li>
+<li><b>점수</b>: 맞힘 10 · 판단보류 7 · 틀림 0, 190점 만점을 100점 만점으로 환산해 소수 둘째 자리까지 보입니다. 방마다 최고 점수가 순위표에 남습니다.</li>
+<li><b>들어오는 길</b>: 규칙 화면 ③ 또는 검토 화면 위쪽의 「대결 시작하기」</li>
+</ul>
+<ol class="steps mt-4">
+<li>자리 코드 4자리 → <span class="chip-btn">코드 확인</span>. 「7번 방으로 확인됐어요.」가 뜨면 그날 그 PC에서는 다시 넣지 않습니다</li>
+<li><span class="chip-btn">대결 시작</span>: 내 잎 모델과 딸기 모델이 19장을 한 장씩 판정합니다(「판정 중 n / 19」)</li>
+<li>점수와 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림. 정답 낱말은 나오지 않습니다</li>
+<li>모델을 바꿨으면 <span class="chip-btn">다시 도전</span>(선택). 제한 시간 안에 내 AI 성능 검토하기에서 모델이 바뀐 뒤에 합니다. STEP 2로 돌아가 다시 학습하지 않습니다. 같은 모델로 다시 누르면 같은 점수입니다</li>
+</ol>
+<div class="capture-card cap-auto">
+<img alt="AI 성능 대결 위 자리 코드 칸. 7번 방 코드 입력 칸과 코드 확인 버튼" src="../guide-img/cap/cap-room-code.png"/>
+<p class="capture-caption">자리 코드 칸(대결 화면 맨 위). 코드표는 6장</p>
+</div>
+<ul class="dot-list">
+<li><b>발문</b>: 틀리면 0점인데 판단보류는 왜 7점일까요? (활동지 활동 5)</li>
+<li>판정은 STEP 2와 같은 규칙입니다. 판단보류 기준은 75%이고, 검토 화면에서 바꿔 저장했으면 그 기준입니다. 학습 범위 밖 사진은 기준과 상관없이 판단보류입니다.</li>
+</ul>
+</div>
+<div class="footer">
+<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
+<span class="right"><span class="page-num">26</span> / <span class="page-total">1</span></span>
 </div>
 </div>
 
@@ -1222,8 +1256,8 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (계속)</span></div>
 <div class="hairline"></div>
 <div class="capture-card cap-auto" data-max-width="128">
-<img alt="AI 성능 대결 채점 뒤 화면. 위에 두 모델 준비됨과 다시 도전 버튼, 점수 카드, 아래 잎 시험지 첫 줄 세 장의 판정과 맞힘 틀림 표시" src="../guide-img/cap/cap-battle.png"/>
-<p class="capture-caption">화면 예시 · 채점 뒤. 점수 · 잎과 딸기 점수 · 우리 방 순위, 아래 사진마다 판정과 표시</p>
+<img alt="AI 성능 대결 채점 뒤 화면. 위에 두 모델 준비됨과 다시 도전 버튼, 100점 만점으로 환산한 점수 카드, 아래 잎 시험지 첫 줄 세 장의 판정과 맞힘 틀림 표시" src="../guide-img/cap/cap-battle.png"/>
+<p class="capture-caption">화면 예시 · 채점 뒤. 100점 환산 점수 · 잎과 딸기 점수 · 우리 방 순위, 사진마다 판정</p>
 </div>
 <div class="section-title"><span class="bar"></span>마무리 골든벨</div>
 <ul class="dot-list">
@@ -1236,7 +1270,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
-<span class="right"><span class="page-num">23</span> / <span class="page-total">1</span></span>
+<span class="right"><span class="page-num">27</span> / <span class="page-total">1</span></span>
 </div>
 </div>
 
@@ -1288,7 +1322,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <span class="callout-title">밀렸을 때</span>
 <ol class="steps">
 <li>먼저 여유를 쓰고, 그래도 모자라면 위 표의 1번부터 차례로 자릅니다. 그 자리에서 줄이고, 다음 구간에서 만회하지 않습니다</li>
-<li>점검은 네 번(괄호는 수업 시간 대비 누적 비중, 이때 수업 시간이 이 비중보다 많이 지났으면 밀린 것): 16장 실험 ④를 시작할 때(수업 시간의 약 27%) · 잎 모델을 마치고 쉬기 전(약 46%) · STEP 3를 시작할 때(약 61%) · STEP 4를 마칠 때(약 86%)</li>
+<li>점검은 네 번(괄호는 수업 시간 대비 누적 비중, 이때 수업 시간이 이 비중보다 많이 지났으면 밀린 것): 16장 실험 ④를 시작할 때(수업 시간의 약 27%) · 잎 모델을 마치고 쉬기 전(약 46%) · STEP 3를 시작할 때(약 61%) · STEP 4를 마칠 때(약 85%)</li>
 <li>자르지 않는 것: 설명 블록, 「한 걸음 더」(21 · 30 · 33장), 22장 편향 찾기, 23장 진짜 딸기 촬영, 24장 카메라 판정</li>
 <li>수업이 짧게 잡힌 날은 별도 판을 만들지 않고 이 순서로 줄입니다. 길게 잡힌 날은 남는 시간을 여유로 씁니다</li>
 </ol>
@@ -1366,7 +1400,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <div class="hairline"></div>
 <div class="capture-card cap-auto">
 <img alt="선생님 화면 AI 성능 대결 칸. 전자칠판 보기와 자리 코드표 버튼" src="../guide-img/cap/cap-teacher-battle.png"/>
-<p class="capture-caption"><span class="chip-code">/teacher</span> 리더보드 아래 「AI 성능 대결」 칸. 두 버튼 모두 새 탭으로 열립니다</p>
+<p class="capture-caption"><span class="chip-code">/teacher</span> 리더보드 아래 「AI 성능 대결」 칸. 두 버튼 모두 새 탭으로 열립니다<br/>같은 칸 아래쪽 「내 AI 성능 검토하기 제한 시간」은 다음 쪽</p>
 </div>
 <ul class="dot-list">
 <li>시험 내기 · 마감이 없습니다. 학생이 STEP 1~4를 마치면 바로 도전하고, 방마다 최고 점수가 남습니다</li>
@@ -1389,10 +1423,14 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 검토 제한 시간</span></div>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>내 AI 성능 검토하기 제한 시간 (수업 전)</div>
+<div class="capture-card cap-auto">
+<img alt="내 AI 성능 검토하기 제한 시간 칸. 지금 5분 칩, ① 5분 10분 선택 ② 비밀번호 칸 ③ 저장 버튼" src="../guide-img/cap/cap-teacher-tune-limit.png"/>
+<p class="capture-caption">「AI 성능 대결」 칸 아래쪽. 칩 「지금 n분」이 현재 값<br/>① 5분 · 10분 ② 비밀번호 ③ 저장</p>
+</div>
 <ol class="steps">
-<li><span class="chip-code">/teacher</span> 「AI 성능 대결」 칸의 「내 AI 성능 검토하기 제한 시간」을 찾습니다. 칩 「지금 n분」이 현재 값입니다</li>
-<li>「5분」 또는 「10분」을 고릅니다. 처음 값은 5분입니다</li>
-<li>「비밀번호」(「실습 데이터 초기화」와 같음)를 넣고 <span class="chip-btn">저장</span>을 누르면 「n분으로 저장했어요.」가 뜹니다. 비밀번호가 다르면 「비밀번호가 맞지 않아요.」가 뜹니다</li>
+<li>① 「5분」 또는 「10분」을 고릅니다. 처음 값은 5분입니다</li>
+<li>② 「비밀번호」(「실습 데이터 초기화」와 같음)를 넣습니다</li>
+<li>③ <span class="chip-btn">저장</span>을 누르면 「n분으로 저장했어요.」가 뜹니다. 비밀번호가 다르면 「비밀번호가 맞지 않아요.」가 뜹니다</li>
 </ol>
 <ul class="dot-list">
 <li>학생 PC는 검토 화면을 처음 연 때부터 이 시간을 셉니다. 이미 시작한 PC도 바꾼 값을 30초 안에 반영해 남은 시간을 다시 계산합니다.</li>
@@ -1681,6 +1719,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <div class="mini-row"><span class="mini-label">010 필수</span><span>측정값 정리와 남은 물 주기 명령 자동 취소(결과 줄 「pg_cron 켜짐」 true). 앱 배포 전</span></div>
 <div class="mini-row"><span class="mini-label">011 필수</span><span>STEP 4 자동화 칸(devices 기준값 · 자동화 스위치, 측정값 밝기 · 실제 상태). 011 → 앱 배포 → 펌웨어 굽기</span></div>
 <div class="mini-row"><span class="mini-label">012 필수</span><span>AI 성능 대결 순위(battle_scores). 앱 배포 뒤</span></div>
+<div class="mini-row"><span class="mini-label">013 선택</span><span>「내 AI 성능 검토하기」 제한 시간 설정 표(class_settings). 앱 배포 뒤, 실행 전에는 5분</span></div>
 </div>
 </div>
 <div class="footer">
