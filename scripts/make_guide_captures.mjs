@@ -3,9 +3,10 @@
 // 실행법
 //   개발 서버를 먼저 띄운 뒤(기본 http://localhost:3000):
 //     E2E_BASE_URL=http://localhost:3000 node scripts/make_guide_captures.mjs [묶음 이름 …]
-//   묶음 이름: cap-room cap-hub cap-hub-steps cap-check cap-wizard cap-sensor-sql cap-yolo cap-battle
-//              cap-room-code cap-auto cap-teacher cap-teacher-codes cap-board-battle cap-quiz
-//   (cap-yolo 는 cap-yolo-modes·cap-yolo-camera, cap-battle 은 cap-yolo 와 같은 컨텍스트에서 모델을 만들고 찍는다)
+//   묶음 이름: cap-room cap-hub cap-hub-steps cap-check cap-wizard cap-sensor-sql cap-yolo cap-battle cap-tune
+//              cap-room-code cap-battle-intro cap-auto cap-teacher cap-teacher-codes cap-board-battle cap-quiz
+//   (cap-yolo 는 cap-yolo-modes·cap-yolo-camera, cap-battle·cap-tune 은 cap-yolo 와 같은 컨텍스트에서 모델을 만들고 찍는다.
+//    cap-teacher 는 cap-teacher-tune-limit 도 찍는다)
 //   이 스크립트는 서버를 띄우지 않는다. /control 이 200을 주지 않으면 멈춘다.
 //
 // 무엇을 만드는가: docs/guide-img/cap/*.png (교안 make_guideline.py · 사용설명서가 함께 쓴다)
@@ -13,7 +14,7 @@
 //   g1(#0F4636) 동그라미 번호를 얹는다. 전체 화면을 그대로 줄여 인쇄하면 글자가 7pt 밑으로 떨어진다.
 //
 // 바깥으로 아무것도 쓰지 않는다
-//   ▸ 컨텍스트마다 guard(): 교육용 DB(REST) 읽기·/api/battle·/api/room-code(코드표)는 화면 예시 응답으로
+//   ▸ 컨텍스트마다 guard(): 교육용 DB(REST) 읽기·/api/battle·/api/room-code(코드표)·/api/tune-limit 읽기(5분)는 화면 예시 응답으로
 //     받고, 그 밖의 GET·HEAD·OPTIONS 아닌 요청은 전부 끊는다. 운영 DB·실물 보드로 나가는 요청은 없다.
 //   ▸ 그래서 리더보드·보드 현황·자동화 측정값·대결 순위·자리 코드는 「화면 예시」다(문서 캡션에 적는다).
 //   ▸ 비밀번호는 어디에도 읽거나 넣지 않는다. 테스트 모드는 켜지 않는다.
@@ -39,15 +40,24 @@
 //   cap-yolo-camera.png     STEP 2 카메라 판정 결과(두 모델)와 camera_frames 표
 //   cap-auto.png            STEP 4 미니 캡스톤 자동화(지금 값 · 기준값 · 장치 상태 · 자동화 스위치 · 보드에 저장)
 //   cap-battle.png          AI 성능 대결 채점 뒤(점수 · 잎 시험지 첫 줄)
+//   cap-battle-intro.png    AI 성능 대결 규칙 화면(/control/battle/intro) ① 규칙 ② 내 AI 성능 검토하기 ③ 대결 시작하기
+//   cap-tune.png            내 AI 성능 검토하기(1024px, 두 단) 1회차(STEP 2 모델) 채점 뒤 ① 남은 시간 ② 잎·딸기 탭
+//                           ③ 다시 학습·기준만 바꿔 평가 ④ 대결에 쓰는 모델 점수 ⑤ 검토 기록
 //   cap-room-code.png       AI 성능 대결 위 자리 코드 칸(숫자만 넣고 누르지 않음)
 //   cap-teacher-boards.png  /teacher 보드 현황(교사용 방 열기 포함)
 //   cap-teacher-table.png   /teacher 리더보드 ① 표 ② 「N개 방이 기록을 올렸어요」
-//   cap-teacher-battle.png  /teacher AI 성능 대결 칸(전자칠판 보기 · 자리 코드표)
+//   cap-teacher-battle.png  /teacher AI 성능 대결 칸 위쪽(전자칠판 보기 · 자리 코드표)
+//   cap-teacher-tune-limit.png /teacher 「내 AI 성능 검토하기 제한 시간」 ① 5분·10분 ② 비밀번호 ③ 저장(누르지 않음)
 //   cap-teacher-reset.png   /teacher 실습 데이터 초기화 ③
 //   cap-teacher-local.png   /teacher 이 PC 정리 ④
 //   cap-teacher-codes.png   /teacher/codes 자리 코드표(첫 줄)
 //   cap-board-battle.png    /teacher/board 전자칠판 AI 성능 대결 순위판(1280×720)
 //   cap-quiz.png            마무리 골든벨 문제 카드 한 장
+//
+// 덱 그림(이름을 줄 때만 찍는다: node scripts/make_guide_captures.mjs deck-hub deck-battle)
+//   deck/assets/img/app-hub-44.png   (2320×940) 7번 방 허브 4/4: 위 카드(진행 막대 · 방 · 보드)와 STEP 카드 넷, 1280px 화면
+//   deck/assets/img/app-battle.jpg   (2400×1200) 대결 채점 뒤 위쪽: 점수 카드와 「잎 시험지」 첫 줄 다섯 장, 1280px 화면
+//   덱 칸 크기가 정해져 있어 크롭 크기(CSS 1160×470 · 1200×600, DPR 2)를 고정하고, 남는 높이는 위아래 여백으로 나눈다.
 //
 // 화면 밖 검사: shoot() 은 크롭이 뷰포트를 넘으면 멈춘다. 그때는 그 캡처의 뷰포트를 키운다.
 
@@ -165,6 +175,7 @@ async function guard(ctx) {
     const p = new URL(url).pathname;
     if (url.includes("/rest/v1/")) return m === "GET" || m === "HEAD" ? route.fulfill({ json: restMock(url) }) : route.abort();
     if (p === "/api/battle") return m === "GET" ? route.fulfill({ json: { rows: battleRows, max: BATTLE_MAX } }) : route.fulfill({ json: scoreBattle(req.postDataJSON()) });
+    if (p === "/api/tune-limit" && m === "GET") return route.fulfill({ json: { minutes: 5 } }); // POST(저장)는 아래에서 끊는다
     if (p === "/api/room-code" && m === "POST" && req.postDataJSON()?.action === "sheet")
       return route.fulfill({ json: { day: today(), codes: CODES.map((code, i) => ({ room: i + 1, code })) } });
     if (m !== "GET" && m !== "HEAD" && m !== "OPTIONS") {
@@ -203,7 +214,9 @@ async function seedRoom(ctx, { room = ROOM, active = ALL4, sensorMode = null, ex
 }
 
 /** 견본으로 잎·딸기 모델을 학습해 이 컨텍스트의 IndexedDB·localStorage 에 넣는다(앱 lib/trainer.ts 와 같은 구조·규칙).
- *  돌려주는 값: 모드별 홀드아웃 정확도(%) */
+ *  돌려주는 값: 모드별 홀드아웃 정확도(%)와, 다 익음 학습 사진 가운데 그 단계 평균과 가장 닮은 사진(웹캠 대역).
+ *  딸기 견본을 단계마다 50장으로 늘린 뒤(2026-10-23) 고정 사진(ripe_05)은 웹캠으로 다시 찍으면 학습 범위 밖으로
+ *  떨어져, 카메라 판정 캡처에 딸기 모델 판정이 나오지 않았다 */
 async function trainModels(ctx, room = ROOM) {
   const page = await ctx.newPage();
   await page.goto(`${BASE_URL}/teacher/board`, { waitUntil: "networkidle" }); // 같은 출처면 어느 화면이든 된다
@@ -239,7 +252,7 @@ async function trainModels(ctx, room = ROOM) {
         const train = [];
         const test = [];
         for (const [ci, key] of keys.entries()) {
-          for (const [i, f] of manifest[key].entries()) (i % 4 === 3 ? test : train).push({ e: await embed(`/train-samples/${key}/${f}`), y: ci });
+          for (const [i, f] of manifest[key].entries()) (i % 4 === 3 ? test : train).push({ e: await embed(`/train-samples/${key}/${f}`), y: ci, src: `/train-samples/${key}/${f}` });
         }
         const head = tf.sequential({
           layers: [
@@ -254,7 +267,7 @@ async function trainModels(ctx, room = ROOM) {
         await head.fit(xs, ys, { epochs: 15, batchSize: 16, shuffle: true });
         const pred = head.predict(tf.tensor2d(test.map((s) => s.e))).argMax(1).dataSync();
         const accuracy = Math.round((test.filter((s, i) => pred[i] === s.y).length / test.length) * 1000) / 10;
-        // 학습 범위(lib/trainer.ts buildScope 와 같은 규칙)
+        // 학습 범위(lib/trainer.ts buildScope 와 같은 규칙: 울타리 배수는 익음 3단계 2.6 · 잎 1.5, fenceK)
         const units = train.map((s) => unit(s.e));
         const centroids = keys.map((_, c) => {
           const sum = new Array(1280).fill(0);
@@ -263,13 +276,19 @@ async function trainModels(ctx, room = ROOM) {
         });
         const sims = units.map((u) => Math.max(...centroids.map((c) => c.reduce((s, x, k) => s + x * u[k], 0)))).sort((a, b) => a - b);
         const q = (p) => sims[Math.floor((sims.length - 1) * p)];
-        const threshold = Math.max(sims[0], q(0.25) - 1.5 * (q(0.75) - q(0.25)));
+        const threshold = Math.max(sims[0], q(0.25) - (keys.length === 3 ? 2.6 : 1.5) * (q(0.75) - q(0.25)));
         await head.save(`indexeddb://dg-head-${mode}:${room}`);
         localStorage.setItem(
           `dg_model_meta_${mode}:${room}`,
           JSON.stringify({ task: mode, classNames: names, accuracy, samples: train.length, epochs: 15, savedAt: new Date().toISOString(), scope: { centroids, threshold } })
         );
         out[mode] = accuracy;
+        if (mode === "ripeness") {
+          const c = keys.indexOf("ripe");
+          const sim = (i) => centroids[c].reduce((s, x, k) => s + x * units[i][k], 0);
+          const idx = train.map((s, i) => i).filter((i) => train[i].y === c);
+          out.ripeSample = train[idx.reduce((a, b) => (sim(b) > sim(a) ? b : a))].src;
+        }
       }
       return out;
     },
@@ -689,9 +708,24 @@ async function shootWithCanvas(page, file, coreRect, margins, bg, marks) {
 // 인자로 묶음 이름을 주면 그 묶음만 다시 찍는다(예: node scripts/make_guide_captures.mjs cap-auto cap-battle)
 const ONLY = process.argv.slice(2);
 const want = (name) => ONLY.length === 0 || ONLY.includes(name);
+const wantDeck = (name) => ONLY.includes(name); // 덱 그림은 이름을 줄 때만(전체 실행이 덱 파일을 덮어쓰지 않게)
+const DECK_DIR = path.join(ROOT, "deck/assets/img");
 
-async function openPage(ctx, url, waitText, timeout = 60_000) {
+/** 덱 그림: 내용(rect)을 가운데에 두고 정해진 CSS 크기(w×h)로 잘라 찍는다. 내용이 그 크기를 넘으면 멈춘다 */
+async function shootDeck(page, file, rect, w, h) {
+  if (rect.w > w || rect.h > h) fail(`${file}: 내용 ${Math.round(rect.w)}×${Math.round(rect.h)} 이 고정 크기 ${w}×${h} 를 넘습니다`);
+  const clip = { x: Math.round(rect.x - (w - rect.w) / 2), y: Math.round(rect.y - (h - rect.h) / 2), width: w, height: h };
+  const vp = page.viewportSize();
+  if (clip.x < 0 || clip.y < 0 || clip.x + w > vp.width || clip.y + h > vp.height) fail(`${file}: 크롭이 화면 ${vp.width}×${vp.height} 밖으로 넘칩니다`);
+  await checkEdgeClipping(page, file, clip);
+  const out = path.join(DECK_DIR, file);
+  await page.screenshot({ path: out, clip, ...(file.endsWith(".jpg") ? { type: "jpeg", quality: 90 } : {}) });
+  console.log(`wrote ${path.relative(ROOT, out)} (crop ${w}x${h} css px, 내용 ${Math.round(rect.w)}x${Math.round(rect.h)})`);
+}
+
+async function openPage(ctx, url, waitText, timeout = 60_000, viewport = null) {
   const page = await ctx.newPage();
+  if (viewport) await page.setViewportSize(viewport); // 같은 컨텍스트(학습한 모델)를 쓰면서 이 화면만 폭을 바꿀 때
   await page.goto(`${BASE_URL}${url}`, { waitUntil: "networkidle" });
   await hideDevIndicator(page);
   if (waitText) await page.waitForFunction((t) => document.body.innerText.includes(t), waitText, { timeout });
@@ -838,6 +872,29 @@ async function main() {
     await ctx.close();
   }
 
+  // ── deck-hub: 덱 4장 허브 4/4(1280px 화면, 위 카드와 STEP 카드 넷) ──
+  if (wantDeck("deck-hub")) {
+    const ctx = await newCtx(browser, { width: 1280, height: 1000 });
+    await seedRoom(ctx); // 4/4 (R07-W1Y1S1A1)
+    const page = await openPage(ctx, "/control", "AI 성능 대결까지");
+    const r = await page.evaluate(() => {
+      const rect = (el) => {
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      };
+      const label = [...document.querySelectorAll("span")].find((s) => s.textContent.trim() === "AI 성능 대결까지");
+      const top = label?.closest(".rounded-3xl");
+      const cardOf = (href) => [...document.querySelectorAll(`a[href="${href}"]`)].find((a) => a.querySelector("span.rounded-full"));
+      const cards = ["/control/weather", "/control/yolo", "/control/sensor", "/control/auto"].map((h) => rect(cardOf(h)));
+      return { top: rect(top), cards, battleLink: !!document.querySelector('main a[href^="/control/battle"]') };
+    });
+    if (!r.top || r.cards.some((c) => !c)) fail("deck-hub: 위 카드나 STEP 카드를 찾지 못했습니다");
+    if (r.battleLink) fail("deck-hub: 허브에 대결 링크가 보입니다(앱이 바뀌었는지 확인)");
+    await shootDeck(page, "app-hub-44.png", unionRects([r.top, ...r.cards]), 1160, 470);
+    await ctx.close();
+  }
+
   // ── cap-check-room / cap-check-code — 「선생님 확인」 전체화면(4/4, R07-W1Y1S1A1) ──
   if (want("cap-check")) {
     const ctx = await newCtx(browser, { width: 1440, height: 1000 });
@@ -956,7 +1013,7 @@ async function main() {
 
   // ── cap-yolo-modes / cap-yolo-camera / cap-battle — 견본으로 학습한 두 모델로 한 컨텍스트에서 이어 간다 ──
   //   3/4(STEP 2만 아직)에서 시작 → 딸기 ⑥ 카메라 판정 한 번으로 STEP 2 완료(4/4) → AI 성능 대결
-  if (want("cap-yolo") || want("cap-battle")) {
+  if (want("cap-yolo") || want("cap-battle") || want("cap-tune") || wantDeck("deck-battle")) {
     const ctx = await newCtx(browser, { width: 784, height: 2200 });
     await seedRoom(ctx, {
       active: { weather: true, sensor: true, auto: true },
@@ -967,8 +1024,9 @@ async function main() {
         dg_room_tokens: JSON.stringify({ [ROOM]: `v1.${ROOM}.${today()}.capture-not-signed` }),
       },
     });
-    await fakeWebcam(ctx, "/train-samples/ripe/ripe_05.jpg");
-    await trainModels(ctx);
+    const { ripeSample } = await trainModels(ctx);
+    await fakeWebcam(ctx, ripeSample); // 이 뒤에 여는 화면부터 적용된다
+    console.log(`[make_guide_captures] 웹캠 대역 사진: ${ripeSample}`);
 
     const page = await openPage(ctx, "/control/yolo", "카메라로 판정하기", 120_000);
     await page.waitForFunction(() => /^모델 [\d.]+%$/.test(document.getElementById("model-status-ripeness")?.textContent ?? ""), null, { timeout: 60_000 });
@@ -1030,6 +1088,85 @@ async function main() {
         ...(r.row2Top ? { maxY: r.row2Top - 4 } : {}),
       });
     }
+
+    // deck-battle: 같은 모델로 1280px 화면에서 한 번 더 채점(채점은 화면 예시 응답, 같은 모델이라 같은 점수)
+    if (wantDeck("deck-battle")) {
+      const bp = await openPage(ctx, "/control/battle", "딸기 모델 · 준비됨", 60_000, { width: 1280, height: 1600 });
+      await bp.waitForFunction(() => document.body.innerText.includes("잎 모델 · 준비됨"));
+      await bp.getByRole("button", { name: "대결 시작" }).click();
+      await bp.waitForFunction(() => [...document.querySelectorAll('[role="status"]')].some((s) => /점 \/ 100점/.test(s.textContent)), null, { timeout: 180_000 });
+      await bp.waitForFunction(() => /우리 방 최고/.test(document.body.innerText), null, { timeout: 30_000 });
+      await bp.waitForTimeout(800);
+      await ready(bp);
+      const r = await bp.evaluate(() => {
+        const rect = (el) => {
+          const b = el.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const status = [...document.querySelectorAll('[role="status"]')].find((s) => /점 \/ 100점/.test(s.textContent));
+        const h2 = [...document.querySelectorAll("h2")].find((h) => h.textContent.trim() === "잎 시험지");
+        const items = h2 ? [...h2.parentElement.querySelectorAll("li")] : [];
+        const top = items[0]?.getBoundingClientRect().top;
+        const row1 = items.filter((li) => Math.abs(li.getBoundingClientRect().top - top) < 2);
+        const section = status?.closest("section");
+        return status && row1.length === 5 && section ? { status: rect(status), row1: row1.map(rect), section: rect(section), text: status.innerText.replace(/\s+/g, " ") } : null;
+      });
+      if (!r) fail("deck-battle: 점수 카드나 잎 시험지 첫 줄 다섯 장을 찾지 못했습니다");
+      console.log(`[make_guide_captures] deck-battle: ${r.text}`);
+      // 가로는 대결 칸(section) 양옆 32px까지(1136 + 64 = 1200), 세로는 점수 카드 위 ~ 첫 줄 아래
+      const u = unionRects([r.status, ...r.row1]);
+      await shootDeck(bp, "app-battle.jpg", { x: r.section.x, y: u.y, w: r.section.w, h: u.h }, 1200, 600);
+    }
+
+    // cap-tune: 들어오면 저장된 STEP 2 모델을 평가 사진으로 채점해 1회차로 남긴다(학습·채점은 브라우저 안, 서버 쓰기 없음).
+    //   1024px 두 단(설정 · 결과)으로 찍는다. 잎 탭(처음 탭)
+    if (want("cap-tune")) {
+      const tp = await openPage(ctx, "/control/battle/tune", "판단보류 기준 신뢰도", 60_000, { width: 1024, height: 2000 });
+      await tp.waitForFunction(() => /검토 기록/.test(document.body.innerText) && /STEP 2 모델/.test(document.body.innerText), null, { timeout: 180_000 });
+      await tp.waitForTimeout(800);
+      await ready(tp);
+      const r = await tp.evaluate(() => {
+        const rect = (el) => {
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const textRect = (el) => {
+          if (!el) return null;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const b = range.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const shown = (el) => el.checkVisibility();
+        const h1 = [...document.querySelectorAll("h1")].find((h) => h.textContent.includes("내 AI 성능 검토하기"));
+        const settings = [...document.querySelectorAll("h2")].find((h) => h.textContent.trim() === "설정" && shown(h));
+        const lab = settings?.closest("section")?.parentElement;
+        const trainBtn = lab && [...lab.querySelectorAll("button")].find((b) => b.textContent.includes("다시 학습하고 평가하기"));
+        const score = lab && [...lab.querySelectorAll("p")].find((p) => /점 \/ 100점$/.test(p.textContent.trim()));
+        const logH2 = lab && [...lab.querySelectorAll("h2")].find((h) => h.textContent.trim() === "검토 기록");
+        return {
+          head: rect(h1?.closest(".rounded-3xl")),
+          timer: rect(document.querySelector('[role="timer"]')),
+          tabs: rect(document.querySelector('[role="tablist"]')),
+          lab: rect(lab),
+          trainBtn: rect(trainBtn),
+          score: textRect(score),
+          logH2: textRect(logH2),
+          scoreText: score?.textContent.trim(),
+          rows: lab ? lab.querySelectorAll("tbody tr").length : 0,
+        };
+      });
+      if (!r.head || !r.timer || !r.tabs || !r.lab || !r.trainBtn || !r.score || !r.logH2) fail("cap-tune: 필요한 요소를 찾지 못했습니다");
+      console.log(`[make_guide_captures] cap-tune: 대결에 쓰는 모델 ${r.scoreText} · 검토 기록 ${r.rows}줄`);
+      await shoot(tp, "cap-tune.png", [r.head, r.tabs, r.lab], [
+        { ...above(r.timer), n: 1 },
+        { x: r.tabs.x + r.tabs.w + 22, y: r.tabs.y + r.tabs.h / 2, n: 2 },
+        { ...above(r.trainBtn), n: 3 },
+        { x: r.score.x + r.score.w + 22, y: r.score.y + r.score.h / 2, n: 4 },
+        { x: r.logH2.x + r.logH2.w + 22, y: r.logH2.y + r.logH2.h / 2, n: 5 },
+      ]);
+    }
     await ctx.close();
   }
 
@@ -1044,6 +1181,30 @@ async function main() {
     await page.waitForTimeout(400); // 버튼 색 전환이 끝난 뒤
     await ready(page);
     await shoot(page, "cap-room-code.png", [await rectOf(page.locator("#cap-code"))], [], { pad: 16 });
+    await ctx.close();
+  }
+
+  // ── cap-battle-intro.png: STEP 4 「AI 성능 대결 →」이 여는 규칙 화면(4/4, 제한 시간은 예시 5분) ──
+  if (want("cap-battle-intro")) {
+    const ctx = await newCtx(browser, { width: 776, height: 1400 });
+    await seedRoom(ctx);
+    const page = await openPage(ctx, "/control/battle/intro", "대결 시작하기");
+    const r = await page.evaluate(() => {
+      const rect = (el) => {
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      };
+      const card = document.querySelector("h1")?.closest(".rounded-3xl");
+      const link = (href) => document.querySelector(`main a[href="${href}"]`);
+      return { card: rect(card), rules: rect(card?.querySelector("dl")), tune: rect(link("/control/battle/tune")), battle: rect(link("/control/battle")) };
+    });
+    if (!r.card || !r.rules || !r.tune || !r.battle) fail("cap-battle-intro: 필요한 요소를 찾지 못했습니다");
+    await shoot(page, "cap-battle-intro.png", [r.card], [
+      { ...besideLeft({ ...r.rules, h: 40 }), x: r.rules.x - 16, n: 1 },
+      { ...above(r.tune), n: 2 },
+      { ...above(r.battle), n: 3 },
+    ]);
     await ctx.close();
   }
 
@@ -1124,9 +1285,42 @@ async function main() {
       );
     }
 
-    const battle = await sectionOf("AI 성능 대결");
+    // 칸 위쪽(제목 · 설명 · 두 버튼)만. 같은 칸 아래 검토 제한 시간은 cap-teacher-tune-limit 이 따로 찍는다
+    //   (칸 안쪽만 잘라 둥근 모서리는 걸리지 않는다)
+    const battle = await page.evaluate(() => {
+      const rect = (el) => {
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      };
+      const h2 = [...document.querySelectorAll("h2")].find((x) => x.textContent.trim() === "AI 성능 대결");
+      const s = h2?.closest("section");
+      const links = s?.querySelector('a[href="/teacher/codes"]')?.parentElement;
+      return h2 && links ? [rect(h2), rect(h2.nextElementSibling), rect(links)] : null;
+    });
     if (!battle) fail("cap-teacher-battle: 필요한 요소를 찾지 못했습니다");
-    await shoot(page, "cap-teacher-battle.png", [battle], [], { pad: 12 });
+    await shoot(page, "cap-teacher-battle.png", battle, [], { pad: 12 });
+
+    // 「내 AI 성능 검토하기 제한 시간」(AI 성능 대결 칸 안). 비밀번호는 넣지 않고 저장도 누르지 않는다
+    {
+      const r = await page.evaluate(() => {
+        const rect = (el) => {
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const h3 = [...document.querySelectorAll("h3")].find((h) => h.textContent.includes("내 AI 성능 검토하기 제한 시간"));
+        const panel = h3?.closest(".rounded-2xl");
+        const save = panel && [...panel.querySelectorAll("button[type=submit]")][0];
+        return { panel: rect(panel), radios: rect(panel?.querySelector('[role="radiogroup"]')), pin: rect(panel?.querySelector('input[type="password"]')), save: rect(save) };
+      });
+      if (!r.panel || !r.radios || !r.pin || !r.save) fail("cap-teacher-tune-limit: 필요한 요소를 찾지 못했습니다");
+      await shoot(page, "cap-teacher-tune-limit.png", [r.panel], [
+        { x: r.radios.x + r.radios.w / 2, y: r.radios.y + r.radios.h + 18, n: 1 },
+        { x: r.pin.x + r.pin.w / 2, y: r.pin.y + r.pin.h + 18, n: 2 },
+        { x: r.save.x + r.save.w / 2, y: r.save.y + r.save.h + 18, n: 3 },
+      ], { pad: 12 });
+    }
 
     const measure = () =>
       page.evaluate(() => {
