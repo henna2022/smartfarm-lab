@@ -47,7 +47,7 @@
 //   cap-teacher-boards.png  /teacher 보드 현황(교사용 방 열기 포함)
 //   cap-teacher-table.png   /teacher 리더보드 ① 표 ② 「N개 방이 기록을 올렸어요」
 //   cap-teacher-battle.png  /teacher AI 성능 대결 칸 위쪽(전자칠판 보기 · 자리 코드표)
-//   cap-teacher-tune-limit.png /teacher 「내 AI 성능 검토하기 제한 시간」 ① 5분·10분 ② 비밀번호 ③ 저장(누르지 않음)
+//   cap-teacher-tune-limit.png /teacher 「내 AI 성능 검토하기 제한 시간」 ① −·+(3~15분) ② 비밀번호 ③ 저장(누르지 않음)
 //   cap-teacher-reset.png   /teacher 실습 데이터 초기화 ③
 //   cap-teacher-local.png   /teacher 이 PC 정리 ④
 //   cap-teacher-codes.png   /teacher/codes 자리 코드표(첫 줄)
@@ -1312,7 +1312,7 @@ async function main() {
         const h3 = [...document.querySelectorAll("h3")].find((h) => h.textContent.includes("내 AI 성능 검토하기 제한 시간"));
         const panel = h3?.closest(".rounded-2xl");
         const save = panel && [...panel.querySelectorAll("button[type=submit]")][0];
-        return { panel: rect(panel), radios: rect(panel?.querySelector('[role="radiogroup"]')), pin: rect(panel?.querySelector('input[type="password"]')), save: rect(save) };
+        return { panel: rect(panel), radios: rect(panel?.querySelector('[role="group"]')), pin: rect(panel?.querySelector('input[type="password"]')), save: rect(save) };
       });
       if (!r.panel || !r.radios || !r.pin || !r.save) fail("cap-teacher-tune-limit: 필요한 요소를 찾지 못했습니다");
       await shoot(page, "cap-teacher-tune-limit.png", [r.panel], [
