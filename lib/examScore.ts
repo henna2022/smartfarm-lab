@@ -10,6 +10,9 @@ export const EXAM_CLASSES: Record<ExamMode, readonly string[]> = {
 };
 export const EXAM_POINTS = { ok: 10, hold: 7, wrong: 0 } as const;
 
+/** 화면 표시용 100점 만점 환산(채점·순위는 정수 점수 그대로): 소수 둘째 자리까지, 184/190 → "96.84" */
+export const score100 = (score: number, max: number) => (Math.round((score * 10000) / max) / 100).toFixed(2);
+
 export type ExamPred = { cls: string; hold: boolean };
 export type ExamMark = "ok" | "hold" | "wrong";
 

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { lockRoom, STATE_KEY, seededState, blockWrites, fakeRoomToken, seedRoomToken, seedModels } from "./helpers";
 import { roomCodeReady, signRoomToken } from "../lib/roomCode";
-import { scoreExam, type ExamMode } from "../lib/examScore";
+import { score100, scoreExam, type ExamMode } from "../lib/examScore";
 import { BATTLE_ANSWERS } from "../app/api/battle/answers";
 import { BATTLE_PHOTOS } from "../app/control/battle/battleApi";
 
@@ -56,6 +56,14 @@ test("AI 성능 대결: 서버 검사·채점(DB 전), 방·토큰·판정 모�
   const r = checkBattle({ room: 1, token, leaf: allHealthy });
   expect(r).toMatchObject({ ok: true, row: { score: 50, correct: 5, wrong: 5 } });
   if (r.ok) expect(r.parts.leaf!.marks).toEqual(scoreExam(BATTLE_ANSWERS.leaf, allHealthy).marks);
+});
+
+test("AI 성능 대결 화면 점수: 정수 점수를 100점 만점으로 환산해 소수 둘째 자리까지(채점·순위는 그대로)", () => {
+  expect(score100(184, 190)).toBe("96.84");
+  expect(score100(190, 190)).toBe("100.00");
+  expect(score100(0, 190)).toBe("0.00");
+  expect(score100(97, 100)).toBe("97.00");
+  expect(score100(87, 90)).toBe("96.67");
 });
 
 test("AI 성능 대결 서버: 교사용 방(0번)은 테스트 모드 쿠키가 있을 때만 채점하고 순위표(DB)에는 쓰지 않는다", async () => {
@@ -164,15 +172,15 @@ test("AI 성능 대결: 내 두 모델이 시험지를 한 장씩 풀고, 판정
   await expect(page.getByText("잎 모델 · 준비됨")).toBeVisible();
   await expect(page.getByText("딸기 모델 · 준비됨")).toBeVisible();
   await expect(page.getByRole("img", { name: /시험 사진/ })).toHaveCount(19);
-  await expect(page.getByText("120점 / 190점")).toBeVisible(); // 다른 방 순위가 먼저 보인다
+  await expect(page.getByText("63.16점 / 100점")).toBeVisible(); // 다른 방 순위가 먼저 보인다
 
   await page.getByRole("button", { name: "대결 시작" }).click();
   await expect(page.getByText(/^판정 중 \d+ \/ 19$/)).toBeVisible({ timeout: 60_000 });
-  const status = page.getByRole("status").filter({ hasText: "점 / 190점" });
-  await expect(status).toContainText("80점 / 190점", { timeout: 90_000 });
-  await expect(status).toContainText("잎 50 / 100 · 딸기 30 / 90");
+  const status = page.getByRole("status").filter({ hasText: "점 / 100점" });
+  await expect(status).toContainText("42.11점 / 100점", { timeout: 90_000 });
+  await expect(status).toContainText("잎 50.00 / 100 · 딸기 33.33 / 100");
   await expect(status).toContainText("최고 점수 갱신");
-  await expect(status).toContainText("우리 방 최고 80점 · 2위");
+  await expect(status).toContainText("우리 방 최고 42.11점 · 2위");
 
   // 판정만 보낸다: 자리 코드 토큰, 잎 10장 모두 건강한 잎, 딸기 9장 모두 다 익음
   expect(posts).toHaveLength(1);
@@ -190,8 +198,8 @@ test("AI 성능 대결: 내 두 모델이 시험지를 한 장씩 풀고, 판정
   // 순위: 5번 방 1위, 우리 방 2위
   const ranking = page.locator("section", { has: page.getByRole("heading", { name: "방별 순위" }) }).getByRole("listitem");
   await expect(ranking).toHaveCount(2);
-  await expect(ranking.nth(0)).toContainText("1위5번 방120점 / 190점");
-  await expect(ranking.nth(1)).toContainText("2위1번 방80점 / 190점");
+  await expect(ranking.nth(0)).toContainText("1위5번 방63.16점 / 100점");
+  await expect(ranking.nth(1)).toContainText("2위1번 방42.11점 / 100점");
   await expect(page.getByRole("button", { name: "다시 도전" })).toBeEnabled();
 });
 
@@ -211,9 +219,9 @@ test("AI 성능 대결: 딸기 모델만 있으면 잎은 보내지 않는다(nu
   await skipIfNoDb(page);
   await expect(page.getByText("잎 모델 · 없음")).toBeVisible();
   await page.getByRole("button", { name: "대결 시작" }).click();
-  const status = page.getByRole("status").filter({ hasText: "점 / 190점" });
-  await expect(status).toContainText("30점 / 190점", { timeout: 90_000 });
-  await expect(status).toContainText("잎 - / 100 · 딸기 30 / 90");
+  const status = page.getByRole("status").filter({ hasText: "점 / 100점" });
+  await expect(status).toContainText("15.79점 / 100점", { timeout: 90_000 });
+  await expect(status).toContainText("잎 - / 100 · 딸기 33.33 / 100");
   await expect(status).toContainText("순위표가 아직 없어 점수만 보여요.");
   expect(posts[0]).toMatchObject({ leaf: null });
   expect((posts[0].ripeness as object[]).length).toBe(9);
@@ -236,7 +244,7 @@ test("AI 성능 대결: 채점 서버 502·순위 못 읽음 문구 · 「채점
   });
   await page.goto("/control/battle");
   await skipIfNoDb(page);
-  await expect(page.getByText("채점: 맞힘 10점 · 판단보류 7점 · 틀림 0점", { exact: false })).toBeVisible();
+  await expect(page.getByText("채점: 맞힘 10점 · 판단보류 7점 · 틀림 0점 · 100점 만점으로 환산", { exact: false })).toBeVisible();
   await expect(page.getByText("순위를 불러오지 못했어요.")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("아직 점수를 올린 방이 없어요.")).toHaveCount(0);
   await page.getByRole("button", { name: "대결 시작" }).click();
@@ -304,10 +312,10 @@ test("전자칠판 보기 AI 성능 대결: 15방 순위가 한 화면에, 같�
   await expect(page.getByText("15개 방 중 4개 방이 도전했어요", { exact: false })).toBeVisible();
   const rows = page.getByRole("row");
   await expect(rows).toHaveCount(16);
-  await expect(rows.nth(1)).toContainText("1위7번172 / 1909280");
-  await expect(rows.nth(2)).toContainText("2위11번150 / 190"); // 같은 점수는 먼저 낸 방이 위, 순위는 같다
-  await expect(rows.nth(3)).toContainText("2위3번150 / 190");
-  await expect(rows.nth(4)).toContainText("4위2번70 / 190-70");
+  await expect(rows.nth(1)).toContainText("1위7번90.53 / 10092.0088.89");
+  await expect(rows.nth(2)).toContainText("2위11번78.95 / 100"); // 같은 점수는 먼저 낸 방이 위, 순위는 같다
+  await expect(rows.nth(3)).toContainText("2위3번78.95 / 100");
+  await expect(rows.nth(4)).toContainText("4위2번36.84 / 100-77.78");
   await expect(rows.nth(5)).toContainText("-1번-");
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
   // 예전 보기(farm·exam)로 가는 단추는 없다

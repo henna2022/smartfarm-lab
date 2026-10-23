@@ -1003,7 +1003,7 @@ async function main() {
       const bp = await openPage(ctx, "/control/battle", "딸기 모델 · 준비됨", 60_000);
       await bp.waitForFunction(() => document.body.innerText.includes("잎 모델 · 준비됨"));
       await bp.getByRole("button", { name: "대결 시작" }).click();
-      await bp.waitForFunction(() => [...document.querySelectorAll('[role="status"]')].some((s) => /점 \/ 190점/.test(s.textContent)), null, { timeout: 180_000 });
+      await bp.waitForFunction(() => [...document.querySelectorAll('[role="status"]')].some((s) => /점 \/ 100점/.test(s.textContent)), null, { timeout: 180_000 });
       await bp.waitForFunction(() => /우리 방 최고/.test(document.body.innerText), null, { timeout: 30_000 });
       await bp.waitForTimeout(800);
       await ready(bp);
@@ -1014,7 +1014,7 @@ async function main() {
         };
         const start = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("다시 도전"));
         const bar = start?.closest(".rounded-2xl");
-        const status = [...document.querySelectorAll('[role="status"]')].find((s) => /점 \/ 190점/.test(s.textContent));
+        const status = [...document.querySelectorAll('[role="status"]')].find((s) => /점 \/ 100점/.test(s.textContent));
         const h2 = [...document.querySelectorAll("h2")].find((h) => h.textContent.trim() === "잎 시험지");
         const items = h2 ? [...h2.parentElement.querySelectorAll("li")] : [];
         const firstTop = items[0]?.getBoundingClientRect().top;

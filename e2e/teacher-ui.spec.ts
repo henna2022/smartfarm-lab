@@ -39,7 +39,7 @@ const overflowing = (page: Page) =>
 test("전자칠판 AI 성능 대결: 15방 표 글자가 칸 안에, 머리 낱말이 꺾이지 않고 스크롤이 없다 (한·영, 1280·1920·3840)", async ({ page }) => {
   await blockWrites(page);
   const now = new Date().toISOString();
-  // 만점 190 · 두 자리·세 자리 점수 · 한쪽만 낸 방 — 가장 넓은 줄들
+  // 만점 190(화면 「100.00 / 100」) · 두 자리·세 자리 점수 · 한쪽만 낸 방 — 가장 넓은 줄들
   const rows = Array.from({ length: 15 }, (_, i) => ({
     room: i + 1, score: 190 - i * 9, leaf_score: i === 3 ? null : 100 - i * 5, ripe_score: i === 5 ? null : 90 - i * 4,
     correct: 0, held: 0, wrong: 0, updated_at: now,

@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { eduConfigured } from "@/lib/eduSupabase";
 import { ROOMS } from "@/lib/sim";
 import { fmtTime, useLang, type Lang } from "@/lib/lang";
+import { score100 } from "@/lib/examScore";
 import { fetchBattle, rankOf, sortBattle, type BattleMax, type BattleRow } from "@/app/control/battle/battleApi";
 
 const POLL_MS = 10_000;
@@ -114,9 +115,9 @@ function BattleView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: str
             <div role="row" key={room} className="contents">
               <span role="cell" className={`${cell} font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>{r ? c.rankN(rankOf(rows, r.score)) : "-"}</span>
               <span role="cell" className={`${cell} font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>{c.roomCell(room)}</span>
-              <span role="cell" className={`${num} ${r ? "text-g1" : "text-txt3"}`}>{r && max ? `${r.score} / ${max.leaf + max.ripeness}` : "-"}</span>
-              <span role="cell" className={`${num} ${r?.leaf_score != null ? "text-txt" : "text-txt3"}`}>{r?.leaf_score != null ? r.leaf_score : "-"}</span>
-              <span role="cell" className={`${num} ${r?.ripe_score != null ? "text-txt" : "text-txt3"}`}>{r?.ripe_score != null ? r.ripe_score : "-"}</span>
+              <span role="cell" className={`${num} ${r ? "text-g1" : "text-txt3"}`}>{r && max ? `${score100(r.score, max.leaf + max.ripeness)} / 100` : "-"}</span>
+              <span role="cell" className={`${num} ${r?.leaf_score != null ? "text-txt" : "text-txt3"}`}>{r?.leaf_score != null && max ? score100(r.leaf_score, max.leaf) : "-"}</span>
+              <span role="cell" className={`${num} ${r?.ripe_score != null ? "text-txt" : "text-txt3"}`}>{r?.ripe_score != null && max ? score100(r.ripe_score, max.ripeness) : "-"}</span>
             </div>
           );
         })}

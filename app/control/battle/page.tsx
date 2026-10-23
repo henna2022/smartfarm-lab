@@ -9,7 +9,7 @@
 //   ▸ 방 확인은 자리 코드(RoomCodeGate, /teacher/codes 에서 출력). 코드를 넣기 전에는 시작하지 못한다.
 //   ▸ 교사용 방(0번)은 이 PC 가 테스트 모드일 때만 열린다(시연). 자리 코드 없이 시작하고, 서버는 테스트 모드
 //     쿠키로 확인해 채점만 돌려준다: 순위표에는 남지 않는다(app/api/battle/route.ts).
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRoom, useRoomState, completedCount, TEACHER_ROOM } from "@/lib/sim";
 import { useRequireRoom } from "../shared";
@@ -20,7 +20,7 @@ import { setRoomToken, useRoomToken } from "@/lib/roomToken";
 import { useTestMode } from "@/lib/testMode";
 import { eduConfigured } from "@/lib/eduSupabase";
 import { OUT_OF_SCOPE_NOTE, TASK_DEFS, judgementLabel } from "@/lib/leafModelConstants";
-import { EXAM_POINTS, type ExamMark, type ExamMode } from "@/lib/examScore";
+import { EXAM_POINTS, score100, type ExamMark, type ExamMode } from "@/lib/examScore";
 import { useLang, type Lang } from "@/lib/lang";
 import { BATTLE_PHOTOS, fetchBattle, postBattle, rankOf, sortBattle, type BattleMax, type BattleResult, type BattleRow } from "./battleApi";
 import { Circle, Play, RotateCcw, Swords, Triangle, Trophy, X } from "lucide-react";
@@ -35,7 +35,7 @@ type Sheets = Record<ExamMode, Judged[] | null>;
 const COPY = {
   ko: {
     title: "AI 성능 대결",
-    info: `잎 사진 ${BATTLE_PHOTOS.leaf.length}장 · 딸기 사진 ${BATTLE_PHOTOS.ripeness.length}장 · 채점: 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점`,
+    info: `잎 사진 ${BATTLE_PHOTOS.leaf.length}장 · 딸기 사진 ${BATTLE_PHOTOS.ripeness.length}장 · 채점: 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점 · 100점 만점으로 환산`,
     model: { leaf: "잎 모델", ripeness: "딸기 모델" } as Record<ExamMode, string>,
     ready: "준비됨",
     none: "없음",
@@ -44,10 +44,10 @@ const COPY = {
     again: "다시 도전",
     judging: (i: number, n: number) => `판정 중 ${i} / ${n}`,
     sending: "채점 중…",
-    score: (s: number, max: number) => `${s}점 / ${max}점`,
-    part: (mode: ExamMode, s: number | null, max: number) => `${mode === "leaf" ? "잎" : "딸기"} ${s ?? "-"} / ${max}`,
+    score: (s: number, max: number) => `${score100(s, max)}점 / 100점`,
+    part: (mode: ExamMode, s: number | null, max: number) => `${mode === "leaf" ? "잎" : "딸기"} ${s == null ? "-" : score100(s, max)} / 100`,
     best: "최고 점수 갱신",
-    myBest: (s: number, rank: number) => `우리 방 최고 ${s}점 · ${rank}위`,
+    myBest: (s: number, max: number, rank: number) => `우리 방 최고 ${score100(s, max)}점 · ${rank}위`,
     notSaved: "순위표가 아직 없어 점수만 보여요.",
     teacherNotSaved: "교사용 방 점수는 순위표에 남지 않아요.",
     noModel: "STEP 2에서 잎 모델이나 딸기 모델을 학습해요.",
@@ -74,7 +74,7 @@ const COPY = {
   },
   en: {
     title: "AI performance battle",
-    info: `${BATTLE_PHOTOS.leaf.length} leaf photos · ${BATTLE_PHOTOS.ripeness.length} strawberry photos · Scoring: correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}`,
+    info: `${BATTLE_PHOTOS.leaf.length} leaf photos · ${BATTLE_PHOTOS.ripeness.length} strawberry photos · Scoring: correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong} · scaled to 100`,
     model: { leaf: "Leaf model", ripeness: "Ripeness model" } as Record<ExamMode, string>,
     ready: "ready",
     none: "none",
@@ -83,10 +83,10 @@ const COPY = {
     again: "Try again",
     judging: (i: number, n: number) => `Judging ${i} / ${n}`,
     sending: "Scoring…",
-    score: (s: number, max: number) => `${s} / ${max} pts`,
-    part: (mode: ExamMode, s: number | null, max: number) => `${mode === "leaf" ? "Leaf" : "Strawberry"} ${s ?? "-"} / ${max}`,
+    score: (s: number, max: number) => `${score100(s, max)} / 100 pts`,
+    part: (mode: ExamMode, s: number | null, max: number) => `${mode === "leaf" ? "Leaf" : "Strawberry"} ${s == null ? "-" : score100(s, max)} / 100`,
     best: "New best",
-    myBest: (s: number, rank: number) => `Our best ${s} pts · #${rank}`,
+    myBest: (s: number, max: number, rank: number) => `Our best ${score100(s, max)} pts · #${rank}`,
     notSaved: "The ranking table isn't there yet, so only your score is shown.",
     teacherNotSaved: "Teacher-room scores don't go on the ranking.",
     noModel: "Train a leaf or ripeness model in STEP 2.",
@@ -238,8 +238,9 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
   const rows = board?.rows ?? [];
   const mine = rows.find((r) => r.room === Number(room));
   const max = result?.max ?? board?.max;
+  const maxSum = max ? max.leaf + max.ripeness : 0; // 190점 만점: 화면은 100점으로 환산해 보인다
   const activeMode = running ? MODES.find((m) => models?.[m] && (sheets?.[m]?.length ?? 0) < BATTLE_PHOTOS[m].length) : undefined;
-  const scoreText = result ? c.score(result.score, result.max.leaf + result.max.ripeness).split("/") : [];
+  const scoreText = result ? c.score(result.score, maxSum).split("/") : [];
 
   return (
     <>
@@ -290,14 +291,20 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 border-t border-g1/15 pt-4">
               <span className="text-base font-bold text-g1">
-                {MODES.map((m) => c.part(m, result[m]?.score ?? null, result.max[m])).join(" · ")}
+                {/* 점수 하나는 꺾지 않고 「·」 뒤에서만 줄을 바꾼다(375px 에서 「100」만 홀로 내려가지 않게) */}
+                {MODES.map((m, i) => (
+                  <Fragment key={m}>
+                    {i > 0 && " · "}
+                    <span className="whitespace-nowrap">{c.part(m, result[m]?.score ?? null, result.max[m])}</span>
+                  </Fragment>
+                ))}
               </span>
               {result.best && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-g1 px-3 py-1 text-sm font-extrabold text-bg-card">
                   <Trophy className="h-4 w-4" /> {c.best}
                 </span>
               )}
-              {mine && <span className="text-base font-bold text-txt2">{c.myBest(mine.score, rankOf(rows, mine.score))}</span>}
+              {mine && <span className="text-base font-bold text-txt2">{c.myBest(mine.score, maxSum, rankOf(rows, mine.score))}</span>}
               {!result.saved && <span className="text-sm font-bold text-txt2">{teacher ? c.teacherNotSaved : c.notSaved}</span>}
             </div>
           </div>
@@ -352,7 +359,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
                 >
                   <span className="min-w-8 whitespace-nowrap sm:min-w-12">{c.rank(rank)}</span>
                   <span>{c.room(r.room)}</span>
-                  <span className="whitespace-nowrap font-mono text-xs sm:text-base">{max ? c.score(r.score, max.leaf + max.ripeness) : r.score}</span>
+                  <span className="whitespace-nowrap font-mono text-xs sm:text-base">{max ? c.score(r.score, maxSum) : r.score}</span>
                 </li>
               );
             })}
