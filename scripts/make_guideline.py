@@ -1502,7 +1502,7 @@ def sec7(doc):
 
     h2(doc, "⑤ 평가 · ⑦ 판단보류")
     figure(doc, "confusion.png", caption="⑤ 평가 화면의 네 칸과 같습니다.")
-    figure(doc, "hold.png", width=11, caption="⑦에서 학생이 이 기준선을 직접 움직입니다. 학습 범위 밖 사진은 기준을 낮춰도 보류로 남습니다.")
+    figure(doc, "hold.png", width=11, caption="⑦에서 학생이 이 기준선을 0.1% 단위로 직접 움직입니다. 학습 범위 밖 사진은 기준을 낮춰도 보류로 남습니다.")
 
     h2(doc, "딸기 익음 모델 (슬라이드 23)")
     table(doc, None, [
