@@ -658,6 +658,7 @@
 <ul class="checklist">
 <li><span class="mark">✓</span><span><b>migration 011 실행 (필수).</b> STEP 4 자동화 칸. 결과 줄 「4 · 4 · 0」 확인. 순서는 011 → 앱 배포 → 펌웨어 굽기(바뀌어도 멈추지 않음).</span></li>
 <li><span class="mark">✓</span><span><b>migration 012 실행 (필수).</b> AI 성능 대결 순위 표(battle_scores). 앱 배포 뒤 실행(순서가 바뀌어도 안전).</span></li>
+<li><span class="mark">✓</span><span><b>migration 013 실행 (선택).</b> 「내 AI 성능 검토하기」 제한 시간 설정 표(class_settings). 앱 배포 뒤 실행하고 <span class="chip-code">SELECT tune_minutes FROM class_settings;</span>로 확인합니다. 실행하지 않으면 제한 시간은 5분입니다.</span></li>
 <li><span class="mark">✓</span><span><b>펌웨어 STEP 4판으로 굽기.</b> 학생용 15대(1~15번).<br/><span class="chip-code">cd firmware &amp;&amp; ./scripts/flash_edu.sh 1 15</span></span></li>
 <li><span class="mark">✓</span><span><b>조도센서 15대 장착 확인.</b> <span class="chip-code">/control/auto</span>에서 센서(GPIO 35)를 손으로 가리면 밝기가 20% 아래로 떨어지는지 봅니다.</span></li>
 <li><span class="mark">✓</span><span><b>migration 003 · 007 · 010 (필수, 이미 했으면 넘김).</b> 004 · 006 권장, 005 선택은 8장 카드. 008 · 009는 이제 쓰지 않습니다.</span></li>
@@ -1143,7 +1144,7 @@
 <li>자리 코드 4자리 → <span class="chip-btn">코드 확인</span>. 「7번 방으로 확인됐어요.」가 뜨면 그날 그 PC에서는 다시 넣지 않습니다</li>
 <li><span class="chip-btn">대결 시작</span>: 내 잎 모델과 딸기 모델이 19장을 한 장씩 판정합니다(「판정 중 n / 19」)</li>
 <li>점수와 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림. 정답 낱말은 나오지 않습니다</li>
-<li>모델을 바꿨으면 <span class="chip-btn">다시 도전</span>(선택). 딸기 모델은 ④ epochs를 바꾸거나 내 사진을 더 찍고 ④ → ⑤를 다시 합니다. 같은 모델로 다시 누르면 같은 점수입니다</li>
+<li>모델을 바꿨으면 <span class="chip-btn">다시 도전</span>(선택). 제한 시간 안에 내 AI 성능 검토하기에서 모델이 바뀐 뒤에 합니다. STEP 2로 돌아가 다시 학습하지 않습니다. 같은 모델로 다시 누르면 같은 점수입니다</li>
 </ol>
 <div class="capture-card cap-auto">
 <img alt="AI 성능 대결 위 자리 코드 칸. 7번 방 코드 입력 칸과 코드 확인 버튼" src="../guide-img/cap/cap-room-code.png"/>
@@ -1157,6 +1158,62 @@
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
 <span class="right"><span class="page-num">22</span> / <span class="page-total">1</span></span>
+</div>
+</div>
+
+<div class="page air">
+<div class="page-inner">
+<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (규칙 · 검토)</span></div>
+<div class="hairline"></div>
+<span class="step-label">규칙 화면 · /control/battle/intro</span>
+<ul class="dot-list">
+<li>STEP 4 화면의 「AI 성능 대결 →」를 누르면 대결 화면보다 먼저 이 규칙 화면이 열립니다.</li>
+<li>시험지는 잎 사진 10장과 딸기 사진 9장이고, 학습 견본에 없는 사진입니다. 맞힘 10점 · 판단보류 7점 · 틀림 0점으로 채점하고, 190점을 100점 만점으로 환산해 소수 둘째 자리까지 냅니다.</li>
+<li>신뢰도가 판단보류 기준보다 낮으면 판단보류입니다. 틀릴 사진이 보류되면 0점 대신 7점, 맞힐 사진이 보류되면 10점 대신 7점입니다.</li>
+<li>여러 번 할 수 있고, 방마다 가장 높은 점수가 순위에 남습니다.</li>
+<li>맨 아래 버튼은 둘입니다. <span class="chip-btn">내 AI 성능 검토하기</span>는 검토 화면으로, <span class="chip-btn">대결 시작하기</span>는 앞 쪽의 대결 화면(자리 코드 → 대결 시작)으로 갑니다.</li>
+</ul>
+<div class="section-title"><span class="bar"></span>내 AI 성능 검토하기 (<span class="chip-code">/control/battle/tune</span>)</div>
+<ol class="steps">
+<li>들어가면 이미 저장된 모델(STEP 2 모델)을 먼저 채점해 검토 기록 1회차로 남깁니다. 이 점수가 첫 최고 점수입니다</li>
+<li>「잎 모델」「딸기 모델」 탭에서 「판단보류 기준 신뢰도」(50~95%) · 「반복 횟수 (epoch)」(5~30) · 「학습률 (learningRate)」 · 「예비 사진 더하기」(클래스마다 0~150장) · 「카메라로 더 찍기」를 바꿉니다</li>
+<li><span class="chip-btn">다시 학습하고 평가하기</span>는 견본 전체와 예비 사진, 찍은 사진으로 학습한 뒤 채점합니다. <span class="chip-btn">기준만 바꿔 다시 평가하기</span>는 학습 없이 기준만 바꿔 채점합니다</li>
+<li>카드 「대결에 쓰는 모델」의 「n점 / 100점」과 「이번 평가」의 「맞힘 a · 판단보류 b · 틀림 c」를 봅니다</li>
+</ol>
+</div>
+<div class="footer">
+<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
+<span class="right"><span class="page-num">23</span> / <span class="page-total">1</span></span>
+</div>
+</div>
+
+<div class="page air">
+<div class="page-inner">
+<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (검토 계속)</span></div>
+<div class="hairline"></div>
+<ul class="dot-list">
+<li>평가 사진은 잎 20장(건강 10 · 병해 10)과 딸기 15장(단계마다 5)이고, 학습 견본과 대결 시험지에 없는 사진입니다. 채점은 대결과 같습니다.</li>
+<li>점수가 최고 점수를 넘을 때만 「최고 점수를 넘어 대결에 쓰는 모델로 저장했어요.」가 뜨고, 모델이 STEP 2와 같은 자리에 판단보류 기준과 함께 저장됩니다. 넘지 못하면 「최고 점수를 넘지 못해 대결에 쓰는 모델은 그대로예요.」가 뜹니다. 대결은 저장된 기준으로 판정하므로, 평가 사진에서 STEP 2 모델보다 낮게 나온 모델은 대결에 쓰이지 않습니다.</li>
+<li>아래 「검토 기록」(회차 · 모델 · 기준 · 점수)에서 「대결 모델」 표시가 붙은 줄이 대결에 쓰는 모델입니다. 평가 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림이 나옵니다.</li>
+<li>화면 위에 「남은 시간 m:ss」와 「제한 시간 n분」이 뜹니다. 선생님이 정한 5분 또는 10분을 그 PC가 처음 연 때부터 세고, 새로고침해도 이어지며, 날이 바뀌면 새로 시작합니다.</li>
+<li>시간이 끝나면 「제한 시간이 지났어요. 대결을 시작해요.」가 뜨고 설정 · 학습 · 카메라가 잠겨 <span class="chip-btn">대결 시작하기</span>만 남습니다.</li>
+</ul>
+<div class="callout warn">
+<span class="callout-title">검토 뒤 STEP 2로 돌아가 다시 학습하지 않습니다</span>
+STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바뀝니다. 다시 도전은 제한 시간 안에 검토에서 모델을 바꾼 뒤 합니다.
+</div>
+<div class="section-title"><span class="bar"></span>검토 화면 문구</div>
+<ul class="dot-list">
+<li>「평가 사진을 불러오지 못했어요. 새로고침해요.」: 인터넷을 확인하고 새로고침합니다.</li>
+<li>「학습이 중단됐어요. 다시 눌러요.」: <span class="chip-btn">다시 학습하고 평가하기</span>를 다시 누릅니다.</li>
+<li>「카메라를 켜지 못했어요. 브라우저의 카메라 권한을 확인해요.」: 주소창의 자물쇠에서 카메라를 허용합니다.</li>
+<li>「견본 사진과 너무 달라 넣지 않았어요. 잎이나 딸기를 화면 가운데에 크게 찍어요.」: 가운데에 크게 다시 찍습니다.</li>
+<li>「이 PC에 모델을 저장하지 못했어요. 이 탭에서 바로 대결을 시작해요.」: 탭을 닫거나 새로고침하지 말고 바로 <span class="chip-btn">대결 시작하기</span>를 누릅니다.</li>
+</ul>
+</div>
+<div class="footer">
+<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
+<span class="right"><span class="page-num">24</span> / <span class="page-total">1</span></span>
 </div>
 </div>
 
@@ -1199,9 +1256,9 @@
 <div class="share-row"><span class="share-name">STEP 2 딸기 모델 · 카메라 판정</span><span class="share-ch">23~25장</span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
 <div class="share-row"><span class="share-name">STEP 3 실물 보드</span><span class="share-ch">26~30장</span><span class="share-track"><span class="share-bar" style="width:66.7%"></span></span><span class="share-pct">약 20%</span></div>
 <div class="share-row"><span class="share-name">STEP 4 자동화</span><span class="share-ch">31~33장</span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
-<div class="share-row"><span class="share-name">AI 성능 대결</span><span class="share-ch">34장</span><span class="share-track"><span class="share-bar" style="width:16.7%"></span></span><span class="share-pct">약 5%</span></div>
+<div class="share-row"><span class="share-name">AI 성능 대결 · 검토</span><span class="share-ch">34·34-a장</span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
 <div class="share-row"><span class="share-name">골든벨 · 마무리</span><span class="share-ch">35~38장</span><span class="share-track"><span class="share-bar" style="width:16.7%"></span></span><span class="share-pct">약 5%</span></div>
-<div class="share-row rest"><span class="share-name">휴식 · 여유</span><span class="share-ch"></span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
+<div class="share-row rest"><span class="share-name">휴식 · 여유</span><span class="share-ch"></span><span class="share-track"><span class="share-bar" style="width:16.7%"></span></span><span class="share-pct">약 5%</span></div>
 </div>
 <ul class="dot-list mt-4">
 <li><b>휴식</b>은 잎 모델을 마친 뒤(22장 뒤) 짧게, 앱 창은 켜 둔 채 쉽니다.</li>
@@ -1287,7 +1344,7 @@
 <div class="section-title"><span class="bar"></span>교사용 방 열기 (선생님 옵션)</div>
 <ul class="dot-list">
 <li>보드 현황 칸의 <span class="chip-btn">교사용 방 열기</span>: 0번 방(<span class="chip-code">/control?room=0</span>)이 새 탭으로 열립니다. 필요할 때만 씁니다</li>
-<li>리더보드 · 자리 코드 · AI 성능 대결 순위에 오르지 않습니다. 테스트 모드인 PC에서는 자리 코드 없이 대결 채점까지 해 볼 수 있습니다(순위에는 안 남음)</li>
+<li>리더보드 · 자리 코드 · AI 성능 대결 순위에 오르지 않습니다. 테스트 모드인 PC에서는 자리 코드 없이 대결 채점까지 해 볼 수 있습니다(순위에는 안 남음). 규칙 화면과 내 AI 성능 검토하기도 열리고, 검토 화면에는 <span class="chip-btn">타이머 다시 시작</span>이 더 있습니다. 테스트 모드가 아니면 「교사용 방에서는 검토하지 않아요. 테스트 모드를 켜면 시연할 수 있어요.」가 뜹니다</li>
 <li>방은 PC 하나에 하나입니다. 이 버튼을 누르면 그 PC에 열린 창이 모두 0번 방으로 바뀝니다</li>
 <li>교사 시연은 슬라이드 화면으로도 끝납니다</li>
 </ul>
@@ -1324,6 +1381,31 @@
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
 <span class="right"><span class="page-num">28</span> / <span class="page-total">1</span></span>
+</div>
+</div>
+
+<div class="page air">
+<div class="page-inner">
+<div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 검토 제한 시간</span></div>
+<div class="hairline"></div>
+<div class="section-title"><span class="bar"></span>내 AI 성능 검토하기 제한 시간 (수업 전)</div>
+<ol class="steps">
+<li><span class="chip-code">/teacher</span> 「AI 성능 대결」 칸의 「내 AI 성능 검토하기 제한 시간」을 찾습니다. 칩 「지금 n분」이 현재 값입니다</li>
+<li>「5분」 또는 「10분」을 고릅니다. 처음 값은 5분입니다</li>
+<li>「비밀번호」(「실습 데이터 초기화」와 같음)를 넣고 <span class="chip-btn">저장</span>을 누르면 「n분으로 저장했어요.」가 뜹니다. 비밀번호가 다르면 「비밀번호가 맞지 않아요.」가 뜹니다</li>
+</ol>
+<ul class="dot-list">
+<li>학생 PC는 검토 화면을 처음 연 때부터 이 시간을 셉니다. 이미 시작한 PC도 바꾼 값을 30초 안에 반영해 남은 시간을 다시 계산합니다.</li>
+<li>시간이 지나면 학생 화면의 설정 · 학습 · 카메라가 잠기고 <span class="chip-btn">대결 시작하기</span>만 남습니다.</li>
+</ul>
+<div class="callout warn">
+<span class="callout-title">설정 표(migration 013)가 없으면</span>
+「설정 표가 아직 없어 5분으로 돌아요(migration-013).」가 보이고, 저장하면 「설정 표가 아직 없어요. Supabase SQL Editor에서 migration-013을 실행해 주세요. 그 전에는 5분이에요.」가 뜹니다. 기술 담당자가 실행하기 전에는 5분입니다.
+</div>
+</div>
+<div class="footer">
+<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
+<span class="right"><span class="page-num">29</span> / <span class="page-total">1</span></span>
 </div>
 </div>
 
@@ -1536,7 +1618,7 @@
 <tr><td><b>02 수업교안</b></td><td>상세 교안(타임라인 · 활동지 근거)</td></tr>
 <tr><td><b>03 활동지</b> · <b>04 활동지 답지</b></td><td>활동 1~5, 학생 배부용 · 교사용 답지</td></tr>
 <tr><td><b>05 방배정표</b></td><td>학생 이름과 방 번호를 미리 채우는 표</td></tr>
-<tr><td><b>06 수업슬라이드</b></td><td>51장(본 장 38장 + 보강 13장). 폴더 안 <span class="chip-code">index.html</span> 더블클릭, 인터넷 없이도 열림(영상만 새 탭)</td></tr>
+<tr><td><b>06 수업슬라이드</b></td><td>52장(본 장 38장 + 보강 14장). 폴더 안 <span class="chip-code">index.html</span> 더블클릭, 인터넷 없이도 열림(영상만 새 탭)</td></tr>
 <tr><td><b>07 수업대본</b> (워드)</td><td>그대로 읽는 수업 대본</td></tr>
 <tr><td><b>08 1분 문제해결 카드</b></td><td>수업 중 증상별 조치 요약(교사용)</td></tr>
 <tr><td><b>09 딸기 익음 사진</b></td><td>예비 인쇄물. 모종에 없는 익음 단계를 찍을 때(자리마다 한 장, 컬러)</td></tr>

@@ -18,12 +18,13 @@
 | STEP 3 | IoT 센서 연결 | **실물 ESP32 보드**. 교육용 Supabase로 실측값 수신, SQL 콘솔(LCD 이름·GPIO 탐구), LED·환기팬·펌프 원격 제어. 보드가 없거나 응답이 없으면 체험 모드로 폴백 |
 | STEP 4 | 미니 캡스톤 자동화 (`/control/auto`) | 기준값 세 개(밝기·습도·흙 수분)와 자동화 스위치를 `/api/device`로 저장하면 **보드가 스스로** LED·환기팬·펌프를 켠다(펌웨어 autoStep). 보드가 조용하면 같은 규칙(`lib/automation.ts` decide)의 체험 모드 |
 | AI 성능 대결 | `/control/battle`. 4 STEP이 모두 연결돼야 열린다(테스트 모드 예외). 내 잎·딸기 모델이 같은 시험지(잎 10·딸기 9장)를 풀고 판정만 보내면 서버가 채점해 방별 최고 점수 순위를 남긴다. 시작 전 자리 코드 | 서버 채점(`app/api/battle`) |
+| 대결 설명 · 내 AI 성능 검토하기 | STEP 4 「AI 성능 대결 →」이 여는 `/control/battle/intro`(규칙)와 `/control/battle/tune`. 판단보류 기준·epoch·학습률·예비 사진(클래스마다 0~150장, `public/tune`)·카메라 사진으로 다시 학습하고 평가 묶음(잎 20·딸기 15장)에 대결과 같은 채점. 최고 점수보다 높을 때만 STEP 2 모델 자리에 기준과 함께 저장. 제한 시간은 선생님이 5·10분(`migration-013`, 없으면 5분) | 학습·채점은 브라우저, 제한 시간만 서버(`app/api/tune-limit`) |
 | 마무리 퀴즈 | 골든벨 퀴즈 | 클라이언트 |
 | 선생님 확인 | 방 번호·스테이션 진행 코드(예: `R07-…`)를 전체화면으로 표시. 교사가 순회 없이 일괄 확인 | 로컬 (무서버) |
 
 선생님 전용 화면 `/teacher`에는 방별 리더보드(10초 갱신)·보드 현황·「교사용 방 열기」(0번 방, 보드 없이 화면 시연용 선생님 옵션)·AI 성능 대결 칸(전자칠판 보기·자리 코드표 링크)·테스트 모드 칸·실습 데이터 초기화 패널이 있습니다. 방 배정 없이 열립니다. 딸린 화면은 `/teacher/board`(전자칠판 보기, AI 성능 대결 순위), `/teacher/codes`(자리 코드표), `/teacher/care`(15대 흙 수분 관리, 테스트 모드 기기에서 켜진 방에 물 주기), `/teacher/test`(테스트 모드 켜기·끄기)입니다.
 
-보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 격자 범위 검사 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요 · 요청 제한), `app/api/device`(보드 제어 쓰기 프록시 · IP/보드별 제한), `app/api/score`(리더보드 기록 쓰기 프록시), `app/api/reset`(실습 데이터 초기화 · PIN 서버 검사 · 분당 8회), `app/api/test-mode`(단계 잠금 해제 비밀번호 검사), `app/api/battle`(AI 성능 대결 순위 읽기·채점 · 정답은 서버 전용 · 서비스 키로만 씀 · 방마다 분당 6번), `app/api/room-code`(자리 코드표·코드 확인 · 틀린 코드는 방마다 분당 8회). 모두 8개입니다.
+보조 API 라우트: `app/api/kma`(기상청 프록시 · 격자 60초 캐시 + 격자 범위 검사 + 요청 제한), `app/api/geocode`(OSM 역지오코딩, 키 불필요 · 요청 제한), `app/api/device`(보드 제어 쓰기 프록시 · IP/보드별 제한), `app/api/score`(리더보드 기록 쓰기 프록시), `app/api/reset`(실습 데이터 초기화 · PIN 서버 검사 · 분당 8회), `app/api/test-mode`(단계 잠금 해제 비밀번호 검사), `app/api/battle`(AI 성능 대결 순위 읽기·채점 · 정답은 서버 전용 · 서비스 키로만 씀 · 방마다 분당 6번), `app/api/room-code`(자리 코드표·코드 확인 · 틀린 코드는 방마다 분당 8회), `app/api/tune-limit`(내 AI 성능 검토하기 제한 시간 읽기·쓰기 · 쓰기는 PIN 서버 검사 · 분당 8회). 모두 9개입니다.
 
 요청 제한의 기준이 되는 요청자 IP는 [`lib/rateLimit.ts`](lib/rateLimit.ts)의 `clientIp()` 한 곳에서 정한다. `x-forwarded-for`의 맨 왼쪽 값은 클라이언트가 직접 써 보낼 수 있어(요청마다 바꾸면 제한이 통째로 무력화된다) 쓰지 않고, 앞단이 채우는 `x-vercel-forwarded-for` → `x-real-ip` → `x-forwarded-for`의 맨 오른쪽 순으로 읽는다.
 
@@ -57,7 +58,7 @@ vercel --prod     # 배포
 
 - **`npm run preflight`(e2e 회귀 포함)는 `/teacher` 「실습 데이터 초기화」보다 먼저 돌립니다.** 수업 전 순서는 preflight → 초기화입니다. 초기화 뒤에 돌리면 회귀 시험 점수가 운영 리더보드에 남을 수 있었습니다.
 
-- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·AI 성능 대결·퀴즈·초기화 흐름을 검증합니다. 11개 파일 134개(기본 실행 109 · 접근성 12 · 모바일 12 · 서버 검증 1, 기준: 2026-10-22 최종 검토 반영)입니다. `test:e2e`는 smoke 50·AI 성능 대결 12·STEP 4 자동화 12·정답 채우기 7·교사용 방 4·교사 화면 3·관리 화면 8·펌프 판정 11·테스트 모드 페이지 2, 모두 109개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 아래 서버 검증 시험 1개는 `test:probes`로만 돕니다. 개수는 `npx playwright test --list`(서버 검증을 뺀 133개)에 `SERVER_PROBES=1 npx playwright test --list`(1개)를 더해 다시 셉니다.
+- **배포 전 `npm run test:e2e`·`test:a11y`·`test:mobile` 세 가지로 회귀 확인**. 수동 리허설 없이 허브·STEP 1~4·AI 성능 대결·퀴즈·초기화 흐름을 검증합니다. 11개 파일 143개(기본 실행 118 · 접근성 12 · 모바일 12 · 서버 검증 1, 기준: 2026-10-23 내 AI 성능 검토하기 반영)입니다. `test:e2e`는 smoke 51·AI 성능 대결 18·STEP 4 자동화 12·정답 채우기 7·교사용 방 5·교사 화면 4·관리 화면 8·펌프 판정 11·테스트 모드 페이지 2, 모두 118개를 돌리고, 접근성 12개(`A11Y=1`)·375px 12개(`MOBILE=1`)는 환경변수가 없으면 건너뛰므로 `test:a11y`·`test:mobile`로 따로 돌립니다. 아래 서버 검증 시험 1개는 `test:probes`로만 돕니다. 개수는 `npx playwright test --list`(서버 검증을 뺀 142개)에 `SERVER_PROBES=1 npx playwright test --list`(1개)를 더해 다시 셉니다.
 
 - **서버 검증 시험 1개**(`e2e/teacher-room.spec.ts`의 교탁 보드 esp32-00 명령)는 막을 수 없는 진짜 POST 를 보내 서버가 DB 에 닿기 전에 거절하는지 봅니다. 로컬 서버도 운영 교육용 DB 키를 쓰므로, 거절 로직이 회귀하면 쓰기가 운영 DB·보드로 나갈 수 있습니다. AI 성능 대결 점수 검사는 서버에 보내지 않는 Node 함수 시험(`app/api/battle/check`)으로, 초기화·펌프 판정은 라우트 함수를 Node 에서 직접 부르는 시험(`e2e/pump-lock.spec.ts`)으로 따로 봅니다. 그래서 `playwright.config.ts`가 이 시험을 기본 실행(로컬·운영 모두)에서 빼고, `npm run test:probes`(`SERVER_PROBES=1`)일 때만 이것만 돌립니다. `app/api/device`·`test-mode`의 거절 검사를 고친 날, 로컬에서만 돌립니다.
 
