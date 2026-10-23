@@ -71,6 +71,7 @@ import {
   LR_MAX,
   THRESH_MIN_PCT,
   THRESH_MAX_PCT,
+  thresholdRatioText,
   parseConfigCell,
   parseMetricCell,
   parseThresholdCell,
@@ -1991,7 +1992,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     if (evalResults.length === 0) return null;
     const total = evalResults.length;
     // 학습 범위 밖은 기준과 상관없이 보류 — ⑤의 판단보류 장수와 같은 규칙(pred.hold)으로 센다
-    const judged = evalResults.filter((r) => !r.pred.outOfScope && r.pred.confidence >= threshold);
+    // 기준은 0.1% 단위 — 신뢰도(소수 1자리 %)와 정수 천분율로 비교해 부동소수 오차가 없게 한다
+    const judged = evalResults.filter(
+      (r) => !r.pred.outOfScope && Math.round(r.pred.confidence * 10) >= Math.round(threshold * 10)
+    );
     const correct = judged.filter(
       (r) => CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx
     ).length;
@@ -2016,6 +2020,15 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     setThresholdCodeNotice(res.notice);
     setThreshold(res.pct);
     setThresholdMoved(true);
+  };
+  // 슬라이더·−/+ 버튼 공용 — 0.1% 단위로 반올림·끝값에서 멈추고 코드 칸에 같은 값을 쓴다
+  const moveThreshold = (pct: number) => {
+    const v = Math.min(THRESH_MAX_PCT, Math.max(THRESH_MIN_PCT, Math.round(pct * 10) / 10));
+    setThreshold(v);
+    setThresholdMoved(true);
+    setThresholdCode(`const threshold = ${thresholdRatioText(v)};`);
+    setThresholdCodeError(null);
+    setThresholdCodeNotice(null);
   };
 
   // ━━━ 세부 단계 구성 — 한 화면에 하나씩 (StepWizard) ━━━
@@ -3780,27 +3793,42 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-sm sm:text-base font-bold">{pick(lang, "기준 신뢰도", "Threshold confidence")}</span>
-                    <span className="text-xl font-extrabold text-g1">{threshold}%</span>
+                    <span className="text-xl font-extrabold text-g1 tabular-nums">{threshold.toFixed(1)}%</span>
                   </div>
-                  <input
-                    type="range"
-                    min={THRESH_MIN_PCT}
-                    max={THRESH_MAX_PCT}
-                    value={threshold}
-                    aria-label={pick(
-                      lang,
-                      `판단보류 기준 신뢰도 (${THRESH_MIN_PCT}~${THRESH_MAX_PCT}%)`,
-                      `Hold judgment threshold confidence (${THRESH_MIN_PCT}-${THRESH_MAX_PCT}%)`
-                    )}
-                    onChange={(e) => {
-                      setThreshold(+e.target.value);
-                      setThresholdMoved(true);
-                      setThresholdCode(`const threshold = ${(+e.target.value / 100).toFixed(2)};`);
-                      setThresholdCodeError(null);
-                      setThresholdCodeNotice(null);
-                    }}
-                    className="w-full accent-g1"
-                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => moveThreshold(threshold - 0.1)}
+                      disabled={threshold <= THRESH_MIN_PCT}
+                      aria-label={pick(lang, "기준 0.1% 내리기", "Lower threshold by 0.1%")}
+                      className="shrink-0 w-11 h-11 text-xl font-extrabold text-txt2 border-2 border-brd rounded-xl hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="range"
+                      min={THRESH_MIN_PCT}
+                      max={THRESH_MAX_PCT}
+                      step={0.1}
+                      value={threshold}
+                      aria-label={pick(
+                        lang,
+                        `판단보류 기준 신뢰도 (${THRESH_MIN_PCT}~${THRESH_MAX_PCT}%)`,
+                        `Hold judgment threshold confidence (${THRESH_MIN_PCT}-${THRESH_MAX_PCT}%)`
+                      )}
+                      onChange={(e) => moveThreshold(+e.target.value)}
+                      className="w-full min-w-0 accent-g1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => moveThreshold(threshold + 0.1)}
+                      disabled={threshold >= THRESH_MAX_PCT}
+                      aria-label={pick(lang, "기준 0.1% 올리기", "Raise threshold by 0.1%")}
+                      className="shrink-0 w-11 h-11 text-xl font-extrabold text-txt2 border-2 border-brd rounded-xl hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <p className="text-xs font-bold text-txt3 mb-1.5">{pick(lang, "또는 코드로", "Or in code")}</p>

@@ -11,6 +11,11 @@ export const LR_MAX = 0.5;
 // F5 — 판단보류 기준 실험의 슬라이더·코드 셀 공용 범위(%). 저장/기본 기준(HOLD_THRESHOLD)과는 별개
 export const THRESH_MIN_PCT = 50;
 export const THRESH_MAX_PCT = 95;
+// 기준 %(소수 첫째 자리) → 코드 칸 비율 글자. 0.75·0.753처럼 둘째 자리까지는 늘 쓰고 셋째 자리는 0이 아닐 때만
+export function thresholdRatioText(pct: number): string {
+  const s = (Math.round(pct * 10) / 1000).toFixed(3);
+  return s.endsWith("0") ? s.slice(0, -1) : s;
+}
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // F3·F4·F5 코드 셀 파싱 — sensor/page.tsx 의 checkEduSql 과 같은 엄격성
@@ -474,8 +479,14 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   // 조용히 0.95 로 클램프돼, 활동지 「75 %」 줄에 95% 기준의 숫자를 적게 된다.
   if (raw > 1)
     return m(
-      `기준은 0~1 사이 비율로 써요. ${tok}%는 ${(raw / 100).toFixed(2)}예요.`,
-      `Write the threshold as a 0-1 ratio: ${tok}% is ${(raw / 100).toFixed(2)}.`
+      `기준은 0~1 사이 비율로 써요. ${tok}%는 ${numJosa(thresholdRatioText(raw), "예요")}.`,
+      `Write the threshold as a 0-1 ratio: ${tok}% is ${thresholdRatioText(raw)}.`
+    );
+  // 슬라이더가 0.1% 단위라 비율은 소수 셋째 자리까지만 받는다
+  if ((tok.split(".")[1] ?? "").length > 3)
+    return m(
+      `기준은 소수 셋째 자리까지 써요 (예: ${thresholdRatioText(raw * 100)}).`,
+      `Use up to three decimal places (e.g. ${thresholdRatioText(raw * 100)}).`
     );
 
   // 5) 세미콜론으로 끝
@@ -490,14 +501,15 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   if (iRef.i < s.length)
     return m("세미콜론(;) 뒤에는 더 이상 아무것도 없어야 해요.", "Nothing should come after the semicolon (;).");
 
-  const pctRaw = Math.round(raw * 100);
+  // 정수 천분율로 반올림한 뒤 10으로 나눠, 신뢰도(소수 1자리 %)와 같은 자릿수의 % 로 맞춘다
+  const pctRaw = Math.round(raw * 1000) / 10;
   const pct = Math.min(THRESH_MAX_PCT, Math.max(THRESH_MIN_PCT, pctRaw));
   const notice =
     pct !== pctRaw
       ? pick(
           lang,
-          `threshold를 ${raw} → ${numJosa((pct / 100).toFixed(2), "으로")} 조정했어요 (허용 범위 ${THRESH_MIN_PCT / 100}~${THRESH_MAX_PCT / 100}).`,
-          `Adjusted threshold from ${raw} to ${(pct / 100).toFixed(2)} (allowed range ${THRESH_MIN_PCT / 100}-${THRESH_MAX_PCT / 100}).`
+          `threshold를 ${raw} → ${numJosa(thresholdRatioText(pct), "으로")} 조정했어요 (허용 범위 ${THRESH_MIN_PCT / 100}~${THRESH_MAX_PCT / 100}).`,
+          `Adjusted threshold from ${raw} to ${thresholdRatioText(pct)} (allowed range ${THRESH_MIN_PCT / 100}-${THRESH_MAX_PCT / 100}).`
         )
       : null;
   return { ok: true, pct, notice };

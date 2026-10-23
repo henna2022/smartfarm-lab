@@ -972,12 +972,27 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 슬라이더와 코드 셀은 같은 기준을 보인다
     const thCell = page.locator("#yolo-threshold-cell");
     await expect(thCell).toHaveValue("const threshold = 0.95;");
+    // 0.1% 단위 — 끝값에서 「+」는 멈추고, 「−」·화살표는 0.1%씩 움직이며 코드 칸도 소수 셋째 자리로 따라온다
+    await expect(page.getByRole("button", { name: "기준 0.1% 올리기" })).toBeDisabled();
+    await page.getByRole("button", { name: "기준 0.1% 내리기" }).click();
+    await expect(thSlider).toHaveValue("94.9");
+    await expect(thCell).toHaveValue("const threshold = 0.949;");
+    await thSlider.press("ArrowLeft");
+    await expect(thSlider).toHaveValue("94.8");
+    await expect(page.getByText("94.8%", { exact: true })).toBeVisible();
 
     // F5(심화) threshold 코드 셀 — 슬라이더와 같은 기준을 코드로도 바꿀 수 있다.
     // 정답이 실제로 통과하는지 단언해 둔다(회귀 그물의 사각이었다)
     await thCell.fill("const threshold = 0.75");
     await runIn("yolo-threshold-cell").click();
     await expect(page.getByText("문장은 세미콜론(;)으로 끝나야 해요")).toBeVisible();
+    await thCell.fill("const threshold = 0.7531;");
+    await runIn("yolo-threshold-cell").click();
+    await expect(page.getByText("기준은 소수 셋째 자리까지 써요 (예: 0.753).")).toBeVisible();
+    await thCell.fill("const threshold = 0.753;");
+    await runIn("yolo-threshold-cell").click();
+    await expect(thSlider).toHaveValue("75.3");
+    await expect(page.getByText("75.3%", { exact: true })).toBeVisible();
     await thCell.fill("const threshold = 0.75;");
     await runIn("yolo-threshold-cell").click();
     await expect(thSlider).toHaveValue("75");
