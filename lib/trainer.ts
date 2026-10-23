@@ -36,6 +36,7 @@ export interface ModelMeta {
   epochs: number;
   savedAt: string; // ISO 시각
   scope?: ModelScope; // 학습 범위(없는 예전 모델은 getMeta 가 없는 것으로 본다)
+  holdThreshold?: number; // 판단보류 기준(%, 0.1 단위). 「내 AI 성능 검토하기」가 고른 값, 없으면 HOLD_THRESHOLD
 }
 
 /** 학습 범위: 클래스별 평균 특징(정규화)과, 학습 사진이 그 평균과 닮은 정도의 하한(buildScope).
@@ -53,7 +54,7 @@ export interface Prediction {
   className: string;
   confidence: number; // 최고 클래스 확률(%) — 소수 1자리
   probs: number[]; // 클래스별 확률(0~1)
-  hold: boolean; // 신뢰도 75% 미만이거나 학습 범위 밖 → 판단보류 (구간 판정이어도 true — 보여 줄지는 range 를 보는 화면이 정한다)
+  hold: boolean; // 신뢰도가 기준(보통 75%, 검토에서 저장한 모델은 그 기준) 미만이거나 학습 범위 밖 → 판단보류 (구간 판정이어도 true — 보여 줄지는 range 를 보는 화면이 정한다)
   range?: [number, number]; // 3단계 모델이 범위 안에서 확신도는 낮지만 이웃 두 단계에 확률이 몰렸을 때 그 두 단계(0=덜~반쯤, 1=반쯤~다)
   outOfScope?: boolean; // 학습한 사진들과 너무 달라 판정하지 않음
   similarity?: number; // 가장 닮은 클래스 평균과의 코사인 유사도(0~1)
@@ -119,6 +120,8 @@ export function captureGate(embeddings: Float32Array[], labels: number[], numCla
 
 // 학습한 head 마다 학습 범위를 붙여 둔다(저장·불러오기 때 메타로 오간다)
 const scopes = new WeakMap<tf.LayersModel, ModelScope>();
+// 저장 메타에 판단보류 기준이 있는 head 는 그 기준으로 판정한다(AI 성능 대결 화면은 손대지 않고 고른 기준을 쓰게)
+const thresholds = new WeakMap<tf.LayersModel, number>();
 
 // ━━━ 특징 추출기 (앱 전체에서 1회만 로드) ━━━
 let extractorPromise: Promise<tf.GraphModel> | null = null;
@@ -316,8 +319,10 @@ export async function predictEmbedding(
   head: tf.LayersModel,
   emb: Float32Array,
   classNames: readonly string[] = CLASS_NAMES,
-  opts: { skipScope?: boolean } = {}
+  opts: { skipScope?: boolean; threshold?: number } = {}
 ): Promise<Prediction> {
+  // 기준은 0.1% 단위: 신뢰도(소수 1자리 %)와 정수 천분율로 비교해 부동소수 오차가 없게 한다(STEP 2 ⑦ 과 같은 규칙)
+  const thr10 = Math.round((opts.threshold ?? thresholds.get(head) ?? HOLD_THRESHOLD) * 10);
   const out = tf.tidy(
     () => head.predict(tf.tensor2d(emb, [1, EMBED_DIM])) as tf.Tensor
   );
@@ -337,7 +342,7 @@ export async function predictEmbedding(
   // 두 구간의 합이 모두 0.9 이상이면 반쯤 확률이 0.8 이상이라 확신도 미달이 아니므로 둘 중 하나만 걸린다.
   // ponytail: 클래스 3개면 순서형(익음)이라고 본다. 다른 3클래스 모델이 생기면 task 로 가를 것.
   let range: [number, number] | undefined;
-  if (probs.length === 3 && !outOfScope && confidence < HOLD_THRESHOLD) {
+  if (probs.length === 3 && !outOfScope && Math.round(confidence * 10) < thr10) {
     if (probs[0] + probs[1] >= RANGE_MASS) range = [0, 1];
     else if (probs[1] + probs[2] >= RANGE_MASS) range = [1, 2];
   }
@@ -346,7 +351,7 @@ export async function predictEmbedding(
     className: classNames[classIdx] ?? `클래스 ${classIdx}`,
     confidence,
     probs,
-    hold: !(confidence >= HOLD_THRESHOLD) || outOfScope, // NaN 이면 보류(실패 시 닫힘)
+    hold: !(Math.round(confidence * 10) >= thr10) || outOfScope, // NaN 이면 보류(실패 시 닫힘)
     range,
     outOfScope,
     similarity: similarity == null ? undefined : Math.round(similarity * 1000) / 1000,
@@ -357,7 +362,7 @@ export async function predictImage(
   head: tf.LayersModel,
   src: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap,
   classNames: readonly string[] = CLASS_NAMES,
-  opts: { skipScope?: boolean } = {}
+  opts: { skipScope?: boolean; threshold?: number } = {}
 ): Promise<Prediction> {
   return predictEmbedding(head, await embedImage(src), classNames, opts);
 }
@@ -419,6 +424,8 @@ export async function saveHead(
   // IndexedDB 성공 여부와 무관하게 메모리·메타부터 남긴다 (같은 탭 폴백 + 화면 안내용)
   const scope = scopes.get(head);
   meta = { ...meta, task: mode, ...(scope && !meta.scope ? { scope } : {}) };
+  if (meta.holdThreshold != null) thresholds.set(head, meta.holdThreshold);
+  else thresholds.delete(head);
   headsInMemory.set(memKey(room, mode), { head, meta });
   safeSet(taskMetaKey(room, mode), JSON.stringify(meta));
   await head.save(headUrl(room, mode)); // 실패 시 throw — 호출부가 조용히 넘겨도 폴백은 이미 확보됨
@@ -447,6 +454,7 @@ export async function loadHead(
     try {
       const head = await tf.loadLayersModel(headUrl(room, mode));
       if (meta.scope) scopes.set(head, meta.scope);
+      if (meta.holdThreshold != null) thresholds.set(head, meta.holdThreshold);
       return { head, meta };
     } catch {
       /* IndexedDB 가 지워졌거나 접근 불가 — 아래 메모리 폴백으로 */

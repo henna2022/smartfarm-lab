@@ -95,3 +95,30 @@ test("/teacher AI 성능 대결 칸: 전자칠판 보기·자리 코드표는 �
   await expect(page.getByRole("heading", { name: "자동 스마트팜 대결" })).toHaveCount(0);
   await expect(page.getByText("공통 시험", { exact: false })).toHaveCount(0);
 });
+
+test("/teacher 내 AI 성능 검토하기 제한 시간: 5분·10분 고르기, 비밀번호가 틀리면 알리고 맞으면 저장한다(서버는 목)", async ({ page }) => {
+  await blockWrites(page);
+  await page.route("**/rest/v1/room_scores**", (route) => route.fulfill({ json: [] }));
+  const posts: Record<string, unknown>[] = [];
+  await page.route("**/api/tune-limit", (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: { minutes: 5, tableMissing: true } });
+    const body = route.request().postDataJSON();
+    posts.push(body);
+    return body.pin === "4300" ? route.fulfill({ json: { ok: true, minutes: body.minutes } }) : route.fulfill({ status: 403, json: { error: "BAD_PIN" } });
+  });
+  await page.goto("/teacher");
+  const section = page.locator("section", { has: page.getByRole("heading", { name: "AI 성능 대결" }) });
+  if (!(await section.isVisible())) test.skip(true, "교육용 Supabase 환경변수 미설정 빌드");
+  await expect(section.getByText("지금 5분")).toBeVisible();
+  await expect(section.getByText("설정 표가 아직 없어 5분으로 돌아요(migration-013).")).toBeVisible();
+  await expect(section.getByRole("radio", { name: "5분" })).toHaveAttribute("aria-checked", "true");
+  await section.getByRole("radio", { name: "10분" }).click();
+  await section.getByLabel("비밀번호").fill("0000");
+  await section.getByRole("button", { name: "저장" }).click();
+  await expect(section.getByRole("alert")).toHaveText("비밀번호가 맞지 않아요.");
+  await section.getByLabel("비밀번호").fill("4300");
+  await section.getByRole("button", { name: "저장" }).click();
+  await expect(section.getByRole("status")).toHaveText("10분으로 저장했어요.");
+  await expect(section.getByText("지금 10분")).toBeVisible();
+  expect(posts).toEqual([{ pin: "0000", minutes: 10 }, { pin: "4300", minutes: 10 }]);
+});

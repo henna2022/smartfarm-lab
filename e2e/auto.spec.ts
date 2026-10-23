@@ -287,7 +287,7 @@ test.describe("화면 /control/auto", () => {
     await expect(page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.")).toBeVisible();
     await expect(page.getByTestId("act-light")).toHaveText("켜짐"); // 같은 규칙으로 LED 가 켜진다
     await expect(battle).toBeVisible();
-    await expect(battle).toHaveAttribute("href", "/control/battle");
+    await expect(battle).toHaveAttribute("href", "/control/battle/intro"); // 대결 설명 → 내 AI 성능 검토하기 · 대결 시작하기
 
     // STEP 4 완료는 방마다 남는다 — 새로고침해도 입구가 그대로
     await page.reload();

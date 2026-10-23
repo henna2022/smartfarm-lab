@@ -375,7 +375,7 @@ function AutoLab({
 
         {battleOpen && (
           <Link
-            href="/control/battle"
+            href="/control/battle/intro"
             className="self-start inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
           >
             {pick(lang, "AI 성능 대결 →", "AI performance battle →")}

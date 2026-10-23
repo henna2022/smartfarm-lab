@@ -33,6 +33,7 @@ import { resetAllRoomsFully } from "@/lib/resetLocal";
 import { ROOMS, TEACHER_ROOM, clearRoom } from "@/lib/sim";
 import { unlockTestMode, useTestMode, type UnlockFail } from "@/lib/testMode";
 import { LangToggle, TestModeBanner } from "../control/shared";
+import { TuneLimitPanel } from "./TuneLimitPanel";
 import { fmtTime, getLang, useLang, type Lang } from "@/lib/lang";
 import { Sprout, Trophy, RotateCcw, TriangleAlert, Eraser, Laptop, FlaskConical, Cpu, ExternalLink, Swords } from "lucide-react";
 
@@ -780,6 +781,7 @@ function BattleLinks() {
           <NewTab lang={lang} />
         </a>
       </div>
+      <TuneLimitPanel />
     </section>
   );
 }

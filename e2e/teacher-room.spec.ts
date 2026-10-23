@@ -92,6 +92,28 @@ test("교사용 방 — AI 성능 대결은 테스트 모드가 아니면 안내
   await expect(page.getByText("순위표가 아직 없어 점수만 보여요.")).toHaveCount(0);
 });
 
+test("교사용 방 — 대결 설명·내 AI 성능 검토하기도 테스트 모드에서만 열리고, 검토 타이머를 다시 시작할 수 있다", async ({ page }) => {
+  await blockWrites(page);
+  await lockRoom(page, "0");
+  await page.addInitScript((state) => localStorage.setItem("dg_sim_state:0", JSON.stringify(state)), seededState());
+  await page.goto("/control/battle/tune");
+  await expect(page.getByText("교사용 방에서는 검토하지 않아요. 테스트 모드를 켜면 시연할 수 있어요.")).toBeVisible();
+  await page.goto("/control/battle/intro");
+  await expect(page.getByText("교사용 방에서는 대결하지 않아요. 테스트 모드를 켜면 시연할 수 있어요.")).toBeVisible();
+
+  await enableTestMode(page, TEST_PIN);
+  await page.goto("/control/battle/intro");
+  await expect(page.getByRole("link", { name: "내 AI 성능 검토하기" })).toBeVisible();
+  await page.evaluate(() =>
+    localStorage.setItem("dg_tune_start:0", JSON.stringify({ day: new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }), at: Date.now() - 60 * 60_000 }))
+  );
+  await page.getByRole("link", { name: "내 AI 성능 검토하기" }).click();
+  await expect(page.getByText("제한 시간이 지났어요. 대결을 시작해요.")).toBeVisible();
+  await page.getByRole("button", { name: "타이머 다시 시작" }).click();
+  await expect(page.getByRole("timer")).toHaveText(/남은 시간 [45]:\d\d/);
+  await expect(page.getByRole("button", { name: "다시 학습하고 평가하기" }).first()).toBeEnabled();
+});
+
 test("교탁 보드 — esp32-00 명령은 테스트 모드 PC 에서만 받는다", async ({ page }) => {
   await page.goto("/control");
   const device = (deviceId: string) =>

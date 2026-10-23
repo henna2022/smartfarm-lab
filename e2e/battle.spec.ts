@@ -420,3 +420,226 @@ test("자리 코드표 — 비밀번호를 넣으면 15개 방 코드가 인쇄�
   await expect(page.getByRole("button", { name: "코드표 보기" })).toBeHidden();
   await expect(page.getByRole("listitem")).toHaveCount(15);
 });
+
+// ━━━ 대결 설명(/control/battle/intro) · 내 AI 성능 검토하기(/control/battle/tune) · /api/tune-limit ━━━
+const TUNE = JSON.parse(readFileSync(join(PUBLIC, "tune", "manifest.json"), "utf8")) as {
+  reserve: Record<string, string[]>;
+  eval: Record<ExamMode, { file: string; cls: string }[]>;
+};
+const kstToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+
+test("AI 성능 대결 설명: 규칙·판단보류 기준이 점수에 주는 영향, 아래에 「내 AI 성능 검토하기」「대결 시작하기」 · 375px·접근성", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openBattlePage(page);
+  await page.route("**/api/tune-limit", (route) => route.fulfill({ json: { minutes: 10 } }));
+  await page.goto("/control/battle/intro");
+  await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+  await expect(page.getByText("잎 사진 10장과 딸기 사진 9장이에요. 학습 견본에 없는 사진이에요.")).toBeVisible();
+  await expect(page.getByText("190점을 100점 만점으로 환산해 소수 둘째 자리까지 보여요.", { exact: false })).toBeVisible();
+  await expect(page.getByText("틀릴 사진이 보류되면 0점 대신 7점, 맞힐 사진이 보류되면 10점 대신 7점이에요.", { exact: false })).toBeVisible();
+  await expect(page.getByText("10분 동안 판단보류 기준", { exact: false })).toBeVisible(); // 선생님이 고른 시간
+  await expect(page.getByRole("link", { name: "내 AI 성능 검토하기" })).toHaveAttribute("href", "/control/battle/tune");
+  await expect(page.getByRole("link", { name: "대결 시작하기" })).toHaveAttribute("href", "/control/battle");
+  const m = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+  expect(m[0]).toBeLessThanOrEqual(m[1]);
+  const axe = await new AxeBuilder({ page }).include("main").analyze();
+  expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => v.id)).toEqual([]);
+});
+
+test("내 AI 성능 검토하기: 저장된 모델부터 채점 → 기준만 바꿔 더 높으면 같은 자리에 기준까지 저장 → 대결이 그 기준으로 판정한다", async ({ page }) => {
+  test.setTimeout(240_000);
+  await openBattlePage(page);
+  const posts: Record<string, unknown>[] = [];
+  await page.route("**/api/battle", (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } });
+    const body = route.request().postDataJSON();
+    posts.push(body);
+    const leaf = scoreExam(BATTLE_ANSWERS.leaf, body.leaf);
+    return route.fulfill({ json: { score: leaf.score, max: { leaf: 100, ripeness: 90 }, leaf, ripeness: null, saved: true, best: true } });
+  });
+  // 잎 모델: 늘 「건강한 잎」 88% (기준 75%면 판정, 90%면 보류)
+  await seedModels(page, { leaf: [2, 0] });
+  await page.goto("/control/battle/tune");
+  await expect(page.getByRole("heading", { name: "내 AI 성능 검토하기" })).toBeVisible();
+  await expect(page.getByText("평가 사진(잎 20장 · 딸기 15장)을 대결과 같은 규칙으로 채점해요.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("timer")).toContainText(/남은 시간 [45]:\d\d/);
+  // 평가 묶음 잎 10·10 → 모두 건강한 잎으로 판정: 맞힘 10 · 틀림 10 = 100 / 200 → 50.00
+  await expect(page.getByText("50.00점 / 100점").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("cell", { name: "STEP 2 모델" }).first()).toBeVisible();
+
+  // 기준 90% → 모두 판단보류: 7 × 20 = 140 / 200 → 70.00. 더 높아 대결에 쓰는 모델로 저장된다
+  await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").first().fill("90");
+  await expect(page.getByText("90.0%").first()).toBeVisible();
+  await page.getByRole("button", { name: "기준만 바꿔 다시 평가하기" }).first().click();
+  await expect(page.getByText("최고 점수를 넘어 대결에 쓰는 모델로 저장했어요.").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("70.00점 / 100점").first()).toBeVisible();
+  const meta = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_model_meta_leaf:1")!));
+  expect(meta).toMatchObject({ holdThreshold: 90, classNames: ["건강한 잎", "병해 잎"] });
+  expect(meta.scope).toBeTruthy();
+
+  // 기준 60% → 다시 50.00: 최고 점수(70.00)를 못 넘어 저장된 기준은 90 그대로
+  await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").first().fill("60");
+  await page.getByRole("button", { name: "기준만 바꿔 다시 평가하기" }).first().click();
+  await expect(page.getByText("최고 점수를 넘지 못해 대결에 쓰는 모델은 그대로예요.").first()).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("dg_model_meta_leaf:1")!).holdThreshold)).toBe(90);
+  const log = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_tune_log:1")!).leaf);
+  expect(log.map((r: { kind: string; threshold: number; score: number; best: boolean }) => [r.kind, r.threshold, r.score, r.best])).toEqual([
+    ["step2", 75, 100, true],
+    ["threshold", 90, 140, true],
+    ["threshold", 60, 100, false],
+  ]);
+
+  // 새로고침해도 저장된 모델(기준 90)부터 다시 재고, 기록은 남는다
+  await page.reload();
+  await expect(page.getByText("70.00점 / 100점").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("90.0%").first()).toBeVisible();
+
+  // 대결 화면은 그대로인데, 저장된 기준(90%)으로 판정해 잎 10장 모두 보류로 보낸다
+  await page.goto("/control/battle");
+  await skipIfNoDb(page);
+  await page.getByRole("button", { name: "대결 시작" }).click();
+  await expect.poll(() => posts.length, { timeout: 90_000 }).toBe(1);
+  expect(posts[0]).toMatchObject({ leaf: BATTLE_ANSWERS.leaf.map(() => ({ cls: "healthy", hold: true })), ripeness: null });
+});
+
+test("내 AI 성능 검토하기: 견본 + 예비 사진 N장으로 실제로 다시 학습해 평가하고, 기록에 설정이 남는다", async ({ page }) => {
+  test.setTimeout(300_000);
+  await openBattlePage(page);
+  await seedModels(page, { ripeness: [0, 0, 2] }); // 딸기: 늘 「다 익음」 → 평가 15장 중 5장만 맞힘 = 50 / 150 → 33.33
+  await page.goto("/control/battle/tune");
+  await page.getByRole("tab", { name: "딸기 모델" }).click();
+  await expect(page.getByText("33.33점 / 100점").first()).toBeVisible({ timeout: 90_000 });
+  await page.getByLabel("예비 사진 더하기 (0~150)").last().fill("4");
+  await expect(page.getByText("클래스마다 4장").first()).toBeVisible();
+  await page.getByLabel("반복 횟수 (epoch) (5~30)").last().fill("10");
+  await page.getByRole("button", { name: "다시 학습하고 평가하기" }).last().click();
+  await expect(page.getByText(/학습 중 epoch \d+ \/ 10/).first()).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByText("최고 점수를 넘어 대결에 쓰는 모델로 저장했어요.").first()).toBeVisible({ timeout: 120_000 });
+  const log = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_tune_log:1")!).ripeness);
+  expect(log[1]).toMatchObject({ kind: "train", threshold: 75, epochs: 10, lr: 0.001, reserve: 4, cam: 0, best: true });
+  expect(log[1].score).toBeGreaterThan(50);
+  await expect(page.getByText("epoch 10 · 학습률 0.001 · 예비 +4 · 카메라 +0").first()).toBeVisible();
+  const meta = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_model_meta_ripeness:1")!));
+  // 견본 단계마다(manifest) + 예비 4장씩
+  const samples = JSON.parse(readFileSync(join(PUBLIC, "train-samples", "manifest.json"), "utf8")) as Record<string, string[]>;
+  expect(meta).toMatchObject({ holdThreshold: 75, epochs: 10, samples: samples.unripe.length + samples.half.length + samples.ripe.length + 12 });
+});
+
+test("내 AI 성능 검토하기 제한 시간: 지나면 학습·기준·사진 더하기가 막히고 「대결 시작하기」만 남는다 · 선생님이 10분으로 바꾸면 다시 열린다", async ({ page }) => {
+  await openBattlePage(page);
+  let minutes = 5;
+  await page.route("**/api/tune-limit", (route) => route.fulfill({ json: { minutes } }));
+  await page.goto("/control/battle/tune");
+  await expect(page.getByRole("timer")).toHaveText(/남은 시간 [45]:\d\d/); // 처음 들어온 때부터
+  await page.evaluate((day) => localStorage.setItem("dg_tune_start:1", JSON.stringify({ day, at: Date.now() - 6 * 60_000 })), kstToday());
+  await page.reload();
+  await expect(page.getByText("제한 시간이 지났어요. 대결을 시작해요.")).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveText(/남은 시간 0:00/);
+  for (const name of ["다시 학습하고 평가하기", "기준만 바꿔 다시 평가하기", "카메라 켜기", "기준 0.1% 올리기"])
+    await expect(page.getByRole("button", { name }).first()).toBeDisabled();
+  await expect(page.getByLabel("예비 사진 더하기 (0~150)").first()).toBeDisabled();
+  await expect(page.getByRole("link", { name: "대결 시작하기" })).toHaveAttribute("href", "/control/battle");
+  await expect(page.getByRole("button", { name: "타이머 다시 시작" })).toHaveCount(0); // 학생 방에는 없다
+
+  // 날짜가 지난 기록은 새 시작으로 본다 · 10분이면 6분 전에 시작한 PC 도 4분 남는다
+  minutes = 10;
+  await page.reload();
+  await expect(page.getByRole("timer")).toHaveText(/남은 시간 [34]:\d\d/);
+  await expect(page.getByText("제한 시간이 지났어요.", { exact: false })).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem("dg_tune_start:1", JSON.stringify({ day: "2000-01-01", at: 0 })));
+  minutes = 5;
+  await page.reload();
+  await expect(page.getByRole("timer")).toHaveText(/남은 시간 [45]:\d\d/);
+});
+
+test("/api/tune-limit: 표가 없으면 5분, 비밀번호 확인 뒤에만 5·10분을 쓴다(DB 는 목)", async () => {
+  const { GET, POST } = await import("../app/api/tune-limit/route");
+  const realFetch = globalThis.fetch;
+  const calls: { url: string; method: string; body?: string }[] = [];
+  let reply = () => new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    calls.push({ url: String(url), method: init?.method ?? "GET", body: init?.body as string | undefined });
+    return reply();
+  }) as typeof fetch;
+  const req = (method: string, body?: object, ip = "10.0.0.41") =>
+    new NextRequest("http://localhost/api/tune-limit", {
+      method,
+      headers: { origin: "http://localhost", "content-type": "application/json", "x-real-ip": ip },
+      ...(body && { body: JSON.stringify(body) }),
+    });
+  try {
+    const get = await (await GET(req("GET"))).json();
+    test.skip(!!get.unavailable && calls.length === 0, "서버 env(교육용 DB 주소·서비스 키) 없음");
+    expect(get).toEqual({ minutes: 5 }); // 행이 없으면 기본
+    reply = () => new Response(JSON.stringify([{ tune_minutes: 10 }]), { status: 200 });
+    expect(await (await GET(req("GET"))).json()).toEqual({ minutes: 10 });
+    reply = () => new Response("{}", { status: 404 });
+    expect(await (await GET(req("GET"))).json()).toEqual({ minutes: 5, tableMissing: true });
+
+    const pin = process.env.EDU_RESET_PIN?.trim() || "4300";
+    calls.length = 0;
+    const bad = await POST(req("POST", { pin: "0000-wrong", minutes: 10 }));
+    expect([bad.status, await bad.json()]).toEqual([403, { error: "BAD_PIN" }]);
+    const odd = await POST(req("POST", { pin, minutes: 7 }));
+    expect([odd.status, await odd.json()]).toEqual([400, { error: "BAD_MINUTES" }]);
+    expect(calls).toHaveLength(0); // 비밀번호·값이 틀리면 DB 에 닿지 않는다
+    reply = () => new Response(null, { status: 201 });
+    const ok = await POST(req("POST", { pin, minutes: 10 }));
+    expect(await ok.json()).toEqual({ ok: true, minutes: 10 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toContain("/rest/v1/class_settings");
+    expect(JSON.parse(calls[0].body!)).toMatchObject([{ id: 1, tune_minutes: 10 }]);
+    reply = () => new Response("{}", { status: 404 });
+    const missing = await POST(req("POST", { pin, minutes: 5 }));
+    expect([missing.status, await missing.json()]).toEqual([503, { error: "TABLE_MISSING" }]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("예비 사진·평가 묶음: 장 수, 견본·대결 시험지와 같은 사진이 아니다(픽셀 지문)", async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const cls of ["healthy", "diseased", "unripe", "half", "ripe"]) {
+    expect(TUNE.reserve[cls]).toHaveLength(150);
+    for (const f of TUNE.reserve[cls]) expect(existsSync(join(PUBLIC, "tune", cls, f))).toBe(true);
+  }
+  const count = (m: ExamMode, k: string) => TUNE.eval[m].filter((x) => x.cls === k).length;
+  expect([count("leaf", "healthy"), count("leaf", "diseased")]).toEqual([10, 10]);
+  expect([count("ripeness", "unripe"), count("ripeness", "half"), count("ripeness", "ripe")]).toEqual([5, 5, 5]);
+
+  await page.goto("/teacher/board?view=battle");
+  const manifest = JSON.parse(readFileSync(join(PUBLIC, "train-samples", "manifest.json"), "utf8")) as Record<string, string[]>;
+  const known = [
+    ...Object.entries(manifest).flatMap(([cls, files]) => files.map((f) => `/train-samples/${cls}/${f}`)),
+    ...BATTLE_PHOTOS.leaf,
+    ...BATTLE_PHOTOS.ripeness,
+  ];
+  const tune = [
+    ...Object.entries(TUNE.reserve).flatMap(([cls, files]) => files.map((f) => `/tune/${cls}/${f}`)),
+    ...MODES.flatMap((m) => TUNE.eval[m].map((x) => `/tune/eval/${x.file}`)),
+  ];
+  // battle 시험지 검사와 같은 16×16 차이 지문: 다시 자른 같은 사진은 몇 비트만 다르다. 예비·평가끼리도 본다
+  const nearest = await page.evaluate(async ({ known, tune }) => {
+    const hash = async (src: string) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = 17;
+      c.height = 16;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0, 17, 16);
+      const d = ctx.getImageData(0, 0, 17, 16).data;
+      const g = (x: number, y: number) => d[(y * 17 + x) * 4] * 0.3 + d[(y * 17 + x) * 4 + 1] * 0.59 + d[(y * 17 + x) * 4 + 2] * 0.11;
+      const bits: number[] = [];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) bits.push(g(x, y) > g(x + 1, y) ? 1 : 0);
+      return bits;
+    };
+    const K = await Promise.all(known.map(hash));
+    const T = await Promise.all(tune.map(hash));
+    const dist = (a: number[], b: number[]) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
+    return T.map((t, i) => Math.min(...K.map((k) => dist(k, t)), ...T.filter((_, j) => j !== i).map((u) => dist(u, t))));
+  }, { known, tune });
+  expect(nearest).toHaveLength(750 + 35);
+  expect(Math.min(...nearest)).toBeGreaterThan(30);
+});
