@@ -1124,15 +1124,23 @@ def _brand_block(doc, word):
     return t
 
 
-def _date_pill(doc, s):
-    p = doc.add_paragraph()
+def _date_pill(doc, s, width_cm=4.7):
+    """표지 판 표시. 글자 음영은 LibreOffice 가 숫자·한글 경계마다 배경을 끊어 칠해 틈이 보여서 한 칸 표 배경으로 칠한다."""
+    t = doc.add_table(rows=1, cols=1)
+    _fixed_layout(t, [width_cm])
+    b = _tblPr_put(t._tbl.tblPr, "w:tblBorders")
+    for tag in EDGE_ORDER:
+        _edge_put(b, tag, "none", "0", "auto")
+    cell = t.cell(0, 0)
+    _shade(cell, G1_HEX)
+    _tight_cell(cell, "40")
+    p = cell.paragraphs[0]
     p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(0), Pt(0)
-    r = p.add_run(f"  {s}  ")
+    r = p.add_run(s)
     r.font.size, r.font.bold = Pt(9.5), True
     r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
     _run_font(r)
-    _rPr_shade(r, G1_HEX)
-    return p
+    return t
 
 
 def cover(doc):
@@ -1143,16 +1151,7 @@ def cover(doc):
     _run_font(p.add_run("수업 교안"))   # 꾸러미 「02 수업교안」과 같은 이름
     para(doc, "교사용 운영 매뉴얼 · 고등학생 · 서울로봇인공지능과학관",
          size=12, color=INK2, bold=True, after=10)
-    _date_pill(doc, DOC_DATE)
-    para(doc, "", after=14)
-
-    deflist(doc, [
-        ["수업 한 줄",
-         "공공데이터 · AI 비전 · IoT 센서를 차례로 연결. STEP 4에서는 학생이 정한 기준값으로 보드가 조명 · 환기팬 · 펌프를 스스로 움직임. 마지막은 AI 성능 대결"],
-        ["이 문서는", "준비 목록 · 진행표 · 증상별 대처표"],
-        ["읽는 멘트는", "「07 수업대본」"],
-        ["학생이 채우는 칸은", "「03 활동지」. 도입 때 전원 배부"],
-    ], tint=True)
+    _date_pill(doc, "2026년 10월 판 · 제작 이주원")   # 쪽마다 머리글에는 판 날짜(DOC_DATE)가 그대로 있다
 
     page_break(doc)          # 표지는 한 쪽을 통째로 쓴다 — 목차가 걸치면 둘 다 어중간해진다
     p = doc.add_paragraph(style="Heading 1")
