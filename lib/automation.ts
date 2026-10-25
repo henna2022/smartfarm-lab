@@ -19,7 +19,10 @@ export const AUTO_DEFAULTS = { light_th: 40, hum_th: 70, soil_th: 40 } as const;
 export const AUTO_HYST = 3; // 끄는 쪽은 기준값에서 3%p 더 지나야 (경계에서 깜빡임 방지)
 export const AUTO_PUMP_COOLDOWN_MS = 180_000; // 자동 급수 사이 최소 간격
 export const AUTO_PUMP_MAX_RUNS = 3; // 흙이 젖지 않은 채 연속 자동 급수 한도
-export const PUMP_RUN_MS = 4000;
+// 1회 급수 펌프 시간: firmware/include/config_edu.h PUMP_RUN_MS 와 같은 목록이다(한쪽을 바꾸면 같이 고친다).
+// 1·6·9·14번 보드는 물을 끌어오는 힘이 약해 10초, 나머지는 4초 (2026-10-24 실물 확인)
+const WEAK_PUMP_ROOMS = [1, 6, 9, 14];
+export const pumpRunMs = (room: string | number): number => (WEAK_PUMP_ROOMS.includes(Number(room)) ? 10_000 : 4_000);
 /** 마지막 측정값이 이보다 오래되면 보드가 꺼진 것으로 본다 (/api/device BOARD_OFF 와 같은 120초) */
 export const FRESH_SEC = 120;
 

@@ -36,7 +36,7 @@ export interface EduDevice {
   id: string;
   led_on: boolean;
   fan_on: boolean; // 환기팬 켜기/끄기 토글
-  // 워터펌프 1회 급수: true로 PATCH 하면 보드가 4초 급수 후 스스로 false로 되돌린다.
+  // 워터펌프 1회 급수: true로 PATCH 하면 보드가 pumpRunMs(방) 만큼(4초, 1·6·9·14번은 10초) 급수 후 스스로 false로 되돌린다.
   // migration-002 이전 DB에는 컬럼이 없을 수 있음 → 읽기 폴백 시 false로 채운다.
   pump_on: boolean;
   // LCD 1행 표시 텍스트: 앱이 넣으면 보드가 1602 LCD에 표시(ASCII 16자 제한은 보드가 정제).
@@ -381,7 +381,7 @@ export function setDeviceFan(deviceId: string, on: boolean): Promise<EduDevice |
 
 /**
  * 워터펌프 1회 급수 시작 — devices.pump_on을 true로 PATCH.
- * 보드가 4초 동안 급수한 뒤 스스로 pump_on을 false로 되돌린다(1회 급수 규약).
+ * 보드가 4초(1·6·9·14번은 10초, lib/automation pumpRunMs) 동안 급수한 뒤 스스로 pump_on을 false로 되돌린다(1회 급수 규약).
  * 앱은 폴링으로 false 복귀를 감지해 "급수 완료"를 표시하면 된다.
  * migration-002 미적용 DB에서는 400으로 실패한다 (호출 전 pumpColumnAvailable() 확인 권장).
  */

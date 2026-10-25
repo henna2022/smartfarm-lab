@@ -90,7 +90,7 @@ const QUIZZES_KO: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "18번이 LED, 19번이 팬, 23번이 펌프인 건 그렇게 배선했기 때문이에요. 아무것도 연결하지 않은 26·27번은 신호를 보내도 아무 일이 없어요.",
+      "핀이 하는 일은 무엇을 연결했는지(배선)와 프로그램이 그 핀을 어떻게 쓰는지가 정해요. 18번이 LED, 19번이 팬, 23번이 펌프인 것도 그렇게 연결하고 프로그램을 짰기 때문이에요. 다만 35번처럼 읽기만 할 수 있는 핀도 있어 칩이 정해 둔 한계도 있어요.",
   },
   {
     type: "ox",
@@ -168,7 +168,7 @@ const QUIZZES_EN: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "Pin 18 was the LED, 19 the fan, and 23 the pump only because that's how they were wired. Pins 26 and 27 aren't connected, so a signal does nothing.",
+      "What a pin does is decided by what is connected to it (the wiring) and how the program uses it. Pin 18 is the LED, 19 the fan, and 23 the pump because that's how they were wired and programmed. Some pins, like 35, can only read signals, so the chip sets limits too.",
   },
   {
     type: "ox",
@@ -187,7 +187,7 @@ const QUIZZES_EN: Quiz[] = [
   },
   {
     type: "mc",
-    q: "In STEP 4's 'If soil moisture is below 40%, water for 4 s', what do we call a value like 40 that decides whether the board switches something on?",
+    q: "In STEP 4's 'If soil moisture is below 40%, water it', what do we call a value like 40 that decides whether the board switches something on?",
     options: ["Threshold", "Confidence", "epoch", "API key"],
     answer: "Threshold",
     explain: "The board compares each reading with the threshold to switch the LED, fan, and pump. Save a new threshold and the board uses it from the next reading.",

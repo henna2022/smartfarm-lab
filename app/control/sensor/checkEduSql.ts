@@ -5,10 +5,12 @@
 //       UPDATE public.devices SET probe_pin = PIN WHERE id = 'esp32-NN';
 //   ▸ 코딩 수업이므로 관대하지 않다 — 띄어쓰기 한 칸·세미콜론까지 정확해야
 //     통과하고, 처음 어긋난 지점을 짚어 주는 오류 메시지로 스스로 고치게 한다.
+//     빈칸 개수·콤마 뒤 빈칸·세미콜론 붙여 쓰기는 SQL 문법이 아니라 수업 표기 약속이라(SQL 은 빈칸 수를
+//     가리지 않는다) 그 안내 앞에는 「표기 약속: 」(en "Class style: ")을 붙인다. 검사 규칙은 같다.
 //   ▸ SQL 키워드와 표·컬럼 이름은 대소문자를 가리지 않는다(SQL 과 같다, 운영자 결정 2026-10-22).
 //     작은따옴표 안 값(이름·보드 id)은 글자 그대로 비교하고 그대로 보낸다.
 //   ▸ 판서처럼 여러 줄로 나눠 써도 된다 — 줄바꿈(앞뒤 공백 포함)은 한 칸 공백으로 읽는다.
-//     한 줄 안에서 띄어쓰기 두 칸은 그대로 오류다.
+//     한 줄 안에서 띄어쓰기 두 칸은 표기 약속 위반으로 짚는다.
 //   ▸ 보안: 임의 SQL은 절대 실행하지 않는다 — 검사에 통과한 두 형태만 값을 뽑아
 //     같은 내용의 REST PATCH 로 바꿔 보낸다. 그 외에는 요청 자체가 나가지 않는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -36,6 +38,8 @@ function semicolonNotAtEnd(s: string): boolean {
 }
 const SEMI_KO = "세미콜론(;)은 문장 맨 끝에 한 번만 붙여요.";
 const SEMI_EN = "A statement has one semicolon (;), at the very end.";
+// 빈칸 안내 앞말(위 머리 주석 참고)
+const STYLE = { ko: "표기 약속: ", en: "Class style: " };
 
 export function checkEduSql(
   input: string,
@@ -54,7 +58,7 @@ export function checkEduSql(
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);
-  const spaceAfter = makeSpaceAfter(s, iRef, lang);
+  const spaceAfter = makeSpaceAfter(s, iRef, lang, { style: STYLE });
 
   // 1) update
   {
@@ -116,8 +120,8 @@ export function checkEduSql(
       const bare = w.split("=")[0];
       if (bare.toLowerCase() === column && w.length > column.length)
         return m(
-          `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
-          `Put one space on each side of the equals sign (=). You typed: "${w}"`
+          `표기 약속: 등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
+          `Class style: Put one space on each side of the equals sign (=). You typed: "${w}"`
         );
       return m(
         `이 실습에서는 ${column}만 바꿀 수 있어요. 지금 입력: 「${bare || w}」`,
@@ -270,8 +274,8 @@ export function checkEduSql(
       const bare = w.split("=")[0].toLowerCase();
       if (bare === "id" && w.length > 2)
         return m(
-          `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
-          `Put one space on each side of the equals sign (=). You typed: "${w}"`
+          `표기 약속: 등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
+          `Class style: Put one space on each side of the equals sign (=). You typed: "${w}"`
         );
       // 학생이 ① 화면에서 처음 본 이름이 device_id 라서 여기서도 그렇게 쓰기 쉽다.
       // 두 표의 칸 이름이 다르다는 것 자체가 이 단계의 배울 거리다 — 교사 멘트(대본 L573)와
@@ -331,8 +335,8 @@ export function checkEduSql(
   if (s[iRef.i] !== ";") {
     if (s[iRef.i] === " ")
       return m(
-        "세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
-        "Don't add a space before the semicolon (;). Put it right after the quote."
+        "표기 약속: 세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
+        "Class style: Don't add a space before the semicolon (;). Put it right after the quote."
       );
     return m(
       `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
@@ -377,7 +381,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);
-  const spaceAfter = makeSpaceAfter(s, iRef, lang);
+  const spaceAfter = makeSpaceAfter(s, iRef, lang, { style: STYLE });
 
   // 1) select
   {
@@ -431,8 +435,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           const mid = key.split(",");
           if (mid.length > 1 && (SELECT_COLUMNS as readonly string[]).includes(mid[0]))
             return m(
-              `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${name}」`,
-              `Add one space after the comma (,). You typed: "${name}"`
+              `표기 약속: 콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${name}」`,
+              `Class style: Add one space after the comma (,). You typed: "${name}"`
             );
           // 마지막 컬럼 뒤에 콤마를 하나 더 붙이면 다음 낱말(from)이 컬럼 자리로 흘러온다 —
           // 그대로 두면 "from 은 쓸 수 없는 컬럼"이라며, 바로 다음 검사가 요구하는 낱말을
@@ -484,8 +488,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     // 엉뚱한 안내가 된다(그대로 따르면 `select temp from , hum` 이 된다).
     if (w.startsWith(","))
       return m(
-        "콤마(,)는 앞 컬럼에 붙여 쓰고 뒤만 한 칸 띄어요: temp, hum",
-        "Attach the comma (,) to the column before it and put one space after: temp, hum"
+        "표기 약속: 콤마(,)는 앞 컬럼에 붙여 쓰고 뒤만 한 칸 띄어요: temp, hum",
+        "Class style: Attach the comma (,) to the column before it and put one space after: temp, hum"
       );
     if (w.toLowerCase() !== "from") {
       // 컬럼 사이 콤마를 빠뜨리면 다음 컬럼이 여기까지 흘러온다 — 그대로 두면 판서에서
@@ -560,8 +564,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       const bare = w.split("=")[0];
       if (bare.toLowerCase() === "device_id" && w.length > "device_id".length)
         return m(
-          `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
-          `Put one space on each side of the equals sign (=). You typed: "${w}"`
+          `표기 약속: 등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
+          `Class style: Put one space on each side of the equals sign (=). You typed: "${w}"`
         );
       return m(
         `WHERE 다음에는 device_id가 와야 해요. 지금 입력: 「${bare || w}」`,
@@ -619,8 +623,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
             "A counting query doesn't take ORDER BY or LIMIT."
           );
         return m(
-          "세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
-          "Don't add a space before the semicolon (;). Put it right after the quote."
+          "표기 약속: 세미콜론(;)은 띄지 않고 따옴표 바로 뒤에 붙여 써요.",
+          "Class style: Don't add a space before the semicolon (;). Put it right after the quote."
         );
       }
       return m(
@@ -755,8 +759,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   if (s[iRef.i] !== ";") {
     if (s[iRef.i] === " ")
       return m(
-        "세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.",
-        "Don't add a space before the semicolon (;). Put it right after the number."
+        "표기 약속: 세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.",
+        "Class style: Don't add a space before the semicolon (;). Put it right after the number."
       );
     return m(
       `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,

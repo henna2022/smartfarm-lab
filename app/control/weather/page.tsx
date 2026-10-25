@@ -956,8 +956,8 @@ export default function WeatherStationPage() {
                           ? pick(lang, ".env.local을 저장하는 중…", "Saving .env.local…")
                           : pick(
                               lang,
-                              "이름=값 사이에 빈칸을 두지 않아요",
-                              "No spaces around ="
+                              "표기 약속: 이름=값 사이는 붙여 써요",
+                              "Class style: No spaces around ="
                             )}
                       </span>
                     </div>

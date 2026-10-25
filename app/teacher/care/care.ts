@@ -4,7 +4,7 @@
 //   ▸ 흐름: 24시간·7일 원본은 보드 한 대에 수만 행이라 다 받을 수 없다(PostgREST 한 번에 1000행).
 //     그래서 일정 간격마다 30초 창 하나씩만 골라 받는다. 창 목록을 or=(and(..),..) 한 요청에 담아
 //     보드 한 대당 요청 하나로 끝난다. (device_id, created_at) 인덱스를 그대로 탄다.
-//   ▸ 마지막 급수는 따로 기록되는 곳이 없다(pump_on 은 4초 뒤 보드가 되돌리고, devices.updated_at 은
+//   ▸ 마지막 급수는 따로 기록되는 곳이 없다(pump_on 은 급수(4초, 1·6·9·14번은 10초) 뒤 보드가 되돌리고, devices.updated_at 은
 //     LED·팬·LCD 변경에도 바뀐다). 그래서 흙 수분이 표본 사이에 크게 오른 구간을 「물 준 흔적」으로 본다.
 //     손으로 준 물도 잡히고, 정확한 시각이 아니라 표본 간격만큼의 구간으로만 말한다.
 import { fetchRecentReadings, type EduReading } from "@/lib/eduSupabase";

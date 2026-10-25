@@ -717,7 +717,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const meta = await page.evaluate((room) => JSON.parse(localStorage.getItem("dg_model_meta_ripeness:" + room)!), ROOM);
     expect(meta.task).toBe("ripeness");
     expect(meta.classNames).toEqual(["덜 익음", "반쯤 익음", "다 익음"]);
-    // 실험 ④ 기록·발산 미션·epoch 기록 표는 잎 모드에서만
+    // 실험 ④ 기록·학습률 과대 미션·epoch 기록 표는 잎 모드에서만
     expect(state.yolo_runs).toEqual([]);
     expect(state.yolo_loss_runs).toEqual([]);
     // ⑤ 다음은 바로 카메라 판정 — 잎 모델이 아직 없으니 찍지 못한다
@@ -819,7 +819,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(epochLog).toBeVisible();
     await expect(epochLog).toContainText("Epoch 15/15");
     await expect(epochLog).toContainText("val_acc");
-    // 발산 미션(learningRate 0.1)은 ⑤ 채점 전에는 안 보인다 — 이때 0.1 로 학습하면 그게 진짜 모델이 된다
+    // 학습률 과대 미션(learningRate 0.1)은 ⑤ 채점 전에는 안 보인다 — 이때 0.1 로 학습하면 그게 진짜 모델이 된다
     await expect(page.getByText("미션: learningRate를 0.1로", { exact: false })).toHaveCount(0);
 
     // 대표 숫자는 검증 정확도: 훈련 정확도는 보조 표기(「홀드아웃」은 ⑤에서만)
@@ -1069,7 +1069,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.diagnoses[6]).toMatchObject({ crop: "딸기", label: "판단보류 · 학습 범위 밖", confidence: null });
     await expect(page.getByText("학습한 사진들과 많이 달라 판단하지 않았어요.")).toBeVisible();
 
-    // 19장 발산 실험: ⑤까지 마친 뒤 learningRate 0.1 로 다시 학습해도 임시 학습이라 ⑤ 결과·⑨ 잠금은 그대로
+    // 19장 학습률 과대 실험: ⑤까지 마친 뒤 learningRate 0.1 로 다시 학습해도 임시 학습이라 ⑤ 결과·⑨ 잠금은 그대로
     await page.getByRole("button", { name: "4단계 학습" }).click();
     await expect(page.getByText("미션: learningRate를 0.1로", { exact: false })).toBeVisible(); // ⑤ 채점 뒤라 이제 보인다
     await configCell.fill("const config = { epochs: 5, learningRate: 0.1 };");
@@ -1395,7 +1395,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // (둘 중 정확히 하나만 뜬다. 거짓을 참으로 말하지 않는다는 요구를 실측치로 확인한다)
     if (minLossIdx !== maxValAccIdx) {
       await expect(
-        page.getByText("훈련 loss가 가장 낮은 판이 실력(검증 정확도)도 가장 좋지는 않았어요", {
+        page.getByText("훈련 loss가 가장 낮은 판이 검증 정확도도 가장 높지는 않았어요", {
           exact: false,
         })
       ).toBeVisible();
@@ -1451,7 +1451,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await enableTestMode(page, TEST_PIN);
     await page.goto("/control/yolo");
     const table = page.getByRole("table", { name: /학습 시도 기록/ });
-    const reversal = page.getByText("훈련 loss가 가장 낮은 판이 실력(검증 정확도)도 가장 좋지는 않았어요", { exact: false });
+    const reversal = page.getByText("훈련 loss가 가장 낮은 판이 검증 정확도도 가장 높지는 않았어요", { exact: false });
     await page.getByRole("button", { name: "4단계 학습" }).click();
     // STEP 3 SQL 칸의 따라 치기 안내(ghost)는 이 코드 칸에 없다 — 입력 칸은 그대로(가로 스크롤)
     await expect(page.locator("#yolo-config-cell")).toHaveAttribute("wrap", "off");
@@ -1497,7 +1497,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 위저드 2단계 — 측정 실험 (실물 모드 전용 액추에이터 버튼은 나타나지 않는다)
     await expect(page.getByRole("heading", { name: "측정값 보내기" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "물 주기 (펌프 4초)" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "물 주기 (펌프 10초)" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "환기팬 켜기" })).toHaveCount(0);
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
 
@@ -1723,7 +1723,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     }
     await page.getByRole("button", { name: "채점하기" }).click();
     await expect(page.getByText("5 / 5 맞혔어요")).toBeVisible();
-    await expect(page.getByText("어떻게 배선했는지", { exact: false })).toBeVisible();
+    await expect(page.getByText("무엇을 연결했는지(배선)", { exact: false })).toBeVisible();
   });
 
   test("4c. STEP 3 실물 모드 — migration-003 미적용 DB 폴백: LCD·GPIO 활동이 준비 안내로 잠긴다", async ({
@@ -1837,8 +1837,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 보드가 막 꺼진 채(새 측정값 없음) 물 주기를 누르고 30초가 지난다
     board.readingAt = Date.now() - 5_000;
-    await page.getByRole("button", { name: "물 주기 (펌프 4초)" }).click();
-    await expect(page.getByRole("button", { name: "급수 중… (4초)" })).toBeDisabled();
+    // ROOM 1 은 펌프 힘이 약한 보드라 10초(lib/automation pumpRunMs, 펌웨어 config_edu.h 와 같은 목록)
+    await page.getByRole("button", { name: "물 주기 (펌프 10초)" }).click();
+    await expect(page.getByRole("button", { name: "급수 중… (10초)" })).toBeDisabled();
     await page.clock.fastForward(31_000);
     // 다시 보내지 않는다(true→true 는 새 명령이 아니다): 버튼은 잠긴 채 사실만 알린다
     await expect(page.getByRole("button", { name: "보드 응답 기다리는 중" })).toBeDisabled();
@@ -1851,7 +1852,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("4d. STEP 3 ⑤ 물 주기 — 응답 없던 보드가 다시 붙어 급수하면(측정값이 뒤따라 옴) 「급수를 마쳤어요」, 곧바로 다시 누르면 쉬는 중이라 보내지 않는다", async ({ page }) => {
     const { board, pumpSends } = await openPumpStep(page);
     await page.clock.fastForward(69_000); // 첫 누름 100초 뒤에야 붙는다(첫 누름 기준 95초 가드는 이미 지난 때)
-    board.pumpOn = false; // 보드가 4초 급수하고 스스로 되돌렸다(cmd_at 은 남는다)
+    board.pumpOn = false; // 보드가 급수하고(1번 방은 10초) 스스로 되돌렸다(cmd_at 은 남는다)
     await expect(pumpStatus(page)).toContainText("보드가 급수했는지 확인하는 중이에요", { timeout: 10_000 });
     // 확인하는 동안에도 23번 탐구·캡스톤 가드가 닫혀 있게 급수 시각을 지금으로 찍는다
     expect(await page.evaluate(() => Date.now() - Number(localStorage.getItem("dg_pumpat:1")))).toBeLessThan(5_000);
@@ -1862,7 +1863,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 가드는 확인을 시작할 때(pump_on false 관측) 찍은 값 그대로다. 측정값 도착 시각으로 다시 찍어 늘리지 않는다
     expect(await page.evaluate(() => Date.now() - Number(localStorage.getItem("dg_pumpat:1")))).toBeGreaterThanOrEqual(2_500);
     // 보드 쿨다운은 방금 급수한 때부터라, 가드도 급수를 확인한 때부터 다시 센다
-    await page.getByRole("button", { name: "물 주기 (펌프 4초)" }).click();
+    await page.getByRole("button", { name: "물 주기 (펌프 10초)" }).click();
     await expect(page.getByRole("status").filter({ hasText: "쉬는 중이에요" })).toBeVisible();
     expect(pumpSends).toHaveLength(1);
   });
@@ -1880,15 +1881,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.waitForTimeout(5_000);
     await expect(pumpStatus(page)).toContainText("명령이 취소돼 물을 주지 않았어요");
     // 가드를 다시 걸지 않았으니 바로 보낼 수 있다(쉬는 중 아님)
-    await page.getByRole("button", { name: "물 주기 (펌프 4초)" }).click();
-    await expect(page.getByRole("button", { name: "급수 중… (4초)" })).toBeDisabled();
+    await page.getByRole("button", { name: "물 주기 (펌프 10초)" }).click();
+    await expect(page.getByRole("button", { name: "급수 중… (10초)" })).toBeDisabled();
     expect(pumpSends).toHaveLength(2);
   });
 
   test("4e-3. STEP 3 ⑤ 물 주기 — 누르고 30초 안에 선생님 초기화가 명령 시각까지 비우면 「급수를 마쳤어요」가 아니라 「물을 주지 않았어요」", async ({ page }) => {
     const { board, pumpSends } = await openPumpStep(page, { noPress: true });
-    await page.getByRole("button", { name: "물 주기 (펌프 4초)" }).click();
-    await expect(page.getByRole("button", { name: "급수 중… (4초)" })).toBeDisabled();
+    await page.getByRole("button", { name: "물 주기 (펌프 10초)" }).click();
+    await expect(page.getByRole("button", { name: "급수 중… (10초)" })).toBeDisabled();
     await page.clock.fastForward(2_000);
     board.pumpOn = false; // /api/reset 이 서비스 키로 pump_on·cmd_at 을 비웠다(보드는 아직 안 가져감)
     board.cmdAt = null;
@@ -1905,7 +1906,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(pumpStatus(page)).toContainText("보드가 급수했는지 확인하는 중이에요"); // 측정값이 45초까지 늦을 수 있어 20초로는 판정하지 않는다
     await page.clock.fastForward(30_000);
     await expect(pumpStatus(page)).toContainText("자동으로 취소됐어요", { timeout: 10_000 });
-    await expect(page.getByRole("button", { name: "물 주기 (펌프 4초)" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "물 주기 (펌프 10초)" })).toBeEnabled();
   });
 
   test("4f. STEP 3 ⑤ 물 주기 — 묵은 명령이 남은 채 열면 바로 「보드 응답 기다리는 중」, 3분 30초 넘게 그대로면 「선생님께 알려 주세요」", async ({ page }) => {

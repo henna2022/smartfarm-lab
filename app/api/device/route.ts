@@ -227,7 +227,7 @@ export async function POST(req: NextRequest) {
   const key = SERVICE_KEY || ANON_KEY;
   try {
     // 꺼진 보드에는 펌프 명령·자동화 켜기를 보내지 않는다. 보드는 켜지자마자, 측정값을 하나도 보내기 전에 남은 pump_on 을
-    // 읽고 4초 급수한다(firmware/src/main.cpp loop). 이미 남은 명령은 migration-010 매분 정리가 지운다.
+    // 읽고 4초(1·6·9·14번은 10초) 급수한다(firmware/src/main.cpp loop). 이미 남은 명령은 migration-010 매분 정리가 지운다.
     if (checksBoard) {
       let last: { created_at: string } | undefined;
       try {

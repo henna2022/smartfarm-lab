@@ -57,7 +57,8 @@ function latestRow(dev: string, L: { soil: number; temp: number; hum: number; ag
 }
 
 const rooms = (page: Page) => page.locator("article h2").allTextContents();
-const WATER = "물 주기 (4초)";
+// 물 주기 버튼 이름은 방마다 펌프 시간이 다르다(1·6·9·14번 10초, 나머지 4초, lib/automation pumpRunMs)
+const WATER = /^물 주기 \((4|10)초\)$/;
 const WAITING = "기다리는 중";
 
 /** /api/device 목. 방마다 정한 응답을 주고 받은 본문을 모은다(등록 순서상 위 차단보다 먼저 걸린다) */
@@ -123,6 +124,8 @@ test("스마트팜 관리 물 주기: 테스트 모드면 켜진 방에만 버�
   const sent = await mockDevice(page, () => ({ status: 200, json: [{ id: "esp32-01", pump_on: true }] }));
   await open(page);
   await expect(card(page, 1).getByRole("button", { name: WATER })).toBeVisible();
+  await expect(card(page, 1).getByRole("button", { name: WATER })).toHaveText("물 주기 (10초)");
+  await expect(card(page, 2).getByRole("button", { name: WATER })).toHaveText("물 주기 (4초)");
   for (const n of [1, 2, 3, 5, 7]) await expect(card(page, n).getByRole("button", { name: WATER })).toHaveCount(1);
   for (const n of [4, 6, 8]) await expect(card(page, n).getByRole("button", { name: WATER })).toHaveCount(0);
   await expect(page.getByRole("button", { name: WATER })).toHaveCount(5);
@@ -137,7 +140,7 @@ test("스마트팜 관리 물 주기: 테스트 모드면 켜진 방에만 버�
   const texts = onDialogs(page, true);
   await card(page, 1).getByRole("button", { name: WATER }).click();
   await expect(card(page, 1).getByRole("status")).toContainText("급수 명령을 보냈습니다.");
-  expect(texts[0]).toContain("1번 방에 4초 동안 물을 줍니다.");
+  expect(texts[0]).toContain("1번 방에 10초 동안 물을 줍니다.");
   expect(texts[0]).toContain("22%");
   expect(sent).toEqual([{ deviceId: "esp32-01", patch: { pump_on: true } }]);
   // 2분 잠금: 버튼 이름이 바뀌고, 풀리는 시각을 글로 알린다

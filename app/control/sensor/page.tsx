@@ -73,6 +73,7 @@ import {
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
 import { useLang, pick, numJosa, fmtTime, type Lang } from "@/lib/lang";
+import { pumpRunMs } from "@/lib/automation";
 import { markPumpSent, undoPumpSent, pumpWaitLeftMs, BOARD_PUMP_COOLDOWN_MS } from "@/lib/pumpClock";
 import { GPIO_PINS, stablePinOrder } from "./stablePinOrder";
 import { checkEduSql, checkEduSelectSql, type SelectColumn } from "./checkEduSql";
@@ -512,9 +513,9 @@ function SqlSelectStep({
                 <>
                   Type <span className="font-mono">{countExample}</span> in the SQL box above and
                   run it: it counts rows instead of listing them. Run it again in 30 seconds and see how many were added. It is set to every 2
-                  seconds, but the board does{" "}
-                  <b className="text-txt2">one thing at a time (blocking)</b>, so rows pile up more
-                  slowly.
+                  seconds, but the board’s program{" "}
+                  <b className="text-txt2">waits for a reply after each send (blocking)</b> and opens a new
+                  connection to the server every time, so rows pile up more slowly.
                 </>
               ) : (
                 <>
@@ -527,9 +528,9 @@ function SqlSelectStep({
               <>
                 위 SQL 칸에 <span className="font-mono">{countExample}</span> 를 쳐서 실행하면 행 대신
                 개수를 세요. 30초 뒤
-                다시 실행해 몇 개 늘었는지 확인해요. 설정은 2초마다지만, 보드가{" "}
-                <b className="text-txt2">한 번에 한 가지 일만 하는(블로킹) 구조</b>라 실제로는 더
-                느리게 쌓여요.
+                다시 실행해 몇 개 늘었는지 확인해요. 설정은 2초마다지만, 보드 프로그램이{" "}
+                <b className="text-txt2">데이터를 보낸 뒤 답이 올 때까지 기다리는 방식(블로킹)</b>이고
+                보낼 때마다 서버와 새로 연결해서 실제로는 더 느리게 쌓여요.
               </>
             ) : (
               <>
@@ -1032,9 +1033,10 @@ function RealSensorLab({
     }
   };
 
-  // 워터펌프 1회 급수 — pump_on=true PATCH → 보드가 4초 급수 후 스스로 false로 되돌림.
+  // 워터펌프 1회 급수 — pump_on=true PATCH → 보드가 pumpSec 초(4초, 1·6·9·14번은 10초) 급수 후 스스로 false로 되돌림.
   // 폴링으로 false 복귀를 감지해 "급수 완료"를 표시한다.
   const pumpOn = device?.pump_on ?? false;
+  const pumpSec = pumpRunMs(room) / 1000;
   const pumpSupported = pumpColumnAvailable(); // false면 DB에 migration-002 미적용
   // pump_on 을 false 로 되돌리는 것은 보드의 자가 리셋, migration-010 매분 정리, 선생님 초기화(/api/reset)뿐이다.
   // PUMP_MAX_LOCK_MS 뒤에는 「보드 응답 기다리는 중」, 그 뒤 PUMP_STUCK_MS 동안도 그대로면 정리가 안 도는 것이라 선생님을 부르게 한다.
@@ -1085,7 +1087,7 @@ function RealSensorLab({
         markPumpSent(room); // 23번 탐구·캡스톤 연동이 같은 시각을 보고 쿨다운을 안내한다
         pumpMineRef.current = true;
         armPumpTimer(); // PUMP_MAX_LOCK_MS 안에 안 풀리면 「보드 응답 기다리는 중」으로 바꾼다
-        setPumpMsg(pick(lang, "급수 명령을 보냈어요. 보드가 4초 동안 물을 주고 스스로 멈춰요…", "Watering command sent. The board waters for 4 seconds, then stops on its own…"));
+        setPumpMsg(pick(lang, `급수 명령을 보냈어요. 보드가 ${pumpSec}초 동안 물을 주고 스스로 멈춰요…`, `Watering command sent. The board waters for ${pumpSec} seconds, then stops on its own…`));
       } else {
         setPumpMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
       }
@@ -1121,7 +1123,7 @@ function RealSensorLab({
     }
   };
 
-  // 급수 완료 감지: pump_on true → (보드가 4초 뒤 스스로 끔) → 폴링에서 false로 복귀
+  // 급수 완료 감지: pump_on true → (보드가 pumpSec 초 뒤 스스로 끔) → 폴링에서 false로 복귀
   useEffect(() => {
     if (pumpOn) {
       // 이 탭이 보낸 게 아니라(새로고침·다른 탭에서 이미 true였던 값을 지금 처음
@@ -1495,7 +1497,7 @@ function RealSensorLab({
                   <b>
                     <Term
                       word="Supabase"
-                      desc="A big table (a warehouse) that stores sensor readings and diagnosis results neatly."
+                      desc="A service that lends you a database holding several tables over the internet."
                     />
                     (database)
                   </b>{" "}
@@ -1515,7 +1517,7 @@ function RealSensorLab({
                   <b>
                     <Term
                       word="Supabase"
-                      desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
+                      desc="표 여러 개를 담은 데이터베이스를 인터넷에서 빌려 쓰는 서비스예요."
                     />
                     (데이터베이스)
                   </b>
@@ -1721,7 +1723,7 @@ function RealSensorLab({
                     The ESP32 has several{" "}
                     <Term
                       word="GPIO"
-                      desc="A number attached to each leg (pin) of the board. It can send or receive electrical signals."
+                      desc="General Purpose Input/Output. A pin that a program can set to receive or send signals."
                     />{" "}
                     pins, and only <b>whoever wired the board</b> knows what’s connected to each
                     one.
@@ -1731,7 +1733,7 @@ function RealSensorLab({
                     ESP32에는{" "}
                     <Term
                       word="GPIO"
-                      desc="보드의 다리(핀)마다 붙은 번호예요. 전기 신호를 내보내거나 받아들일 수 있어요."
+                      desc="General Purpose Input/Output. 프로그램으로 신호를 받거나 내보내게 정해 쓰는 핀이에요."
                     />{" "}
                     핀이 여러 개 있고, 각 핀에 무엇이 연결돼 있는지는 <b>배선한 사람만</b>{" "}
                     알아요.
@@ -1903,12 +1905,15 @@ function RealSensorLab({
                     <p className="text-sm text-txt2 leading-relaxed">
                       {lang === "en" ? (
                         <>
-                          What a pin does is decided not by its number but by{" "}
-                          <b>how the board was wired</b>.
+                          What a pin does is decided by <b>what is connected to it (the wiring)</b> and{" "}
+                          <b>how the program uses it</b>. Some pins, like 35, can only read signals, so
+                          the chip sets limits too.
                         </>
                       ) : (
                         <>
-                          핀이 하는 일은 번호가 아니라 보드를 <b>어떻게 배선했는지</b>가 정해요.
+                          핀이 하는 일은 <b>무엇을 연결했는지(배선)</b>와 <b>프로그램이 그 핀을 어떻게
+                          쓰는지</b>가 정해요. 다만 35번처럼 읽기만 할 수 있는 핀도 있어 칩이 정해 둔
+                          한계도 있어요.
                         </>
                       )}
                     </p>
@@ -2094,7 +2099,7 @@ function RealSensorLab({
                 </p>
               )}
 
-              {/* 워터펌프 — 1회 급수 (4초 후 보드가 스스로 멈춤) */}
+              {/* 워터펌프 — 1회 급수 (pumpSec 초 후 보드가 스스로 멈춤) */}
               <div className="mt-4 pt-4 border-t border-brd flex items-center gap-3 flex-wrap">
                 <button
                   onClick={runPump}
@@ -2105,8 +2110,8 @@ function RealSensorLab({
                   {pumpOn && pumpNoResponse
                     ? pick(lang, "보드 응답 기다리는 중", "Waiting for the board")
                     : pumpOn
-                      ? pick(lang, "급수 중… (4초)", "Watering… (4s)")
-                      : pick(lang, "물 주기 (펌프 4초)", "Water (pump 4s)")}
+                      ? pick(lang, `급수 중… (${pumpSec}초)`, `Watering… (${pumpSec}s)`)
+                      : pick(lang, `물 주기 (펌프 ${pumpSec}초)`, `Water (pump ${pumpSec}s)`)}
                 </button>
                 <span
                   className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
@@ -2146,12 +2151,12 @@ function RealSensorLab({
               <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
                 {lang === "en" ? (
                   <>
-                    The pump waters for <b>only 4 seconds at a time</b> and stops on its own. The
+                    The pump waters for <b>only {pumpSec} seconds at a time</b> and stops on its own. The
                     button locks while watering.
                   </>
                 ) : (
                   <>
-                    펌프는 <b>한 번에 4초만</b> 물을 주고 스스로 멈춰요. 급수 중에는 버튼이 잠겨요.
+                    펌프는 <b>한 번에 {pumpSec}초만</b> 물을 주고 스스로 멈춰요. 급수 중에는 버튼이 잠겨요.
                   </>
                 )}
               </p>
@@ -2451,7 +2456,7 @@ function VirtualSensorLab({
                   In an{" "}
                   <Term
                     word="IoT"
-                    desc="Short for Internet of Things. A small device that measures its surroundings and reports them over the internet."
+                    desc="Internet of Things. Sensors and machines connect to the internet to send readings and receive commands."
                   />{" "}
                   device, the small computer{" "}
                   <b>
@@ -2464,7 +2469,7 @@ function VirtualSensorLab({
                   <b>
                     <Term
                       word="Supabase"
-                      desc="A big table (a warehouse) that stores sensor readings and diagnosis results neatly."
+                      desc="A service that lends you a database holding several tables over the internet."
                     />
                     (database)
                   </b>
@@ -2474,7 +2479,7 @@ function VirtualSensorLab({
                 <>
                   <Term
                     word="IoT"
-                    desc="사물인터넷이라는 뜻으로, 주변 환경 값을 재서 인터넷으로 알려주는 작은 장치예요."
+                    desc="사물인터넷. 센서와 기계가 인터넷에 연결돼 값을 보내고 명령을 받는 방식이에요."
                   />{" "}
                   센서 값을 작은 컴퓨터{" "}
                   <b>
@@ -2487,7 +2492,7 @@ function VirtualSensorLab({
                   <b>
                     <Term
                       word="Supabase"
-                      desc="센서 값이나 진단 결과 같은 정보를 차곡차곡 저장해두는 큰 표(창고)예요."
+                      desc="표 여러 개를 담은 데이터베이스를 인터넷에서 빌려 쓰는 서비스예요."
                     />
                     (데이터베이스)
                   </b>

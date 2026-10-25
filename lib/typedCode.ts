@@ -58,6 +58,8 @@ export function gotClause(w: string): [string, string] {
 /** 다음 글자가 "정확히 한 칸" 공백인지 검사하는 공용 헬퍼.
  *  msgs로 문장이 아직 안 끝났을 때(unfinished)·빈칸이 두 개 이상일 때(doubleSpace) 안내문을
  *  바꿔 끼울 수 있다 — 생략하면 "세미콜론까지 마저 써요" 계열의 기본 문구를 쓴다.
+ *  msgs.style 은 빈칸 안내(한 칸 없음·두 칸 이상) 앞에 붙는 말이다. SQL 처럼 빈칸 개수가 문법이 아니라
+ *  수업 표기 약속인 검사기가 「표기 약속: 」을 붙인다(문장 미완성 안내에는 안 붙는다).
  *  (「${label}」 뒤에 빈칸 한 칸이 필요해요 안내는 모든 검사기가 공유해 여기선 바꿀 수 없다.) */
 export function makeSpaceAfter(
   s: string,
@@ -66,8 +68,10 @@ export function makeSpaceAfter(
   msgs?: {
     unfinished?: { ko: string; en: string };
     doubleSpace?: { ko: string; en: string };
+    style?: { ko: string; en: string };
   }
 ) {
+  const styled = (ko: string, en: string) => pick(lang, (msgs?.style?.ko ?? "") + ko, (msgs?.style?.en ?? "") + en);
   return (label: string, labelEn: string = label): string | null => {
     if (iRef.i >= s.length) {
       const u = msgs?.unfinished;
@@ -80,14 +84,13 @@ export function makeSpaceAfter(
           );
     }
     if (s[iRef.i] !== " ")
-      return pick(lang, `「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
+      return styled(`「${label}」 뒤에 빈칸 한 칸이 필요해요.`, `Add one space after "${labelEn}".`);
     iRef.i += 1;
     if (s[iRef.i] === " ") {
       const d = msgs?.doubleSpace;
       return d
-        ? pick(lang, d.ko, d.en)
-        : pick(
-            lang,
+        ? styled(d.ko, d.en)
+        : styled(
             `띄어쓰기는 한 칸만 써요. 「${label}」 뒤에 빈칸이 두 개 이상이에요.`,
             `Use just one space. There are two or more spaces after "${labelEn}".`
           );

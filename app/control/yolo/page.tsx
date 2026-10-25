@@ -821,7 +821,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [thresholdMoved, setThresholdMoved] = useState(false);
   // 실험④ 기록표 공지는 이 화면에서 새로 학습했을 때만 — 다시 들어오면 저장된 행만 보이고 공지는 비운다
   const [lossRunAdded, setLossRunAdded] = useState(false);
-  // 마지막 학습이 발산 실험(임시 학습)이었나 — ④에 「내 모델은 그대로」를 알린다
+  // 마지막 학습이 학습률 과대 실험(임시 학습)이었나 — ④에 「내 모델은 그대로」를 알린다
   const [trialRun, setTrialRun] = useState(false);
   // F5(심화) — 슬라이더 옆 코드 셀. const threshold = 0.75; 형태를 %로 환산해 같은 재채점을 돌린다
   const [thresholdCode, setThresholdCode] = useState("const threshold = 0.75;");
@@ -1317,7 +1317,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     const my = ++runId.current;
     const alive = () => my === runId.current;
     const t = await ensureTrainer();
-    // 발산 실험: ⑤ 채점까지 마친 뒤 learningRate 를 기본값보다 올려 다시 학습하면 ⑥⑦처럼 임시 학습이다.
+    // 학습률 과대 실험: ⑤ 채점까지 마친 뒤 learningRate 를 기본값보다 올려 다시 학습하면 ⑥⑦처럼 임시 학습이다.
     //   곡선만 보여 주고 헤드는 버려, ⑤에서 채점·저장한 내 모델과 ⑤~⑨ 결과·단계 잠금은 그대로 둔다.
     //   (예전엔 이 학습이 ⑤를 지워 19장 바로 다음 ⑨가 잠기고, 그대로 채점하면 망가진 모델이 STEP 4 로 갔다)
     const trial = evaluated && useLr > LR_DEFAULT;
@@ -1616,7 +1616,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     }
 
     // 학습률은 **본 학습(⑤에서 채점한 내 모델)과 같은 값**을 쓴다 — 고정 0.001 로 돌리면 "학습 데이터만
-    // 바꿨다"는 이 실험의 전제가 깨진다. 입력칸 값이 아니라 trainedSetup 이라 발산 실험(임시 학습) 뒤에도 같다.
+    // 바꿨다"는 이 실험의 전제가 깨진다. 입력칸 값이 아니라 trainedSetup 이라 학습률 과대 실험(임시 학습) 뒤에도 같다.
     const head = t.createHead(CLASS_DEFS.length, trainedSetup.learningRate);
     try {
       await t.trainHead(
@@ -1782,7 +1782,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
   // 내 모델(⑤에서 저장한 것)을 그대로 다시 학습 → 같은 시험 문제로 채점·저장 → 새 사진 재판정
   const retrainForBias = async () => {
-    // 데이터만 바꿔 다시 학습한다 — 설정은 내 모델 그대로(발산 실험으로 입력칸이 0.1 이어도 0.001)
+    // 데이터만 바꿔 다시 학습한다 — 설정은 내 모델 그대로(학습률 과대 실험으로 입력칸이 0.1 이어도 0.001)
     const fresh = await train(trainedSetup.epochs, Math.min(trainedSetup.learningRate, LR_DEFAULT));
     if (!fresh) return;
     const acc = await evaluate(fresh);
@@ -2656,14 +2656,16 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 lang,
                 <>
                   미션: <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가{" "}
-                  <b>더 안 내려가고</b> 검증 점수가 <b>{isRipeness ? "약 33%에 붙어요" : "50%에 붙어요"}</b>.
-                  보폭이 너무 커서 최저점을 계속 건너뛰기 때문이에요.
+                  <b>더 안 내려가고</b> 검증 점수가 <b>{isRipeness ? "33% 근처에 붙어요" : "50% 근처에 붙어요"}</b>.
+                  보폭이 너무 커서 첫 걸음에 골짜기를 훌쩍 넘어, 모든 사진을 한 가지로만 답하는 자리로 튕겨
+                  나가요. 거기서는 고칠 방향(기울기)이 거의 사라져 loss가 그대로 멈춰요.
                 </>,
                 <>
                   Mission: raise <b>learningRate</b> to <b>0.1</b> and train again. The
                   loss <b>stops coming down</b> and the validation score{" "}
-                  <b>{isRipeness ? "sticks at about 33%" : "sticks at 50%"}</b>: the steps are so big
-                  that it keeps stepping over the bottom.
+                  <b>{isRipeness ? "sticks near 33%" : "sticks near 50%"}</b>. The steps are so big that
+                  the first one overshoots the valley and lands where the model gives every photo the same
+                  answer. There the slope almost vanishes, so the loss stops moving.
                 </>
               )}
             </span>
@@ -2885,8 +2887,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 <span>
                   {pick(
                     lang,
-                    "훈련 loss가 가장 낮은 판이 실력(검증 정확도)도 가장 좋지는 않았어요. 훈련 사진을 외우는 것과 처음 보는 사진을 맞히는 것은 달라요.",
-                    "The run with the lowest training loss wasn't the one with the best skill (validation accuracy). Memorizing the training photos and judging new ones are different things."
+                    "훈련 loss가 가장 낮은 판이 검증 정확도도 가장 높지는 않았어요. 훈련 loss만으로는 실력을 알 수 없어요. 차이가 한두 장이면 시험 사진이 적어 생긴 흔들림일 수 있어요.",
+                    "The run with the lowest training loss didn't have the highest validation accuracy. Training loss alone can't tell you how good the model is. If the gap is only a photo or two, it may just be noise from having few test photos."
                   )}
                 </span>
               </p>
@@ -2961,7 +2963,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   </>
                 )}
               </p>
-              {/* 미션(심화)의 learningRate=0.1 발산을 겪은 채로 곧장 채점을 누르면 그 결과가
+              {/* 미션(심화)의 learningRate=0.1 학습률 과대 실험을 겪은 채로 곧장 채점을 누르면 그 결과가
                   그대로 저장된다 — 막지는 않고(정말 어려운 데이터일 수도 있으므로) 되돌아가
                   다시 학습할 수 있다는 것만 알려준다. */}
               {!evaluating && !evaluated && (lastValAccNearChance || lastValAccUnstable || lastValAccLow) && (
@@ -3761,7 +3763,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         <div className="space-y-5">
           <ConceptCard
             emoji={<AlertTriangle className="w-5 h-5 text-g1" />}
-            title={pick(lang, "모를 때 모른다고 말하는 기준", "The threshold for saying 'I don't know'")}
+            title={pick(lang, "확신이 낮을 때 판정을 미루는 기준", "The line below which it holds back instead of answering")}
           >
             {pick(
               lang,
@@ -4250,7 +4252,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 {/* 1. 새 사진으로 판정: 시험 점수는 높은데 실제 건강한 잎을 병해라고 한다 */}
                 <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                   <h3 className="text-base font-extrabold mb-1.5">
-                    {pick(lang, "1. 농장에서 새로 찍은 건강한 잎", "1. New healthy leaves from the farm")}
+                    {pick(lang, "1. 농장 사진 가운데 견본과 구도가 다른(비스듬히·가까이 찍힌) 건강한 잎 10장", "1. 10 healthy leaves from farm photos, framed unlike the samples (tilted or close up)")}
                   </h3>
                   <p className="text-sm text-txt2 mb-3">
                     {pick(
@@ -4369,7 +4371,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         <>
                           {"The healthy samples are almost all "}<b>{"one whole leaf, centered and straight"}</b>
                           {", while many diseased samples are "}<b>{"close-ups taken at an angle"}</b>
-                          {". So instead of signs of disease, your model learned the shortcut "}<b>{"a neatly framed leaf means healthy"}</b>
+                          {". So your model leaned on the framing more than on signs of disease, and learned the shortcut "}<b>{"a neatly framed leaf means healthy"}</b>
                           {". When training data leans one way and the AI learns the wrong rule, that is "}
                           <b>{"data bias"}</b>{"."}
                         </>

@@ -2,7 +2,7 @@
 
 // ━━━ STEP 4 — 미니 캡스톤 자동화 ━━━
 //   ▸ 학생은 기준값 세 개와 자동화 스위치만 바꿔 저장한다. 판단은 보드가 직접 한다
-//     (firmware/src/main.cpp autoStep: 밝기 < 기준 → LED, 습도 > 기준 → 환기팬, 흙 수분 < 기준 → 펌프 4초 후 180초 쉼).
+//     (firmware/src/main.cpp autoStep: 밝기 < 기준 → LED, 습도 > 기준 → 환기팬, 흙 수분 < 기준 → 펌프 4초(1·6·9·14번은 10초, lib/automation pumpRunMs) 후 180초 쉼).
 //   ▸ 실물 모드: 내 방 보드(esp32-NN)의 최근 측정값이 120초 안에 있으면. 2초마다 측정값(밝기·습도·흙 수분과
 //     보드가 실제로 한 일)을 읽는다(lib/automation fetchAutoState).
 //   ▸ 체험 모드: 보드가 조용하거나 DB 에 닿지 못하면. 가짜 값과 lib/automation decide()(펌웨어와 같은 규칙)로 흐름을 보여 준다.
@@ -24,6 +24,7 @@ import {
   decide,
   fetchAutoState,
   markAutoDone,
+  pumpRunMs,
   readingAgeSec,
   saveAuto,
   type AutoActuators,
@@ -127,14 +128,14 @@ const RULES = [
   { key: "soil_th", sense: "soil", Icon: Droplets },
 ] as const;
 
-function ruleText(lang: Lang, key: keyof Thresholds, n: number) {
+function ruleText(lang: Lang, key: keyof Thresholds, n: number, pumpSec: number) {
   switch (key) {
     case "light_th":
       return pick(lang, `밝기가 ${n}%보다 어두우면 LED를 켜요`, `If brightness is below ${n}%, turn the LED on`);
     case "hum_th":
       return pick(lang, `습도가 ${n}%보다 높으면 환기팬을 돌려요`, `If humidity is above ${n}%, run the fan`);
     case "soil_th":
-      return pick(lang, `흙 수분이 ${n}%보다 낮으면 물을 4초 줘요`, `If soil moisture is below ${n}%, water for 4 s`);
+      return pick(lang, `흙 수분이 ${n}%보다 낮으면 물을 ${pumpSec}초 줘요`, `If soil moisture is below ${n}%, water for ${pumpSec} s`);
   }
 }
 
@@ -396,7 +397,7 @@ function AutoLab({
                   </p>
                 </div>
                 <label className="flex flex-1 flex-col justify-end gap-2 border-t border-brd pt-5">
-                  <span className="text-sm leading-relaxed font-bold md:min-h-12">{ruleText(lang, key, draft[key])}</span>
+                  <span className="text-sm leading-relaxed font-bold md:min-h-12">{ruleText(lang, key, draft[key], pumpRunMs(room) / 1000)}</span>
                   <input
                     type="range"
                     min={0}

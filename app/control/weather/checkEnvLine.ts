@@ -4,6 +4,8 @@ import { fullwidthHint } from "@/lib/typedCode";
 //       KMA_SERVICE_KEY=<인증키>
 //   ▸ SQL 판서 검사기(checkEduSql)와 같은 엄격성 — 대문자·밑줄·등호 양옆 공백·따옴표·
 //     세미콜론까지 본다. 처음 어긋난 지점을 한국어로 짚어 학생이 스스로 고치게 한다.
+//     등호 양옆 빈칸·따옴표는 .env 파서가 걷어 내 오류는 아니고 가장 안전한 습관이라(수업 표기 약속)
+//     그 안내 앞에는 「표기 약속: 」(en "Class style: ")을 붙인다. 세미콜론은 값에 그대로 섞여 들어가 막는다.
 //   ▸ 값은 이 PC(localStorage)에만 저장되고 네트워크로 나가지 않는다.
 
 export const ENV_VAR_NAME = "KMA_SERVICE_KEY";
@@ -83,8 +85,8 @@ export function checkEnvLine(raw: string): EnvCheck {
 
   if (/\s$/.test(name))
     return m(
-      "변수 이름과 등호(=) 사이는 붙여 써요.",
-      "Don't put a space between the variable name and the equals sign."
+      "표기 약속: 변수 이름과 등호(=) 사이는 붙여 써요.",
+      "Class style: Don't put a space between the variable name and the equals sign."
     );
 
   // 셸 습관대로 export 를 붙이는 학생이 있다 — 그냥 두면 이름 안 빈칸/대소문자로 잡혀
@@ -158,8 +160,8 @@ export function checkEnvLine(raw: string): EnvCheck {
   // ── 3) 값 ──
   if (/^\s/.test(value))
     return m(
-      "등호(=) 뒤도 붙여 써요.",
-      "No space after the equals sign either."
+      "표기 약속: 등호(=) 뒤도 붙여 써요.",
+      "Class style: No space after the equals sign either."
     );
 
   const v = value.trim();
@@ -182,14 +184,14 @@ export function checkEnvLine(raw: string): EnvCheck {
   //   규칙과 정반대인 줄이 저장 카드에 남는다. 인증키(base64)에는 둘 다 들어가지 않는다.
   if (v.includes(";"))
     return m(
-      ".env 파일에는 세미콜론(;)을 붙이지 않아요.",
-      ".env files don't use a semicolon (;)."
+      ".env 파일에는 세미콜론(;)을 붙이지 않아요. 붙이면 값에 그대로 섞여 들어가요.",
+      ".env files don't use a semicolon (;). It would become part of the value."
     );
 
   if (/["']/.test(v))
     return m(
-      "따옴표를 빼고 인증키만 남겨요.",
-      "Remove the quotes and leave just the key."
+      "표기 약속: 따옴표를 빼고 인증키만 남겨요.",
+      "Class style: Remove the quotes and leave just the key."
     );
 
   if (/\s/.test(v))

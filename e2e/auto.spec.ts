@@ -122,6 +122,12 @@ test.describe("서버 /api/device 자동화 칸", () => {
   });
 });
 
+// 펌프 시간은 방(보드)마다 다르다. firmware/include/config_edu.h PUMP_RUN_MS 와 같은 목록
+test("pumpRunMs: 1·6·9·14번 방은 10초, 나머지는 4초", async () => {
+  const { pumpRunMs } = await import("../lib/automation");
+  expect([1, 6, 9, 14, "1", "06", 2, 7, 15, "0"].map(pumpRunMs)).toEqual([10000, 10000, 10000, 10000, 10000, 10000, 4000, 4000, 4000, 4000]);
+});
+
 // ━━━ 2) 판단 규칙: decide() = 펌웨어 autoStep ━━━
 test("decide: 켜는 쪽은 기준값 그대로, 끄는 쪽은 3%p 더, 펌프는 180초 쉬고 연속 3회까지", async () => {
   const { decide, AUTO_PUMP_COOLDOWN_MS } = await import("../lib/automation");
@@ -224,7 +230,7 @@ test.describe("화면 /control/auto", () => {
     await expect(battle).toHaveCount(0);
 
     await page.getByLabel("흙 수분 기준값").fill("55");
-    await expect(page.getByText("흙 수분이 55%보다 낮으면 물을 4초 줘요")).toBeVisible();
+    await expect(page.getByText("흙 수분이 55%보다 낮으면 물을 10초 줘요")).toBeVisible(); // 1번 방은 펌프가 약해 10초
     await save.click();
     await expect(page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.")).toBeVisible();
     expect(posts[1]).toEqual({ deviceId: "esp32-01", patch: { soil_th: 55 } });

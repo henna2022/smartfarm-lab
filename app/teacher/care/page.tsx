@@ -10,6 +10,7 @@ import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { Droplets, Sprout, TriangleAlert } from "lucide-react";
 import { DeviceApiError, eduConfigured, secondsSince, serverNow, startDevicePump, type EduReading } from "@/lib/eduSupabase";
 import { markPumpSent, pumpReadyAt, pumpWaitLeftMs } from "@/lib/pumpClock";
+import { pumpRunMs } from "@/lib/automation";
 import { safeGet, safeSet } from "@/lib/sim";
 import { useTestMode } from "@/lib/testMode";
 import { useLang } from "@/lib/lang";
@@ -78,19 +79,19 @@ const COPY = {
       s < 60 ? `${s}초 전` : s < 3600 ? `${Math.floor(s / 60)}분 전` : s < 86400 ? `${Math.floor(s / 3600)}시간 전` : `${Math.floor(s / 86400)}일 전`,
     start: (r: string) => `${r} 전`,
     now: "지금",
-    pumpButton: "물 주기 (4초)",
+    pumpButton: (r: string) => `물 주기 (${pumpRunMs(r) / 1000}초)`,
     pumpBusy: "보내는 중",
     pumpChecking: "확인 중",
     recheckFailed: "지금 값을 다시 읽지 못해 보내지 않았습니다. 인터넷을 확인하고 다시 눌러 주세요.",
     pumpConfirm: (r: string, soil: number | null, ago: string, th: number) =>
       [
-        `${r}번 방에 4초 동안 물을 줍니다.`,
+        `${r}번 방에 ${pumpRunMs(r) / 1000}초 동안 물을 줍니다.`,
         soil != null && `지금 흙 수분 ${soil}% (${ago} 측정)`,
         soil != null && soil >= th + WARN_OVER && `흙 수분이 물 필요 기준(${th}%)보다 ${WARN_OVER}%p 이상 높습니다.`,
         !soil && "흙 수분 값이 없거나 0%라 흙 상태를 알 수 없습니다.",
         "보낼까요?",
       ].filter(Boolean).join("\n"),
-    pumpSent: "급수 명령을 보냈습니다. 보드가 가져가면 4초 동안 물을 줍니다. 2분쯤 뒤 흙 수분이 오르지 않았으면 물이 나가지 않은 것이니 다시 눌러 주세요.",
+    pumpSent: (r: string) => `급수 명령을 보냈습니다. 보드가 가져가면 ${pumpRunMs(r) / 1000}초 동안 물을 줍니다. 2분쯤 뒤 흙 수분이 오르지 않았으면 물이 나가지 않은 것이니 다시 눌러 주세요.`,
     pumpWait: (t: string) => `${t}부터 다시 누를 수 있습니다.`,
     pumpWaiting: "기다리는 중",
     quietHint: "보드 응답이 늦어 물 주기를 잠시 감췄습니다. 30초 뒤 다시 확인합니다.",
@@ -138,19 +139,19 @@ const COPY = {
       s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`,
     start: (r: string) => `${r} ago`,
     now: "Now",
-    pumpButton: "Water (4 s)",
+    pumpButton: (r: string) => `Water (${pumpRunMs(r) / 1000} s)`,
     pumpBusy: "Sending",
     pumpChecking: "Checking",
     recheckFailed: "Couldn't re-read the current value, so nothing was sent. Check your internet and press again.",
     pumpConfirm: (r: string, soil: number | null, ago: string, th: number) =>
       [
-        `Water room ${r} for 4 seconds.`,
+        `Water room ${r} for ${pumpRunMs(r) / 1000} seconds.`,
         soil != null && `Soil moisture now ${soil}% (measured ${ago})`,
         soil != null && soil >= th + WARN_OVER && `Soil moisture is already at least ${WARN_OVER} points above the needs-water level (${th}%).`,
         !soil && "No soil reading or 0%, so the soil state is unknown.",
         "Send?",
       ].filter(Boolean).join("\n"),
-    pumpSent: "Watering command sent. The board waters for 4 seconds when it picks it up. If soil moisture hasn't risen in about 2 minutes, no water went out, so press again.",
+    pumpSent: (r: string) => `Watering command sent. The board waters for ${pumpRunMs(r) / 1000} seconds when it picks it up. If soil moisture hasn't risen in about 2 minutes, no water went out, so press again.`,
     pumpWait: (t: string) => `You can press again from ${t}.`,
     pumpWaiting: "Waiting",
     quietHint: "Watering is hidden while the board responds slowly. Checking again in 30 seconds.",
@@ -313,7 +314,7 @@ export default function CarePage() {
       // 200 인데 바뀐 행이 없으면(devices 에 그 보드가 없음) 아무 명령도 저장되지 않았다
       if (!(await startDevicePump(deviceId))) return note({ text: c.noDevice });
       markPumpSent(room);
-      note({ ok: true, text: c.pumpSent });
+      note({ ok: true, text: c.pumpSent(room) });
     } catch (e) {
       const err = e instanceof DeviceApiError ? e : null;
       if (err?.code === "BOARD_OFF") note({ text: c.boardOff });
@@ -505,7 +506,7 @@ export default function CarePage() {
                             className={`w-full rounded-xl border border-g1 px-4 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-2 ${x.status === "water" ? "min-h-12 bg-g1 py-3 text-bg-card" : "min-h-11 bg-bg-card py-2 text-g1"} disabled:border-brd disabled:bg-bg-main disabled:text-txt3 disabled:cursor-not-allowed`}
                           >
                             <Droplets aria-hidden="true" className="w-4 h-4 shrink-0" />
-                            {note?.busy ? note.text : waiting ? c.pumpWaiting : c.pumpButton}
+                            {note?.busy ? note.text : waiting ? c.pumpWaiting : c.pumpButton(x.room)}
                           </button>
                         )}
                         {(canWater || note || statusText) && (
