@@ -1,10 +1,11 @@
 "use client";
 
 // ━━━ STEP 2 마지막 단계 — 카메라 판정 ━━━
-//   ▸ 웹캠 한 장을 잎 질병 모델과 딸기 익음 모델이 함께 판정한다(같은 임베딩 하나를 두 헤드에 넣는다).
-//   ▸ 판정은 camera_frames 에 모델마다 한 줄씩 남긴다. note 문법은 예전 STEP 4 카메라와 같다(허브 표가 그대로 읽는다).
-//   ▸ 카메라를 열 수 없는 자리는 견본 사진 한 장으로 판정한다 — ② 처럼 기자재 사정으로 수업이 멈추지 않게.
-//     그 견본이 나온 모드의 모델만 학습 범위 검사를 건너뛴다(학습 데이터와 같은 사진이라서).
+//   ▸ 웹캠 한 장을 지금 모드(잎 질병 · 딸기 익음)의 모델만 판정한다. 지금 모드 모델만 저장돼 있으면 찍을 수 있다.
+//     STEP 2 완료는 page.tsx(onCameraJudged → recordCameraJudge): 잎·딸기 카메라 판정을 둘 다 한 번 이상.
+//   ▸ 판정은 camera_frames 에 한 줄 남긴다. note 문법은 예전 STEP 4 카메라와 같다(허브 표가 그대로 읽는다).
+//   ▸ 카메라를 열 수 없는 자리는 지금 모드의 견본 사진 한 장으로 판정한다 — ② 처럼 기자재 사정으로 수업이 멈추지 않게.
+//     견본은 학습 데이터와 같은 사진이라 학습 범위 검사를 건너뛴다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { insertCameraFrame, getLockedRoom, useRoomState, type CameraRow } from "@/lib/sim";
 import {
@@ -27,7 +28,6 @@ type Trainer = typeof import("@/lib/trainer");
 type Loaded = NonNullable<Awaited<ReturnType<Trainer["loadHead"]>>>;
 type Prediction = import("@/lib/trainer").Prediction;
 
-const MODES: readonly TaskKey[] = ["leaf", "ripeness"];
 const MODE_NAME: Record<TaskKey, [string, string]> = {
   leaf: ["잎 질병", "Leaf disease"],
   ripeness: ["딸기 익음", "Strawberry ripeness"],
@@ -57,21 +57,18 @@ export function CameraJudge({
   room,
   task,
   onJudged,
-  onGoTrain,
 }: {
   room: string;
-  /** 지금 위저드의 모드 — 없는 모델 중 다른 모드 것만 「학습하러 가기」를 보인다 */
+  /** 지금 위저드의 모드 — 이 모드의 모델만 판정한다 */
   task: TaskKey;
-  /** 두 모델이 모두 판정했을 때 — 두 모델의 홀드아웃 정확도를 넘긴다 */
-  onJudged: (accuracy: Record<TaskKey, number>) => void;
-  /** 「학습하러 가기」 — 그 모드로 바꾼다 */
-  onGoTrain: (mode: TaskKey) => void;
+  /** 판정했을 때 — 이 모드 모델의 홀드아웃 정확도를 넘긴다 */
+  onJudged: (accuracy: number) => void;
 }) {
   const lang = useLang();
   const state = useRoomState(room);
   const trainerRef = useRef<Trainer | null>(null);
-  // null = 불러오는 중. 모드마다 모델 · "none"(학습 전) · "blocked"(메타는 있는데 불러오지 못함: 저장이 막힌 PC)
-  const [models, setModels] = useState<Record<TaskKey, Loaded | "none" | "blocked"> | null>(null);
+  // null = 불러오는 중. 지금 모드의 모델 · "none"(학습 전) · "blocked"(메타는 있는데 불러오지 못함: 저장이 막힌 PC)
+  const [model, setModel] = useState<Loaded | "none" | "blocked" | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [cam, setCam] = useState<"off" | "on" | "error">("off");
@@ -79,32 +76,29 @@ export function CameraJudge({
   const [noFrame, setNoFrame] = useState(false);
   const [judging, setJudging] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [shot, setShot] = useState<{ thumb: string; preds: Record<TaskKey, Prediction> } | null>(null);
+  const [shot, setShot] = useState<{ thumb: string; pred: Prediction } | null>(null);
 
   const ensureTrainer = useCallback(async () => (trainerRef.current ??= await import("@/lib/trainer")), []);
 
-  // ponytail: IndexedDB 에서 불러온 헤드는 단계를 떠나도 해제하지 않는다(예전 STEP 4 와 같음, 작은 dense 2개).
+  // ponytail: IndexedDB 에서 불러온 헤드는 단계를 떠나도 해제하지 않는다(예전 STEP 4 와 같음, 작은 dense).
   //   같은 탭 메모리 폴백 헤드와 구분할 길이 생기면 언마운트 때 해제할 것.
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         const t = await ensureTrainer();
-        const loaded = await Promise.all(MODES.map((m) => t.loadHead(room, m)));
+        const loaded = await t.loadHead(room, task);
         if (!alive) return;
-        setModels({
-          leaf: loaded[0] ?? (t.getMeta(room, "leaf") ? "blocked" : "none"),
-          ripeness: loaded[1] ?? (t.getMeta(room, "ripeness") ? "blocked" : "none"),
-        });
+        setModel(loaded ?? (t.getMeta(room, task) ? "blocked" : "none"));
         t.loadExtractor().catch(() => undefined); // 첫 촬영이 빠르도록
       } catch {
-        if (alive) setModels({ leaf: "none", ripeness: "none" });
+        if (alive) setModel("none");
       }
     })();
     return () => {
       alive = false;
     };
-  }, [room, ensureTrainer]);
+  }, [room, task, ensureTrainer]);
 
   const stopCam = useCallback(() => {
     streamRef.current?.getTracks().forEach((tr) => tr.stop());
@@ -139,23 +133,23 @@ export function CameraJudge({
     }
   };
 
-  const ready = !!models && MODES.every((m) => typeof models[m] === "object");
+  const ready = !!model && typeof model === "object";
+  const isRipe = task === "ripeness";
+  const classNames = TASK_DEFS[task].classes.map((c) => c.name);
 
   const judge = async (fromSample: boolean) => {
-    if (!models || !ready || judging) return;
+    if (!model || typeof model !== "object" || judging) return;
     const startRoom = room; // 판정 중 다른 탭에서 방이 바뀌면 옛 방 결과는 버린다
     setJudging(true);
     setError(null);
     try {
       const t = await ensureTrainer();
       let canvas: HTMLCanvasElement;
-      let sampleMode: TaskKey | null = null;
       if (fromSample) {
         const res = await fetch("/train-samples/manifest.json");
         if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
         const manifest = (await res.json()) as Record<string, string[]>;
-        sampleMode = MODES[Math.floor(Math.random() * MODES.length)];
-        const keys = TASK_DEFS[sampleMode].classes.map((c) => c.sampleKey).filter((k) => manifest[k]?.length);
+        const keys = TASK_DEFS[task].classes.map((c) => c.sampleKey).filter((k) => manifest[k]?.length);
         const key = keys[Math.floor(Math.random() * keys.length)];
         const files = manifest[key];
         canvas = t.snapshotToCanvas(await t.loadImageEl(`/train-samples/${key}/${files[Math.floor(Math.random() * files.length)]}`));
@@ -165,18 +159,11 @@ export function CameraJudge({
         canvas = t.snapshotToCanvas(video); // 중앙 정사각형 224×224 — 학습과 같은 전처리
       }
       const emb = await t.embedImage(canvas);
-      const preds = {} as Record<TaskKey, Prediction>;
-      for (const m of MODES) {
-        const { head, meta } = models[m] as Loaded;
-        preds[m] = await t.predictEmbedding(head, emb, meta.classNames, { skipScope: m === sampleMode });
-      }
+      const pred = await t.predictEmbedding(model.head, emb, model.meta.classNames, { skipScope: fromSample });
       if (getLockedRoom() !== startRoom) return;
-      const file = nextFrameName(state.camera_frames);
-      for (const m of MODES) {
-        insertCameraFrame(room, { file, note: frameNote(preds[m], m === "ripeness", (models[m] as Loaded).meta.classNames) });
-      }
-      setShot({ thumb: canvas.toDataURL("image/jpeg", 0.85), preds });
-      onJudged({ leaf: (models.leaf as Loaded).meta.accuracy, ripeness: (models.ripeness as Loaded).meta.accuracy });
+      insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note: frameNote(pred, isRipe, model.meta.classNames) });
+      setShot({ thumb: canvas.toDataURL("image/jpeg", 0.85), pred });
+      onJudged(model.meta.accuracy);
     } catch {
       setError(pick(lang, "판정에 실패했어요. 다시 눌러 주세요.", "Judging failed. Press again."));
     } finally {
@@ -189,29 +176,15 @@ export function CameraJudge({
   return (
     <div className="grid min-w-0 gap-5 lg:grid-cols-2 lg:items-start">
       <div className="bg-bg-card rounded-2xl border border-brd p-5 sm:p-6 shadow-sm min-w-0 space-y-4">
-        {/* 두 모델의 정확도는 위 모드 버튼에 보인다 — 여기서는 없는 모델만 말한다(하나라도 없으면 촬영 잠금) */}
-        {models && !ready && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="text-sm font-bold text-[#B45309]">
-              {pick(
-                lang,
-                `${MODES.filter((m) => typeof models[m] !== "object").map((m) => MODE_NAME[m][0]).join("·")} 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.`,
-                `Finish step 5 for the ${MODES.filter((m) => typeof models[m] !== "object").map((m) => MODE_NAME[m][1].toLowerCase()).join(" and ")} model to judge.`
-              )}
-            </p>
-            {MODES.filter((m) => m !== task && typeof models[m] !== "object").map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => onGoTrain(m)}
-                className="text-sm font-extrabold text-g1 border-2 border-g1 rounded-xl px-4 py-2 hover:bg-g5"
-              >
-                {m === "ripeness"
-                  ? pick(lang, "딸기 익음 모델 학습하러 가기", "Go train the strawberry ripeness model")
-                  : pick(lang, "잎 모델 학습하러 가기", "Go train the leaf model")}
-              </button>
-            ))}
-          </div>
+        {/* 정확도는 위 모드 버튼에 보인다 — 여기서는 지금 모드 모델이 없을 때만 말한다(없으면 촬영 잠금) */}
+        {model && !ready && (
+          <p className="text-sm font-bold text-[#B45309]">
+            {pick(
+              lang,
+              `${MODE_NAME[task][0]} 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.`,
+              `Finish step 5 for the ${MODE_NAME[task][1].toLowerCase()} model to judge.`
+            )}
+          </p>
         )}
 
         {cam === "on" ? (
@@ -287,36 +260,30 @@ export function CameraJudge({
             ) : (
               <div aria-hidden="true" className="w-24 h-24 rounded-xl border border-brd bg-bg-main shrink-0" />
             )}
-            <dl className="grid w-full min-w-0 flex-1 divide-y divide-brd" aria-live="polite">
-              {shot ? MODES.map((m) => {
-                const pred = shot.preds[m];
-                const isRipe = m === "ripeness";
-                const classNames = TASK_DEFS[m].classes.map((c) => c.name);
-                return (
-                  <div key={m} className="min-w-0 space-y-1 py-4 first:pt-0 last:pb-0">
-                    <dt className="text-xs font-medium leading-relaxed text-txt3">{pick(lang, `${MODE_NAME[m][0]} 모델`, `${MODE_NAME[m][1]} model`)}</dt>
-                    <dd className={`text-lg font-extrabold leading-snug text-pretty ${pred.hold && !pred.range ? "text-[#B45309]" : "text-g1"}`}>
-                      {aiLabelText(judgementLabel(pred, isRipe, classNames), lang)}
-                    </dd>
-                    <dd className="min-h-5 text-sm leading-relaxed text-pretty text-txt2">
-                      {pred.outOfScope
-                        ? OUT_OF_SCOPE_NOTE[lang]
-                        : [
-                            !pred.range && pick(lang, `신뢰도 ${pred.confidence}%`, `Confidence ${pred.confidence}%`),
-                            isRipe && (!pred.hold || pred.range) && pick(lang, `익음 정도 약 ${ripenessPercent(pred.probs)}%`, `About ${ripenessPercent(pred.probs)}% ripe`),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                    </dd>
-                  </div>
-                );
-              }) : MODES.map((m) => (
-                <div key={m} className="min-w-0 space-y-1 py-4 first:pt-0 last:pb-0">
-                  <dt className="text-xs font-medium leading-relaxed text-txt3">{pick(lang, `${MODE_NAME[m][0]} 모델`, `${MODE_NAME[m][1]} model`)}</dt>
+            <dl className="w-full min-w-0 flex-1 space-y-1" aria-live="polite">
+              <dt className="text-xs font-medium leading-relaxed text-txt3">{pick(lang, `${MODE_NAME[task][0]} 모델`, `${MODE_NAME[task][1]} model`)}</dt>
+              {shot ? (
+                <>
+                  <dd className={`text-lg font-extrabold leading-snug text-pretty ${shot.pred.hold && !shot.pred.range ? "text-[#B45309]" : "text-g1"}`}>
+                    {aiLabelText(judgementLabel(shot.pred, isRipe, classNames), lang)}
+                  </dd>
+                  <dd className="min-h-5 text-sm leading-relaxed text-pretty text-txt2">
+                    {shot.pred.outOfScope
+                      ? OUT_OF_SCOPE_NOTE[lang]
+                      : [
+                          !shot.pred.range && pick(lang, `신뢰도 ${shot.pred.confidence}%`, `Confidence ${shot.pred.confidence}%`),
+                          isRipe && (!shot.pred.hold || shot.pred.range) && pick(lang, `익음 정도 약 ${ripenessPercent(shot.pred.probs)}%`, `About ${ripenessPercent(shot.pred.probs)}% ripe`),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                  </dd>
+                </>
+              ) : (
+                <>
                   <dd className="text-lg font-extrabold leading-snug text-g1">-</dd>
                   <dd aria-hidden="true" className="min-h-5" />
-                </div>
-              ))}
+                </>
+              )}
             </dl>
           </div>
         <SupabasePanel

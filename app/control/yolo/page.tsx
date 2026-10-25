@@ -16,8 +16,8 @@
 //     → ⑤ 홀드아웃 평가 → ⑥ 데이터 품질 실험(양·라벨 오염 비교) → ⑦ 판단보류 기준 실험 → ⑧ 진단
 //     → ⑨ 데이터 편향 찾기 → ⑩ 카메라 판정
 //     딸기: ① ~ ⑤(② 는 단계마다 2장) → ⑥ 카메라 판정 — 데이터 실험은 시간상 잎 모드에서만 한다
-//   ▸ 마지막 카메라 판정(CameraJudge)은 웹캠 한 장을 두 모델이 함께 판정한다. 두 모델이 다 있어야 찍을 수 있고,
-//     찍으면 STEP 2 완료(activateStation)다 — 두 모델 ⑤ 평가 + 카메라 판정 한 번.
+//   ▸ 마지막 카메라 판정(CameraJudge)은 웹캠 한 장을 지금 모드의 모델만 판정한다. 그 모드 모델만 있으면 찍을 수 있고,
+//     잎·딸기 카메라 판정을 둘 다 한 번 이상 하면 STEP 2 완료다(recordCameraJudge) — AI 성능 대결이 두 모델을 다 쓴다.
 //   ▸ ③에서 학생이 직접 고른 홀드아웃(시험 문제)을 ④가 그대로 분할에 쓴다 — "공부한
 //     문제로 시험 보면 반칙"이라 반드시 학습 전에 고른다. 선택을 바꾸면(학습·평가 후)
 //     그 결과는 더 이상 유효하지 않으므로 하류 결과를 전부 지운다.
@@ -30,7 +30,7 @@ import {
   useRoom,
   useRoomState,
   insertDiagnosis,
-  activateStation,
+  recordCameraJudge,
   addYoloRun,
   clearYoloRuns,
   addYoloTest,
@@ -1522,7 +1522,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       setModelSaved(savedOk);
       if (savedOk) setSavedMeta({ accuracy }); // ⑤·⑧·⑨ 저장 모델 안내가 옛 정확도를 보이지 않게
       // 메타는 저장 실패여도 남고 같은 탭 메모리 폴백으로 카메라 판정에 쓰인다 — 모드 버튼 상태도 그대로 맞춘다.
-      //   STEP 2 완료(activateStation)는 여기서 하지 않는다: 두 모델 ⑤ 평가 뒤 카메라 판정 한 번(onCameraJudged)
+      //   STEP 2 완료는 여기서 하지 않는다: 잎·딸기 카메라 판정을 둘 다 한 뒤(onCameraJudged)
       setModelAcc((a) => ({ ...a, [task]: accuracy }));
       setOpError(null); // 앞선 중단 안내가 남아 있었다면 성공과 함께 걷어낸다
       setEvaluated(true);
@@ -2087,9 +2087,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     )
   );
 
-  // STEP 2 완료 — 두 모델 ⑤ 평가 + 카메라 판정 한 번. CameraJudge 는 두 모델이 다 있어야 찍게 하고, 찍으면 이걸 부른다
-  const onCameraJudged = (acc: Record<TaskKey, number>) =>
-    activateStation(room, "yolo", { accuracy: acc.leaf, ripenessAccuracy: acc.ripeness });
+  // 카메라 판정 한 번 — 이 모드의 정확도를 남기고, 잎·딸기 둘 다 판정했으면 STEP 2 완료(recordCameraJudge)
+  const onCameraJudged = (acc: number) => recordCameraJudge(room, task, acc);
+  const cameraJudgedHere = state.stations.yolo.payload[isRipeness ? "ripenessAccuracy" : "accuracy"] != null;
 
   // 저장 안 한 작업 — 불러온·찍은 사진과 학습은 메모리라 모드를 바꾸거나 페이지를 떠나면 사라진다. ⑤ 평가로 저장했으면 묻지 않는다
   const unsavedWork = totalSamples > 0 && !(evaluated && modelSaved === true);
@@ -4489,30 +4489,47 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           },
         ]),
 
-    // ── 마지막: 카메라 판정 — 웹캠 한 장을 두 모델이 함께 판정 (잎·딸기 공통) ──
+    // ── 마지막: 카메라 판정 — 웹캠 한 장을 지금 모드의 모델이 판정 (잎 ⑩ · 딸기 ⑥) ──
     {
       key: "camera",
       label: pick(lang, "카메라 판정", "Camera check"),
       title: pick(lang, "카메라로 판정하기", "Judge with the camera"),
-      sub: pick(lang, "웹캠 한 장을 잎 모델과 딸기 모델이 함께 판정해요", "Both models judge one webcam shot"),
+      sub: isRipeness
+        ? pick(lang, "웹캠 한 장을 딸기 모델이 판정해요", "The strawberry model judges one webcam shot")
+        : pick(lang, "웹캠 한 장을 잎 모델이 판정해요", "The leaf model judges one webcam shot"),
       content: (
         <div className="space-y-4">
-          <CameraJudge
-            room={room}
-            task={task}
-            onJudged={onCameraJudged}
-            onGoTrain={(m) => {
-              if (pickTask(m)) window.scrollTo(0, 0);
-            }}
-          />
-          {active && <DoneNote>{pick(lang, "STEP 2를 마쳤어요.", "STEP 2 is done.")}</DoneNote>}
+          <CameraJudge room={room} task={task} onJudged={onCameraJudged} />
+          {active ? (
+            <DoneNote>{pick(lang, "STEP 2를 마쳤어요.", "STEP 2 is done.")}</DoneNote>
+          ) : (
+            cameraJudgedHere && (
+              // 이 모드만 판정했으면 남은 쪽 — 다른 모드로 바로 가는 단추(H5)
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p role="status" className="text-sm font-bold text-txt2">
+                  {isRipeness
+                    ? pick(lang, "잎 질병 모드에서도 카메라 판정을 하면 STEP 2를 마쳐요.", "Run the camera check in leaf disease mode too to finish STEP 2.")
+                    : pick(lang, "딸기 익음 모드에서도 카메라 판정을 하면 STEP 2를 마쳐요.", "Run the camera check in strawberry ripeness mode too to finish STEP 2.")}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (pickTask(isRipeness ? "leaf" : "ripeness")) window.scrollTo(0, 0);
+                  }}
+                  className="text-sm font-extrabold text-g1 border-2 border-g1 rounded-xl px-4 py-2 hover:bg-g5"
+                >
+                  {isRipeness ? pick(lang, "잎 질병 모드로 가기", "Go to leaf disease mode") : pick(lang, "딸기 익음 모드로 가기", "Go to strawberry ripeness mode")}
+                </button>
+              </div>
+            )
+          )}
         </div>
       ),
     },
   ].filter((s) => !isRipeness || !LEAF_ONLY_STEPS.has(s.key));
-  // 두 모델이 다 저장되면 카메라 판정 바로 앞 단계(딸기 ⑤ · 잎 ⑨)의 「다음」이 「카메라 판정하기 ›」가 되고 늘 열린다. 판정은 저장된 두 모델을
-  //   다시 불러 쓰므로 ⑤ 채점 화면(메모리)이 없어도 된다. 예전에는 새로고침·모드 전환 뒤 딸기 ⑤ 가 잠겨 잎 ⑩ 으로 돌아가야 판정할 수 있었다
-  if (modelAcc.leaf != null && modelAcc.ripeness != null)
+  // 지금 모드의 모델이 저장되면 카메라 판정 바로 앞 단계(딸기 ⑤ · 잎 ⑨)의 「다음」이 「카메라 판정하기 ›」가 되고 늘 열린다. 판정은 저장된 그 모델을
+  //   다시 불러 쓰므로 ⑤ 채점 화면(메모리)이 없어도 된다(새로고침·모드 전환 뒤에도)
+  if (modelAcc[task] != null)
     Object.assign(steps[steps.length - 2], { ready: true, nextLabel: pick(lang, "카메라 판정하기 ›", "Camera check ›") });
 
   // ━━━ 위저드 ✓·열림을 실제 데이터로 맞춘다 (준호 M3·태윤 L3) ━━━
@@ -4674,7 +4691,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             href: "/control",
             label: pick(lang, "STEP 2 끝 · 실습실로 ›", "STEP 2 done · Back to the lab ›"),
             ready: active,
-            hint: pick(lang, "잎·딸기 모델 평가와 카메라 판정을 마치면 열려요", "Opens after both models are evaluated and the camera check"),
+            hint: pick(lang, "잎·딸기 카메라 판정을 둘 다 마치면 열려요", "Opens after the camera check in both leaf and strawberry modes"),
           }}
         />
       </div>

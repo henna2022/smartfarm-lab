@@ -303,6 +303,15 @@ export function activateStation(
   });
 }
 
+// STEP 2 카메라 판정 한 번 — 그 모드의 홀드아웃 정확도를 payload 에 남기고(잎 accuracy · 딸기 ripenessAccuracy),
+//   두 모드를 다 판정했으면 완료(AI 성능 대결이 두 모델을 다 쓴다). 이미 완료면 그대로 둔다
+export function recordCameraJudge(room: string, mode: "leaf" | "ripeness", accuracy: number) {
+  const s = load(room);
+  const payload = { ...s.stations.yolo.payload, [mode === "leaf" ? "accuracy" : "ripenessAccuracy"]: accuracy };
+  const active = s.stations.yolo.active || (payload.accuracy != null && payload.ripenessAccuracy != null);
+  save(room, { ...s, stations: { ...s.stations, yolo: { active, payload } } });
+}
+
 export function deactivateStation(room: string, station: Station) {
   const s = load(room);
   save(room, {
