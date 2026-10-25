@@ -23,7 +23,9 @@ for (const task of ["leaf", "ripeness"] as const) {
     await cameraLink.click();
     await page.reload();
     await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
-    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    const webcam = page.getByRole("button", { name: "웹캠 켜기" });
+    await expect(webcam).toBeEnabled({ timeout: 90_000 });
+    await webcam.click();
     const photos: string[] = [];
     page.on("request", (request) => {
       if (/\/train-samples\/[^/]+\/[^/]+\.jpg/.test(request.url())) photos.push(request.url());

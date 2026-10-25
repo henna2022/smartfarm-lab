@@ -21,6 +21,10 @@ jobs:
         shard: [1, 2, 3, 4]
     env:
       EDU_TEST_PIN: "0526"
+      # Reserved, non-routable host: browser/server tests supply mock responses.
+      NEXT_PUBLIC_EDU_SUPABASE_URL: "https://smartfarm-ci.invalid"
+      NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY: "ci-anon-placeholder"
+      EDU_SUPABASE_SERVICE_KEY: "ci-service-placeholder"
     steps:
       - uses: actions/checkout@v4
 
@@ -30,7 +34,7 @@ jobs:
           cache: npm
 
       - name: Prepare isolated test authentication
-        run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "EDU_TEST_SECRET=" + require("crypto").randomBytes(32).toString("hex") + "\n")'
+        run: node -e 'const secret = require("crypto").randomBytes(32).toString("hex"); console.log("::add-mask::" + secret); require("fs").appendFileSync(process.env.GITHUB_ENV, "EDU_TEST_SECRET=" + secret + "\n")'
 
       - name: Install dependencies
         run: npm ci
