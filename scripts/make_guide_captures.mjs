@@ -267,7 +267,7 @@ async function trainModels(ctx, room = ROOM) {
         await head.fit(xs, ys, { epochs: 15, batchSize: 16, shuffle: true });
         const pred = head.predict(tf.tensor2d(test.map((s) => s.e))).argMax(1).dataSync();
         const accuracy = Math.round((test.filter((s, i) => pred[i] === s.y).length / test.length) * 1000) / 10;
-        // 학습 범위(lib/trainer.ts buildScope 와 같은 규칙: 울타리 배수는 익음 3단계 2.6 · 잎 1.5, fenceK)
+        // 학습 범위(lib/trainer.ts buildScope 와 같은 규칙: 울타리 배수 1.5, FENCE_K)
         const units = train.map((s) => unit(s.e));
         const centroids = keys.map((_, c) => {
           const sum = new Array(1280).fill(0);
@@ -276,7 +276,7 @@ async function trainModels(ctx, room = ROOM) {
         });
         const sims = units.map((u) => Math.max(...centroids.map((c) => c.reduce((s, x, k) => s + x * u[k], 0)))).sort((a, b) => a - b);
         const q = (p) => sims[Math.floor((sims.length - 1) * p)];
-        const threshold = Math.max(sims[0], q(0.25) - (keys.length === 3 ? 2.6 : 1.5) * (q(0.75) - q(0.25)));
+        const threshold = Math.max(sims[0], q(0.25) - 1.5 * (q(0.75) - q(0.25)));
         await head.save(`indexeddb://dg-head-${mode}:${room}`);
         localStorage.setItem(
           `dg_model_meta_${mode}:${room}`,

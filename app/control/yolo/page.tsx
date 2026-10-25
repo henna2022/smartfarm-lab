@@ -2200,7 +2200,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epoch"
                   desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "단계마다 50장, 모두 150장으로도" : "100장 정도로도"} 학습이 돼요.
+                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "단계마다 100장, 모두 300장으로도" : "200장 정도로도"} 학습이 돼요.
               </>,
               <>
                 <b>MobileNet</b>, already trained on millions of photos, turns each photo&apos;s
@@ -2214,7 +2214,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epochs"
                   desc="The number of times AI is shown the labeled photos, over and over."
                 />
-                . That&apos;s why training works with just {isRipeness ? "50 samples per stage, 150 in all" : "about 100 samples"}.
+                . That&apos;s why training works with just {isRipeness ? "100 samples per stage, 300 in all" : "about 200 samples"}.
               </>
             )}
           </ConceptCard>
@@ -2264,7 +2264,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     <Camera className="w-4 h-4 shrink-0" />
                     {bundledState === "partial" && !loading
                       ? pick(lang, "일부만 불러왔어요. 다시 눌러 이어받기", "Only some loaded: tap again to resume")
-                      : isRipeness ? pick(lang, "견본 불러오기 (딸기 열매)", "Load samples (strawberry fruit)") : pick(lang, "견본 불러오기 (딸기 잎 50장)", "Load samples (50 strawberry leaves)")}
+                      : isRipeness ? pick(lang, "견본 불러오기 (딸기 열매)", "Load samples (strawberry fruit)") : pick(lang, "견본 불러오기 (딸기 잎 100장)", "Load samples (100 strawberry leaves)")}
                   </button>
                   {/* 진행·완료는 버튼 밖 상태 줄에: 꺼진 버튼 안 글자는 흐려 읽기 어렵다 */}
                   <p
@@ -4328,7 +4328,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                             {pick(lang, `${clsName(cls, lang)} 견본`, `${clsName(cls, lang)} samples`)}
                           </p>
                           <div className="grid grid-cols-6 gap-1.5">
-                            {/* 고르게 12장. 50장 전부는 칸이 작아 앞·뒷면이 안 보인다 */}
+                            {/* 고르게 12장. 100장 전부는 칸이 작아 앞·뒷면이 안 보인다 */}
                             {samples[cls.key]
                               .filter((s) => s.source === "견본")
                               .filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 12)) === 0)

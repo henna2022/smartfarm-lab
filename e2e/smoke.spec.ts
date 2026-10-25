@@ -577,7 +577,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     }
     await expect(page.getByText("다음 단계는 열려 있어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("건강한 잎 0/4")).toBeVisible();
-    await expect(page.getByText("건강한 잎 50장", { exact: false })).toBeVisible();
+    await expect(page.getByText("건강한 잎 100장", { exact: false })).toBeVisible();
     await expect(next).toBeEnabled();
     // 다음으로는 가지만 ② 칩에 ✓ 는 붙지 않는다 — 내가 찍은 사진이 0/4 라서(태윤 L3). ① 은 ✓
     await next.click();
@@ -764,11 +764,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 클래스별 견본 로드 (이미지 → 임베딩 추출까지 실제 수행)
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(1, {
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(1, {
       timeout: 120_000,
     });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(2, {
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(2, {
       timeout: 120_000,
     });
 
@@ -843,8 +843,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText(/^내 점수 [\d.]+%(도 이 범위 안이에요|는 이 범위보다 낮아요)/)).toBeVisible();
 
     let state = await readState(page);
-    // 홀드아웃: 클래스별 50장의 25% = 12장씩, 총 24건의 혼동행렬 기록
-    expect(state.yolo_tests).toHaveLength(24);
+    // 홀드아웃: 클래스별 100장의 25% = 25장씩, 총 50건의 혼동행렬 기록
+    expect(state.yolo_tests).toHaveLength(50);
     for (const t of state.yolo_tests) {
       expect(["건강", "병"]).toContain(t.truth);
       expect(["건강", "병"]).toContain(t.pred);
@@ -864,7 +864,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       expect(rsPosts).toHaveLength(1);
       expect(rsPosts[0].room).toBe(1);
       expect(rsPosts[0].valAccPct as number).toBeCloseTo(state.yolo_runs[0].accuracy, 5);
-      expect(rsPosts[0].samples).toBe(76); // 견본 100장 중 홀드아웃 24장 제외
+      expect(rsPosts[0].samples).toBe(150); // 견본 200장 중 홀드아웃 50장 제외
       await expect(
         page.getByText("우리 방 기록이 리더보드에 올라갔어요", { exact: false })
       ).toBeVisible();
@@ -918,14 +918,14 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(expBar).toBeVisible();
     await expect(page.getByText("학습 중…", { exact: true })).toBeVisible();
     // 결론 문구는 결과에 따라 갈린다 — 정확도가 떨어졌으면 "배울 재료가 부족해요",
-    // 올랐으면 "이번 판은 적은 데이터가 더 나았네요…", 같으면 "두 모델의 점수가 같았어요…". 홀드아웃이 24장뿐이라
+    // 올랐으면 "이번 판은 적은 데이터가 더 나았네요…", 같으면 "두 모델의 점수가 같았어요…". 홀드아웃이 50장뿐이라
     // 뒤의 둘도 나올 수 있으므로 셋 중 하나가 뜨는 것으로 검증한다.
     await expect(
       page
         .getByText(/데이터가 적으면 모델이 배울 재료가 부족해요|이번 판은 적은 데이터가 더 나았네요|이번 판은 두 모델의 점수가 같았어요/)
         .first()
     ).toBeVisible({ timeout: 120_000 });
-    await expect(page.getByText("전체 데이터 76장")).toBeVisible(); // 견본 100장 − 시험 24장(②에서 가짜 카메라 화면은 막힘)
+    await expect(page.getByText("전체 데이터 150장")).toBeVisible(); // 견본 200장 − 시험 50장(②에서 가짜 카메라 화면은 막힘)
     await expect(expBar).toHaveCount(0);
     await expect(page.getByText("학습 중…", { exact: true })).toHaveCount(0);
     // 나란히 비교 라벨 — 실험 기록 표에도 같은 문구가 있어 first()로 짚는다
@@ -954,15 +954,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const thSlider = page.getByLabel("판단보류 기준 신뢰도 (50~95%)");
     await thSlider.press("Home");
     await expect(thSlider).toHaveValue("50");
-    const thStat = page.getByText(/\d+\/24장 판정 · \d+장 판단보류/);
+    const thStat = page.getByText(/\d+\/50장 판정 · \d+장 판단보류/);
     const judgedNow = async () => {
-      const [, judged, held] = /(\d+)\/24장 판정 · (\d+)장/.exec((await thStat.textContent()) ?? "") ?? [];
-      expect(Number(judged) + Number(held)).toBe(24);
+      const [, judged, held] = /(\d+)\/50장 판정 · (\d+)장/.exec((await thStat.textContent()) ?? "") ?? [];
+      expect(Number(judged) + Number(held)).toBe(50);
       return Number(judged);
     };
     const judgedAt50 = await judgedNow();
     // 전부 판정하면 "판정한 것 중 정확도" = ④ 홀드아웃 정확도와 같은 실측치
-    if (judgedAt50 === 24) await expect(page.getByText(`${state.yolo_runs[0].accuracy}%`).first()).toBeVisible();
+    if (judgedAt50 === 50) await expect(page.getByText(`${state.yolo_runs[0].accuracy}%`).first()).toBeVisible();
 
     // 기준 95%로 — 표시 기준·판정 통계가 즉시 갱신된다(판정 장수는 줄거나 같다)
     await thSlider.press("End");
@@ -1075,7 +1075,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await configCell.fill("const config = { epochs: 5, learningRate: 0.1 };");
     await page.getByRole("button", { name: "다시 실행" }).click();
     await expect(page.getByText("실험 학습이라 ⑤에서 채점한 내 모델은 그대로예요.")).toBeVisible({ timeout: 60_000 });
-    expect((await readState(page)).yolo_tests).toHaveLength(24);
+    expect((await readState(page)).yolo_tests).toHaveLength(50);
     await page.getByRole("button", { name: "8단계 진단" }).click();
 
     // 위저드 9단계(편향 찾기): 비스듬히 찍힌 건강한 잎 새 사진 판정 → 정답 보기 → 여러 각도 건강한 잎 보충 → 다시 학습·채점
@@ -1093,9 +1093,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(addedTitle.locator("xpath=following-sibling::div[1]//img")).toHaveCount(20);
     await page.getByRole("button", { name: "다시 학습하고 채점하기" }).click();
     await expect(page.getByText("건강한 잎 새 사진", { exact: true })).toBeVisible({ timeout: 120_000 });
-    // 다시 학습한 모델도 ⑤와 같은 길로 채점·기록된다 (실험 로그 2건, 혼동행렬은 이번 모델 24건)
+    // 다시 학습한 모델도 ⑤와 같은 길로 채점·기록된다 (실험 로그 2건, 혼동행렬은 이번 모델 50건)
     await expect.poll(async () => ((await readState(page))?.yolo_runs ?? []).length, { timeout: 30_000 }).toBe(2);
-    expect((await readState(page)).yolo_tests).toHaveLength(24);
+    expect((await readState(page)).yolo_tests).toHaveLength(50);
 
     // 위저드 위치는 방별로 저장. 새로고침해도 9단계(편향 찾기)에서 이어진다
     await page.reload();
@@ -1324,11 +1324,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     await page.getByRole("button", { name: "1단계 견본 데이터" }).click();
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(1, {
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(1, {
       timeout: 120_000,
     });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(2, {
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(2, {
       timeout: 120_000,
     });
 
@@ -2294,10 +2294,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       .first()
       .setInputFiles(["public/train-samples/healthy/healthy_04.jpg"]);
     await fileInputs.nth(1).setInputFiles([
-      "public/train-samples/diseased/blight_01.jpg",
-      "public/train-samples/diseased/blight_02.jpg",
-      "public/train-samples/diseased/blight_03.jpg",
+      "public/train-samples/diseased/blight_04.jpg",
+      "public/train-samples/diseased/blight_05.jpg",
       "public/train-samples/diseased/wilt_01.jpg",
+      "public/train-samples/diseased/wilt_02.jpg",
     ]);
     await expect(page.getByRole("button", { name: "다음 \u203a" })).toBeEnabled({
       timeout: 60_000,
@@ -2400,9 +2400,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // ① 견본을 채워 ②로 넘어간다
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(1, { timeout: 120_000 });
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(1, { timeout: 120_000 });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(2, { timeout: 120_000 });
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(2, { timeout: 120_000 });
     const nextBtn = page.getByRole("button", { name: "다음 ›" });
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
@@ -2453,11 +2453,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     //    촬영·홀드아웃 직접 고르기는 건너뛴다 — 실험③은 evaluated 만 보고 열린다) ──
     await page.getByRole("button", { name: "1단계 견본 데이터" }).click();
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(1, {
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(1, {
       timeout: 120_000,
     });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(2, {
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(2, {
       timeout: 120_000,
     });
 
