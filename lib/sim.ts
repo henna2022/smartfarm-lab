@@ -56,7 +56,7 @@ export interface YoloTest {
 export interface YoloQualityRun {
   kind: "양" | "라벨"; // 실험 A(데이터 양) / 실험 B(라벨 오염)
   detail: string; // 예: "클래스당 4장" / "라벨 2장 오염"
-  baseAcc: number; // 기준(전체 데이터) 검증 정확도 %
+  baseAcc: number; // 기준(전체 데이터) 검증 정확도 % (2026-10-25 전 저장분은 시험 사진 점수)
   expAcc: number; // 실험 조건 검증 정확도 %
   at: string; // ISO 시각
 } // STEP2 데이터 품질 실험 기록
@@ -64,9 +64,9 @@ export interface YoloLossRun {
   epochs: number;
   learningRate: number;
   trainLoss: number; // 이번 학습 마지막 epoch의 훈련 loss (소수 셋째 자리, model.fit() 실측치)
-  valAcc: number; // 이번 학습 마지막 epoch의 검증 정확도 %(model.fit()의 validationData=홀드아웃)
-  holdoutAcc?: number; // ⑤ 홀드아웃 평가(개별 채점)의 실측 정확도 % — 아직 안 했으면 없음
-} // STEP2 실험④ 「loss를 더 낮춰 보기」 기록표 — 학습을 실행할 때마다 한 행씩 쌓인다
+  valAcc: number; // 이번 학습 마지막 epoch의 검증 정확도 %(model.fit()의 validationData=검증 묶음, 2026-10-25 전 저장분은 시험 묶음)
+  holdoutAcc?: number; // ⑤ 시험 평가(개별 채점)의 실측 시험 정확도 % — 아직 안 했으면 없음(키 이름은 예전 그대로)
+} // STEP2 실험④ 「설정 바꿔 보기」 기록표 — 학습을 실행할 때마다 한 행씩 쌓인다
 
 export interface StationState {
   active: boolean;
@@ -82,7 +82,7 @@ export interface RoomState {
   yolo_runs: YoloRun[]; // STEP2 실험 로그(에폭별 정확도)
   yolo_tests: YoloTest[]; // STEP2 혼동행렬(정답 vs 예측)
   yolo_quality: YoloQualityRun[]; // STEP2 데이터 품질 실험(데이터 양·라벨 오염)
-  yolo_loss_runs: YoloLossRun[]; // STEP2 실험④ 「loss를 더 낮춰 보기」 기록표
+  yolo_loss_runs: YoloLossRun[]; // STEP2 실험④ 「설정 바꿔 보기」 기록표
   quiz: { score: number; total: number; at: string } | null; // 마무리 골든벨 퀴즈 결과
   gpio_guesses: Record<string, string>; // STEP3 GPIO 탐구 — 핀 번호별 학생 추측
   sql_attempts: { runs: number; errors: number }; // STEP3 SQL 콘솔 — 실행·오류 횟수 (교사 참고용)
@@ -383,7 +383,7 @@ export function clearYoloQuality(room: string) {
   save(room, { ...s, yolo_quality: [] });
 }
 
-// ━━━ STEP2 실험④ 「loss를 더 낮춰 보기」 — 학습(④)을 실행할 때마다 한 행씩 쌓인다 ━━━
+// ━━━ STEP2 실험④ 「설정 바꿔 보기」 — 학습(④)을 실행할 때마다 한 행씩 쌓인다 ━━━
 //   최근 10행만 보관 — 새로고침해도 남고, 방 초기화(resetRoom)에는 다른 실습 데이터와
 //   함께 지워진다(같은 dg_sim_state:<방> 안에 있으므로 별도 스윕 등록이 필요 없다).
 export function addYoloLossRun(room: string, run: YoloLossRun) {

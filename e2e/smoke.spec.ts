@@ -469,7 +469,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       await page.getByRole("button", { name: "실행", exact: true }).click();
       await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
       await next.click();
-      await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+      await page.getByRole("button", { name: "시험 채점 시작" }).click();
       await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
     };
 
@@ -529,7 +529,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(next).toHaveCount(0);
     page.once("dialog", (d) => d.accept()); // 새로고침 확인(불러온 사진이 지워져요)
     await page.reload();
-    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("heading", { name: "시험 평가(홀드아웃)" })).toBeVisible({ timeout: 60_000 });
     await expect(toCamera).toBeEnabled({ timeout: 90_000 });
     await toCamera.click();
     await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
@@ -557,7 +557,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(s.stations.yolo.active).toBe(true);
     expect(s.stations.yolo.payload.accuracy).toBe(meta[0].accuracy);
     expect(s.stations.yolo.payload.ripenessAccuracy).toBe(meta[1].accuracy);
-    await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
+    await expect(page.getByText(/익음 점수 \d+점/)).toHaveCount(0);
     await expect(page.getByText("딸기 익음 모드에서도", { exact: false })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "STEP 2 끝 · 실습실로 ›" })).toBeVisible();
 
@@ -568,9 +568,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect.poll(async () => (await readState(page)).camera_frames.length, { timeout: 60_000 }).toBe(3);
     s = await readState(page);
     const ripeNote: string = s.camera_frames[2].note;
-    expect(ripeNote).toMatch(/^((덜 익음|반쯤 익음|다 익음) [\d.]+% · 익음 정도 \d+%|(덜 익음~반쯤 익음|반쯤 익음~다 익음) 사이 · 익음 정도 \d+%|판단보류 [\d.]+%|판단보류 · 학습 범위 밖)$/);
-    if (ripeNote.startsWith("판단보류")) await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
-    else await expect(page.getByText(/익음 정도 약 \d+%/)).toBeVisible();
+    expect(ripeNote).toMatch(/^((덜 익음|반쯤 익음|다 익음) [\d.]+% · 익음 점수 \d+점|(덜 익음~반쯤 익음|반쯤 익음~다 익음) 사이 · 익음 점수 \d+점|판단보류 [\d.]+%|판단보류 · 학습 범위 밖)$/);
+    if (ripeNote.startsWith("판단보류")) await expect(page.getByText(/익음 점수 \d+점/)).toHaveCount(0);
+    else await expect(page.getByText(/익음 점수 \d+점/)).toBeVisible();
   });
 
   // ② 촬영 거르기(captureGate): 견본과 너무 다른 사진은 학습에 넣지 않고 다시 찍게 하고, 연속 5번 막히면
@@ -669,7 +669,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
     await next.click();
-    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await page.getByRole("button", { name: "시험 채점 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
     await next.click();
     await page.getByRole("button", { name: /실험 ①-A 시작/ }).click();
@@ -684,7 +684,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(denied).toBeVisible();
     await expect(page.getByRole("button", { name: "카메라로 진단하기" })).toHaveCount(0);
     for (let i = 1; i <= 15; i++) {
-      await page.getByRole("button", { name: "새 잎 사진 진단하기", exact: true }).click();
+      await page.getByRole("button", { name: "시험 사진 한 장 진단하기", exact: true }).click();
       await expect.poll(async () => (await readState(page)).diagnoses.length).toBe(i);
     }
     const labels: string[] = (await readState(page)).diagnoses.map((d: { label: string }) => d.label);
@@ -724,10 +724,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
     await next.click();
-    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await page.getByRole("button", { name: "시험 채점 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
     // ⑤ 참고 수치(30회 평균) — epoch 5 로 학습했으니 같은 조건이 아니라고 말한다
-    await expect(page.getByText("60번 재면 평균 92%예요(88~98.7%)", { exact: false })).toBeVisible();
+    await expect(page.getByText("90번 재면 시험 정확도가 평균 92%예요(82.7~100%)", { exact: false })).toBeVisible();
     await expect(page.getByText("학습 설정(epoch·learningRate)을 바꿔서 조건이 달라", { exact: false })).toBeVisible();
     const state = await readState(page);
     expect(state.yolo_tests.length).toBeGreaterThan(0);
@@ -860,17 +860,17 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 위저드 5단계(홀드아웃 평가) → 혼동행렬 표시
     await nextBtn.click();
     await expect(
-      page.getByRole("heading", { name: "홀드아웃 평가" })
+      page.getByRole("heading", { name: "시험 평가(홀드아웃)" })
     ).toBeVisible();
     await expect(nextBtn).toBeDisabled(); // 채점 전에는 잠김
-    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await page.getByRole("button", { name: "시험 채점 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
       timeout: 60_000,
     });
     await expect(page.getByText("실제 \\ 판정")).toBeVisible();
-    await expect(page.getByText(/^홀드아웃 정확도 [\d.]+%$/)).toBeVisible();
+    await expect(page.getByText(/^시험 정확도 [\d.]+%$/)).toBeVisible();
     // ⑤ 참고 수치(30회 평균) — 기본 설정·필수 웹캠 2장씩이면 같은 조건으로 견준다
-    await expect(page.getByText("60번 재면 평균 93%예요(86~100%)", { exact: false })).toBeVisible();
+    await expect(page.getByText("90번 재면 시험 정확도가 평균 93%예요(84~100%)", { exact: false })).toBeVisible();
     await expect(page.getByText(/^내 점수 [\d.]+%(도 이 범위 안이에요|는 이 범위보다 낮아요)/)).toBeVisible();
 
     let state = await readState(page);
@@ -895,7 +895,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       expect(rsPosts).toHaveLength(1);
       expect(rsPosts[0].room).toBe(1);
       expect(rsPosts[0].valAccPct as number).toBeCloseTo(state.yolo_runs[0].accuracy, 5);
-      expect(rsPosts[0].samples).toBe(150); // 견본 200장 중 홀드아웃 50장 제외
+      expect(rsPosts[0].samples).toBe(120); // 견본 200장 − 시험 50장 − 검증 30장
       await expect(
         page.getByText("우리 방 기록이 리더보드에 올라갔어요", { exact: false })
       ).toBeVisible();
@@ -956,17 +956,18 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         .getByText(/데이터가 적으면 모델이 배울 재료가 부족해요|이번 판은 적은 데이터가 더 나았네요|이번 판은 두 모델의 점수가 같았어요/)
         .first()
     ).toBeVisible({ timeout: 120_000 });
-    await expect(page.getByText("전체 데이터 150장")).toBeVisible(); // 견본 200장 − 시험 50장(②에서 가짜 카메라 화면은 막힘)
+    await expect(page.getByText("전체 데이터 120장")).toBeVisible(); // 견본 200장 − 시험 50장 − 검증 30장(②에서 가짜 카메라 화면은 막힘)
     await expect(expBar).toHaveCount(0);
     await expect(page.getByText("학습 중…", { exact: true })).toHaveCount(0);
     // 나란히 비교 라벨 — 실험 기록 표에도 같은 문구가 있어 first()로 짚는다
     await expect(page.getByText("클래스당 4장", { exact: true }).first()).toBeVisible();
 
-    // 실험 기록이 방 스토어에 실측치로 저장된다 (기준 = ④ 홀드아웃 정확도)
+    // 실험 기록이 방 스토어에 실측치로 저장된다 (기준 = 지금 모델의 검증 정확도, ⑤ 시험 정확도와 다른 사진)
     state = await readState(page);
     expect(state.yolo_quality).toHaveLength(1);
     expect(state.yolo_quality[0].kind).toBe("양");
-    expect(state.yolo_quality[0].baseAcc).toBe(state.yolo_runs[0].accuracy);
+    expect(state.yolo_quality[0].baseAcc).toBeGreaterThanOrEqual(0);
+    expect(state.yolo_quality[0].baseAcc).toBeLessThanOrEqual(100);
     expect(state.yolo_quality[0].expAcc).toBeGreaterThanOrEqual(0);
     expect(state.yolo_quality[0].expAcc).toBeLessThanOrEqual(100);
     // 화면의 실험 정확도 = 저장된 실측치 그대로
@@ -985,15 +986,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const thSlider = page.getByLabel("판단보류 기준 신뢰도 (50~95%)");
     await thSlider.press("Home");
     await expect(thSlider).toHaveValue("50");
-    const thStat = page.getByText(/\d+\/50장 판정 · \d+장 판단보류/);
+    const thStat = page.getByText(/\d+\/30장 판정 · \d+장 판단보류/); // ⑦ 은 검증 사진 30장
     const judgedNow = async () => {
-      const [, judged, held] = /(\d+)\/50장 판정 · (\d+)장/.exec((await thStat.textContent()) ?? "") ?? [];
-      expect(Number(judged) + Number(held)).toBe(50);
+      const [, judged, held] = /(\d+)\/30장 판정 · (\d+)장/.exec((await thStat.textContent()) ?? "") ?? [];
+      expect(Number(judged) + Number(held)).toBe(30);
       return Number(judged);
     };
     const judgedAt50 = await judgedNow();
-    // 전부 판정하면 "판정한 것 중 정확도" = ④ 홀드아웃 정확도와 같은 실측치
-    if (judgedAt50 === 50) await expect(page.getByText(`${state.yolo_runs[0].accuracy}%`).first()).toBeVisible();
+    // 전부 판정하면 "판정한 것 중 정확도" = 실험 ①-A 의 기준 검증 정확도와 같은 실측치(같은 검증 사진 30장)
+    if (judgedAt50 === 30) await expect(page.getByText(`${state.yolo_quality[0].baseAcc}%`).first()).toBeVisible();
 
     // 기준 95%로 — 표시 기준·판정 통계가 즉시 갱신된다(판정 장수는 줄거나 같다)
     await thSlider.press("End");
@@ -1031,7 +1032,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 위저드 8단계(진단) — 새 잎 사진 진단 5회, 실제 모델 판정 결과가 DB에 쌓인다
     await nextBtn.click();
     await expect(page.getByRole("heading", { name: "진단해 보기" })).toBeVisible();
-    const diagBtn = page.getByRole("button", { name: "새 잎 사진 진단하기" });
+    const diagBtn = page.getByRole("button", { name: "시험 사진 한 장 진단하기" });
     await expect(diagBtn).toBeVisible();
     for (let i = 0; i < 5; i++) {
       await diagBtn.click();
@@ -1133,8 +1134,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("heading", { name: "데이터 편향 찾기" })).toBeVisible();
     // 견본·학습 상태는 사라져도 저장된 모델은 남아 있다 — ⑨·⑤가 「아직 안 했어요」라고 하지 않는다
     await expect(page.getByText("에서 그대로 쓸 수 있어요", { exact: false })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("⑤ 홀드아웃 평가를 마치면 열려요.")).toHaveCount(0);
-    await page.getByRole("button", { name: "5단계 홀드아웃 평가" }).click();
+    await expect(page.getByText("⑤ 시험 평가를 마치면 열려요.")).toHaveCount(0);
+    await page.getByRole("button", { name: "5단계 시험 평가" }).click();
     await expect(page.getByText("에서 그대로 쓸 수 있어요", { exact: false })).toBeVisible();
     await expect(page.getByText("학습 단계를 마치면 시험을 볼 수 있어요.")).toHaveCount(0);
     // 완료한 단계는 상단 칩으로 되돌아갈 수 있다
@@ -1339,7 +1340,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
   });
 
-  test("3g. STEP 2 실험④ 「loss를 더 낮춰 보기」 — 학습마다 기록표에 자동 적재·최저 loss 배지·새로고침 유지·방 초기화 후 삭제", async ({
+  test("3g. STEP 2 실험④ 「설정 바꿔 보기」 — 학습마다 기록표에 자동 적재·최저 loss 배지·새로고침 유지·방 초기화 후 삭제", async ({
     page,
   }) => {
     test.setTimeout(300_000);
@@ -1436,9 +1437,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     }
 
     // ⑤ 홀드아웃 평가를 마치면 방금 학습(2회차) 행의 홀드아웃 정확도가 뒤늦게 채워진다
-    await page.getByRole("button", { name: "5단계 홀드아웃 평가" }).click();
-    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
-    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await page.getByRole("button", { name: "5단계 시험 평가" }).click();
+    await expect(page.getByRole("heading", { name: "시험 평가(홀드아웃)" })).toBeVisible();
+    await page.getByRole("button", { name: "시험 채점 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
       timeout: 60_000,
     });
@@ -1450,7 +1451,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 새로고침해도 남는다(방별 저장) — 위저드 위치는 마지막으로 보던 단계(⑤)에서 이어진다
     await page.reload();
-    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "시험 평가(홀드아웃)" })).toBeVisible();
     // 기록표 자체는 ④ 학습 단계 카드라 거기로 돌아가 확인한다 — 데이터(저장)는 이미 남아 있다
     await page.getByRole("button", { name: "4단계 학습" }).click();
     await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
@@ -2138,7 +2139,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
           diagnoses: [
             { id: 1, created_at: new Date().toISOString(), crop: "딸기", label: "병해 의심", confidence: 91 },
             { id: 2, created_at: new Date().toISOString(), crop: "딸기", label: "다 익음 · 익음 정도 87%", confidence: 80 },
-            { id: 3, created_at: new Date().toISOString(), crop: "딸기", label: "반쯤 익음~다 익음 사이 · 익음 정도 72%", confidence: 61 },
+            { id: 3, created_at: new Date().toISOString(), crop: "딸기", label: "반쯤 익음~다 익음 사이 · 익음 점수 72점", confidence: 61 },
           ],
         },
       ] as const
@@ -2151,8 +2152,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const table = page.getByRole("table").filter({ hasText: "conf" });
     await expect(table.getByText("Strawberry")).toHaveCount(3);
     await expect(table.getByText("Possible disease")).toBeVisible();
-    await expect(table.getByText(/^Ripe\s·\s87% ripe$/)).toBeVisible();
-    await expect(table.getByText(/^Between half-ripe and ripe\s·\s72% ripe$/)).toBeVisible();
+    await expect(table.getByText(/^Ripe\s·\sripeness score 87$/)).toBeVisible(); // 옛 저장분 「익음 정도 87%」
+    await expect(table.getByText(/^Between half-ripe and ripe\s·\sripeness score 72$/)).toBeVisible();
     await expect(table.getByText("딸기")).toHaveCount(0);
   });
 
@@ -2511,8 +2512,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     });
 
     await nextBtn.click(); // ④ → ⑤(평가)
-    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
-    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await expect(page.getByRole("heading", { name: "시험 평가(홀드아웃)" })).toBeVisible();
+    await page.getByRole("button", { name: "시험 채점 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
       timeout: 60_000,
     });

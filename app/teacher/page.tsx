@@ -190,11 +190,11 @@ const COPY = {
     backToLab: "실습실로 ›",
     heading: "방별 리더보드",
     heroDesc: (pollSec: number) => (
-      <>각 방이 STEP 2 ⑤ 홀드아웃 평가에서 낸 최고 홀드아웃 정확도예요. {pollSec}초마다
+      <>각 방이 STEP 2 ⑤ 시험 평가(홀드아웃)에서 낸 최고 시험 정확도예요. {pollSec}초마다
       새로 고쳐요. 이 화면은 학생 실습실과 분리돼 있어서 그대로 띄워 두셔도 됩니다.</>
     ),
     notConfigured: "교육용 데이터베이스가 설정되지 않은 빌드예요. 리더보드는 실물 모드에서만 동작합니다.",
-    noScores: "아직 올라온 기록이 없어요. 방에서 홀드아웃 평가를 마치면 최고 기록이 여기에 올라와요.",
+    noScores: "아직 올라온 기록이 없어요. 방에서 시험 평가를 마치면 최고 기록이 여기에 올라와요.",
     cancelled: "취소했어요. 아무것도 지우지 않았습니다.",
     readFailed:
       "리더보드를 읽지 못하고 있어요. 인터넷이나 교육용 데이터베이스 상태를 확인해 주세요. 방들이 이미 기록을 올렸어도 여기에는 안 보입니다(학생 실습은 그대로 진행돼요).",
@@ -209,14 +209,14 @@ const COPY = {
     notConfiguredReset:
       "교육용 데이터베이스가 없는 빌드라 서버 초기화는 할 수 없어요. 이 PC에 쌓인 진행 상태는 아래 ‘이 PC 정리 (선생님용)’의 ‘모든 방 초기화 (선생님용)’로 지웁니다.",
     thRoom: "방",
-    thAcc: "홀드아웃 정확도", // ⑤ 값이다. 「홀드아웃」은 ⑤의 이름(학생 화면 ④는 「검증 정확도」)
+    thAcc: "시험 정확도", // ⑤ 시험 사진(홀드아웃) 점수. 학생 화면 ④의 「검증 정확도」는 다른 사진(검증 묶음)이다
     thSamples: "표본 수",
     thUpdated: "갱신 시각",
     roomLabel: (room: number) => `${room}번 방`,
     samplesLabel: (n: number) => `${n}장`,
     lastUpdated: (t: string) => `마지막 갱신 ${t}`,
     heatWarning:
-      "경쟁이 과열되면 이렇게 안내해 주세요. 리더보드 숫자는 등수가 아니라 실험 기록이에요. 홀드아웃 문제가 방마다 달라서 점수만으로 비교할 수 없어요.",
+      "경쟁이 과열되면 이렇게 안내해 주세요. 리더보드 숫자는 등수가 아니라 실험 기록이에요. 시험 사진이 방마다 달라서 점수만으로 비교할 수 없어요.",
     pageTitle: "수업 현황",
     pageDesc: "보드 상태와 STEP 2 기록을 10초마다 새로 고칩니다. 학생 실습실과 분리된 화면이라 그대로 띄워 두셔도 됩니다.",
     boardTitle: "보드 현황",
@@ -301,12 +301,12 @@ const COPY = {
     backToLab: "To the lab ›",
     heading: "Room leaderboard",
     heroDesc: (pollSec: number) => (
-      <>The best holdout accuracy each room reached in the STEP 2 holdout evaluation (step 5).
+      <>The best test accuracy each room reached in the STEP 2 test evaluation (step 5, holdout).
       Refreshes every {pollSec} seconds. This screen is separate from the student lab, so
       feel free to leave it up.</>
     ),
     notConfigured: "This build has no education database configured. The leaderboard only works in live mode.",
-    noScores: "No results yet. Once a room finishes its holdout evaluation, its best score will show up here.",
+    noScores: "No results yet. Once a room finishes its test evaluation, its best score will show up here.",
     cancelled: "Cancelled: nothing was cleared.",
     readFailed:
       "Can't read the leaderboard right now. Check your internet or the practice database. Rooms may already have posted scores that just aren't showing here (student activities are unaffected).",
@@ -319,14 +319,14 @@ const COPY = {
     notConfiguredReset:
       "This build has no education database, so there is nothing to reset on the server. To clear this PC, use ‘Reset all rooms (for teachers)’ under ‘Clean up this PC (for teachers)’ below.",
     thRoom: "Room",
-    thAcc: "Holdout accuracy",
+    thAcc: "Test accuracy",
     thSamples: "Samples",
     thUpdated: "Updated",
     roomLabel: (room: number) => `Room ${room}`,
     samplesLabel: (n: number) => `${n}`,
     lastUpdated: (t: string) => `Last updated ${t}`,
     heatWarning:
-      "If competition heats up, remind students: leaderboard numbers are experiment records, not rankings. Each room's holdout set is different, so scores alone aren't a fair comparison.",
+      "If competition heats up, remind students: leaderboard numbers are experiment records, not rankings. Each room's test set is different, so scores alone aren't a fair comparison.",
     pageTitle: "Class status",
     pageDesc: "Board status and STEP 2 records refresh every 10 seconds. This screen is separate from the student lab, so you can leave it on display.",
     boardTitle: "Boards",

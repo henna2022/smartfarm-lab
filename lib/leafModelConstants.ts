@@ -56,10 +56,11 @@ export interface ClassDef {
   sampleKey: string;
 }
 /** ⑤ 평가 아래 참고 수치 — 같은 견본·같은 방식으로 runs 번 학습·채점한 기본 시험 정확도(%).
- *  출처: scripts/benchmark_models.mjs 30번씩 2회 합쳐 60번(2026-10-25, 견본 클래스마다 100장). 시험 문제는 잎 50장, 익음 75장.
- *  학습·검증·시험 세 묶음으로 나누는 갈래에서 다시 잴 임시 값이다(전 값: 견본 50장, 90번, 잎 91% 75~100%, 익음 93% 86.1~100%).
- *  min~max 는 60번에서 실제로 나온 최저~최고라서, 기본 조건으로 학습한 학생이 「범위 아래」를 보는 일은 드물다.
- *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out a.json 을 세 번 돌리고(견본 100장이면 각 약 35분, 잎·익음 함께)
+ *  출처: scripts/benchmark_models.mjs 30번씩 3회 합쳐 90번(2026-10-25, 견본 클래스마다 100장, 학습·검증·시험 세 묶음).
+ *  회차마다 잎 학습 120 · 검증 30 · 시험 50장, 익음 180 · 45 · 75장(② 내 사진은 빼고 잼). docs/reports/모델_성능_측정_20261025.md
+ *  (전 값: 같은 견본·시험이 검증을 겸하던 분할 60번 잎 93% 86~100%, 익음 92% 88~98.7%. 견본 50장 90번 잎 91% 75~100%)
+ *  min~max 는 90번에서 실제로 나온 최저~최고라서, 기본 조건으로 학습한 학생이 「범위 아래」를 보는 일은 드물다.
+ *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out a.json 을 세 번 돌리고(각 약 35분, 잎·익음 함께)
  *  node scripts/benchmark_models.mjs --merge a.json,b.json,c.json 으로 합친다. 바뀌면 여기 값을 고친다.
  *  epochs 는 그 모드의 기본 epoch 이기도 하다(코드 셀 빈칸 안내·슬라이더 초깃값·테스트 모드 정답이 이 값을 따른다) */
 export interface ReferenceScore {
@@ -67,6 +68,8 @@ export interface ReferenceScore {
   min: number;
   max: number;
   sd: number; // 한 번 돌릴 때의 표준편차(%p)
+  valMean: number; // 같은 측정에서 ④ 마지막 epoch 의 검증 정확도 평균(%)
+  valMin: number; // 그 최저값(%) — ⑤ 채점 전 「검증 점수가 유난히 낮다」 경고의 기준
   tests: number; // 회차마다 시험 문제 장수 (defaultHoldCount 그대로)
   runs: number;
   epochs: number;
@@ -85,7 +88,7 @@ export const TASK_DEFS: Record<TaskKey, {
       { key: "diseased", sampleKey: "diseased", name: "병해 잎", nameEn: "Diseased leaf", color: "#C0392B", glyph: "▲" },
     ],
     positiveKey: "diseased", positive: "병", negative: "건강",
-    reference: { mean: 93, min: 86, max: 100, sd: 2.9, tests: 50, runs: 60, epochs: 15, learningRate: 0.001 },
+    reference: { mean: 93, min: 84, max: 100, sd: 3.1, valMean: 93.5, valMin: 83.3, tests: 50, runs: 90, epochs: 15, learningRate: 0.001 },
   },
   ripeness: {
     classes: [
@@ -94,15 +97,29 @@ export const TASK_DEFS: Record<TaskKey, {
       { key: "ripe", sampleKey: "ripe", name: "다 익음", nameEn: "Ripe", color: "#C0392B", glyph: "▲" },
     ],
     positiveKey: "ripe", positive: "익음", negative: "아직",
-    reference: { mean: 92, min: 88, max: 98.7, sd: 2.2, tests: 75, runs: 60, epochs: 15, learningRate: 0.001 }, // 익음도 기본 epoch 15(30으로 바꿔 봤으나 정확도 이득이 없고 학습 시간만 2배라 되돌림, 2026-10-18)
+    reference: { mean: 92, min: 82.7, max: 100, sd: 2.8, valMean: 91.6, valMin: 77.8, tests: 75, runs: 90, epochs: 15, learningRate: 0.001 }, // 익음도 기본 epoch 15(30으로 바꿔 봤으나 정확도 이득이 없고 학습 시간만 2배라 되돌림, 2026-10-18)
   },
 };
 /** 잎 클래스 이름: 인덱스가 곧 라벨 (0=건강, 1=병해) */
 export const CLASS_NAMES = TASK_DEFS.leaf.classes.map((c) => c.name);
 
+/** 익음 점수(0~100) — 세 단계 확률에 덜 익음 0 · 반쯤 익음 50 · 다 익음 100을 곱해 더한 값. 색이 몇 % 빨간지를 잰 값이 아니다.
+ *  (예전 이름 「익음 정도 n%」는 측정값처럼 읽혀 2026-10-25 바꿨다) */
 export function ripenessPercent(probs: number[]): number {
   return Math.round(probs.reduce((sum, p, i) => sum + p * [0, 50, 100][i], 0));
 }
+/** 판정 기록(⑧ 진단·카메라 판정)에 붙이는 익음 점수 꼬리 — 「다 익음 · 익음 점수 96점」 */
+export const ripenessSuffix = (score: number) => ` · 익음 점수 ${score}점`;
+/** 꼬리를 떼어 [앞부분, 점수]로 — 예전 저장분 「· 익음 정도 96%」도 읽는다 */
+export function splitRipeness(label: string): [string, number | null] {
+  const m = / · 익음 (?:정도 (\d+(?:\.\d+)?)%|점수 (\d+(?:\.\d+)?)점)$/.exec(label);
+  return m ? [label.slice(0, m.index), Number(m[1] ?? m[2])] : [label, null];
+}
+/** 익음 점수 풀이(화면 한 줄) — ⑧ 진단·카메라 판정 */
+export const RIPENESS_SCORE_NOTE = {
+  ko: "세 단계 확률로 만든 점수예요(덜 익음 0 · 반쯤 익음 50 · 다 익음 100을 확률만큼 더함). 색이 몇 % 빨간지를 잰 값이 아니에요.",
+  en: "A score made from the three stage probabilities (unripe 0, half-ripe 50, ripe 100, added by probability). It doesn't measure what percent of the fruit is red.",
+} as const;
 
 /** 옛 단일 슬롯(방마다 모델 하나) 메타 키 — lib/trainer 가 처음 읽을 때 그 메타의 모드 자리(taskMetaKey)로 옮긴다 */
 export const modelMetaKey = (room: string) => `dg_leaf_model_meta:${room}`;

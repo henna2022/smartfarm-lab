@@ -163,9 +163,9 @@ test.describe("axe-core 접근성 감사", () => {
     });
     await scan(page, "06-yolo-trained");
 
-    // 5단계 — 홀드아웃 평가 (혼동행렬·실험 기록 렌더 상태)
+    // 5단계 — 시험 평가 (혼동행렬·실험 기록 렌더 상태)
     await nextBtn.click();
-    await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
+    await page.getByRole("button", { name: "시험 채점 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
       timeout: 60_000,
     });
@@ -192,7 +192,7 @@ test.describe("axe-core 접근성 감사", () => {
 
     // 8단계 — 진단 (판정 결과·실습용 Supabase 패널 렌더 상태)
     await nextBtn.click();
-    await page.getByRole("button", { name: "새 잎 사진 진단하기" }).click();
+    await page.getByRole("button", { name: "시험 사진 한 장 진단하기" }).click();
     await expect(page.getByAltText("방금 진단한 잎 사진")).toBeVisible({
       timeout: 30_000,
     });

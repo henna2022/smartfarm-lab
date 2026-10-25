@@ -31,7 +31,7 @@ const headUrl = (room: string, mode: TaskKey) => `indexeddb://dg-head-${mode}:${
 export interface ModelMeta {
   task?: TaskKey;
   classNames: string[];
-  accuracy: number; // 홀드아웃 정확도(%)
+  accuracy: number; // ⑤ 시험 정확도(%, 시험 사진 = 홀드아웃). 예전 저장분도 같은 뜻(그때도 ⑤ 시험 문제 점수)
   samples: number; // 학습에 쓴 샘플 수
   epochs: number;
   savedAt: string; // ISO 시각
@@ -85,9 +85,14 @@ const scopeSimilarity = (scope: ModelScope, emb: ArrayLike<number>) => {
  *  익음(3단계)도 1.5배로 되돌렸다(2026-10-25): 견본 단계마다 50장 때(2026-10-23)는 IQR 이 0.051 로 좁아 2.6배를 썼는데,
  *  100장으로 늘리니 IQR 이 0.066 으로 다시 넓어져 2.6배면 견본만 문턱 0.599·② 문턱 0.499 로 내려가 잎 사진 560장 중
  *  26%가 ②를 통과했다. 1.5배면 문턱 0.671·② 0.571(안전선 0.56 위), 잎 사진 0.2% 통과, 견본 밖 열매 474장 범위 안 97.9%.
- *  docs/reports/모델_성능_측정_20261025.md */
-const FENCE_K = 1.5;
-function buildScope(embeddings: Float32Array[], labels: number[], numClasses: number): ModelScope {
+ *  docs/reports/모델_성능_측정_20261025.md
+ *  판정 울타리는 2배로 넓혔다(2026-10-25, 같은 보고서 「학습 범위 검사」): 1.5배면 견본을 10~15도 돌리고 키운 사진 중 시험 사진의
+ *  병해 잎 16%·덜 익음 17%가 범위 밖이었고, 2배면 9%·8%. 빈 화면·키트 조각·화면 캡처는 1.5~4배 모두 범위 안 0%(키트 조각의 가장
+ *  높은 유사도 0.49 < 문턱 0.61 이상), 잎 모델에 딸기 열매 견본은 0.9 → 1.2%, 익음 모델에 잎 사진은 0%. 문턱은 학습 사진의 가장
+ *  낮은 유사도 밑으로 내려가지 않는다(Math.max). ② 촬영 거르기는 1.5배 그대로(GATE_FENCE_K) — 넓히면 엉뚱한 사진이 학습에 들어온다. */
+const FENCE_K = 2;
+const GATE_FENCE_K = 1.5;
+function buildScope(embeddings: Float32Array[], labels: number[], numClasses: number, fenceK: number = FENCE_K): ModelScope {
   const units = embeddings.map(unit);
   const centroids = Array.from({ length: numClasses }, (_, c) => {
     const sum = new Array(EMBED_DIM).fill(0);
@@ -99,7 +104,7 @@ function buildScope(embeddings: Float32Array[], labels: number[], numClasses: nu
   const scope = { centroids, threshold: 1 };
   const sims = embeddings.map((e) => scopeSimilarity(scope, e)).sort((a, b) => a - b);
   const q = (p: number) => sims[Math.floor((sims.length - 1) * p)];
-  scope.threshold = Math.max(sims[0], q(0.25) - FENCE_K * (q(0.75) - q(0.25)));
+  scope.threshold = Math.max(sims[0], q(0.25) - fenceK * (q(0.75) - q(0.25)));
   return scope;
 }
 
@@ -113,7 +118,7 @@ export const CAPTURE_GATE_MARGIN = 0.1;
 
 /** 견본 사진만으로 ② 촬영 거르기를 만든다 — 돌려준 함수가 거짓이면 그 사진은 학습 데이터에 넣지 않는다 */
 export function captureGate(embeddings: Float32Array[], labels: number[], numClasses: number) {
-  const scope = buildScope(embeddings, labels, numClasses);
+  const scope = buildScope(embeddings, labels, numClasses, GATE_FENCE_K);
   const threshold = scope.threshold - CAPTURE_GATE_MARGIN;
   return (emb: ArrayLike<number>) => scopeSimilarity(scope, emb) >= threshold;
 }
@@ -168,6 +173,41 @@ export async function embedImage(
   return data;
 }
 
+/** 여러 장을 한 번에 임베딩한다 — 장마다 embedImage 와 같은 전처리(224 축소·0~1)를 한 뒤 묶어서 MobileNet 을 한 번 돌린다.
+ *  견본 100장을 한 장씩 돌리던 것보다 빠르고(장마다 predict·data() 왕복과 화면 갱신이 줄어든다), 값은 한 장씩 돌린 것과 같다
+ *  (2026-10-25 측정: docs/reports/모델_성능_측정_20261025.md). */
+export async function embedImages(
+  srcs: readonly (HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap)[]
+): Promise<Float32Array[]> {
+  if (srcs.length === 0) return [];
+  const model = await loadExtractor();
+  const out = tf.tidy(() => {
+    const batch = tf.stack(
+      srcs.map((src) =>
+        tf.image.resizeBilinear(tf.browser.fromPixels(src).toFloat() as tf.Tensor3D, [IMG_SIZE, IMG_SIZE], true).div(255)
+      )
+    );
+    return model.predict(batch) as tf.Tensor;
+  });
+  const data = (await out.data()) as Float32Array;
+  out.dispose();
+  return srcs.map((_, i) => data.slice(i * EMBED_DIM, (i + 1) * EMBED_DIM));
+}
+
+/** 견본처럼 주소로 받는 사진을 몇 장씩 묶어 내려받고(동시에) 임베딩한다 — 묶음마다 onBatch 로 돌려준다 */
+export const EMBED_BATCH = 10;
+export async function embedUrls(
+  urls: readonly string[],
+  onBatch: (items: { url: string; emb: Float32Array }[]) => void | Promise<void>
+): Promise<void> {
+  for (let i = 0; i < urls.length; i += EMBED_BATCH) {
+    const part = urls.slice(i, i + EMBED_BATCH);
+    const imgs = await Promise.all(part.map((u) => loadImageEl(u)));
+    const embs = await embedImages(imgs);
+    await onBatch(part.map((url, k) => ({ url, emb: embs[k] })));
+  }
+}
+
 // ━━━ 분류 헤드 생성 ━━━
 //   learningRate — STEP 2 ④ 학습 설정 코드 셀(F3)에서 파싱·클램프한 값을 그대로 받는다.
 //   기본값 0.001은 기존 고정값과 동일 — 코드 셀을 쓰지 않는 호출(⑥ 비교 실험 등)은
@@ -211,7 +251,7 @@ const MIN_EPOCH_MS = 500;
 /**
  * validation 을 주면 model.fit() 의 validationData 로 전달된다 — 검증 샘플은
  * 가중치 학습에 전혀 쓰이지 않고, epoch 마다 점수만 매긴다.
- * (STEP 2 는 홀드아웃 시험 문제를 그대로 넘겨 val 곡선을 그린다)
+ * (STEP 2 는 ③에서 나눈 검증 묶음을 넘겨 val 곡선을 그린다. 시험 묶음은 ⑤ 채점에만 쓴다)
  *
  * minEpochMs — epoch 하나의 최소 표시 시간(ms). 본 학습은 기본값(500ms)으로
  * 곡선을 눈으로 따라갈 리듬을 만들고, STEP 2 의 비교 실험(데이터 양·라벨 오염)은

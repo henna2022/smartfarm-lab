@@ -13,7 +13,7 @@
 import { createElement } from "react";
 import { Sun, Cloud, CloudRain, Snowflake, Thermometer } from "lucide-react";
 import { fmtTime, type Lang } from "@/lib/lang";
-import { OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE } from "@/lib/leafModelConstants";
+import { OUT_OF_SCOPE_LABEL, RANGE_LABEL_RE, splitRipeness } from "@/lib/leafModelConstants";
 
 // 지역명 표시 전용 en 맵 — 저장값은 한국어 고정
 export const REGION_EN: Record<string, string> = {
@@ -66,13 +66,13 @@ export const AI_LABEL_EN: Record<string, string> = {
 
 export function aiLabelText(label: string, lang: Lang): string {
   if (lang !== "en") return label;
-  const [base, suffix] = label.split(" · 익음 정도 ");
+  const [base, score] = splitRipeness(label);
   const range = RANGE_LABEL_RE.exec(base); // 구간 판정 「반쯤 익음~다 익음 사이」
   const text =
     range && AI_LABEL_EN[range[1]] && AI_LABEL_EN[range[2]]
       ? `Between ${AI_LABEL_EN[range[1]].toLowerCase()} and ${AI_LABEL_EN[range[2]].toLowerCase()}`
       : AI_LABEL_EN[base] ?? base;
-  return text + (suffix ? ` · ${suffix} ripe` : "");
+  return text + (score != null ? ` · ripeness score ${score}` : "");
 }
 
 // diagnoses 표(STEP 2 ⑧·허브)의 칸 표시 — 저장값(crop "딸기", 한국어 라벨)은 그대로 두고 화면만 바꾼다
@@ -80,7 +80,7 @@ export function diagCellText(k: string, v: unknown, lang: Lang, row?: object): s
   if (k === "created_at") return fmtTime(v, lang);
   // 학습 범위 밖 보류는 신뢰도 없음. 구간 판정의 신뢰도는 한 단계 확률(75% 미만)이라 「왜 판정했나」로 읽혀 숨긴다(저장값은 그대로)
   if (k === "confidence")
-    return v == null || (row && "label" in row && RANGE_LABEL_RE.test(String(row.label).split(" · 익음 정도 ")[0])) ? "-" : `${v}%`;
+    return v == null || (row && "label" in row && RANGE_LABEL_RE.test(splitRipeness(String(row.label))[0])) ? "-" : `${v}%`;
   if (k === "label") return aiLabelText(String(v ?? "-"), lang).replace(/ · /g, "\u00a0· ");
   if (k === "crop" && lang === "en" && v === "딸기") return "Strawberry";
   return String(v ?? "-");
@@ -105,11 +105,11 @@ export function noteDisplay(lang: Lang, note: string): string {
   //   정확 일치 맵만 보면 이 형태가 통째로 비껴가, 한 목록 안에서 체험 장면은 영어인데
   //   AI 판정만 한국어로 남아 두 언어가 섞였다. 라벨 부분만 표시용으로 바꿔친다
   //   (저장값은 그대로 — i18n 불변식).
-  const ripe = /^(.*) · 익음 정도 (\d+(?:\.\d+)?)%$/.exec(note);
-  if (ripe) {
-    const prediction = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(ripe[1]);
-    // 구간 판정(「반쯤 익음~다 익음 사이 · 익음 정도 72%」)은 신뢰도 없이 이름만 있다
-    return `${prediction ? aiLabelText(prediction[1], lang) + " " + prediction[2] + "%" : aiLabelText(ripe[1], lang)} · ${ripe[2]}% ripe`;
+  const [head, score] = splitRipeness(note);
+  if (score != null) {
+    const prediction = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(head);
+    // 구간 판정(「반쯤 익음~다 익음 사이 · 익음 점수 72점」)은 신뢰도 없이 이름만 있다. 예전 저장분 「익음 정도 72%」도 같이 읽는다
+    return `${prediction ? aiLabelText(prediction[1], lang) + " " + prediction[2] + "%" : aiLabelText(head, lang)} · ripeness score ${score}`;
   }
   const m = /^(.+?)\s(\d+(?:\.\d+)?)%$/.exec(note);
   if (m) {

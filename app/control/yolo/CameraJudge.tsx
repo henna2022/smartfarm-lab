@@ -17,6 +17,8 @@ import {
   judgementName,
   rangeLabel,
   ripenessPercent,
+  ripenessSuffix,
+  RIPENESS_SCORE_NOTE,
   type TaskKey,
 } from "@/lib/leafModelConstants";
 import { useLang, pick } from "@/lib/lang";
@@ -36,9 +38,9 @@ const MODE_NAME: Record<TaskKey, [string, string]> = {
 // camera_frames note — 예전 STEP 4 카메라(2026-10-21 삭제)와 같은 규칙. 학습 범위 밖은 숫자 대신 이유, 구간 판정은 신뢰도 없이
 function frameNote(pred: Prediction, isRipe: boolean, classNames: readonly string[]): string {
   if (pred.outOfScope) return OUT_OF_SCOPE_LABEL;
-  if (pred.range) return `${rangeLabel(classNames, pred.range)} · 익음 정도 ${ripenessPercent(pred.probs)}%`;
+  if (pred.range) return `${rangeLabel(classNames, pred.range)}${ripenessSuffix(ripenessPercent(pred.probs))}`;
   if (pred.hold) return `${HOLD_LABEL} ${pred.confidence}%`;
-  return `${judgementName(isRipe, pred.classIdx, pred.className)} ${pred.confidence}%` + (isRipe ? ` · 익음 정도 ${ripenessPercent(pred.probs)}%` : "");
+  return `${judgementName(isRipe, pred.classIdx, pred.className)} ${pred.confidence}%` + (isRipe ? ripenessSuffix(ripenessPercent(pred.probs)) : "");
 }
 
 // 다음 파일명 — 마지막 행 번호에서 잇는다(표는 최근 80행만 보관해 길이로 세면 이름이 겹친다)
@@ -272,11 +274,14 @@ export function CameraJudge({
                       ? OUT_OF_SCOPE_NOTE[lang]
                       : [
                           !shot.pred.range && pick(lang, `신뢰도 ${shot.pred.confidence}%`, `Confidence ${shot.pred.confidence}%`),
-                          isRipe && (!shot.pred.hold || shot.pred.range) && pick(lang, `익음 정도 약 ${ripenessPercent(shot.pred.probs)}%`, `About ${ripenessPercent(shot.pred.probs)}% ripe`),
+                          isRipe && (!shot.pred.hold || shot.pred.range) && pick(lang, `익음 점수 ${ripenessPercent(shot.pred.probs)}점`, `Ripeness score ${ripenessPercent(shot.pred.probs)}`),
                         ]
                           .filter(Boolean)
                           .join(" · ")}
                   </dd>
+                  {isRipe && !shot.pred.outOfScope && (!shot.pred.hold || shot.pred.range) && (
+                    <dd className="text-xs leading-relaxed text-pretty text-txt3">{RIPENESS_SCORE_NOTE[lang]}</dd>
+                  )}
                 </>
               ) : (
                 <>

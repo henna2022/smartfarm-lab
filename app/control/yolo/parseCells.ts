@@ -1,7 +1,9 @@
 import { pick, numJosa, type Lang } from "@/lib/lang";
 import { normalizeSpaces, makeWord, gotClause, makeSpaceAfter, fullwidthHint } from "@/lib/typedCode";
 
-export const MIN_PER_CLASS = 4; // 클래스당 최소 샘플 수 (이보다 적으면 학습 버튼 잠금)
+// 클래스당 최소 샘플 수 (이보다 적으면 학습 버튼 잠금) — 시험 1 · 검증 1 · 학습 TRAIN_MIN 장을 남길 수 있는 장수
+export const TRAIN_MIN = 3; // 클래스마다 학습 사진으로 남겨야 하는 최소 장수
+export const MIN_PER_CLASS = TRAIN_MIN + 2;
 
 // F3 — 학습 설정 코드 셀(config)의 허용 범위. 슬라이더 폴백도 같은 값을 쓴다(스펙 v3 §3 F3)
 export const EPOCHS_MIN = 5;
@@ -515,12 +517,17 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   return { ok: true, pct, notice };
 }
 
-// ━━━ 시험 문제(홀드아웃) 기본 자동 선택 개수 ━━━
-//   ▸ 예전 train() 이 무작위 분할에 쓰던 공식 그대로: 클래스당 25%(최소 2장), 단
-//     학습용으로 최소 MIN_PER_CLASS 장은 남긴다. 학생이 직접 고르지 않아도 이 값으로
-//     바로 채워지므로, 위저드 순서가 평소엔 그대로 이어진다.
-export function defaultHoldCount(len: number): number {
-  if (len <= 0) return 0;
-  const raw = Math.min(Math.max(2, Math.floor(len * 0.25)), len - MIN_PER_CLASS + 1);
+// ━━━ 시험·검증 사진 기본 자동 선택 개수 (학습 · 검증 · 시험 세 묶음) ━━━
+//   ▸ base = 그 클래스의 견본 장수(견본이 없으면 전체 장수). ② 내 사진·⑨ 보충 사진은 늘 학습 쪽이라 개수 계산에 넣지 않는다.
+//   ▸ 시험: 클래스당 25%(최소 2장), 검증: 15%(최소 1장), 나머지가 학습. 견본 100장이면 시험 25 · 검증 15 · 학습 60.
+//   ▸ 학습 사진은 최소 TRAIN_MIN 장, 검증 사진도 최소 1장 남기도록 줄인다.
+//   scripts/benchmark_models.mjs 가 같은 식을 쓴다 — 바꾸면 같이 고친다.
+export function defaultHoldCount(base: number, len: number = base): number {
+  if (base <= 0 || len <= 0) return 0;
+  const raw = Math.min(Math.max(2, Math.floor(base * 0.25)), len - TRAIN_MIN - 1);
   return Math.max(1, Math.min(raw, len));
+}
+export function defaultValCount(base: number, remaining: number): number {
+  if (base <= 0) return 0;
+  return Math.max(0, Math.min(Math.max(1, Math.floor((base * 15) / 100)), remaining - TRAIN_MIN));
 }
