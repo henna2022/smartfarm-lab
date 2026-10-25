@@ -82,15 +82,16 @@ export function CameraJudge({
 
   const ensureTrainer = useCallback(async () => (trainerRef.current ??= await import("@/lib/trainer")), []);
 
-  // ponytail: IndexedDB 에서 불러온 헤드는 단계를 떠나도 해제하지 않는다(예전 STEP 4 와 같음, 작은 dense 2개).
-  //   같은 탭 메모리 폴백 헤드와 구분할 길이 생기면 언마운트 때 해제할 것.
+  // Release owned IndexedDB loads; shared memory fallback stays available.
   useEffect(() => {
     let alive = true;
+    let release: (() => void) | undefined;
     (async () => {
       try {
         const t = await ensureTrainer();
         const loaded = await t.loadHead(room, task);
-        if (!alive) return;
+        if (loaded) release = () => t.releaseLoadedHead(loaded.head);
+        if (!alive) { release?.(); return; }
         setModel(loaded ?? (t.getMeta(room, task) ? "blocked" : "none"));
         t.loadExtractor().catch(() => undefined); // 첫 촬영이 빠르도록
       } catch {
@@ -99,6 +100,7 @@ export function CameraJudge({
     })();
     return () => {
       alive = false;
+      release?.();
     };
   }, [room, task, ensureTrainer]);
 

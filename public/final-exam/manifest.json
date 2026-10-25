@@ -1,0 +1,1109 @@
+{
+  "version": "2026-10-25-v1",
+  "tasks": {
+    "leaf": [
+      {
+        "file": "/final-exam/leaf_001.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c24_20201211_0026_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_002.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201207_0187_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_003.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c37_20201208_0003_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_004.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c25_20201211_0086_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_005.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c14_20201026_0009_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_006.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c15_20201218_0017_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_007.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_b01_20201209_0006_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_008.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_b01_20201209_0003_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_009.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_b01_20201209_0025_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_010.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c25_20201210_0276_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_011.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c25_20201210_0174_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_012.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_a03_20201109_0205_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_013.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c25_20201208_0117_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_014.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c35_20201208_0000_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_015.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_a04_20201027_0172_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_016.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201208_0016_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_017.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201208_0010_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_018.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c24_20201211_0019_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_019.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c15_20201210_0003_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_020.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c24_20201209_0004_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_021.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c24_20201211_0014_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_022.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c35_20201208_0009_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_023.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201207_0310_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_024.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c37_20201208_0006_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_025.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c37_20201208_0005_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_026.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c34_20201208_0000_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_027.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c24_20201210_0004_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_028.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c15_20201215_0000_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_029.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c25_20201208_0010_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_030.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c14_20201026_0020_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_031.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201207_0001_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_032.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c24_20201211_0008_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_033.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201207_0014_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_034.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201208_0002_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_035.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c17_20201027_0047_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_036.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c24_20201211_0003_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_037.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201207_0006_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_038.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201207_0294_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_039.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_b06_20201111_0382_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_040.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_a03_20201109_0233_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_041.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201208_0000_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_042.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_b01_20201209_0017_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_043.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c24_20201209_0010_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_044.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_c25_20201207_0259_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_045.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201207_0146_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_046.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201208_0268_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_047.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_12_0_b01_20201209_0034_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_048.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_b02_20201207_0004_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_049.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c18_20201207_0208_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_050.jpg",
+        "label": "healthy",
+        "sourceId": "V006_77_0_00_04_03_13_0_c35_20201208_0002_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/leaf_051.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_12_2_3742w_20201204_97.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_052.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_3248b_20201204_80.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_053.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201203_66.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_054.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_1886w_20201204_105.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_055.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_3321w_20201202_49.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_056.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201207_113.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_057.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_3108w_20201120_19.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_058.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_1886w_20201204_83.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_059.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201203_63.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_060.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_6135w_20201204_103.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_061.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_2653w_20201120_15.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_062.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_3248b_20201207_117.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_063.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201203_74.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_064.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_3_2653w_20201204_98.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_065.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201207_107.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_066.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201210_146.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_067.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_3321w_20201120_19.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_068.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_2653w_20201202_56.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_069.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_4660w_20201203_71.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_070.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_12_2_3742w_20201209_130.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_071.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_3248b_20201204_103.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_072.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_3_2653w_20201209_130.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_073.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_4660w_20201204_79.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_074.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_3321w_20201204_85.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_075.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_3108w_20201210_149.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_076.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_1886w_20201203_66.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_077.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201127_34.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_078.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_12_2_3742w_20201203_68.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_079.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_12_3_2653w_20201116_2.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_080.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_2653w_20201127_40.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_081.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_4660w_20201126_27.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_082.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_3248b_20201207_110.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_083.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_3108w_20201130_44.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_084.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_2653w_20201120_20.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_085.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201204_99.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_086.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201203_61.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_087.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_12_2_3742w_20201203_74.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_088.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_3108w_20201203_72.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_089.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_3321w_20201209_137.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_090.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_12_2_3742w_20201210_152.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_091.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_3321w_20201130_46.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_092.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_6135w_20201207_111.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_093.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201209_128.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_094.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201120_13.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_095.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_3_3321w_20201207_107.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_096.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_2_3108w_20201202_57.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_097.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_6135w_20201204_84.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_098.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_12_1_3742w_20201123_23.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_099.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_3248b_20201126_33.jpg"
+      },
+      {
+        "file": "/final-exam/leaf_100.jpg",
+        "label": "diseased",
+        "sourceId": "V006_77_1_08_04_03_13_1_3248b_20201127_35.jpg"
+      }
+    ],
+    "ripeness": [
+      {
+        "file": "/final-exam/ripeness_001.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c25_20201216_0004_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_002.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0472_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_003.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201203_0233_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_004.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201201_0006_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_005.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201201_0155_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_006.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201203_0043_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_007.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201201_0098_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_008.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c25_20201216_0099_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_009.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201203_0114_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_010.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201215_0151_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_011.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0571_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_012.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201201_0080_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_013.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201215_0037_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_014.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201203_0041_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_015.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c25_20201216_0009_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_016.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0184_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_017.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0524_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_018.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c25_20201216_0006_S01_2.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_019.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201201_0010_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_020.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201218_0116_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_021.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c25_20201216_0176_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_022.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0644_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_023.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201112_0018_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_024.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c16_20201201_0040_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/ripeness_025.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201201_0181_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_026.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201201_0014_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_027.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201218_0059_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_028.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0664_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_029.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201203_0077_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_030.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c24_20201215_0000_S01_2.JPG"
+      },
+      {
+        "file": "/final-exam/ripeness_031.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201201_0074_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_032.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c16_20201203_0018_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/ripeness_033.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201201_0005_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_034.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201203_0167_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_035.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0575_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_036.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201203_0225_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_037.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0631_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_038.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201215_0100_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_039.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c16_20201201_0065_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/ripeness_040.jpg",
+        "label": "unripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c25_20201216_0145_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_041.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0036_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_042.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0050_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_043.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b02_20201203_0127_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_044.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201215_0095_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_045.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0385_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_046.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b02_20201203_0098_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_047.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201203_0059_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_048.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c25_20201216_0021_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_049.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201215_0005_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_050.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c16_20201201_0064_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/ripeness_051.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c18_20201203_0196_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/ripeness_052.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c18_20201203_0122_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/ripeness_053.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b07_20201111_0009_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_054.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201203_0013_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_055.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b02_20201203_0175_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_056.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0086_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_057.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201215_0032_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_058.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201215_0078_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_059.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b07_20201127_0120_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_060.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b02_20201203_0052_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_061.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b02_20201203_0159_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_062.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0092_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_063.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0120_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_064.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0320_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_065.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b02_20201203_0041_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_066.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201201_0061_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_067.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201203_0070_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_068.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201218_0094_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_069.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b07_20201127_0162_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_070.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201203_0018_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_071.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201215_0001_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_072.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201215_0036_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_073.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b02_20201203_0077_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_074.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b07_20201127_0099_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_075.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201203_0006_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_076.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0564_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_077.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201201_0086_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_078.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b07_20201127_0196_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_079.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_c18_20201203_0066_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/ripeness_080.jpg",
+        "label": "half",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0100_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_081.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0364_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_082.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0382_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_083.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0075_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_084.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0110_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_085.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0156_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_086.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0379_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_087.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0244_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_088.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0202_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_089.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0310_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_090.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201203_0047_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_091.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0228_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_092.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0278_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_093.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0161_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_094.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c18_20201203_0240_S01_1.JPG"
+      },
+      {
+        "file": "/final-exam/ripeness_095.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0333_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_096.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201203_0031_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_097.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0298_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_098.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c15_20201218_0096_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_099.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b02_20201203_0054_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_100.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b02_20201203_0206_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_101.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0218_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_102.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0194_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_103.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0145_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_104.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0297_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_105.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0049_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_106.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c17_20201218_0115_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_107.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201203_0066_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_108.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0094_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_109.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0344_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_110.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201203_0088_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_111.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0038_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_112.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0190_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_113.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0067_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_114.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b07_20201127_0074_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_115.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0207_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_116.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0266_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_117.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_c14_20201203_0081_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_118.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0069_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_119.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0322_S01_1.jpg"
+      },
+      {
+        "file": "/final-exam/ripeness_120.jpg",
+        "label": "ripe",
+        "sourceId": "V006_77_0_00_04_01_13_0_b06_20201127_0386_S01_1.jpg"
+      }
+    ]
+  }
+}

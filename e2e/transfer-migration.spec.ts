@@ -43,7 +43,7 @@ test("예전 북마크·모드·진행 기록으로 새 전이학습 화면과 �
   await expect(page.getByRole("heading", { name: "AI 전이학습", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
   await expect(page.getByRole("button", { name: "웹캠 켜기" })).toBeEnabled({ timeout: 90_000 });
-  await expect(page.locator("#model-status-ripeness")).toHaveText("모델 90%");
+  await expect(page.locator("#model-status-ripeness")).toHaveText("검증 90% · 최종 시험 전");
   await expect(page.getByText("STEP 2를 마쳤어요.")).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/yolo/i);
   const saved = await page.evaluate((key) => ({

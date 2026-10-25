@@ -516,11 +516,11 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
 }
 
 // ━━━ 시험 문제(홀드아웃) 기본 자동 선택 개수 ━━━
-//   ▸ 예전 train() 이 무작위 분할에 쓰던 공식 그대로: 클래스당 25%(최소 2장), 단
+//   ▸ 클래스당 25%(최소 2장)를 쓰되, 견본 확대 후에도 기존 검증 크기를 유지하도록 최대 12장.
 //     학습용으로 최소 MIN_PER_CLASS 장은 남긴다. 학생이 직접 고르지 않아도 이 값으로
 //     바로 채워지므로, 위저드 순서가 평소엔 그대로 이어진다.
 export function defaultHoldCount(len: number): number {
   if (len <= 0) return 0;
-  const raw = Math.min(Math.max(2, Math.floor(len * 0.25)), len - MIN_PER_CLASS + 1);
+  const raw = Math.min(12, Math.max(2, Math.floor(len * 0.25)), len - MIN_PER_CLASS + 1);
   return Math.max(1, Math.min(raw, len));
 }

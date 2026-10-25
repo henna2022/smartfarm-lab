@@ -131,11 +131,11 @@ test.describe("axe-core 접근성 감사", () => {
 
     // 1단계 — 견본 데이터 불러오기
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(1, {
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(1, {
       timeout: 120_000,
     });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
-    await expect(page.getByText("50장", { exact: true })).toHaveCount(2, {
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(2, {
       timeout: 120_000,
     });
     await scan(page, "05-transfer-samples");

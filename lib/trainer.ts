@@ -1,4 +1,5 @@
 "use client";
+import { embeddingFingerprint, type FinalExamResult } from "./finalExam";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 브라우저 안 "진짜" AI 학습 파이프라인 (STEP 2 · STEP 4 공용)
@@ -31,7 +32,9 @@ const headUrl = (room: string, mode: TaskKey) => `indexeddb://dg-head-${mode}:${
 export interface ModelMeta {
   task?: TaskKey;
   classNames: string[];
-  accuracy: number; // 홀드아웃 정확도(%)
+  accuracy: number; // 학습 중 검증 정확도(%) — 최종 시험과 구분
+  finalExam?: FinalExamResult;
+  trainingFingerprints?: string[]; // 학습 + 검증 사진. 최종 시험 중복 차단용
   samples: number; // 학습에 쓴 샘플 수
   epochs: number;
   savedAt: string; // ISO 시각
@@ -207,6 +210,7 @@ export interface EpochStats {
  *  그리는 속도만 늦출 뿐, 값은 전부 model.fit() 의 실측치 그대로다.
  *  (STEP 4 판정·견본 임베딩 단계와는 무관 — trainHead 에서만 적용) */
 const MIN_EPOCH_MS = 500;
+const trainingFingerprints = new WeakMap<tf.LayersModel, string[]>();
 
 /**
  * validation 을 주면 model.fit() 의 validationData 로 전달된다 — 검증 샘플은
@@ -273,6 +277,7 @@ export async function trainHead(
       },
     });
     scopes.set(head, buildScope(embeddings, labels, head.outputs[0].shape[1]!));
+    trainingFingerprints.set(head, [...embeddings, ...(validation?.embeddings ?? [])].map(embeddingFingerprint));
     return last;
   } finally {
     xs.dispose();
@@ -423,12 +428,22 @@ export async function saveHead(
   await migrateLegacy(room); // 옛 슬롯이 같은 모드면 새 모델을 덮어쓰지 않게 먼저 옮긴다
   // IndexedDB 성공 여부와 무관하게 메모리·메타부터 남긴다 (같은 탭 폴백 + 화면 안내용)
   const scope = scopes.get(head);
-  meta = { ...meta, task: mode, ...(scope && !meta.scope ? { scope } : {}) };
+  meta = { ...meta, finalExam: undefined, task: mode, trainingFingerprints: trainingFingerprints.get(head), ...(scope && !meta.scope ? { scope } : {}) };
   if (meta.holdThreshold != null) thresholds.set(head, meta.holdThreshold);
   else thresholds.delete(head);
   headsInMemory.set(memKey(room, mode), { head, meta });
   safeSet(taskMetaKey(room, mode), JSON.stringify(meta));
   await head.save(headUrl(room, mode)); // 실패 시 throw — 호출부가 조용히 넘겨도 폴백은 이미 확보됨
+}
+
+/** Update only this model's exam; another tab may already have replaced the model. */
+export function saveFinalExam(room: string, mode: VisionMode, savedAt: string, result: FinalExamResult): boolean {
+  const current = getMeta(room, mode);
+  if (!current || current.savedAt !== savedAt) throw new Error("model-changed");
+  const meta = { ...current, finalExam: result };
+  const cached = headsInMemory.get(memKey(room, mode));
+  if (cached?.meta.savedAt === savedAt) cached.meta = meta;
+  return safeSet(taskMetaKey(room, mode), JSON.stringify(meta));
 }
 
 export function getMeta(room: string, mode: VisionMode): ModelMeta | null {
@@ -454,6 +469,7 @@ export async function loadHead(
     try {
       const head = await tf.loadLayersModel(headUrl(room, mode));
       if (meta.scope) scopes.set(head, meta.scope);
+      if (meta.trainingFingerprints) trainingFingerprints.set(head, meta.trainingFingerprints);
       if (meta.holdThreshold != null) thresholds.set(head, meta.holdThreshold);
       return { head, meta };
     } catch {
@@ -471,6 +487,12 @@ export async function loadHead(
     }
   }
   return null;
+}
+
+/** IndexedDB loads are owned by their caller; memory fallback heads remain shared. */
+export function releaseLoadedHead(head: tf.LayersModel): void {
+  if ([...headsInMemory.values()].some(value => value.head === head)) return;
+  disposeHead(head);
 }
 
 export async function deleteHead(room: string, mode: VisionMode): Promise<void> {

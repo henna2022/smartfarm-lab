@@ -67,7 +67,7 @@ const shuffle = (values) => {
 // 출처: app/control/transfer/parseCells.ts defaultHoldCount, MIN_PER_CLASS=4.
 function defaultHoldCount(len) {
   if (len <= 0) return 0;
-  const raw = Math.min(Math.max(2, Math.floor(len * 0.25)), len - 4 + 1);
+  const raw = Math.min(12, Math.max(2, Math.floor(len * 0.25)), len - 4 + 1);
   return Math.max(1, Math.min(raw, len));
 }
 

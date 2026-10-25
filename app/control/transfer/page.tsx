@@ -62,6 +62,8 @@ import { StationShell } from "../stationShell";
 import { aiLabelText, diagCellText } from "../displayMaps";
 import { CameraJudge } from "./CameraJudge";
 import { ModelModes } from "./ModelModes";
+import { FinalExam } from "./FinalExam";
+import { type FinalExamResult } from "@/lib/finalExam";
 import {
   MIN_PER_CLASS,
   EPOCHS_MIN,
@@ -854,6 +856,10 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   const [savedMeta, setSavedMeta] = useState<{ accuracy: number } | null>(null);
   // 두 모드의 저장 모델 정확도 — 모드 버튼 옆에 함께 보인다(없으면 그 모드는 모델 없음)
   const [modelAcc, setModelAcc] = useState<Partial<Record<TaskKey, number>>>({});
+  const [modelExams, setModelExams] = useState<Partial<Record<TaskKey, FinalExamResult>>>({});
+  const onFinalExam = useCallback((mode: TaskKey, result: FinalExamResult) => {
+    setModelExams(previous => ({ ...previous, [mode]: result }));
+  }, []);
 
   const ensureTrainer = useCallback(async (): Promise<Trainer> => {
     if (!trainerRef.current) {
@@ -883,6 +889,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           const initialTask: TaskKey = chosenTask ?? (safeGet(taskKey(room)) === "ripeness" ? "ripeness" : "leaf");
           setSavedMeta(t.getMeta(room, initialTask));
           setModelAcc({ leaf: t.getMeta(room, "leaf")?.accuracy, ripeness: t.getMeta(room, "ripeness")?.accuracy });
+          setModelExams({ leaf: t.getMeta(room, "leaf")?.finalExam, ripeness: t.getMeta(room, "ripeness")?.finalExam });
           if (initializedRoom.current !== room) {
             initializedRoom.current = room;
             setTask(initialTask);
@@ -971,7 +978,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   const [biasFixProgress, setBiasFixProgress] = useState<[number, number]>([0, 0]);
   const biasTestSet = useRef<{ thumb: string; emb: Float32Array }[] | null>(null);
 
+  const [finalTesting, setFinalTesting] = useState(false);
   const running =
+    finalTesting ||
     phase === "train" ||
     evaluating ||
     biasBusy !== null ||
@@ -1523,6 +1532,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       // 메타는 저장 실패여도 남고 같은 탭 메모리 폴백으로 카메라 판정에 쓰인다 — 모드 버튼 상태도 그대로 맞춘다.
       //   STEP 2 완료(activateStation)는 여기서 하지 않는다: 선택한 모델 ⑤ 평가 뒤 카메라 판정 한 번(onCameraJudged)
       setModelAcc((a) => ({ ...a, [task]: accuracy }));
+      setModelExams((a) => ({ ...a, [task]: undefined }));
       setOpError(null); // 앞선 중단 안내가 남아 있었다면 성공과 함께 걷어낸다
       setEvaluated(true);
       // 방의 최고 기록일 때만 리더보드(room_scores)에 upsert — 테이블이 없는 DB나
@@ -1903,22 +1913,17 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   const gradedCorrect = evalResults.filter(
     (r) => CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx
   ).length;
+  const gradedAutomaticCorrect = evalResults.filter(
+    (r) => !r.pred.hold && CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx
+  ).length;
   const gradedPct = gradedCount > 0 ? Math.round((gradedCorrect / gradedCount) * 1000) / 10 : 0;
   // ⑤ 참고 수치(같은 견본 30회 평균)와 견줄 수 있는가 — 측정과 다른 점을 하나만 골라 말한다.
   //   필수 웹캠 사진(camQuota 장)은 평소 흐름이라 같은 조건으로 본다(보고서에 적힌 차이).
   const ref = taskDef.reference;
   // ⑤ 채점 전 경고: 검증 점수가 같은 견본으로 ref.runs 번 잰 가장 낮은 값보다 낮다(반반 수준이 아니어도 반쯤 망가진 판).
   //   원인 안내는 학습률을 올렸는가 → 설정이 기본값과 다른가 → 그 밖(시험 문제) 순으로 하나만 고른다.
-  const lastValAccLow = lastValAcc != null && !lastValAccNearChance && lastValAcc < ref.min;
+  const lastValAccLow = totalSamples <= 50 * CLASS_DEFS.length && lastValAcc != null && !lastValAccNearChance && lastValAcc < ref.min;
   const setupDiffers = trainedSetup.epochs !== ref.epochs || trainedSetup.learningRate !== ref.learningRate;
-  const refDiff =
-    trainedSetup.epochs !== ref.epochs || trainedSetup.learningRate !== ref.learningRate
-      ? "settings"
-      : CLASS_DEFS.some((c) => samples[c.key].filter((s) => s.source !== "견본").length > camQuota(isRipeness, c.key))
-      ? "photos"
-      : holdout.length !== ref.tests || holdout.some((h) => h.sample.source !== "견본")
-      ? "tests"
-      : null;
   // 누적 정확도 곡선 — x=채점한 장수, y=그 시점까지의 누적 정확도(%). evalResults가
   // 한 장씩 늘 때만 다시 계산한다 (memo 컴포넌트로 넘길 안정된 배열 참조)
   const cumAccCurve = useMemo(() => {
@@ -2205,7 +2210,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   word="epoch"
                   desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "단계마다 50장, 모두 150장으로도" : "100장 정도로도"} 학습이 돼요.
+                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "단계마다 100장, 모두 300장으로" : "200장으로"} 학습이 돼요.
               </>,
               <>
                 <b>MobileNet</b>, already trained on millions of photos, turns each photo&apos;s
@@ -2219,7 +2224,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   word="epochs"
                   desc="The number of times AI is shown the labeled photos, over and over."
                 />
-                . That&apos;s why training works with just {isRipeness ? "50 samples per stage, 150 in all" : "about 100 samples"}.
+                . That&apos;s why training works with just {isRipeness ? "100 samples per stage, 300 in all" : "200 samples"}.
               </>
             )}
           </ConceptCard>
@@ -2272,7 +2277,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     <Camera className="w-4 h-4 shrink-0" />
                     {bundledState === "partial" && !loading
                       ? pick(lang, "일부만 불러왔어요. 다시 눌러 이어받기", "Only some loaded: tap again to resume")
-                      : isRipeness ? pick(lang, "견본 불러오기 (딸기 열매)", "Load samples (strawberry fruit)") : pick(lang, "견본 불러오기 (딸기 잎 50장)", "Load samples (50 strawberry leaves)")}
+                      : isRipeness ? pick(lang, "견본 불러오기 (딸기 열매)", "Load samples (strawberry fruit)") : pick(lang, "견본 불러오기 (딸기 잎 100장)", "Load samples (100 strawberry leaves)")}
                   </button>
                   {/* 진행·완료는 버튼 밖 상태 줄에: 꺼진 버튼 안 글자는 흐려 읽기 어렵다 */}
                   <p
@@ -3081,6 +3086,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       `Correct ${gradedCorrect} ÷ Test ${gradedCount} = ${gradedPct}%`
                     )}
                   </p>
+                  <p className="mt-2 text-sm font-bold text-txt2">{pick(lang,
+                    `판단보류 ${holdCount}장 · 보류 없이 정답 ${gradedAutomaticCorrect}/${gradedCount}장`,
+                    `On hold ${holdCount} · Correct without hold ${gradedAutomaticCorrect}/${gradedCount}`)}</p>
                   {holdCount > 0 && (
                     <p className="mt-2 text-sm text-txt2 leading-relaxed">
                       {pick(
@@ -3116,28 +3124,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           )}
                         </p>
                       )}
-                      <p className="text-xs text-txt3 mt-1">
-                        {pick(
-                          lang,
-                          `참고: 같은 견본·설정(epoch ${ref.epochs}·learningRate ${ref.learningRate})으로 ${ref.runs}번 재면 평균 ${ref.mean}%예요(${ref.min}~${ref.max}%).`,
-                          `For reference: the same samples and settings (epoch ${ref.epochs}, learningRate ${ref.learningRate}) average ${ref.mean}% over ${ref.runs} runs (${ref.min}% to ${ref.max}%).`
-                        )}
-                      </p>
-                      <p className="text-xs text-txt3 mt-1">
-                        {refDiff
-                          ? pick(
-                              lang,
-                              `이번엔 ${{ settings: "학습 설정(epoch·learningRate)을 바꿔서", photos: "견본 말고 사진을 더 넣어서", tests: "시험 문제를 다르게 골라서" }[refDiff]} 조건이 달라 그대로 비교하긴 어려워요.`,
-                              `This run used different conditions (${{ settings: "changed epoch or learningRate", photos: "added photos beyond the samples", tests: "a different test set" }[refDiff]}), so it can't be compared directly.`
-                            )
-                          : finalAcc >= ref.min
-                          ? pick(lang, `내 점수 ${finalAcc}%도 이 범위 안이에요.`, `Your ${finalAcc}% is within that range.`)
-                          : pick(
-                              lang,
-                              `내 점수 ${finalAcc}%는 이 범위보다 낮아요.`,
-                              `Your ${finalAcc}% is below that range.`
-                            )}
-                      </p>
+                      <p className="text-xs text-txt3 mt-1">{pick(lang,
+                        "이 점수는 학습 중 확인한 검증 사진의 결과예요. 마지막 카메라 단계의 별도 최종 시험(잎 100장·딸기 120장)으로 새 사진에서의 성능을 확인하세요.",
+                        "This score uses the validation photos seen during training. Use the separate final exam in the camera step (100 leaf or 120 strawberry photos) to evaluate new photos.")}</p>
                       {modelSaved === false && (
                         <p role="alert" className="text-sm font-bold text-[#B45309] mt-2">
                           {pick(
@@ -4516,12 +4505,13 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         : pick(lang, "잎 질병 모델로 잎 사진만 판정해요", "Judge leaf photos with the leaf model"),
       content: (
         <div className="space-y-4">
-          <CameraJudge
+          <FinalExam key={`exam:${room}:${task}`} room={room} task={task} lang={lang} onBusy={setFinalTesting} onResult={onFinalExam} />
+          {!finalTesting && <CameraJudge
             key={`${room}:${task}`}
             room={room}
             task={task}
             onJudged={onCameraJudged}
-          />
+          />}
           {taskComplete && <DoneNote>{pick(lang, "STEP 2를 마쳤어요.", "STEP 2 is done.")}</DoneNote>}
         </div>
       ),
@@ -4599,6 +4589,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         <ModelModes
           task={task}
           accuracy={modelAcc}
+          exams={modelExams}
           lang={lang}
           onPick={pickTask}
           disabled={aiStatus !== "ready" || capturing || judging || running}
