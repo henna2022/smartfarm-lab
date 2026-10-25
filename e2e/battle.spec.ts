@@ -111,7 +111,7 @@ test("AI 성능 대결: 시험지 사진은 학습 견본(⑨ 편향 사진 포�
     const hash = async (src: string) => {
       const img = new Image();
       img.src = src;
-      await img.decode();
+      await img.decode().catch((error) => { throw new Error(`Cannot decode ${src}: ${error}`); });
       const c = document.createElement("canvas");
       c.width = 17;
       c.height = 16;
@@ -123,7 +123,10 @@ test("AI 성능 대결: 시험지 사진은 학습 견본(⑨ 편향 사진 포�
       for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) bits.push(g(x, y) > g(x + 1, y) ? 1 : 0);
       return bits;
     };
-    const T = await Promise.all(train.map(hash));
+    // Decode one photo at a time: the expanded corpus exceeds Chromium's
+    // simultaneous canvas/image decoding budget. Keep every photo in the audit.
+    const T: number[][] = [];
+    for (const src of train) T.push(await hash(src));
     const out: number[] = [];
     for (const s of sheet) {
       const h = await hash(s);
@@ -625,7 +628,7 @@ test("예비 사진·평가 묶음: 장 수, 견본·대결 시험지와 같은 
     const hash = async (src: string) => {
       const img = new Image();
       img.src = src;
-      await img.decode();
+      await img.decode().catch((error) => { throw new Error(`Cannot decode ${src}: ${error}`); });
       const c = document.createElement("canvas");
       c.width = 17;
       c.height = 16;
@@ -637,8 +640,10 @@ test("예비 사진·평가 묶음: 장 수, 견본·대결 시험지와 같은 
       for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) bits.push(g(x, y) > g(x + 1, y) ? 1 : 0);
       return bits;
     };
-    const K = await Promise.all(known.map(hash));
-    const T = await Promise.all(tune.map(hash));
+    const K: number[][] = [];
+    for (const src of known) K.push(await hash(src));
+    const T: number[][] = [];
+    for (const src of tune) T.push(await hash(src));
     const dist = (a: number[], b: number[]) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
     return T.map((t, i) => Math.min(...K.map((k) => dist(k, t)), ...T.filter((_, j) => j !== i).map((u) => dist(u, t))));
   }, { known, tune });
