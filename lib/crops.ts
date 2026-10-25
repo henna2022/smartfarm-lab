@@ -5,7 +5,7 @@ export const CROP_CATEGORIES = [
   { id: "leafy", name: { ko: "잎채소", en: "Leafy greens" } },
   { id: "herb", name: { ko: "허브", en: "Herbs" } },
   { id: "fruit", name: { ko: "열매 식물", en: "Fruiting plants" } },
-  { id: "seed", name: { ko: "씨앗부터 관찰", en: "From seed" } },
+  { id: "seed", name: { ko: "새싹·콩류", en: "Sprouts & beans" } },
 ] as const;
 export type CropCategoryId = typeof CROP_CATEGORIES[number]["id"];
 
@@ -46,7 +46,7 @@ export const CROPS = [
   { id: "mint", name: { ko: "민트", en: "Mint" }, category: "herb", observation: { ko: "줄기와 잎의 성장을 기록해요", en: "Record stem and leaf growth" }, stages: leafStages, lessonId: null },
   { id: "strawberry", name: { ko: "딸기", en: "Strawberry" }, category: "fruit", observation: { ko: "꽃과 열매의 변화를 살펴봐요", en: "Watch flowers and fruit develop" }, stages: fruitStages, lessonId: "strawberry" },
   { id: "cherry-tomato", name: { ko: "방울토마토", en: "Cherry tomato" }, category: "fruit", observation: { ko: "열매가 자라고 익는 모습을 관찰해요", en: "Observe fruit growth and ripening" }, stages: fruitStages, lessonId: null },
-  { id: "radish-sprouts", name: { ko: "무순", en: "Radish sprouts" }, category: "seed", observation: { ko: "싹이 트고 자라는 모습을 기록해요", en: "Record germination and sprout growth" }, stages: leafStages, lessonId: null },
+  { id: "radish-sprouts", name: { ko: "무순", en: "Radish sprouts" }, category: "seed", observation: { ko: "새싹과 잎의 성장을 기록해요", en: "Record sprout and leaf growth" }, stages: leafStages, lessonId: null },
   { id: "kidney-bean", name: { ko: "강낭콩", en: "Kidney bean" }, category: "seed", observation: { ko: "떡잎에서 본잎까지 관찰해요", en: "Watch seed leaves become true leaves" }, stages: fruitStages, lessonId: null },
 ] as const satisfies readonly CropDefinition[];
 export type CropId = typeof CROPS[number]["id"];

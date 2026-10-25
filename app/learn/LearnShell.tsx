@@ -5,7 +5,7 @@ import { ArrowUpRight, BookOpen, ChevronRight, FlaskConical, GraduationCap, Layo
 import { useEffect, useRef, useState } from "react";
 import { isStorageLimited, useStorageLimited } from "@/lib/sim";
 import { updateLearning, useLearning } from "@/lib/learning";
-import { getCrop, getCropLesson, GROWTH_STAGES } from "@/lib/crops";
+import { getCrop, getCropLesson } from "@/lib/crops";
 import { CropIllustration } from "@/app/components/CropIllustration";
 import { PlantSetup } from "./PlantSetup";
 
@@ -39,8 +39,8 @@ export function LearnShell({ children, title = "나의 학습" }: { children: Re
     <div className="learn-body"><header className="learn-header"><span><BookOpen size={16}/> 개인 학습 <ChevronRight size={14}/><b>{title}</b></span><Link className="mobile-classroom" href="/control">수업 참여<ArrowUpRight size={13}/></Link><span className="personal-tag"><span/> {limited ? "임시 저장 · 새로고침 주의" : "내 브라우저에 저장"}</span></header>{limited && <p role="status" className="feedback">이 브라우저는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요. 실험 노트에서 기록을 내려받아 보관하세요.</p>}<main ref={mainRef} id="learning-content" className="learn-main">
       {choosing ? <PlantSetup initial={progress.plant} onSave={plant => { updateLearning({ plant }); setEditing(false); }} onCancel={progress.plant ? () => setEditing(false) : undefined} /> : <>
         {crop && progress.plant && <section className="personal-plant" aria-label="내 작물 정보">
-          <div className="personal-plant-info"><CropIllustration cropId={crop.id} className="h-14 w-14 shrink-0" /><div><p>내 작물 · <strong>{crop.name.ko}</strong></p><small>{GROWTH_STAGES[progress.plant.stageId].ko}</small></div></div>
-          <button type="button" onClick={() => setEditing(true)}>작물·성장 상태 변경</button>
+          <div className="personal-plant-info"><CropIllustration cropId={crop.id} className="h-14 w-14 shrink-0" /><div><p>내 작물 · <strong>{crop.name.ko}</strong></p></div></div>
+          <button type="button" onClick={() => setEditing(true)}>작물 변경</button>
           {getCropLesson(crop.id).usesExample && <p className="personal-plant-note">AI 학습은 딸기 예제로 진행해요. 결과는 내 작물의 진단이 아니에요.</p>}
         </section>}
         {children}
