@@ -1,0 +1,3 @@
+.pio/
+.vscode/
+include/config_personal.h

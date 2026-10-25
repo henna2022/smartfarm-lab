@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { Check, CloudSun, Droplets, Fan, Lightbulb, Play, Radio } from "lucide-react";
 import { decide, type AutoActuators } from "@/lib/automation";
@@ -7,9 +8,12 @@ import { KitChecklist } from "./KitChecklist";
 import { Range } from "./Range";
 import { AIExperiment } from "./AIExperiment";
 
+const PythonExperiment = dynamic(() => import("./python/PythonExperiment"), { loading: () => <p>파이썬 실습을 준비하고 있어요.</p> });
+
 type Props = { id: LessonId; onResult: (result: string) => void };
 export function Experiments({id,onResult}:Props){
  if(id==="kit-intro")return <KitExperiment onResult={onResult}/>;
+ if(id==="python-ai")return <PythonExperiment onResult={onResult}/>;
  if(id==="ai")return <AIExperiment onResult={onResult}/>;
  if(id==="weather")return <WeatherExperiment onResult={onResult}/>;
  if(id==="data")return <DataExperiment onResult={onResult}/>;

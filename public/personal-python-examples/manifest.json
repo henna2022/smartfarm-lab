@@ -1,0 +1,1813 @@
+{
+  "version": "2026-10-25-v1",
+  "source": "AI Hub 153 시설 작물 질병 진단 및 AI Hub 71451 시설작물 질병 진단 이미지의 기존 딸기 잎 크롭",
+  "limitation": "교육용 딸기 잎 예제입니다. 원본 사진 기준으로 역할을 분리했지만 농장·개체·촬영일 독립 검증은 아닙니다. 학습 100장은 독립 원본 100장을 뜻하지 않습니다. AI Hub 71451의 기존 32개 크롭에는 같은 원본에서 자른 잎이 포함되며, 초기 정상 잎 16개는 개별 원본 매핑이 남아 있지 않아 하나의 legacy group으로 표시합니다. 정상/병해의 잎 앞뒷면·배경 편향이 있으며 실제 농업 진단 성능을 보장하지 않습니다.",
+  "groups": {
+    "train": [
+      {
+        "url": "/personal-python-examples/train/healthy_001.jpg",
+        "label": 0,
+        "name": "healthy_001.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_002.jpg",
+        "label": 0,
+        "name": "healthy_002.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_003.jpg",
+        "label": 0,
+        "name": "healthy_003.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_004.jpg",
+        "label": 0,
+        "name": "healthy_004.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_005.jpg",
+        "label": 0,
+        "name": "healthy_005.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_006.jpg",
+        "label": 0,
+        "name": "healthy_006.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_007.jpg",
+        "label": 0,
+        "name": "healthy_007.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_008.jpg",
+        "label": 0,
+        "name": "healthy_008.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_009.jpg",
+        "label": 0,
+        "name": "healthy_009.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_010.jpg",
+        "label": 0,
+        "name": "healthy_010.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_011.jpg",
+        "label": 0,
+        "name": "healthy_011.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_012.jpg",
+        "label": 0,
+        "name": "healthy_012.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_013.jpg",
+        "label": 0,
+        "name": "healthy_013.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_014.jpg",
+        "label": 0,
+        "name": "healthy_014.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_015.jpg",
+        "label": 0,
+        "name": "healthy_015.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_016.jpg",
+        "label": 0,
+        "name": "healthy_016.jpg",
+        "sourceId": "AIHub71451:legacy-healthy-source-group-unmapped"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_017.jpg",
+        "label": 0,
+        "name": "healthy_017.jpg",
+        "sourceId": "AIHub153:b01_20201209_0002"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_018.jpg",
+        "label": 0,
+        "name": "healthy_018.jpg",
+        "sourceId": "AIHub153:b01_20201209_0009"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_019.jpg",
+        "label": 0,
+        "name": "healthy_019.jpg",
+        "sourceId": "AIHub153:b01_20201209_0016"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_020.jpg",
+        "label": 0,
+        "name": "healthy_020.jpg",
+        "sourceId": "AIHub153:b01_20201209_0022"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_021.jpg",
+        "label": 0,
+        "name": "healthy_021.jpg",
+        "sourceId": "AIHub153:b01_20201209_0027"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_022.jpg",
+        "label": 0,
+        "name": "healthy_022.jpg",
+        "sourceId": "AIHub153:b01_20201209_0031"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_023.jpg",
+        "label": 0,
+        "name": "healthy_023.jpg",
+        "sourceId": "AIHub153:b01_20201209_0035"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_024.jpg",
+        "label": 0,
+        "name": "healthy_024.jpg",
+        "sourceId": "AIHub153:c24_20201209_0005"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_025.jpg",
+        "label": 0,
+        "name": "healthy_025.jpg",
+        "sourceId": "AIHub153:c24_20201211_0001"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_026.jpg",
+        "label": 0,
+        "name": "healthy_026.jpg",
+        "sourceId": "AIHub153:c24_20201211_0007"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_027.jpg",
+        "label": 0,
+        "name": "healthy_027.jpg",
+        "sourceId": "AIHub153:c24_20201211_0010"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_028.jpg",
+        "label": 0,
+        "name": "healthy_028.jpg",
+        "sourceId": "AIHub153:c24_20201211_0022"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_029.jpg",
+        "label": 0,
+        "name": "healthy_029.jpg",
+        "sourceId": "AIHub153:c25_20201207_0003"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_030.jpg",
+        "label": 0,
+        "name": "healthy_030.jpg",
+        "sourceId": "AIHub153:c25_20201208_0008"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_031.jpg",
+        "label": 0,
+        "name": "healthy_031.jpg",
+        "sourceId": "AIHub153:c25_20201210_0002"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_032.jpg",
+        "label": 0,
+        "name": "healthy_032.jpg",
+        "sourceId": "AIHub153:b02_20201207_0007"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_033.jpg",
+        "label": 0,
+        "name": "healthy_033.jpg",
+        "sourceId": "AIHub153:c15_20201210_0002"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_034.jpg",
+        "label": 0,
+        "name": "healthy_034.jpg",
+        "sourceId": "AIHub153:c15_20201210_0007"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_035.jpg",
+        "label": 0,
+        "name": "healthy_035.jpg",
+        "sourceId": "AIHub153:c15_20201218_0005"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_036.jpg",
+        "label": 0,
+        "name": "healthy_036.jpg",
+        "sourceId": "AIHub153:c15_20201218_0011"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_037.jpg",
+        "label": 0,
+        "name": "healthy_037.jpg",
+        "sourceId": "AIHub153:c15_20201218_0016"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_038.jpg",
+        "label": 0,
+        "name": "healthy_038.jpg",
+        "sourceId": "AIHub153:c15_20201218_0020"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_039.jpg",
+        "label": 0,
+        "name": "healthy_039.jpg",
+        "sourceId": "AIHub153:c18_20201207_0002"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_040.jpg",
+        "label": 0,
+        "name": "healthy_040.jpg",
+        "sourceId": "AIHub153:c18_20201207_0009"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_041.jpg",
+        "label": 0,
+        "name": "healthy_041.jpg",
+        "sourceId": "AIHub153:c18_20201207_0015"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_042.jpg",
+        "label": 0,
+        "name": "healthy_042.jpg",
+        "sourceId": "AIHub153:c18_20201208_0003"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_043.jpg",
+        "label": 0,
+        "name": "healthy_043.jpg",
+        "sourceId": "AIHub153:c18_20201208_0013"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_044.jpg",
+        "label": 0,
+        "name": "healthy_044.jpg",
+        "sourceId": "AIHub153:c24_20201210_0003"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_045.jpg",
+        "label": 0,
+        "name": "healthy_045.jpg",
+        "sourceId": "AIHub153:c25_20201215_0000"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_046.jpg",
+        "label": 0,
+        "name": "healthy_046.jpg",
+        "sourceId": "AIHub153:c34_20201208_0005"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_047.jpg",
+        "label": 0,
+        "name": "healthy_047.jpg",
+        "sourceId": "AIHub153:c35_20201208_0005"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_048.jpg",
+        "label": 0,
+        "name": "healthy_048.jpg",
+        "sourceId": "AIHub153:c37_20201208_0000"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_049.jpg",
+        "label": 0,
+        "name": "healthy_049.jpg",
+        "sourceId": "AIHub153:c37_20201208_0004"
+      },
+      {
+        "url": "/personal-python-examples/train/healthy_050.jpg",
+        "label": 0,
+        "name": "healthy_050.jpg",
+        "sourceId": "AIHub153:c37_20201208_0008"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_001.jpg",
+        "label": 1,
+        "name": "diseased_001.jpg",
+        "sourceId": "AIHub71451:딸기_설향_역병_01_001_221015154643"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_002.jpg",
+        "label": 1,
+        "name": "diseased_002.jpg",
+        "sourceId": "AIHub71451:딸기_설향_역병_01_001_221015154643"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_003.jpg",
+        "label": 1,
+        "name": "diseased_003.jpg",
+        "sourceId": "AIHub71451:딸기_설향_역병_01_001_221015154643"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_004.jpg",
+        "label": 1,
+        "name": "diseased_004.jpg",
+        "sourceId": "AIHub71451:딸기_설향_역병_01_001_221015154643"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_005.jpg",
+        "label": 1,
+        "name": "diseased_005.jpg",
+        "sourceId": "AIHub71451:딸기_설향_역병_01_001_221015154643"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_006.jpg",
+        "label": 1,
+        "name": "diseased_006.jpg",
+        "sourceId": "AIHub153:6135w_20201116_3"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_007.jpg",
+        "label": 1,
+        "name": "diseased_007.jpg",
+        "sourceId": "AIHub153:3742w_20201126_27"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_008.jpg",
+        "label": 1,
+        "name": "diseased_008.jpg",
+        "sourceId": "AIHub153:3742w_20201207_117"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_009.jpg",
+        "label": 1,
+        "name": "diseased_009.jpg",
+        "sourceId": "AIHub153:3742w_20201209_134"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_010.jpg",
+        "label": 1,
+        "name": "diseased_010.jpg",
+        "sourceId": "AIHub153:3742w_20201210_143"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_011.jpg",
+        "label": 1,
+        "name": "diseased_011.jpg",
+        "sourceId": "AIHub153:2653w_20201116_3"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_012.jpg",
+        "label": 1,
+        "name": "diseased_012.jpg",
+        "sourceId": "AIHub153:3321w_20201116_5"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_013.jpg",
+        "label": 1,
+        "name": "diseased_013.jpg",
+        "sourceId": "AIHub153:3742w_20201204_98"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_014.jpg",
+        "label": 1,
+        "name": "diseased_014.jpg",
+        "sourceId": "AIHub153:1886w_20201126_29"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_015.jpg",
+        "label": 1,
+        "name": "diseased_015.jpg",
+        "sourceId": "AIHub153:1886w_20201204_106"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_016.jpg",
+        "label": 1,
+        "name": "diseased_016.jpg",
+        "sourceId": "AIHub153:3108w_20201127_36"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_017.jpg",
+        "label": 1,
+        "name": "diseased_017.jpg",
+        "sourceId": "AIHub153:1886w_20201202_54"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_018.jpg",
+        "label": 1,
+        "name": "diseased_018.jpg",
+        "sourceId": "AIHub153:1886w_20201203_73"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_019.jpg",
+        "label": 1,
+        "name": "diseased_019.jpg",
+        "sourceId": "AIHub153:1886w_20201203_77"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_020.jpg",
+        "label": 1,
+        "name": "diseased_020.jpg",
+        "sourceId": "AIHub153:2653w_20201202_57"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_021.jpg",
+        "label": 1,
+        "name": "diseased_021.jpg",
+        "sourceId": "AIHub153:2653w_20201203_71"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_022.jpg",
+        "label": 1,
+        "name": "diseased_022.jpg",
+        "sourceId": "AIHub153:2653w_20201204_100"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_023.jpg",
+        "label": 1,
+        "name": "diseased_023.jpg",
+        "sourceId": "AIHub153:2653w_20201204_79"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_024.jpg",
+        "label": 1,
+        "name": "diseased_024.jpg",
+        "sourceId": "AIHub153:2653w_20201204_88"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_025.jpg",
+        "label": 1,
+        "name": "diseased_025.jpg",
+        "sourceId": "AIHub153:2653w_20201204_95"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_026.jpg",
+        "label": 1,
+        "name": "diseased_026.jpg",
+        "sourceId": "AIHub153:3108w_20201126_26"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_027.jpg",
+        "label": 1,
+        "name": "diseased_027.jpg",
+        "sourceId": "AIHub153:3108w_20201203_64"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_028.jpg",
+        "label": 1,
+        "name": "diseased_028.jpg",
+        "sourceId": "AIHub153:3108w_20201203_70"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_029.jpg",
+        "label": 1,
+        "name": "diseased_029.jpg",
+        "sourceId": "AIHub153:3248b_20201204_92"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_030.jpg",
+        "label": 1,
+        "name": "diseased_030.jpg",
+        "sourceId": "AIHub153:3321w_20201203_67"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_031.jpg",
+        "label": 1,
+        "name": "diseased_031.jpg",
+        "sourceId": "AIHub153:3321w_20201207_106"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_032.jpg",
+        "label": 1,
+        "name": "diseased_032.jpg",
+        "sourceId": "AIHub153:3321w_20201207_108"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_033.jpg",
+        "label": 1,
+        "name": "diseased_033.jpg",
+        "sourceId": "AIHub153:3742w_20201120_18"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_034.jpg",
+        "label": 1,
+        "name": "diseased_034.jpg",
+        "sourceId": "AIHub153:3742w_20201204_101"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_035.jpg",
+        "label": 1,
+        "name": "diseased_035.jpg",
+        "sourceId": "AIHub153:4660w_20201120_17"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_036.jpg",
+        "label": 1,
+        "name": "diseased_036.jpg",
+        "sourceId": "AIHub153:6135w_20201120_16"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_037.jpg",
+        "label": 1,
+        "name": "diseased_037.jpg",
+        "sourceId": "AIHub153:6135w_20201130_47"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_038.jpg",
+        "label": 1,
+        "name": "diseased_038.jpg",
+        "sourceId": "AIHub153:3321w_20201202_53"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_039.jpg",
+        "label": 1,
+        "name": "diseased_039.jpg",
+        "sourceId": "AIHub153:3321w_20201210_149"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_040.jpg",
+        "label": 1,
+        "name": "diseased_040.jpg",
+        "sourceId": "AIHub71451:딸기_설향_잎끝마름_27_016_221017150521"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_041.jpg",
+        "label": 1,
+        "name": "diseased_041.jpg",
+        "sourceId": "AIHub71451:딸기_설향_잎끝마름_27_016_221017150521"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_042.jpg",
+        "label": 1,
+        "name": "diseased_042.jpg",
+        "sourceId": "AIHub71451:딸기_설향_시들음병_07_021_220813072855"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_043.jpg",
+        "label": 1,
+        "name": "diseased_043.jpg",
+        "sourceId": "AIHub71451:딸기_설향_시들음병_07_021_220813072855"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_044.jpg",
+        "label": 1,
+        "name": "diseased_044.jpg",
+        "sourceId": "AIHub71451:딸기_설향_시들음병_07_021_220813072855"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_045.jpg",
+        "label": 1,
+        "name": "diseased_045.jpg",
+        "sourceId": "AIHub71451:딸기_설향_시들음병_07_021_220824152855"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_046.jpg",
+        "label": 1,
+        "name": "diseased_046.jpg",
+        "sourceId": "AIHub71451:딸기_설향_시들음병_07_021_220824152855"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_047.jpg",
+        "label": 1,
+        "name": "diseased_047.jpg",
+        "sourceId": "AIHub71451:딸기_설향_시들음병_07_021_220824152855"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_048.jpg",
+        "label": 1,
+        "name": "diseased_048.jpg",
+        "sourceId": "AIHub71451:딸기_설향_시들음병_07_021_220803112855"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_049.jpg",
+        "label": 1,
+        "name": "diseased_049.jpg",
+        "sourceId": "AIHub71451:딸기_설향_황화_23_006_220908093503"
+      },
+      {
+        "url": "/personal-python-examples/train/diseased_050.jpg",
+        "label": 1,
+        "name": "diseased_050.jpg",
+        "sourceId": "AIHub71451:딸기_설향_황화_23_006_220913073503"
+      }
+    ],
+    "validation": [
+      {
+        "url": "/personal-python-examples/validation/healthy_001.jpg",
+        "label": 0,
+        "name": "healthy_001.jpg",
+        "sourceId": "AIHub153:c37_20201208_0001"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_002.jpg",
+        "label": 0,
+        "name": "healthy_002.jpg",
+        "sourceId": "AIHub153:c25_20201210_0109"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_003.jpg",
+        "label": 0,
+        "name": "healthy_003.jpg",
+        "sourceId": "AIHub153:c15_20201210_0006"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_004.jpg",
+        "label": 0,
+        "name": "healthy_004.jpg",
+        "sourceId": "AIHub153:c18_20201207_0005"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_005.jpg",
+        "label": 0,
+        "name": "healthy_005.jpg",
+        "sourceId": "AIHub153:c35_20201208_0130"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_006.jpg",
+        "label": 0,
+        "name": "healthy_006.jpg",
+        "sourceId": "AIHub153:c25_20201208_0248"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_007.jpg",
+        "label": 0,
+        "name": "healthy_007.jpg",
+        "sourceId": "AIHub153:c24_20201209_0110"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_008.jpg",
+        "label": 0,
+        "name": "healthy_008.jpg",
+        "sourceId": "AIHub153:c24_20201211_0004"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_009.jpg",
+        "label": 0,
+        "name": "healthy_009.jpg",
+        "sourceId": "AIHub153:c25_20201208_0345"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_010.jpg",
+        "label": 0,
+        "name": "healthy_010.jpg",
+        "sourceId": "AIHub153:c16_20201110_0015"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_011.jpg",
+        "label": 0,
+        "name": "healthy_011.jpg",
+        "sourceId": "AIHub153:c18_20201208_0215"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_012.jpg",
+        "label": 0,
+        "name": "healthy_012.jpg",
+        "sourceId": "AIHub153:b01_20201209_0019"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_013.jpg",
+        "label": 0,
+        "name": "healthy_013.jpg",
+        "sourceId": "AIHub153:b06_20201111_0467"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_014.jpg",
+        "label": 0,
+        "name": "healthy_014.jpg",
+        "sourceId": "AIHub153:a06_20201027_0161"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_015.jpg",
+        "label": 0,
+        "name": "healthy_015.jpg",
+        "sourceId": "AIHub153:c18_20201208_0229"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_016.jpg",
+        "label": 0,
+        "name": "healthy_016.jpg",
+        "sourceId": "AIHub153:b02_20201030_0213"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_017.jpg",
+        "label": 0,
+        "name": "healthy_017.jpg",
+        "sourceId": "AIHub153:b01_20201209_0023"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_018.jpg",
+        "label": 0,
+        "name": "healthy_018.jpg",
+        "sourceId": "AIHub153:c18_20201208_0136"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_019.jpg",
+        "label": 0,
+        "name": "healthy_019.jpg",
+        "sourceId": "AIHub153:c25_20201211_0068"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_020.jpg",
+        "label": 0,
+        "name": "healthy_020.jpg",
+        "sourceId": "AIHub153:c15_20201218_0004"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_021.jpg",
+        "label": 0,
+        "name": "healthy_021.jpg",
+        "sourceId": "AIHub153:b02_20201207_0057"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_022.jpg",
+        "label": 0,
+        "name": "healthy_022.jpg",
+        "sourceId": "AIHub153:c25_20201208_0033"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_023.jpg",
+        "label": 0,
+        "name": "healthy_023.jpg",
+        "sourceId": "AIHub153:c34_20201208_0215"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_024.jpg",
+        "label": 0,
+        "name": "healthy_024.jpg",
+        "sourceId": "AIHub153:c25_20201208_0030"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_025.jpg",
+        "label": 0,
+        "name": "healthy_025.jpg",
+        "sourceId": "AIHub153:c15_20201218_0039"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_026.jpg",
+        "label": 0,
+        "name": "healthy_026.jpg",
+        "sourceId": "AIHub153:b02_20201030_0461"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_027.jpg",
+        "label": 0,
+        "name": "healthy_027.jpg",
+        "sourceId": "AIHub153:c16_20201028_0009"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_028.jpg",
+        "label": 0,
+        "name": "healthy_028.jpg",
+        "sourceId": "AIHub153:b02_20201207_0133"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_029.jpg",
+        "label": 0,
+        "name": "healthy_029.jpg",
+        "sourceId": "AIHub153:c35_20201208_0307"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_030.jpg",
+        "label": 0,
+        "name": "healthy_030.jpg",
+        "sourceId": "AIHub153:b01_20201209_0020"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_031.jpg",
+        "label": 0,
+        "name": "healthy_031.jpg",
+        "sourceId": "AIHub153:c18_20201207_0013"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_032.jpg",
+        "label": 0,
+        "name": "healthy_032.jpg",
+        "sourceId": "AIHub153:b01_20201209_0032"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_033.jpg",
+        "label": 0,
+        "name": "healthy_033.jpg",
+        "sourceId": "AIHub153:c14_20201102_0026"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_034.jpg",
+        "label": 0,
+        "name": "healthy_034.jpg",
+        "sourceId": "AIHub153:a03_20201029_0070"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_035.jpg",
+        "label": 0,
+        "name": "healthy_035.jpg",
+        "sourceId": "AIHub153:c24_20201216_0070"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_036.jpg",
+        "label": 0,
+        "name": "healthy_036.jpg",
+        "sourceId": "AIHub153:a04_20201005_0005"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_037.jpg",
+        "label": 0,
+        "name": "healthy_037.jpg",
+        "sourceId": "AIHub153:c34_20201208_0152"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_038.jpg",
+        "label": 0,
+        "name": "healthy_038.jpg",
+        "sourceId": "AIHub153:a04_20201027_0139"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_039.jpg",
+        "label": 0,
+        "name": "healthy_039.jpg",
+        "sourceId": "AIHub153:b02_20201030_0143"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_040.jpg",
+        "label": 0,
+        "name": "healthy_040.jpg",
+        "sourceId": "AIHub153:b01_20201209_0030"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_041.jpg",
+        "label": 0,
+        "name": "healthy_041.jpg",
+        "sourceId": "AIHub153:c24_20201216_0036"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_042.jpg",
+        "label": 0,
+        "name": "healthy_042.jpg",
+        "sourceId": "AIHub153:a03_20201109_0303"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_043.jpg",
+        "label": 0,
+        "name": "healthy_043.jpg",
+        "sourceId": "AIHub153:a04_20201027_0076"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_044.jpg",
+        "label": 0,
+        "name": "healthy_044.jpg",
+        "sourceId": "AIHub153:c24_20201209_0003"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_045.jpg",
+        "label": 0,
+        "name": "healthy_045.jpg",
+        "sourceId": "AIHub153:c25_20201208_0233"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_046.jpg",
+        "label": 0,
+        "name": "healthy_046.jpg",
+        "sourceId": "AIHub153:b02_20201030_0120"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_047.jpg",
+        "label": 0,
+        "name": "healthy_047.jpg",
+        "sourceId": "AIHub153:c24_20201208_0169"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_048.jpg",
+        "label": 0,
+        "name": "healthy_048.jpg",
+        "sourceId": "AIHub153:b02_20201207_0005"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_049.jpg",
+        "label": 0,
+        "name": "healthy_049.jpg",
+        "sourceId": "AIHub153:b01_20201209_0029"
+      },
+      {
+        "url": "/personal-python-examples/validation/healthy_050.jpg",
+        "label": 0,
+        "name": "healthy_050.jpg",
+        "sourceId": "AIHub153:c16_20201028_0039"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_001.jpg",
+        "label": 1,
+        "name": "diseased_001.jpg",
+        "sourceId": "AIHub153:3108w_20201126_28"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_002.jpg",
+        "label": 1,
+        "name": "diseased_002.jpg",
+        "sourceId": "AIHub153:6135w_20201204_92"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_003.jpg",
+        "label": 1,
+        "name": "diseased_003.jpg",
+        "sourceId": "AIHub153:3248b_20201207_115"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_004.jpg",
+        "label": 1,
+        "name": "diseased_004.jpg",
+        "sourceId": "AIHub153:3742w_20201207_118"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_005.jpg",
+        "label": 1,
+        "name": "diseased_005.jpg",
+        "sourceId": "AIHub153:6135w_20201130_44"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_006.jpg",
+        "label": 1,
+        "name": "diseased_006.jpg",
+        "sourceId": "AIHub153:4660w_20201203_62"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_007.jpg",
+        "label": 1,
+        "name": "diseased_007.jpg",
+        "sourceId": "AIHub153:3108w_20201204_78"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_008.jpg",
+        "label": 1,
+        "name": "diseased_008.jpg",
+        "sourceId": "AIHub153:3321w_20201209_135"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_009.jpg",
+        "label": 1,
+        "name": "diseased_009.jpg",
+        "sourceId": "AIHub153:3742w_20201202_53"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_010.jpg",
+        "label": 1,
+        "name": "diseased_010.jpg",
+        "sourceId": "AIHub153:3108w_20201123_24"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_011.jpg",
+        "label": 1,
+        "name": "diseased_011.jpg",
+        "sourceId": "AIHub153:3248b_20201127_42"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_012.jpg",
+        "label": 1,
+        "name": "diseased_012.jpg",
+        "sourceId": "AIHub153:3321w_20201207_124"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_013.jpg",
+        "label": 1,
+        "name": "diseased_013.jpg",
+        "sourceId": "AIHub153:1886w_20201127_36"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_014.jpg",
+        "label": 1,
+        "name": "diseased_014.jpg",
+        "sourceId": "AIHub153:3248b_20201204_91"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_015.jpg",
+        "label": 1,
+        "name": "diseased_015.jpg",
+        "sourceId": "AIHub153:2653w_20201203_75"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_016.jpg",
+        "label": 1,
+        "name": "diseased_016.jpg",
+        "sourceId": "AIHub153:1886w_20201127_42"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_017.jpg",
+        "label": 1,
+        "name": "diseased_017.jpg",
+        "sourceId": "AIHub153:3742w_20201204_91"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_018.jpg",
+        "label": 1,
+        "name": "diseased_018.jpg",
+        "sourceId": "AIHub153:3248b_20201207_116"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_019.jpg",
+        "label": 1,
+        "name": "diseased_019.jpg",
+        "sourceId": "AIHub153:2653w_20201203_76"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_020.jpg",
+        "label": 1,
+        "name": "diseased_020.jpg",
+        "sourceId": "AIHub153:3742w_20201202_51"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_021.jpg",
+        "label": 1,
+        "name": "diseased_021.jpg",
+        "sourceId": "AIHub153:3248b_20201204_79"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_022.jpg",
+        "label": 1,
+        "name": "diseased_022.jpg",
+        "sourceId": "AIHub153:3742w_20201203_77"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_023.jpg",
+        "label": 1,
+        "name": "diseased_023.jpg",
+        "sourceId": "AIHub153:3742w_20201210_158"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_024.jpg",
+        "label": 1,
+        "name": "diseased_024.jpg",
+        "sourceId": "AIHub153:1886w_20201118_11"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_025.jpg",
+        "label": 1,
+        "name": "diseased_025.jpg",
+        "sourceId": "AIHub153:3742w_20201116_4"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_026.jpg",
+        "label": 1,
+        "name": "diseased_026.jpg",
+        "sourceId": "AIHub153:1886w_20201204_90"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_027.jpg",
+        "label": 1,
+        "name": "diseased_027.jpg",
+        "sourceId": "AIHub153:6135w_20201207_112"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_028.jpg",
+        "label": 1,
+        "name": "diseased_028.jpg",
+        "sourceId": "AIHub153:2653w_20201202_52"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_029.jpg",
+        "label": 1,
+        "name": "diseased_029.jpg",
+        "sourceId": "AIHub153:3108w_20201120_16"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_030.jpg",
+        "label": 1,
+        "name": "diseased_030.jpg",
+        "sourceId": "AIHub153:1886w_20201203_68"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_031.jpg",
+        "label": 1,
+        "name": "diseased_031.jpg",
+        "sourceId": "AIHub153:6135w_20201207_121"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_032.jpg",
+        "label": 1,
+        "name": "diseased_032.jpg",
+        "sourceId": "AIHub153:3248b_20201204_82"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_033.jpg",
+        "label": 1,
+        "name": "diseased_033.jpg",
+        "sourceId": "AIHub153:3248b_20201204_98"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_034.jpg",
+        "label": 1,
+        "name": "diseased_034.jpg",
+        "sourceId": "AIHub153:3321w_20201126_33"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_035.jpg",
+        "label": 1,
+        "name": "diseased_035.jpg",
+        "sourceId": "AIHub153:2653w_20201123_23"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_036.jpg",
+        "label": 1,
+        "name": "diseased_036.jpg",
+        "sourceId": "AIHub153:3742w_20201204_83"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_037.jpg",
+        "label": 1,
+        "name": "diseased_037.jpg",
+        "sourceId": "AIHub153:4660w_20201116_6"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_038.jpg",
+        "label": 1,
+        "name": "diseased_038.jpg",
+        "sourceId": "AIHub153:6135w_20201209_129"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_039.jpg",
+        "label": 1,
+        "name": "diseased_039.jpg",
+        "sourceId": "AIHub153:3248b_20201204_81"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_040.jpg",
+        "label": 1,
+        "name": "diseased_040.jpg",
+        "sourceId": "AIHub153:3108w_20201203_77"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_041.jpg",
+        "label": 1,
+        "name": "diseased_041.jpg",
+        "sourceId": "AIHub153:1886w_20201123_26"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_042.jpg",
+        "label": 1,
+        "name": "diseased_042.jpg",
+        "sourceId": "AIHub153:3108w_20201207_115"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_043.jpg",
+        "label": 1,
+        "name": "diseased_043.jpg",
+        "sourceId": "AIHub153:2653w_20201203_68"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_044.jpg",
+        "label": 1,
+        "name": "diseased_044.jpg",
+        "sourceId": "AIHub153:2653w_20201123_24"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_045.jpg",
+        "label": 1,
+        "name": "diseased_045.jpg",
+        "sourceId": "AIHub153:2653w_20201209_136"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_046.jpg",
+        "label": 1,
+        "name": "diseased_046.jpg",
+        "sourceId": "AIHub153:3248b_20201203_76"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_047.jpg",
+        "label": 1,
+        "name": "diseased_047.jpg",
+        "sourceId": "AIHub153:6135w_20201210_139"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_048.jpg",
+        "label": 1,
+        "name": "diseased_048.jpg",
+        "sourceId": "AIHub153:3248b_20201116_2"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_049.jpg",
+        "label": 1,
+        "name": "diseased_049.jpg",
+        "sourceId": "AIHub153:3321w_20201123_25"
+      },
+      {
+        "url": "/personal-python-examples/validation/diseased_050.jpg",
+        "label": 1,
+        "name": "diseased_050.jpg",
+        "sourceId": "AIHub153:3108w_20201203_71"
+      }
+    ],
+    "test": [
+      {
+        "url": "/personal-python-examples/test/healthy_001.jpg",
+        "label": 0,
+        "name": "healthy_001.jpg",
+        "sourceId": "AIHub153:c24_20201211_0026"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_002.jpg",
+        "label": 0,
+        "name": "healthy_002.jpg",
+        "sourceId": "AIHub153:c18_20201207_0187"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_003.jpg",
+        "label": 0,
+        "name": "healthy_003.jpg",
+        "sourceId": "AIHub153:c37_20201208_0003"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_004.jpg",
+        "label": 0,
+        "name": "healthy_004.jpg",
+        "sourceId": "AIHub153:c25_20201211_0086"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_005.jpg",
+        "label": 0,
+        "name": "healthy_005.jpg",
+        "sourceId": "AIHub153:c14_20201026_0009"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_006.jpg",
+        "label": 0,
+        "name": "healthy_006.jpg",
+        "sourceId": "AIHub153:c15_20201218_0017"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_007.jpg",
+        "label": 0,
+        "name": "healthy_007.jpg",
+        "sourceId": "AIHub153:b01_20201209_0006"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_008.jpg",
+        "label": 0,
+        "name": "healthy_008.jpg",
+        "sourceId": "AIHub153:b01_20201209_0003"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_009.jpg",
+        "label": 0,
+        "name": "healthy_009.jpg",
+        "sourceId": "AIHub153:b01_20201209_0025"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_010.jpg",
+        "label": 0,
+        "name": "healthy_010.jpg",
+        "sourceId": "AIHub153:c25_20201210_0276"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_011.jpg",
+        "label": 0,
+        "name": "healthy_011.jpg",
+        "sourceId": "AIHub153:c25_20201210_0174"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_012.jpg",
+        "label": 0,
+        "name": "healthy_012.jpg",
+        "sourceId": "AIHub153:a03_20201109_0205"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_013.jpg",
+        "label": 0,
+        "name": "healthy_013.jpg",
+        "sourceId": "AIHub153:c25_20201208_0117"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_014.jpg",
+        "label": 0,
+        "name": "healthy_014.jpg",
+        "sourceId": "AIHub153:c35_20201208_0000"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_015.jpg",
+        "label": 0,
+        "name": "healthy_015.jpg",
+        "sourceId": "AIHub153:a04_20201027_0172"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_016.jpg",
+        "label": 0,
+        "name": "healthy_016.jpg",
+        "sourceId": "AIHub153:c18_20201208_0016"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_017.jpg",
+        "label": 0,
+        "name": "healthy_017.jpg",
+        "sourceId": "AIHub153:c18_20201208_0010"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_018.jpg",
+        "label": 0,
+        "name": "healthy_018.jpg",
+        "sourceId": "AIHub153:c24_20201211_0019"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_019.jpg",
+        "label": 0,
+        "name": "healthy_019.jpg",
+        "sourceId": "AIHub153:c15_20201210_0003"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_020.jpg",
+        "label": 0,
+        "name": "healthy_020.jpg",
+        "sourceId": "AIHub153:c24_20201209_0004"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_021.jpg",
+        "label": 0,
+        "name": "healthy_021.jpg",
+        "sourceId": "AIHub153:c24_20201211_0014"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_022.jpg",
+        "label": 0,
+        "name": "healthy_022.jpg",
+        "sourceId": "AIHub153:c35_20201208_0009"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_023.jpg",
+        "label": 0,
+        "name": "healthy_023.jpg",
+        "sourceId": "AIHub153:c18_20201207_0310"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_024.jpg",
+        "label": 0,
+        "name": "healthy_024.jpg",
+        "sourceId": "AIHub153:c37_20201208_0006"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_025.jpg",
+        "label": 0,
+        "name": "healthy_025.jpg",
+        "sourceId": "AIHub153:c37_20201208_0005"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_026.jpg",
+        "label": 0,
+        "name": "healthy_026.jpg",
+        "sourceId": "AIHub153:c34_20201208_0000"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_027.jpg",
+        "label": 0,
+        "name": "healthy_027.jpg",
+        "sourceId": "AIHub153:c24_20201210_0004"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_028.jpg",
+        "label": 0,
+        "name": "healthy_028.jpg",
+        "sourceId": "AIHub153:c15_20201215_0000"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_029.jpg",
+        "label": 0,
+        "name": "healthy_029.jpg",
+        "sourceId": "AIHub153:c25_20201208_0010"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_030.jpg",
+        "label": 0,
+        "name": "healthy_030.jpg",
+        "sourceId": "AIHub153:c14_20201026_0020"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_031.jpg",
+        "label": 0,
+        "name": "healthy_031.jpg",
+        "sourceId": "AIHub153:c18_20201207_0001"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_032.jpg",
+        "label": 0,
+        "name": "healthy_032.jpg",
+        "sourceId": "AIHub153:c24_20201211_0008"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_033.jpg",
+        "label": 0,
+        "name": "healthy_033.jpg",
+        "sourceId": "AIHub153:c18_20201207_0014"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_034.jpg",
+        "label": 0,
+        "name": "healthy_034.jpg",
+        "sourceId": "AIHub153:c18_20201208_0002"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_035.jpg",
+        "label": 0,
+        "name": "healthy_035.jpg",
+        "sourceId": "AIHub153:c17_20201027_0047"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_036.jpg",
+        "label": 0,
+        "name": "healthy_036.jpg",
+        "sourceId": "AIHub153:c24_20201211_0003"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_037.jpg",
+        "label": 0,
+        "name": "healthy_037.jpg",
+        "sourceId": "AIHub153:c18_20201207_0006"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_038.jpg",
+        "label": 0,
+        "name": "healthy_038.jpg",
+        "sourceId": "AIHub153:c18_20201207_0294"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_039.jpg",
+        "label": 0,
+        "name": "healthy_039.jpg",
+        "sourceId": "AIHub153:b06_20201111_0382"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_040.jpg",
+        "label": 0,
+        "name": "healthy_040.jpg",
+        "sourceId": "AIHub153:a03_20201109_0233"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_041.jpg",
+        "label": 0,
+        "name": "healthy_041.jpg",
+        "sourceId": "AIHub153:c18_20201208_0000"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_042.jpg",
+        "label": 0,
+        "name": "healthy_042.jpg",
+        "sourceId": "AIHub153:b01_20201209_0017"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_043.jpg",
+        "label": 0,
+        "name": "healthy_043.jpg",
+        "sourceId": "AIHub153:c24_20201209_0010"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_044.jpg",
+        "label": 0,
+        "name": "healthy_044.jpg",
+        "sourceId": "AIHub153:c25_20201207_0259"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_045.jpg",
+        "label": 0,
+        "name": "healthy_045.jpg",
+        "sourceId": "AIHub153:c18_20201207_0146"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_046.jpg",
+        "label": 0,
+        "name": "healthy_046.jpg",
+        "sourceId": "AIHub153:c18_20201208_0268"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_047.jpg",
+        "label": 0,
+        "name": "healthy_047.jpg",
+        "sourceId": "AIHub153:b01_20201209_0034"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_048.jpg",
+        "label": 0,
+        "name": "healthy_048.jpg",
+        "sourceId": "AIHub153:b02_20201207_0004"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_049.jpg",
+        "label": 0,
+        "name": "healthy_049.jpg",
+        "sourceId": "AIHub153:c18_20201207_0208"
+      },
+      {
+        "url": "/personal-python-examples/test/healthy_050.jpg",
+        "label": 0,
+        "name": "healthy_050.jpg",
+        "sourceId": "AIHub153:c35_20201208_0002"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_001.jpg",
+        "label": 1,
+        "name": "diseased_001.jpg",
+        "sourceId": "AIHub153:3742w_20201204_97"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_002.jpg",
+        "label": 1,
+        "name": "diseased_002.jpg",
+        "sourceId": "AIHub153:3248b_20201204_80"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_003.jpg",
+        "label": 1,
+        "name": "diseased_003.jpg",
+        "sourceId": "AIHub153:6135w_20201203_66"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_004.jpg",
+        "label": 1,
+        "name": "diseased_004.jpg",
+        "sourceId": "AIHub153:1886w_20201204_105"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_005.jpg",
+        "label": 1,
+        "name": "diseased_005.jpg",
+        "sourceId": "AIHub153:3321w_20201202_49"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_006.jpg",
+        "label": 1,
+        "name": "diseased_006.jpg",
+        "sourceId": "AIHub153:6135w_20201207_113"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_007.jpg",
+        "label": 1,
+        "name": "diseased_007.jpg",
+        "sourceId": "AIHub153:3108w_20201120_19"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_008.jpg",
+        "label": 1,
+        "name": "diseased_008.jpg",
+        "sourceId": "AIHub153:1886w_20201204_83"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_009.jpg",
+        "label": 1,
+        "name": "diseased_009.jpg",
+        "sourceId": "AIHub153:6135w_20201203_63"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_010.jpg",
+        "label": 1,
+        "name": "diseased_010.jpg",
+        "sourceId": "AIHub153:6135w_20201204_103"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_011.jpg",
+        "label": 1,
+        "name": "diseased_011.jpg",
+        "sourceId": "AIHub153:2653w_20201120_15"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_012.jpg",
+        "label": 1,
+        "name": "diseased_012.jpg",
+        "sourceId": "AIHub153:3248b_20201207_117"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_013.jpg",
+        "label": 1,
+        "name": "diseased_013.jpg",
+        "sourceId": "AIHub153:6135w_20201203_74"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_014.jpg",
+        "label": 1,
+        "name": "diseased_014.jpg",
+        "sourceId": "AIHub153:2653w_20201204_98"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_015.jpg",
+        "label": 1,
+        "name": "diseased_015.jpg",
+        "sourceId": "AIHub153:6135w_20201207_107"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_016.jpg",
+        "label": 1,
+        "name": "diseased_016.jpg",
+        "sourceId": "AIHub153:6135w_20201210_146"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_017.jpg",
+        "label": 1,
+        "name": "diseased_017.jpg",
+        "sourceId": "AIHub153:3321w_20201120_19"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_018.jpg",
+        "label": 1,
+        "name": "diseased_018.jpg",
+        "sourceId": "AIHub153:2653w_20201202_56"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_019.jpg",
+        "label": 1,
+        "name": "diseased_019.jpg",
+        "sourceId": "AIHub153:4660w_20201203_71"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_020.jpg",
+        "label": 1,
+        "name": "diseased_020.jpg",
+        "sourceId": "AIHub153:3742w_20201209_130"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_021.jpg",
+        "label": 1,
+        "name": "diseased_021.jpg",
+        "sourceId": "AIHub153:3248b_20201204_103"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_022.jpg",
+        "label": 1,
+        "name": "diseased_022.jpg",
+        "sourceId": "AIHub153:2653w_20201209_130"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_023.jpg",
+        "label": 1,
+        "name": "diseased_023.jpg",
+        "sourceId": "AIHub153:4660w_20201204_79"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_024.jpg",
+        "label": 1,
+        "name": "diseased_024.jpg",
+        "sourceId": "AIHub153:3321w_20201204_85"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_025.jpg",
+        "label": 1,
+        "name": "diseased_025.jpg",
+        "sourceId": "AIHub153:3108w_20201210_149"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_026.jpg",
+        "label": 1,
+        "name": "diseased_026.jpg",
+        "sourceId": "AIHub153:1886w_20201203_66"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_027.jpg",
+        "label": 1,
+        "name": "diseased_027.jpg",
+        "sourceId": "AIHub153:6135w_20201127_34"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_028.jpg",
+        "label": 1,
+        "name": "diseased_028.jpg",
+        "sourceId": "AIHub153:3742w_20201203_68"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_029.jpg",
+        "label": 1,
+        "name": "diseased_029.jpg",
+        "sourceId": "AIHub153:2653w_20201116_2"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_030.jpg",
+        "label": 1,
+        "name": "diseased_030.jpg",
+        "sourceId": "AIHub153:2653w_20201127_40"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_031.jpg",
+        "label": 1,
+        "name": "diseased_031.jpg",
+        "sourceId": "AIHub153:4660w_20201126_27"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_032.jpg",
+        "label": 1,
+        "name": "diseased_032.jpg",
+        "sourceId": "AIHub153:3248b_20201207_110"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_033.jpg",
+        "label": 1,
+        "name": "diseased_033.jpg",
+        "sourceId": "AIHub153:3108w_20201130_44"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_034.jpg",
+        "label": 1,
+        "name": "diseased_034.jpg",
+        "sourceId": "AIHub153:2653w_20201120_20"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_035.jpg",
+        "label": 1,
+        "name": "diseased_035.jpg",
+        "sourceId": "AIHub153:6135w_20201204_99"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_036.jpg",
+        "label": 1,
+        "name": "diseased_036.jpg",
+        "sourceId": "AIHub153:6135w_20201203_61"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_037.jpg",
+        "label": 1,
+        "name": "diseased_037.jpg",
+        "sourceId": "AIHub153:3742w_20201203_74"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_038.jpg",
+        "label": 1,
+        "name": "diseased_038.jpg",
+        "sourceId": "AIHub153:3108w_20201203_72"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_039.jpg",
+        "label": 1,
+        "name": "diseased_039.jpg",
+        "sourceId": "AIHub153:3321w_20201209_137"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_040.jpg",
+        "label": 1,
+        "name": "diseased_040.jpg",
+        "sourceId": "AIHub153:3742w_20201210_152"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_041.jpg",
+        "label": 1,
+        "name": "diseased_041.jpg",
+        "sourceId": "AIHub153:3321w_20201130_46"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_042.jpg",
+        "label": 1,
+        "name": "diseased_042.jpg",
+        "sourceId": "AIHub153:6135w_20201207_111"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_043.jpg",
+        "label": 1,
+        "name": "diseased_043.jpg",
+        "sourceId": "AIHub153:6135w_20201209_128"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_044.jpg",
+        "label": 1,
+        "name": "diseased_044.jpg",
+        "sourceId": "AIHub153:6135w_20201120_13"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_045.jpg",
+        "label": 1,
+        "name": "diseased_045.jpg",
+        "sourceId": "AIHub153:3321w_20201207_107"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_046.jpg",
+        "label": 1,
+        "name": "diseased_046.jpg",
+        "sourceId": "AIHub153:3108w_20201202_57"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_047.jpg",
+        "label": 1,
+        "name": "diseased_047.jpg",
+        "sourceId": "AIHub153:6135w_20201204_84"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_048.jpg",
+        "label": 1,
+        "name": "diseased_048.jpg",
+        "sourceId": "AIHub153:3742w_20201123_23"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_049.jpg",
+        "label": 1,
+        "name": "diseased_049.jpg",
+        "sourceId": "AIHub153:3248b_20201126_33"
+      },
+      {
+        "url": "/personal-python-examples/test/diseased_050.jpg",
+        "label": 1,
+        "name": "diseased_050.jpg",
+        "sourceId": "AIHub153:3248b_20201127_35"
+      }
+    ]
+  }
+}

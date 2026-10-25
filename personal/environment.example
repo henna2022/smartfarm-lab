@@ -1,0 +1,6 @@
+# Add these separately to .env.local; never replace the school's existing values.
+# A NEW Supabase project, never NEXT_PUBLIC_EDU_SUPABASE_URL.
+PERSONAL_SUPABASE_URL=https://YOUR-PERSONAL-PROJECT.supabase.co
+PERSONAL_SUPABASE_SERVICE_KEY=sb_secret_YOUR_SERVER_ONLY_KEY
+# Exact public origin of this app (localhost is supported for browser development).
+PERSONAL_APP_ORIGIN=http://127.0.0.1:3002

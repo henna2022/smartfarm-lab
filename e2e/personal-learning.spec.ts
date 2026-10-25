@@ -55,7 +55,8 @@ test("개인 홈의 세 과정과 학교 방 선택 경로가 공존한다", asy
 
 test("키트 준비는 브라우저 기록이며 실제 연결로 표시되지 않는다", async ({ page }) => {
   await page.goto("/learn/kit");
-  await expect(page.getByText("개인 키트 · 아직 연결되지 않았어요")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "내 키트 연결하기" })).toBeVisible();
+  await expect(page.getByText("실제 키트 연결됨", { exact: true })).toHaveCount(0);
   await page.getByLabel("나의 농장 이름").fill("창가의 실험 농장");
   const checks = page.getByRole("checkbox");
   await expect(checks).toHaveCount(3);
@@ -63,7 +64,8 @@ test("키트 준비는 브라우저 기록이며 실제 연결로 표시되지 �
   await page.reload();
   await expect(page.getByLabel("나의 농장 이름")).toHaveValue("창가의 실험 농장");
   for (let i = 0; i < 3; i++) await expect(checks.nth(i)).toBeChecked();
-  await expect(page.getByText("개인 키트 · 아직 연결되지 않았어요")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "내 키트 연결하기" })).toBeVisible();
+  await expect(page.getByText("실제 키트 연결됨", { exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "키트 알아보기 미션" }).click();
   await expect(page.getByRole("button", { name: "준비 내용 확인하기" })).toBeEnabled();
 });
@@ -250,7 +252,7 @@ test("저장이 제한되면 임시 저장을 알리고 같은 페이지 세션�
   });
   await page.goto("/learn/kit");
   await expect(page.getByText("임시 저장 · 새로고침 주의")).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("새로고침하면 진행이 사라질 수 있어요");
+  await expect(page.getByRole("status").filter({ hasText: "새로고침하면 진행이 사라질 수 있어요" })).toBeVisible();
   await page.getByLabel("나의 농장 이름").fill("임시로 기억하는 농장");
   await page.getByRole("checkbox").first().check();
   await page.getByRole("link", { name: "키트 알아보기 미션" }).click();
