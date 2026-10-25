@@ -413,7 +413,6 @@
   .teacher-flow > li:first-child .chip-btn { display: block; margin: 2mm 0; }
   .board-layout .section-title { margin-top: 5mm; }
   .appendix-technical .mini-row { padding-top: 3mm; padding-bottom: 3mm; }
-  .migration-air .mini-row { padding-top: 5mm; padding-bottom: 5mm; }
   .answers-air .steps > li + li { margin-top: 14pt; }
   .answers-air .callout { padding: 6mm; }
 
@@ -518,6 +517,13 @@
     padding: 6mm;
   }
   .timing-recovery .callout > ol.steps > li + li { margin-top: 7mm; }
+
+  a.toc-row, a.page-ref { color: inherit; text-decoration: none; }
+  a.page-ref { color: var(--g1); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  h2.chapter-head { font-size: inherit; font-weight: inherit; margin: 0 0 7px; }
+  .compact-toc .toc-row { padding: 2.1mm 0; }
+  .compact-toc .toc-title-txt { font-size: 10pt; }
+
 </style>
 </head>
 <body>
@@ -553,18 +559,18 @@
 <div class="page-inner">
 <h1 class="toc-title">목차</h1>
 <div class="toc-list">
-<div class="toc-row" data-toc-target="ch1"><span class="toc-num">1.</span><span class="toc-title-txt">시스템 한눈에</span><span class="toc-desc">수업 흐름 · 구성 요소 · 체험 모드</span><span class="toc-leader"></span><span class="toc-page">3</span></div>
-<div class="toc-row" data-toc-target="ch2"><span class="toc-num">2.</span><span class="toc-title-txt">수업 전 준비</span><span class="toc-desc">기술 담당자 · 선생님 체크리스트</span><span class="toc-leader"></span><span class="toc-page">5</span></div>
-<div class="toc-row" data-toc-target="ch3"><span class="toc-num">3.</span><span class="toc-title-txt">접속과 방 배정</span><span class="toc-desc">아이콘으로 열기 · 방 고르기 · 재배정</span><span class="toc-leader"></span><span class="toc-page">8</span></div>
-<div class="toc-row" data-toc-target="ch4"><span class="toc-num">4.</span><span class="toc-title-txt">화면 구성</span><span class="toc-desc">허브 · STEP 1~4 · AI 성능 대결 · 골든벨</span><span class="toc-leader"></span><span class="toc-page">10</span></div>
-<div class="toc-row" data-toc-target="ch5"><span class="toc-num">5.</span><span class="toc-title-txt">수업 진행</span><span class="toc-desc">시간 배분(비중) · 자르는 순서</span><span class="toc-leader"></span><span class="toc-page">24</span></div>
-<div class="toc-row" data-toc-target="ch6"><span class="toc-num">6.</span><span class="toc-title-txt">선생님 화면</span><span class="toc-desc">보드 현황 · 리더보드 · AI 성능 대결 · 초기화 · 테스트 모드</span><span class="toc-leader"></span><span class="toc-page">26</span></div>
-<div class="toc-row" data-toc-target="ch7"><span class="toc-num">7.</span><span class="toc-title-txt">문제 해결</span><span class="toc-desc">증상별 조치</span><span class="toc-leader"></span><span class="toc-page">32</span></div>
-<div class="toc-row" data-toc-target="ch8"><span class="toc-num">8.</span><span class="toc-title-txt">부록</span><span class="toc-desc">문서 지도 · 기술 담당자 카드</span><span class="toc-leader"></span><span class="toc-page">36</span></div>
+<a class="toc-row" data-toc-target="ch1" href="#ch1"><span class="toc-num">1.</span><span class="toc-title-txt">시스템 한눈에</span><span class="toc-desc">수업 흐름 · 구성 요소 · 체험 모드</span><span class="toc-leader"></span><span class="toc-page">3</span></a>
+<a class="toc-row" data-toc-target="ch2" href="#ch2"><span class="toc-num">2.</span><span class="toc-title-txt">수업 전 준비</span><span class="toc-desc">선생님 체크리스트 · PC 설치</span><span class="toc-leader"></span><span class="toc-page">5</span></a>
+<a class="toc-row" data-toc-target="ch3" href="#ch3"><span class="toc-num">3.</span><span class="toc-title-txt">접속과 방 배정</span><span class="toc-desc">아이콘으로 열기 · 방 고르기 · 재배정</span><span class="toc-leader"></span><span class="toc-page">8</span></a>
+<a class="toc-row" data-toc-target="ch4" href="#ch4"><span class="toc-num">4.</span><span class="toc-title-txt">화면 구성</span><span class="toc-desc">허브 · STEP 1~4 · AI 성능 대결 · 골든벨</span><span class="toc-leader"></span><span class="toc-page">10</span></a>
+<a class="toc-row" data-toc-target="ch5" href="#ch5"><span class="toc-num">5.</span><span class="toc-title-txt">수업 진행</span><span class="toc-desc">시간 배분(비중) · 자르는 순서</span><span class="toc-leader"></span><span class="toc-page">24</span></a>
+<a class="toc-row" data-toc-target="ch6" href="#ch6"><span class="toc-num">6.</span><span class="toc-title-txt">선생님 화면</span><span class="toc-desc">보드 현황 · 리더보드 · AI 성능 대결 · 초기화 · 테스트 모드</span><span class="toc-leader"></span><span class="toc-page">26</span></a>
+<a class="toc-row" data-toc-target="ch7" href="#ch7"><span class="toc-num">7.</span><span class="toc-title-txt">문제 해결</span><span class="toc-desc">증상별 조치</span><span class="toc-leader"></span><span class="toc-page">32</span></a>
+<a class="toc-row" data-toc-target="ch8" href="#ch8"><span class="toc-num">8.</span><span class="toc-title-txt">부록</span><span class="toc-desc">수업 자료 찾기</span><span class="toc-leader"></span><span class="toc-page">36</span></a>
 </div>
 <div class="callout toc-callout">
 <span class="callout-title">이 문서 읽는 법</span>
-「기술 담당자」 묶음은 서버·데이터베이스·보드 담당 몫이라 선생님은 건너뛰어도 됩니다.
+<a href="#quickstart" class="page-ref" data-page-ref="quickstart">처음 맡는 선생님: 첫 수업 진행 순서 <span class="ref-page"></span></a>부터 읽습니다. 수업 중에는 다음 쪽 세부 목차에서 필요한 화면으로 이동합니다. 준비물은 2장, 직접 따라 하는 문제 해결은 7장에서 찾습니다.
 </div>
 </div>
 <div class="footer">
@@ -576,9 +582,11 @@
 <!-- ============================================================ -->
 <!-- 1장 시스템 한눈에 -->
 <!-- ============================================================ -->
+<div class="page " data-nav="contents-detail"><div class="page-inner"><h2 class="chapter-head"><span class="chapter-chip">안내</span><span class="chapter-title">필요한 화면 바로 찾기</span></h2><div class="hairline"></div><div class="toc-list compact-toc"><a class="toc-row" data-toc-target="quickstart" href="#quickstart"><span class="toc-title-txt">첫 수업 진행 순서</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="ch2" href="#ch2"><span class="toc-title-txt">수업 전 준비</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="ch3" href="#ch3"><span class="toc-title-txt">접속과 방 배정</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="ch4" href="#ch4"><span class="toc-title-txt">허브와 진행도</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="step1" href="#step1"><span class="toc-title-txt">STEP 1 날씨 · 견본 인증키</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="step2" href="#step2"><span class="toc-title-txt">STEP 2 잎·딸기 모델</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="camera" href="#camera"><span class="toc-title-txt">카메라 판정 · 웹캠이 안 될 때</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="ai-concepts" href="#ai-concepts"><span class="toc-title-txt">AI 개념 그림</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="step3" href="#step3"><span class="toc-title-txt">STEP 3 보드·센서</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="sql" href="#sql"><span class="toc-title-txt">SQL 입력과 실행</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="step4" href="#step4"><span class="toc-title-txt">STEP 4 자동화</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="battle-rules" href="#battle-rules"><span class="toc-title-txt">대결 규칙</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="tune" href="#tune"><span class="toc-title-txt">내 AI 성능 검토하기</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="battle" href="#battle"><span class="toc-title-txt">대결 시작과 채점</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="lesson-plan" href="#lesson-plan"><span class="toc-title-txt">시간 예시 · 공통과 선택 심화</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="codes" href="#codes"><span class="toc-title-txt">자리 코드표 인쇄</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="reset" href="#reset"><span class="toc-title-txt">초기화 · 수업 후 정리</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="test" href="#test"><span class="toc-title-txt">테스트 모드</span><span class="toc-leader"></span><span class="toc-page"></span></a><a class="toc-row" data-toc-target="ch7" href="#ch7"><span class="toc-title-txt">문제 해결</span><span class="toc-leader"></span><span class="toc-page"></span></a></div></div><div class="footer"><span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span><span class="right"><span class="page-num"></span> / <span class="page-total"></span></span></div></div>
+<div class="page " data-nav="quickstart"><div class="page-inner"><h2 class="chapter-head"><span class="chapter-chip">안내</span><span class="chapter-title">첫 수업 진행 순서</span></h2><div class="hairline"></div><table class="doc-table"><tr><th style="width:22%">순서</th><th>할 일 · 확인</th></tr><tr><td><b>1 · 전날</b></td><td><a href="#ch2" class="page-ref" data-page-ref="ch2">선생님 체크리스트 <span class="ref-page"></span></a>로 장비·인쇄물을 준비합니다. 실습 주소를 열어 방 번호와 웹캠 화면을 확인합니다.</td></tr><tr><td><b>2 · 시간 정하기</b></td><td><a href="#lesson-plan" class="page-ref" data-page-ref="lesson-plan">시간 예시와 공통 완료 기준 <span class="ref-page"></span></a>을 보고 선택 심화 범위를 정합니다. 처음에는 공통 활동으로 리허설합니다.</td></tr><tr><td><b>3 · 수업 직전</b></td><td><a href="#reset" class="page-ref" data-page-ref="reset">실습 데이터 초기화 <span class="ref-page"></span></a> → <a href="#codes" class="page-ref" data-page-ref="codes">자리 코드표 배부 <span class="ref-page"></span></a> → 견본 키 칠판 게시 → 물통·호스 확인.</td></tr><tr><td><b>4 · 학생 접속</b></td><td><a href="#ch3" class="page-ref" data-page-ref="ch3">방 번호 선택 <span class="ref-page"></span></a> 후 보드 스티커와 대조합니다. 각자 허브의 「이 방 초기화」를 한 번 하고 같은 방을 다시 고릅니다.</td></tr><tr><td><b>5 · 실습 진행</b></td><td>날씨 → 잎·딸기 학습 → 카메라 판정 → 보드 제어·조회 → 자동화 → 검토·대결 순서입니다. <a href="#lesson-plan" class="page-ref" data-page-ref="lesson-plan">단계별 확인 기준 <span class="ref-page"></span></a>으로 관찰합니다.</td></tr><tr><td><b>6 · 막혔을 때</b></td><td>화면의 오류를 읽고 두 번 고쳐도 안 되면 손을 들게 합니다. <a href="#ch7" class="page-ref" data-page-ref="ch7">문제 해결 <span class="ref-page"></span></a>에 따라 견본·체험 모드로 이어갑니다.</td></tr><tr><td><b>7 · 수업 종료</b></td><td><a href="#reset" class="page-ref" data-page-ref="reset">실습 데이터 초기화 <span class="ref-page"></span></a>로 자동화를 끕니다. 실행하지 못해도 보드 전원은 반드시 끕니다. 각 학생 PC에서 「모든 방 초기화」 후 물통·호스를 정리합니다.</td></tr></table><div class="callout mt-4"><span class="callout-title">진행도와 활동 완료는 다릅니다</span>4/4는 연결 조건을 채웠다는 표시입니다. STEP 3는 첫 측정값만 받아도 올라갑니다. LCD 변경·핀 기록·센서 관찰·SQL 조회까지 확인합니다.</div></div><div class="footer"><span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span><span class="right"><span class="page-num"></span> / <span class="page-total"></span></span></div></div>
 <div class="page system-data" data-chapter="ch1">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">1.</span><span class="chapter-title">시스템 한눈에</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">1.</span><span class="chapter-title">시스템 한눈에</span></h2>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>수업 흐름</div>
 <div class="flow-row journey">
@@ -601,7 +609,7 @@
 </table>
 <ul class="dot-list mt-4">
 <li>STEP 1~4를 모두 마치면(허브 4/4) <b>AI 성능 대결</b>이 열립니다. 들어가는 버튼은 STEP 4 화면에 있습니다</li>
-<li>진행 위치는 방별로 저장되어 새로고침해도 이어집니다</li>
+<li>진행 위치는 방별로 저장됩니다. 단, STEP 2 ①~④에서는 사진·학습이 사라질 수 있으므로 새로고침하지 않습니다</li>
 </ul>
 <p class="fig-label">그림 1 · 데이터가 흐르는 길</p>
 <div class="capture-card diagram-pair" style="width:150mm">
@@ -617,14 +625,14 @@
 
 <div class="page system-diagrams system-desk">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">1.</span><span class="chapter-title">시스템 한눈에 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">1.</span><span class="chapter-title">준비물과 체험 모드</span></h2>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>구성 요소</div>
 <table class="doc-table">
 <tr><th style="width:34%">구성 요소</th><th>역할</th></tr>
-<tr><td><b>웹앱</b> (Vercel)</td><td>학생 실습 화면, 선생님 화면(<span class="chip-code">/teacher</span>)</td></tr>
+<tr><td><b>실습 웹사이트</b></td><td>학생 실습 화면, 선생님 화면(<span class="chip-code">/teacher</span>)</td></tr>
 <tr><td><b>스마트팜 보드(ESP32)</b> <span class="nowrap">(학생용 15대)</span></td><td>온도 · 습도 · 흙 수분 · 밝기 측정, LED · 환기팬 · 물펌프 원격 제어, 자동화가 켜지면 기준값으로 직접 판단</td></tr>
-<tr><td><b>교육용 데이터 저장소</b> (Supabase)</td><td>측정값 · 제어 상태 · 자동화 기준값 · 리더보드 · AI 성능 대결 순위 저장</td></tr>
+<tr><td><b>실습 기록 저장소</b></td><td>측정값 · 제어 상태 · 자동화 기준값 · 리더보드 · AI 성능 대결 순위 저장</td></tr>
 <tr><td><b>기상청 API</b></td><td>STEP 1 실제 날씨 제공, 인증키는 서버에 저장</td></tr>
 <tr><td><b>브라우저 AI 학습</b></td><td>학생 PC 크롬 안에서 전이학습(잎 질병 · 딸기 익음 두 모델), 사진은 서버로 보내지 않음</td></tr>
 </table>
@@ -633,8 +641,8 @@
 <img alt="책상 위 구성 그림. 보드에 온습도 센서, 조도센서, LCD, 흙 수분 센서, 물펌프, 환기팬, LED" src="../guide-img/desk.png"/>
 </div>
 <div class="callout mt-3">
-<span class="callout-title">키 · 보드 · 웹캠이 없을 때</span>
-서버에 기상청 키가 없으면 STEP 1, 보드가 응답하지 않으면 STEP 3 · 4가 <b>체험 모드</b>로 이어 갑니다. 웹캠을 쓸 수 없으면 STEP 2 카메라 판정은 <b>견본 사진</b>으로 합니다.
+<span class="callout-title">실물 장비나 연결이 없을 때</span>
+날씨를 받지 못하면 STEP 1의 <b>체험 모드로 진행</b>을 누릅니다. 보드가 응답하지 않으면 STEP 3 · 4의 체험 안내를 따릅니다. 웹캠이 없으면 STEP 2에서 <b>견본 사진으로 판정</b>을 누릅니다. 체험 모드는 화면 속 값으로 연습하며 실물 보드를 움직이지 않습니다.
 </div>
 </div>
 <div class="footer">
@@ -646,50 +654,21 @@
 <!-- ============================================================ -->
 <!-- 2장 수업 전 준비 -->
 <!-- ============================================================ -->
-<div class="page tech-list balanced-page" data-chapter="ch2">
-<div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">2.</span><span class="chapter-title">수업 전 준비</span></div>
-<div class="hairline"></div>
-<div class="section-title"><span class="bar"></span>기술 담당자가 할 일 (수업 전날까지)</div>
-<ul class="checklist">
-<li><span class="mark">✓</span><span><b>migration 011 실행 (필수).</b> STEP 4 자동화 칸. 결과 줄 「4 · 4 · 0」 확인. 순서는 011 → 앱 배포 → 펌웨어 굽기(바뀌어도 멈추지 않음).</span></li>
-<li><span class="mark">✓</span><span><b>migration 012 실행 (필수).</b> AI 성능 대결 순위 표(battle_scores). 앱 배포 뒤 실행(순서가 바뀌어도 안전).</span></li>
-<li><span class="mark">✓</span><span><b>migration 013 실행 (선택).</b> 「내 AI 성능 검토하기」 제한 시간 설정 표(class_settings). 앱 배포 뒤 실행하고 <span class="chip-code">SELECT tune_minutes FROM class_settings;</span>로 확인합니다. 실행하지 않으면 제한 시간은 5분입니다.</span></li>
-<li><span class="mark">✓</span><span><b>펌웨어 STEP 4판으로 굽기.</b> 학생용 15대(1~15번).<br/><span class="chip-code">cd firmware &amp;&amp; ./scripts/flash_edu.sh 1 15</span></span></li>
-<li><span class="mark">✓</span><span><b>조도센서 15대 장착 확인.</b> <span class="chip-code">/control/auto</span>에서 센서(GPIO 35)를 손으로 가리면 밝기가 20% 아래로 떨어지는지 봅니다.</span></li>
-<li><span class="mark">✓</span><span><b>migration 003 · 007 · 010 (필수, 이미 했으면 넘김).</b> 004 · 006 권장, 005 선택은 8장 카드. 008 · 009는 이제 쓰지 않습니다.</span></li>
-<li><span class="mark">✓</span><span><b>환경변수 확인.</b> <span class="chip-code">KMA_SERVICE_KEY</span> · <span class="chip-code">EDU_RESET_PIN</span> · <span class="chip-code">EDU_SUPABASE_SERVICE_KEY</span>(AI 성능 대결 필수) · <span class="chip-code">EDU_TEST_PIN</span> · <span class="chip-code">EDU_TEST_SECRET</span>. 등록 뒤 재배포.</span></li>
-<li><span class="mark">✓</span><span><b>테스트 모드 · 초기화 비밀번호를 선생님에게 전달.</b></span></li>
-</ul>
-<div class="callout warn mt-6">
-<span class="callout-title">PIN · 비밀번호 값</span>
-<ul class="dot-list">
-<li>PIN · 비밀번호 값은 이 문서에 적지 않습니다</li>
-<li>배포 환경변수(8장)에만, 코드 기본값과 다른 값으로 등록합니다</li>
-<li>값이 적힌 교사용 문서는 학생 책상에 두지 않습니다</li>
-</ul>
-</div>
-</div>
-<div class="footer">
-<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
-<span class="right"><span class="page-num">5</span> / <span class="page-total">1</span></span>
-</div>
-</div>
-
+<div class="page " data-chapter="ch2"><div class="page-inner"><h2 class="chapter-head"><span class="chapter-chip">2.</span><span class="chapter-title">수업 전 준비: 선생님 체크리스트</span></h2><div class="hairline"></div><table class="doc-table"><tr><th style="width:22%">순서</th><th>할 일 · 확인</th></tr><tr><td><b>전날 · 접속 확인</b></td><td>크롬에서 <b>doctor-green-edu.vercel.app/control</b>을 엽니다. 보드 스티커와 같은 방 번호를 고른 뒤 STEP 1 날씨와 STEP 2 웹캠 화면을 확인합니다.</td></tr><tr><td><b>전날 · 자리 점검</b></td><td>보드 번호와 좌석을 맞추고 USB 웹캠·인터넷을 확인합니다. 호스는 화분으로 향하게 고정하고 흙 수분 센서는 흙에 꽂습니다.</td></tr><tr><td><b>전날 · 인쇄물</b></td><td>활동지·방배정표·딸기 익음 사진(자리마다 컬러)을 준비합니다. 다음 쪽 준비 그림과 PC 설치 안내를 함께 봅니다.</td></tr><tr><td><b>수업 직전 · 초기화</b></td><td><a href="#reset" class="page-ref" data-page-ref="reset">실습 데이터 초기화 <span class="ref-page"></span></a>를 실행합니다. 이전 반의 공동 기록과 자동화가 정리됩니다. 초기화가 안 되면 6장의 대체 정리 순서를 따릅니다.</td></tr><tr><td><b>수업 직전 · 코드</b></td><td><a href="#codes" class="page-ref" data-page-ref="codes">자리 코드표 <span class="ref-page"></span></a>를 오늘 날짜로 뽑아 잘라 배부합니다. <a href="#timer" class="page-ref" data-page-ref="timer">검토 제한 시간 <span class="ref-page"></span></a>도 정합니다(기본 5분).</td></tr><tr><td><b>수업 직전 · 칠판</b></td><td>견본 값 <b>RAIMSMARTFARM2026</b>을 적습니다. 학생은 <span class="chip-code">KMA_SERVICE_KEY=</span> 뒤에 이 값을 입력합니다.</td></tr></table><div class="callout mt-4"><span class="callout-title">시작 전 성공 기준</span>각 자리에서 모종이 웹캠에 보이고, 보드 LCD에 이름과 온습도가 보입니다. 안 되는 자리는 미리 파악해 견본 사진·체험 모드로 진행합니다.</div></div><div class="footer"><span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span><span class="right"><span class="page-num"></span> / <span class="page-total"></span></span></div></div>
 <div class="page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">2.</span><span class="chapter-title">수업 전 준비 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">2.</span><span class="chapter-title">준비와 마무리 한눈에</span></h2>
 <div class="hairline"></div>
 <p class="fig-label">그림 3 · 준비 시간표</p>
 <div class="capture-card">
-<img alt="수업 전 준비 시간표 그림. 전날 기술 담당자, 전날 선생님, 수업 직전, 수업 후" src="../guide-img/prep.png"/>
+<img alt="수업 준비와 마무리 그림. 전날 준비물, 전날 실행 확인, 수업 직전, 수업 후" src="../guide-img/prep.png"/>
 </div>
 <div class="callout mt-4">
 <span class="callout-title">자동화는 수업 뒤 켠 채 남습니다</span>
 <ul class="dot-list">
 <li>STEP 4에서 켠 자동화는 대결 · 골든벨 동안에도 돕니다</li>
 <li>흙 수분 기준을 높인 자리는 한 번 마를 때 모두 3번까지(사이 3분) 물을 줄 수 있습니다</li>
-<li>수업 뒤 「실습 데이터 초기화」가 모든 보드의 자동화를 끕니다</li>
+<li>수업 뒤 「실습 데이터 초기화」를 실행하고 보드 전원을 끕니다. 초기화가 안 되어도 전원은 반드시 끕니다</li>
 </ul>
 </div>
 </div>
@@ -701,12 +680,12 @@
 
 <div class="page balanced-page prep-air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">2.</span><span class="chapter-title">수업 전 준비 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">2.</span><span class="chapter-title">PC와 인쇄물 준비</span></h2>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>그 밖의 준비</div>
 <ul class="dot-list">
 <li>학생 1인당 PC 1대(태블릿 · 스마트폰은 쓰지 않음). 웹캠은 USB.</li>
-<li><b>시크릿 모드 금지, 최신 크롬.</b> STEP 2 두 모델이 브라우저(IndexedDB)에 저장됩니다.</li>
+<li><b>시크릿 모드 금지, 최신 크롬.</b> STEP 2 두 모델이 이 PC의 브라우저 저장 공간에 저장됩니다.</li>
 <li><b>앱 설치(전날, PC마다 한 번).</b> 크롬으로 <span class="chip-code">doctor-green-edu.vercel.app</span>을 열고 주소창 오른쪽 설치 아이콘을 누릅니다. 또는 크롬 메뉴(⋮)에서 「저장 및 공유」 → 「페이지를 앱으로 설치」. 바탕화면에 「스마트팜 실습실」 아이콘이 생깁니다.</li>
 <li><b>인쇄물</b>: 03 활동지(활동 1~5) · 05 방배정표(방 번호 1~15 = 보드 스티커 번호) · 09 딸기 익음 사진(예비, 자리마다 컬러 1장) · 자리 코드표(수업 날 아침, 코드가 날마다 바뀜)</li>
 <li>자리마다 딸기 모종(STEP 2 잎 · 딸기 촬영 대상). 모종에 없는 익음 단계는 09 딸기 익음 사진으로 찍습니다.</li>
@@ -716,7 +695,7 @@
 <ol class="steps">
 <li>크롬 주소창에 <span class="chip-code">doctor-green-edu.vercel.app/teacher</span></li>
 <li>또는 학생 허브 맨 아래 <span class="nowrap">「방별 리더보드 (선생님용)」</span> 링크</li>
-<li>비밀번호(테스트 모드 · 초기화 · 자리 코드표)는 수업 전날 기술 담당자에게 받아 둡니다</li>
+<li>초기화·자리 코드표·테스트 모드는 수업용 비밀번호가 필요합니다. 비밀번호를 모르면 방 선택·STEP 1~4 실습은 그대로 진행합니다. 대결 대신 STEP 2 평가 결과를 비교하고 마무리 퀴즈를 풉니다.</li>
 </ol>
 </div>
 <div class="footer">
@@ -730,7 +709,7 @@
 <!-- ============================================================ -->
 <div class="page access-layout balanced-page" data-chapter="ch3">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">3.</span><span class="chapter-title">접속과 방 배정</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">3.</span><span class="chapter-title">접속과 방 배정</span></h2>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>접속</div>
 <ol class="steps entry-cards">
@@ -756,7 +735,7 @@
 
 <div class="page room-details balanced-page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">3.</span><span class="chapter-title">접속과 방 배정 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">3.</span><span class="chapter-title">방을 잘못 골랐을 때</span></h2>
 <div class="hairline"></div>
 <div class="col-text-img page-leading-columns">
 <div>
@@ -788,7 +767,7 @@
 <!-- ============================================================ -->
 <div class="page" data-chapter="ch4">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 허브</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 허브</span></h2>
 <div class="hairline"></div>
 <span class="step-label">허브 · /control</span>
 <div class="cap-row" style="justify-content:center">
@@ -818,12 +797,12 @@
 
 <div class="page check-layout balanced-page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 허브 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">허브의 초기화와 선생님 메뉴</span></h2>
 <div class="hairline"></div>
 <ul class="dot-list">
 <li><b>① 진행도</b>: STEP 1~4를 마칠 때마다 오릅니다. 「AI 성능 대결 →」은 허브에 없고, STEP 4를 마치면 STEP 4 화면 제목 아래에 생깁니다.</li>
 <li><b>실습용 데이터베이스</b>: STEP 1~3이 만든 데이터(날씨 · 진단 · 카메라 판정 · 측정값)를 표로 보여 주는 칸입니다. STEP 3의 클라우드 데이터베이스와는 다릅니다.</li>
-<li><b>⑤ 이 방 초기화</b> (확인 창 1회, 되돌릴 수 없음): 이 PC의 이 방 기록을 지우고 방 선택 화면으로 돌아갑니다.<br/>지우는 것: STEP 연결 · 표, STEP 1 인증키, STEP 2 잎 · 딸기 모델, STEP 3 SQL · GPIO 기록, 위저드 위치<br/>남는 것: 서버 기록(리더보드 · AI 성능 대결 순위)</li>
+<li><b>⑤ 이 방 초기화</b> (확인 창 1회, 되돌릴 수 없음): 이 PC의 이 방 기록을 지우고 방 선택 화면으로 돌아갑니다.<br/>지우는 것: STEP 연결 · 표, STEP 1 인증키, STEP 2 잎 · 딸기 모델, STEP 3 SQL · GPIO 기록, 단계별 실습 위치<br/>남는 것: 서버 기록(리더보드 · AI 성능 대결 순위)</li>
 </ul>
 <div class="section-title"><span class="bar"></span>③ 「선생님 확인」 읽는 법</div>
 <p class="body-text">학생이 화면 위쪽 <span class="nowrap">「선생님 확인」</span>을 누르면 전체화면에 방 번호와 진행 코드가 뜹니다. 교사는 교실을 돌며 읽습니다.</p>
@@ -841,7 +820,7 @@
 <div class="mini-card-title">진행 코드 읽는 법 (예: R07-W1Y1S1A1)</div>
 <div class="mini-row"><span class="mini-label">R07</span><span>7번 방</span></div>
 <div class="mini-row"><span class="mini-label">W · Y · S · A</span><span>날씨 · AI · 센서 · 자동화 (STEP 1~4)</span></div>
-<div class="mini-row"><span class="mini-label">1 / 0</span><span>완료 / 아직</span></div>
+<div class="mini-row"><span class="mini-label">1 / 0</span><span>연결 / 미연결 (학습 활동 완료와는 다름)</span></div>
 </div>
 </div>
 <div class="footer">
@@ -852,7 +831,7 @@
 
 <div class="page wizard-overview">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 공통 화면</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 공통 화면</span></h2>
 <div class="hairline"></div>
 <p class="body-text">STEP 1~4 공통 화면입니다. 학생은 한 화면에 한 단계씩 풀고, 아래 ‹이전 · 다음›으로 넘깁니다.</p>
 <div class="capture-card cap-auto">
@@ -866,16 +845,16 @@
 </div>
 </div>
 
-<div class="page step-overview">
+<div data-nav="step1" class="page step-overview">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 1 · STEP 2</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 1 · STEP 2</span></h2>
 <div class="hairline"></div>
 <div class="instruction-stack">
 <div class="step-block">
 <span class="step-label">STEP 1 · 공공데이터 날씨</span>
 <ul class="dot-list">
 <li><b>3단계</b>:<div class="stage-grid"><div class="stage-cell">① 발급 절차</div><div class="stage-cell">② .env 만들기 <span class="chip-code">.env.local</span></div><div class="stage-cell">③ 실황 확인</div></div></li>
-<li>학생이 <span class="chip-code">KMA_SERVICE_KEY=&lt;인증키&gt;</span> 한 줄을 칩니다. 실제 기상청 호출은 서버에 등록된 키로 합니다.</li>
+<li>학생이 <span class="chip-code">KMA_SERVICE_KEY=RAIMSMARTFARM2026</span> 한 줄을 칩니다. 오늘은 인증키를 적는 형식을 익힙니다. 실제 날씨 요청은 서버에 미리 등록한 인증키로 합니다.</li>
 </ul>
 </div>
 <div class="step-block">
@@ -893,13 +872,13 @@
 </div>
 </div>
 
-<div class="page balanced-page learning-air">
+<div data-nav="step2" class="page balanced-page learning-air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 2 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">STEP 2 사진 수집과 학습 순서</span></h2>
 <div class="hairline"></div>
-<span class="step-label">모드 버튼 · 위저드 위</span>
+<span class="step-label">모드 버튼 · 단계별 실습 화면 위</span>
 <div class="capture-card cap-auto">
-<img alt="STEP 2 모드 버튼, 잎 질병 모델 정확도와 딸기 익음 모델 정확도" src="../guide-img/cap/cap-yolo-modes.png"/>
+<img alt="STEP 2 모드 버튼, 잎 질병 모델 정확도와 딸기 익음 모델 정확도" src="../guide-img/cap/cap-transfer-modes.png"/>
 <p class="capture-caption">「잎 질병 (2가지)」 · 「딸기 익음 (3단계)」, 오른쪽에 저장된 모델의 ⑤ 정확도(화면 예시)</p>
 </div>
 <div class="callout">
@@ -922,9 +901,9 @@
 </div>
 </div>
 
-<div class="page air">
+<div data-nav="camera" class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 2 카메라 판정</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 2 카메라 판정</span></h2>
 <div class="hairline"></div>
 <span class="step-label">잎 ⑩ · 딸기 ⑥ 카메라 판정 · 24~25장</span>
 <ol class="steps">
@@ -934,7 +913,7 @@
 <li>웹캠 사진 한 장을 두 모델이 각각 판정하고, camera_frames 표에 모델마다 한 줄씩 쌓입니다. 첫 판정에서 진행도 2/4</li>
 </ol>
 <div class="capture-card cap-auto">
-<img alt="카메라 판정 결과. 딸기 사진에 잎 질병 모델은 판단보류 학습 범위 밖, 딸기 익음 모델은 다 익음 신뢰도와 익음 정도, 아래 camera_frames 표 두 줄" src="../guide-img/cap/cap-yolo-camera.png"/>
+<img alt="카메라 판정 결과. 딸기 사진에 잎 질병 모델은 판단보류 학습 범위 밖, 딸기 익음 모델은 다 익음 신뢰도와 익음 정도, 아래 camera_frames 표 두 줄" src="../guide-img/cap/cap-transfer-camera.png"/>
 <p class="capture-caption">화면 예시 · 딸기 한 장을 찍은 결과. 위: 두 모델의 판정, 아래: camera_frames 표</p>
 </div>
 <ul class="dot-list">
@@ -951,7 +930,7 @@
 
 <div class="page air balanced-page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 카메라 판정 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">카메라가 안 될 때와 결과 읽기</span></h2>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>웹캠을 쓸 수 없는 자리</div>
 <ol class="steps">
@@ -967,7 +946,7 @@
 <div class="section-title"><span class="bar"></span>질문 대비</div>
 <div class="mini-card">
 <div class="mini-row"><span class="mini-label">영상이 저장되나요</span><span>아니요. 판정 기록 한 줄만 남습니다. 사진은 서버로 보내지 않습니다.</span></div>
-<div class="mini-row"><span class="mini-label">손을 찍으면</span><span>학습 범위 밖이라 판단보류로 답합니다.</span></div>
+<div class="mini-row"><span class="mini-label">손을 찍으면</span><span>보류하도록 설계했지만, 배운 대상과 다른 사진도 잘못 판정할 수 있습니다.</span></div>
 <div class="mini-row"><span class="mini-label">다 익은 딸기인데 100%가 아님</span><span>정상. 익음 정도는 세 단계 확률을 섞은 값이라, 반쯤 익음 확률이 조금만 있어도 100%보다 낮습니다.</span></div>
 </div>
 </div>
@@ -977,9 +956,9 @@
 </div>
 </div>
 
-<div class="page">
+<div data-nav="ai-concepts" class="page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 2 더 알아보기</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 2 더 알아보기</span></h2>
 <div class="hairline"></div>
 <p class="fig-label">그림 5 · AI를 가르치는 다섯 단계</p>
 <div class="capture-card diagram-overview" style="width:153mm">
@@ -1004,7 +983,7 @@
 
 <div class="page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 더 알아보기 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">AI 개념 그림으로 이해하기</span></h2>
 <div class="hairline"></div>
 <p class="fig-label">그림 8 · 외우기와 실력은 다르다</p>
 <div class="capture-card">
@@ -1023,9 +1002,9 @@
 </div>
 </div>
 
-<div class="page sensor-overview balanced-page">
+<div data-nav="step3" class="page sensor-overview balanced-page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 3</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 3</span></h2>
 <div class="hairline"></div>
 <div class="step-block">
 <span class="step-label">STEP 3 · IoT 센서 연결 · 26~30장</span>
@@ -1053,15 +1032,15 @@
 </div>
 </div>
 
-<div class="page air">
+<div data-nav="sql" class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 3 SQL 칸</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 3 SQL 칸</span></h2>
 <div class="hairline"></div>
 <ul class="dot-list">
 <li><b>빈 칸에는 판서 문장이 연한 회색으로 깔립니다</b>: 학생은 그 위에 따라 치고, <span class="chip-code">___</span> 자리(방 번호 · 이름 · 핀 · LIMIT)에 자기 값을 넣습니다. 오타가 난 줄은 회색이 사라집니다.</li>
 <li><b>여러 줄로 쳐도 됩니다</b>: Enter로 줄을 바꾸고, <span class="chip-btn">실행</span> 또는 Ctrl(⌘)+Enter로 실행합니다.</li>
 <li>한 줄 안에서 두 칸 띄우면 검사기가 오늘의 표기 약속(띄어쓰기 한 칸)과 다르다고 알려 줍니다(SQL 자체는 빈칸 수를 가리지 않음). 앱은 어긋난 지점만 짚어 줍니다.</li>
-<li><span class="chip-code">COUNT(*)</span> 문장은 판서에 없고, ⑥ 아래 「한 걸음 더」 칸의 예시로만 칩니다. SQL 칸에 SELECT C 까지 치면 회색 안내가 COUNT(*) 문장으로 바뀝니다.</li>
+<li><b>선택 심화:</b> <span class="chip-code">COUNT(*)</span> 문장은 판서에 없고, ⑥ 아래 「한 걸음 더」 칸의 예시로만 칩니다. SQL 칸에 SELECT C 까지 치면 회색 안내가 COUNT(*) 문장으로 바뀝니다.</li>
 </ul>
 <div class="capture-card cap-auto">
 <img alt="STEP 3 SQL 칸에 SELECT 문장을 세 줄로 친 모습과 결과 표 다섯 행" src="../guide-img/cap/cap-sensor-sql.png"/>
@@ -1074,9 +1053,9 @@
 </div>
 </div>
 
-<div class="page air">
+<div data-nav="step4" class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 4 미니 캡스톤 자동화</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 4 미니 캡스톤 자동화</span></h2>
 <div class="hairline"></div>
 <span class="step-label">STEP 4 · /control/auto · 31~33장</span>
 <div class="capture-card cap-auto">
@@ -1098,7 +1077,7 @@
 
 <div class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 4 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">STEP 4 반응 확인과 급수 대기</span></h2>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>보드가 판단하는 규칙</div>
 <p class="fig-label">그림 11 · 규칙 세 줄</p>
@@ -1119,7 +1098,7 @@
 </ol>
 <div class="callout warn">
 <span class="callout-title">체험 모드</span>
-보드가 조용하면 가짜 값으로 움직입니다. 보드가 살아나면 <span class="chip-btn">실물 보드 다시 찾기</span>.
+처음 열 때 보드를 찾지 못하면 체험 모드가 됩니다. 진행 중 끊기면 연결 안내의 <b>체험 모드로 전환</b>을 누릅니다. 버튼이 없으면 <a href="#automation-help" class="page-ref" data-page-ref="automation-help">자동화 문제 해결 <span class="ref-page"></span></a>의 대체 활동을 합니다.
 </div>
 </div>
 <div class="footer">
@@ -1128,9 +1107,9 @@
 </div>
 </div>
 
-<div class="page air battle-intro">
+<div data-nav="battle-rules" class="page air battle-intro">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (규칙 화면)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (규칙 화면)</span></h2>
 <div class="hairline"></div>
 <span class="step-label">규칙 화면 · /control/battle/intro · 34장</span>
 <div class="flow-row journey">
@@ -1155,9 +1134,9 @@
 </div>
 </div>
 
-<div class="page air tune-capture">
+<div data-nav="tune" class="page air tune-capture">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 내 AI 성능 검토하기</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 내 AI 성능 검토하기</span></h2>
 <div class="hairline"></div>
 <div class="capture-card cap-auto" data-max-width="144">
 <img alt="내 AI 성능 검토하기 화면. 위 ① 남은 시간과 대결 시작하기, ② 잎 모델 딸기 모델 탭, 왼쪽 설정(판단보류 기준, 반복 횟수, 학습률, 예비 사진, 카메라로 더 찍기)과 ③ 다시 학습하고 평가하기 · 기준만 바꿔 다시 평가하기 버튼, 오른쪽 ④ 대결에 쓰는 모델 점수, 평가 사진 판정, ⑤ 검토 기록 1회차 STEP 2 모델" src="../guide-img/cap/cap-tune.png"/>
@@ -1172,14 +1151,14 @@
 
 <div class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 내 AI 성능 검토하기 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">AI 설정 바꾸고 다시 평가하기</span></h2>
 <div class="hairline"></div>
-<ol class="steps">
+<ul class="dot-list">
 <li>들어가면 저장된 모델(STEP 2 모델)을 평가 사진으로 먼저 채점해 ⑤ 검토 기록 1회차로 남깁니다. 이 점수가 첫 최고 점수입니다</li>
-<li>② 탭마다 「판단보류 기준 신뢰도」(50~95%, −·+로 0.1%씩) · 「반복 횟수 (epoch)」(5~30) · 「학습률 (learningRate)」(0.0001~0.5) · 「예비 사진 더하기」(클래스마다 0~150장) · 「카메라로 더 찍기」를 바꿉니다</li>
+<li>② 잎·딸기 탭에서 「판단보류 기준 신뢰도」(50~95%, −·+로 0.1%씩) · 「반복 횟수 (epoch, 전체 사진을 배우는 바퀴 수)」(5~30) · 「학습률 (learningRate, 한 번에 바꾸는 폭)」(0.0001~0.5) · 「예비 사진 더하기」(클래스마다 0~150장) · 「카메라로 더 찍기」를 바꿉니다</li>
 <li>③ <span class="chip-btn">다시 학습하고 평가하기</span>는 견본 전체(잎은 ⑨ 보충 사진 포함)와 예비 사진, 찍은 사진으로 학습한 뒤 채점합니다. <span class="chip-btn">기준만 바꿔 다시 평가하기</span>는 학습 없이 바꾼 기준으로 다시 채점합니다</li>
 <li>④ 「대결에 쓰는 모델」의 「n점 / 100점」을 봅니다. 두 번째 평가부터 「이번 평가」 칸에 「맞힘 a · 판단보류 b · 틀림 c」가 나옵니다</li>
-</ol>
+</ul>
 <ul class="dot-list">
 <li><b>평가 사진</b>: 잎 20장(건강 10 · 병해 10) · 딸기 15장(단계마다 5). 학습 견본과 대결 시험지에 없는 사진이고, 채점은 대결과 같습니다. 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림</li>
 <li><b>저장</b>: 최고 점수를 넘을 때만 「최고 점수를 넘어 대결에 쓰는 모델로 저장했어요.」 모델이 STEP 2와 같은 자리에 판단보류 기준과 함께 저장되고, 대결은 그 기준으로 판정합니다. 넘지 못하면 「최고 점수를 넘지 못해 대결에 쓰는 모델은 그대로예요.」</li>
@@ -1196,7 +1175,7 @@
 
 <div class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 내 AI 성능 검토하기 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">검토 결과를 비교하는 질문</span></h2>
 <div class="hairline"></div>
 <div class="callout warn">
 <span class="callout-title">검토 뒤 STEP 2로 돌아가 다시 학습하지 않습니다</span>
@@ -1217,9 +1196,9 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page air battle-overview">
+<div data-nav="battle" class="page air battle-overview">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (대결 화면)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (대결 화면)</span></h2>
 <div class="hairline"></div>
 <span class="step-label">대결 화면 · /control/battle · 34장</span>
 <ul class="dot-list">
@@ -1248,9 +1227,9 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page air">
+<div data-nav="quiz" class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: AI 성능 대결 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">대결 결과와 마무리 퀴즈</span></h2>
 <div class="hairline"></div>
 <div class="capture-card cap-auto" data-max-width="128">
 <img alt="AI 성능 대결 채점 뒤 화면. 위에 두 모델 준비됨과 다시 도전 버튼, 100점 만점으로 환산한 점수 카드, 아래 잎 시험지 첫 줄 세 장의 판정과 맞힘 틀림 표시" src="../guide-img/cap/cap-battle.png"/>
@@ -1276,7 +1255,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <!-- ============================================================ -->
 <div class="page" data-chapter="ch5">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">5.</span><span class="chapter-title">수업 진행: 시간 배분</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">5.</span><span class="chapter-title">수업 진행: 시간 배분</span></h2>
 <div class="hairline"></div>
 <p class="body-text">수업 길이는 선생님마다 달라, 구간별 몫을 비중으로 적었습니다.</p>
 <div class="share-chart">
@@ -1302,14 +1281,15 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page schedule-notes timing-recovery balanced-page">
+<div class="page " data-nav="lesson-plan"><div class="page-inner"><h2 class="chapter-head"><span class="chapter-chip">5.</span><span class="chapter-title">수업 진행: 시간 예시와 완료 기준</span></h2><div class="hairline"></div><p class="body-text">아래는 <b>180분을 비중대로 나눈 리허설용 예시</b>입니다. 최소 수업시간이나 실측 결과가 아닙니다. 학생 수준과 PC 속도로 확인해 조정합니다.</p><table class="doc-table"><tr><th style="width:24%">구간</th><th style="width:12%">예시 분</th><th>공통으로 확인할 결과</th></tr><tr><td>도입 · STEP 1</td><td>9 + 9</td><td>방 번호·날씨 카드. 학생 입력과 실제 서버 인증키의 역할 구분</td></tr><tr><td>잎 모델</td><td>54</td><td>학습·평가, 설정 한 번 변경 비교, 데이터 실험 ①-A, 판단보류·편향 관찰</td></tr><tr><td>딸기 · 카메라</td><td>18</td><td>두 모델 평가 뒤 잎·딸기 판정. 신뢰도와 익음 정도 구분</td></tr><tr><td>STEP 3</td><td>36</td><td>LCD 변경·다섯 핀 기록·센서 변화·SELECT 결과 읽기</td></tr><tr><td>STEP 4</td><td>18</td><td>기준값 저장·반응 관찰. 보드 판단과 급수 3분 대기 이유 설명</td></tr><tr><td>검토 · 대결</td><td>18</td><td>설정 한 번 비교 후 대결. 맞힘·보류·틀림과 평가 사진의 역할 설명</td></tr><tr><td>마무리 · 휴식</td><td>9 + 9</td><td>골든벨·정리, 잎 모델 뒤 휴식. 합계 180분</td></tr></table><div class="callout mt-4"><span class="callout-title">공통과 선택 심화</span>공통 질문은 판단보류·오탐과 놓침·적은 시험 사진의 한계·보드 판단·급수 대기 이유입니다. 지표 식 입력, 곡선·비용표, 오차 범위 계산, COUNT(*)와 통신 원리는 선택 심화입니다. 선수지식은 영문 타이핑·사칙연산·백분율이며, 식과 제곱근 계산은 선택합니다.</div><p class="body-text mt-3">선택 심화는 대본·활동지에서 미리 표시해 둡니다. 점수 ± 1/√n은 어림이며 95%를 보장하지 않습니다. 활동지의 범위 안/밖 비교는 점수의 흔들림을 생각하는 질문으로만 사용하고, 성능 하락 여부를 O/X로 채점하지 않습니다.</p></div><div class="footer"><span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span><span class="right"><span class="page-num"></span> / <span class="page-total"></span></span></div></div>
+<div data-nav="cut" class="page schedule-notes timing-recovery balanced-page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">5.</span><span class="chapter-title">수업 진행: 밀릴 때 자르는 순서</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">5.</span><span class="chapter-title">수업 진행: 밀릴 때 자르는 순서</span></h2>
 <div class="hairline"></div>
 <table class="doc-table">
 <tr><th style="width:9%">순서</th><th>무엇을</th><th style="width:22%">구간</th></tr>
 <tr><td>1</td><td>실험 ①-B(라벨 오염)는 19장 화면으로 설명, 앱은 ①-A만</td><td>STEP 2 잎 모델</td></tr>
-<tr><td>2</td><td>(많이 밀렸을 때만) 실험 ④는 값을 한 번만 바꿔 학습, 나머지는 16장 시연 기록표로</td><td>STEP 2 잎 모델</td></tr>
+<tr><td>2</td><td>실험 ④는 값을 한 번 바꿔 비교하고, 추가 반복은 16장 시연 기록표로 설명</td><td>STEP 2 잎 모델</td></tr>
 <tr><td>3</td><td>휴식을 더 짧게</td><td>휴식</td></tr>
 <tr><td>4</td><td>GPIO 23번(펌프)은 실행하지 않고 29장 「나머지 네 핀 결과 보기」로 설명</td><td>STEP 3</td></tr>
 <tr><td>5</td><td>대결 재도전 생략, 전자칠판 순위만 짧게</td><td>AI 성능 대결</td></tr>
@@ -1318,10 +1298,10 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <div class="callout">
 <span class="callout-title">밀렸을 때</span>
 <ol class="steps">
-<li>먼저 여유를 쓰고, 그래도 모자라면 위 표의 1번부터 차례로 자릅니다. 그 자리에서 줄이고, 다음 구간에서 만회하지 않습니다</li>
-<li>점검은 네 번(괄호는 수업 시간 대비 누적 비중, 이때 수업 시간이 이 비중보다 많이 지났으면 밀린 것): 16장 실험 ④를 시작할 때(수업 시간의 약 27%) · 잎 모델을 마치고 쉬기 전(약 40%) · STEP 3를 시작할 때(약 55%) · STEP 4를 마칠 때(약 85%)</li>
-<li>자르지 않는 것: 설명 블록, 「한 걸음 더」(21 · 30 · 33장), 22장 편향 찾기, 23장 진짜 딸기 촬영, 24장 카메라 판정</li>
-<li>수업이 짧게 잡힌 날은 별도 판을 만들지 않고 이 순서로 줄입니다. 길게 잡힌 날은 남는 시간을 여유로 씁니다</li>
+<li>선택 심화를 빼고 여유를 씁니다. 그래도 밀리면 위 순서로 그 구간 안에서 줄입니다</li>
+<li>진도 점검 네 번(괄호는 누적 비중, 이보다 많이 지났으면 밀린 것): 16장 실험 ④를 시작할 때(수업 시간의 약 27%) · 잎 모델을 마치고 쉬기 전(약 40%) · STEP 3를 시작할 때(약 55%) · STEP 4를 마칠 때(약 85%)</li>
+<li>유지할 것: 핵심 설명과 공통 질문, 22장 편향 찾기, 23장 딸기 촬영, 24장 카메라 판정, 33장 보드 판단과 급수 대기 이유</li>
+<li>공통 활동만으로도 시간이 모자라면 두 회차로 나눕니다</li>
 </ol>
 </div>
 </div>
@@ -1331,9 +1311,9 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page manual-boards board-layout" data-chapter="ch6">
+<div data-nav="ch6" class="page manual-boards board-layout" data-chapter="ch6">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 보드 현황</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 보드 현황</span></h2>
 <div class="hairline"></div>
 <div class="capture-card cap-auto" data-max-width="145">
 <img alt="선생님 화면 보드 현황. 스마트팜 관리 링크, 교사용 방 열기 버튼, 15개 방 칸에 응답 시각과 AI 정확도" src="../guide-img/cap/cap-teacher-boards.png"/>
@@ -1354,9 +1334,9 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page air">
+<div data-nav="leaderboard" class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 리더보드 · 교사용 방</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 리더보드 · 교사용 방</span></h2>
 <div class="hairline"></div>
 <div class="col-text-img">
 <div class="capture-card" data-max-width="96">
@@ -1368,7 +1348,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <li>방별 최고 홀드아웃 정확도(STEP 2 ⑤ 값)가 방 번호 순으로 10초마다 갱신됩니다</li>
 <li>순위 열은 없습니다. 방마다 시험 문제가 달라 이 숫자로 등수를 매기지 않습니다</li>
 <li>② 줄에 아직 없는 방 번호가 나옵니다. 그 방은 ⑤ 평가 전입니다</li>
-<li>「리더보드 갱신이 멈췄어요」 배너는 인터넷 · DB 문제입니다. 표는 마지막 값을 유지합니다</li>
+<li>「리더보드 갱신이 멈췄어요」가 보이면 인터넷 연결을 확인합니다. 표는 마지막 값을 보여 주므로 각 학생 PC의 ⑤ 평가 결과를 대신 확인합니다</li>
 </ol>
 </div>
 </div>
@@ -1391,9 +1371,9 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page air">
+<div data-nav="board" class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: AI 성능 대결</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: AI 성능 대결</span></h2>
 <div class="hairline"></div>
 <div class="capture-card cap-auto">
 <img alt="선생님 화면 AI 성능 대결 칸. 전자칠판 보기와 자리 코드표 버튼" src="../guide-img/cap/cap-teacher-battle.png"/>
@@ -1415,9 +1395,9 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page air">
+<div data-nav="timer" class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 검토 제한 시간</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 검토 제한 시간</span></h2>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>내 AI 성능 검토하기 제한 시간 (수업 전)</div>
 <div class="capture-card cap-auto">
@@ -1434,8 +1414,8 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <li>시간이 지나면 학생 화면의 설정 · 학습 · 카메라가 잠기고 <span class="chip-btn">대결 시작하기</span>만 남습니다.</li>
 </ul>
 <div class="callout warn">
-<span class="callout-title">설정 표(migration 013)가 없으면</span>
-「설정 표가 아직 없어 5분으로 돌아요(migration-013).」가 보이고, 저장하면 「설정 표가 아직 없어요. Supabase SQL Editor에서 migration-013을 실행해 주세요. 그 전에는 5분이에요.」가 뜹니다. 기술 담당자가 실행하기 전에는 5분입니다.
+<span class="callout-title">시간을 바꾸지 못하면</span>
+「지금 n분」에 표시된 시간으로 진행합니다. 「5분으로 돌아요」 안내가 보이면 5분입니다. 비밀번호를 모르거나 저장이 안 되면 변경을 건너뛰고, 학생에게 화면의 남은 시간을 기준으로 마치도록 안내합니다.
 </div>
 </div>
 <div class="footer">
@@ -1444,9 +1424,9 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page air">
+<div data-nav="codes" class="page air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 자리 코드표</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 자리 코드표</span></h2>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>코드표 뽑기 (수업 날마다, 수업 직전)</div>
 <ol class="steps">
@@ -1461,6 +1441,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 <div class="mini-card">
 <div class="mini-card-title">코드 규칙</div>
+<div class="mini-row"><span class="mini-label">코드표를 못 열면</span><span>대결은 생략하고 STEP 2 ⑤ 평가 결과를 비교합니다. 4/4를 마쳤다면 「내 AI 성능 검토하기」의 평가도 할 수 있습니다. 공동 순위에는 기록되지 않습니다.</span></div>
 <div class="mini-row"><span class="mini-label">지난 수업 종이</span><span>쓸 수 없습니다. 코드는 날마다 바뀝니다</span></div>
 <div class="mini-row"><span class="mini-label">코드를 넣지 않으면</span><span>「대결 시작」이 막힙니다(「위 「자리 코드」를 넣으면 시작할 수 있어요.」)</span></div>
 <div class="mini-row"><span class="mini-label">틀린 코드</span><span>한 자리에서 1분에 8번까지. 넘으면 「여러 번 틀렸어요. 1분 뒤 다시 넣어요.」</span></div>
@@ -1472,26 +1453,25 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page teacher-steps air">
+<div data-nav="reset" class="page teacher-steps air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 초기화 · 이 PC 정리</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 초기화 · 이 PC 정리</span></h2>
 <div class="hairline"></div>
-<div class="section-title"><span class="bar"></span>③ 「실습 데이터 초기화」(서버 쪽, 비밀번호 필요)</div>
+<div class="section-title"><span class="bar"></span>③ 「실습 데이터 초기화」(반 전체 기록, 비밀번호 필요)</div>
 <ul class="dot-list">
-<li>리더보드 · AI 성능 대결 순위 · 측정값 · 보드 제어 상태(<b>자동화 포함</b>)를 서버에서 지우고 기준값을 40 · 70 · 40으로 되돌립니다. 되돌릴 수 없습니다</li>
+<li>리더보드 · AI 성능 대결 순위 · 측정값 · 보드 제어 상태(<b>자동화 포함</b>)를 지우고 기준값을 40 · 70 · 40으로 되돌립니다. 되돌릴 수 없습니다</li>
 <li>수업 직전과 수업 뒤에 한 번씩. 수업 뒤 켠 채 남은 STEP 4 자동화가 여기서 꺼집니다</li>
 </ul>
 <div class="capture-card cap-auto" data-max-width="132">
 <img alt="③ 실습 데이터 초기화 패널. 비밀번호 칸, 초기화 실행 버튼, 이 PC의 진행 상태와 학습 모델도 함께 지우기 체크" src="../guide-img/cap/cap-teacher-reset.png"/>
 </div>
+<div class="callout warn mt-3"><span class="callout-title">비밀번호를 모르거나 초기화가 안 되면</span>보드 전원을 끄고, 각 학생 PC에서 아래 「모든 방 초기화」를 실행합니다. 공동 순위·측정 기록은 남으므로 이전 기록과 오늘 결과를 섞어 비교하지 않습니다.</div>
 <div class="section-title"><span class="bar"></span>④ 「이 PC 정리」(이 PC에만 남은 기록)</div>
 <ul class="dot-list">
 <li><b>모든 방 초기화</b>: 확인 창 2회. 이 PC의 15개 방과 교사용 방 진행 기록, STEP 2 학습 모델을 지우고 테스트 모드도 끕니다</li>
 <li><b>방 배정 다시 하기</b>: 확인 창 2회, 방 데이터는 유지(3장)</li>
 </ul>
-<div class="capture-card cap-auto" data-max-width="132">
-<img alt="④ 이 PC 정리. 모든 방 초기화, 방 배정 다시 하기, 테스트 모드 칸" src="../guide-img/cap/cap-teacher-local.png"/>
-</div>
+<ol class="steps mt-3"><li>각 학생 PC에서 <b>doctor-green-edu.vercel.app/teacher</b>를 엽니다.</li><li>아래쪽 「이 PC 정리」에서 <b>모든 방 초기화</b>를 누르고 확인 창 두 번을 읽어 진행합니다.</li><li>다음 수업을 시작할 때 보드 스티커와 같은 방을 다시 선택합니다.</li></ol>
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
@@ -1499,9 +1479,9 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page teacher-steps balanced-page answers-air">
+<div data-nav="test" class="page teacher-steps balanced-page answers-air">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 테스트 모드</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">6.</span><span class="chapter-title">선생님 화면: 테스트 모드</span></h2>
 <div class="hairline"></div>
 <div class="section-title"><span class="bar"></span>켜고 끄기</div>
 <ol class="steps">
@@ -1510,6 +1490,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <li>띠의 <span class="chip-btn">테스트 모드 끄기</span>로 끕니다. 12시간이 지나면 저절로 꺼지고, 「모든 방 초기화」 · 「이 방 초기화」도 끕니다</li>
 <li>학생 PC에서는 켜지 않습니다. 넘길 길이 없는 고장일 때만 선생님이 켜서 그 단계만 넘기고 바로 끕니다</li>
 </ol>
+<div class="callout mt-3"><span class="callout-title">테스트 모드 없이도 수업할 수 있습니다</span>비밀번호를 모르거나 켜지지 않으면 학생과 같은 순서로 진행합니다. 막힌 부분은 견본·체험 모드로 연습하고, 화면도 열리지 않으면 해당 STEP 슬라이드와 활동지를 사용합니다.</div>
 <div class="section-title"><span class="bar"></span>정답 채우기 (리허설용)</div>
 <ol class="steps">
 <li>띠의 <span class="chip-btn">정답 채우기</span> → 코드 칸이 채워집니다(새로고침하면 사라짐)</li>
@@ -1534,13 +1515,14 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <!-- ============================================================ -->
 <!-- 7장 문제 해결 -->
 <!-- ============================================================ -->
-<div class="page" data-chapter="ch7">
+<div data-nav="ch7" class="page" data-chapter="ch7">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">7.</span><span class="chapter-title">문제 해결</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">7.</span><span class="chapter-title">문제 해결</span></h2>
 <div class="hairline"></div>
 <p class="fig-label">그림 12 · 막혔을 때</p>
 <div class="capture-card">
 <img alt="막혔을 때 확인하는 순서 그림" src="../guide-img/trouble.png"/>
+<p class="capture-caption"><b>STEP 2 ①~④는 새로고침하지 않습니다.</b> 사진·학습이 사라지므로 화면의 재시도 버튼부터 사용합니다.</p>
 </div>
 <table class="doc-table">
 <tr><th style="width:30%">증상</th><th>조치</th></tr>
@@ -1558,15 +1540,15 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 
 <div class="page balanced-page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">7.</span><span class="chapter-title">문제 해결 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">7.</span><span class="chapter-title">날씨와 AI 학습이 막혔을 때</span></h2>
 <div class="hairline"></div>
 <table class="doc-table">
 <tr><th style="width:30%">증상</th><th>조치</th></tr>
 <tr><td><b>기다리라는 초가 화면마다 다름</b> (55 · 95 · STEP 4 쉬는 중)</td><td>정상(재는 시작점이 다름). 화면이 알려 주는 초만 지키면 됨.</td></tr>
-<tr><td><b>테스트 모드가 켜지지 않음</b></td><td>「서버에 EDU_TEST_SECRET(테스트 모드 서명 비밀)이 등록되지 않아 켤 수 없습니다.」 → 기술 담당자가 등록하고 재배포.</td></tr>
+<tr><td><b>테스트 모드가 켜지지 않음</b></td><td>테스트 모드는 건너뜁니다. 견본 사진·체험 모드를 사용하고, 그 단계도 열리지 않으면 해당 STEP의 슬라이드를 보며 활동지를 풉니다.</td></tr>
 <tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">STEP 1 · 날씨</td></tr>
 <tr><td><span class="chip-code">.env.local</span> <b>저장 안 됨</b></td><td>오류 문구를 읽게 함(예: 「등호(=) 뒤도 붙여 써요.」 「따옴표를 빼고 인증키만 남겨요.」). 이름은 대문자 <span class="chip-code">KMA_SERVICE_KEY</span>, 값은 공백 없이 16자 이상.</td></tr>
-<tr><td><b>날씨가 체험 모드로만</b></td><td>서버 키 · 네트워크 문제(학생 잘못 아님). 그대로 진행.</td></tr>
+<tr><td><b>날씨가 체험 모드로만</b></td><td>인터넷 연결을 확인한 뒤 「체험 모드로 진행」을 누릅니다. 화면의 예시 날씨로 활동하며 실제 관측값과 구분합니다.</td></tr>
 <tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">STEP 2 · AI 비전</td></tr>
 <tr><td><b>「AI 엔진 준비 중…」이 오래 감</b></td><td>20초 뒤 뜨는 <span class="nowrap">「AI 엔진 다시 받기」</span>. F5는 다운로드를 처음부터 다시 함.</td></tr>
 <tr><td><b>② 다음으로 못 감</b></td><td>잎은 「건강한 잎으로 캡처」로 4장, 딸기는 단계마다 2장. 「…화면을 채우게 다시 찍어요.」면 가까이 다시. 5번 연속 막히면 다음이 열림.</td></tr>
@@ -1584,24 +1566,37 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 
 <div class="page balanced-page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">7.</span><span class="chapter-title">문제 해결 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">7.</span><span class="chapter-title">보드와 SQL 문제 해결</span></h2>
 <div class="hairline"></div>
 <table class="doc-table">
 <tr><th style="width:30%">증상</th><th>조치</th></tr>
 <tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">STEP 3 · IoT 센서</td></tr>
 <tr><td><b>SQL 실행이 계속 오류</b></td><td>정상 학습 과정. 오류가 두 번 연속 뜨면 손을 들게 함. 교사는 위치만 가리킴. 여러 줄로 나눠 쳐도 통과.</td></tr>
-<tr><td><b>LCD · GPIO에 <span class="nowrap">「선생님 준비 후 열려요」</span></b></td><td>기술 담당자에게 migration-003 실행 요청. 실행 후 새로고침하면 그 자리에서 이어짐.</td></tr>
+<tr><td><b>LCD · GPIO에 <span class="nowrap">「선생님 준비 후 열려요」</span></b></td><td>그 활동은 건너뛰고 「다음」을 눌러 센서 실험·원격 제어·SQL 조회를 진행합니다. LCD·핀은 슬라이드 27~29장 그림으로 설명합니다.</td></tr>
 <tr><td><b>GPIO 실행 버튼이 잠김</b></td><td>정상. 보드가 신호를 처리할 때까지(보통 10~16초, 최대 30초).</td></tr>
-<tr><td><b>23번(펌프)인데 반응 없음</b></td><td>침수 방지 쿨다운. 화면이 알려 주는 초만큼 기다렸다 재시험.</td></tr>
+<tr><td><b>23번(펌프)인데 반응 없음</b></td><td>화면의 대기 시간이 끝난 뒤 다시 누릅니다. 펌프를 쓸 수 없다는 안내면 급수만 생략하고 LED·팬 실습을 합니다.</td></tr>
 <tr><td><b>LED · 환기팬 버튼이 안 먹음</b></td><td>STEP 4 자동화가 켜져 있으면 보드가 수동 명령을 따르지 않음. STEP 4에서 자동화를 끄고 저장.</td></tr>
-<tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">STEP 4 · 자동화</td></tr>
-<tr><td><b>보드가 안 움직임</b></td><td>저장 뒤 보드가 새 기준값을 받아 가면(10초 안팎) 반응. 「보드: 자동화 켜짐」인지, 측정값이 들어오는지(보드 현황) 확인.</td></tr>
-<tr><td><b>불을 꺼도 LED가 안 켜짐</b></td><td>몇 초 기다림. 창가 자리는 손으로 조도센서를 가림. 「이 보드는 예전 펌웨어라 자동화가 돌지 않아요.…」가 뜨면 예전 펌웨어라 기술 담당자가 같은 번호로 다시 굽기(약 1분).</td></tr>
-<tr><td><b>흙 기준을 올렸는데 물이 안 나옴</b></td><td>「쉬는 중 n초」면 3분 쉼(STEP 3 급수 뒤 포함). 한 번 마를 때 모두 3번까지 주고 멈춤: 물통 · 호스 · 흙 수분 센서 확인 뒤 자동화를 껐다 켜서 저장하면 다시 셈. 전원을 켠 직후 3분도 쉼.</td></tr>
-<tr><td><b>「보드에서 측정값이 2분 넘게 오지 않아 자동화를 켜지 않았어요…」</b></td><td>보드 전원 · WiFi 확인. 안 되면 「체험 모드로 전환」으로 계속.</td></tr>
-<tr><td><b>「자동화가 아직 데이터베이스에 없어요. 선생님께 알려 주세요.」</b></td><td>migration-011 미실행. 기술 담당자에게(2장). 그동안 체험 모드로 계속.</td></tr>
-<tr><td><b>「보드에 저장」이 흐림</b></td><td>바꾼 칸이 없거나 측정값이 끊김. 스위치나 기준값을 바꾸면 켜짐.</td></tr>
 </table>
+<div class="section-title"><span class="bar"></span>보드 없이 체험 모드로 연습하기</div>
+<ol class="steps">
+<li>STEP 3 화면 아래 <b>체험 모드로 전환 (시뮬레이션 실습)</b>을 누릅니다.</li>
+<li>① <b>전원 켜기</b>를 누르고, ② 화면의 값을 바꾼 뒤 <b>측정값 1회 전송</b>을 누릅니다.</li>
+<li>③ 이상치 탐정에서 값의 변화를 살핀 뒤, ④ SQL 조회로 기록을 읽습니다.</li>
+</ol>
+<div class="callout mt-3"><span class="callout-title">체험 모드에서 달라지는 점</span>실물 LCD 이름·GPIO 탐구는 하지 않습니다. 해당 원리는 슬라이드 28~29장으로 설명합니다. 화면 속 값으로 연습하므로 실물 장치는 움직이지 않습니다.</div>
+</div><div class="footer"><span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span><span class="right"><span class="page-num"></span> / <span class="page-total"></span></span></div></div>
+<div class="page balanced-page" data-nav="automation-help"><div class="page-inner">
+<h2 class="chapter-head"><span class="chapter-chip">7.</span><span class="chapter-title">자동화 문제 해결</span></h2><div class="hairline"></div>
+<table class="doc-table"><tr><th style="width:30%">증상</th><th>조치</th></tr>
+
+<tr><td><b>보드가 안 움직임</b></td><td>저장 뒤 보드가 새 기준값을 받아 가면(10초 안팎) 반응. 「보드: 자동화 켜짐」인지, 측정값이 들어오는지(보드 현황) 확인.</td></tr>
+<tr><td><b>불을 꺼도 LED가 안 켜짐</b></td><td>조도센서를 손으로 가리고 10초 정도 기다립니다. 자동화를 사용할 수 없다는 안내가 남으면 아래 대체 활동을 합니다.</td></tr>
+<tr><td><b>흙 기준을 올렸는데 물이 안 나옴</b></td><td>「쉬는 중 n초」면 3분 쉼(STEP 3 급수 뒤 포함). 한 번 마를 때 모두 3번까지 주고 멈춤: 물통 · 호스 · 흙 수분 센서 확인 뒤 자동화를 껐다 켜서 저장하면 다시 셈. 전원을 켠 직후 3분도 쉼.</td></tr>
+<tr><td><b>측정값이 2분 넘게 오지 않음</b></td><td>보드 전원 · WiFi 확인. 안 되면 「체험 모드로 전환」으로 계속.</td></tr>
+<tr><td><b>자동화 기능이 준비되지 않았다는 안내</b></td><td>체험 모드에서는 현재 값보다 기준값을 높이거나 낮춰 저장합니다. 실물 센서는 반응하지 않습니다. 전환되지 않으면 아래 대체 활동을 합니다.</td></tr>
+<tr><td><b>「보드에 저장」이 흐림</b></td><td>바꾼 값이 없으면 스위치나 기준값을 바꿉니다. 측정값이 끊겼으면 「체험 모드로 전환」을 누릅니다. 전환도 안 되면 아래 대체 활동을 합니다.</td></tr>
+</table>
+<div class="callout mt-3"><span class="callout-title">자동화를 쓸 수 없고 체험 버튼도 없으면</span>보드 전원을 끕니다. 슬라이드 31~33장·활동지 4로 센서값과 기준값을 비교해 LED·팬·펌프 동작을 예측합니다. 실물 실습은 생략하고 허브의 「마무리 퀴즈」로 이어갑니다.</div>
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
@@ -1609,9 +1604,9 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page balanced-page">
+<div data-nav="battle-help" class="page balanced-page">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">7.</span><span class="chapter-title">문제 해결 (계속)</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">7.</span><span class="chapter-title">대결·선생님 화면 문제 해결</span></h2>
 <div class="hairline"></div>
 <table class="doc-table">
 <tr><th style="width:30%">증상</th><th>조치</th></tr>
@@ -1621,15 +1616,15 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <tr><td><b>「STEP 2에서 잎 모델이나 딸기 모델을 학습해요.」</b></td><td>이 PC에 저장된 모델이 없음. STEP 2에서 ⑤ 평가까지 다시.</td></tr>
 <tr><td><b>「코드가 맞지 않아요.」 / 「자리 코드를 다시 넣어요.」</b></td><td>방 번호와 종이가 맞는지, 오늘 코드표인지 확인. 위 자리 코드 칸에 다시 넣음.</td></tr>
 <tr><td><b>「잠시 뒤 다시 도전해요.」</b></td><td>방마다 1분에 6번까지. 1분 기다림.</td></tr>
-<tr><td><b>「채점 서버에 닿지 못했어요. 선생님께 알려요.」</b></td><td>반 전체가 같으면 서버에 <span class="chip-code">EDU_SUPABASE_SERVICE_KEY</span>가 없는 경우(기술 담당자). 「채점하지 못했어요…」는 이 PC 인터넷 확인.</td></tr>
+<tr><td><b>「채점 서버에 닿지 못했어요. 선생님께 알려요.」</b></td><td>인터넷 연결을 확인하고 한 번 다시 도전합니다. 계속 실패하면 STEP 2의 ⑤ 평가 결과로 설정 전후를 비교한 뒤 허브의 「마무리 퀴즈」로 이동합니다.</td></tr>
 <tr><td><b>「시험 사진을 불러오지 못했어요.」</b></td><td>잠시 뒤 다시 누름.</td></tr>
-<tr><td><b>「순위표가 아직 없어 점수만 보여요.」</b></td><td>migration-012 미실행. 점수는 그대로 보이니 계속하고, 기술 담당자에게.</td></tr>
+<tr><td><b>「순위표가 아직 없어 점수만 보여요.」</b></td><td>현재 화면의 점수와 맞힘·보류·틀림을 기록합니다. 공동 순위 발표는 생략하고 결과를 설명합니다.</td></tr>
 <tr><td><b>다시 도전해도 같은 점수</b></td><td>정상. 같은 모델은 같은 판정. 모델을 바꾼 학생만 재도전.</td></tr>
 <tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">선생님 화면 (/teacher)</td></tr>
 <tr><td><b>리더보드가 비어 있음 / 안 바뀜</b></td><td><span class="chip-code">/teacher</span> 주소로 열기. 갱신 시각은 새 최고 기록일 때만 바뀜(6장).</td></tr>
-<tr><td><b>초기화 비밀번호가 안 먹음</b></td><td>등록 값 확인 요청. 분당 8회를 넘게 틀리면 1분간 「시도가 너무 잦아요」.</td></tr>
-<tr><td><b>「서버에 비밀번호(EDU_RESET_PIN)가 설정되지 않아 쓸 수 없어요.」</b></td><td>자리 코드표가 막힘. 기술 담당자가 등록 뒤 재배포.</td></tr>
-<tr><td><b>「AI 성능 대결 표가 아직 없어요…」</b> (전자칠판)</td><td>migration-012 실행(기술 담당자).</td></tr>
+<tr><td><b>초기화 비밀번호가 안 먹음</b></td><td>영문 대소문자·앞뒤 공백을 확인합니다. 「시도가 너무 잦아요」면 1분 기다립니다. 비밀번호를 모르면 입력을 멈추고 6장의 대체 정리 순서를 따릅니다.</td></tr>
+<tr><td><b>자리 코드표를 열 수 없음</b></td><td>코드가 필요한 대결은 생략합니다. STEP 2의 ⑤ 평가 결과를 비교하고 허브의 「마무리 퀴즈」를 풉니다.</td></tr>
+<tr><td><b>「AI 성능 대결 표가 아직 없어요…」</b> (전자칠판)</td><td>전자칠판 순위 대신 학생 화면의 결과를 차례로 발표합니다.</td></tr>
 </table>
 </div>
 <div class="footer">
@@ -1641,11 +1636,11 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <!-- ============================================================ -->
 <!-- 8장 부록 -->
 <!-- ============================================================ -->
-<div class="page document-map balanced-page" data-chapter="ch8">
+<div data-nav="ch8" class="page document-map balanced-page" data-chapter="ch8">
 <div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">8.</span><span class="chapter-title">부록</span></div>
+<h2 class="chapter-head"><span class="chapter-chip">8.</span><span class="chapter-title">부록</span></h2>
 <div class="hairline"></div>
-<div class="section-title"><span class="bar"></span>문서 지도 (배포 꾸러미)</div>
+<div class="section-title"><span class="bar"></span>함께 쓰는 수업 자료</div>
 <table class="doc-table">
 <tr><th style="width:34%">파일</th><th>내용</th></tr>
 <tr><td><b>00 먼저 읽어주세요</b></td><td>접속 주소, 파일 안내, 슬라이드 여는 법</td></tr>
@@ -1660,10 +1655,6 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <tr><td><b>10 바뀐 점 한눈에</b></td><td>9월판 대비 바뀐 점</td></tr>
 <tr><td><b>11 웹 페이지 지도</b></td><td>앱 페이지 주소와 할 수 있는 일</td></tr>
 </table>
-<div class="mini-card mt-4">
-<div class="mini-card-title">종합 점검 명령 (저장소 폴더에서)</div>
-<div class="mini-row"><span class="mini-label"><span class="chip-code">npm run preflight</span></span><span>코드 검사 · 빌드 · 서버 키 · 회귀 테스트 · 접근성 · 375px(모바일 폭) 일괄 확인</span></div>
-</div>
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
@@ -1671,59 +1662,6 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 </div>
 
-<div class="page appendix-technical balanced-page">
-<div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">8.</span><span class="chapter-title">부록 (계속)</span></div>
-<div class="hairline"></div>
-<div class="section-title"><span class="bar"></span>기술 담당자 카드</div>
-<div class="mini-card">
-<div class="mini-card-title">배포 환경변수 (Vercel)</div>
-<div class="mini-row"><span class="mini-label"><span class="chip-code">KMA_SERVICE_KEY</span></span><span>기상청 실제 날씨 호출 키</span></div>
-<div class="mini-row"><span class="mini-label"><span class="chip-code">EDU_RESET_PIN</span></span><span>「실습 데이터 초기화」 · 자리 코드표 비밀번호</span></div>
-<div class="mini-row"><span class="mini-label"><span class="chip-code">EDU_TEST_PIN</span> · <span class="chip-code">EDU_TEST_SECRET</span></span><span>테스트 모드 비밀번호 · 서명 비밀(SECRET 필수)</span></div>
-<div class="mini-row"><span class="mini-label"><span class="chip-code">EDU_SUPABASE_SERVICE_KEY</span></span><span>서버 초기화 · 서버 경유 쓰기. AI 성능 대결은 이 키 없이 채점 불가</span></div>
-<div class="mini-row"><span class="mini-label"><span class="chip-code">EDU_ROOM_SECRET</span> (선택)</span><span>자리 코드 서명 비밀. 없으면 서비스 키에서 만듦</span></div>
-<div class="mini-row"><span class="mini-label"><span class="chip-code">EDU_PUMP_LOCK</span> (선택)</span><span>수업 기간이 끝나고 보드를 켜 둔 채 돌볼 때 1. 켜는 명령을 테스트 모드 기기에서만 받음</span></div>
-</div>
-<div class="mini-card mt-4">
-<div class="mini-card-title">수업 직전 DB 비우기 (서비스 키가 없을 때 SQL Editor)</div>
-<div class="mini-row"><span class="mini-label">리더보드</span><span class="chip-code">TRUNCATE room_scores;</span></div>
-<div class="mini-row"><span class="mini-label">대결 순위</span><span class="chip-code">TRUNCATE battle_scores;</span></div>
-<div class="mini-row"><span class="mini-label">측정값</span><span class="chip-code">TRUNCATE sensor_readings;</span></div>
-<div class="mini-row"><span class="mini-label">보드 상태</span><span class="chip-code" style="white-space:normal">UPDATE devices SET led_on=FALSE, fan_on=FALSE, pump_on=FALSE, auto_on=FALSE, lcd_name=NULL, probe_pin=NULL;</span></div>
-<div class="mini-row"><span class="mini-label">기준값</span><span class="chip-code" style="white-space:normal">UPDATE public.devices SET light_th = 40, hum_th = 70, soil_th = 40;</span></div>
-</div>
-</div>
-<div class="footer">
-<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
-<span class="right"><span class="page-num">37</span> / <span class="page-total">1</span></span>
-</div>
-</div>
-
-<div class="page balanced-page migration-air">
-<div class="page-inner">
-<div class="chapter-head"><span class="chapter-chip">8.</span><span class="chapter-title">부록 (계속)</span></div>
-<div class="hairline"></div>
-<div class="mini-card">
-<div class="mini-card-title">migration 실행 순서 (Supabase SQL Editor)</div>
-<div class="mini-row"><span class="mini-label">002</span><span>액추에이터 확장(환기팬 · 물펌프), 예전 프로젝트에만 필요</span></div>
-<div class="mini-row"><span class="mini-label">003 필수</span><span>LCD 이름 · GPIO 탐구 · 리더보드 표</span></div>
-<div class="mini-row"><span class="mini-label">004 권장</span><span>값 범위 등 데이터 무결성 안전장치</span></div>
-<div class="mini-row"><span class="mini-label">005 선택</span><span>anon 쓰기 잠금(순서: 서비스 키 등록 → 재배포 → 실행)</span></div>
-<div class="mini-row"><span class="mini-label">006 권장</span><span>리더보드 anon 쓰기 잠금</span></div>
-<div class="mini-row"><span class="mini-label">007 필수</span><span>측정값 밀어넣기 제한(도배 방지)</span></div>
-<div class="mini-row"><span class="mini-label">008 · 009</span><span>예전 캡스톤 대결 · 공통 시험 표. 이제 쓰지 않음(이미 실행했으면 그대로 둠)</span></div>
-<div class="mini-row"><span class="mini-label">010 필수</span><span>측정값 정리와 남은 물 주기 명령 자동 취소(결과 줄 「pg_cron 켜짐」 true). 앱 배포 전</span></div>
-<div class="mini-row"><span class="mini-label">011 필수</span><span>STEP 4 자동화 칸(devices 기준값 · 자동화 스위치, 측정값 밝기 · 실제 상태). 011 → 앱 배포 → 펌웨어 굽기</span></div>
-<div class="mini-row"><span class="mini-label">012 필수</span><span>AI 성능 대결 순위(battle_scores). 앱 배포 뒤</span></div>
-<div class="mini-row"><span class="mini-label">013 선택</span><span>「내 AI 성능 검토하기」 제한 시간 설정 표(class_settings). 앱 배포 뒤, 실행 전에는 5분</span></div>
-</div>
-</div>
-<div class="footer">
-<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
-<span class="right"><span class="page-num">38</span> / <span class="page-total">1</span></span>
-</div>
-</div>
 <script>
 (function () {
   // ---- 앱 캡처 폭 자동 계산 ----
@@ -1808,10 +1746,15 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
       var totalEl = p.querySelector('.footer .page-total');
       if (numEl) numEl.textContent = String(n);
       if (totalEl) totalEl.textContent = String(total);
-      var chId = p.getAttribute('data-chapter');
+      var chId = p.getAttribute('data-nav') || p.getAttribute('data-chapter');
+      if (chId) p.id = chId;
       if (chId && !(chId in pageNumByChapter)) {
         pageNumByChapter[chId] = n;
       }
+    });
+    document.querySelectorAll('[data-page-ref]').forEach(function (a) {
+      var n = pageNumByChapter[a.getAttribute('data-page-ref')];
+      if (n) a.querySelector('.ref-page').textContent = '(' + n + '쪽)';
     });
     document.querySelectorAll('.toc-row').forEach(function (row) {
       var target = row.getAttribute('data-toc-target');

@@ -29,7 +29,7 @@ function seededState() {
   return {
     stations: {
       weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
-      yolo: { active: true, payload: { accuracy: 92, images: 100 } },
+      transfer: { active: true, payload: { accuracy: 92, images: 100 } },
       sensor: { active: true, payload: { device_id: "esp32-01" } },
       auto: { active: true, payload: { auto_on: true, light_th: 40, hum_th: 70, soil_th: 55 } },
     },
@@ -44,9 +44,9 @@ function seededState() {
       soil: 55,
     })),
     camera_frames: [{ id: 40, created_at: now, file: "frame_0001.jpg", note: "딸기 잎 감지" }],
-    yolo_runs: [{ epoch: 15, accuracy: 92 }],
-    yolo_tests: [],
-    yolo_quality: [
+    transfer_runs: [{ epoch: 15, accuracy: 92 }],
+    transfer_tests: [],
+    transfer_quality: [
       { kind: "양", detail: "클래스당 4장", baseAcc: 92, expAcc: 75, at: now },
       { kind: "라벨", detail: "라벨 4장 오염", baseAcc: 92, expAcc: 62.5, at: now },
     ],
@@ -140,27 +140,27 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
     await expectNoHorizontalOverflow(page, "weather-editor-2");
   });
 
-  test("STEP 2 /control/yolo — 위저드 화면 전부(카메라 판정 포함)", async ({ page }) => {
+  test("STEP 2 /control/transfer — 위저드 화면 전부(카메라 판정 포함)", async ({ page }) => {
     test.setTimeout(180_000); // 특징 추출기(MobileNet) 로딩 대기
     await lockRoom(page);
     await seedState(page);
     // 테스트 모드 — 10개 칩이 전부 눌리는 상태로 화면별 폭을 검사한다(✓·열림은 실제 데이터를 따라 시드로는 안 열린다)
     await enableTestMode(page, TEST_PIN);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
     });
     const screens: [string, string][] = [
-      ["1단계 견본 데이터", "yolo-samples"],
-      ["2단계 내 사진 찍기", "yolo-webcam"],
-      ["3단계 시험 문제", "yolo-holdout"],
-      ["4단계 학습", "yolo-train"],
-      ["5단계 홀드아웃 평가", "yolo-eval"],
-      ["6단계 데이터 실험", "yolo-quality"],
-      ["7단계 판단보류 실험", "yolo-threshold"],
-      ["8단계 진단", "yolo-diagnose"],
-      ["9단계 편향 찾기", "yolo-bias"],
-      ["10단계 카메라 판정", "yolo-camera"],
+      ["1단계 견본 데이터", "transfer-samples"],
+      ["2단계 내 사진 찍기", "transfer-webcam"],
+      ["3단계 시험 문제", "transfer-holdout"],
+      ["4단계 학습", "transfer-train"],
+      ["5단계 홀드아웃 평가", "transfer-eval"],
+      ["6단계 데이터 실험", "transfer-quality"],
+      ["7단계 판단보류 실험", "transfer-threshold"],
+      ["8단계 진단", "transfer-diagnose"],
+      ["9단계 편향 찾기", "transfer-bias"],
+      ["10단계 카메라 판정", "transfer-camera"],
     ];
     for (const [chip, name] of screens) {
       await page.getByRole("button", { name: chip }).click();

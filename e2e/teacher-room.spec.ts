@@ -111,7 +111,9 @@ test("교사용 방 — 대결 설명·내 AI 성능 검토하기도 테스트 �
   await expect(page.getByText("제한 시간이 지났어요. 대결을 시작해요.")).toBeVisible();
   await page.getByRole("button", { name: "타이머 다시 시작" }).click();
   await expect(page.getByRole("timer")).toHaveText(/남은 시간 [45]:\d\d/);
-  await expect(page.getByRole("button", { name: "다시 학습하고 평가하기" }).first()).toBeEnabled();
+  // WebGL 없는 테스트 PC는 CPU로 평가 사진의 특징을 준비한다. 타이머 재시작과
+  // 독립적인 실제 모델 준비가 끝날 때까지 기다린다(다른 AI 검사와 같은 60초 한도).
+  await expect(page.getByRole("button", { name: "다시 학습하고 평가하기" }).first()).toBeEnabled({ timeout: 60_000 });
 });
 
 test("교탁 보드 — esp32-00 명령은 테스트 모드 PC 에서만 받는다", async ({ page }) => {

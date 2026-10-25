@@ -7,7 +7,7 @@
 //   ▸ ConceptCard / StatusPill / StepTitle / StationTitle / FlowDiagram
 //   ▸ SupabasePanel — 실습용 Supabase 테이블(행 INSERT 연출) ★핵심
 //   ▸ CodeView    — 타이핑 없이 자동으로 값이 채워지는 읽기용 코드
-//   ▸ CodeCell    — VSCode풍 다크 코드 입력 셀 (카메라·YOLO·앱·센서 4개 스테이션 공용, memo)
+//   ▸ CodeCell    — VSCode풍 다크 코드 입력 셀 (카메라·전이학습·앱·센서 4개 스테이션 공용, memo)
 //   ▸ Term        — 어려운 용어에 붙이는 클릭형 설명 말풍선
 //
 //   세부 단계 위저드는 stepWizard.tsx, 교사확인 버튼·진행 배지는 teacherCheck.tsx,
@@ -15,7 +15,6 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { Sprout, Database, FlaskConical, Languages, Play, Wifi, WifiOff, CloudOff, AlertTriangle, Check } from "lucide-react";
@@ -27,10 +26,13 @@ import {
   SimRow,
   TEACHER_ROOM,
   useRoom,
+  useRoomState,
   useStorageLimited,
 } from "@/lib/sim";
 import { clearTestAnswers, fillTestAnswers, turnOffTestMode, useTestAnswers, useTestMode } from "@/lib/testMode";
 import { getLang, pick, setLang, useLang } from "@/lib/lang";
+import { getCrop, getCropLesson, GROWTH_STAGES } from "@/lib/crops";
+import { CropIllustration } from "@/app/components/CropIllustration";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
@@ -94,6 +96,9 @@ export function LabShell({
   const lang = useLang();
   const pageRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const [room] = useRoom();
+  const { plant } = useRoomState(room);
+  const crop = getCrop(plant.cropId);
 
   useEffect(() => {
     const page = pageRef.current;
@@ -137,7 +142,7 @@ export function LabShell({
             ) : (
               <span className="w-4" />
             )}
-            <Link href="/control" className="flex items-center gap-2 font-extrabold text-g1">
+            <Link href="/control" aria-label={pick(lang, "스마트팜 실습실", "Smart Farm Lab")} className="flex items-center gap-2 font-extrabold text-g1">
               <Sprout className="w-5 h-5 shrink-0" />
               <span className="text-[15px] hidden sm:inline">
                 {pick(lang, "스마트팜 실습실", "Smart Farm Lab")}
@@ -146,16 +151,8 @@ export function LabShell({
             <div className="ml-auto flex items-center gap-2.5 max-sm:order-4 max-sm:ml-0 max-sm:basis-full max-sm:flex-wrap max-sm:justify-end max-sm:gap-1.5">
               {right}
             </div>
-            {/* 오른쪽 로고(서울로봇인공지능과학관) 바로 옆 — 좁은 화면에서도 Image와 같은 order로 묶여 이동.
-                compact: 헤더에 배지·버튼이 많아 sm~lg 구간(예: 768px)에서 한 줄이 넘치므로 아이콘만 */}
+            <Link href="/" className="text-xs font-bold text-g1 whitespace-nowrap max-sm:ml-auto">{pick(lang, "학습 홈", "Learning home")}</Link>
             <LangToggle compact className="max-sm:order-3" />
-            <Image
-              src="/seoulraim_logo.png"
-              alt="서울로봇인공지능과학관"
-              width={903}
-              height={526}
-              className="shrink-0 ml-2 h-6 w-auto max-sm:order-3 max-sm:ml-auto max-sm:h-5"
-            />
           </div>
         </header>
         {/* 테스트 모드 알림 — 예전에는 켜졌다는 표시가 STEP 1~4 위저드 줄에만 있어서,
@@ -174,7 +171,18 @@ export function LabShell({
           </section>
         )}
       </div>
-      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
+      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {room && (
+          <section aria-label={pick(lang, "수업 작물 정보", "Classroom plant information")} className="mb-6 rounded-2xl border border-brd bg-bg-card px-5 py-4">
+            <div className="flex items-center gap-3">
+              <CropIllustration cropId={crop.id} className="h-12 w-12 shrink-0" />
+              <p className="text-sm text-txt2">{pick(lang, "수업 작물", "Classroom plant")} · <b className="text-g1">{crop.name[lang]}</b> · {GROWTH_STAGES[plant.stageId][lang]}</p>
+            </div>
+            {getCropLesson(crop.id).usesExample && <p className="mt-2 text-sm text-txt2 leading-relaxed">{pick(lang, "AI 학습·성능 대결은 딸기 예제로 진행해요. 결과는 수업 작물의 진단이 아니에요.", "AI training and the challenge use strawberry examples. Results do not diagnose the classroom plant.")}</p>}
+          </section>
+        )}
+        {children}
+      </main>
     </div>
   );
 }
@@ -567,13 +575,13 @@ export function ghostRows(value: string, ghost: string | readonly string[]) {
   }));
 }
 
-// ━━━ VSCode풍 다크 코드 입력 셀 — 카메라·YOLO·앱·센서 4개 스테이션 공용 ━━━
+// ━━━ VSCode풍 다크 코드 입력 셀 — 카메라·전이학습·앱·센서 4개 스테이션 공용 ━━━
 //   ▸ 컨테이너·타이틀 바(점 3개)·오류/안내/성공 콘솔·실행 바 구조는 네 스테이션이 전부
 //     같았고, 스테이션마다 그 부분집합만 복붙해 썼다 — 여기서 하나로 합친다.
 //   ▸ gutterRows 를 주면 왼쪽에 줄 번호 열이 생긴다(카메라의 코드 셀·센서의 SQL 콘솔).
-//     생략하면 줄 번호 없이 좌우 패딩만 준다(YOLO·앱의 코드 셀 — prefixLines 읽기 전용
+//     생략하면 줄 번호 없이 좌우 패딩만 준다(전이학습·앱의 코드 셀 — prefixLines 읽기 전용
 //     안내 줄은 이쪽에서만 쓴다). taRows 는 textarea 자체의 rows(생략 시 gutterRows ?? 1).
-//   ▸ label 을 생략하면 filename 이 그대로 스크린리더용 이름이 된다(YOLO·앱의 기존 방식) —
+//   ▸ label 을 생략하면 filename 이 그대로 스크린리더용 이름이 된다(전이학습·앱의 기존 방식) —
 //     SQL 콘솔·카메라 코드 셀처럼 파일명과 다른 이름이 필요할 때만 label 을 넘긴다.
 //   ▸ 학생이 문장 전체를 직접 타이핑한다 — 빈칸 채우기 없음.
 //   ▸ memo — 학습 epoch 진행·방 상태 변경 등 부모의 잦은 리렌더에 안 흔들리도록.
@@ -607,11 +615,11 @@ export const CodeCell = memo(function CodeCell({
   onChange: (v: string) => void;
   onRun: () => void;
   runLabel: string;
-  /** 줄 번호 열의 줄 수 — 생략하면 줄 번호 없이 좌우 패딩만(YOLO·앱 형) */
+  /** 줄 번호 열의 줄 수 — 생략하면 줄 번호 없이 좌우 패딩만(전이학습·앱 형) */
   gutterRows?: number;
   /** textarea rows 속성 — 생략하면 gutterRows ?? 1 */
   taRows?: number;
-  /** textarea 위 읽기 전용 안내 줄(들) — YOLO 의 실측값·목표 수식 힌트 등 */
+  /** textarea 위 읽기 전용 안내 줄(들) — 전이학습 의 실측값·목표 수식 힌트 등 */
   prefixLines?: string[];
   /** 한 줄 셀에서 Enter로 바로 실행 (여러 줄 셀은 Enter가 줄바꿈이어야 하므로 끔) */
   enterRuns?: boolean;
@@ -656,7 +664,7 @@ export const CodeCell = memo(function CodeCell({
         </span>
       </div>
       {/* 입력 영역 — gutterRows 가 있으면 줄 번호 열 + 자유 타이핑(카메라·센서),
-          없으면 줄 번호 없이 좌우 패딩 + prefixLines 안내 줄(YOLO·앱).
+          없으면 줄 번호 없이 좌우 패딩 + prefixLines 안내 줄(전이학습·앱).
           ghost 가 있으면 회색 안내 층(줄 번호 포함)이 칸 크기를 정하고 입력 칸이 그 위에 겹친다.
           두 층은 글꼴·크기·여백·줄 접기(GHOST_WRAP)가 같고, 친 글자는 회색 층에서 투명하게 자리만
           차지해 안내 나머지가 학생 글자 바로 뒤에 이어진다. 회색 층은 읽히거나 눌리거나 복사되지 않는다. */}

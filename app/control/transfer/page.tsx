@@ -1,23 +1,22 @@
 "use client";
 
-// ━━━ STEP 2 — AI 비전 학습 (PC 레이아웃) ━━━
+// ━━━ STEP 2 — AI 전이학습 (PC 레이아웃) ━━━
 //
 //   ▸ 시뮬레이션이 아니라 "진짜" 학습: 브라우저 안 TensorFlow.js 전이학습.
 //     (Teachable Machine 과 같은 원리 — 파이프라인은 lib/trainer.ts)
 //   ▸ 특징 추출기(MobileNet v2)는 public/models/ 셀프호스팅 — 외부 네트워크 없음.
 //   ▸ 견본 이미지 출처: AI Hub 71451 「시설작물 질병 진단 이미지」 딸기(설향) 샘플의
-//     YOLO 라벨 박스를 잘라낸 것 (scripts/make_train_samples.py 로 생성,
+//     대상 위치 라벨 박스를 잘라낸 것 (scripts/make_train_samples.py 로 생성,
 //     public/train-samples/ 에 커밋). 건강한 잎=정상(0) 박스, 병해 잎=역병·시들음병·
 //     잎끝마름·황화 박스 중 증상이 또렷한 것.
-//   ▸ 잎 질병·딸기 익음 두 모드를 한 STEP 안에서 둘 다 학습한다. 모델은 방·모드별 IndexedDB 저장이라
+//   ▸ 잎 질병·딸기 익음 두 모드 중 하나를 골라 독립적으로 학습·판정한다. 모델은 방·모드별 IndexedDB 저장이라
 //     모드를 바꿔도 다른 모드의 모델은 남는다(lib/trainer). 위저드 위치도 모드마다 따로 둔다.
 //   ▸ 화면 구성: StepWizard(공용) — 세부 단계를 한 화면에 하나씩 크게 보여준다.
 //     잎: ① 견본 데이터 → ② 웹캠으로 내 사진 찍기(필수 · 건강한 잎 4장) → ③ 시험 문제 고르기 → ④ 학습
 //     → ⑤ 홀드아웃 평가 → ⑥ 데이터 품질 실험(양·라벨 오염 비교) → ⑦ 판단보류 기준 실험 → ⑧ 진단
 //     → ⑨ 데이터 편향 찾기 → ⑩ 카메라 판정
 //     딸기: ① ~ ⑤(② 는 단계마다 2장) → ⑥ 카메라 판정 — 데이터 실험은 시간상 잎 모드에서만 한다
-//   ▸ 마지막 카메라 판정(CameraJudge)은 웹캠 한 장을 두 모델이 함께 판정한다. 두 모델이 다 있어야 찍을 수 있고,
-//     찍으면 STEP 2 완료(activateStation)다 — 두 모델 ⑤ 평가 + 카메라 판정 한 번.
+//   ▸ 마지막 카메라 판정(CameraJudge)은 선택한 모델만 사용한다. 그 모델의 ⑤ 평가 + 카메라 판정이면 STEP 2 완료다.
 //   ▸ ③에서 학생이 직접 고른 홀드아웃(시험 문제)을 ④가 그대로 분할에 쓴다 — "공부한
 //     문제로 시험 보면 반칙"이라 반드시 학습 전에 고른다. 선택을 바꾸면(학습·평가 후)
 //     그 결과는 더 이상 유효하지 않으므로 하류 결과를 전부 지운다.
@@ -31,22 +30,22 @@ import {
   useRoomState,
   insertDiagnosis,
   activateStation,
-  addYoloRun,
-  clearYoloRuns,
-  addYoloTest,
-  clearYoloTests,
-  addYoloQuality,
-  clearYoloQuality,
-  addYoloLossRun,
-  clearYoloLossRuns,
-  setLastYoloLossRunHoldout,
+  addTransferRun,
+  clearTransferRuns,
+  addTransferTest,
+  clearTransferTests,
+  addTransferQuality,
+  clearTransferQuality,
+  addTransferLossRun,
+  clearTransferLossRuns,
+  setLastTransferLossRunHoldout,
   wizardKey,
   safeGet,
   safeSet,
 } from "@/lib/sim";
 import { upsertRoomScoreIfBetter } from "@/lib/eduSupabase";
 import { useLang, pick, type Lang } from "@/lib/lang";
-import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, OUT_OF_SCOPE_NOTE, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, judgementLabel, taskMetaKey, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
+import { HOLD_THRESHOLD, HOLD_LABEL, OUT_OF_SCOPE_LABEL, OUT_OF_SCOPE_NOTE, MODEL_SCORE_NOTE, RIPENESS_INDEX_NOTE, RANGE_LABEL_RE, TASK_DEFS, rangeLabel, ripenessPercent, judgementLabel, taskMetaKey, type TaskKey, type ClassDef } from "@/lib/leafModelConstants";
 import { useTestAnswers, useTestFill, useTestMode } from "@/lib/testMode";
 import {
   StationTitle,
@@ -113,13 +112,13 @@ type Explainer = typeof import("@/lib/explain");
 type ClassKey = string;
 const clsName = (c: ClassDef, lang: Lang) => (lang === "en" ? c.nameEn : c.name);
 // 방별로 고른 학습 모드(잎/익음). `dg_*:<방>` 꼴이라 방 초기화가 함께 지운다
-const taskKey = (room: string) => `dg_yolo_task:${room}`;
+const taskKey = (room: string) => `dg_transfer_task:${room}`;
 // 브라우저 「뒤로」 이탈 확인용으로 쌓은 같은 주소 기록의 표시(history.state 칸)
 const LEAVE_GUARD = "dgLeaveGuard";
 // 위저드 위치는 모드마다 따로 — 단계 수가 달라(잎 10·딸기 6) 키를 나눠 쓰면 모드를 바꿀 때 위치가 잘린다.
 //   잎은 예전 키 그대로, 딸기는 `:ripeness` 꼬리(방 초기화 스윕의 `:<방>:` 중간 일치에 걸린다). 방 미정이면 빈 키
-const yoloWizardKey = (room: string, task: TaskKey) => {
-  const k = wizardKey("yolo", room);
+const transferWizardKey = (room: string, task: TaskKey) => {
+  const k = wizardKey("transfer", room);
   return k && task === "ripeness" ? `${k}:ripeness` : k;
 };
 // 데이터 실험 단계 — 시간상 잎 모드에서만 한다(딸기는 ①~⑤ 뒤 바로 카메라 판정)
@@ -195,7 +194,7 @@ function shuffle<T>(arr: readonly T[]): T[] {
   return a;
 }
 
-// ━━━ addYoloQuality 의 kind/detail — 저장 데이터는 그대로, 화면 표시만 lang 을 따른다 ━━━
+// ━━━ addTransferQuality 의 kind/detail — 저장 데이터는 그대로, 화면 표시만 lang 을 따른다 ━━━
 //   kind: "양"(실험 ①-A)/"라벨"(실험 ①-B). detail 은 장수가 들어간 문장이라 고정 맵 대신
 //   패턴을 그대로 다시 조립한다 (예: "클래스당 4장" → "4 per class").
 const qualityKindText = (kind: "양" | "라벨", lang: Lang) =>
@@ -658,15 +657,15 @@ const DIAG_COLUMNS = [
   { key: "created_at", label: "created_at" },
 ];
 
-export default function YoloStationPage() {
+export default function TransferStationPage() {
   const [revision, setRevision] = useState(0);
   const [chosenTask, setChosenTask] = useState<TaskKey | null>(null);
-  return <YoloStationBody key={revision} chosenTask={chosenTask} onTaskChange={(task) => {
+  return <TransferStationBody key={revision} chosenTask={chosenTask} onTaskChange={(task) => {
     setChosenTask(task);
     setRevision((n) => n + 1);
   }} />;
 }
-function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | null; onTaskChange: (task: TaskKey) => void }) {
+function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | null; onTaskChange: (task: TaskKey) => void }) {
   const lang = useLang();
   const [room] = useRoom();
   const [task, setTask] = useState<TaskKey>(chosenTask ?? "leaf");
@@ -679,7 +678,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [diagOutOfScope, setDiagOutOfScope] = useState(false);
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
-  const active = state.stations.yolo.active;
+  const active = state.stations.transfer.active;
   // diagFormat 은 lang 에 따라 표시만 달라진다 — rows 참조가 그대로면
   // MemoSupabasePanel 이 계속 memo 되도록 lang 이 바뀔 때만 새로 만든다.
   const diagFormat = useCallback(
@@ -754,7 +753,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [configNotice, setConfigNotice] = useState<string | null>(null);
   const ta = useTestAnswers();
   // 테스트 모드 정답의 epochs 도 이 모드의 기본값으로 맞춘다(⑤ 참고 수치와 같은 조건)
-  useTestFill(configCode, setConfigCode, ta?.["yolo.config"]?.replace(/epochs: \d+/, `epochs: ${taskDef.reference.epochs}`), CONFIG_TEMPLATE);
+  useTestFill(configCode, setConfigCode, ta?.["transfer.config"]?.replace(/epochs: \d+/, `epochs: ${taskDef.reference.epochs}`), CONFIG_TEMPLATE);
   // 이번 모델이 실제로 학습한 epoch — 학습 완료 후 슬라이더를 미리 움직여도(다음 실험
   // 준비) 실험 기록·저장 메타는 이 스냅샷 값으로 남는다
   const trainedEpochs = useRef(epochs);
@@ -795,9 +794,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [f1Code, setF1Code] = useState("");
   const [f1Error, setF1Error] = useState<string | null>(null);
   const [f1Checked, setF1Checked] = useState(false);
-  useTestFill(precisionCode, setPrecisionCode, ta?.["yolo.precision"]);
-  useTestFill(recallCode, setRecallCode, ta?.["yolo.recall"]);
-  useTestFill(f1Code, setF1Code, ta?.["yolo.f1"]);
+  useTestFill(precisionCode, setPrecisionCode, ta?.["transfer.precision"]);
+  useTestFill(recallCode, setRecallCode, ta?.["transfer.recall"]);
+  useTestFill(f1Code, setF1Code, ta?.["transfer.f1"]);
 
   // ── ⑥ 데이터 품질 실험 (임시 헤드로만 학습 — 저장 모델은 안 건드림) ──
   const [expPhase, setExpPhase] = useState<null | "A" | "B">(null);
@@ -827,7 +826,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [thresholdCode, setThresholdCode] = useState("const threshold = 0.75;");
   const [thresholdCodeError, setThresholdCodeError] = useState<string | null>(null);
   const [thresholdCodeNotice, setThresholdCodeNotice] = useState<string | null>(null);
-  useTestFill(thresholdCode, setThresholdCode, ta?.["yolo.threshold"], "const threshold = 0.75;");
+  useTestFill(thresholdCode, setThresholdCode, ta?.["transfer.threshold"], "const threshold = 0.75;");
 
   // ── 실험 ③ 「AI는 어디를 봤을까」(순수 추가 — 실험①·②와 같은 카드 문법·게이트) ──
   //   ▸ 학생이 자기 학습 데이터(견본+내 사진) 중 한 장을 골라 실행 → lib/explain.ts 가
@@ -988,7 +987,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [wizardResumed, setWizardResumed] = useState(false);
   useEffect(() => {
     try {
-      const raw = safeGet(yoloWizardKey(room, task));
+      const raw = safeGet(transferWizardKey(room, task));
       const i = raw ? ((JSON.parse(raw) as { i?: number }).i ?? 0) : 0;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트·방 전환 시 저장된 위저드 단계를 한 번 읽는 의도된 동기화
       setWizardResumed(i >= 1);
@@ -1131,11 +1130,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     setExpA(null);
     setExpB(null);
     setScorePosted(false);
-    clearYoloTests(room);
-    // 실험④ 기록표(yolo_loss_runs)도 "이번 시험 문제" 기준으로 쌓인 것이라 함께 지운다 —
+    clearTransferTests(room);
+    // 실험④ 기록표(transfer_loss_runs)도 "이번 시험 문제" 기준으로 쌓인 것이라 함께 지운다 —
     // 안 지우면 서로 다른 홀드아웃으로 만든 회차가 같은 표에서 나란히 비교되며 최저/최고
     // 배지·반전 문구가 이질적인 행들을 같은 실험처럼 취급해 버린다. 실험④는 잎 모드 것이라 딸기에서는 두고 간다.
-    if (!isRipeness) clearYoloLossRuns(room);
+    if (!isRipeness) clearTransferLossRuns(room);
     setHoldoutNotice(
       pick(
         lang,
@@ -1335,7 +1334,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       setScorePosted(false);
       setHoldoutNotice(null); // 지금 이 선택으로 새로 학습하니 "결과를 지웠다" 안내는 더 안 필요
       setBiasAfter(null); // ⑨ 「고친 뒤」는 이번 학습이 끝난 뒤 retrainForBias 가 다시 채운다
-      clearYoloTests(room); // 혼동행렬은 "이번 모델"의 성적표만 담는다
+      clearTransferTests(room); // 혼동행렬은 "이번 모델"의 성적표만 담는다
     }
 
     // 홀드아웃 분리 — ③에서 학생이 직접 고른 시험 문제(heldSel)를 그대로 쓴다.
@@ -1415,7 +1414,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       // 실험④ 「loss를 더 낮춰 보기」 — 코드 셀이든 슬라이더 폴백이든, 학습이 성공적으로
       // 끝날 때마다 한 행을 자동으로 쌓는다. 학생이 따로 적을 필요가 없다.
       if (!isRipeness && finalStats && finalStats.valAcc != null) {
-        addYoloLossRun(room, {
+        addTransferLossRun(room, {
           epochs: useEpochs,
           learningRate: useLr,
           trainLoss: +finalStats.loss.toFixed(3),
@@ -1463,7 +1462,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     setOpError(null);
     setEvalResults([]);
     setScorePosted(false);
-    clearYoloTests(room);
+    clearTransferTests(room);
     try {
       let correct = 0;
       const results: EvalResult[] = [];
@@ -1480,7 +1479,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         }
         const truth = key === taskDef.positiveKey ? taskDef.positive : taskDef.negative;
         const predLabel = CLASS_DEFS[pred.classIdx].key === taskDef.positiveKey ? taskDef.positive : taskDef.negative;
-        addYoloTest(room, { truth, pred: predLabel, hold: pred.hold });
+        addTransferTest(room, { truth, pred: predLabel, hold: pred.hold });
         if (CLASS_DEFS.findIndex((c) => c.key === key) === pred.classIdx) correct++;
         results.push({ sample, truthKey: key, pred });
         setEvalResults([...results]);
@@ -1491,9 +1490,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       const accuracy = Math.round((correct / holdoutList.length) * 1000) / 10;
       setFinalAcc(accuracy);
       if (!isRipeness) {
-        addYoloRun(room, { epoch: trainedEpochs.current, accuracy }); // 실험 로그 (epoch별 비교) — 실험은 잎 모드만
+        addTransferRun(room, { epoch: trainedEpochs.current, accuracy }); // 실험 로그 (epoch별 비교) — 실험은 잎 모드만
         // 실험④ 기록표 — 방금 학습(④)이 남긴 마지막 행에 이번 홀드아웃 실측 정확도를 채운다
-        setLastYoloLossRunHoldout(room, accuracy);
+        setLastTransferLossRunHoldout(room, accuracy);
       }
       let savedOk = false;
       // lib/trainer.ts의 saveHead()는 IndexedDB 쓰기를 시도하기 전에 먼저 모듈 전역
@@ -1522,7 +1521,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       setModelSaved(savedOk);
       if (savedOk) setSavedMeta({ accuracy }); // ⑤·⑧·⑨ 저장 모델 안내가 옛 정확도를 보이지 않게
       // 메타는 저장 실패여도 남고 같은 탭 메모리 폴백으로 카메라 판정에 쓰인다 — 모드 버튼 상태도 그대로 맞춘다.
-      //   STEP 2 완료(activateStation)는 여기서 하지 않는다: 두 모델 ⑤ 평가 뒤 카메라 판정 한 번(onCameraJudged)
+      //   STEP 2 완료(activateStation)는 여기서 하지 않는다: 선택한 모델 ⑤ 평가 뒤 카메라 판정 한 번(onCameraJudged)
       setModelAcc((a) => ({ ...a, [task]: accuracy }));
       setOpError(null); // 앞선 중단 안내가 남아 있었다면 성공과 함께 걷어낸다
       setEvaluated(true);
@@ -1652,7 +1651,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           const detailCount = perClassPicked.every((n) => n === perClassPicked[0])
             ? String(perClassPicked[0])
             : `${Math.min(...perClassPicked)}~${Math.max(...perClassPicked)}`;
-          addYoloQuality(room, {
+          addTransferQuality(room, {
             kind: "양",
             detail: `클래스당 ${detailCount}장`,
             baseAcc: finalAcc,
@@ -1661,7 +1660,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           });
         } else {
           setExpB({ acc, nBad, thumbs: badThumbs, results });
-          addYoloQuality(room, {
+          addTransferQuality(room, {
             kind: "라벨",
             detail: `라벨 ${nBad}장 오염`,
             baseAcc: finalAcc,
@@ -1888,7 +1887,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const lastValAccUnstable = lastValAccLrElevated && !lastValAccNearChance && valSwing >= 20;
 
   // ━━━ 실험 ④ 「loss를 더 낮춰 보기」 — train()이 쌓아 둔 기록표 파생값 ━━━
-  const lossRuns = state.yolo_loss_runs ?? [];
+  const lossRuns = state.transfer_loss_runs ?? [];
   const minLossIdx = lossRuns.length
     ? lossRuns.reduce((best, r, i) => (r.trainLoss < lossRuns[best].trainLoss ? i : best), 0)
     : -1;
@@ -1931,7 +1930,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   }, [evalResults, CLASS_DEFS]);
 
   // 혼동행렬 집계: 모드별 양성 기준, 행=실제, 열=AI 판정
-  const tests = state.yolo_tests;
+  const tests = state.transfer_tests;
   const TP = tests.filter((t) => t.truth === taskDef.positive && t.pred === taskDef.positive).length;
   const FP = tests.filter((t) => t.truth === taskDef.negative && t.pred === taskDef.positive).length; // 오탐
   const FN = tests.filter((t) => t.truth === taskDef.positive && t.pred === taskDef.negative).length; // 놓침
@@ -1983,7 +1982,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     : null;
 
   // ⑥ 게이트: 실험 ①-A 를 한 번이라도 돌렸는가 (기록은 방별 스토어에 저장 → 새로고침에도 유지)
-  const qualityRuns = state.yolo_quality ?? [];
+  const qualityRuns = state.transfer_quality ?? [];
   const qualityDone = qualityRuns.some((q) => q.kind === "양");
 
   // ⑦ 판단보류 기준 실험 — ⑤ 홀드아웃 평가에서 내 모델이 실제로 낸 장별 신뢰도
@@ -2087,9 +2086,15 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     )
   );
 
-  // STEP 2 완료 — 두 모델 ⑤ 평가 + 카메라 판정 한 번. CameraJudge 는 두 모델이 다 있어야 찍게 하고, 찍으면 이걸 부른다
-  const onCameraJudged = (acc: Record<TaskKey, number>) =>
-    activateStation(room, "yolo", { accuracy: acc.leaf, ripenessAccuracy: acc.ripeness });
+  // 한 모드만으로 STEP 2를 마칠 수 있다. 다른 모드의 완료·정확도는 보존한다.
+  const cameraTasks = (state.stations.transfer.payload.cameraTasks ?? {}) as Partial<Record<TaskKey, boolean>>;
+  const taskComplete = cameraTasks[task] === true || (active && !state.stations.transfer.payload.cameraTasks);
+  const onCameraJudged = (mode: TaskKey, accuracy: number) =>
+    activateStation(room, "transfer", {
+      ...state.stations.transfer.payload,
+      [mode === "leaf" ? "accuracy" : "ripenessAccuracy"]: accuracy,
+      cameraTasks: { ...cameraTasks, [mode]: true },
+    });
 
   // 저장 안 한 작업 — 불러온·찍은 사진과 학습은 메모리라 모드를 바꾸거나 페이지를 떠나면 사라진다. ⑤ 평가로 저장했으면 묻지 않는다
   const unsavedWork = totalSamples > 0 && !(evaluated && modelSaved === true);
@@ -2219,6 +2224,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             )}
           </ConceptCard>
 
+          <p className="text-sm text-txt2 leading-relaxed rounded-xl border border-brd bg-bg-card p-4">
+            {pick(lang, "이 실습은 사진 한 장을 분류하는 전이학습이에요. MobileNet의 특징 추출기는 고정하고, 선택한 대상의 분류기만 학습해요. 사진 가운데의 잎이나 열매 하나를 대상으로 분류해요.", "This exercise classifies one photo using transfer learning. MobileNet stays fixed while the selected task's classifier learns. Frame one leaf or strawberry in the center for classification.")}
+          </p>
           <div className={`grid gap-5 items-start ${isRipeness ? "lg:grid-cols-3" : "sm:grid-cols-2"}`}>
             {CLASS_DEFS.map((cls) => {
               const list = samples[cls.key];
@@ -2527,9 +2535,13 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               lang,
               <>
                 클릭한 사진마다 <b>시험</b> 배지가 붙고, 그 사진은 학습에서 빠져요.
+                <br />같은 잎·열매의 연속 사진이 학습과 시험에 나뉘면 너무 비슷한 문제를 풀게 돼요.
+                가능하면 식물 개체·촬영 날짜를 달리한 사진을 시험용으로 따로 모아요. 이 화면은 사진을 하나씩 나누므로 직접 확인해야 해요.
               </>,
               <>
                 Each photo you click gets a <b>test</b> badge and is excluded from training.
+                <br />Near-identical shots of the same leaf or fruit can make evaluation too easy if split across training and testing.
+                Collect test photos from different plants or dates where possible. This screen splits individual photos, so check this yourself.
               </>
             )}
           </ConceptCard>
@@ -2627,7 +2639,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
           {/* F3 — epochs·learningRate를 코드 셀로 직접 써서 학습을 시작한다 */}
           <CodeCell
-            id="yolo-config-cell"
+            id="transfer-config-cell"
             filename="train_config.js"
             value={configCode}
             onChange={setConfigCode}
@@ -2914,7 +2926,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             <button
               onClick={() => {
                 if (confirm(pick(lang, "학습 시도 기록을 지울까요? 되돌릴 수 없어요.", "Clear the training attempt log? This can't be undone.")))
-                  clearYoloLossRuns(room);
+                  clearTransferLossRuns(room);
               }}
               className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
             >
@@ -2931,7 +2943,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       key: "eval",
       label: pick(lang, "홀드아웃 평가", "Evaluation"),
       title: pick(lang, "홀드아웃 평가", "Holdout evaluation"),
-      sub: pick(lang, "학습에 쓰지 않은 시험 문제로 모델의 진짜 실력을 확인해요", "Check the model's real skill on test questions it never trained on"),
+      sub: pick(lang, "학습에서 뺀 사진으로 분류 성능을 확인해요", "Check classification performance on held-out photos"),
       ready: evaluated,
       // 새로고침 뒤 저장 모델 안내가 뜰 때는 누를 채점 버튼이 없다 — 할 일은 그 안내가 말한다
       readyHint:
@@ -2957,9 +2969,13 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   lang,
                   <>
                     숨겨둔 시험 문제 <b>{holdout.length}장</b>을 AI가 한 장씩 판정해요.
+                    <br />이 점수를 보고 반복 횟수나 학습률을 바꾸면 이 사진들은 모델 선택을 위한 검증용이에요.
+                    최종 실력은 학습과 설정 조정에 쓰지 않은 새 사진으로 확인해요.
                   </>,
                   <>
                     The AI judges the <b>{holdout.length}</b> hidden test questions one by one.
+                    <br />If you tune epochs or learning rate using this score, these photos become validation data for model selection.
+                    Evaluate final performance on new photos used neither for training nor tuning.
                   </>
                 )}
               </p>
@@ -3279,7 +3295,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   )}
                 </p>
                 <CodeCell
-                  id="yolo-precision-cell"
+                  id="transfer-precision-cell"
                   filename="precision.js"
                   prefixLines={[
                     pick(lang, `// 내 결과: tp = ${TP}, fp = ${FP}`, `// my result: tp = ${TP}, fp = ${FP}`),
@@ -3317,7 +3333,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 {precisionChecked && !precisionError && (
                   <div className="mt-5">
                     <CodeCell
-                      id="yolo-recall-cell"
+                      id="transfer-recall-cell"
                       filename="recall.js"
                       prefixLines={[
                         pick(
@@ -3361,7 +3377,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 {recallChecked && !recallError && (
                   <div className="mt-5">
                     <CodeCell
-                      id="yolo-f1-cell"
+                      id="transfer-f1-cell"
                       filename="f1.js"
                       prefixLines={[
                         pick(
@@ -3406,7 +3422,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             )}
 
             {/* 실험 기록 (전원 심화) — epoch를 바꿔 같은 문제로 정확도를 비교 */}
-            {!isRipeness && state.yolo_runs.length > 0 && (
+            {!isRipeness && state.transfer_runs.length > 0 && (
               <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                 <h3 className="text-base font-extrabold mb-2">
                   {pick(lang, "실험 기록: epoch별 정확도 비교", "Experiment log: accuracy by epoch")}
@@ -3421,8 +3437,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       </tr>
                     </thead>
                     <tbody>
-                      {state.yolo_runs.map((r, i) => {
-                        const isLast = i === state.yolo_runs.length - 1;
+                      {state.transfer_runs.map((r, i) => {
+                        const isLast = i === state.transfer_runs.length - 1;
                         return (
                           <tr
                             key={i}
@@ -3448,7 +3464,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     // 「선생님 확인」 화면의 「AI 실험 N회」가 이 기록에서 나온다 —
                     //   확인 없이 한 번에 지우면 그 근거가 사라진다(되돌릴 수 없다)
                     if (confirm(pick(lang, "학습 기록을 지울까요? 되돌릴 수 없어요.", "Clear the training log? This can't be undone.")))
-                      clearYoloRuns(room);
+                      clearTransferRuns(room);
                   }}
                   className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
                 >
@@ -3737,7 +3753,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               <button
                 onClick={() => {
                   if (confirm(pick(lang, "실험 기록을 지울까요? 되돌릴 수 없어요.", "Clear the experiment log? This can't be undone.")))
-                    clearYoloQuality(room);
+                    clearTransferQuality(room);
                 }}
                 className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
               >
@@ -3769,11 +3785,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               lang,
               <>
                 신뢰도가 기준보다 낮으면 {holdLabelText(lang)}예요. ⑤ 홀드아웃 결과를 기준만
-                바꿔 다시 채점해요.
+                바꿔 다시 채점해요. {MODEL_SCORE_NOTE.ko}
               </>,
               <>
                 Below the threshold confidence, the model says {holdLabelText(lang)}. Step 5&apos;s
-                holdout results are re-graded with only the threshold changed.
+                holdout results are re-graded with only the threshold changed. {MODEL_SCORE_NOTE.en}
               </>
             )}
           </ConceptCard>
@@ -3835,7 +3851,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 <div>
                   <p className="text-xs font-bold text-txt3 mb-1.5">{pick(lang, "또는 코드로", "Or in code")}</p>
                   <CodeCell
-                    id="yolo-threshold-cell"
+                    id="transfer-threshold-cell"
                     filename="threshold.js"
                     prefixLines={[
                       pick(
@@ -4080,6 +4096,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     </>
                   )}
                 </p>
+                <p className="text-xs leading-relaxed text-txt3 mb-3">{MODEL_SCORE_NOTE[lang]}</p>
                 <StopWebcamOnLeave stop={stopWebcam} />
                 <div className="flex flex-wrap gap-3 items-center">
                   <button
@@ -4189,8 +4206,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         </>
                       )}
                       {isRipeness && diagPercent !== null && <div className="mt-2">
-                        <p className="text-sm text-txt2">{pick(lang, `익음 정도 약 ${diagPercent}%`, `About ${diagPercent}% ripe`)}</p>
-                        {!lastDiagRange && <p className="text-xs text-txt3">{pick(lang, "단계별 확률에 0·50·100을 곱해 더한 값이라 신뢰도와 달라요.", "Stage probabilities weighted by 0, 50 and 100, so it differs from confidence.")}</p>}
+                        <p className="text-sm text-txt2">{pick(lang, `익음 분류 지수 ${diagPercent}/100`, `Ripeness index ${diagPercent}/100`)}</p>
+                        <p className="text-xs text-txt3">{RIPENESS_INDEX_NOTE[lang]}</p>
                       </div>}
                     </div>
                   </div>
@@ -4489,30 +4506,29 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           },
         ]),
 
-    // ── 마지막: 카메라 판정 — 웹캠 한 장을 두 모델이 함께 판정 (잎·딸기 공통) ──
+    // ── 마지막: 카메라 판정 — 선택한 모델만 판정 (잎·딸기 독립) ──
     {
       key: "camera",
       label: pick(lang, "카메라 판정", "Camera check"),
       title: pick(lang, "카메라로 판정하기", "Judge with the camera"),
-      sub: pick(lang, "웹캠 한 장을 잎 모델과 딸기 모델이 함께 판정해요", "Both models judge one webcam shot"),
+      sub: isRipeness
+        ? pick(lang, "딸기 익음 모델로 열매 사진만 판정해요", "Judge fruit photos with the ripeness model")
+        : pick(lang, "잎 질병 모델로 잎 사진만 판정해요", "Judge leaf photos with the leaf model"),
       content: (
         <div className="space-y-4">
           <CameraJudge
+            key={`${room}:${task}`}
             room={room}
             task={task}
             onJudged={onCameraJudged}
-            onGoTrain={(m) => {
-              if (pickTask(m)) window.scrollTo(0, 0);
-            }}
           />
-          {active && <DoneNote>{pick(lang, "STEP 2를 마쳤어요.", "STEP 2 is done.")}</DoneNote>}
+          {taskComplete && <DoneNote>{pick(lang, "STEP 2를 마쳤어요.", "STEP 2 is done.")}</DoneNote>}
         </div>
       ),
     },
   ].filter((s) => !isRipeness || !LEAF_ONLY_STEPS.has(s.key));
-  // 두 모델이 다 저장되면 카메라 판정 바로 앞 단계(딸기 ⑤ · 잎 ⑨)의 「다음」이 「카메라 판정하기 ›」가 되고 늘 열린다. 판정은 저장된 두 모델을
-  //   다시 불러 쓰므로 ⑤ 채점 화면(메모리)이 없어도 된다. 예전에는 새로고침·모드 전환 뒤 딸기 ⑤ 가 잠겨 잎 ⑩ 으로 돌아가야 판정할 수 있었다
-  if (modelAcc.leaf != null && modelAcc.ripeness != null)
+  // 선택한 모델만 저장돼 있어도 새로고침 뒤 카메라 판정으로 이어 간다.
+  if (modelAcc[task] != null)
     Object.assign(steps[steps.length - 2], { ready: true, nextLabel: pick(lang, "카메라 판정하기 ›", "Camera check ›") });
 
   // ━━━ 위저드 ✓·열림을 실제 데이터로 맞춘다 (준호 M3·태윤 L3) ━━━
@@ -4528,7 +4544,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const wizBox = useRef<HTMLDivElement>(null);
   const refocusWiz = useRef(false);
   useEffect(() => {
-    const k = yoloWizardKey(room, task);
+    const k = transferWizardKey(room, task);
     if (!k || testMode) return;
     let saved: { i?: unknown; done?: unknown } | null = null;
     try {
@@ -4574,8 +4590,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       <StationTitle
         step={2}
         emoji={<Search className="w-8 h-8 text-g1" />}
-        title={pick(lang, "AI 비전 학습", "AI vision training")}
-        sub={pick(lang, "병해 잎과 딸기 익음을 구분하는 AI를 직접 학습시켜요", "Train AIs to spot diseased leaves and strawberry ripeness")}
+        title={pick(lang, "AI 전이학습", "AI transfer learning")}
+        sub={pick(lang, "잎 또는 딸기 모델을 골라 학습하고, 그 모델로 카메라 판정을 해요", "Choose a leaf or strawberry model, train it, then judge with that model")}
         active={active}
       />
 
@@ -4587,6 +4603,23 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           onPick={pickTask}
           disabled={aiStatus !== "ready" || capturing || judging || running}
         />
+        <p className="text-sm text-txt2 leading-relaxed">
+          {pick(lang, "잎 모델은 건강·병해를, 딸기 모델은 열매의 익음 3단계를 배워요. 한 모델만 학습해도 카메라 판정과 STEP 2 완료가 가능해요.", "The leaf model learns healthy vs. diseased leaves; the strawberry model learns three ripeness stages. One trained model is enough for the camera check and STEP 2 completion.")}
+        </p>
+        {modelAcc[task] != null && (
+          <button type="button" disabled={aiStatus !== "ready" || capturing || judging || running}
+            className="rounded-xl border border-g1 bg-g5 px-4 py-2 text-sm font-bold text-g1 disabled:opacity-50"
+            onClick={() => {
+              const k = transferWizardKey(room, task);
+              let done: string[] = [];
+              try { done = JSON.parse(safeGet(k) ?? "{}").done ?? []; } catch { /* 손상된 진행 기록은 비운다 */ }
+              safeSet(k, JSON.stringify({ i: steps.length - 1, done }));
+              refocusWiz.current = true;
+              setWizRev((n) => n + 1);
+            }}>
+            {isRipeness ? pick(lang, "딸기 모델로 카메라 판정하기", "Camera check with strawberry model") : pick(lang, "잎 모델로 카메라 판정하기", "Camera check with leaf model")}
+          </button>
+        )}
         {/* AI 엔진 상태 배지 — 어느 단계에서든 보이게 위저드 밖에 둔다 */}
         {aiStatus === "loading" && !aiSlow && (
           <div className="rounded-xl bg-bg-card shadow-sm px-4 py-3 text-sm font-bold text-txt3">
@@ -4664,7 +4697,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       <div ref={wizBox}>
         <StepWizard
           key={`${task}:${wizRev}`}
-          storageKey={yoloWizardKey(room, task)}
+          storageKey={transferWizardKey(room, task)}
           onStepChange={() => {
             setOpError(null);
             setNavTick((n) => n + 1);
@@ -4673,8 +4706,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           finish={{
             href: "/control",
             label: pick(lang, "STEP 2 끝 · 실습실로 ›", "STEP 2 done · Back to the lab ›"),
-            ready: active,
-            hint: pick(lang, "잎·딸기 모델 평가와 카메라 판정을 마치면 열려요", "Opens after both models are evaluated and the camera check"),
+            ready: taskComplete,
+            hint: pick(lang, "선택한 모델의 평가와 카메라 판정을 마치면 열려요", "Opens after evaluating the selected model and its camera check"),
           }}
         />
       </div>

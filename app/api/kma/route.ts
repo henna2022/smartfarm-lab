@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchUpstream, UpstreamError } from "@/lib/upstream";
 import { clientIp, createRateLimiter } from "@/lib/rateLimit";
+import { nearestForecastSky, precipitationCode, resolveWeatherSky, type SkyForecastItem } from "@/lib/kmaWeather";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 기상청 초단기실황 프록시 (STEP 1 실습용)
@@ -9,7 +10,7 @@ import { clientIp, createRateLimiter } from "@/lib/rateLimit";
 //     전송되지도(요청 body에 serviceKey 없음), 실제 호출에 사용되지도 않는다.
 //   ▸ 브라우저에서 기상청 API를 직접 부르면 CORS로 막히므로 서버가 대신 호출.
 //   ▸ 서버 키가 없거나 상류(기상청) 호출이 실패하면 명확한 에러 코드를 돌려주고,
-//     클라이언트가 친절한 한국어 안내 + 🧪 체험 모드(시뮬레이션 날씨)로 폴백한다.
+//     클라이언트가 친절한 한국어 안내 + 체험 모드(시뮬레이션 날씨)로 폴백한다.
 //   ▸ 격자 변환·시각 계산은 메인 앱 doctor_green/app/api/kma/route.ts에서 이식.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -21,7 +22,7 @@ const KMA_SERVICE_KEY = process.env.KMA_SERVICE_KEY;
 
 // 서버 키 문제·상류 오류는 모두 학생에게 "체험 모드로 진행" 안내로 수렴시킨다.
 const UPSTREAM_FRIENDLY =
-  "지금 기상청에서 실제 날씨를 받아오지 못했어요. 잠시 후 다시 시도하거나 🧪 체험 모드로 진행해 주세요.";
+  "지금 기상청에서 실제 날씨를 받아오지 못했어요. 잠시 후 다시 시도하거나 체험 모드로 진행해 주세요.";
 
 // 위경도 → 기상청 격자(nx, ny) 변환 (dfs_xy_conv)
 function latLonToKmaGrid(lat: number, lon: number) {
@@ -148,7 +149,7 @@ const IN_KOREA = (lat: number, lon: number) =>
   lat >= 32 && lat <= 40 && lon >= 123 && lon <= 133;
 
 interface NcstItem { category: string; obsrValue: string; }
-interface FcstItem { category: string; fcstTime: string; fcstValue: string; }
+type FcstItem = SkyForecastItem;
 interface KmaEnvelope {
   response?: {
     header?: { resultCode?: string; resultMsg?: string };
@@ -164,7 +165,7 @@ function detectPortalError(text: string): { code: string } | null {
   return { code };
 }
 
-// 하늘 상태: 초단기예보의 SKY(1 맑음 / 3 구름많음 / 4 흐림). 실패해도 null만 반환.
+// 하늘 상태: 초단기예보의 SKY(1 맑음 / 3 구름많음 / 4 흐림). 실패·미지원 코드는 null.
 async function fetchSky(encodedKey: string, nx: number, ny: number): Promise<string | null> {
   try {
     const t = getFcstBase();
@@ -176,12 +177,7 @@ async function fetchSky(encodedKey: string, nx: number, ny: number): Promise<str
     const raw = (await res.json()) as KmaEnvelope;
     if (raw?.response?.header?.resultCode !== "00") return null;
     const items = (raw.response?.body?.items?.item ?? []) as FcstItem[];
-    const sky = items
-      .filter((it) => it.category === "SKY")
-      .sort((a, b) => a.fcstTime.localeCompare(b.fcstTime))[0]?.fcstValue;
-    if (sky === "1") return "맑음";
-    if (sky === "3" || sky === "4") return "구름";
-    return sky ? "맑음" : null;
+    return nearestForecastSky(items);
   } catch {
     return null;
   }
@@ -194,7 +190,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: "NO_SERVER_KEY",
-        friendly: "지금 서버에 기상청 인증키가 준비되어 있지 않아요. 🧪 체험 모드로 진행해 주세요.",
+        friendly: "지금 서버에 기상청 인증키가 준비되어 있지 않아요. 체험 모드로 진행해 주세요.",
       },
       { status: 503 }
     );
@@ -316,36 +312,23 @@ export async function POST(req: NextRequest) {
     // 그대로 넘긴다(T1H·REH 포함, 그 외 카테고리도 그대로 — 기상청이 준 형태 그대로).
     const rawItems = items.map((it) => ({ category: it.category, obsrValue: it.obsrValue }));
 
-    const temp = obs.T1H != null ? parseFloat(obs.T1H) : NaN;
-    const pty = obs.PTY != null ? parseInt(obs.PTY, 10) || 0 : 0;
+    const temp = obs.T1H?.trim() ? Number(obs.T1H) : NaN;
+    const pty = precipitationCode(obs.PTY);
 
-    if (Number.isNaN(temp)) {
+    if (!Number.isFinite(temp) || temp <= -900) {
       return {
         status: 502,
         body: {
           error: "NO_DATA",
           friendly:
-            "이 위치의 실황 자료가 아직 없어요. 잠시 후 다시 시도하거나 🧪 체험 모드로 진행해 주세요.",
+            "이 위치의 실황 자료가 아직 없어요. 잠시 후 다시 시도하거나 체험 모드로 진행해 주세요.",
         },
       };
     }
 
-    // 하늘 상태: 강수 중이면 PTY로 결정, 아니면 초단기예보 SKY.
-    //   예보 조회가 실패하면 "맑음"으로 채우는데, 그건 **관측이 아니라 빈칸 메우기**다.
-    //   값은 그대로 두되(저장 규격을 바꾸지 않는다) 그 사실을 화면이 말할 수 있게 표식을 함께 보낸다 —
-    //   학생이 활동지에 「맑음」을 적으면서 창밖과 다르다고 헷갈리는 것을 막는다.
-    let sky: string;
-    let skyEstimated = false;
-    if ([1, 2, 5, 6].includes(pty)) sky = "비";
-    else if ([3, 7].includes(pty)) sky = "눈";
-    else {
-      const fromFcst = await fetchSky(encodedKey, nx, ny);
-      if (fromFcst) sky = fromFcst;
-      else {
-        sky = "맑음";
-        skyEstimated = true;
-      }
-    }
+    // 강수형태는 실황, 맑음/구름많음/흐림은 예보다. 결측을 맑음으로 채우지 않는다.
+    const fromFcst = pty === 0 ? await fetchSky(encodedKey, nx, ny) : null;
+    const { sky, skySource } = resolveWeatherSky(pty, fromFcst);
 
     const payload = {
       source: "KMA",
@@ -353,7 +336,8 @@ export async function POST(req: NextRequest) {
       ny,
       temp,
       sky,
-      skyEstimated, // true = 예보를 못 받아 「비 안 옴」만 아는 상태
+      skySource,
+      skyEstimated: skySource === "unknown", // 이전 클라이언트와의 응답 호환
       items: rawItems,
     };
     cacheSet(cacheKey, payload); // 성공 응답만 캐시 — 오류는 다음 시도에서 다시 부른다

@@ -11,10 +11,13 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import { useCallback, useSyncExternalStore } from "react";
+import { type PlantSelection } from "./crops";
+import { CLASSROOM_PLANT } from "./classroom";
+import { legacyTransferStorageKey, upgradeTransferState } from "./transferLegacy";
 
 // 네 번째는 STEP 4 「미니 캡스톤 자동화」(/control/auto). 예전 STEP 4 카메라("camera")는 2026-10-21 에 없앴다 —
 // 옛 저장분의 stations.camera 는 load() 가 버린다.
-export type Station = "weather" | "yolo" | "sensor" | "auto";
+export type Station = "weather" | "transfer" | "sensor" | "auto";
 
 // ━━━ 실습용 테이블 행 타입 (실제 Supabase 스키마를 흉내) ━━━
 // 공통 베이스: 모든 실습용 테이블 행이 가지는 컬럼.
@@ -44,23 +47,23 @@ export interface CameraRow extends SimRow {
 }
 
 // ━━━ STEP2용 확장 타입 (SimRow 아닌 순수 값 객체) ━━━
-export interface YoloRun {
+export interface TransferRun {
   epoch: number;
   accuracy: number;
 } // STEP2 실험 로그
-export interface YoloTest {
+export interface TransferTest {
   truth: "건강" | "병" | "익음" | "아직";
   pred: "건강" | "병" | "익음" | "아직";
   hold?: boolean; // 판단보류였는가(예전 기록에는 없음)
 } // STEP2 혼동행렬
-export interface YoloQualityRun {
+export interface TransferQualityRun {
   kind: "양" | "라벨"; // 실험 A(데이터 양) / 실험 B(라벨 오염)
   detail: string; // 예: "클래스당 4장" / "라벨 2장 오염"
   baseAcc: number; // 기준(전체 데이터) 검증 정확도 %
   expAcc: number; // 실험 조건 검증 정확도 %
   at: string; // ISO 시각
 } // STEP2 데이터 품질 실험 기록
-export interface YoloLossRun {
+export interface TransferLossRun {
   epochs: number;
   learningRate: number;
   trainLoss: number; // 이번 학습 마지막 epoch의 훈련 loss (소수 셋째 자리, model.fit() 실측치)
@@ -74,15 +77,16 @@ export interface StationState {
 }
 
 export interface RoomState {
+  plant: PlantSelection;
   stations: Record<Station, StationState>;
   weather_cache: WeatherRow[];
   diagnoses: DiagnosisRow[];
   sensor_readings: SensorRow[];
   camera_frames: CameraRow[]; // STEP 2 마지막 카메라 판정
-  yolo_runs: YoloRun[]; // STEP2 실험 로그(에폭별 정확도)
-  yolo_tests: YoloTest[]; // STEP2 혼동행렬(정답 vs 예측)
-  yolo_quality: YoloQualityRun[]; // STEP2 데이터 품질 실험(데이터 양·라벨 오염)
-  yolo_loss_runs: YoloLossRun[]; // STEP2 실험④ 「loss를 더 낮춰 보기」 기록표
+  transfer_runs: TransferRun[]; // STEP2 실험 로그(에폭별 정확도)
+  transfer_tests: TransferTest[]; // STEP2 혼동행렬(정답 vs 예측)
+  transfer_quality: TransferQualityRun[]; // STEP2 데이터 품질 실험(데이터 양·라벨 오염)
+  transfer_loss_runs: TransferLossRun[]; // STEP2 실험④ 「loss를 더 낮춰 보기」 기록표
   quiz: { score: number; total: number; at: string } | null; // 마무리 골든벨 퀴즈 결과
   gpio_guesses: Record<string, string>; // STEP3 GPIO 탐구 — 핀 번호별 학생 추측
   sql_attempts: { runs: number; errors: number }; // STEP3 SQL 콘솔 — 실행·오류 횟수 (교사 참고용)
@@ -126,7 +130,15 @@ export function safeGet(key: string): string | null {
   if (memStore.has(key)) return memStore.get(key)!;
   if (typeof window === "undefined") return null;
   try {
-    return window.localStorage.getItem(key);
+    const current = window.localStorage.getItem(key);
+    if (current !== null) return current;
+    const legacyKey = legacyTransferStorageKey(key);
+    const legacy = legacyKey ? window.localStorage.getItem(legacyKey) : null;
+    if (legacy !== null && legacyKey) {
+      // Delete the old key only after the replacement is durably stored.
+      if (safeSet(key, legacy)) safeRemove(legacyKey);
+    }
+    return legacy;
   } catch {
     markStorageBroken();
     return null;
@@ -190,9 +202,10 @@ export function useStorageLimited(): boolean {
 
 function emptyState(): RoomState {
   return {
+    plant: CLASSROOM_PLANT,
     stations: {
       weather: { active: false, payload: {} },
-      yolo: { active: false, payload: {} },
+      transfer: { active: false, payload: {} },
       sensor: { active: false, payload: {} },
       auto: { active: false, payload: {} },
     },
@@ -200,10 +213,10 @@ function emptyState(): RoomState {
     diagnoses: [],
     sensor_readings: [],
     camera_frames: [],
-    yolo_runs: [],
-    yolo_tests: [],
-    yolo_quality: [],
-    yolo_loss_runs: [],
+    transfer_runs: [],
+    transfer_tests: [],
+    transfer_quality: [],
+    transfer_loss_runs: [],
     quiz: null,
     gpio_guesses: {},
     sql_attempts: { runs: 0, errors: 0 },
@@ -230,7 +243,8 @@ const EMPTY: RoomState = emptyState(); // 서버 스냅샷용 안정 참조
 //     cache 만 지우면 load() 가 localStorage 대신 그 폴백의 옛 값을 다시 읽어 버린다.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (!e.key) return; // localStorage.clear() 등 — 방 단위로 알 수 없어 손대지 않는다
+    if (e.key === "smartfarm_personal_v1") { memStore.delete(e.key); return; }
+    if (!e.key) { memStore.delete("smartfarm_personal_v1"); return; } // localStorage.clear() 등 — 방 단위로 알 수 없어 손대지 않는다
     const m = /^dg_sim_state:(.+)$/.exec(e.key);
     if (!m) return;
     const room = m[1];
@@ -250,12 +264,16 @@ function load(room: string): RoomState {
       if (raw) {
         // 예전에 저장된 상태에도 새 스테이션/테이블이 항상 존재하도록 병합.
         //   스테이션은 지금 네 개만 받는다 — 옛 stations.camera 가 남으면 완료 수(completedCount)가 5가 된다.
-        const parsed = JSON.parse(raw) as Partial<RoomState>;
+        const parsed = upgradeTransferState(JSON.parse(raw)) as Partial<RoomState>;
+        const upgraded = JSON.stringify(parsed);
+        if (upgraded !== raw) safeSet(stateKey(room), upgraded);
         const base = emptyState();
         const st: Partial<Record<string, StationState>> = parsed.stations ?? {};
         s = {
           ...base,
           ...parsed,
+          // 납품 설정이 이전 브라우저의 작물 선택보다 우선한다.
+          plant: CLASSROOM_PLANT,
           stations: Object.fromEntries(
             (Object.keys(base.stations) as Station[]).map((k) => [k, st[k] ?? base.stations[k]])
           ) as RoomState["stations"],
@@ -351,64 +369,64 @@ export function insertCameraFrame(
   return full;
 }
 
-// ━━━ STEP2: YOLO 실험 로그(에폭별 정확도) ━━━
-export function addYoloRun(room: string, run: YoloRun) {
+// ━━━ STEP2: 전이학습 실험 로그(에폭별 정확도) ━━━
+export function addTransferRun(room: string, run: TransferRun) {
   const s = load(room);
-  save(room, { ...s, yolo_runs: [...s.yolo_runs, run].slice(-12) });
+  save(room, { ...s, transfer_runs: [...s.transfer_runs, run].slice(-12) });
 }
 
-export function clearYoloRuns(room: string) {
+export function clearTransferRuns(room: string) {
   const s = load(room);
-  save(room, { ...s, yolo_runs: [] });
+  save(room, { ...s, transfer_runs: [] });
 }
 
 // ━━━ STEP2: 데이터 품질 실험 기록(데이터 양·라벨 오염 비교) ━━━
-export function addYoloQuality(room: string, q: YoloQualityRun) {
+export function addTransferQuality(room: string, q: TransferQualityRun) {
   const s = load(room);
-  // 예전 저장분에는 yolo_quality가 없을 수 있다 (load 병합으로 기본값이 채워지지만 방어)
-  save(room, { ...s, yolo_quality: [...(s.yolo_quality ?? []), q].slice(-8) });
+  // 예전 저장분에는 transfer_quality가 없을 수 있다 (load 병합으로 기본값이 채워지지만 방어)
+  save(room, { ...s, transfer_quality: [...(s.transfer_quality ?? []), q].slice(-8) });
 }
 
-export function clearYoloQuality(room: string) {
+export function clearTransferQuality(room: string) {
   const s = load(room);
-  save(room, { ...s, yolo_quality: [] });
+  save(room, { ...s, transfer_quality: [] });
 }
 
 // ━━━ STEP2 실험④ 「loss를 더 낮춰 보기」 — 학습(④)을 실행할 때마다 한 행씩 쌓인다 ━━━
 //   최근 10행만 보관 — 새로고침해도 남고, 방 초기화(resetRoom)에는 다른 실습 데이터와
 //   함께 지워진다(같은 dg_sim_state:<방> 안에 있으므로 별도 스윕 등록이 필요 없다).
-export function addYoloLossRun(room: string, run: YoloLossRun) {
+export function addTransferLossRun(room: string, run: TransferLossRun) {
   const s = load(room);
-  save(room, { ...s, yolo_loss_runs: [...(s.yolo_loss_runs ?? []), run].slice(-10) });
+  save(room, { ...s, transfer_loss_runs: [...(s.transfer_loss_runs ?? []), run].slice(-10) });
 }
 
 /** ⑤ 홀드아웃 평가가 끝나면, 방금 학습(④)이 남긴 마지막 행에 실측 홀드아웃 정확도를
  *  뒤늦게 채운다 — 재채점("다시 채점하기")해도 같은 행을 덮어쓸 뿐이라 안전하다. */
-export function setLastYoloLossRunHoldout(room: string, holdoutAcc: number) {
+export function setLastTransferLossRunHoldout(room: string, holdoutAcc: number) {
   const s = load(room);
-  const runs = s.yolo_loss_runs ?? [];
+  const runs = s.transfer_loss_runs ?? [];
   if (runs.length === 0) return;
   const next = runs.slice();
   next[next.length - 1] = { ...next[next.length - 1], holdoutAcc };
-  save(room, { ...s, yolo_loss_runs: next });
+  save(room, { ...s, transfer_loss_runs: next });
 }
 
-export function clearYoloLossRuns(room: string) {
+export function clearTransferLossRuns(room: string) {
   const s = load(room);
-  save(room, { ...s, yolo_loss_runs: [] });
+  save(room, { ...s, transfer_loss_runs: [] });
 }
 
 // ━━━ STEP2: 혼동행렬 테스트 결과(정답 vs 예측) ━━━
-export function addYoloTest(room: string, t: YoloTest) {
+export function addTransferTest(room: string, t: TransferTest) {
   const s = load(room);
   // 상한은 시험 문제 최대 장수보다 커야 한다(견본 50장씩이면 클래스당 최대 47장). 작으면
   // 혼동행렬이 앞쪽 채점을 잘라 위의 정확도(전체 장수 기준)와 어긋난다.
-  save(room, { ...s, yolo_tests: [...s.yolo_tests, t].slice(-200) });
+  save(room, { ...s, transfer_tests: [...s.transfer_tests, t].slice(-200) });
 }
 
-export function clearYoloTests(room: string) {
+export function clearTransferTests(room: string) {
   const s = load(room);
-  save(room, { ...s, yolo_tests: [] });
+  save(room, { ...s, transfer_tests: [] });
 }
 
 // ━━━ STEP3: GPIO 탐구 — 핀 번호별 학생 추측 저장 ━━━
@@ -449,7 +467,7 @@ export function setQuizResult(room: string, score: number, total: number): boole
 export type WizardVariant = "real" | "virtual";
 
 //   방이 아직 안 정해진 순간(하이드레이션 첫 렌더는 useRoom 의 서버 스냅샷 NO_ROOM 으로
-//   그려진다)에는 **빈 문자열**을 돌려준다. 그대로 `dg_wizard:yolo:` 같은 방 없는 키를
+//   그려진다)에는 **빈 문자열**을 돌려준다. 그대로 `dg_wizard:transfer:` 같은 방 없는 키를
 //   만들면 StepWizard 가 거기에 위치를 써 버리는데, 그 키는 방 이름표가 없어
 //   roomScopedKeys 의 초기화 스윕(`:<방>` 끝 / `:<방>:` 중간)에 걸리지 않아 영원히 남는다.
 //   StepWizard 는 빈 키를 "복원도 저장도 하지 않음"으로 다룬다.

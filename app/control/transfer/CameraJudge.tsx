@@ -1,10 +1,10 @@
 "use client";
 
 // ━━━ STEP 2 마지막 단계 — 카메라 판정 ━━━
-//   ▸ 웹캠 한 장을 잎 질병 모델과 딸기 익음 모델이 함께 판정한다(같은 임베딩 하나를 두 헤드에 넣는다).
-//   ▸ 판정은 camera_frames 에 모델마다 한 줄씩 남긴다. note 문법은 예전 STEP 4 카메라와 같다(허브 표가 그대로 읽는다).
+//   ▸ 선택한 모드의 모델만 불러와 사진 한 장을 판정한다. 다른 모델의 학습 여부와 무관하다.
+//   ▸ 판정은 camera_frames 에 촬영마다 한 줄씩 남긴다. note 문법은 예전 STEP 4 카메라와 같다(허브 표가 그대로 읽는다).
 //   ▸ 카메라를 열 수 없는 자리는 견본 사진 한 장으로 판정한다 — ② 처럼 기자재 사정으로 수업이 멈추지 않게.
-//     그 견본이 나온 모드의 모델만 학습 범위 검사를 건너뛴다(학습 데이터와 같은 사진이라서).
+//     선택한 모드의 견본만 쓰며, 학습 데이터와 같은 사진이라 범위 검사를 건너뛴다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { insertCameraFrame, getLockedRoom, useRoomState, type CameraRow } from "@/lib/sim";
 import {
@@ -16,6 +16,8 @@ import {
   judgementName,
   rangeLabel,
   ripenessPercent,
+  MODEL_SCORE_NOTE,
+  RIPENESS_INDEX_NOTE,
   type TaskKey,
 } from "@/lib/leafModelConstants";
 import { useLang, pick } from "@/lib/lang";
@@ -27,7 +29,6 @@ type Trainer = typeof import("@/lib/trainer");
 type Loaded = NonNullable<Awaited<ReturnType<Trainer["loadHead"]>>>;
 type Prediction = import("@/lib/trainer").Prediction;
 
-const MODES: readonly TaskKey[] = ["leaf", "ripeness"];
 const MODE_NAME: Record<TaskKey, [string, string]> = {
   leaf: ["잎 질병", "Leaf disease"],
   ripeness: ["딸기 익음", "Strawberry ripeness"],
@@ -57,21 +58,19 @@ export function CameraJudge({
   room,
   task,
   onJudged,
-  onGoTrain,
 }: {
   room: string;
-  /** 지금 위저드의 모드 — 없는 모델 중 다른 모드 것만 「학습하러 가기」를 보인다 */
+  /** 이 모드의 모델만 불러와 판정한다. */
   task: TaskKey;
-  /** 두 모델이 모두 판정했을 때 — 두 모델의 홀드아웃 정확도를 넘긴다 */
-  onJudged: (accuracy: Record<TaskKey, number>) => void;
-  /** 「학습하러 가기」 — 그 모드로 바꾼다 */
-  onGoTrain: (mode: TaskKey) => void;
+  /** 선택한 모델의 판정 완료와 홀드아웃 정확도를 넘긴다. */
+  onJudged: (task: TaskKey, accuracy: number) => void;
 }) {
   const lang = useLang();
   const state = useRoomState(room);
   const trainerRef = useRef<Trainer | null>(null);
-  // null = 불러오는 중. 모드마다 모델 · "none"(학습 전) · "blocked"(메타는 있는데 불러오지 못함: 저장이 막힌 PC)
-  const [models, setModels] = useState<Record<TaskKey, Loaded | "none" | "blocked"> | null>(null);
+  // null = 불러오는 중. 선택한 모델 · "none"(학습 전) · "blocked"(메타는 있는데 불러오지 못함: 저장이 막힌 PC)
+  const [model, setModel] = useState<Loaded | "none" | "blocked" | null>(null);
+  const aliveRef = useRef(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [cam, setCam] = useState<"off" | "on" | "error">("off");
@@ -79,7 +78,7 @@ export function CameraJudge({
   const [noFrame, setNoFrame] = useState(false);
   const [judging, setJudging] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [shot, setShot] = useState<{ thumb: string; preds: Record<TaskKey, Prediction> } | null>(null);
+  const [shot, setShot] = useState<{ thumb: string; pred: Prediction; fromSample: boolean } | null>(null);
 
   const ensureTrainer = useCallback(async () => (trainerRef.current ??= await import("@/lib/trainer")), []);
 
@@ -90,21 +89,18 @@ export function CameraJudge({
     (async () => {
       try {
         const t = await ensureTrainer();
-        const loaded = await Promise.all(MODES.map((m) => t.loadHead(room, m)));
+        const loaded = await t.loadHead(room, task);
         if (!alive) return;
-        setModels({
-          leaf: loaded[0] ?? (t.getMeta(room, "leaf") ? "blocked" : "none"),
-          ripeness: loaded[1] ?? (t.getMeta(room, "ripeness") ? "blocked" : "none"),
-        });
+        setModel(loaded ?? (t.getMeta(room, task) ? "blocked" : "none"));
         t.loadExtractor().catch(() => undefined); // 첫 촬영이 빠르도록
       } catch {
-        if (alive) setModels({ leaf: "none", ripeness: "none" });
+        if (alive) setModel("blocked");
       }
     })();
     return () => {
       alive = false;
     };
-  }, [room, ensureTrainer]);
+  }, [room, task, ensureTrainer]);
 
   const stopCam = useCallback(() => {
     streamRef.current?.getTracks().forEach((tr) => tr.stop());
@@ -113,7 +109,13 @@ export function CameraJudge({
     setCamReady(false);
   }, []);
   // 단계를 떠나면(언마운트) 카메라를 끈다
-  useEffect(() => () => streamRef.current?.getTracks().forEach((tr) => tr.stop()), []);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    };
+  }, []);
   // 켜졌는데 첫 프레임이 안 오는 자리 — 견본 사진 판정을 연다
   useEffect(() => {
     if (cam !== "on" || camReady) return;
@@ -124,6 +126,11 @@ export function CameraJudge({
   const startCam = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      if (!aliveRef.current) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        return;
+      }
+      setNoFrame(false);
       stream.getVideoTracks().forEach((tr) => (tr.onended = stopCam)); // USB 가 빠지면 정리
       streamRef.current = stream;
       setCam("on");
@@ -139,23 +146,22 @@ export function CameraJudge({
     }
   };
 
-  const ready = !!models && MODES.every((m) => typeof models[m] === "object");
+  const ready = model !== null && typeof model === "object";
 
   const judge = async (fromSample: boolean) => {
-    if (!models || !ready || judging) return;
+    if (!model || typeof model !== "object" || judging) return;
     const startRoom = room; // 판정 중 다른 탭에서 방이 바뀌면 옛 방 결과는 버린다
     setJudging(true);
     setError(null);
     try {
       const t = await ensureTrainer();
       let canvas: HTMLCanvasElement;
-      let sampleMode: TaskKey | null = null;
       if (fromSample) {
         const res = await fetch("/train-samples/manifest.json");
         if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
         const manifest = (await res.json()) as Record<string, string[]>;
-        sampleMode = MODES[Math.floor(Math.random() * MODES.length)];
-        const keys = TASK_DEFS[sampleMode].classes.map((c) => c.sampleKey).filter((k) => manifest[k]?.length);
+        const keys = TASK_DEFS[task].classes.map((c) => c.sampleKey).filter((k) => manifest[k]?.length);
+        if (!keys.length) throw new Error("No sample photos for this model");
         const key = keys[Math.floor(Math.random() * keys.length)];
         const files = manifest[key];
         canvas = t.snapshotToCanvas(await t.loadImageEl(`/train-samples/${key}/${files[Math.floor(Math.random() * files.length)]}`));
@@ -165,18 +171,12 @@ export function CameraJudge({
         canvas = t.snapshotToCanvas(video); // 중앙 정사각형 224×224 — 학습과 같은 전처리
       }
       const emb = await t.embedImage(canvas);
-      const preds = {} as Record<TaskKey, Prediction>;
-      for (const m of MODES) {
-        const { head, meta } = models[m] as Loaded;
-        preds[m] = await t.predictEmbedding(head, emb, meta.classNames, { skipScope: m === sampleMode });
-      }
-      if (getLockedRoom() !== startRoom) return;
+      const pred = await t.predictEmbedding(model.head, emb, model.meta.classNames, { skipScope: fromSample });
+      if (!aliveRef.current || getLockedRoom() !== startRoom) return;
       const file = nextFrameName(state.camera_frames);
-      for (const m of MODES) {
-        insertCameraFrame(room, { file, note: frameNote(preds[m], m === "ripeness", (models[m] as Loaded).meta.classNames) });
-      }
-      setShot({ thumb: canvas.toDataURL("image/jpeg", 0.85), preds });
-      onJudged({ leaf: (models.leaf as Loaded).meta.accuracy, ripeness: (models.ripeness as Loaded).meta.accuracy });
+      insertCameraFrame(room, { file, note: frameNote(pred, task === "ripeness", model.meta.classNames) });
+      setShot({ thumb: canvas.toDataURL("image/jpeg", 0.85), pred, fromSample });
+      onJudged(task, model.meta.accuracy);
     } catch {
       setError(pick(lang, "판정에 실패했어요. 다시 눌러 주세요.", "Judging failed. Press again."));
     } finally {
@@ -189,29 +189,19 @@ export function CameraJudge({
   return (
     <div className="grid min-w-0 gap-5 lg:grid-cols-2 lg:items-start">
       <div className="bg-bg-card rounded-2xl border border-brd p-5 sm:p-6 shadow-sm min-w-0 space-y-4">
-        {/* 두 모델의 정확도는 위 모드 버튼에 보인다 — 여기서는 없는 모델만 말한다(하나라도 없으면 촬영 잠금) */}
-        {models && !ready && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="text-sm font-bold text-[#B45309]">
-              {pick(
-                lang,
-                `${MODES.filter((m) => typeof models[m] !== "object").map((m) => MODE_NAME[m][0]).join("·")} 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.`,
-                `Finish step 5 for the ${MODES.filter((m) => typeof models[m] !== "object").map((m) => MODE_NAME[m][1].toLowerCase()).join(" and ")} model to judge.`
-              )}
-            </p>
-            {MODES.filter((m) => m !== task && typeof models[m] !== "object").map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => onGoTrain(m)}
-                className="text-sm font-extrabold text-g1 border-2 border-g1 rounded-xl px-4 py-2 hover:bg-g5"
-              >
-                {m === "ripeness"
-                  ? pick(lang, "딸기 익음 모델 학습하러 가기", "Go train the strawberry ripeness model")
-                  : pick(lang, "잎 모델 학습하러 가기", "Go train the leaf model")}
-              </button>
-            ))}
-          </div>
+        <p className="text-sm font-bold text-g1">
+          {pick(lang, `${MODE_NAME[task][0]} 모델로만 판정해요.`, `Only the ${MODE_NAME[task][1].toLowerCase()} model judges this photo.`)}
+        </p>
+        <p className="text-sm text-txt2 leading-relaxed">
+          {pick(lang, task === "leaf" ? "잎 한 장이 화면 가운데를 크게 채우게 찍어요. 다른 대상은 이 모델의 판정 대상이 아니에요." : "딸기 열매 하나가 화면 가운데를 크게 채우게 찍어요. 잎은 이 모델의 판정 대상이 아니에요.", task === "leaf" ? "Fill the center with one leaf. Other subjects are outside this model's task." : "Fill the center with one strawberry. Leaves are outside this model's task.")}
+        </p>
+        {model === null && <p role="status" className="text-sm text-txt3">{pick(lang, "선택한 모델을 불러오는 중…", "Loading the selected model…")}</p>}
+        {model && !ready && (
+          <p role="status" className="text-sm font-bold text-[#B45309]">
+            {model === "blocked"
+              ? pick(lang, "저장된 모델을 불러오지 못했어요. 이 모드의 ①부터 다시 학습하고 ⑤ 평가를 마쳐 주세요.", "Couldn't load the saved model. Retrain this mode from step 1 and finish step 5.")
+              : pick(lang, `${MODE_NAME[task][0]} 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.`, `Finish step 5 for the ${MODE_NAME[task][1].toLowerCase()} model to judge.`)}
+          </p>
         )}
 
         {cam === "on" ? (
@@ -256,7 +246,8 @@ export function CameraJudge({
           ) : (
             <button
               onClick={startCam}
-              className="w-full inline-flex items-center justify-center border border-g1 bg-g5 text-g1 text-base font-extrabold rounded-xl px-6 py-3.5"
+              disabled={!ready}
+              className="w-full inline-flex items-center justify-center border border-g1 bg-g5 text-g1 text-base font-extrabold rounded-xl px-6 py-3.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {cam === "error" ? pick(lang, "웹캠 다시 켜기", "Try the webcam again") : pick(lang, "웹캠 켜기", "Turn on webcam")}
             </button>
@@ -288,8 +279,8 @@ export function CameraJudge({
               <div aria-hidden="true" className="w-24 h-24 rounded-xl border border-brd bg-bg-main shrink-0" />
             )}
             <dl className="grid w-full min-w-0 flex-1 divide-y divide-brd" aria-live="polite">
-              {shot ? MODES.map((m) => {
-                const pred = shot.preds[m];
+              {shot ? [task].map((m) => {
+                const pred = shot.pred;
                 const isRipe = m === "ripeness";
                 const classNames = TASK_DEFS[m].classes.map((c) => c.name);
                 return (
@@ -303,14 +294,14 @@ export function CameraJudge({
                         ? OUT_OF_SCOPE_NOTE[lang]
                         : [
                             !pred.range && pick(lang, `신뢰도 ${pred.confidence}%`, `Confidence ${pred.confidence}%`),
-                            isRipe && (!pred.hold || pred.range) && pick(lang, `익음 정도 약 ${ripenessPercent(pred.probs)}%`, `About ${ripenessPercent(pred.probs)}% ripe`),
+                            isRipe && (!pred.hold || pred.range) && pick(lang, `익음 분류 지수 ${ripenessPercent(pred.probs)}/100`, `Ripeness index ${ripenessPercent(pred.probs)}/100`),
                           ]
                             .filter(Boolean)
                             .join(" · ")}
                     </dd>
                   </div>
                 );
-              }) : MODES.map((m) => (
+              }) : [task].map((m) => (
                 <div key={m} className="min-w-0 space-y-1 py-4 first:pt-0 last:pb-0">
                   <dt className="text-xs font-medium leading-relaxed text-txt3">{pick(lang, `${MODE_NAME[m][0]} 모델`, `${MODE_NAME[m][1]} model`)}</dt>
                   <dd className="text-lg font-extrabold leading-snug text-g1">-</dd>
@@ -319,6 +310,9 @@ export function CameraJudge({
               ))}
             </dl>
           </div>
+        <p className="text-xs leading-relaxed text-txt3">{MODEL_SCORE_NOTE[lang]}</p>
+        {task === "ripeness" && <p className="text-xs leading-relaxed text-txt3">{RIPENESS_INDEX_NOTE[lang]}</p>}
+        {shot?.fromSample && <p role="status" className="text-xs leading-relaxed text-txt3">{pick(lang, "견본 사진으로 동작을 확인했어요. 학습에 사용한 사진일 수 있으므로 새 사진에 대한 성능 평가로 보지는 않아요.", "This checks operation with a sample photo. It may be training data, so it does not measure performance on new photos.")}</p>}
         <SupabasePanel
           table="camera_frames"
           columns={CAM_COLUMNS}

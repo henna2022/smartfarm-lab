@@ -13,7 +13,7 @@ window.MARKS = {
   "fetched": 23.32,
   "end": 24.12
  },
- "yolo": {
+ "transfer": {
   "samples": 1.44,
   "samples-loaded": 10.03,
   "webcam": 12.12,

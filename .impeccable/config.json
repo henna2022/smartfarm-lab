@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "docs/delivery/10_바뀐 점 한눈에(9월판 대비).html"
+        ],
+        "createdAt": "2026-10-20T14:05:13.861Z",
+        "reason": "Claude 판단: h2 소제목 왼쪽 3px --g3 막대는 같은 꾸러미 사용설명서(docs/manual/사용설명서.html .section-title .bar)와 맞춘 문서 간 통일 표시, 카드 테두리 아님"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "docs/delivery/11_웹 페이지 지도.html"
+        ],
+        "createdAt": "2026-10-21T05:10:54.494Z",
+        "reason": "Claude 판단: h2 소제목 왼쪽 3px --g3 막대는 꾸러미 사용설명서(.section-title .bar)·10 바뀐 점 한눈에와 맞춘 문서 간 통일 표시, 카드 테두리 아님"
+      }
+    ]
+  }
+}

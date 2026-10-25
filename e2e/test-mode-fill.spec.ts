@@ -39,11 +39,11 @@ const EXPECTED_KEYS = [
   "weather.url.host",
   "weather.url.path",
   "weather.url.query",
-  "yolo.config",
-  "yolo.precision",
-  "yolo.recall",
-  "yolo.f1",
-  "yolo.threshold",
+  "transfer.config",
+  "transfer.precision",
+  "transfer.recall",
+  "transfer.f1",
+  "transfer.threshold",
   "sensor.lcdSql",
   "sensor.gpioSql",
   "sensor.selectSql",
@@ -66,27 +66,27 @@ test("A. 정답표 검사기 통과 — TEST_ANSWERS 전 항목이 실제 검사
   }
 
   const { parseConfigCell, parseMetricCell, parseThresholdCell } = await import(
-    "../app/control/yolo/parseCells"
+    "../app/control/transfer/parseCells"
   );
-  expect(parseConfigCell(TEST_ANSWERS["yolo.config"], "ko").ok, "yolo.config").toBe(true);
+  expect(parseConfigCell(TEST_ANSWERS["transfer.config"], "ko").ok, "transfer.config").toBe(true);
   expect(
-    parseMetricCell(TEST_ANSWERS["yolo.precision"], "ko", "precision", "tp / (tp + fp)").ok,
-    "yolo.precision"
+    parseMetricCell(TEST_ANSWERS["transfer.precision"], "ko", "precision", "tp / (tp + fp)").ok,
+    "transfer.precision"
   ).toBe(true);
   expect(
-    parseMetricCell(TEST_ANSWERS["yolo.recall"], "ko", "recall", "tp / (tp + fn)").ok,
-    "yolo.recall"
+    parseMetricCell(TEST_ANSWERS["transfer.recall"], "ko", "recall", "tp / (tp + fn)").ok,
+    "transfer.recall"
   ).toBe(true);
   expect(
     parseMetricCell(
-      TEST_ANSWERS["yolo.f1"],
+      TEST_ANSWERS["transfer.f1"],
       "ko",
       "f1",
       "2 * precision * recall / (precision + recall)"
     ).ok,
-    "yolo.f1"
+    "transfer.f1"
   ).toBe(true);
-  expect(parseThresholdCell(TEST_ANSWERS["yolo.threshold"], "ko").ok, "yolo.threshold").toBe(true);
+  expect(parseThresholdCell(TEST_ANSWERS["transfer.threshold"], "ko").ok, "transfer.threshold").toBe(true);
 
   const { checkEduSql, checkEduSelectSql } = await import("../app/control/sensor/checkEduSql");
   expect(

@@ -137,6 +137,8 @@ async function main() {
     format: "A4",
     printBackground: true,
     preferCSSPageSize: true,
+    tagged: true,
+    outline: true,
     margin: { top: "0mm", bottom: "0mm", left: "0mm", right: "0mm" },
   });
 

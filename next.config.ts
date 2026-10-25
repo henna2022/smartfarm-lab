@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { LEGACY_TRAINING_ROUTE } from "./lib/transferLegacy";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 응답 보안 헤더
@@ -30,6 +31,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [{ source: LEGACY_TRAINING_ROUTE, destination: "/control/transfer/:path*", permanent: true }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -37,12 +37,12 @@ const STATIONS: {
     desc: { ko: "기상청 API로 날씨를 받아와요", en: "Fetch live weather from a public API" },
   },
   {
-    key: "yolo",
-    href: "/control/yolo",
+    key: "transfer",
+    href: "/control/transfer",
     n: 2,
     Icon: Search,
-    title: { ko: "AI 비전 학습", en: "Train an AI vision model" },
-    desc: { ko: "잎·딸기 AI 두 개를 학습시켜요", en: "Train leaf and strawberry AIs" },
+    title: { ko: "AI 전이학습", en: "Train with transfer learning" },
+    desc: { ko: "잎 또는 딸기 AI를 골라 학습해요", en: "Choose a leaf or strawberry AI to train" },
   },
   {
     key: "sensor",
@@ -194,7 +194,7 @@ export default function ControlHubPage() {
   }, [room]);
   if (!mounted) return <div className="lab-page min-h-screen" />;
 
-  // 아직 방이 배정되지 않은 첫 방문 → 전용 진입 화면 (고르면 바로 허브로)
+  // 아직 방이 배정되지 않은 첫 방문 → 방 선택 → 납품 작물로 바로 허브
   //   고른 뒤에는 화면이 통째로 바뀌므로, 허브 제목으로 포커스를 옮기고 낭독에 싣는다
   //   (아래 hubHeadingRef·justPicked). 안 하면 포커스가 <body> 로 날아가고 침묵만 남는다.
   if (!room)

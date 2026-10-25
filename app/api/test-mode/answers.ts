@@ -10,7 +10,7 @@
 //     옛 STEP 4 카메라(camera.*)·캡스톤(app.*) 칸은 2026-10-21 에 화면과 함께 없앴다.
 //     STEP 4 자동화(/control/auto)는 기준값 숫자만 바꾸는 화면이라 채울 코드 칸이 없다.
 //   ▸ 사용자가 2026-09-22에 확정한 값: sensor.lcdSql 은 'TEST', sensor.gpioSql 은
-//     18번(LED, 절대 23번 펌프가 아니다), yolo.threshold 는 0.85 — 슬라이더·판정이 실제로 움직이는 값으로 골랐다.
+//     18번(LED, 절대 23번 펌프가 아니다), transfer.threshold 는 0.85 — 슬라이더·판정이 실제로 움직이는 값으로 골랐다.
 export const TEST_ANSWERS: Readonly<Record<string, string>> = {
   "weather.envLine": "KMA_SERVICE_KEY=TESTKEY1234567890ABCDEF",
   "weather.url.protocol": "https",
@@ -18,11 +18,11 @@ export const TEST_ANSWERS: Readonly<Record<string, string>> = {
   "weather.url.path": "getUltraSrtNcst",
   "weather.url.query": "?",
 
-  "yolo.config": "const config = { epochs: 15, learningRate: 0.001 };",
-  "yolo.precision": "const precision = tp / (tp + fp);",
-  "yolo.recall": "const recall = tp / (tp + fn);",
-  "yolo.f1": "const f1 = 2 * precision * recall / (precision + recall);",
-  "yolo.threshold": "const threshold = 0.85;",
+  "transfer.config": "const config = { epochs: 15, learningRate: 0.001 };",
+  "transfer.precision": "const precision = tp / (tp + fp);",
+  "transfer.recall": "const recall = tp / (tp + fn);",
+  "transfer.f1": "const f1 = 2 * precision * recall / (precision + recall);",
+  "transfer.threshold": "const threshold = 0.85;",
 
   "sensor.lcdSql": "UPDATE public.devices SET lcd_name = 'TEST' WHERE id = '{device}';",
   "sensor.gpioSql": "UPDATE public.devices SET probe_pin = 18 WHERE id = '{device}';",

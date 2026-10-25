@@ -13,6 +13,11 @@ export async function lockRoom(page: Page, room: string = ROOM) {
   await page.addInitScript((r) => {
     try {
       localStorage.setItem("dg_sim_room", r as string);
+      // 기존 수업 테스트는 준비를 마친 딸기 방에서 시작한다. 선택 화면은 plant-setup.spec에서 검증.
+      const key = `dg_sim_state:${r}`;
+      if (!localStorage.getItem(key)) {
+        localStorage.setItem(key, JSON.stringify({ plant: { cropId: "strawberry", stageId: "unknown" } }));
+      }
     } catch {
       /* 저장 제한 환경이면 앱의 메모리 폴백이 동작 */
     }
@@ -107,7 +112,7 @@ export function seededState() {
   return {
     stations: {
       weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
-      yolo: { active: true, payload: { accuracy: 92, images: 100 } },
+      transfer: { active: true, payload: { accuracy: 92, images: 100 } },
       sensor: { active: true, payload: { device_id: "esp32-01" } },
       auto: { active: true, payload: { auto_on: true, light_th: 40, hum_th: 70, soil_th: 55 } },
     },
@@ -117,8 +122,8 @@ export function seededState() {
       { id: 3, created_at: now, device_id: "esp32-01", temp: 24, hum: 60, soil: 55 },
     ],
     camera_frames: [{ id: 4, created_at: now, file: "frame_0001.jpg", note: "딸기 잎 감지" }],
-    yolo_runs: [{ epoch: 15, accuracy: 92 }],
-    yolo_tests: [],
+    transfer_runs: [{ epoch: 15, accuracy: 92 }],
+    transfer_tests: [],
     quiz: null,
   };
 }

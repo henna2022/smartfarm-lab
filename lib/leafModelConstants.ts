@@ -101,9 +101,22 @@ export const TASK_DEFS: Record<TaskKey, {
 /** 잎 클래스 이름: 인덱스가 곧 라벨 (0=건강, 1=병해) */
 export const CLASS_NAMES = TASK_DEFS.leaf.classes.map((c) => c.name);
 
+/** Ordinal classroom index: model class scores weighted by 0, 50, 100.
+ * This is not a measurement of biological maturity or sugar content.
+ * Keep the historical function name and stored “익음 정도 …%” format for saved-record compatibility. */
 export function ripenessPercent(probs: number[]): number {
   return Math.round(probs.reduce((sum, p, i) => sum + p * [0, 50, 100][i], 0));
 }
+
+export const MODEL_SCORE_NOTE = {
+  ko: "신뢰도는 모델이 낸 분류 점수예요. 실제 정답 확률이나 병의 확진을 뜻하지 않아요.",
+  en: "Confidence is the model's classification score, not a calibrated probability of being correct or a disease diagnosis.",
+} as const;
+
+export const RIPENESS_INDEX_NOTE = {
+  ko: "익음 분류 지수(0~100)는 세 단계의 모델 점수에 0·50·100을 곱해 더한 값이에요. 실제 숙도나 당도를 측정한 값이 아니에요.",
+  en: "The ripeness classification index (0–100) weights the three class scores by 0, 50 and 100. It does not measure biological maturity or sugar content.",
+} as const;
 
 /** 옛 단일 슬롯(방마다 모델 하나) 메타 키 — lib/trainer 가 처음 읽을 때 그 메타의 모드 자리(taskMetaKey)로 옮긴다 */
 export const modelMetaKey = (room: string) => `dg_leaf_model_meta:${room}`;

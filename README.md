@@ -1,20 +1,51 @@
 # 스마트팜 실습실 (smartfarm-lab)
 
-서울로봇인공지능과학관 고등학생 대상 수업용 **스마트팜 실습실**.
+중고등학생 대상 키트 교육 프로그램 **스마트팜 실습실**. 2024년 아이디어를 바탕으로 2026년에 발전시킨 학교·기관 수업과 개인 학습용 웹앱입니다.
 학생이 날씨·AI 비전·IoT 센서를 한 단계씩 "연결"하고, STEP 4에서 보드가 기준값대로 스스로 움직이게 한 뒤 AI 성능 대결로 마무리하는 체험형 웹앱입니다.
 
-- 배포: https://doctor-green-edu.vercel.app (루트 접속 시 `/control`로 리다이렉트)
+- 배포: https://doctor-green-edu.vercel.app (이번 변경의 루트는 개인 학습 홈, 학교 수업은 `/control`; 운영 배포는 별도)
 - 방 번호 1~15. 진행 상태는 브라우저 localStorage(저장이 제한된 학교 PC에서는 세션 메모리 폴백 + 경고 배너), 학습한 모델은 IndexedDB, 실물 보드의 측정값·제어 상태는 교육용 Supabase에 있습니다
 - **한/영 전환**: 모든 화면 헤더의 언어 토글 또는 `?lang=en`(1회 소비 후 주소에서 사라짐, localStorage `dg_lang`에 기억). 기본은 한국어. **저장 데이터 값(진단 라벨·카메라 노트 등)은 언어와 무관하게 한국어로 고정**되고 화면 표시만 바뀝니다. e2e가 한국어 원문을 byte 단위로 단언하므로 한국어 카피를 고칠 때는 e2e도 함께 봐야 합니다. 패턴·API는 [`lib/lang.ts`](lib/lang.ts) 상단 주석 참고
 
+
+## 개인 학습 (2026-10-25)
+
+- `/`: 입문·초보·고급 학습 홈. 각 과정 3개씩, 총 9개 미션.
+- `/learn/kit`: 구성품·배선·센서 단위 준비 체크리스트와 농장 이름. 실제 기기 연결 확인이 아니다.
+- `/learn/kit-intro`, `/learn/sensors`, `/learn/light`: 입력·판단·출력, 공기/흙 수분 구분, LED 조건문.
+- `/learn/weather`, `/learn/rules`, `/learn/data`: 관측/예보/결측, 급수 대기·횟수 제한, 평균과 %p 변화.
+- `/learn/ai`, `/learn/confidence`, `/learn/capstone`: **실제 브라우저 전이학습**(학습 24장·검증 8장), 점수 해석, 세 규칙의 종합 실험.
+- `/learn/journal`: 관찰 기록, 새로고침 복원, JSON 내보내기. `smartfarm_personal_v1` 키로 학교 방 데이터와 분리한다. 최근 100개 기록을 보관하며 계정·기기 간 동기화와 가져오기는 미구현이다.
+
+완료 조건은 실험 활동 확인 + 개념 문제 정답 + 관찰 노트 10자 이상이다. 난이도는 잠그지 않아 필요한 미션을 자유롭게 고를 수 있다. 개인 UI는 한국어이며 기존 학교 화면의 한영 전환은 유지한다. 실제 AI 분류기는 페이지 안에서 사용한 뒤 해제하며 결과만 노트에 보관한다. 나머지 환경 실험의 센서값·날씨는 **명시된 예제/시뮬레이션**이다.
+
+**개인 실물 키트 등록·소유권 인증·가정 WiFi 설정은 아직 구현되지 않았다.** 개인 미션은 학교 공용 보드의 제어 API를 호출하지 않는다. 학교 수업의 실제 보드 연결은 기존 `/control` 경로를 사용한다. 개인 실물 판매 전 과제와 경쟁 제품 UI 조사 근거는 [`제품 검토 보고서`](docs/reports/2026-10-25-product-audit.md)를 참고한다.
+
+```bash
+npm run dev -- --hostname 127.0.0.1   # http://127.0.0.1:3000
+E2E_BASE_URL=http://127.0.0.1:3000 npx playwright test e2e/personal-learning.spec.ts e2e/science-regression.spec.ts
+```
+
+이 환경에서 Turbopack CSS 컴파일 작업이 과도하게 생성되어, 개발·빌드 스크립트는 검증한 webpack 실행을 기본으로 사용한다.
+
 ## 구조
+
+개인 학습(`/`, `/learn/*`)은 **작물 → 현재 성장 상태 → 학습 화면** 순서로 시작합니다. 잎채소(상추·청경채), 허브(바질·민트), 열매 식물(딸기·방울토마토), 씨앗부터 관찰(무순·강낭콩)의 4분류·8종을 직접 그린 SVG로 표시합니다. 선택은 `smartfarm_personal_v1.plant`에 저장합니다. 「작물·성장 상태 변경」에서 바꿔도 기존 미션·노트·초안은 유지합니다. 구매 인증 기능은 없으며 개인 학습 경로와 단체 수업 경로로 사용 방식을 구분합니다.
+
+학교·기관(`/control/*`)은 **방 번호 → 실습 허브**로 바로 진입합니다. 학생에게 작물 선택·변경 화면을 표시하지 않습니다. 납품 작물은 Vercel 빌드 환경변수 `NEXT_PUBLIC_CLASSROOM_CROP_ID`와 `NEXT_PUBLIC_CLASSROOM_GROWTH_STAGE`로 지정합니다. 기본은 `strawberry` / `unknown`입니다. 변경 후 재배포해야 하며, 이전 브라우저 선택이나 방 초기화가 납품 설정을 바꾸지 않습니다. 허용되지 않는 작물·단계 조합은 설정 오류로 처리합니다.
+
+작물 정의와 수업 연결은 [`lib/crops.ts`](lib/crops.ts), 개인용 선택 화면은 [`app/learn/PlantSetup.tsx`](app/learn/PlantSetup.tsx), SVG 원본은 [`app/components/CropIllustration.tsx`](app/components/CropIllustration.tsx), 납품 설정은 [`lib/classroom.ts`](lib/classroom.ts)에 있습니다. 기존 딸기 AI 수업을 유지하며 나머지 7종은 딸기 예제로 학습하고, 그 결과가 선택한 작물의 진단이 아님을 안내합니다. 작물 선택은 급수 임계값을 변경하지 않습니다. 새 AI 수업을 연결하려면 종별 사진·클래스·모델 저장 구분·평가 문제·수업 화면을 함께 구현해야 합니다.
+
+### 별도 Vercel 프로젝트
+
+새 GitHub 저장소를 Import하고 프레임워크 `Next.js`, 루트 디렉터리 `.`, 빌드 명령 `npm run build`를 사용합니다. 기존 `.vercel` 연결 파일이나 `.env.local`을 복사하지 않습니다. 필요한 서버 환경변수는 `.env.local.example`을 참고해 새 프로젝트에 직접 등록합니다. 개인 학습은 브라우저에서 동작하며, 실제 학교 키트·DB 연결은 해당 납품 환경의 서버 설정이 필요합니다. 납품 예: `NEXT_PUBLIC_CLASSROOM_CROP_ID=basil`, `NEXT_PUBLIC_CLASSROOM_GROWTH_STAGE=seedling`. 작물 ID는 `lettuce`, `bok-choy`, `basil`, `mint`, `strawberry`, `cherry-tomato`, `radish-sprouts`, `kidney-bean`입니다.
 
 `/control` 실습실은 4개 STEP + AI 성능 대결 + 마무리 활동으로 구성됩니다(2026-10-21 개편: 옛 STEP 4 카메라와 캡스톤 `/control/app`은 없앰).
 
 | 단계 | 내용 | 동작 방식 |
 |---|---|---|
 | STEP 1 | 공공데이터 날씨 연결 | **실제 기상청 초단기실황 API** 호출. 서버 보관 키(`KMA_SERVICE_KEY`)를 쓰고, 키/네트워크 문제 시 🧪 체험 모드(시뮬레이션 날씨)로 폴백 |
-| STEP 2 | AI 비전 학습 | **브라우저 안 실제 전이학습**. 잎 질병·딸기 익음 두 모델, MobileNet v2 셀프호스팅 + dense 헤드 `model.fit()`, 학습한 모델은 방·모드별 IndexedDB에 저장. 마지막 단계에서 웹캠 한 장을 두 모델이 함께 판정(`camera_frames`) |
+| STEP 2 | AI 전이학습 (`/control/transfer`) | **브라우저 안 실제 전이학습**. 잎 질병·딸기 익음 두 모델, MobileNet v2 셀프호스팅 + dense 헤드 `model.fit()`, 학습한 모델은 방·모드별 IndexedDB에 저장. 선택한 모델만으로 카메라 판정(`camera_frames`, 촬영당 1행). 한 모델의 학습·평가·판정만으로 STEP 2 완료; 다른 모드는 별도로 진행 가능 |
 | STEP 3 | IoT 센서 연결 | **실물 ESP32 보드**. 교육용 Supabase로 실측값 수신, SQL 콘솔(LCD 이름·GPIO 탐구), LED·환기팬·펌프 원격 제어. 보드가 없거나 응답이 없으면 체험 모드로 폴백 |
 | STEP 4 | 미니 캡스톤 자동화 (`/control/auto`) | 기준값 세 개(밝기·습도·흙 수분)와 자동화 스위치를 `/api/device`로 저장하면 **보드가 스스로** LED·환기팬·펌프를 켠다(펌웨어 autoStep). 보드가 조용하면 같은 규칙(`lib/automation.ts` decide)의 체험 모드 |
 | AI 성능 대결 | `/control/battle`. 4 STEP이 모두 연결돼야 열린다(테스트 모드 예외). 내 잎·딸기 모델이 같은 시험지(잎 10·딸기 9장)를 풀고 판정만 보내면 서버가 채점해 방별 최고 점수 순위를 남긴다(190점 만점, 화면은 100점 환산 소수 둘째 자리 `lib/examScore.ts` score100, 순위는 원점수). 시작 전 자리 코드 | 서버 채점(`app/api/battle`) |

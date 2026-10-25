@@ -13,7 +13,7 @@ import { useWizardPos } from "./stepWizard";
 // 4개 스테이션 표시 순서 + 짧은 라벨(교사가 뒤에서도 한눈에 읽도록)
 const PROGRESS_STATIONS: { key: Station; label: Record<Lang, string>; code: string }[] = [
   { key: "weather", label: { ko: "날씨", en: "Weather" }, code: "W" },
-  { key: "yolo", label: { ko: "AI", en: "AI" }, code: "Y" },
+  { key: "transfer", label: { ko: "AI", en: "AI" }, code: "Y" }, // 배포된 교사용 진행 코드와 호환
   { key: "sensor", label: { ko: "센서", en: "Sensor" }, code: "S" },
   { key: "auto", label: { ko: "자동화", en: "Auto" }, code: "A" },
 ];
@@ -217,7 +217,7 @@ export function TeacherCheckButton({
         </div>
         {/* "깊이" 요약 — 스테이션 연결을 넘어 학생이 실제로 얼마나 파고들었는지 한 줄로 */}
         <div className="flex items-center gap-2.5 flex-wrap justify-center">
-          <DepthBadge label={pick(lang, "AI 실험", "AI experiments")} value={pick(lang, `${state.yolo_runs.length}회`, String(state.yolo_runs.length))} on={state.yolo_runs.length > 0} />
+          <DepthBadge label={pick(lang, "AI 실험", "AI experiments")} value={pick(lang, `${state.transfer_runs.length}회`, String(state.transfer_runs.length))} on={state.transfer_runs.length > 0} />
           <DepthBadge label={pick(lang, "퀴즈", "Quiz")} value={state.quiz ? pick(lang, `최고 ${state.quiz.score}/${state.quiz.total}`, `Best ${state.quiz.score}/${state.quiz.total}`) : "-"} on={state.quiz != null} />
         </div>
         <p className="font-mono text-2xl sm:text-3xl font-extrabold text-txt2 bg-bg-main border border-brd rounded-2xl px-6 py-3">

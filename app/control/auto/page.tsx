@@ -335,6 +335,11 @@ function AutoLab({
           sub={pick(lang, "기준값을 정하면 보드가 스스로 판단해요", "Set the thresholds and the board decides by itself")}
           active={done}
         />
+        <p className="rounded-xl border border-brd bg-bg-card p-4 text-xs leading-relaxed text-txt2">
+          {pick(lang,
+            "센서 단위: 습도는 공기의 상대습도(%RH)예요. 밝기와 흙 수분의 %는 이 키트 센서의 상대 지수이며, 조도(lux)나 토양의 부피 수분 함량을 직접 측정한 값이 아니에요. 센서와 흙 조건에 맞춰 기준값을 비교해 정해요.",
+            "Sensor units: air humidity is relative humidity (%RH). Brightness and soil moisture percentages are relative indices for this kit, not direct measurements of illuminance (lux) or volumetric soil water content. Compare readings under your sensor and soil conditions before choosing thresholds.")}
+        </p>
 
         {!real && (
           <div className="rounded-2xl bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">

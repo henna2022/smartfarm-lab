@@ -73,7 +73,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       page.getByRole("button", { name: /^([1-9]|1[0-5])번 방$/ })
     ).toHaveCount(15);
 
-    // 배정받은 번호를 누르면 곧바로 허브
+    // 단체 수업은 방 선택만 하면 납품 작물로 바로 시작한다.
     await page.getByRole("button", { name: "3번 방", exact: true }).click();
     await expect(page.getByText("0 / 4")).toBeVisible();
     // 방은 고정 배지로 표시 (변경 버튼 없음)
@@ -292,7 +292,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
       [STATE_KEY, seededState()] as const
     );
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     const ripe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
     await expect(ripe).toBeEnabled({ timeout: 90_000 });
     let asked = false;
@@ -304,22 +304,22 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(ripe).toHaveAttribute("aria-pressed", "true");
     expect(asked).toBe(false); // 불러온 사진이 없으면 묻지 않는다
     const s = await readState(page);
-    expect(s.stations.yolo.active).toBe(true);
-    expect(s.yolo_runs).toHaveLength(1);
+    expect(s.stations.transfer.active).toBe(true);
+    expect(s.transfer_runs).toHaveLength(1);
     expect(s.diagnoses).toHaveLength(1);
-    expect(await page.evaluate(() => localStorage.getItem("dg_yolo_task:1"))).toBe("ripeness");
+    expect(await page.evaluate(() => localStorage.getItem("dg_transfer_task:1"))).toBe("ripeness");
   });
 
   // 사진·학습은 메모리라 새로고침하면 사라진다. 위저드 ✓·칩은 저장분이 아니라 실제 데이터를 따른다: 사진이 없으면 ① 로 돌아가고
   // ②~ 칩이 잠겨 「4단계 학습」으로 건너뛰어 내 사진 없이 학습하지 못한다(준호 M3). 이 모드의 모델이 저장돼 있으면 카메라 판정 자리는 남고,
-  // 카메라 판정에서 없는 다른 모드 모델로 바로 갈 수 있다(H5)
-  test("STEP 2 위저드 ✓·열림은 실제 데이터를 따른다 · 카메라 판정에서 딸기 익음 모델 학습하러 가기", async ({ page }) => {
+  // 저장 파일이 없으면 같은 모드를 다시 학습하도록 안내한다.
+  test("STEP 2 위저드 ✓·열림은 실제 데이터를 따른다 · 저장 모델을 못 읽으면 같은 모드 재학습 안내", async ({ page }) => {
     test.setTimeout(180_000);
     await lockRoom(page);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     const seedWizard = (wiz: object, meta: boolean) =>
       page.evaluate(([w, m]) => {
-        localStorage.setItem("dg_wizard:yolo:1", JSON.stringify(w));
+        localStorage.setItem("dg_wizard:transfer:1", JSON.stringify(w));
         if (m)
           localStorage.setItem("dg_model_meta_leaf:1", JSON.stringify({
             task: "leaf", classNames: ["건강한 잎", "병해 잎"], accuracy: 90, samples: 80, epochs: 15,
@@ -334,15 +334,16 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("heading", { name: "견본 데이터 불러오기" })).toBeVisible();
     await expect(page.getByRole("button", { name: "2단계 내 사진 찍기" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "4단계 학습" })).toBeDisabled();
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("dg_wizard:yolo:1")!))).toEqual({ i: 0, done: [] });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("dg_wizard:transfer:1")!))).toEqual({ i: 0, done: [] });
 
-    // 잎 모델을 저장해 둔 채 카메라 판정에서 새로고침: 그 자리는 남고 ✓ 는 풀린다. 딸기 모델이 없으니 그쪽으로 가는 단추
+    // 메타만 있고 모델 파일은 없음: 위치는 남고 ✓는 풀리며 현재 모델 재학습을 안내한다.
     await seedWizard({ i: 9, done: ["samples", "webcam", "holdout", "train", "eval", "quality", "threshold", "diagnose", "bias"] }, true);
     await page.reload();
     await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("button", { name: "2단계 내 사진 찍기" }).locator("svg")).toHaveCount(0);
-    const goRipe = page.getByRole("button", { name: "딸기 익음 모델 학습하러 가기" });
-    await expect(goRipe).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("저장된 모델을 불러오지 못했어요.", { exact: false })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("button", { name: "웹캠 켜기" })).toBeDisabled();
+    const goRipe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
     await expect(page.getByRole("button", { name: "잎 모델 학습하러 가기" })).toHaveCount(0); // 지금 모드(잎)는 단추가 없다
     let asked = false;
     page.once("dialog", (d) => {
@@ -377,8 +378,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       return dialogs.shift();
     };
     await page.goto("/control"); // 허브 링크로 들어온다(같은 문서 안 이동이라 「뒤로」는 beforeunload 가 아니라 popstate)
-    await page.locator('a[href="/control/yolo"]').first().click();
-    await expect(page).toHaveURL(/\/control\/yolo$/);
+    await page.locator('a[href="/control/transfer"]').first().click();
+    await expect(page).toHaveURL(/\/control\/transfer$/);
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     await page.locator('input[type="file"]').first().setInputFiles("public/train-samples/healthy/healthy_01.jpg");
     await expect(page.getByText("1장", { exact: true })).toBeVisible({ timeout: 120_000 });
@@ -390,13 +391,13 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     await page.getByRole("link", { name: "‹ 뒤로" }).click();
     expect(await nextDialog()).toBe("confirm|페이지를 나가면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 나갈까요?");
-    await expect(page).toHaveURL(/\/control\/yolo$/);
+    await expect(page).toHaveURL(/\/control\/transfer$/);
     await expect(page.getByText("1장", { exact: true })).toBeVisible();
 
     // 브라우저 「뒤로」(popstate)도 같은 말로 묻는다(C6). 취소하면 그 자리에 사진 그대로
     await page.goBack();
     expect(await nextDialog()).toBe("confirm|페이지를 나가면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 나갈까요?");
-    await expect(page).toHaveURL(/\/control\/yolo$/);
+    await expect(page).toHaveURL(/\/control\/transfer$/);
     await expect(page.getByText("1장", { exact: true })).toBeVisible();
 
     accept = true;
@@ -409,8 +410,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(dialogs).toEqual([]);
 
     // 「뒤로」에서 확인하면 나간다. beforeunload 로 또 묻지 않는다
-    await page.locator('a[href="/control/yolo"]').first().click();
-    await expect(page).toHaveURL(/\/control\/yolo$/);
+    await page.locator('a[href="/control/transfer"]').first().click();
+    await expect(page).toHaveURL(/\/control\/transfer$/);
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     await page.locator('input[type="file"]').first().setInputFiles("public/train-samples/healthy/healthy_01.jpg");
     await expect(page.getByText("1장", { exact: true })).toBeVisible({ timeout: 120_000 });
@@ -420,10 +421,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(dialogs).toEqual([]);
   });
 
-  // 두 모델(잎 질병·딸기 익음)을 ⑤ 평가까지 하고 마지막 카메라 판정 한 번이면 STEP 2 완료. 웹캠 한 장을 두 모델이 함께 판정해
-  // camera_frames 에 한 줄씩 남긴다. 학습 범위(lib/trainer.ts ModelScope): 익음 모델은 잎 사진처럼 학습한 사진들과 너무 다른
+  // 두 모델을 각각 학습하고, 선택한 모델만 카메라 사진을 판정해 한 줄을 남긴다. 학습 범위(lib/trainer.ts ModelScope): 익음 모델은 잎 사진처럼 학습한 사진들과 너무 다른
   // 사진을 신뢰도와 상관없이 판단보류로 돌리고 익음 정도도 보이지 않는다(2026-10-18 잎 사진이 「다 익음 97%」로 판정됐던 회귀).
-  test("STEP 2 두 모델 ⑤ 평가 → 카메라 판정 한 번으로 완료 · 딸기 모델은 잎 사진을 판정하지 않는다", async ({ page }) => {
+  test("STEP 2 잎 단독 학습·판정으로 완료 → 딸기 학습·판정은 독립 · 다른 대상은 판단보류", async ({ page }) => {
     test.setTimeout(300_000);
     // 카메라에는 window.__camSrc 사진을 흘려보낸다(처음은 견본에 없는 AI Hub 건강한 잎). 앱은 가운데 정사각형을 자른다
     await page.addInitScript(() => {
@@ -450,7 +450,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       };
     });
     await lockRoom(page);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     const next = page.getByRole("button", { name: "다음 ›" });
     const loadAll = async (names: string[]) => {
       for (const name of names) {
@@ -464,7 +464,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const trainAndGrade = async () => {
       await next.click();
       await next.click();
-      await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
+      await page.locator("#transfer-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
       await page.getByRole("button", { name: "실행", exact: true }).click();
       await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
       await next.click();
@@ -485,8 +485,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await trainAndGrade();
     await expect(page.locator("#model-status-leaf")).toHaveText(/^모델 [\d.]+%$/);
     await expect(page.locator("#model-status-ripeness")).toHaveText("모델 없음");
-    expect((await readState(page)).stations.yolo.active).toBe(false);
-    await expect(toCamera).toHaveCount(0); // 딸기 모델이 없으니 「다음 ›」 그대로
+    expect((await readState(page)).stations.transfer.active).toBe(false);
+    await page.getByRole("button", { name: "잎 모델로 카메라 판정하기", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    await page.getByRole("button", { name: "촬영 · 판정" }).click();
+    await expect(page.getByText("STEP 2를 마쳤어요.")).toBeVisible({ timeout: 60_000 });
+    expect((await readState(page)).camera_frames).toHaveLength(1);
+    expect((await readState(page)).stations.transfer.payload.cameraTasks).toEqual({ leaf: true });
+    await expect(page.locator("dl").getByText("딸기 익음 모델", { exact: true })).toHaveCount(0);
 
     // 딸기로 바꾼다 — ⑤ 평가로 잎 모델을 저장했으니 묻지 않고, 잎 모델은 남는다
     let asked = "";
@@ -502,7 +509,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await loadAll(["덜 익음", "반쯤 익음", "다 익음"]);
     await passWebcamStep(page);
     await trainAndGrade();
-    // 두 모델이 다 준비되면 딸기 ⑤ 의 다음 버튼이 「카메라 판정하기 ›」. 새로고침으로 ⑤ 채점 화면이 사라져도 열려 있다
+    // 선택한 딸기 모델이 준비되면 ⑤ 의 다음 버튼이 「카메라 판정하기 ›」. 새로고침으로 ⑤ 채점 화면이 사라져도 열려 있다
     //   (예전에는 잠겨 잎 ⑩ 으로 돌아가야 판정할 수 있었다)
     await expect(toCamera).toBeEnabled();
     await expect(next).toHaveCount(0);
@@ -522,7 +529,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(meta[1].classNames).toEqual(["덜 익음", "반쯤 익음", "다 익음"]);
     expect(await page.evaluate(() => localStorage.getItem("dg_leaf_model_meta:1"))).toBeNull();
 
-    // 잎 사진 한 장: 두 모델이 함께 판정, 딸기 모델은 학습 범위 밖 → STEP 2 완료
+    // 딸기 모드에는 잎 완료 메시지가 나오지 않는다. 잎 사진은 딸기 모델이 범위 밖으로 보류한다.
+    await expect(page.getByText("STEP 2를 마쳤어요.")).toHaveCount(0);
     await page.getByRole("button", { name: "웹캠 켜기" }).click();
     const shoot = page.getByRole("button", { name: "촬영 · 판정" });
     await expect(shoot).toBeEnabled({ timeout: 60_000 });
@@ -530,25 +538,25 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("STEP 2를 마쳤어요.")).toBeVisible({ timeout: 60_000 });
     let s = await readState(page);
     expect(s.camera_frames).toHaveLength(2);
-    expect(s.camera_frames[0].file).toBe(s.camera_frames[1].file);
+    expect(s.camera_frames[0].file).not.toBe(s.camera_frames[1].file);
     expect(s.camera_frames[1].note).toBe("판단보류 · 학습 범위 밖");
     await expect(page.getByText("학습한 사진들과 많이 달라 판단하지 않았어요.")).toBeVisible(); // 학습 범위 밖의 뜻(M3)
-    expect(s.stations.yolo.active).toBe(true);
-    expect(s.stations.yolo.payload.accuracy).toBe(meta[0].accuracy);
-    expect(s.stations.yolo.payload.ripenessAccuracy).toBe(meta[1].accuracy);
-    await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
+    expect(s.stations.transfer.active).toBe(true);
+    expect(s.stations.transfer.payload.accuracy).toBe(meta[0].accuracy);
+    expect(s.stations.transfer.payload.ripenessAccuracy).toBe(meta[1].accuracy);
+    await expect(page.locator("dl").getByText(/익음 분류 지수 \d+\/100/)).toHaveCount(0);
     await expect(page.getByRole("link", { name: "STEP 2 끝 · 실습실로 ›" })).toBeVisible();
 
     // 딸기 사진 한 장: 단계로 판정하면 익음 정도가 붙고, 판단보류(신뢰도 미달·학습 범위 밖)면 익음 정도가 없다
     await page.evaluate(() => ((window as unknown as { __camSrc: string }).__camSrc = "/train-samples/ripe/ripe_01.jpg"));
     await page.waitForTimeout(500);
     await shoot.click();
-    await expect.poll(async () => (await readState(page)).camera_frames.length, { timeout: 60_000 }).toBe(4);
+    await expect.poll(async () => (await readState(page)).camera_frames.length, { timeout: 60_000 }).toBe(3);
     s = await readState(page);
-    const ripeNote: string = s.camera_frames[3].note;
+    const ripeNote: string = s.camera_frames[2].note;
     expect(ripeNote).toMatch(/^((덜 익음|반쯤 익음|다 익음) [\d.]+% · 익음 정도 \d+%|(덜 익음~반쯤 익음|반쯤 익음~다 익음) 사이 · 익음 정도 \d+%|판단보류 [\d.]+%|판단보류 · 학습 범위 밖)$/);
-    if (ripeNote.startsWith("판단보류")) await expect(page.getByText(/익음 정도 약 \d+%/)).toHaveCount(0);
-    else await expect(page.getByText(/익음 정도 약 \d+%/)).toBeVisible();
+    if (ripeNote.startsWith("판단보류")) await expect(page.locator("dl").getByText(/익음 분류 지수 \d+\/100/)).toHaveCount(0);
+    else await expect(page.locator("dl").getByText(/익음 분류 지수 \d+\/100/)).toBeVisible();
   });
 
   // ② 촬영 거르기(captureGate): 견본과 너무 다른 사진은 학습에 넣지 않고 다시 찍게 하고, 연속 5번 막히면
@@ -556,7 +564,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("② 견본과 너무 다른 사진(가짜 카메라 화면)은 학습에 넣지 않고, 연속으로 막히면 견본으로 이어 간다", async ({ page }) => {
     test.setTimeout(240_000);
     await lockRoom(page);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     for (const name of ["건강한 잎", "병해 잎"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 90_000 });
@@ -605,7 +613,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       };
     });
     await lockRoom(page);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     for (const name of ["건강한 잎", "병해 잎"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 90_000 });
@@ -630,7 +638,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
     });
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     for (const name of ["건강한 잎", "병해 잎"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 90_000 });
@@ -643,7 +651,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(next).toBeEnabled({ timeout: 30_000 });
     await next.click();
     await next.click();
-    await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
+    await page.locator("#transfer-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
     await next.click();
@@ -681,7 +689,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       scoreRequests.push(route.request().url());
       return route.fulfill({ json: { posted: true } });
     });
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 90_000 });
     await page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true }).click();
     for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) {
@@ -698,7 +706,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 빈칸(___) 그대로 실행하면 익음 모드의 기본 권장 epoch(15)를 안내한다
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByText("기본 권장은 15예요", { exact: false })).toBeVisible();
-    await page.locator("#yolo-config-cell").fill("const config = { epochs: 5, learningRate: 0.001 };");
+    await page.locator("#transfer-config-cell").fill("const config = { epochs: 5, learningRate: 0.001 };");
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
     await next.click();
@@ -708,8 +716,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("90번 재면 평균 93%예요(86.1~100%)", { exact: false })).toBeVisible();
     await expect(page.getByText("학습 설정(epoch·learningRate)을 바꿔서 조건이 달라", { exact: false })).toBeVisible();
     const state = await readState(page);
-    expect(state.yolo_tests.length).toBeGreaterThan(0);
-    for (const row of state.yolo_tests) {
+    expect(state.transfer_tests.length).toBeGreaterThan(0);
+    for (const row of state.transfer_tests) {
       expect(["익음", "아직"]).toContain(row.truth);
       expect(["익음", "아직"]).toContain(row.pred);
     }
@@ -718,17 +726,22 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(meta.task).toBe("ripeness");
     expect(meta.classNames).toEqual(["덜 익음", "반쯤 익음", "다 익음"]);
     // 실험 ④ 기록·학습률 과대 미션·epoch 기록 표는 잎 모드에서만
-    expect(state.yolo_runs).toEqual([]);
-    expect(state.yolo_loss_runs).toEqual([]);
-    // ⑤ 다음은 바로 카메라 판정 — 잎 모델이 아직 없으니 찍지 못한다
-    await next.click();
+    expect(state.transfer_runs).toEqual([]);
+    expect(state.transfer_loss_runs).toEqual([]);
+    // 잎 모델 없이 딸기만으로 카메라 판정·완료할 수 있다.
+    await page.getByRole("button", { name: "카메라 판정하기 ›" }).click();
     await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
-    await expect(page.getByText("잎 질병 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.")).toBeVisible();
-    expect((await readState(page)).stations.yolo.active).toBe(false);
+    expect((await readState(page)).stations.transfer.active).toBe(false);
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    await page.getByRole("button", { name: "촬영 · 판정" }).click();
+    await expect(page.getByText("STEP 2를 마쳤어요.")).toBeVisible({ timeout: 60_000 });
+    const judged = await readState(page);
+    expect(judged.camera_frames).toHaveLength(1);
+    expect(judged.stations.transfer.payload.cameraTasks).toEqual({ ripeness: true });
+    expect(judged.stations.transfer.payload.accuracy).toBeUndefined();
+    expect(judged.stations.transfer.payload.ripenessAccuracy).toBe(meta.accuracy);
     if (leaderboardConfigured) expect(scoreRequests).toHaveLength(0);
-    // 없는 잎 모델로 가는 길 — 딸기 모델은 ⑤ 로 저장했으니 묻지 않고 잎 모드로 바뀐다(H5)
-    await page.getByRole("button", { name: "잎 모델 학습하러 가기" }).click();
-    await expect(page.getByRole("button", { name: "잎 질병 (2가지)", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "잎 질병 (2가지)", exact: true }).click();
     await expect(page.getByRole("heading", { name: "견본 데이터 불러오기" })).toBeVisible();
   });
 
@@ -746,7 +759,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       rsPosts.push(route.request().postDataJSON() as Record<string, unknown>);
       return route.fulfill({ json: { posted: true } }); // 기존 기록 없음 → 새 기록
     });
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
 
     // 셀프호스팅 MobileNet 특징 추출기 로드 완료
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
@@ -789,7 +802,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 위저드 4단계(학습) — F3: epoch·learningRate 코드 셀이 빈칸(___) 게이트로 뜬다
     await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
-    const configCell = page.locator("#yolo-config-cell");
+    const configCell = page.locator("#transfer-config-cell");
     await expect(configCell).toHaveValue(
       "const config = { epochs: ___, learningRate: 0.001 };"
     );
@@ -844,18 +857,18 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     let state = await readState(page);
     // 홀드아웃: 클래스별 50장의 25% = 12장씩, 총 24건의 혼동행렬 기록
-    expect(state.yolo_tests).toHaveLength(24);
-    for (const t of state.yolo_tests) {
+    expect(state.transfer_tests).toHaveLength(24);
+    for (const t of state.transfer_tests) {
       expect(["건강", "병"]).toContain(t.truth);
       expect(["건강", "병"]).toContain(t.pred);
     }
     // 실험 로그 1건 (epoch 15, 실측 정확도 0~100)
-    expect(state.yolo_runs).toHaveLength(1);
-    expect(state.yolo_runs[0].epoch).toBe(15);
-    expect(state.yolo_runs[0].accuracy).toBeGreaterThanOrEqual(0);
-    expect(state.yolo_runs[0].accuracy).toBeLessThanOrEqual(100);
-    // STEP 2 완료는 두 모델 ⑤ 평가 + 카메라 판정 한 번 뒤 — 잎 ⑤ 만으로는 아직이다
-    expect(state.stations.yolo.active).toBe(false);
+    expect(state.transfer_runs).toHaveLength(1);
+    expect(state.transfer_runs[0].epoch).toBe(15);
+    expect(state.transfer_runs[0].accuracy).toBeGreaterThanOrEqual(0);
+    expect(state.transfer_runs[0].accuracy).toBeLessThanOrEqual(100);
+    // STEP 2 완료는 선택한 모델 ⑤ 평가 + 카메라 판정 한 번 뒤 — 잎 ⑤ 만으로는 아직이다
+    expect(state.stations.transfer.active).toBe(false);
 
     // 리더보드 upsert — 방 1의 실측 검증 정확도가 %(0~100)로 서버에 POST 된다
     //   (0~1 real 변환·최고 기록 비교는 이제 서버가 한다 — app/api/score/route.ts)
@@ -863,7 +876,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     if (leaderboardConfigured) {
       expect(rsPosts).toHaveLength(1);
       expect(rsPosts[0].room).toBe(1);
-      expect(rsPosts[0].valAccPct as number).toBeCloseTo(state.yolo_runs[0].accuracy, 5);
+      expect(rsPosts[0].valAccPct as number).toBeCloseTo(state.transfer_runs[0].accuracy, 5);
       expect(rsPosts[0].samples).toBe(76); // 견본 100장 중 홀드아웃 24장 제외
       await expect(
         page.getByText("우리 방 기록이 리더보드에 올라갔어요", { exact: false })
@@ -881,29 +894,29 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         .locator(`#${cellId}`)
         .locator("xpath=ancestor::div[1]/parent::div")
         .getByRole("button", { name: "실행", exact: true });
-    const precisionCell = page.locator("#yolo-precision-cell");
+    const precisionCell = page.locator("#transfer-precision-cell");
     await precisionCell.fill("const precision = tp / (tp + fp);");
-    await runIn("yolo-precision-cell").click();
+    await runIn("transfer-precision-cell").click();
     await expect(
       page.getByText(/위 화면의 정밀도와 일치해요|0으로 나누게 돼요/)
     ).toBeVisible();
 
     // 재현율 — 정밀도를 통과해야 열린다. 오답(fp)은 어긋난 토큰 하나만 짚는다
-    const recallCell = page.locator("#yolo-recall-cell");
+    const recallCell = page.locator("#transfer-recall-cell");
     await expect(recallCell).toBeVisible();
     await recallCell.fill("const recall = tp / (tp + fp);");
-    await runIn("yolo-recall-cell").click();
+    await runIn("transfer-recall-cell").click();
     // 조사는 낱말을 읽는 소리로 고른다 — fn=에프엔이라 "fn가"가 아니라 "fn이"
     await expect(page.getByText("fn이 와야 해요")).toBeVisible();
     await recallCell.fill("const recall = tp / (tp + fn);");
-    await runIn("yolo-recall-cell").click();
+    await runIn("transfer-recall-cell").click();
     await expect(page.getByText(/찾아냈어요|0으로 나누게 돼요/)).toBeVisible();
 
     // F1 — 재현율을 통과해야 열린다
-    const f1Cell = page.locator("#yolo-f1-cell");
+    const f1Cell = page.locator("#transfer-f1-cell");
     await expect(f1Cell).toBeVisible();
     await f1Cell.fill("const f1 = 2 * precision * recall / (precision + recall);");
-    await runIn("yolo-f1-cell").click();
+    await runIn("transfer-f1-cell").click();
     await expect(page.getByText(/F1이 올라가지 않아요|F1도 나오지 않아요/)).toBeVisible();
 
     // 위저드 6단계(데이터 품질 실험) — 실험 A를 돌리기 전에는 다음이 잠긴다
@@ -933,13 +946,13 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 실험 기록이 방 스토어에 실측치로 저장된다 (기준 = ④ 홀드아웃 정확도)
     state = await readState(page);
-    expect(state.yolo_quality).toHaveLength(1);
-    expect(state.yolo_quality[0].kind).toBe("양");
-    expect(state.yolo_quality[0].baseAcc).toBe(state.yolo_runs[0].accuracy);
-    expect(state.yolo_quality[0].expAcc).toBeGreaterThanOrEqual(0);
-    expect(state.yolo_quality[0].expAcc).toBeLessThanOrEqual(100);
+    expect(state.transfer_quality).toHaveLength(1);
+    expect(state.transfer_quality[0].kind).toBe("양");
+    expect(state.transfer_quality[0].baseAcc).toBe(state.transfer_runs[0].accuracy);
+    expect(state.transfer_quality[0].expAcc).toBeGreaterThanOrEqual(0);
+    expect(state.transfer_quality[0].expAcc).toBeLessThanOrEqual(100);
     // 화면의 실험 정확도 = 저장된 실측치 그대로
-    await expect(page.getByText(`${state.yolo_quality[0].expAcc}%`).first()).toBeVisible();
+    await expect(page.getByText(`${state.transfer_quality[0].expAcc}%`).first()).toBeVisible();
 
     // 실험 A를 마치면 게이트가 열린다 → 7단계(판단보류 기준 실험)
     await expect(nextBtn).toBeEnabled();
@@ -962,7 +975,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     };
     const judgedAt50 = await judgedNow();
     // 전부 판정하면 "판정한 것 중 정확도" = ④ 홀드아웃 정확도와 같은 실측치
-    if (judgedAt50 === 24) await expect(page.getByText(`${state.yolo_runs[0].accuracy}%`).first()).toBeVisible();
+    if (judgedAt50 === 24) await expect(page.getByText(`${state.transfer_runs[0].accuracy}%`).first()).toBeVisible();
 
     // 기준 95%로 — 표시 기준·판정 통계가 즉시 갱신된다(판정 장수는 줄거나 같다)
     await thSlider.press("End");
@@ -970,7 +983,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(await judgedNow()).toBeLessThanOrEqual(judgedAt50);
     await expect(nextBtn).toBeEnabled(); // 슬라이더를 움직였으므로 게이트 해제
     // 슬라이더와 코드 셀은 같은 기준을 보인다
-    const thCell = page.locator("#yolo-threshold-cell");
+    const thCell = page.locator("#transfer-threshold-cell");
     await expect(thCell).toHaveValue("const threshold = 0.95;");
     // 0.1% 단위 — 끝값에서 「+」는 멈추고, 「−」·화살표는 0.1%씩 움직이며 코드 칸도 소수 셋째 자리로 따라온다
     await expect(page.getByRole("button", { name: "기준 0.1% 올리기" })).toBeDisabled();
@@ -984,17 +997,17 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // F5(심화) threshold 코드 셀 — 슬라이더와 같은 기준을 코드로도 바꿀 수 있다.
     // 정답이 실제로 통과하는지 단언해 둔다(회귀 그물의 사각이었다)
     await thCell.fill("const threshold = 0.75");
-    await runIn("yolo-threshold-cell").click();
+    await runIn("transfer-threshold-cell").click();
     await expect(page.getByText("문장은 세미콜론(;)으로 끝나야 해요")).toBeVisible();
     await thCell.fill("const threshold = 0.7531;");
-    await runIn("yolo-threshold-cell").click();
+    await runIn("transfer-threshold-cell").click();
     await expect(page.getByText("기준은 소수 셋째 자리까지 써요 (예: 0.753).")).toBeVisible();
     await thCell.fill("const threshold = 0.753;");
-    await runIn("yolo-threshold-cell").click();
+    await runIn("transfer-threshold-cell").click();
     await expect(thSlider).toHaveValue("75.3");
     await expect(page.getByText("75.3%", { exact: true })).toBeVisible();
     await thCell.fill("const threshold = 0.75;");
-    await runIn("yolo-threshold-cell").click();
+    await runIn("transfer-threshold-cell").click();
     await expect(thSlider).toHaveValue("75");
 
     // 위저드 8단계(진단) — 새 잎 사진 진단 5회, 실제 모델 판정 결과가 DB에 쌓인다
@@ -1075,7 +1088,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await configCell.fill("const config = { epochs: 5, learningRate: 0.1 };");
     await page.getByRole("button", { name: "다시 실행" }).click();
     await expect(page.getByText("실험 학습이라 ⑤에서 채점한 내 모델은 그대로예요.")).toBeVisible({ timeout: 60_000 });
-    expect((await readState(page)).yolo_tests).toHaveLength(24);
+    expect((await readState(page)).transfer_tests).toHaveLength(24);
     await page.getByRole("button", { name: "8단계 진단" }).click();
 
     // 위저드 9단계(편향 찾기): 비스듬히 찍힌 건강한 잎 새 사진 판정 → 정답 보기 → 여러 각도 건강한 잎 보충 → 다시 학습·채점
@@ -1094,8 +1107,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "다시 학습하고 채점하기" }).click();
     await expect(page.getByText("건강한 잎 새 사진", { exact: true })).toBeVisible({ timeout: 120_000 });
     // 다시 학습한 모델도 ⑤와 같은 길로 채점·기록된다 (실험 로그 2건, 혼동행렬은 이번 모델 24건)
-    await expect.poll(async () => ((await readState(page))?.yolo_runs ?? []).length, { timeout: 30_000 }).toBe(2);
-    expect((await readState(page)).yolo_tests).toHaveLength(24);
+    await expect.poll(async () => ((await readState(page))?.transfer_runs ?? []).length, { timeout: 30_000 }).toBe(2);
+    expect((await readState(page)).transfer_tests).toHaveLength(24);
 
     // 위저드 위치는 방별로 저장. 새로고침해도 9단계(편향 찾기)에서 이어진다
     await page.reload();
@@ -1257,7 +1270,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         JSON.stringify({
           stations: {
             weather: { active: true, payload: { region: "서울", temp: 25, sky: "맑음" } },
-            yolo: { active: false, payload: null },
+            transfer: { active: false, payload: null },
             sensor: { active: false, payload: null },
             camera: { active: false, payload: null },
           },
@@ -1265,8 +1278,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
           diagnoses: [],
           sensor_readings: [],
           camera_frames: [],
-          yolo_runs: [],
-          yolo_tests: [],
+          transfer_runs: [],
+          transfer_tests: [],
           camera_summary: "",
           automation_rules: [],
           quiz: null,
@@ -1316,7 +1329,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 테스트 모드 — 웹캠·홀드아웃은 기본값 그대로 두고 학습 단계로 바로 간다
     // (실험④는 canTrain=샘플 수 조건만 보므로, 시험 문제는 자동 선택된 기본값으로 충분하다)
     await enableTestMode(page, TEST_PIN);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
@@ -1338,7 +1351,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 학습 전에는 아직 기록표 카드 자체가 없다 (순수 추가 — lossRuns.length > 0 게이트)
     await expect(page.getByRole("table", { name: /학습 시도 기록/ })).toHaveCount(0);
 
-    const configCell = page.locator("#yolo-config-cell");
+    const configCell = page.locator("#transfer-config-cell");
     // 실행/다시 실행 — 라벨이 바뀌어도 같은 셀(root) 안의 버튼은 하나뿐이라 그대로 짚을 수 있다
     const runCellBtn = configCell.locator("xpath=ancestor::div[2]").getByRole("button");
 
@@ -1355,14 +1368,14 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(lossTable.locator("tbody tr")).toHaveCount(1);
 
     let state = await readState(page);
-    expect(state.yolo_loss_runs).toHaveLength(1);
-    expect(state.yolo_loss_runs[0].epochs).toBe(15);
-    expect(state.yolo_loss_runs[0].learningRate).toBe(0.001);
-    expect(state.yolo_loss_runs[0].trainLoss).toBeGreaterThanOrEqual(0);
-    expect(state.yolo_loss_runs[0].valAcc).toBeGreaterThanOrEqual(0);
-    expect(state.yolo_loss_runs[0].valAcc).toBeLessThanOrEqual(100);
+    expect(state.transfer_loss_runs).toHaveLength(1);
+    expect(state.transfer_loss_runs[0].epochs).toBe(15);
+    expect(state.transfer_loss_runs[0].learningRate).toBe(0.001);
+    expect(state.transfer_loss_runs[0].trainLoss).toBeGreaterThanOrEqual(0);
+    expect(state.transfer_loss_runs[0].valAcc).toBeGreaterThanOrEqual(0);
+    expect(state.transfer_loss_runs[0].valAcc).toBeLessThanOrEqual(100);
     // 아직 ⑤ 홀드아웃 평가를 안 했으므로 이 행의 홀드아웃 정확도는 없다("있으면"만 채워짐)
-    expect(state.yolo_loss_runs[0].holdoutAcc).toBeUndefined();
+    expect(state.transfer_loss_runs[0].holdoutAcc).toBeUndefined();
 
     // 2회차 — 서로 다른 값(epochs 30)으로 다시 학습
     await configCell.fill("const config = { epochs: 30, learningRate: 0.001 };");
@@ -1373,14 +1386,14 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(lossTable.locator("tbody tr")).toHaveCount(2);
 
     state = await readState(page);
-    expect(state.yolo_loss_runs).toHaveLength(2);
-    expect(state.yolo_loss_runs[1].epochs).toBe(30);
+    expect(state.transfer_loss_runs).toHaveLength(2);
+    expect(state.transfer_loss_runs[1].epochs).toBe(30);
 
     // 최저 loss 배지 — 실측치(두 행의 trainLoss) 기준으로 정확히 그 행에만 붙는다
     const minLossIdx =
-      state.yolo_loss_runs[0].trainLoss <= state.yolo_loss_runs[1].trainLoss ? 0 : 1;
+      state.transfer_loss_runs[0].trainLoss <= state.transfer_loss_runs[1].trainLoss ? 0 : 1;
     // 검증 정확도가 같으면 「최고」는 loss 최저 판에 붙는다
-    const [v0, v1] = [state.yolo_loss_runs[0].valAcc, state.yolo_loss_runs[1].valAcc];
+    const [v0, v1] = [state.transfer_loss_runs[0].valAcc, state.transfer_loss_runs[1].valAcc];
     const maxValAccIdx = v0 === v1 ? minLossIdx : v0 > v1 ? 0 : 1;
     await expect(lossTable.getByText("최저", { exact: true })).toHaveCount(1);
     await expect(
@@ -1412,10 +1425,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       timeout: 60_000,
     });
     state = await readState(page);
-    expect(state.yolo_loss_runs).toHaveLength(2);
-    expect(state.yolo_loss_runs[0].holdoutAcc).toBeUndefined(); // 1회차는 그대로 비어 있다
-    expect(state.yolo_loss_runs[1].holdoutAcc).toBeGreaterThanOrEqual(0);
-    expect(state.yolo_loss_runs[1].holdoutAcc).toBeLessThanOrEqual(100);
+    expect(state.transfer_loss_runs).toHaveLength(2);
+    expect(state.transfer_loss_runs[0].holdoutAcc).toBeUndefined(); // 1회차는 그대로 비어 있다
+    expect(state.transfer_loss_runs[1].holdoutAcc).toBeGreaterThanOrEqual(0);
+    expect(state.transfer_loss_runs[1].holdoutAcc).toBeLessThanOrEqual(100);
 
     // 새로고침해도 남는다(방별 저장) — 위저드 위치는 마지막으로 보던 단계(⑤)에서 이어진다
     await page.reload();
@@ -1431,7 +1444,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "이 방 초기화 (처음부터 다시)" }).click();
     await expect(page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")).toBeVisible();
     state = await readState(page);
-    expect(state.yolo_loss_runs).toEqual([]);
+    expect(state.transfer_loss_runs).toEqual([]);
   });
 
   // 실험 ④ 결론 — 검증 정확도는 시험 문제 25장 남짓이라 4%p 단위로 동점이 잦다. loss 최저 판의 검증 정확도가 최고와 같으면
@@ -1446,15 +1459,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       ([key, state]) => {
         if (!localStorage.getItem(key as string)) localStorage.setItem(key as string, JSON.stringify(state));
       },
-      [STATE_KEY, { ...seededState(), yolo_loss_runs: runs(92, 92) }] as const
+      [STATE_KEY, { ...seededState(), transfer_loss_runs: runs(92, 92) }] as const
     );
     await enableTestMode(page, TEST_PIN);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     const table = page.getByRole("table", { name: /학습 시도 기록/ });
     const reversal = page.getByText("훈련 loss가 가장 낮은 판이 검증 정확도도 가장 높지는 않았어요", { exact: false });
     await page.getByRole("button", { name: "4단계 학습" }).click();
     // STEP 3 SQL 칸의 따라 치기 안내(ghost)는 이 코드 칸에 없다 — 입력 칸은 그대로(가로 스크롤)
-    await expect(page.locator("#yolo-config-cell")).toHaveAttribute("wrap", "off");
+    await expect(page.locator("#transfer-config-cell")).toHaveAttribute("wrap", "off");
     await expect(page.locator("[data-ghost]")).toHaveCount(0);
     await expect(table.locator("tbody tr").nth(1).getByText("최고", { exact: true })).toBeVisible();
     await expect(table.getByText("최고", { exact: true })).toHaveCount(1);
@@ -1463,7 +1476,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     await page.evaluate(([key, r]) => {
       const st = JSON.parse(localStorage.getItem(key as string)!);
-      localStorage.setItem(key as string, JSON.stringify({ ...st, yolo_loss_runs: r }));
+      localStorage.setItem(key as string, JSON.stringify({ ...st, transfer_loss_runs: r }));
     }, [STATE_KEY, runs(96, 92)] as const);
     await page.reload();
     await page.getByRole("button", { name: "4단계 학습" }).click();
@@ -1936,7 +1949,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       // ② 는 견본을 불러와야 열린다 — 테스트 모드 칩으로 바로 간다(「웹캠 켜기」는 견본과 상관없이 눌린다)
       await enableTestMode(page, TEST_PIN);
       const deniedLine = page.getByText("카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.");
-      await page.goto("/control/yolo");
+      await page.goto("/control/transfer");
       await page.getByRole("button", { name: "2단계 내 사진 찍기" }).click();
       await page.getByRole("button", { name: "웹캠 켜기" }).click();
       if (denied) await expect(deniedLine.first()).toBeVisible();
@@ -2029,8 +2042,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.diagnoses).toEqual([]);
     expect(state.sensor_readings).toEqual([]);
     expect(state.camera_frames).toEqual([]);
-    expect(state.yolo_runs).toEqual([]);
-    expect(Object.keys(state.stations).sort()).toEqual(["auto", "sensor", "weather", "yolo"]);
+    expect(state.transfer_runs).toEqual([]);
+    expect(Object.keys(state.stations).sort()).toEqual(["auto", "sensor", "transfer", "weather"]);
     expect(state.quiz).toBeNull();
 
     // 같은 방을 다시 고르면 빈 허브(0/4)로 시작한다
@@ -2094,7 +2107,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   });
 
   // 영어 화면 diagnoses 표는 저장값(한국어)을 표시만 바꾼다
-  test("6f. 허브 — 영어 diagnoses 표의 crop·label 표시, STEP 2 카드는 두 모델 문구", async ({ page }) => {
+  test("6f. 허브 — 영어 diagnoses 표의 crop·label 표시, STEP 2 카드는 독립 모델 선택 안내", async ({ page }) => {
     await lockRoom(page);
     await page.addInitScript(
       ([key, state]) => {
@@ -2113,15 +2126,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       ] as const
     );
     await page.goto("/control");
-    await expect(page.getByText("잎·딸기 AI 두 개를 학습시켜요")).toBeVisible();
+    await expect(page.getByText("잎 또는 딸기 AI를 골라 학습해요")).toBeVisible();
     await page.evaluate(() => localStorage.setItem("dg_lang", "en"));
     await page.reload();
-    await expect(page.getByText("Train leaf and strawberry AIs")).toBeVisible();
+    await expect(page.getByText("Choose a leaf or strawberry AI to train")).toBeVisible();
     const table = page.getByRole("table").filter({ hasText: "conf" });
     await expect(table.getByText("Strawberry")).toHaveCount(3);
     await expect(table.getByText("Possible disease")).toBeVisible();
-    await expect(table.getByText(/^Ripe\s·\s87% ripe$/)).toBeVisible();
-    await expect(table.getByText(/^Between half-ripe and ripe\s·\s72% ripe$/)).toBeVisible();
+    await expect(table.getByText(/^Ripe\s·\sripeness index 87\/100$/)).toBeVisible();
+    await expect(table.getByText(/^Between half-ripe and ripe\s·\sripeness index 72\/100$/)).toBeVisible();
     await expect(table.getByText("딸기")).toHaveCount(0);
   });
 
@@ -2161,7 +2174,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.route("**/rest/v1/**", (route) => route.abort());
     for (const path of [
       "/control/weather",
-      "/control/yolo",
+      "/control/transfer",
       "/control/sensor",
       "/control/auto",
       "/control/battle",
@@ -2238,7 +2251,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 예전 저장분(STEP 4 = 카메라)은 네 번째 STEP 으로 세지 않는다 — 3/4, STEP 4 카드는 /control/auto
     const s = seededState();
-    const old = { ...s, stations: { weather: s.stations.weather, yolo: s.stations.yolo, sensor: s.stations.sensor, camera: { active: true, payload: {} } } };
+    const old = { ...s, stations: { weather: s.stations.weather, transfer: s.stations.transfer, sensor: s.stations.sensor, camera: { active: true, payload: {} } } };
     await page.evaluate(([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)), [STATE_KEY, old] as const);
     await page.reload();
     await expect(page.getByText("3 / 4")).toBeVisible();
@@ -2257,7 +2270,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("13. STEP 2 ① — 학생이 올린 사진이 학습 데이터로 들어간다", async ({ page }) => {
     test.setTimeout(180_000);
     await lockRoom(page);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
@@ -2315,7 +2328,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await lockRoom(page);
     // 모델 파일 요청을 영원히 붙잡아 둔다 (fulfill·continue 를 부르지 않는다)
     await page.route("**/models/**", () => {});
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
 
     // 처음에는 평범한 "준비 중" 배지 · ① 게이트는 잠겨 있다
     await expect(page.getByText("AI 엔진 준비 중", { exact: false })).toBeVisible({
@@ -2336,7 +2349,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("13e. STEP 2 ① — 견본과 너무 다른 사진(키트 사진)은 올려도 학습 데이터에 안 들어간다", async ({ page }) => {
     test.setTimeout(180_000);
     await lockRoom(page);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     const healthyCard = page.locator("div").filter({ hasText: /^\u25cf건강한 잎/ }).first();
     await page
@@ -2358,7 +2371,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await lockRoom(page, "12");
     // 견본 없이 ④ 에서 연다(④ 는 앞 단계를 마쳐야 열려 테스트 모드 칩으로 간다). 막힘 이유는 「1단계 견본 데이터에서…」
     await enableTestMode(page, TEST_PIN);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 90_000 });
     await page.getByRole("button", { name: "4단계 학습" }).click();
     const reason = page.getByText("1단계 견본 데이터에서 클래스마다", { exact: false });
@@ -2374,7 +2387,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("13g. 딸기 익음 인쇄 사진 9장 = 시험 문제 자동·다시 뽑기에서 빼는 목록", async () => {
     const { readFileSync } = await import("node:fs");
     const printed = [...readFileSync("docs/print/딸기익음_사진.html", "utf8").matchAll(/train-samples\/(\w+\/\w+)\.jpg/g)].map((m) => m[1]);
-    const src = readFileSync("app/control/yolo/page.tsx", "utf8");
+    const src = readFileSync("app/control/transfer/page.tsx", "utf8");
     const list = /const PRINTED_SAMPLES = new Set\(\s*\[([^\]]+)\]/.exec(src)?.[1] ?? "";
     const excluded = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     expect(new Set(printed).size).toBe(9);
@@ -2393,7 +2406,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         value: async () => new MediaStream(),
       });
     });
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
@@ -2430,7 +2443,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await lockRoom(page);
     // 테스트 모드 — 단계 잠금 없이 자유롭게 오가며 게이트 상태부터 확인한다
     await enableTestMode(page, TEST_PIN);
-    await page.goto("/control/yolo");
+    await page.goto("/control/transfer");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
@@ -2472,7 +2485,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
 
     // epoch 최소값(5)으로 빠르게 — 값은 실측치, 실험③은 이 진짜 모델로 판정한다
-    const configCell = page.locator("#yolo-config-cell");
+    const configCell = page.locator("#transfer-config-cell");
     await configCell.fill("const config = { epochs: 5, learningRate: 0.001 };");
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
@@ -2687,7 +2700,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const PAGES = [
       "/control",
       "/control/weather",
-      "/control/yolo",
+      "/control/transfer",
       "/control/sensor",
       "/control/auto",
       "/control/battle",

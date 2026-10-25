@@ -121,7 +121,7 @@ function journeyHtml() {
   const BARMAX = 640, ROWH = 42, GAP = 18;
   const segs = [["도입 · 접속",5],["STEP 1 날씨",5],["STEP 2 잎 모델",30],
     ["STEP 2 딸기 · 카메라 판정",10],["STEP 3 실물 보드",20],["STEP 4 자동화",10],
-    ["AI 성능 대결",5],["골든벨 · 마무리",5],["휴식 · 여유",10]];
+    ["AI 성능 대결 · 검토",10],["골든벨 · 마무리",5],["휴식 · 여유",5]];
   const max = Math.max(...segs.map((s) => s[1]));
   const scale = BARMAX / max;
   const rows = segs.map(([name, min], i) => {
@@ -413,47 +413,40 @@ function holdHtml() {
 // ============================================================
 function prepHtml() {
   const W = 1300, HEAD = 29, ITEM = 27, ICONSZ = 32;
-  const tech = (text) => ({ text, tech: true });
   const cols = [
-    { ic: "wrench", head: "전날 · 기술 담당자", items: [
-      "교육용 Supabase 깨우기",
-      "데이터베이스 설정 003 · 007 (필수)<br><span class='mono' style='white-space:nowrap'>migration-003 · 007</span>",
-      "추가 설정: 004 · 006 권장, 005 선택<br><span class='mono' style='white-space:nowrap'>migration-004 · 005 · 006</span>",
-      "물 주기 정리 설정 010 (필수, 앱 배포 전)<br><span class='mono' style='white-space:nowrap'>migration-010</span>",
-      "자동화 · 대결 순위 설정 011 · 012 (필수)<br><span class='mono' style='white-space:nowrap'>migration-011 · 012</span>",
-      "펌웨어 STEP 4판 15대 업로드",
-      "조도센서 15대 장착 확인",
-      "종합 점검 명령 실행",
-      "테스트 모드 · 초기화 비밀번호를 선생님에게 전달",
+    { ic: "user", head: "전날 · 준비물", items: [
+      "자리마다 PC · USB 웹캠 준비",
+      "보드 스티커와 방 번호 맞추기",
+      "물통 채우기 · 호스는 화분으로",
+      "흙 수분 센서를 흙에 꽂기",
+      "활동지 · 방배정표 인쇄",
+      "딸기 익음 사진을 컬러로 인쇄",
     ] },
-    { ic: "user", head: "전날 · 선생님", items: [
-      "보드 15대 배치 · 전원 확인",
-      "물통 · 호스, 토양수분 프로브 확인",
-      "웹캠 연결, 브라우저 저장 점검",
-      "앱 설치 · 접속 테스트 (PC마다)",
-      "교실 조명 스위치 · 창가 자리 확인",
-      "자리 모종 딸기 열매 단계 확인",
-      "좌석 · 방 배정표, 인쇄물 준비",
-      "2-a 영상 구간 정하기 (대본 2장 여백)",
-      "테스트 모드 익혀 두기 (리허설하는 날)",
+    { ic: "monitor", head: "전날 · 실행 확인", items: [
+      "크롬으로 실습 주소 열기",
+      "같은 번호의 방 선택",
+      "STEP 1 날씨 카드 확인",
+      "STEP 2 웹캠 영상 확인",
+      "STEP 3 보드 측정값 확인",
+      "안 되는 기능은 견본 · 체험 확인",
     ] },
-    { ic: "clock", owner: "user", head: "수업 직전", items: [
-      "/teacher 「실습 데이터 초기화」",
-      "자리 코드표 인쇄 · 자리마다 (날마다 바뀜)",
+    { ic: "clock", head: "수업 직전", items: [
+      "선생님 화면에서 실습 데이터 초기화",
+      "오늘 자리 코드표 인쇄 · 배부",
       "칠판에 견본 인증키 적기",
       "물통 수위 · 호스 방향 확인",
-      "판서 슬라이드 점검",
-      "학생 초기화 안내 준비",
+      "슬라이드 · 활동지 펼쳐 두기",
+      "비밀번호가 없으면 대결 대신 평가 비교",
     ] },
-    { ic: "check", owner: "user", head: "수업 후", items: [
-      "/teacher 「실습 데이터 초기화」 (자동화도 꺼짐)",
-      "각 PC의 모든 방 초기화",
-      tech("데이터베이스 정리 · 보드 설정 초기화"),
-      "보드 전원 차단 · 물통 회수",
+    { ic: "check", head: "수업 후", items: [
+      "실습 데이터 초기화로 자동화 끄기",
+      "초기화가 안 되어도 보드 전원 끄기",
+      "각 PC에서 모든 방 초기화",
+      "물통 · 호스 정리",
       "활동지 수합",
+      "다음 수업에 쓸 인쇄물 정리",
     ] },
   ];
-  const techTag = `<span style="display:inline-flex;align-items:center;gap:4px;margin-top:3px;font:700 19px 'Paperlogy';color:${G2};white-space:nowrap;">${icon("wrench", 16, G2, 1.6)}기술 담당자</span>`;
   const col = (c) => `<div style="flex:1;min-width:0;background:${G5};border-radius:14px;padding:28px 22px;">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
       ${c.icFn ? c.icFn(ICONSZ, G1) : icon(c.ic, ICONSZ, G1)}
@@ -461,10 +454,10 @@ function prepHtml() {
       ${c.owner ? icon(c.owner, 22, G2) : ""}
     </div>
     ${c.items.map((raw) => {
-      const it = typeof raw === "string" ? { text: raw, tech: false } : raw;
+      const it = { text: raw };
       return `<div style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;">
       <svg width="22" height="30" style="flex:none"><rect x="2" y="7" width="16" height="16" fill="none" stroke="${G1}" stroke-width="1.5"/></svg>
-      <span style="font:500 ${ITEM}px/1.5 'Paperlogy';color:${INK};word-break:keep-all;">${it.text}${it.tech ? `<br>${techTag}` : ""}</span>
+      <span style="font:500 ${ITEM}px/1.5 'Paperlogy';color:${INK};word-break:keep-all;">${it.text}</span>
     </div>`;
     }).join("")}
   </div>`;
@@ -493,8 +486,8 @@ function troubleHtml() {
       <span style="font:700 ${HEAD}px 'Paperlogy';color:${INK};">한 대만인가, 모두인가?</span>
     </div>
     <div style="display:flex;gap:24px;margin-bottom:30px;">
-      ${branch("monitor", "한 대만", "화면 멈춤 · 방 번호 오선택 · 보드 고장", `<div>1. 새로고침(F5)</div><div>2. 방 번호 확인</div><div style="padding-left:20px;">잘못 골랐다면 선생님이 /teacher에서 방 배정 다시 하기</div><div>3. 보드 고장이면 체험 모드로 계속</div><div style="padding-left:20px;">기술 담당자에게 재플래시 요청</div>`)}
-      ${branch("wifiOff", "모두 다", "WiFi 끊김 · 인터넷 끊김", "앱은 스스로 체험 모드로 이어 갑니다<br>보드는 뒤에서 자동 재접속을 시도합니다<br>인터넷이 돌아오면 선생님이<br>「실물 보드 다시 찾기」를 누릅니다")}
+      ${branch("monitor", "한 대만", "화면 멈춤 · 방 번호 오선택 · 보드 고장", `<div>1. 화면의 재시도 버튼부터</div><div>2. 방 번호 확인</div><div style="padding-left:20px;">잘못 골랐다면 선생님이 /teacher에서 방 배정 다시 하기</div><div>3. 보드 고장이면 체험 모드로 계속</div><div style="padding-left:20px;">실물 장치 대신 화면 속 값으로 연습</div>`)}
+      ${branch("wifiOff", "모두 다", "WiFi 끊김 · 인터넷 끊김", "연결 상태를 확인합니다<br>열린 화면의 견본 · 체험 안내를 따릅니다<br>화면도 열리지 않으면 슬라이드 · 활동지로 진행합니다")}
     </div>
 
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">

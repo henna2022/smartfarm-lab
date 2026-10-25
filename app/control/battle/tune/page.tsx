@@ -22,7 +22,7 @@ import { useTestMode } from "@/lib/testMode";
 import { useLang, type Lang } from "@/lib/lang";
 import { HOLD_THRESHOLD, TASK_DEFS } from "@/lib/leafModelConstants";
 import { EXAM_POINTS, score100, scoreExam, type ExamMark, type ExamMode } from "@/lib/examScore";
-import { EPOCHS_MAX, EPOCHS_MIN, THRESH_MAX_PCT, THRESH_MIN_PCT } from "../../yolo/parseCells";
+import { EPOCHS_MAX, EPOCHS_MIN, THRESH_MAX_PCT, THRESH_MIN_PCT } from "../../transfer/parseCells";
 import { DEFAULT_TUNE_MINUTES, fetchTuneMinutes, fmtLeft, restartTune, tuneStart, useTuneLeft } from "../tuneLimit";
 import { Camera, Circle, FlaskConical, Play, RefreshCw, RotateCcw, Swords, Timer, Trash2, Triangle, Trophy, X } from "lucide-react";
 

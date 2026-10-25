@@ -9,7 +9,7 @@ film/
   film.html      필름 본체. SHOTS 배열이 컷 목록(순서·길이·캡션·줌)
   record.mjs     로컬 dev(3000)에서 앱 화면을 조작하며 녹화 → clips/*.webm
   render.mjs     film.html을 30fps 프레임으로 찍어 ffmpeg로 mp4 → out/film.mp4
-  clips/         앱 화면 녹화본(재생성 가능). yolo-state.json은 yolo 씬이 학습한 모델(IndexedDB)·메타 스냅샷, webcam.mjpeg는 카메라 씬의 가짜 웹캠 피드(견본 잎 사진, 녹화 때마다 다시 만든다)
+  clips/         앱 화면 녹화본(재생성 가능). transfer-state.json은 transfer 씬이 학습한 모델(IndexedDB)·메타 스냅샷, webcam.mjpeg는 카메라 씬의 가짜 웹캠 피드(견본 잎 사진, 녹화 때마다 다시 만든다)
   footage/       실물 촬영본을 여기에 넣는다 (파일명은 촬영_리스트.md 참고)
   out/           결과물 (git 제외)
 ```
@@ -19,7 +19,7 @@ film/
 ```bash
 npm run dev                     # 앱 dev 서버(3000)를 먼저 띄운다
 node film/record.mjs            # 앱 화면 전부 녹화 (씬 이름을 주면 그것만: node film/record.mjs sensor)
-                                # camera 씬은 clips/yolo-state.json(yolo 씬이 남긴 학습 모델)을 물려받아 진짜 판정을 찍는다 → yolo를 먼저(또는 같이) 녹화
+                                # camera 씬은 clips/transfer-state.json(transfer 씬이 남긴 학습 모델)을 물려받아 진짜 판정을 찍는다 → transfer를 먼저(또는 같이) 녹화
 node film/render.mjs check      # 컷마다 한 장씩 컨택트 시트 → out/check.png (빠른 검수)
 node film/render.mjs mp4        # 전체 렌더 → out/film.mp4 (약 3분 영상에 15~20분)
 ```
@@ -40,7 +40,7 @@ node film/render.mjs mp4        # 전체 렌더 → out/film.mp4 (약 3분 영�
 - 동작이 끝난 지점마다 `p.mark('이름')`을 남긴다. 컷은 이 표식 사이로만 자른다.
 - 결과가 접힌 곳에 뜨는 단계(견본 썸네일, 학습 그래프, 홀드아웃 결과, SELECT 결과 표, 카메라 판정 카드)는 결과가 다 뜬 뒤 `scrollToEl`로 가운데에 놓고 표식을 찍는다.
 - 씬마다 새 컨텍스트라 브라우저 저장소는 이어지지 않는다. STEP 2 모델처럼 다른 씬의 결과가 필요하면 `context.storageState({ indexedDB: true })`로 저장해 넘긴다(camera 씬이 이 방식).
-- 가짜 웹캠은 크로미움 기본 피드(초록 원판)라 모델이 판단보류로 떨어뜨린다. camera 씬만 견본 잎 사진 mjpeg를 피드로 쓰는 별도 브라우저에서 녹화한다. yolo 씬은 기본 피드 그대로 둔다(캡처 게이트가 클래스당 2장이라 같은 잎이 두 클래스에 들어가면 그 사진의 판정이 흐려진다).
+- 가짜 웹캠은 크로미움 기본 피드(초록 원판)라 모델이 판단보류로 떨어뜨린다. camera 씬만 견본 잎 사진 mjpeg를 피드로 쓰는 별도 브라우저에서 녹화한다. transfer 씬은 기본 피드 그대로 둔다(캡처 게이트가 클래스당 2장이라 같은 잎이 두 클래스에 들어가면 그 사진의 판정이 흐려진다).
 - 스크립트 경로는 `fileURLToPath(import.meta.url)`로만 구한다. `URL.pathname`은 한글·공백 경로를 `%EA…`로 남겨 결과물이 엉뚱한 폴더에 쌓인다.
 
 ## 컷 고치기

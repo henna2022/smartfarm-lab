@@ -129,21 +129,21 @@ const KEY_STEPS: { title: Record<Lang, string>; desc?: Record<Lang, string> }[] 
 // 그대로 쓰고(혹은 클라이언트 전용 오류는 아래 ko 문구를 그대로), en만 이 표로 매핑한다.
 const ERROR_EN: Record<string, string> = {
   NO_SERVER_KEY:
-    "The server doesn't have a KMA API key set up right now. Please continue in 🧪 practice mode.",
+    "The server doesn't have a KMA API key set up right now. Please continue in practice mode.",
   RATE_LIMITED: "Too many requests. Please wait a moment and try again.",
   NO_LOCATION: "A location (lat, lon) or grid (nx, ny) is required.",
   OUT_OF_RANGE:
     "KMA observations are only available inside Korea. Please pick a region below.",
   UPSTREAM_REJECTED:
-    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 practice mode.",
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in practice mode.",
   BAD_RESPONSE:
-    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 practice mode.",
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in practice mode.",
   UPSTREAM_ERROR:
-    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 practice mode.",
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in practice mode.",
   NO_DATA:
-    "There's no live data for this location yet. Try again shortly, or continue in 🧪 practice mode.",
+    "There's no live data for this location yet. Try again shortly, or continue in practice mode.",
   FETCH_FAILED:
-    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in 🧪 practice mode.",
+    "Couldn't get real weather from KMA right now. Try again in a moment, or continue in practice mode.",
   GEO_UNSUPPORTED: "This browser doesn't support location. Pick a region button instead.",
   GEO_DENIED: "Couldn't get location permission. Pick a region button instead.",
   NETWORK_ERROR:
@@ -401,8 +401,8 @@ export default function WeatherStationPage() {
   //   활동지의 「창밖과 비교」·지역 비교 칸을 그 값으로 채운다.
   const simKey = `dg_wxsim:${room}`;
   const [usedSim, setUsedSim] = useState(false);
-  // 하늘 상태가 예보 실패로 「맑음」으로 채워졌는가 (관측이 아니라 빈칸 메우기다)
-  const [skyEstimated, setSkyEstimated] = useState(false);
+  // 기온 실황과 구별해 하늘/강수 상태의 자료 종류 또는 결측을 안내한다.
+  const [skySource, setSkySource] = useState<"observation" | "forecast" | "unknown" | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- room 전환 시 그 방의 저장분을 다시 읽어 오는 의도된 1회 실행
     setUsedSim(safeGet(simKey) === "1");
@@ -503,9 +503,8 @@ export default function WeatherStationPage() {
       region ||= "내 위치";
 
       const temp = typeof data.temp === "number" ? data.temp : Number(data.temp);
-      const sky = typeof data.sky === "string" && data.sky ? data.sky : "맑음";
-      // 하늘 상태를 예보에서 못 받아 「비 안 옴」만 아는 경우 — 값은 그대로 쓰되 그 사실을 화면이 말한다
-      setSkyEstimated(data.skyEstimated === true);
+      const sky = typeof data.sky === "string" && data.sky ? data.sky : "확인 불가";
+      setSkySource(data.skySource === "observation" || data.skySource === "forecast" ? data.skySource : "unknown");
       insertWeather(room, { region, temp, sky });
       activateStation(room, "weather", { region, temp, sky });
       // 첫 호출이 끝나면 지역 버튼을 펼쳐 둔다 — 활동지·슬라이드·교사 대본이 전원에게
@@ -560,14 +559,14 @@ export default function WeatherStationPage() {
     if (apiKey) callKma({ nx: r.nx, ny: r.ny }, r.name);
   };
 
-  // 🧪 체험 모드 — 기존 시뮬레이션 로직 (키·네트워크 문제로 수업이 멈추지 않게)
+  // 체험 모드 — 기존 시뮬레이션 로직 (키·네트워크 문제로 수업이 멈추지 않게)
   const runSim = () => {
     setPhase("sim");
     setErrorMsg(null);
     setTimeout(() => {
       const r = selRegion;
       const sky = r.skies[Math.floor(Math.random() * r.skies.length)];
-      setSkyEstimated(false);
+      setSkySource(null);
       const temp = +(simBaseTemp(r) + (Math.random() * 4 - 2)).toFixed(1);
       insertWeather(room, { region: r.name, temp, sky });
       activateStation(room, "weather", { region: r.name, temp, sky });
@@ -1102,7 +1101,7 @@ export default function WeatherStationPage() {
                         기상청{" "}
                         <Term
                           word="초단기실황"
-                          desc="기상청이 매시간 발표하는 '지금 실제로 관측된 날씨'예요. 기온(T1H)·습도(REH)·강수형태(PTY) 등이 들어 있어요."
+                          desc="기상청이 매시간 발표하는 실제 관측 자료예요. 기온(T1H)·상대습도(REH)·강수형태(PTY) 등이 들어 있어요. 맑음·구름많음·흐림은 별도의 초단기예보에서 가져와요."
                         />
                         에서 지금 날씨를 받아와요.
                       </>,
@@ -1110,7 +1109,7 @@ export default function WeatherStationPage() {
                         Fetch the current weather from KMA&apos;s{" "}
                         <Term
                           word="ultra-short-term observation"
-                          desc="The weather KMA actually measures and publishes every hour. It includes temperature (T1H), humidity (REH), precipitation type (PTY), and more."
+                          desc="KMA's hourly observations include temperature (T1H), relative humidity (REH), and precipitation type (PTY). Clear, mostly cloudy, and overcast sky states come from a separate short-term forecast."
                         />
                         .
                       </>
@@ -1209,13 +1208,17 @@ export default function WeatherStationPage() {
                           "체험 데이터예요. 실제 관측값이 아니에요",
                           "Practice data, not a real observation"
                         )
-                      : skyEstimated
+                      : skySource === "unknown" || latest.sky === "확인 불가"
                         ? pick(
                             lang,
-                            "하늘 상태는 비가 안 온다는 것만 확인한 값이에요",
-                            "The sky status only confirms it isn't raining"
+                            "기온은 관측값이에요. 하늘 상태는 자료가 부족해 확인할 수 없어요",
+                            "Temperature is observed. The sky status is unavailable because data is missing."
                           )
-                        : pick(lang, "가장 최근에 받아온 날씨", "Most recently fetched weather")}
+                        : skySource === "forecast"
+                          ? pick(lang, "기온은 실황 관측, 하늘 상태는 초단기예보예요", "Temperature is observed; the sky status is a short-term forecast.")
+                          : skySource === "observation"
+                            ? pick(lang, "기온과 강수형태는 실황 관측값이에요", "Temperature and precipitation type are observed values.")
+                            : pick(lang, "기온은 관측값이며 하늘 상태에는 예보가 쓰일 수 있어요", "Temperature is observed; the sky status may use a forecast.")}
                   </p>
                   {/* 내 위치로 받은 지역 이름은 OpenStreetMap(Nominatim)에서 온다(/api/geocode): 법적 출처 표기 */}
                   {!REGIONS.some((r) => r.name === latest.region) && latest.region !== "내 위치" && (
@@ -1257,8 +1260,8 @@ export default function WeatherStationPage() {
                     <p className="mt-2 text-xs text-txt3 leading-relaxed">
                       {pick(
                         lang,
-                        "T1H = 기온(°C), REH = 습도(%)",
-                        "T1H = temperature (°C), REH = humidity (%)"
+                        "T1H = 기온(°C), REH = 상대습도(%RH)",
+                        "T1H = temperature (°C), REH = relative humidity (%RH)"
                       )}
                     </p>
                   </>

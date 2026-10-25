@@ -2,11 +2,11 @@
 # ━━━ STEP 2 학습 견본 이미지 생성 스크립트 ━━━
 #
 # 출처: AI Hub 71451 「시설작물 질병 진단 이미지」 딸기(설향) 샘플 37장
-#   (doctor_green 저장소 training/dataset_sample — YOLO 형식 images/labels/data.yaml)
+#   (doctor_green 저장소 training/dataset_sample — 정규화된 중심 좌표와 크기 형식의 라벨(images/labels/data.yaml))
 #   클래스: 0=정상, 1=역병, 2=시들음병, 3=잎끝마름, 4=황화
 #
 # 하는 일:
-#   ▸ YOLO 라벨 박스를 정사각형으로 확장(여백 15%)해 잘라내고 224×224로 리사이즈
+#   ▸ 대상 위치 라벨 박스를 정사각형으로 확장(여백 15%)해 잘라내고 224×224로 리사이즈
 #   ▸ "건강한 잎"  = 정상(0) 박스 크롭 (자동 선별, 최대 16장) + 아래 EXTRA_LEAVES 34장
 #   ▸ "병해 잎"    = 병해 박스 중 "증상이 눈에 보이는" 박스만 수작업 선별한 큐레이션
 #     목록(CURATED_DISEASED) 크롭 — 초기 병해 박스는 크롭하면 건강한 잎과 구분이
@@ -42,7 +42,7 @@ CURATED_DISEASED = [
 ]
 
 
-def yolo_boxes(label_path: Path):
+def normalized_boxes(label_path: Path):
     for line in label_path.read_text().splitlines():
         parts = line.split()
         if len(parts) != 5:
@@ -79,7 +79,7 @@ def main():
             if not img_path.exists():
                 continue
             img = Image.open(img_path).convert("RGB")
-            for cls, cx, cy, w, h in yolo_boxes(label_path):
+            for cls, cx, cy, w, h in normalized_boxes(label_path):
                 if cls != 0 or n_healthy >= MAX_HEALTHY:
                     continue
                 crop = square_crop(img, cx, cy, w, h)
@@ -96,7 +96,7 @@ def main():
         label_path = SRC / "labels" / split / (stem + ".txt")
         img_path = SRC / "images" / split / (stem + ".jpg")
         img = Image.open(img_path).convert("RGB")
-        boxes = list(yolo_boxes(label_path))
+        boxes = list(normalized_boxes(label_path))
         for idx in line_idxs:
             _, cx, cy, w, h = boxes[idx]
             crop = square_crop(img, cx, cy, w, h, enforce_min=False)

@@ -3,9 +3,9 @@
 // 실행법
 //   개발 서버를 먼저 띄운 뒤(기본 http://localhost:3000):
 //     E2E_BASE_URL=http://localhost:3000 node scripts/make_guide_captures.mjs [묶음 이름 …]
-//   묶음 이름: cap-room cap-hub cap-hub-steps cap-check cap-wizard cap-sensor-sql cap-yolo cap-battle cap-tune
+//   묶음 이름: cap-room cap-hub cap-hub-steps cap-check cap-wizard cap-sensor-sql cap-transfer cap-battle cap-tune
 //              cap-room-code cap-battle-intro cap-auto cap-teacher cap-teacher-codes cap-board-battle cap-quiz
-//   (cap-yolo 는 cap-yolo-modes·cap-yolo-camera, cap-battle·cap-tune 은 cap-yolo 와 같은 컨텍스트에서 모델을 만들고 찍는다.
+//   (cap-transfer 는 cap-transfer-modes·cap-transfer-camera, cap-battle·cap-tune 은 cap-transfer 와 같은 컨텍스트에서 모델을 만들고 찍는다.
 //    cap-teacher 는 cap-teacher-tune-limit 도 찍는다)
 //   이 스크립트는 서버를 띄우지 않는다. /control 이 200을 주지 않으면 멈춘다.
 //
@@ -36,8 +36,8 @@
 //   cap-check-code.png      선생님 확인 ② 진행 코드(R07-W1Y1S1A1)
 //   cap-wizard.png          STEP 위저드(센서·체험 모드) ① 단계 표시줄 ② 다음 버튼과 잠긴 이유 ③ 체험 모드 배너
 //   cap-sensor-sql.png      STEP 3 SQL 칸에 SELECT 세 줄과 결과 표
-//   cap-yolo-modes.png      STEP 2 모드 버튼(두 모델 정확도)
-//   cap-yolo-camera.png     STEP 2 카메라 판정 결과(두 모델)와 camera_frames 표
+//   cap-transfer-modes.png      STEP 2 모드 버튼(두 모델 정확도)
+//   cap-transfer-camera.png     STEP 2 카메라 판정 결과(두 모델)와 camera_frames 표
 //   cap-auto.png            STEP 4 미니 캡스톤 자동화(지금 값 · 기준값 · 장치 상태 · 자동화 스위치 · 보드에 저장)
 //   cap-battle.png          AI 성능 대결 채점 뒤(점수 · 잎 시험지 첫 줄)
 //   cap-battle-intro.png    AI 성능 대결 규칙 화면(/control/battle/intro) ① 규칙 ② 내 AI 성능 검토하기 ③ 대결 시작하기
@@ -72,7 +72,7 @@ const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const TF_JS = path.join(ROOT, "node_modules/@tensorflow/tfjs/dist/tf.min.js");
 const DSF = 2;
 const ROOM = "7";
-const ALL4 = { weather: true, yolo: true, sensor: true, auto: true };
+const ALL4 = { weather: true, transfer: true, sensor: true, auto: true };
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -193,7 +193,7 @@ async function newCtx(browser, viewport, { dsf = DSF } = {}) {
 }
 
 function roomStateJSON(active, extra = {}) {
-  const stations = Object.fromEntries(["weather", "yolo", "sensor", "auto"].map((k) => [k, { active: !!active[k], payload: {} }]));
+  const stations = Object.fromEntries(["weather", "transfer", "sensor", "auto"].map((k) => [k, { active: !!active[k], payload: {} }]));
   return JSON.stringify({ stations, ...extra });
 }
 
@@ -851,7 +851,7 @@ async function main() {
   // ── cap-hub-steps.png — STEP 카드 넷(2×2, 776px). STEP 1~3 연결됨 · STEP 4 다음 ──
   if (want("cap-hub-steps")) {
     const ctx = await newCtx(browser, { width: 776, height: 1400 });
-    await seedRoom(ctx, { active: { weather: true, yolo: true, sensor: true } });
+    await seedRoom(ctx, { active: { weather: true, transfer: true, sensor: true } });
     const page = await openPage(ctx, "/control", "AI 성능 대결까지");
     const r = await page.evaluate(() => {
       const rect = (el) => {
@@ -861,7 +861,7 @@ async function main() {
       };
       // 위 「STEP 4 시작 →」 주 버튼도 같은 주소라, 배지(span.rounded-full)가 있는 카드만 고른다
       const cardOf = (href) => [...document.querySelectorAll(`a[href="${href}"]`)].find((a) => a.querySelector("span.rounded-full"));
-      const cards = ["/control/weather", "/control/yolo", "/control/sensor", "/control/auto"].map(cardOf);
+      const cards = ["/control/weather", "/control/transfer", "/control/sensor", "/control/auto"].map(cardOf);
       return { cards: cards.map(rect), sensorPill: rect(cards[2]?.querySelector("span.rounded-full")), autoPill: rect(cards[3]?.querySelector("span.rounded-full")) };
     });
     if (r.cards.some((c) => !c) || !r.sensorPill || !r.autoPill) fail("cap-hub-steps: 필요한 요소를 찾지 못했습니다");
@@ -886,7 +886,7 @@ async function main() {
       const label = [...document.querySelectorAll("span")].find((s) => s.textContent.trim() === "AI 성능 대결까지");
       const top = label?.closest(".rounded-3xl");
       const cardOf = (href) => [...document.querySelectorAll(`a[href="${href}"]`)].find((a) => a.querySelector("span.rounded-full"));
-      const cards = ["/control/weather", "/control/yolo", "/control/sensor", "/control/auto"].map((h) => rect(cardOf(h)));
+      const cards = ["/control/weather", "/control/transfer", "/control/sensor", "/control/auto"].map((h) => rect(cardOf(h)));
       return { top: rect(top), cards, battleLink: !!document.querySelector('main a[href^="/control/battle"]') };
     });
     if (!r.top || r.cards.some((c) => !c)) fail("deck-hub: 위 카드나 STEP 카드를 찾지 못했습니다");
@@ -942,7 +942,7 @@ async function main() {
   if (want("cap-wizard")) {
     // 774px: 단계 표시줄과 다음 버튼을 한 크롭(760px)에 담는다(데스크톱 배치 그대로인 sm 이상)
     const ctx = await newCtx(browser, { width: 774, height: 1100 });
-    await seedRoom(ctx, { active: { weather: true, yolo: true }, sensorMode: "virtual" });
+    await seedRoom(ctx, { active: { weather: true, transfer: true }, sensorMode: "virtual" });
     const page = await openPage(ctx, "/control/sensor", "체험 모드로 진행 중");
     const r = await page.evaluate(() => {
       const rect = (el) => {
@@ -985,7 +985,7 @@ async function main() {
       soil: 44 - i,
     }));
     await seedRoom(ctx, {
-      active: { weather: true, yolo: true, sensor: true },
+      active: { weather: true, transfer: true, sensor: true },
       sensorMode: "virtual",
       extra: { sensor_readings: readings },
       keys: { "dg_wizard:sensor:7:virtual": JSON.stringify({ i: 3, done: ["power", "measure", "detective"] }) },
@@ -1011,16 +1011,16 @@ async function main() {
     await ctx.close();
   }
 
-  // ── cap-yolo-modes / cap-yolo-camera / cap-battle — 견본으로 학습한 두 모델로 한 컨텍스트에서 이어 간다 ──
+  // ── cap-transfer-modes / cap-transfer-camera / cap-battle — 견본으로 학습한 두 모델로 한 컨텍스트에서 이어 간다 ──
   //   3/4(STEP 2만 아직)에서 시작 → 딸기 ⑥ 카메라 판정 한 번으로 STEP 2 완료(4/4) → AI 성능 대결
-  if (want("cap-yolo") || want("cap-battle") || want("cap-tune") || wantDeck("deck-battle")) {
+  if (want("cap-transfer") || want("cap-battle") || want("cap-tune") || wantDeck("deck-battle")) {
     const ctx = await newCtx(browser, { width: 784, height: 2200 });
     await seedRoom(ctx, {
       active: { weather: true, sensor: true, auto: true },
       keep: true,
       keys: {
-        "dg_yolo_task:7": "ripeness",
-        "dg_wizard:yolo:7:ripeness": JSON.stringify({ i: 5, done: [] }),
+        "dg_transfer_task:7": "ripeness",
+        "dg_wizard:transfer:7:ripeness": JSON.stringify({ i: 5, done: [] }),
         dg_room_tokens: JSON.stringify({ [ROOM]: `v1.${ROOM}.${today()}.capture-not-signed` }),
       },
     });
@@ -1028,11 +1028,11 @@ async function main() {
     await fakeWebcam(ctx, ripeSample); // 이 뒤에 여는 화면부터 적용된다
     console.log(`[make_guide_captures] 웹캠 대역 사진: ${ripeSample}`);
 
-    const page = await openPage(ctx, "/control/yolo", "카메라로 판정하기", 120_000);
+    const page = await openPage(ctx, "/control/transfer", "카메라로 판정하기", 120_000);
     await page.waitForFunction(() => /^모델 [\d.]+%$/.test(document.getElementById("model-status-ripeness")?.textContent ?? ""), null, { timeout: 60_000 });
-    if (want("cap-yolo")) {
+    if (want("cap-transfer")) {
       const r = await rectOf(page.locator('[role="group"][aria-label="학습 모드"]'));
-      await shoot(page, "cap-yolo-modes.png", [r], [], { pad: 12 });
+      await shoot(page, "cap-transfer-modes.png", [r], [], { pad: 12 });
     }
     await page.getByRole("button", { name: "웹캠 켜기" }).click();
     const shootBtn = page.getByRole("button", { name: "촬영 · 판정" });
@@ -1045,7 +1045,7 @@ async function main() {
     await page.waitForFunction(() => document.body.innerText.includes("STEP 2를 마쳤어요."), null, { timeout: 60_000 });
     await page.waitForTimeout(800);
     await ready(page);
-    if (want("cap-yolo")) {
+    if (want("cap-transfer")) {
       // 판정 결과 카드(두 모델)와 camera_frames 표 — 오른쪽 단(좁은 화면에서는 아래)
       const r = await page.evaluate(() => {
         const col = document.querySelector('dl[aria-live="polite"]')?.closest(".bg-bg-card")?.parentElement;
@@ -1053,8 +1053,8 @@ async function main() {
         const b = col.getBoundingClientRect();
         return { x: b.x, y: b.y, w: b.width, h: b.height };
       });
-      if (!r) fail("cap-yolo-camera: 필요한 요소를 찾지 못했습니다");
-      await shoot(page, "cap-yolo-camera.png", [r], [], { pad: 12 });
+      if (!r) fail("cap-transfer-camera: 필요한 요소를 찾지 못했습니다");
+      await shoot(page, "cap-transfer-camera.png", [r], [], { pad: 12 });
     }
 
     if (want("cap-battle")) {
@@ -1211,7 +1211,7 @@ async function main() {
   // ── cap-auto.png — STEP 4 미니 캡스톤 자동화(실물 모드 화면 예시: 교실 불 끈 뒤, 흙 수분 기준을 50으로 옮긴 채 저장 전) ──
   if (want("cap-auto")) {
     const ctx = await newCtx(browser, { width: 800, height: 1600 });
-    await seedRoom(ctx, { active: { weather: true, yolo: true, sensor: true } });
+    await seedRoom(ctx, { active: { weather: true, transfer: true, sensor: true } });
     const page = await openPage(ctx, "/control/auto", "보드: 자동화 켜짐");
     await page.locator('input[type="range"][aria-label="흙 수분 기준값"]').fill("50");
     await page.waitForFunction(() => document.body.innerText.includes("흙 수분이 50%보다 낮으면"));

@@ -751,12 +751,14 @@ function SensorStatCards({ last, lang }: { last: SensorSample; lang: Lang }) {
         <p className="text-3xl font-extrabold text-blue">
           {last.hum != null ? `${last.hum}%` : "-"}
         </p>
+        <p className="mt-2 text-[11px] leading-relaxed text-txt3">{pick(lang, "공기의 상대습도(%RH)", "Air relative humidity (%RH)")}</p>
       </div>
       <div className="flex-1 bg-g5 rounded-2xl p-4 text-center">
         <p className="text-xs text-txt3">{pick(lang, "실시간 토양수분", "Live soil moisture")}</p>
         <p className="text-3xl font-extrabold text-g1">
           {last.soil != null ? `${last.soil}%` : "-"}
         </p>
+        <p className="mt-2 text-[11px] leading-relaxed text-txt3">{pick(lang, "키트 센서의 상대 지수예요. 토양의 부피 수분 함량(%)과는 달라요.", "A relative index for this kit sensor, not volumetric soil water content (%).")}</p>
       </div>
     </div>
   );
@@ -2654,12 +2656,12 @@ function VirtualSensorLab({
                 {lang === "en" ? (
                   <>
                     Soil moisture measures how wet the soil is (not the air) and is the{" "}
-                    <b>basis for deciding when to water</b>.
+                    <b>basis for deciding when to water</b>. The kit percentage is a relative sensor index, not volumetric soil water content. Practice readings here are simulated.
                   </>
                 ) : (
                   <>
                     토양수분은 공기가 아니라 흙이 얼마나 젖었는지를 재는 값으로,{" "}
-                    <b>물 주기(관수)를 판단하는 기준</b>이에요.
+                    <b>물 주기(관수)를 판단하는 기준</b>이에요. 키트의 %는 센서 상대 지수이며 토양의 부피 수분 함량이 아니에요. 여기 체험값은 시뮬레이션이에요.
                   </>
                 )}
               </p>

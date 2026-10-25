@@ -64,7 +64,7 @@ const shuffle = (values) => {
   return a;
 };
 
-// 출처: app/control/yolo/parseCells.ts defaultHoldCount, MIN_PER_CLASS=4.
+// 출처: app/control/transfer/parseCells.ts defaultHoldCount, MIN_PER_CLASS=4.
 function defaultHoldCount(len) {
   if (len <= 0) return 0;
   const raw = Math.min(Math.max(2, Math.floor(len * 0.25)), len - 4 + 1);
@@ -80,7 +80,7 @@ function loadImage(url) {
   });
 }
 
-// 출처: lib/trainer.ts embedImage. 견본은 app/control/yolo/page.tsx 929~930행처럼
+// 출처: lib/trainer.ts embedImage. 견본은 app/control/transfer/page.tsx 929~930행처럼
 // snapshotToCanvas를 거치지 않고 HTMLImageElement에서 바로 임베딩한다.
 async function embedImage(extractor, url) {
   const img = await loadImage(url);

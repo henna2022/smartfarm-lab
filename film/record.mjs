@@ -8,20 +8,20 @@ import { execFileSync } from 'node:child_process';
 
 // URL.pathname은 한글·공백이 %EA…로 남는다 — 반드시 fileURLToPath
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'clips');
-// yolo 씬이 학습한 모델(IndexedDB)·메타(localStorage)를 통째로 저장 → camera 씬이 물려받아 진짜 판정을 찍는다
-const YOLO_STATE = path.join(OUT, 'yolo-state.json');
+// transfer 씬이 학습한 모델(IndexedDB)·메타(localStorage)를 통째로 저장 → camera 씬이 물려받아 진짜 판정을 찍는다
+const TRANSFER_STATE = path.join(OUT, 'transfer-state.json');
 const B = 'http://localhost:3000';
 const W = 1440, H = 1000;
 fs.mkdirSync(OUT, { recursive: true });
 
 const now = () => new Date().toISOString();
 const seededState = () => ({
-  stations: { weather: { active: true, payload: { region: '서울', temp: 25, sky: '맑음' } }, yolo: { active: true, payload: { accuracy: 92, images: 100 } }, sensor: { active: true, payload: { device_id: 'esp32-01' } }, camera: { active: true, payload: { url: 'https://cam.smartfarm.app/live' } } },
+  stations: { weather: { active: true, payload: { region: '서울', temp: 25, sky: '맑음' } }, transfer: { active: true, payload: { accuracy: 92, images: 100 } }, sensor: { active: true, payload: { device_id: 'esp32-01' } }, camera: { active: true, payload: { url: 'https://cam.smartfarm.app/live' } } },
   weather_cache: [{ id: 1, created_at: now(), region: '서울', temp: 25, sky: '맑음' }],
   diagnoses: [{ id: 2, created_at: now(), crop: '딸기', label: '건강한 잎', confidence: 88 }],
   sensor_readings: [{ id: 3, created_at: now(), device_id: 'esp32-01', temp: 24, hum: 60, soil: 55 }],
   camera_frames: [{ id: 4, created_at: now(), file: 'frame_0001.jpg', note: '딸기 잎 감지' }],
-  yolo_runs: [{ epoch: 15, accuracy: 92 }], yolo_tests: [], camera_summary: '', automation_rules: [], quiz: null,
+  transfer_runs: [{ epoch: 15, accuracy: 92 }], transfer_tests: [], camera_summary: '', automation_rules: [], quiz: null,
 });
 
 // 가짜 커서 — Playwright 영상엔 마우스가 안 찍히므로 mousemove를 따라가는 화살표를 띄운다
@@ -41,7 +41,7 @@ const CURSOR = `
 const ARGS = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'];
 const browser = await chromium.launch({ args: ARGS });
 // 카메라 씬 전용 브라우저 — 기본 가짜 피드(초록 원판)는 모델이 판단보류로 떨어뜨리므로 견본 잎 사진을 640x480 mjpeg로 만들어 웹캠 대신 튼다.
-// yolo 씬은 기본 피드 그대로: 웹캠 캡처 게이트(클래스당 2장)에 같은 잎 사진이 두 클래스로 들어가면 그 사진의 판정이 흐려진다.
+// transfer 씬은 기본 피드 그대로: 웹캠 캡처 게이트(클래스당 2장)에 같은 잎 사진이 두 클래스로 들어가면 그 사진의 판정이 흐려진다.
 const WEBCAM = path.join(OUT, 'webcam.mjpeg');
 execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-loop', '1', '-i', path.join(OUT, '../../public/train-samples/healthy/healthy_02.jpg'), '-t', '1', '-r', '5', '-vf', 'scale=640:480:force_original_aspect_ratio=increase,crop=640:480', '-q:v', '3', WEBCAM]);
 const leafBrowser = await chromium.launch({ args: [...ARGS, '--use-file-for-fake-video-capture=' + WEBCAM] });
@@ -142,10 +142,10 @@ const scenes = {
     await scrollBy(p, 400, 1000); await sleep(p, 2000); p.mark('fetched');
     await done(c, p);
   },
-  async yolo() {
-    const [c, p] = await ctx('yolo');
+  async transfer() {
+    const [c, p] = await ctx('transfer');
     mockBoard(c);
-    await p.goto(B + '/control/yolo');
+    await p.goto(B + '/control/transfer');
     await p.getByRole('button', { name: /견본 불러오기/ }).first().waitFor({ timeout: 90000 });
     await sleep(p, 1200); p.mark('samples');
     const loads = p.getByRole('button', { name: /견본 불러오기/ });
@@ -163,7 +163,7 @@ const scenes = {
     await sleep(p, 600);
     await next(p); await sleep(p, 1200);
     await next(p); p.mark('config');
-    await type(p, p.locator('#yolo-config-cell'), 'const config = { epochs: 15, learningRate: 0.001 };', 30);
+    await type(p, p.locator('#transfer-config-cell'), 'const config = { epochs: 15, learningRate: 0.001 };', 30);
     await click(p, btn(p, '실행').first(), 600); p.mark('training');
     await scrollBy(p, 430, 900);
     // 학습이 끝나 다음 버튼이 열릴 때까지
@@ -176,7 +176,7 @@ const scenes = {
     await click(p, btn(p, '홀드아웃 테스트 시작'), 1000);
     await p.getByText(/채점 중/).first().waitFor({ state: 'hidden', timeout: 90000 }).catch(() => {});
     await scrollToEl(p, p.getByText(/^맞음 /).first(), 1000, 0.3); await sleep(p, 3500); p.mark('evaluated');
-    await c.storageState({ indexedDB: true, path: YOLO_STATE });
+    await c.storageState({ indexedDB: true, path: TRANSFER_STATE });
     await done(c, p);
   },
   async sensor() {
@@ -210,8 +210,8 @@ const scenes = {
     await done(c, p);
   },
   async camera() {
-    if (!fs.existsSync(YOLO_STATE)) throw new Error('clips/yolo-state.json 없음 — yolo 씬을 먼저 녹화해야 내 모델로 판정하는 장면이 찍힌다');
-    const [c, p] = await ctx('camera', { state: seededState(), storageState: YOLO_STATE, browser: leafBrowser });
+    if (!fs.existsSync(TRANSFER_STATE)) throw new Error('clips/transfer-state.json 없음 — transfer 씬을 먼저 녹화해야 내 모델로 판정하는 장면이 찍힌다');
+    const [c, p] = await ctx('camera', { state: seededState(), storageState: TRANSFER_STATE, browser: leafBrowser });
     mockBoard(c);
     await p.goto(B + '/control/camera'); await sleep(p, 1500); p.mark('connect');
     await click(p, btn(p, '웹캠 연결하기'), 3000); p.mark('live');

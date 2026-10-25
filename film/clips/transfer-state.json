@@ -5,7 +5,7 @@
       "origin": "http://localhost:3000",
       "localStorage": [
         {
-          "name": "dg_wizard:yolo:1",
+          "name": "dg_wizard:transfer:1",
           "value": "{\"i\":4,\"done\":[\"samples\",\"webcam\",\"holdout\",\"train\"]}"
         },
         {
@@ -14,7 +14,7 @@
         },
         {
           "name": "dg_sim_state:1",
-          "value": "{\"stations\":{\"weather\":{\"active\":false,\"payload\":{}},\"yolo\":{\"active\":true,\"payload\":{\"accuracy\":87.5,\"images\":36}},\"sensor\":{\"active\":false,\"payload\":{}},\"camera\":{\"active\":false,\"payload\":{}}},\"weather_cache\":[],\"diagnoses\":[],\"sensor_readings\":[],\"camera_frames\":[],\"yolo_runs\":[{\"epoch\":15,\"accuracy\":87.5}],\"yolo_tests\":[{\"truth\":\"병\",\"pred\":\"병\"},{\"truth\":\"병\",\"pred\":\"병\"},{\"truth\":\"건강\",\"pred\":\"건강\"},{\"truth\":\"병\",\"pred\":\"병\"},{\"truth\":\"건강\",\"pred\":\"건강\"},{\"truth\":\"건강\",\"pred\":\"건강\"},{\"truth\":\"병\",\"pred\":\"건강\"},{\"truth\":\"건강\",\"pred\":\"건강\"}],\"yolo_quality\":[],\"yolo_loss_runs\":[{\"epochs\":15,\"learningRate\":0.001,\"trainLoss\":0.018,\"valAcc\":87.5,\"holdoutAcc\":87.5}],\"camera_summary\":\"\",\"automation_rules\":[],\"quiz\":null,\"gpio_guesses\":{},\"sql_attempts\":{\"runs\":0,\"errors\":0}}"
+          "value": "{\"stations\":{\"weather\":{\"active\":false,\"payload\":{}},\"transfer\":{\"active\":true,\"payload\":{\"accuracy\":87.5,\"images\":36}},\"sensor\":{\"active\":false,\"payload\":{}},\"camera\":{\"active\":false,\"payload\":{}}},\"weather_cache\":[],\"diagnoses\":[],\"sensor_readings\":[],\"camera_frames\":[],\"transfer_runs\":[{\"epoch\":15,\"accuracy\":87.5}],\"transfer_tests\":[{\"truth\":\"병\",\"pred\":\"병\"},{\"truth\":\"병\",\"pred\":\"병\"},{\"truth\":\"건강\",\"pred\":\"건강\"},{\"truth\":\"병\",\"pred\":\"병\"},{\"truth\":\"건강\",\"pred\":\"건강\"},{\"truth\":\"건강\",\"pred\":\"건강\"},{\"truth\":\"병\",\"pred\":\"건강\"},{\"truth\":\"건강\",\"pred\":\"건강\"}],\"transfer_quality\":[],\"transfer_loss_runs\":[{\"epochs\":15,\"learningRate\":0.001,\"trainLoss\":0.018,\"valAcc\":87.5,\"holdoutAcc\":87.5}],\"camera_summary\":\"\",\"automation_rules\":[],\"quiz\":null,\"gpio_guesses\":{},\"sql_attempts\":{\"runs\":0,\"errors\":0}}"
         },
         {
           "name": "dg_sim_room",

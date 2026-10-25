@@ -13,7 +13,7 @@
 
 | 저장소 | 경로 | 역할 | git 상태 |
 |---|---|---|---|
-| **doctor_green** | `/Users/henna/Desktop/doctor_green` | 본 서비스(실제 스마트팜 앱, Next.js 16) + `docs/`(교안 docx·슬라이드 pptx·활동지 PDF) + `training/`(AI Hub 딸기 YOLO 학습 파이프라인) | git repo, 현재 브랜치 `training/aihub-data-prep`(clean, **origin 푸시됨**), 원격 `henna2022/doctor-green` |
+| **doctor_green** | `/Users/henna/Desktop/doctor_green` | 본 서비스(실제 스마트팜 앱, Next.js 16) + `docs/`(교안 docx·슬라이드 pptx·활동지 PDF) + `training/`(AI Hub 딸기 이미지 데이터 준비 파이프라인) | git repo, 현재 브랜치 `training/aihub-data-prep`(clean, **origin 푸시됨**), 원격 `henna2022/doctor-green` |
 | **doctor-green-edu** | `/Users/henna/Desktop/doctor-green-edu` | 수업용 실습실 웹앱 (본 서비스와 의도적으로 분리된 독립 프로젝트). Vercel 배포: https://doctor-green-edu.vercel.app | git repo(비공개 `henna2022/doctor-green-edu`), 현재 브랜치 **`real-lab`**(clean, **origin 푸시됨**, main 미병합) |
 | **hexa-smart-farm** | `/Users/henna/Desktop/hexa-smart-farm` | (구) ESP32 펌웨어 저장소. **`doctor-green-edu/firmware/` 디렉터리로 통합(2026-07-23), 구 저장소는 보관용(read-only)**. 레거시(원조 보드) env·config 이력은 구 저장소에만 남음 | git repo(비공개 `github.com/henna2022/hexa-smart-farm`), README 상단에 이관 공지 |
 
@@ -34,7 +34,7 @@
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | STEP 1 `weather/` | **실제 기상청 초단기실황 API**: 서버 보관 키 `KMA_SERVICE_KEY` 사용, 학생 키 입력은 잠금 해제 연출. 실패 시 체험 모드(가상 날씨) 폴백. 프록시: `app/api/kma/`, `app/api/geocode/` | 완료·배포됨 |
-| STEP 2 `yolo/` | **TFjs 앱 내 실제 전이학습**: MobileNet v2(α0.5, ~2.8MB) `public/models/` 셀프호스팅(외부 네트워크 0) → dense64 헤드 `model.fit()`. 견본 `public/train-samples/`(healthy/diseased + manifest.json). 학습 헤드는 방별 IndexedDB 저장. 공용 로직: `lib/trainer.ts` | 완료·배포됨 |
+| STEP 2 `transfer/` | **TFjs 앱 내 실제 전이학습**: MobileNet v2(α0.5, ~2.8MB) `public/models/` 셀프호스팅(외부 네트워크 0) → dense64 헤드 `model.fit()`. 견본 `public/train-samples/`(healthy/diseased + manifest.json). 학습 헤드는 방별 IndexedDB 저장. 공용 로직: `lib/trainer.ts` | 완료·배포됨 |
 | STEP 3 `sensor/` | **실물 센서 이중모드**: env 2종이 있으면 실물 프로브(최근 60초 내 측정값 → 실물 모드), 없거나 실패 시 가상 시뮬레이션 폴백. 원격제어 **액추에이터 3종 UI**: LED(`led_on`)·팬(`fan_on` 토글)·펌프(`pump_on` 1회 급수) | 완료·배포됨 |
 | STEP 4 `camera/` | **NC-150 USB 웹캠** getUserMedia 실카메라 + STEP 2에서 학생이 학습한 자기 모델로 판정. 웹캠 실패 시 가상 폴백 | 완료·배포됨 |
 | 캡스톤 `app/` | 자동화 규칙("~이면 → ~한다"). `RealActuatorBridge`가 규칙을 실물 보드에 연동("물을 준다"→펌프 등, 10초 평가). 펌프는 보드당 60초 쿨다운, 상태 **변화 시에만 PATCH** | 완료·배포됨 |
@@ -49,7 +49,7 @@
 
 ### 검토 2차 10건 수정 (커밋 `22289cd`, 배포됨)
 
-견본 부분 로드 이어받기, IndexedDB 차단 PC 메모리 폴백, 캡스톤 변화 시에만 PATCH, PC 시계 스큐 보정(Date 헤더+lastId), 실물 모드 해제 버튼 정리, YOLO 라벨 정정, 오류 배너, 웹캠 onended 처리, clearClass 초기화, 폴링 순서 가드.
+견본 부분 로드 이어받기, IndexedDB 차단 PC 메모리 폴백, 캡스톤 변화 시에만 PATCH, PC 시계 스큐 보정(Date 헤더+lastId), 실물 모드 해제 버튼 정리, 이미지 라벨 정정, 오류 배너, 웹캠 onended 처리, clearClass 초기화, 폴링 순서 가드.
 
 ### 배포·테스트 상태
 
@@ -128,7 +128,7 @@
 4. **NC-150 단독(학생 PC 없는 자리) 스트리밍**: ESP32에 USB 웹캠 직결은 불가로 결론. **라즈베리파이 수배 대기**(사용자). 현재 STEP 4는 학생 PC에 NC-150을 꽂는 구성으로 동작하므로 수업 블로커는 아님.
 5. ~~real-lab → main 병합~~ **완료(2026-07-23 저녁)**: main이 real-lab을 fast-forward로 따라감. 이후 커밋도 real-lab 작업 후 main 동기화 체제. **수정 검토판(사전 점검 3종 보고서 반영 커밋)은 프로덕션 재배포 필요**(사용자가 `vercel --prod` 직접 실행).
 6. **수업 직전**: Supabase SQL Editor에서 `truncate sensor_readings;` + `update public.devices set led_on=false, fan_on=false, pump_on=false;`(schema.sql 6절 주석 참고) → `npm run preflight`.
-7. (별개 트랙) 본 서비스 키 회전(§5-4), doctor_green `training/aihub-data-prep` 브랜치의 YOLO 학습 작업.
+7. (별개 트랙) 본 서비스 키 회전(§5-4), doctor_green `training/aihub-data-prep` 브랜치의 별도 객체 탐지 모델 학습 작업.
 
 ---
 
