@@ -79,7 +79,13 @@
 #define LED2_PIN 18          // 추가 LED 조명 — 네오픽셀 스트립(GPIO4)과 별개, digitalWrite 제어
 #define FAN_PIN  19          // 환기팬 (연속 동작, fan_on 토글)
 #define PUMP_PIN 23          // 워터펌프 (1회 급수 시퀀스 전용)
-#define PUMP_RUN_MS 4000     // 1회 급수 시 펌프 가동 시간(ms)
+// 1회 급수 시 펌프 가동 시간(ms). 1·6·9·14번은 물 끌어오는 힘이 약해 10초 (2026-10-24 실물 확인,
+// 앱 lib/automation.ts pumpRunMs 와 같은 목록)
+#if defined(DEVICE_NUM) && (DEVICE_NUM == 1 || DEVICE_NUM == 6 || DEVICE_NUM == 9 || DEVICE_NUM == 14)
+#define PUMP_RUN_MS 10000
+#else
+#define PUMP_RUN_MS 4000
+#endif
 // (선택) 급수 후 쿨다운(ms) — 미정의 시 main.cpp 기본값 55000(55초) 사용.
 // 쿨다운 중 pump_on=true 는 급수 없이 플래그만 리셋됨(물넘침 방지).
 // 앱측 클라이언트 쿨다운(60초)보다 짧게 유지할 것 — 근거는 main.cpp 주석 참고.

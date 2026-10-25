@@ -561,8 +561,8 @@ function ruleHtml() {
   return `<div id="fig" style="width:${W}px;">
     ${row(icon("sun", ICONSZ, G1), "밝기 &lt; 40", "LED 켜기", "bulb")}
     ${row(icon("humidity", ICONSZ, G1), "습도 &gt; 70", "환기팬 돌리기", "refresh")}
-    ${row(plantIcon(ICONSZ, G1), "흙 수분 &lt; 40", "물 4초 · 3분 쉼", "droplet")}
-    <div style="margin-top:16px;font:500 ${SMALL}px 'Paperlogy';color:${GREY};">숫자는 기본 기준값 · 보드가 측정할 때마다 판단</div>
+    ${row(plantIcon(ICONSZ, G1), "흙 수분 &lt; 40", "물 주기 · 3분 쉼", "droplet")}
+    <div style="margin-top:16px;font:500 ${SMALL}px 'Paperlogy';color:${GREY};">숫자는 기본 기준값 · 물은 4초(1·6·9·14번 보드는 10초) · 보드가 측정할 때마다 판단</div>
   </div>`;
 }
 
