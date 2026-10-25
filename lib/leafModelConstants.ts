@@ -56,11 +56,10 @@ export interface ClassDef {
   sampleKey: string;
 }
 /** ⑤ 평가 아래 참고 수치 — 같은 견본·같은 방식으로 runs 번 학습·채점한 기본 시험 정확도(%).
- *  출처: docs/reports/모델_성능_측정_20261017.md (scripts/benchmark_models.mjs, 30번씩 3회 합쳐 90번, 잎 2026-10-18,
- *  익음은 견본을 단계마다 50장으로 늘린 2026-10-23)
- *  min~max 는 90번에서 실제로 나온 최저~최고라서, 기본 조건으로 학습한 학생이 「범위 아래」를 보는 일은 드물다. 한 번 돌린 30번 평균은
- *  시험 문제가 잎 24장, 익음 36장이라 흔들린다(잎 89.7~92.2%, 익음 91.9~94.1%).
- *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out a.json 을 세 번 돌리고(각 약 8분, 잎·익음 함께)
+ *  출처: scripts/benchmark_models.mjs 30번씩 2회 합쳐 60번(2026-10-25, 견본 클래스마다 100장). 시험 문제는 잎 50장, 익음 75장.
+ *  학습·검증·시험 세 묶음으로 나누는 갈래에서 다시 잴 임시 값이다(전 값: 견본 50장, 90번, 잎 91% 75~100%, 익음 93% 86.1~100%).
+ *  min~max 는 60번에서 실제로 나온 최저~최고라서, 기본 조건으로 학습한 학생이 「범위 아래」를 보는 일은 드물다.
+ *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out a.json 을 세 번 돌리고(견본 100장이면 각 약 35분, 잎·익음 함께)
  *  node scripts/benchmark_models.mjs --merge a.json,b.json,c.json 으로 합친다. 바뀌면 여기 값을 고친다.
  *  epochs 는 그 모드의 기본 epoch 이기도 하다(코드 셀 빈칸 안내·슬라이더 초깃값·테스트 모드 정답이 이 값을 따른다) */
 export interface ReferenceScore {
@@ -86,7 +85,7 @@ export const TASK_DEFS: Record<TaskKey, {
       { key: "diseased", sampleKey: "diseased", name: "병해 잎", nameEn: "Diseased leaf", color: "#C0392B", glyph: "▲" },
     ],
     positiveKey: "diseased", positive: "병", negative: "건강",
-    reference: { mean: 91, min: 75, max: 100, sd: 5.6, tests: 24, runs: 90, epochs: 15, learningRate: 0.001 },
+    reference: { mean: 93, min: 86, max: 100, sd: 2.9, tests: 50, runs: 60, epochs: 15, learningRate: 0.001 },
   },
   ripeness: {
     classes: [
@@ -95,7 +94,7 @@ export const TASK_DEFS: Record<TaskKey, {
       { key: "ripe", sampleKey: "ripe", name: "다 익음", nameEn: "Ripe", color: "#C0392B", glyph: "▲" },
     ],
     positiveKey: "ripe", positive: "익음", negative: "아직",
-    reference: { mean: 93, min: 86.1, max: 100, sd: 3.7, tests: 36, runs: 90, epochs: 15, learningRate: 0.001 }, // 익음도 기본 epoch 15(30으로 바꿔 봤으나 정확도 이득이 없고 학습 시간만 2배라 되돌림, 2026-10-18)
+    reference: { mean: 92, min: 88, max: 98.7, sd: 2.2, tests: 75, runs: 60, epochs: 15, learningRate: 0.001 }, // 익음도 기본 epoch 15(30으로 바꿔 봤으나 정확도 이득이 없고 학습 시간만 2배라 되돌림, 2026-10-18)
   },
 };
 /** 잎 클래스 이름: 인덱스가 곧 라벨 (0=건강, 1=병해) */
