@@ -1,0 +1,526 @@
+<style>
+  /* 섹션 S1(도입) 전용. 다른 섹션과 클래스 충돌을 피하려고 전부 s1- 접두 */
+  .s1-techcard{transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease; cursor:pointer;}
+  .s1-techcard:hover, .s1-techcard:focus-visible{transform:translateY(-4px); box-shadow:0 18px 36px rgba(15,70,54,0.16); border-color:#0F4636 !important;}
+  .s1-techcard:focus-visible{outline:3px solid #C97B3D; outline-offset:3px;}
+  .s1-techcard:active{transform:translateY(-1px);}
+  @keyframes s1-pulse{0%,100%{opacity:.55;}50%{opacity:1;}}
+  .s1-hint{animation:s1-pulse 2.2s ease-in-out infinite;}
+  .s1-videocard{transition:transform .18s ease, box-shadow .18s ease;}
+  .s1-videocard:hover, .s1-videocard:focus-visible{transform:translateY(-4px); box-shadow:0 18px 36px rgba(15,70,54,0.18);}
+  .s1-videocard:focus-visible{outline:3px solid #C97B3D; outline-offset:3px;}
+  .s1-stage-btn{transition:background .16s ease, transform .16s ease;}
+  .s1-stage-btn:hover{transform:translateY(-3px);}
+  .s1-lightbox-close:hover{background:#0F4636 !important; color:#FAFAF7 !important;}
+</style>
+
+<section data-label="01 표지: 스마트팜 실물 실습실"
+  data-speaker-notes="⏱ 도입 6분(00:00~06:00), 마감 06:00. 인사 후 이 화면에서 시작. 책상 위 간이 스마트팜 보드는 아직 만지지 않게 안내.
+▶ 멘트: “오늘 키보드로 하는 일은 다섯 가지예요. 앱이 쓸 비밀 값을 넣는 .env 파일 한 줄, AI 학습 설정 코드 한 줄, 데이터 창고에 말을 거는 SQL 문장들, 카메라 판정 코드 두 줄, 그리고 마지막에 내가 만든 데이터에 이름을 붙이고 자동화 규칙을 파이썬으로 쓰는 일. 지금은 이 말들이 낯설어도 괜찮아요. 끝날 때쯤엔 다섯 가지 모두 여러분이 직접 해 본 게 됩니다. 여러분이 친 문장이 보드 화면의 글자를 바꾸고, 여러분이 만든 규칙이 책상 위 펌프로 진짜 물을 주고 있을 거예요.”
+전환: 다음 슬라이드의 질문으로 동기 유발(2분)."
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:36px;padding:120px;background:var(--paper);overflow:hidden;font-family:'Paperlogy',sans-serif;">
+
+  <!-- 장식용 배경 도형 (사진 없이 아이콘 모티프로 대체) -->
+  <svg width="520" height="520" viewBox="0 0 520 520" style="position:absolute;left:-140px;top:-140px;opacity:.06;" aria-hidden="true">
+    <circle cx="260" cy="260" r="240" fill="none" stroke="#0F4636" stroke-width="2"/>
+    <circle cx="260" cy="260" r="170" fill="none" stroke="#0F4636" stroke-width="2"/>
+    <circle cx="260" cy="260" r="100" fill="none" stroke="#0F4636" stroke-width="2"/>
+  </svg>
+  <svg width="420" height="420" viewBox="0 0 420 420" style="position:absolute;right:-110px;bottom:-120px;opacity:.07;" aria-hidden="true">
+    <path d="M40 380C40 200 200 40 380 40" fill="none" stroke="#0F4636" stroke-width="2"/>
+    <path d="M90 380C90 240 240 90 380 90" fill="none" stroke="#0F4636" stroke-width="2"/>
+    <path d="M140 380C140 280 280 140 380 140" fill="none" stroke="#0F4636" stroke-width="2"/>
+  </svg>
+
+  <div style="display:inline-flex;align-items:center;gap:12px;padding:14px 30px;border-radius:999px;background:var(--mint);color:var(--ink);font-weight:600;font-size:24px;letter-spacing:.02em;">
+    서울로봇인공지능과학관
+  </div>
+
+  <h1 style="margin:0;font-weight:800;font-size:104px;line-height:1.14;color:var(--ink);text-align:center;word-break:keep-all;">
+    스마트팜 실물 실습실
+  </h1>
+
+  <p style="margin:0;font-weight:400;font-size:34px;line-height:1.55;color:var(--ink);opacity:.82;text-align:center;word-break:keep-all;max-width:1200px;">
+    나만의 스마트팜 앱으로 진짜 보드까지 움직이기
+  </p>
+
+  <!-- 오늘 다룰 4가지 기술을 아주 옅게 미리보기 -->
+  <div style="display:flex;gap:20px;margin-top:20px;">
+    <div style="display:flex;align-items:center;gap:10px;padding:14px 22px;border-radius:16px;background:rgba(15,70,54,0.05);color:var(--ink);opacity:.7;font-size:20px;font-weight:600;">
+      <svg width="26" height="26" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="16" r="7"/><path d="M10 33a8 8 0 0 1 6-13.4A9 9 0 0 1 33 22a7 7 0 0 1-1 14H14a8 8 0 0 1-4-3z"/></svg>
+      날씨
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:14px 22px;border-radius:16px;background:rgba(15,70,54,0.05);color:var(--ink);opacity:.7;font-size:20px;font-weight:600;">
+      <svg width="26" height="26" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="12" width="24" height="24" rx="5"/><circle cx="24" cy="24" r="6"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6"/></svg>
+      AI 비전
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:14px 22px;border-radius:16px;background:rgba(15,70,54,0.05);color:var(--ink);opacity:.7;font-size:20px;font-weight:600;">
+      <svg width="26" height="26" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6C16 16 12 22 12 29a12 12 0 0 0 24 0c0-7-4-13-12-23z"/></svg>
+      센서
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:14px 22px;border-radius:16px;background:rgba(15,70,54,0.05);color:var(--ink);opacity:.7;font-size:20px;font-weight:600;">
+      <svg width="26" height="26" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="15" width="34" height="23" rx="5"/><circle cx="24" cy="26.5" r="7.5"/><path d="M18 15l2.4-4h7.2l2.4 4"/></svg>
+      카메라
+    </div>
+  </div>
+</section>
+
+<section data-label="02 동기부여: 농장에 사람이 없어도"
+  data-speaker-notes="동기 유발(2분): 스마트팜 사진/영상 1~2장을 이 슬라이드 전후에 보여줄 것.
+▶ 멘트: 슬라이드 문구를 그대로 읽고 잠깐 뜸 들인 뒤 “그 농장이 바로 스마트팜입니다.”
+이어서 책상 위 간이 스마트팜 보드를 가리키며 예고: “오늘은 이 진짜 기계를 여러분이 직접 움직입니다. 긴 프로그램을 짜는 게 아니라, 버튼과 짧은 문장 몇 개면 돼요.” 부품(온습도 센서, 토양수분 센서, LED, 환기팬, 워터펌프, LCD)을 짧게 소개. 아직 만지지는 않게 하고, 펌프 호스와 물통 위치만 눈으로 확인시킨다.
+전환: “스마트팜은 어떤 기술로 이뤄질까요?” → 4가지 기술 슬라이드로."
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0;padding:130px 220px;background:var(--paper);overflow:hidden;font-family:'Paperlogy',sans-serif;">
+
+  <svg width="120" height="96" viewBox="0 0 120 96" style="opacity:.14;margin-bottom:8px;" aria-hidden="true">
+    <path d="M8 40C8 18 24 4 46 4c0 14-8 22-20 24 14 0 24 10 24 26 0 18-14 30-34 30S-8 78-8 60" fill="none" stroke="#0F4636" stroke-width="6" stroke-linecap="round" transform="translate(4,2)"/>
+  </svg>
+
+  <p style="margin:0;font-weight:700;font-size:46px;line-height:1.6;color:var(--ink);text-align:center;word-break:keep-all;max-width:1420px;">
+    농장에 사람이 없어도 온도를 재고,<br>
+    병든 잎을 찾아내고, 물을 주는 농장이 있다면?
+  </p>
+
+  <p style="margin:44px 0 0;font-weight:800;font-size:58px;color:var(--ink);text-align:center;word-break:keep-all;">
+    그 농장이 바로 ‘스마트팜’입니다.
+  </p>
+
+  <div style="margin-top:56px;padding:22px 44px;border-radius:999px;background:var(--ink);color:var(--paper);font-weight:700;font-size:32px;">
+    오늘 수업에서 스마트팜을 직접 만들어보도록 하겠습니다!
+  </div>
+
+  <div style="position:absolute;left:120px;bottom:70px;display:flex;align-items:center;gap:14px;color:var(--ink);opacity:.55;font-size:22px;font-weight:600;">
+    스마트팜 실물 실습실
+  </div>
+  <div style="position:absolute;right:130px;bottom:64px;color:var(--ink);opacity:.35;font-size:30px;font-weight:800;">2</div>
+</section>
+
+<section data-deck-skip data-label="02-a 영상: 사람이 없어도, 농사는 계속된다"
+  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함): 「흙과 태양이 없어도 농사 지을 수 있다? 빌딩, 사막, 심지어 우주에서도 농사를 짓는 차세대 산업 ‘식물공장’」 KBS 2018.05.04. 링크: https://www.youtube.com/watch?v=MUIKJQD_sXE
+백업 검색어: ‘무인 농장 다큐’ · ‘식물공장 KBS’ · ‘스마트팜 사람이 없어도’.
+재생 구간: 도입부 1~2분 발췌 권장. 전체를 먼저 보고 슬라이드 2 정서(사람 없이도 돌아가는 농장)에 맞는 구간으로 직접 골라 둘 것.
+수업 전날 반드시 처음부터 끝까지 재생해 확인. 광고·부적절한 장면이 섞이면 백업 검색어로 대체."
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:40px;padding:120px 220px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <div style="display:inline-flex;align-items:center;gap:14px;padding:12px 26px;border-radius:999px;background:var(--mint);color:var(--ink);font-weight:700;font-size:22px;">
+    02-a · 한 걸음 더 (영상)
+  </div>
+  <h2 style="margin:0;font-weight:800;font-size:56px;color:var(--ink);text-align:center;word-break:keep-all;">사람이 없어도, 농사는 계속된다</h2>
+  <p style="margin:-10px 0 0;font-weight:400;font-size:28px;color:var(--ink);opacity:.75;text-align:center;word-break:keep-all;">
+    짧은 영상 한 편으로 오늘 수업의 질문을 먼저 느껴봅니다.
+  </p>
+
+  <div data-video-id="MUIKJQD_sXE" data-video-title="흙과 태양이 없어도, 식물공장 (KBS)"
+    class="s1-videocard" tabindex="0" role="button"
+    style="margin-top:14px;width:1040px;max-width:100%;border-radius:28px;background:var(--ink);color:var(--paper);
+    display:flex;align-items:center;gap:34px;padding:40px 48px;">
+    <div style="flex:0 0 auto;width:96px;height:96px;border-radius:50%;background:var(--paper);display:flex;align-items:center;justify-content:center;">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="#0F4636"><path d="M8 5v14l12-7z"/></svg>
+    </div>
+    <div style="flex:1;text-align:left;">
+      <div style="font-weight:700;font-size:30px;">영상 재생하기</div>
+      <div style="font-weight:400;font-size:22px;opacity:.8;margin-top:8px;">전체화면으로 열립니다 · 다시 눌러 닫기</div>
+    </div>
+  </div>
+</section>
+
+<section data-deck-skip data-label="02-b 통계: 지금 농촌의 숫자"
+  data-speaker-notes="출처: 국가데이터처(옛 통계청), 「2025년 농림어업총조사」 결과(잠정), 2026년 4월 28일 발표(기준일 2025년 12월 1일). 농가인구 250만 7천 명(2020년 census 대비 +19만 3천 명) · 농가인구 중 65세 이상 51.3% · 39세 이하 12.9% · 농가경영주 60대 이상 78.8%·40세 미만 1.1%. 1차 출처: affcensus.go.kr(농림어업총조사 누리집)·kostat.go.kr(국가데이터처 새소식). 2차 확인: 농민신문 「농가인구, 5년 전보다 19만명 늘었지만 고령화 가속」(2026.4.29).
+참고(교사용, 헷갈리지 않게): 5년마다 하는 총조사(위 수치)와 매년 하는 표본조사인 「농림어업조사」의 최근 값(2024년 기준, 2025.4.17 발표: 농가인구 200.4만 명, 65세 이상 55.8%)은 조사 방식이 달라 수치가 다르다. 이 슬라이드는 가장 최근의 5년 주기 총조사(잠정치) 기준.
+▶ 멘트 제안: “다섯 명 중 한 명이던 고령 인구가 이제 농촌에서는 두 명 중 한 명입니다. 오늘 우리가 만드는 앱은 이 빈자리를 기술로 채우는 연습이에요.”"
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:44px;padding:110px 190px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <div style="display:inline-flex;align-items:center;gap:14px;padding:12px 26px;border-radius:999px;background:var(--mint);color:var(--ink);font-weight:700;font-size:22px;">
+    02-b · 한 걸음 더 (통계)
+  </div>
+  <h2 style="margin:0;font-weight:800;font-size:54px;color:var(--ink);text-align:center;word-break:keep-all;">숫자로 보는 지금의 농촌</h2>
+
+  <div style="display:flex;gap:36px;margin-top:10px;">
+    <div style="width:400px;padding:40px 34px;border-radius:26px;background:var(--mint);text-align:left;">
+      <div style="font-size:22px;font-weight:600;color:var(--ink);opacity:.7;">농가인구</div>
+      <div style="font-size:64px;font-weight:800;color:var(--ink);margin-top:10px;">250만 7천 명</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.72;margin-top:12px;word-break:keep-all;">5년 전 조사보다 19만 3천 명 늘었다</div>
+    </div>
+    <div style="width:400px;padding:40px 34px;border-radius:26px;background:var(--amber);text-align:left;">
+      <div style="font-size:22px;font-weight:600;color:#FAFAF7;opacity:.85;">65세 이상 비율</div>
+      <div style="font-size:64px;font-weight:800;color:#FAFAF7;margin-top:10px;">51.3%</div>
+      <div style="font-size:20px;font-weight:400;color:#FAFAF7;opacity:.9;margin-top:12px;word-break:keep-all;">농가인구 두 명 중 한 명은 고령인구</div>
+    </div>
+    <div style="width:400px;padding:40px 34px;border-radius:26px;background:var(--mint);text-align:left;">
+      <div style="font-size:22px;font-weight:600;color:var(--ink);opacity:.7;">39세 이하 비율</div>
+      <div style="font-size:64px;font-weight:800;color:var(--ink);margin-top:10px;">12.9%</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.72;margin-top:12px;word-break:keep-all;">경영주는 열 명 중 여덟 명이 60대 이상</div>
+    </div>
+  </div>
+
+  <p style="margin-top:8px;font-size:26px;font-weight:600;color:var(--ink);text-align:center;word-break:keep-all;">
+    이 통계가 오늘 스마트팜을 배우는 이유 중 하나입니다.
+  </p>
+  <p style="margin:0;font-size:18px;font-weight:400;color:var(--ink);opacity:.5;text-align:center;">
+    출처: 국가데이터처, 2025 농림어업총조사(잠정), 2026.4 발표
+  </p>
+</section>
+
+<section data-deck-skip data-label="02-c 부품: 책상 위 구성 살펴보기"
+  data-speaker-notes="원본 노트(슬라이드 2)에 있는 부품 목록을 그대로 카드로 확장: 온습도 센서, 토양수분 센서, LED, 환기팬, 워터펌프, LCD. 아직 만지지는 않게 하고 이름과 역할만 눈으로 확인시킨다.
+▶ 멘트 제안: “이 여섯 개가 오늘 여러분이 코드로 직접 말을 걸 부품이에요. 이름만 먼저 눈에 익혀 두세요.”"
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:40px;padding:110px 190px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <div style="display:inline-flex;align-items:center;gap:14px;padding:12px 26px;border-radius:999px;background:var(--mint);color:var(--ink);font-weight:700;font-size:22px;">
+    02-c · 한 걸음 더 (구성 부품)
+  </div>
+  <h2 style="margin:0;font-weight:800;font-size:54px;color:var(--ink);text-align:center;word-break:keep-all;">책상 위 부품, 이름부터 익히기</h2>
+
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:26px;width:1500px;margin-top:6px;">
+    <div style="padding:30px;border-radius:22px;background:var(--mint);text-align:left;">
+      <svg width="34" height="34" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="6" width="16" height="30" rx="8"/><circle cx="24" cy="38" r="6"/></svg>
+      <div style="font-size:28px;font-weight:700;color:var(--ink);margin-top:16px;">온습도 센서</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">공기 중 온도와 습도를 잰다</div>
+    </div>
+    <div style="padding:30px;border-radius:22px;background:var(--mint);text-align:left;">
+      <svg width="34" height="34" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6C16 16 12 22 12 29a12 12 0 0 0 24 0c0-7-4-13-12-23z"/></svg>
+      <div style="font-size:28px;font-weight:700;color:var(--ink);margin-top:16px;">토양수분 센서</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">흙 속의 물기를 잰다</div>
+    </div>
+    <div style="padding:30px;border-radius:22px;background:var(--mint);text-align:left;">
+      <svg width="34" height="34" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="22" r="10"/><path d="M24 34v6M18 44h12"/></svg>
+      <div style="font-size:28px;font-weight:700;color:var(--ink);margin-top:16px;">LED</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">필요할 때 빛을 더해 준다</div>
+    </div>
+    <div style="padding:30px;border-radius:22px;background:var(--mint);text-align:left;">
+      <svg width="34" height="34" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="16"/><path d="M24 24 L24 12 M24 24 L33 30"/></svg>
+      <div style="font-size:28px;font-weight:700;color:var(--ink);margin-top:16px;">환기팬</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">더울 때 공기를 내보낸다</div>
+    </div>
+    <div style="padding:30px;border-radius:22px;background:var(--mint);text-align:left;">
+      <svg width="34" height="34" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 40V22a14 14 0 0 1 28 0v18"/><rect x="16" y="6" width="16" height="10" rx="3"/></svg>
+      <div style="font-size:28px;font-weight:700;color:var(--ink);margin-top:16px;">워터펌프</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">물통의 물을 화분으로 보낸다</div>
+    </div>
+    <div style="padding:30px;border-radius:22px;background:var(--mint);text-align:left;">
+      <svg width="34" height="34" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="14" width="36" height="20" rx="4"/><path d="M13 34v4M35 34v4"/></svg>
+      <div style="font-size:28px;font-weight:700;color:var(--ink);margin-top:16px;">LCD</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">지금 상태를 글자로 보여준다</div>
+    </div>
+  </div>
+</section>
+
+<section data-s1-section="techcards" data-label="03 4가지 기술의 조합: 인터랙티브"
+  data-speaker-notes="▶ 멘트(수업 구조 안내, 2분): “스마트팜은 이 4가지 기술의 조합입니다. 오늘 이 4개를 하나씩 직접 연결합니다.”
+👀 짚기: 1~4 번호가 곧 오늘의 STEP 순서(날씨→AI 비전→센서→카메라). 날씨는 실제 기상청 호출, AI 비전은 브라우저 안에서 실제로 도는 전이학습, 센서는 실물 ESP32 보드, 카메라는 실물 USB 웹캠(NC-150)이다.
+전환: “이 4개를 연결하면 무엇이 될까요?” → 다음 슬라이드(앱 완성 구조)로. 이어서 화면 구성·셀프체크(2분)로 도입 총 6분을 마무리한다.
+(조립 참고) 카드를 클릭하면 실제 앱 STEP 화면 스크린샷이 열린다. 발표 중 골라서 보여줘도 되고, 그냥 넘어가도 된다."
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0;padding:96px 170px 70px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <h2 style="margin:0 0 12px;font-weight:800;font-size:60px;color:var(--ink);text-align:center;word-break:keep-all;">스마트팜은 4가지 기술의 조합</h2>
+  <p class="s1-hint" style="margin:0 0 40px;font-weight:600;font-size:24px;color:var(--amber);text-align:center;">카드를 클릭하면 실제 앱 화면이 열립니다</p>
+
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:30px;width:1560px;">
+
+    <div class="s1-techcard" tabindex="0" role="button"
+      data-s1-card="1" data-s1-img="assets/img/app-step1.png" data-s1-caption="STEP 1 · 공공데이터 날씨: data.go.kr 인증키를 발급받아 지금 이 순간의 진짜 날씨를 받아옵니다"
+      style="border:2px solid rgba(15,70,54,0.14);border-radius:26px;background:#fff;padding:34px 38px;display:flex;gap:26px;align-items:flex-start;text-align:left;">
+      <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:var(--ink);">1</div>
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="16" r="7"/><path d="M10 33a8 8 0 0 1 6-13.4A9 9 0 0 1 33 22a7 7 0 0 1-1 14H14a8 8 0 0 1-4-3z"/></svg>
+          <div style="font-size:32px;font-weight:700;color:var(--ink);">공공데이터 날씨</div>
+        </div>
+        <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.75;margin-top:12px;word-break:keep-all;">정부 데이터로 우리 동네 날씨를 가져온다</div>
+      </div>
+    </div>
+
+    <div class="s1-techcard" tabindex="0" role="button"
+      data-s1-card="2" data-s1-img="assets/img/app-step2.png" data-s1-caption="STEP 2 · AI 비전(전이학습): 내가 고른 잎 사진으로 이 컴퓨터 안에서 실제로 AI를 학습시킵니다"
+      style="border:2px solid rgba(15,70,54,0.14);border-radius:26px;background:#fff;padding:34px 38px;display:flex;gap:26px;align-items:flex-start;text-align:left;">
+      <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:var(--ink);">2</div>
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="12" width="24" height="24" rx="5"/><circle cx="24" cy="24" r="6"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6"/></svg>
+          <div style="font-size:32px;font-weight:700;color:var(--ink);">AI 비전 (전이학습)</div>
+        </div>
+        <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.75;margin-top:12px;word-break:keep-all;">내가 학습시킨 AI가 병든 잎을 찾아낸다</div>
+      </div>
+    </div>
+
+    <div class="s1-techcard" tabindex="0" role="button"
+      data-s1-card="3" data-s1-img="assets/img/app-step3.png" data-s1-caption="STEP 3 · IoT 센서: 실물 ESP32 보드가 온도·습도·토양수분을 재고, SQL로 실제 저장된 값을 조회합니다"
+      style="border:2px solid rgba(15,70,54,0.14);border-radius:26px;background:#fff;padding:34px 38px;display:flex;gap:26px;align-items:flex-start;text-align:left;">
+      <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:var(--ink);">3</div>
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6C16 16 12 22 12 29a12 12 0 0 0 24 0c0-7-4-13-12-23z"/></svg>
+          <div style="font-size:32px;font-weight:700;color:var(--ink);">IoT 센서</div>
+        </div>
+        <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.75;margin-top:12px;word-break:keep-all;">실물 보드가 온도·습도·토양수분을 잰다</div>
+      </div>
+    </div>
+
+    <div class="s1-techcard" tabindex="0" role="button"
+      data-s1-card="4" data-s1-img="assets/img/app-step4.png" data-s1-caption="STEP 4 · 카메라 영상: 실물 USB 웹캠으로 잎을 찍어 STEP 2에서 학습시킨 내 모델이 판정합니다"
+      style="border:2px solid rgba(15,70,54,0.14);border-radius:26px;background:#fff;padding:34px 38px;display:flex;gap:26px;align-items:flex-start;text-align:left;">
+      <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:var(--ink);">4</div>
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="#0F4636" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="15" width="34" height="23" rx="5"/><circle cx="24" cy="26.5" r="7.5"/><path d="M18 15l2.4-4h7.2l2.4 4"/></svg>
+          <div style="font-size:32px;font-weight:700;color:var(--ink);">카메라 영상</div>
+        </div>
+        <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.75;margin-top:12px;word-break:keep-all;">웹캠으로 잎을 찍어 내 AI가 판정한다</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="position:absolute;left:120px;bottom:44px;color:var(--ink);opacity:.55;font-size:22px;font-weight:600;">스마트팜 실물 실습실</div>
+  <div style="position:absolute;right:130px;bottom:38px;color:var(--ink);opacity:.35;font-size:30px;font-weight:800;">3</div>
+
+  <!-- 라이트박스: 기술 카드 클릭 시 앱 스크린샷 -->
+  <div data-s1-lightbox style="display:none;position:fixed;inset:0;z-index:2147482000;background:rgba(8,26,20,0.86);
+    align-items:center;justify-content:center;flex-direction:column;gap:24px;padding:60px;">
+    <button data-s1-lightbox-close class="s1-lightbox-close" type="button"
+      style="position:absolute;top:48px;right:64px;width:56px;height:56px;border-radius:50%;border:2px solid #FAFAF7;
+      background:transparent;color:#FAFAF7;font-size:26px;font-weight:700;cursor:pointer;">✕</button>
+    <img data-s1-lightbox-img src="" alt="앱 화면 스크린샷"
+      style="max-width:1400px;max-height:760px;width:auto;height:auto;border-radius:20px;box-shadow:0 30px 70px rgba(0,0,0,0.5);" />
+    <div data-s1-lightbox-caption style="color:#FAFAF7;font-size:26px;font-weight:600;text-align:center;max-width:1200px;word-break:keep-all;"></div>
+  </div>
+</section>
+
+<section data-deck-skip data-label="03-a 영상: 현장에서는 이렇게 쓰인다"
+  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함): 「2026 스마트팜 코리아: 스마트농업으로 미래를 잇다」 생생TV투데이. 링크: https://www.youtube.com/watch?v=Z8CdtW_osEI
+백업 검색어: ‘스마트팜 코리아 전시’ · ‘스마트농업 박람회 영상’ · ‘국내 스마트팜 사례 영상’.
+재생 구간: 4가지 기술(날씨·AI 비전·센서·카메라)이 실제로 등장하는 구간 위주로 1~2분 발췌 권장.
+수업 전날 반드시 처음부터 끝까지 재생해 확인. 광고·부적절한 장면이 섞이면 백업 검색어로 대체."
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:40px;padding:120px 220px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <div style="display:inline-flex;align-items:center;gap:14px;padding:12px 26px;border-radius:999px;background:var(--mint);color:var(--ink);font-weight:700;font-size:22px;">
+    03-a · 한 걸음 더 (영상)
+  </div>
+  <h2 style="margin:0;font-weight:800;font-size:56px;color:var(--ink);text-align:center;word-break:keep-all;">현장에서는 이렇게 쓰인다</h2>
+  <p style="margin:-10px 0 0;font-weight:400;font-size:28px;color:var(--ink);opacity:.75;text-align:center;word-break:keep-all;">
+    방금 본 4가지 기술이 실제 농가에서 어떻게 쓰이는지 짧게 살펴봅니다.
+  </p>
+
+  <div data-video-id="Z8CdtW_osEI" data-video-title="2026 스마트팜 코리아: 스마트농업으로 미래를 잇다"
+    class="s1-videocard" tabindex="0" role="button"
+    style="margin-top:14px;width:1040px;max-width:100%;border-radius:28px;background:var(--ink);color:var(--paper);
+    display:flex;align-items:center;gap:34px;padding:40px 48px;">
+    <div style="flex:0 0 auto;width:96px;height:96px;border-radius:50%;background:var(--paper);display:flex;align-items:center;justify-content:center;">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="#0F4636"><path d="M8 5v14l12-7z"/></svg>
+    </div>
+    <div style="flex:1;text-align:left;">
+      <div style="font-weight:700;font-size:30px;">영상 재생하기</div>
+      <div style="font-weight:400;font-size:22px;opacity:.8;margin-top:8px;">전체화면으로 열립니다 · 다시 눌러 닫기</div>
+    </div>
+  </div>
+</section>
+
+<section data-deck-skip data-label="03-b 영상: 큰 농장만의 이야기가 아니다"
+  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함): 「‘1천만 원대로 스마트팜을’…중소농에게 인기」 KBC뉴스. 링크: https://www.youtube.com/watch?v=xp8Gr8HNwzI
+백업 검색어: ‘보급형 스마트팜 뉴스’ · ‘저비용 스마트팜 중소농’ · ‘스마트팜 보급 뉴스’.
+재생 구간: 도입부 위주 1분 내외 발췌 권장.
+수업 전날 반드시 처음부터 끝까지 재생해 확인. 광고·부적절한 장면이 섞이면 백업 검색어로 대체."
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:40px;padding:120px 220px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <div style="display:inline-flex;align-items:center;gap:14px;padding:12px 26px;border-radius:999px;background:var(--mint);color:var(--ink);font-weight:700;font-size:22px;">
+    03-b · 한 걸음 더 (영상)
+  </div>
+  <h2 style="margin:0;font-weight:800;font-size:56px;color:var(--ink);text-align:center;word-break:keep-all;">큰 농장만의 이야기가 아니다</h2>
+  <p style="margin:-10px 0 0;font-weight:400;font-size:28px;color:var(--ink);opacity:.75;text-align:center;word-break:keep-all;">
+    오늘 책상 위의 보드처럼, 작은 규모에서도 이미 쓰이고 있습니다.
+  </p>
+
+  <div data-video-id="xp8Gr8HNwzI" data-video-title="1천만 원대로 스마트팜을, 중소농에게 인기 (KBC뉴스)"
+    class="s1-videocard" tabindex="0" role="button"
+    style="margin-top:14px;width:1040px;max-width:100%;border-radius:28px;background:var(--ink);color:var(--paper);
+    display:flex;align-items:center;gap:34px;padding:40px 48px;">
+    <div style="flex:0 0 auto;width:96px;height:96px;border-radius:50%;background:var(--paper);display:flex;align-items:center;justify-content:center;">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="#0F4636"><path d="M8 5v14l12-7z"/></svg>
+    </div>
+    <div style="flex:1;text-align:left;">
+      <div style="font-weight:700;font-size:30px;">영상 재생하기</div>
+      <div style="font-weight:400;font-size:22px;opacity:.8;margin-top:8px;">전체화면으로 열립니다 · 다시 눌러 닫기</div>
+    </div>
+  </div>
+</section>
+
+<section data-deck-skip data-s1-section="techtimeline" data-label="03-c 기술 계보: 스마트팜까지 오는 길"
+  data-speaker-notes="4단 타임라인(자체 구성, 오늘 앱의 STEP 구조에 맞춰 배치): 비닐하우스(디지털 이전) → 온실 자동화(오늘 STEP 3, 센서·LED·환기팬·펌프 제어) → 데이터 농업(오늘 STEP 1, 공공데이터 날씨) → AI 자율재배(오늘 STEP 2·4, AI 비전 + 카메라 판정).
+▶ 멘트 제안: “비닐하우스가 바람을 막아 줬다면, 오늘 우리가 만드는 앱은 그 안에서 데이터를 읽고 스스로 판단하는 단계까지 갑니다.”"
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0;padding:110px 170px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <div style="display:inline-flex;align-items:center;gap:14px;padding:12px 26px;border-radius:999px;background:var(--mint);color:var(--ink);font-weight:700;font-size:22px;margin-bottom:20px;">
+    03-c · 한 걸음 더 (기술 계보)
+  </div>
+  <h2 style="margin:0 0 56px;font-weight:800;font-size:54px;color:var(--ink);text-align:center;word-break:keep-all;">스마트팜까지 오는 길</h2>
+
+  <div style="position:relative;width:1580px;display:flex;justify-content:space-between;">
+    <div style="position:absolute;left:60px;right:60px;top:34px;height:3px;background:rgba(15,70,54,0.18);"></div>
+
+    <div style="position:relative;width:340px;display:flex;flex-direction:column;align-items:center;text-align:center;">
+      <div style="width:68px;height:68px;border-radius:50%;background:#fff;border:3px solid rgba(15,70,54,0.35);z-index:1;"></div>
+      <div style="margin-top:26px;padding:8px 18px;border-radius:999px;background:rgba(15,70,54,0.08);color:var(--ink);opacity:.65;font-size:18px;font-weight:700;">STEP 이전</div>
+      <div style="margin-top:16px;font-size:32px;font-weight:800;color:var(--ink);">비닐하우스</div>
+      <div style="margin-top:10px;font-size:20px;font-weight:400;color:var(--ink);opacity:.7;word-break:keep-all;">바람과 서리를 막아 재배 시기를 늘렸다</div>
+    </div>
+
+    <div style="position:relative;width:340px;display:flex;flex-direction:column;align-items:center;text-align:center;">
+      <div style="width:68px;height:68px;border-radius:50%;background:var(--ink);z-index:1;"></div>
+      <div style="margin-top:26px;padding:8px 18px;border-radius:999px;background:var(--amber);color:#FAFAF7;font-size:18px;font-weight:700;">오늘 STEP 3</div>
+      <div style="margin-top:16px;font-size:32px;font-weight:800;color:var(--ink);">온실 자동화</div>
+      <div style="margin-top:10px;font-size:20px;font-weight:400;color:var(--ink);opacity:.7;word-break:keep-all;">온도에 따라 창과 펌프가 스스로 움직인다</div>
+    </div>
+
+    <div style="position:relative;width:340px;display:flex;flex-direction:column;align-items:center;text-align:center;">
+      <div style="width:68px;height:68px;border-radius:50%;background:var(--ink);z-index:1;"></div>
+      <div style="margin-top:26px;padding:8px 18px;border-radius:999px;background:var(--amber);color:#FAFAF7;font-size:18px;font-weight:700;">오늘 STEP 1</div>
+      <div style="margin-top:16px;font-size:32px;font-weight:800;color:var(--ink);">데이터 농업</div>
+      <div style="margin-top:10px;font-size:20px;font-weight:400;color:var(--ink);opacity:.7;word-break:keep-all;">공공 데이터와 실측값이 결정을 돕는다</div>
+    </div>
+
+    <div style="position:relative;width:340px;display:flex;flex-direction:column;align-items:center;text-align:center;">
+      <div style="width:68px;height:68px;border-radius:50%;background:var(--ink);z-index:1;box-shadow:0 0 0 8px rgba(15,70,54,0.12);"></div>
+      <div style="margin-top:26px;padding:8px 18px;border-radius:999px;background:var(--amber);color:#FAFAF7;font-size:18px;font-weight:700;">오늘 STEP 2 · STEP 4</div>
+      <div style="margin-top:16px;font-size:32px;font-weight:800;color:var(--ink);">AI 자율재배</div>
+      <div style="margin-top:10px;font-size:20px;font-weight:400;color:var(--ink);opacity:.7;word-break:keep-all;">AI가 보고 판단해 스스로 행동을 정한다</div>
+    </div>
+  </div>
+</section>
+
+<section data-label="04 앱 완성 구조: 4개를 연결하면 내 앱이 완성됩니다"
+  data-speaker-notes="▶ 멘트: “STEP을 하나 통과할 때마다 내 앱의 잠긴 기능이 하나씩 켜지고, 4/4가 되면 나만의 스마트팜 앱이 완성됩니다. 마지막 캡스톤에서는 내가 만든 자동화 규칙이 이 보드의 LED·환기팬·펌프를 실제로 움직입니다.”
+👀 방 번호(1~15)는 배정표대로. 방 번호 = 책상 위 보드의 스티커 번호. 같은 방 번호를 두 PC가 고르면 같은 실물 보드가 겹친다(같은 보드의 값이 두 화면에 뜨고 LED·펌프 명령이 섞임). 반드시 배정표(보드 번호)대로 안내.
+(선택) 수업 효과 확인용: 활동지 맨 위 O/X 3문항 셀프체크. 정답은 알려주지 말 것(같은 문항을 마무리 퀴즈가 다룬다).
+⏱ 도입 마감 06:00. 전환: “그럼 접속해 봅시다” → 접속 안내 슬라이드."
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0;padding:110px 190px 70px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <h2 style="margin:0 0 56px;font-weight:800;font-size:58px;color:var(--ink);text-align:center;word-break:keep-all;">4개를 연결하면 내 앱이 완성됩니다</h2>
+
+  <div style="display:flex;flex-direction:column;gap:26px;width:1440px;">
+    <div style="display:flex;gap:30px;align-items:flex-start;padding:30px 36px;border-radius:22px;background:var(--mint);">
+      <div style="flex:0 0 auto;width:58px;height:58px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;">1</div>
+      <div>
+        <div style="font-size:30px;font-weight:700;color:var(--ink);word-break:keep-all;">방 번호(1~15)를 배정받습니다</div>
+        <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">방 번호 = 책상 위 보드의 스티커 번호</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:30px;align-items:flex-start;padding:30px 36px;border-radius:22px;background:var(--mint);">
+      <div style="flex:0 0 auto;width:58px;height:58px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;">2</div>
+      <div>
+        <div style="font-size:30px;font-weight:700;color:var(--ink);word-break:keep-all;">STEP을 하나 통과할 때마다</div>
+        <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">내 앱의 잠긴 기능이 하나씩 켜집니다</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:30px;align-items:flex-start;padding:30px 36px;border-radius:22px;background:var(--mint);">
+      <div style="flex:0 0 auto;width:58px;height:58px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;">3</div>
+      <div>
+        <div style="font-size:30px;font-weight:700;color:var(--ink);word-break:keep-all;">4개(4/4)를 모두 연결하면</div>
+        <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.72;margin-top:8px;word-break:keep-all;">나만의 스마트팜 앱이 완성됩니다</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:44px;padding:24px 46px;border-radius:999px;background:var(--ink);color:var(--paper);font-weight:700;font-size:32px;">
+    지금부터 실습 시작해보도록 하겠습니다!
+  </div>
+
+  <div style="position:absolute;left:120px;bottom:44px;color:var(--ink);opacity:.55;font-size:22px;font-weight:600;">스마트팜 실물 실습실</div>
+  <div style="position:absolute;right:130px;bottom:38px;color:var(--ink);opacity:.35;font-size:30px;font-weight:800;">4</div>
+</section>
+
+<section data-deck-skip data-label="04-a 영상: 네 가지가 모이면, 이런 하루가 된다"
+  data-speaker-notes="후보 영상(제목 검색 기준 선정 · 재생 내용 직접 확인 못 함): 「스마트팜과 함께해서 매일매일이 즐거운 사람들의 푸르른 이야기」 KBS 250116 방송. 링크: https://www.youtube.com/watch?v=2RjbgiG4Kz0
+백업 검색어: ‘스마트팜 브이로그’ · ‘스마트팜 사람들 이야기 KBS’ · ‘스마트팜 완성 후 일상’.
+재생 구간: 도입부 1분 내외, 완성된 스마트팜이 일상에 가져오는 변화가 드러나는 구간 권장.
+수업 전날 반드시 처음부터 끝까지 재생해 확인. 광고·부적절한 장면이 섞이면 백업 검색어로 대체."
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:40px;padding:120px 220px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <div style="display:inline-flex;align-items:center;gap:14px;padding:12px 26px;border-radius:999px;background:var(--mint);color:var(--ink);font-weight:700;font-size:22px;">
+    04-a · 한 걸음 더 (영상)
+  </div>
+  <h2 style="margin:0;font-weight:800;font-size:56px;color:var(--ink);text-align:center;word-break:keep-all;">네 가지가 모이면, 이런 하루가 된다</h2>
+  <p style="margin:-10px 0 0;font-weight:400;font-size:28px;color:var(--ink);opacity:.75;text-align:center;word-break:keep-all;">
+    완성된 스마트팜이 실제 하루를 어떻게 바꾸는지 짧게 보고, 접속으로 넘어갑니다.
+  </p>
+
+  <div data-video-id="2RjbgiG4Kz0" data-video-title="스마트팜과 함께해서 즐거운 사람들 (KBS)"
+    class="s1-videocard" tabindex="0" role="button"
+    style="margin-top:14px;width:1040px;max-width:100%;border-radius:28px;background:var(--ink);color:var(--paper);
+    display:flex;align-items:center;gap:34px;padding:40px 48px;">
+    <div style="flex:0 0 auto;width:96px;height:96px;border-radius:50%;background:var(--paper);display:flex;align-items:center;justify-content:center;">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="#0F4636"><path d="M8 5v14l12-7z"/></svg>
+    </div>
+    <div style="flex:1;text-align:left;">
+      <div style="font-weight:700;font-size:30px;">영상 재생하기</div>
+      <div style="font-weight:400;font-size:22px;opacity:.8;margin-top:8px;">전체화면으로 열립니다 · 다시 눌러 닫기</div>
+    </div>
+  </div>
+</section>
+
+<section data-label="05 접속 안내: 이렇게 접속하세요"
+  data-speaker-notes="⏱ 접속·방 선택 4분(06:00~10:00), 마감 10:00. 방 번호는 반드시 책상 위 보드의 스티커 번호와 같게 한다. 잘못 고르면 옆 친구의 보드를 원격 조종하게 된다. 첫 접속 진입 화면에서 한 번 누르면 그 PC에 고정되고 학생 화면에는 변경 버튼이 없다. 잘못 고르면 교사가 허브 하단 “방 배정 다시 하기 (선생님용)” 또는 주소 뒤 ?room=번호로 재배정한다.
+▶ 멘트: “방 번호는 보드 스티커의 숫자와 같아요. 스티커에 esp32-07이라고 있으면 7번 방이에요. 한 번 누르면 여러분 화면에서는 못 바꾸니, 누르기 전에 짝꿍과 서로 스티커를 확인하고, 잘못 눌렀으면 바로 손 드세요.”
+초기화는 학생 각자 자기 PC에서 한다. 진행 데이터가 각 PC 브라우저(localStorage)에 저장되므로 교사 PC에서 눌러도 학생 PC는 초기화되지 않는다. 초기화하면 .env.local에 저장한 값과 캡스톤 변수 이름 진행도 함께 지워진다.
+▶ 멘트: “초기화 버튼은 이 컴퓨터를 지난 시간에 쓴 친구의 기록을 지우는 버튼이에요. 여러분 것은 아직 아무것도 없으니 지워질 게 없어요. 안심하고 한 번씩 누르세요.”
+이때 학생들이 각자 발급받아 온 기상청 인증키(일반 인증키 Decoding)를 꺼내 두게 한다. STEP 1에서 .env.local에 직접 써 넣는다. 사전 과제로 받아 오지 못한 학생이 있으면 STEP 1 ①단계에서 그 자리에서 발급받게 한다(즉시 발급된다).
+(선택) 영어 수업이 필요하면 화면 헤더의 언어 토글(또는 주소 뒤 ?lang=en)로 영어 UI로 진행할 수 있다. PC별로 기억되고, 마무리 퀴즈 9문항·해설까지 영어로 나온다.
+전환: 전원 접속·초기화 확인 후 STEP 1 표지로."
+  style="--ink:#0F4636;--paper:#FAFAF7;--mint:#E7F1EA;--amber:#C97B3D;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0;padding:104px 170px 70px;background:var(--paper);font-family:'Paperlogy',sans-serif;">
+
+  <h2 style="margin:0 0 50px;font-weight:800;font-size:58px;color:var(--ink);text-align:center;word-break:keep-all;">이렇게 접속하세요</h2>
+
+  <div style="display:flex;gap:28px;width:1560px;">
+    <div style="flex:1;padding:36px 32px;border-radius:24px;background:var(--mint);text-align:left;">
+      <div style="width:54px;height:54px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;">1</div>
+      <div style="font-size:30px;font-weight:700;color:var(--ink);margin-top:20px;">접속</div>
+      <div style="font-size:20px;font-weight:400;color:var(--ink);opacity:.75;margin-top:10px;word-break:keep-all;">크롬에서</div>
+      <div style="margin-top:14px;padding:14px 18px;border-radius:14px;background:var(--ink);color:var(--paper);font-family:monospace;font-size:22px;font-weight:700;text-align:center;letter-spacing:-.01em;">doctor-green-edu.vercel.app</div>
+    </div>
+    <div style="flex:1;padding:36px 32px;border-radius:24px;background:var(--mint);text-align:left;">
+      <div style="width:54px;height:54px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;">2</div>
+      <div style="font-size:30px;font-weight:700;color:var(--ink);margin-top:20px;">방 선택</div>
+      <div style="font-size:21px;font-weight:400;color:var(--ink);opacity:.75;margin-top:10px;word-break:keep-all;">내 방 번호 선택</div>
+      <div style="font-size:19px;font-weight:400;color:var(--ink);opacity:.6;margin-top:6px;word-break:keep-all;">(책상 위 보드의 스티커 번호와 같게)</div>
+    </div>
+    <div style="flex:1;padding:36px 32px;border-radius:24px;background:var(--mint);text-align:left;">
+      <div style="width:54px;height:54px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;">3</div>
+      <div style="font-size:30px;font-weight:700;color:var(--ink);margin-top:20px;">초기화</div>
+      <div style="font-size:21px;font-weight:400;color:var(--ink);opacity:.75;margin-top:10px;word-break:keep-all;">“이 방 초기화 (처음부터 다시)”</div>
+      <div style="font-size:19px;font-weight:400;color:var(--ink);opacity:.6;margin-top:6px;word-break:keep-all;">한 번 눌러 깨끗하게 시작</div>
+    </div>
+  </div>
+
+  <div style="margin-top:34px;width:1560px;padding:32px 40px;border-radius:24px;background:rgba(201,123,61,0.12);text-align:left;">
+    <div style="font-size:24px;font-weight:700;color:var(--amber);">관전 포인트</div>
+    <div style="font-size:22px;font-weight:400;color:var(--ink);opacity:.85;margin-top:10px;line-height:1.6;word-break:keep-all;">
+      데이터베이스는 데이터를 표(테이블)로 모아 두는 저장소예요. 버튼을 누를 때마다 화면 아래 테이블에 데이터가 한 줄씩 쌓입니다. STEP 3에서는 실제 클라우드 데이터베이스를 보게 됩니다.
+    </div>
+  </div>
+
+  <div style="position:absolute;left:120px;bottom:44px;color:var(--ink);opacity:.55;font-size:22px;font-weight:600;">스마트팜 실물 실습실</div>
+  <div style="position:absolute;right:130px;bottom:38px;color:var(--ink);opacity:.35;font-size:30px;font-weight:800;">5</div>
+</section>

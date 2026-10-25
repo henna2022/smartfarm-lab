@@ -1,0 +1,218 @@
+<section data-label="STEP 01 표지" style="background:linear-gradient(135deg,#0F4636 0%,#123F33 55%,#0B362B 100%);display:flex;flex-direction:column;justify-content:center;padding:0 160px;box-sizing:border-box;font-family:'Paperlogy',sans-serif;overflow:hidden;"
+  data-speaker-notes="0.5분.
+【멘트】 &quot;첫 번째는 날씨입니다. 이건 만들어 낸 숫자가 아니라 지금 이 순간 기상청이 관측한 진짜 날씨예요. 그런데 그 데이터를 가져오려면, 문을 열어야 합니다.&quot;">
+
+  <div style="position:absolute;right:40px;top:50%;transform:translateY(-50%);font-size:560px;font-weight:800;line-height:1;color:rgba(255,255,255,0.07);user-select:none;pointer-events:none;">01</div>
+
+  <div style="display:inline-flex;width:fit-content;align-items:center;padding:14px 32px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.35);font-size:26px;font-weight:700;letter-spacing:0.08em;color:#FAFAF7;">STEP 01</div>
+
+  <h1 style="margin:36px 0 0;font-size:96px;font-weight:800;line-height:1.18;color:#FFFFFF;max-width:1280px;word-break:keep-all;text-wrap:balance;">공공데이터 날씨 연결</h1>
+
+  <div style="position:absolute;left:110px;bottom:64px;font-size:20px;font-weight:400;color:rgba(255,255,255,0.55);">스마트팜 실물 실습실</div>
+</section>
+
+<section data-label="열쇠로 여는 문" style="background:#FAFAF7;padding:88px 110px 72px;box-sizing:border-box;font-family:'Paperlogy',sans-serif;color:#1A1A1A;"
+  data-speaker-notes="1.5분.
+【멘트】 &quot;왼쪽부터 볼게요. 공공데이터. 정부나 공공기관이 누구나 쓰라고 무료로 공개한 데이터예요. 기상청 날씨가 대표적이고, data.go.kr에 가면 있습니다.
+오른쪽은 인증키. 그 데이터를 쓸 자격을 증명하는 열쇠 문자열이에요. data.go.kr에서 발급받습니다.
+그런데 여기 중요한 게 있어요. 이 열쇠는 코드에 적지 않습니다. .env라는 파일에 따로 둬요. 왜 그럴까요? 다음 화면에서 직접 해 보면 알게 됩니다.&quot;
+【짚기】 실제 개발 현장에서 가장 흔한 보안 사고가 키를 코드나 GitHub에 그대로 올리는 것이라는 점을 한 문장으로 짚어 주세요. 오늘 학생이 배우는 게 바로 그걸 막는 방법입니다.
+【질문 대비】 &quot;인증키를 친구에게 알려줘도 돼요?&quot; → &quot;안 됩니다. 남이 내 이름으로 서버를 호출할 수 있어요. 비밀번호랑 똑같아요.&quot;">
+
+  <div style="display:inline-flex;width:fit-content;align-items:center;padding:12px 26px;border-radius:999px;background:#0F4636;color:#FAFAF7;font-weight:700;font-size:22px;letter-spacing:0.02em;">STEP 1 · 공공데이터 날씨</div>
+
+  <h1 style="margin:28px 0 0;font-size:60px;font-weight:800;line-height:1.28;color:#0F4636;max-width:1500px;word-break:keep-all;text-wrap:balance;">진짜 데이터는 &lsquo;열쇠&rsquo;로 여는 문</h1>
+
+  <div style="display:flex;gap:40px;margin-top:64px;">
+    <div style="flex:1;background:#FFFFFF;border:2px solid #E5E5E5;border-radius:28px;padding:48px;">
+      <div style="width:64px;height:64px;border-radius:18px;background:#E8F8F0;display:flex;align-items:center;justify-content:center;font-size:32px;">🏛️</div>
+      <h2 style="margin:28px 0 0;font-size:34px;font-weight:800;color:#0F4636;">공공데이터</h2>
+      <p style="margin:16px 0 0;font-size:24px;font-weight:400;line-height:1.6;color:#1A1A1A;word-break:keep-all;">정부·공공기관이 누구나 쓰도록 무료로 공개한 데이터. 예) 기상청 날씨</p>
+      <div style="display:inline-flex;width:fit-content;margin-top:20px;padding:8px 18px;border-radius:10px;background:#E8F8F0;color:#0F4636;font-size:20px;font-weight:700;font-family:'SFMono-Regular',Consolas,monospace;">data.go.kr</div>
+    </div>
+    <div style="flex:1;background:#FFFFFF;border:2px solid #E5E5E5;border-radius:28px;padding:48px;">
+      <div style="width:64px;height:64px;border-radius:18px;background:#E8F8F0;display:flex;align-items:center;justify-content:center;font-size:32px;">🔑</div>
+      <h2 style="margin:28px 0 0;font-size:34px;font-weight:800;color:#0F4636;">인증키</h2>
+      <p style="margin:16px 0 0;font-size:24px;font-weight:400;line-height:1.6;color:#1A1A1A;word-break:keep-all;">그 데이터를 쓸 자격을 증명하는 열쇠 문자열. data.go.kr에서 발급받아요.</p>
+      <div style="display:inline-flex;width:fit-content;margin-top:20px;padding:8px 18px;border-radius:10px;background:#E8F8F0;color:#0F4636;font-size:20px;font-weight:700;font-family:'SFMono-Regular',Consolas,monospace;">data.go.kr</div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:20px;margin-top:40px;padding:32px 48px;border-radius:24px;background:#0F4636;color:#FAFAF7;">
+    <span style="font-size:32px;">🔒</span>
+    <p style="margin:0;font-size:28px;font-weight:700;word-break:keep-all;">열쇠는 코드에 적지 않고 .env 파일에 따로 둬요</p>
+  </div>
+
+  <div style="position:absolute;left:110px;bottom:56px;font-size:20px;font-weight:400;color:#666666;">스마트팜 실물 실습실</div>
+</section>
+
+<section data-label=".env.local 만들기" style="background:#FAFAF7;padding:72px 110px 56px;box-sizing:border-box;font-family:'Paperlogy',sans-serif;color:#1A1A1A;"
+  data-speaker-notes="3.5분(읽기 1.5 + 쓰기 2). 순서를 지키세요. 먼저 읽고, 그다음 씁니다. 읽는 1.5분은 줄이지 마세요.
+① 먼저 코드를 같이 읽습니다. 학생들이 앱에서 STEP 1 → 다음 › 을 눌러 &quot;.env.local 파일 만들기&quot; 화면에 들어오게 합니다. 위쪽에 회색 weather.js 창(읽기 전용)이 있습니다.
+【멘트】 &quot;앱 코드를 한번 봅시다. 첫 줄을 같이 읽어 볼게요. const KMA_SERVICE_KEY = process.env.KMA_SERVICE_KEY;
+여기 어디에 인증키가 적혀 있나요? …… 없죠. 없어요. 대신 이름 하나만 있습니다. 노란색으로 칠해진 저 글자, 뭐라고 읽나요?&quot;
+학생이 KMA_SERVICE_KEY를 직접 찾아 읽게 하세요. 선생님이 먼저 불러 주면 이 장의 절반이 날아갑니다.
+&quot;맞아요. 코드는 값을 모릅니다. 이름만 알아요. 그리고 그 이름으로 코드 바깥의 파일에서 값을 찾아 옵니다. 이름과 값을 떼어 놓는 것, 이게 개발 현장에서 열쇠를 보관하는 방법이에요.&quot;
+&quot;이름 짓는 규칙이 보이나요? 전부 대문자, 두 단어는 밑줄로 이었어요. KMA는 기상청, SERVICE는 서비스, KEY는 열쇠. 세 단어를 밑줄로 이어 붙인 이름입니다.&quot;
+② 그다음 학생이 직접 씁니다. 아래쪽 검은 .env.local 창으로 내려갑니다.
+【멘트】 &quot;이제 그 파일을 여러분이 직접 만들 거예요. 딱 한 줄입니다. 왼쪽에 이름, 등호, 오른쪽에 여러분이 발급받은 인증키. 이름은 여러분이 직접 치고, 값(인증키)은 붙여넣습니다. 실제 인증키가 88자쯤이라 다 치면 이 2분이 그것만으로 차요. (칠판에 견본 키를 적어 둔 반은 값도 직접 칩니다.)
+세 가지만 조심하세요. 등호 양옆은 붙여 씁니다. 빈칸을 두면 안 돼요. 따옴표는 쓰지 않습니다. 그리고 세미콜론도 붙이지 않아요. 그건 자바스크립트 규칙이지 이 파일의 규칙이 아니에요.
+다 쓰면 아래 &#39;저장&#39;을 누르세요.&quot;
+【할 일】 학생이 KMA_SERVICE_KEY=… 한 줄을 치고 저장합니다. 성공하면 약 1초 뒤 &quot;.env.local 저장됨 · N번 방&quot;이 뜨고, 잠겨 있던 날씨 카드가 살아납니다.
+저장 전에 한 번 보여 주세요. &#39;내 위치 날씨 가져오기&#39; 버튼이 회색으로 죽어 있는 것을 먼저 확인시키고, 저장 후 살아나는 순간을 다 같이 보게 하면 이 장의 메시지가 그대로 전달됩니다.
+③ 오류가 나면. 검사기가 엄격합니다. 선생님은 답을 불러 주지 않습니다. 학생에게 오류 문구를 소리 내어 읽게 하세요. 소문자로 치면 &quot;전부 대문자로 써요&quot;, 붙임표(-)를 쓰면 &quot;밑줄(_)로 이어요&quot;, 등호 옆에 빈칸을 두면 &quot;양옆에 빈칸을 두지 않아요&quot;, 따옴표·세미콜론을 붙이면 각각 쓰지 말라고 안내합니다. 마지막 오류가 이 장의 핵심입니다. 이름이 한 글자만 달라도 코드는 값을 못 찾습니다.
+【질문 대비】 &quot;아무 글자나 넣어도 되던데요?&quot; → 학생이 먼저 발견했을 때만 답하세요. 사실대로: &quot;잘 봤어요. 진짜 기상청 호출은 우리 서버가 대신 해 줍니다. 왜냐하면 인증키를 브라우저 밖으로 그대로 내보내는 순간 그게 바로 유출이거든요. 여러분이 방금 쓴 값은 이 컴퓨터 밖으로 한 발짝도 안 나갑니다. 그런데 값을 파일에 두고 코드는 이름만 부르는 이 구조는 진짜 개발이랑 똑같아요. 오늘 배운 게 그거예요.&quot; 선생님이 먼저 꺼내지는 마세요. 학생의 김이 빠집니다.
+&quot;인증키를 아직 못 받았어요&quot; → 칠판에 적어 둔 견본 키를 값으로 쓰게 하세요(방배정표 「견본 인증키」 칸이며, 공백 없이 16자 이상이면 통과합니다). 실제 호출은 서버가 서버 키로 하므로 견본 키로도 ③에서 진짜 날씨가 그대로 나옵니다. 앱 화면도 같은 안내를 합니다. 여유가 있는 학생만 앞 화면의 &quot;data.go.kr 열기&quot; 버튼으로 그 자리에서 발급받게 하세요(발급은 즉시 되지만 회원가입부터면 이 단계 3.5분을 넘깁니다). 나중에 「다시 쓰기」로 바꿔 넣으면 됩니다.">
+
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:40px;">
+    <div>
+      <div style="display:inline-flex;width:fit-content;align-items:center;padding:12px 26px;border-radius:999px;background:#0F4636;color:#FAFAF7;font-weight:700;font-size:22px;letter-spacing:0.02em;">STEP 1 · 공공데이터 날씨</div>
+      <h1 style="margin:22px 0 0;font-size:52px;font-weight:800;line-height:1.25;color:#0F4636;max-width:1100px;word-break:keep-all;">.env.local 파일을 직접 만들어요</h1>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:14px;flex-shrink:0;padding-top:10px;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+        <div style="width:104px;height:56px;border-radius:14px;background:#F0F0EE;color:#666666;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;">🔒 잠김</div>
+      </div>
+      <span style="font-size:24px;color:#999999;">→</span>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+        <div style="width:104px;height:56px;border-radius:14px;background:#FFF3D6;color:#B45309;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;">⚙️ 진행</div>
+      </div>
+      <span style="font-size:24px;color:#999999;">→</span>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+        <div style="width:104px;height:56px;border-radius:14px;background:#E8F8F0;color:#0F4636;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;">🔓 켜짐</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:28px;margin-top:26px;">
+    <div style="flex:1;font-size:19px;line-height:1.55;color:#555555;word-break:keep-all;">날씨 카드가 잠김 상태. &ldquo;아직 인증키가 없어서 날씨 기능이 잠겨 있어요&rdquo;(버튼은 회색, 눌리지 않음)</div>
+    <div style="flex:1;font-size:19px;line-height:1.55;color:#555555;word-break:keep-all;">weather.js가 찾는 이름 읽기 · .env.local에 이름=값 쓰기 · &ldquo;저장&rdquo; 클릭 · &ldquo;.env.local 저장됨&rdquo; 표시</div>
+    <div style="flex:1;font-size:19px;line-height:1.55;color:#555555;word-break:keep-all;">날씨 카드가 &lsquo;잠김&rsquo;에서 &lsquo;켜짐&rsquo;으로 살아납니다. 날씨 기능 사용 가능</div>
+  </div>
+
+  <div style="margin-top:30px;border-radius:22px;overflow:hidden;border:1px solid #E5E5E5;">
+    <div style="background:#F3F3F1;padding:16px 28px;display:flex;align-items:center;gap:14px;">
+      <span style="width:12px;height:12px;border-radius:50%;background:#E0DED9;display:inline-block;"></span>
+      <span style="width:12px;height:12px;border-radius:50%;background:#E0DED9;display:inline-block;"></span>
+      <span style="width:12px;height:12px;border-radius:50%;background:#E0DED9;display:inline-block;"></span>
+      <span style="font-size:20px;font-weight:700;color:#555555;margin-left:8px;">weather.js</span>
+      <span style="font-size:16px;font-weight:700;color:#999999;padding:4px 12px;border-radius:8px;background:#FFFFFF;">읽기 전용</span>
+    </div>
+    <div style="background:#F9F9F7;padding:24px 28px;font-family:'SFMono-Regular',Consolas,monospace;font-size:26px;color:#333333;">const KMA_SERVICE_KEY = process.env.<span style="background:#FFE28A;color:#3A2E00;padding:2px 8px;border-radius:6px;font-weight:700;">KMA_SERVICE_KEY</span>;</div>
+    <div style="background:#1E2B22;padding:16px 28px;display:flex;align-items:center;gap:14px;">
+      <span style="font-size:20px;font-weight:700;color:#A8E6C7;">.env.local</span>
+    </div>
+    <div style="background:#12201A;padding:24px 28px;font-family:'SFMono-Regular',Consolas,monospace;font-size:28px;color:#EAF7F0;">KMA_SERVICE_KEY=&lt;발급받은 인증키&gt;</div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:32px;margin-top:22px;">
+    <p style="margin:0;font-size:19px;color:#666666;word-break:keep-all;flex:1;">이름은 전부 대문자, 두 단어는 밑줄(_)로 이어요. 등호(=) 양옆은 붙여 쓰고, 따옴표와 세미콜론은 쓰지 않아요.</p>
+    <div style="flex-shrink:0;display:flex;align-items:center;gap:16px;padding:20px 32px;border-radius:20px;background:#0F4636;color:#FAFAF7;">
+      <span style="font-size:26px;">🔑</span>
+      <span style="font-size:22px;font-weight:700;word-break:keep-all;">이름은 코드에, 값은 .env 파일에! 개발자들이 열쇠를 두는 자리.</span>
+    </div>
+  </div>
+
+  <div style="position:absolute;left:110px;bottom:44px;font-size:20px;font-weight:400;color:#666666;">스마트팜 실물 실습실</div>
+</section>
+
+<section data-label="내 위치 날씨 받아오기" style="background:#FAFAF7;padding:88px 110px 72px;box-sizing:border-box;font-family:'Paperlogy',sans-serif;color:#1A1A1A;"
+  data-speaker-notes="2분.
+【할 일】 &quot;내 위치 날씨 가져오기&quot; 클릭 → 브라우저가 위치 권한을 물으면 허용 → 실제 기온과 하늘 상태가 나옵니다.
+위치 권한을 거부했거나 잘 안 되는 학생은 아래 서울 / 양평 / 광주 / 부산 / 제주 버튼을 쓰면 됩니다. 이 경로도 진짜 기상청을 호출합니다.
+【짚기】 화면 아래 표(weather_cache)에 한 줄이 새로 생기는 것을 보게 하세요. &quot;지금 표에 한 줄이 추가됐죠? 이걸 INSERT라고 해요. 데이터가 이렇게 한 줄씩 쌓입니다.&quot;
+여기까지 되면 진행도 1/4입니다.
+【질문 대비】 &quot;진짜 오늘 날씨예요?&quot; → &quot;네. 기상청 초단기실황이에요. 방금 관측된 값이고 매시간 갱신됩니다.&quot;
+【문제 상황】 오류 문구와 함께 &quot;체험 모드로 진행 (시뮬레이션 날씨)&quot; 버튼이 뜨면, 이건 학생 잘못이 아니라 기상청 서버나 네트워크 쪽 신호입니다. 선생님이 점검하되, 급하면 체험 모드로 그냥 진행하세요. 수업은 멈추지 않습니다.">
+
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;">
+    <div>
+      <div style="display:inline-flex;width:fit-content;align-items:center;padding:12px 26px;border-radius:999px;background:#0F4636;color:#FAFAF7;font-weight:700;font-size:22px;letter-spacing:0.02em;">STEP 1 · 공공데이터 날씨</div>
+      <h1 style="margin:28px 0 0;font-size:60px;font-weight:800;line-height:1.25;color:#0F4636;max-width:1300px;word-break:keep-all;">내 위치의 진짜 날씨를 받아옵니다</h1>
+    </div>
+    <div style="flex-shrink:0;text-align:right;padding:22px 30px;border-radius:20px;background:#E8F8F0;">
+      <div style="font-size:18px;font-weight:700;color:#2D7A5F;">STEP 1 완료 시</div>
+      <div style="font-size:30px;font-weight:800;color:#0F4636;">진행도 1/4</div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:18px;margin-top:64px;flex-wrap:wrap;">
+    <div style="padding:22px 32px;border-radius:18px;background:#0F4636;color:#FAFAF7;font-size:24px;font-weight:700;word-break:keep-all;">&ldquo;내 위치 날씨 가져오기&rdquo; 클릭</div>
+    <span style="font-size:26px;color:#999999;">→</span>
+    <div style="padding:22px 32px;border-radius:18px;background:#FFFFFF;border:2px solid #E5E5E5;color:#0F4636;font-size:24px;font-weight:700;word-break:keep-all;">📍 위치 권한 허용</div>
+    <span style="font-size:26px;color:#999999;">→</span>
+    <div style="padding:22px 32px;border-radius:18px;background:#FFFFFF;border:2px solid #E5E5E5;color:#0F4636;font-size:24px;font-weight:700;word-break:keep-all;">☀️ 실제 기온·하늘 상태가 화면에 표시</div>
+  </div>
+
+  <p style="margin:36px 0 0;font-size:22px;color:#555555;word-break:keep-all;">권한을 못 받았거나 잘 안 될 때는 지역 버튼을 눌러도 진짜 기상청을 그대로 호출합니다.</p>
+  <div style="display:flex;gap:18px;margin-top:20px;">
+    <div style="padding:18px 40px;border-radius:16px;background:#FFFFFF;border:2px solid #E5E5E5;color:#0F4636;font-size:24px;font-weight:700;">서울</div>
+    <div style="padding:18px 40px;border-radius:16px;background:#FFFFFF;border:2px solid #E5E5E5;color:#0F4636;font-size:24px;font-weight:700;">양평</div>
+    <div style="padding:18px 40px;border-radius:16px;background:#FFFFFF;border:2px solid #E5E5E5;color:#0F4636;font-size:24px;font-weight:700;">광주</div>
+    <div style="padding:18px 40px;border-radius:16px;background:#FFFFFF;border:2px solid #E5E5E5;color:#0F4636;font-size:24px;font-weight:700;">부산</div>
+    <div style="padding:18px 40px;border-radius:16px;background:#FFFFFF;border:2px solid #E5E5E5;color:#0F4636;font-size:24px;font-weight:700;">제주</div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:20px;margin-top:44px;padding:28px 40px;border-radius:20px;background:#FFFFFF;border:2px solid #E5E5E5;">
+    <span style="font-size:30px;">🗄️</span>
+    <p style="margin:0;font-size:22px;color:#1A1A1A;word-break:keep-all;">날씨 기록 표(<span style="font-family:'SFMono-Regular',Consolas,monospace;color:#0F4636;font-weight:700;">weather_cache</span>)에 새 줄이 추가(INSERT)됩니다. 데이터가 한 줄씩 쌓입니다.</p>
+  </div>
+
+  <div style="position:absolute;left:110px;bottom:56px;font-size:20px;font-weight:400;color:#666666;">스마트팜 실물 실습실</div>
+</section>
+
+<section data-label="여기를 꼭 보세요" style="background:#FAFAF7;padding:80px 110px 64px;box-sizing:border-box;font-family:'Paperlogy',sans-serif;color:#1A1A1A;"
+  data-speaker-notes="6.5분(관찰 1.5 + 한 걸음 더 5). 이 수업에서 가장 강력한 순간입니다. 놓치지 마세요.
+【멘트】 &quot;지금 화면에 뜬 기온, 몇 도인가요? 자, 창밖을 보세요. 그리고 휴대폰 날씨 앱을 켜 보세요. …… 같나요?&quot; 학생이 스스로 대조하게 하는 이 30초가 &quot;진짜 데이터&quot;를 몸으로 아는 순간입니다.
+【짚기】 &quot;주소에 있는 nx, ny는 기상청 격자 좌표예요. 위도·경도를 기상청 예보 지도의 칸 번호로 바꾼 겁니다. 그래서 옆 친구랑 온도가 조금 다를 수 있어요. 칸이 다르면 관측값이 다르니까요.&quot;
+【할 일】 다섯 지역 버튼을 전부 눌러 지역별 기온을 활동지 표에 적게 합니다. 전원이 합니다. 다 적었으면 &quot;가장 따뜻한 곳은 어디였고, 왜 그럴까?&quot;를 짝꿍과 한마디씩 나누게 하세요.
+이어서 한 걸음 더(전원 공통 · 5분). 별도 심화 시간이 아닙니다. 이 슬라이드에서 그대로 이어 갑니다. &quot;이 수업에서 심화는 잘하는 사람만 하는 게 아니에요. 모두가 같이 합니다. 속도는 달라도 배우는 내용은 같아요. 기록은 활동지의 &#39;한 걸음 더&#39; 칸에 남겨요.&quot;
+【멘트】 &quot;방금 받아온 답장을 한 겹 더 열어 봅시다. &#39;응답 원문 보기&#39;를 눌러 보세요. 칸이 몇 개나 들어 있나요? …… 여덟 개예요. 그런데 오늘 우리 앱이 골라 쓴 건 T1H, 기온이랑 REH, 습도. 두 개뿐이에요. 나머지 여섯 개도 처음부터 거기 있었던 겁니다.
+그리고 그 맨 위를 보세요. 응답 상태 번호가 적혀 있죠? 몇 번인가요? …… 200. 웹의 답장에는 늘 이런 번호가 붙습니다. 200은 &#39;됐다&#39;, 401은 &#39;너 누구냐&#39;, 404는 &#39;그런 주소 없다&#39;.&quot;
+【할 일 ★ 학생이 직접】 그 아래 「한 걸음 더 — 요청 URL 해부」 칸을 열게 하세요. 위 코드 뷰에 떠 있는 진짜 요청 주소를 보고 네 부위를 직접 타이핑합니다.
+&quot;이제 이 주소를 네 조각으로 잘라 봅시다. 화면에 칸이 네 개 있죠. ① 맨 앞, :// 앞까지가 프로토콜. ② :// 다음부터 첫 슬래시 앞까지가 호스트, 어느 컴퓨터에 묻는지예요. ③ 경로의 마지막 조각은 그 컴퓨터에게 무엇을 달라는지가 적힌 곳이에요. ④ 마지막으로 쿼리스트링을 여는 글자 한 개. 대학에서는 이런 형식을 REST API라고 불러요.&quot;
+정답을 불러 주지 마세요. 칸마다 틀리면 앱이 어디가 어긋났는지만 짚어 줍니다(호스트에 경로까지 붙이면 &quot;첫 슬래시 앞까지예요&quot;라고 되돌려 줍니다). 「찾은 부위 4/4」가 뜨면 통과입니다.
+【할 일】 활동지 활동 1의 &#39;한 걸음 더&#39; 칸에 그대로 옮겨 적게 합니다. 마지막 칸의 &quot;열쇠를 왜 코드가 아니라 .env.local에 뒀을까?&quot;를 한 줄로 쓰게 하세요. 이게 STEP 1의 정리입니다.">
+
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;">
+    <div>
+      <div style="display:inline-flex;width:fit-content;align-items:center;padding:12px 26px;border-radius:999px;background:#0F4636;color:#FAFAF7;font-weight:700;font-size:22px;letter-spacing:0.02em;">STEP 1 · 공공데이터 날씨</div>
+      <h1 style="margin:24px 0 0;font-size:56px;font-weight:800;line-height:1.25;color:#0F4636;">여기를 꼭 보세요</h1>
+    </div>
+    <div style="flex-shrink:0;display:flex;align-items:center;gap:12px;padding:18px 30px;border-radius:18px;background:#0F4636;color:#FAFAF7;">
+      <span style="font-size:24px;">✍️</span>
+      <span style="font-size:20px;font-weight:700;">지금 활동지 1번</span>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:20px;margin-top:36px;">
+
+    <div style="display:flex;gap:28px;align-items:flex-start;padding:26px 32px;border-radius:20px;background:#FFFFFF;border:2px solid #E5E5E5;">
+      <div style="flex-shrink:0;width:52px;height:52px;border-radius:14px;background:#E8F8F0;color:#0F4636;font-size:26px;font-weight:800;display:flex;align-items:center;justify-content:center;">①</div>
+      <div>
+        <p style="margin:0;font-size:25px;font-weight:700;color:#0F4636;word-break:keep-all;">화면의 기온을 지금 창밖·핸드폰 날씨와 비교</p>
+        <p style="margin:6px 0 0;font-size:20px;font-weight:400;color:#555555;word-break:keep-all;">진짜 데이터임을 확인합니다</p>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:28px;align-items:flex-start;padding:26px 32px;border-radius:20px;background:#FFFFFF;border:2px solid #E5E5E5;">
+      <div style="flex-shrink:0;width:52px;height:52px;border-radius:14px;background:#E8F8F0;color:#0F4636;font-size:26px;font-weight:800;display:flex;align-items:center;justify-content:center;">②</div>
+      <div>
+        <p style="margin:0;font-size:25px;font-weight:700;color:#0F4636;word-break:keep-all;">&ldquo;응답 원문 보기&rdquo;를 눌러 답장의 여덟 칸을 찾아요</p>
+        <p style="margin:6px 0 0;font-size:20px;font-weight:400;color:#555555;word-break:keep-all;">오늘 앱이 골라 쓴 건 T1H(기온)·REH(습도) 두 칸뿐이에요. 나머지 여섯 칸도 처음부터 거기 있었어요</p>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:28px;align-items:flex-start;padding:26px 32px;border-radius:20px;background:#FFFFFF;border:2px solid #E5E5E5;">
+      <div style="flex-shrink:0;width:52px;height:52px;border-radius:14px;background:#E8F8F0;color:#0F4636;font-size:26px;font-weight:800;display:flex;align-items:center;justify-content:center;">③</div>
+      <div>
+        <p style="margin:0;font-size:25px;font-weight:700;color:#0F4636;word-break:keep-all;">요청 주소를 네 부위로 잘라 보고, 상태 번호도 읽어요</p>
+        <p style="margin:6px 0 0;font-size:19px;font-weight:400;color:#555555;line-height:1.6;word-break:keep-all;">① 프로토콜(https) · ② 호스트(apis.data.go.kr) · ③ 경로의 마지막 조각(getUltraSrtNcst) · ④ 쿼리스트링을 여는 글자(?). 그 뒤 nx·ny는 위경도를 지도 칸 번호로 바꾼 격자 좌표예요. 이 형식을 REST API라고 불러요. 200은 됐다, 401은 &ldquo;너 누구냐&rdquo;(인증키 문제), 404는 &ldquo;그런 주소 없다&rdquo;</p>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="position:absolute;left:110px;bottom:44px;font-size:20px;font-weight:400;color:#666666;">스마트팜 실물 실습실</div>
+</section>

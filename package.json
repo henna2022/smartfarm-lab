@@ -1,0 +1,40 @@
+{
+  "name": "smartfarm-lab",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "prebuild": "rm -rf public/deck && mkdir -p public/deck && cp -R deck/. public/deck && rm -rf public/deck/.claude public/deck/_sections",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint",
+    "test:e2e": "playwright test",
+    "test:a11y": "A11Y=1 playwright test e2e/a11y.spec.ts",
+    "test:mobile": "MOBILE=1 playwright test e2e/mobile.spec.ts",
+    "test:e2e:prod": "E2E_BASE_URL=https://doctor-green-edu.vercel.app playwright test",
+    "test:probes": "SERVER_PROBES=1 playwright test",
+    "preflight": "bash scripts/preflight.sh"
+  },
+  "dependencies": {
+    "@tensorflow/tfjs": "^4.22.0",
+    "lucide-react": "^1.16.0",
+    "next": "16.2.6",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "recharts": "^3.8.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.12.1",
+    "@next/env": "^16.2.6",
+    "@playwright/test": "^1.61.1",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.6",
+    "playwright": "^1.61.1",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>스마트팜 실습실 소개 필름</title>
+<style>
+@font-face{font-family:Paperlogy;src:url(../app/fonts/Paperlogy-4Regular.ttf);font-weight:400}
+@font-face{font-family:Paperlogy;src:url(../app/fonts/Paperlogy-7Bold.ttf);font-weight:700}
+@font-face{font-family:Paperlogy;src:url(../app/fonts/Paperlogy-8ExtraBold.ttf);font-weight:800}
+:root{--g1:#0F4636;--g2:#1B6B52;--g3:#2FA37A;--g4:#7FD9B1;--g5:#E8F8F0;--paper:#FAFAF7;--ink:#0B1F19;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+html,body{margin:0;background:#000;font-family:Paperlogy,-apple-system,"Apple SD Gothic Neo",sans-serif;color:#fff;word-break:keep-all}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:radial-gradient(1200px 800px at 70% 20%,#175a44 0%,#0F4636 45%,#06201a 100%)}
+#stage::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:64px 64px;pointer-events:none}
+.layer{position:absolute;inset:0}
+/* 클립 프레임 — 왼쪽 1400x972, 오른쪽 360px 세로 칸에 챕터·캡션. 화면 위에 아무것도 겹치지 않는다 */
+.frame{position:absolute;left:60px;top:54px;width:1400px;height:972px;border-radius:18px;overflow:hidden;background:#0a1a15;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+.frame video,.frame img{position:absolute;left:0;top:0;width:1400px;height:972px;object-fit:cover;transform-origin:50% 50%}
+.side{position:absolute;left:1500px;top:54px;width:360px;height:972px;display:flex;flex-direction:column;justify-content:space-between;z-index:5}
+.brand{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:700;color:rgba(255,255,255,.85)}
+.brand img{height:34px;background:#fff;padding:5px 12px;border-radius:999px}
+.chap{margin-top:22px;font-family:var(--mono);font-size:16px;letter-spacing:.16em;color:rgba(255,255,255,.65);line-height:1.6}
+.chap b{color:#fff;font-weight:600;display:block}
+.cap .k{font-family:var(--mono);font-size:16px;letter-spacing:.2em;color:var(--g4);font-weight:600}
+.cap .l{font-size:40px;font-weight:800;line-height:1.2;margin-top:12px}
+.cap .s{font-size:21px;font-weight:400;line-height:1.55;margin-top:14px;color:rgba(255,255,255,.82)}
+.prog{position:absolute;left:0;bottom:0;height:5px;background:var(--g3);z-index:6}
+/* 타이틀·카드 */
+.card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 160px}
+.card .k{font-family:var(--mono);font-size:22px;letter-spacing:.3em;color:var(--g4)}
+.card .h{font-size:118px;font-weight:800;line-height:1.08;margin-top:26px;letter-spacing:-.01em}
+.card .h small{display:block;font-size:44px;font-weight:700;color:var(--g4);margin-top:18px;letter-spacing:0}
+.card .p{font-size:30px;line-height:1.55;margin-top:34px;max-width:1150px;color:rgba(255,255,255,.85)}
+.stats{display:flex;gap:28px;margin-top:56px}
+.stat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:26px 34px;min-width:230px}
+.stat b{display:block;font-size:64px;font-weight:800;color:#fff;line-height:1}
+.stat span{display:block;margin-top:10px;font-size:20px;color:rgba(255,255,255,.75)}
+.chips{display:flex;flex-wrap:wrap;gap:14px;margin-top:40px;max-width:1300px}
+.chip{font-family:var(--mono);font-size:21px;padding:12px 22px;border-radius:999px;border:1px solid rgba(127,217,177,.5);color:#fff;background:rgba(127,217,177,.1)}
+/* 실물 촬영 자리 */
+.ph{position:absolute;left:60px;top:54px;width:1400px;height:972px;border-radius:18px;border:2px dashed rgba(127,217,177,.55);background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 18px,transparent 18px 36px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+.ph .n{font-family:var(--mono);font-size:26px;letter-spacing:.3em;color:var(--g4)}
+.ph .t{font-size:56px;font-weight:800}
+.ph .d{font-size:26px;color:rgba(255,255,255,.75);max-width:900px;line-height:1.5}
+.ph .f{font-family:var(--mono);font-size:20px;color:rgba(255,255,255,.45);margin-top:12px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="layer" id="scene"></div>
+  <div class="side" id="side">
+    <div><div class="brand"><img src="../docs/manual/img/museum-logo.png" alt=""><span>스마트팜 실습실</span></div><div class="chap" id="chap"></div></div>
+    <div class="cap" id="cap"></div>
+  </div>
+  <div class="prog" id="prog"></div>
+</div>
+<script src="clips/marks.js"></script>
+<script>
+// ── 컷 목록: 시간 단위는 초. clip = 앱 녹화, footage = 실물 촬영본(없으면 자리표시 카드), title/stats/credits = 카드
+//   zoom {s, x, y, from} : 배율 s, 원점(0~1), from 배율에서 s로 컷 길이 동안 서서히
+const SHOTS = [
+  { kind:'title', dur:5, k:'서울로봇인공지능과학관 · 고등학생 수업', h:'데이터의 눈으로<br>키우는 농장', small:'스마트팜 실습실', p:'날씨 · AI 비전 · IoT 센서 · 카메라. 네 개의 데이터를 학생이 직접 연결해 나만의 스마트팜 앱을 완성하는 체험형 웹앱입니다.' },
+  { kind:'footage', dur:4, src:'footage/01-classroom-wide.mp4', n:'FOOTAGE 01', t:'교실 와이드', d:'학생 15명이 노트북과 보드 앞에 앉아 있는 전경', chap:'', caps:[{at:0,k:'SMARTFARM LAB',l:'고등학생이 직접 만드는 스마트팜 앱',s:'노트북 한 대와 책상 위 ESP32 보드 한 대면 시작합니다'}] },
+  { kind:'clip', src:'clips/hub.webm', from:['hub','top',-0.5], to:['hub','scrolled',0.5], chap:'시작 · 허브', caps:[{at:0,k:'4 STEPS',l:'4개의 데이터를 연결해 나만의 앱을',s:'연결할 때마다 실습용 데이터베이스에 진짜 행이 쌓입니다. 한국어와 영어를 오갈 수 있습니다'}] },
+
+  { kind:'clip', src:'clips/weather.webm', from:['weather','editor',0.3], to:['weather','saved',0.6], zoom:{s:1.2,x:.3,y:1,from:1.03}, chap:'STEP 1 · 공공데이터 날씨', caps:[{at:0,k:'STEP 1 · OPEN DATA',l:'기상청 인증키를 .env.local에 직접 씁니다',s:'이름과 값이 정확해야 저장됩니다. 틀리면 처음 어긋난 지점을 한국어로 짚어 줍니다'}] },
+  { kind:'clip', src:'clips/weather.webm', from:['weather','live',1.5], to:['weather','fetched',0.4], chap:'STEP 1 · 공공데이터 날씨', caps:[{at:0.3,k:'STEP 1 · OPEN DATA',l:'실제 기상청 초단기실황 호출',s:'내 위치의 지금 날씨가 첫 번째 데이터로 들어옵니다. 키나 네트워크가 막히면 체험 모드로 이어집니다'}] },
+
+  { kind:'footage', dur:4, src:'footage/02-webcam-leaf.mp4', n:'FOOTAGE 02', t:'웹캠에 딸기 잎 대기', d:'학생이 웹캠 앞에 딸기 잎을 들고 촬영 버튼을 누르는 손과 화면', chap:'STEP 2 · AI 비전 학습', caps:[{at:0,k:'STEP 2 · AI VISION',l:'내 사진으로 내 모델을',s:'견본 사진에 학생이 직접 찍은 사진을 더해 학습 데이터를 만듭니다'}] },
+  { kind:'clip', src:'clips/transfer.webm', from:['transfer','samples',1.5], to:['transfer','samples-loaded',0.4], chap:'STEP 2 · AI 비전 학습', caps:[{at:0,k:'STEP 2 · AI VISION',l:'견본 데이터 불러오기',s:'건강한 잎과 병든 잎, 두 클래스로 시작합니다'}] },
+  { kind:'clip', src:'clips/transfer.webm', from:['transfer','config',0.3], to:['transfer','training',0.3], zoom:{s:1.2,x:.3,y:.8,from:1.03}, chap:'STEP 2 · AI 비전 학습', caps:[{at:0,k:'STEP 2 · AI VISION',l:'학습 설정을 코드로',s:'epochs와 learningRate를 직접 써서 실행합니다. 세미콜론 하나까지 검사합니다'}] },
+  { kind:'clip', src:'clips/transfer.webm', from:['transfer','training',0.3], to:['transfer','chart',0], rate:1.5, chap:'STEP 2 · AI 비전 학습', caps:[{at:0,k:'STEP 2 · AI VISION',l:'브라우저 안에서 진짜 전이학습',s:'MobileNet v2 위에 새 헤드를 얹어 model.fit()이 돕니다. loss와 정확도는 방금 계산한 실제 숫자입니다'}] },
+  { kind:'clip', src:'clips/transfer.webm', from:['transfer','eval',0.3], to:['transfer','evaluated',0.3], chap:'STEP 2 · AI 비전 학습', caps:[{at:0,k:'STEP 2 · AI VISION',l:'홀드아웃 평가',s:'학습에 쓰지 않은 사진으로 시험을 봅니다. 이 정확도가 방별 리더보드에 올라갑니다'}] },
+
+  { kind:'footage', dur:4, src:'footage/03-board-closeup.mp4', n:'FOOTAGE 03', t:'보드 클로즈업', d:'ESP32 보드와 LCD, 센서, LED, 팬, 펌프가 한 화면에 보이는 클로즈업', chap:'STEP 3 · IoT 센서', caps:[{at:0,k:'STEP 3 · IOT',l:'책상 위 진짜 보드',s:'온도 · 습도 · 토양수분을 8초마다 교육용 데이터베이스로 보냅니다'}] },
+  { kind:'clip', src:'clips/sensor.webm', from:['sensor','lcd',0.2], to:['sensor','lcd-done',0.6], zoom:{s:1.2,x:.3,y:.85,from:1.03}, chap:'STEP 3 · IoT 센서', caps:[{at:0,k:'STEP 3 · IOT',l:'SQL 한 줄로 LCD에 내 이름',s:'update 문을 처음부터 끝까지 직접 칩니다. 내 보드만, lcd_name만 바꿀 수 있습니다'}] },
+  { kind:'footage', dur:4, src:'footage/04-lcd-name.mp4', n:'FOOTAGE 04', t:'LCD에 이름이 뜨는 순간', d:'실행 직후 보드 LCD 글자가 바뀌는 순간, 학생 표정과 함께', chap:'STEP 3 · IoT 센서', caps:[{at:0,k:'STEP 3 · IOT',l:'화면 밖으로 나가는 첫 명령',s:'브라우저에서 친 문장이 손 옆의 기계를 바꿉니다'}] },
+  { kind:'clip', src:'clips/sensor.webm', from:['sensor','measure',0.2], to:['sensor','measure-done',0], chap:'STEP 3 · IoT 센서', caps:[{at:0,k:'STEP 3 · IOT',l:'실시간 측정값',s:'센서에 입김을 불면 그래프가 바로 오릅니다. 표는 2초마다 새 행을 받습니다'}] },
+  { kind:'clip', src:'clips/sensor.webm', from:['sensor','control',0.2], to:['sensor','control-done',-1.0], chap:'STEP 3 · IoT 센서', caps:[{at:0,k:'STEP 3 · IOT',l:'LED · 환기팬 · 워터펌프 원격 제어',s:'쓰기는 전부 서버를 거칩니다. 보드 이름과 핀을 서버가 검증합니다'}] },
+  { kind:'footage', dur:4, src:'footage/05-actuators.mp4', n:'FOOTAGE 05', t:'LED · 팬 · 펌프 작동', d:'버튼을 누른 뒤 LED가 켜지고 팬이 돌고 펌프에서 물이 나오는 클로즈업 3컷', chap:'STEP 3 · IoT 센서', caps:[{at:0,k:'STEP 3 · IOT',l:'진짜로 움직입니다',s:'LED, 환기팬, 그리고 4초 급수'}] },
+  { kind:'clip', src:'clips/sensor.webm', from:['sensor','sql',0.2], to:['sensor','sql-done',-0.3], zoom:{s:1.2,x:.3,y:.8,from:1.03}, chap:'STEP 3 · IoT 센서', caps:[{at:0,k:'STEP 3 · IOT',l:'내 데이터를 SQL로 조회',s:'select 문으로 방금 쌓인 내 보드의 행을 꺼내 봅니다'}] },
+
+  { kind:'clip', src:'clips/camera.webm', from:['camera','connect',0], to:['camera','live',1.0], chap:'STEP 4 · 카메라', caps:[{at:0,k:'STEP 4 · CAMERA',l:'USB 웹캠 연결',s:'getUserMedia로 라이브 화면을 띄웁니다'}] },
+  { kind:'clip', src:'clips/camera.webm', from:['camera','judge',1.5], to:['camera','shot',0.3], zoom:{s:1.2,x:.3,y:.9,from:1.03}, chap:'STEP 4 · 카메라', caps:[{at:0,k:'STEP 4 · CAMERA',l:'내 모델로 판정하기',s:'STEP 2에서 학습한 내 모델이 웹캠 장면을 판정하고 기록에 남깁니다'}] },
+
+  { kind:'clip', src:'clips/app.webm', from:['app','vars',0.2], to:['app','rule',0], rate:2, zoom:{s:1.2,x:.3,y:.9,from:1.03}, chap:'내 앱 · 캡스톤', caps:[{at:0,k:'CAPSTONE',l:'센서값 아홉 개에 이름 붙이기',s:'soil, hum, temp... 파이썬 변수 이름을 직접 정해야 규칙 셀이 열립니다'}] },
+  { kind:'clip', src:'clips/app.webm', from:['app','rule',0], to:['app','rule-done',0.3], zoom:{s:1.2,x:.3,y:.6,from:1.03}, chap:'내 앱 · 캡스톤', caps:[{at:0,k:'CAPSTONE',l:'만약 토양수분이 40 아래면, 물을 준다',s:'if soil < 40: give_water(). 규칙은 학생이 파이썬 문장으로 씁니다. and로 두 데이터를 합치는 결합 규칙까지'}] },
+  { kind:'clip', src:'clips/app.webm', from:['app','rule-done',0.3], to:['app','sim-done',0.3], chap:'내 앱 · 캡스톤', caps:[{at:0,k:'CAPSTONE',l:'시뮬레이터에서 규칙이 작동',s:'맑고 건조 프리셋을 넣으면 어떤 규칙이 켜지는지 바로 보입니다'}] },
+  { kind:'clip', src:'clips/app.webm', from:['app','sim-done',0.3], to:['app','end',-0.5], chap:'내 앱 · 캡스톤', caps:[{at:1.4,k:'CAPSTONE',l:'내 스마트팜 앱 완성',s:'네 데이터가 한 화면에 모입니다'}] },
+  { kind:'footage', dur:4, src:'footage/06-rule-pump.mp4', n:'FOOTAGE 06', t:'규칙대로 펌프가 물 주기', d:'토양수분 센서를 마른 흙에 꽂자 규칙이 켜지고 펌프가 물을 주는 장면', chap:'내 앱 · 캡스톤', caps:[{at:0,k:'CAPSTONE',l:'내 규칙이 진짜 기계를 움직입니다',s:'화면의 if 문 한 줄이 책상 위 펌프를 켭니다'}] },
+
+  { kind:'clip', src:'clips/quiz.webm', from:['quiz','start',0], to:['quiz','end',-0.8], chap:'교실', caps:[{at:0,k:'CLASSROOM',l:'마무리 퀴즈',s:'9문항을 풀고 채점하면 점수가 나옵니다'}] },
+  { kind:'clip', src:'clips/teacher.webm', from:['teacher','hub',0.3], to:['teacher','check',0.3], chap:'교실', caps:[{at:0,k:'CLASSROOM',l:'선생님 확인 화면',s:'진행 코드를 크게 띄워 선생님이 자리를 돌지 않고 확인합니다'}] },
+  { kind:'clip', src:'clips/teacher.webm', from:['teacher','board',-1.6], to:['teacher','end',-0.3], chap:'교실', caps:[{at:0,k:'CLASSROOM',l:'방별 리더보드',s:'STEP 2 홀드아웃 정확도가 10초마다 갱신됩니다'}] },
+  { kind:'footage', dur:4, src:'footage/07-teacher-check.mp4', n:'FOOTAGE 07', t:'교실에서 선생님 확인', d:'학생이 화면을 들어 보이고 선생님이 코드를 확인하는 장면', chap:'교실', caps:[{at:0,k:'CLASSROOM',l:'15개 방, 한 교실',s:'노트북 한 대와 보드 한 대가 한 방입니다'}] },
+
+  { kind:'stats', dur:5, k:'BY THE NUMBERS', h:'실습실 한눈에', stats:[['4','STEP'],['15','방 · 보드'],['46','수업 슬라이드'],['59','회귀 테스트']], chips:['Next.js 16','React 19','TensorFlow.js','Supabase','ESP32','기상청 API','Playwright','Vercel'] },
+  { kind:'credits', dur:5, k:'SMARTFARM LAB', h:'스마트팜 실습실', small:'doctor-green-edu.vercel.app', p:'서울로봇인공지능과학관 · 고등학생 대상 스마트팜 실습 프로그램' },
+];
+// from/to = [씬, 표식, 보정초] (clips/marks.js, record.mjs가 남긴 시각). 컷 길이는 두 표식 사이를 그대로 써서 동작이 중간에 잘리지 않는다.
+const M = ([scene, mark, off = 0]) => { const v = window.MARKS?.[scene]?.[mark]; if (v == null) throw new Error('mark 없음: ' + scene + '/' + mark); return v + off; };
+for (const s of SHOTS) if (s.from) { s.in = M(s.from); s.dur = (M(s.to) - s.in) / (s.rate || 1); }
+
+const FPS = 30;
+let t0 = 0; SHOTS.forEach(s => { s.start = t0; t0 += s.dur; });
+const TOTAL = t0;
+const $ = (q) => document.querySelector(q);
+const ease = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+// 컷마다 DOM을 한 번만 만들고 보이기/숨기기만 한다
+const scene = $('#scene');
+const nodes = SHOTS.map((s, i) => {
+  const el = document.createElement('div'); el.className = 'layer hidden'; el.dataset.i = i;
+  if (s.kind === 'clip' || s.kind === 'footage') {
+    const fr = document.createElement('div'); fr.className = 'frame';
+    const v = document.createElement('video'); v.src = s.src; v.muted = true; v.preload = 'auto'; v.playsInline = true;
+    if (s.kind === 'footage') { v.style.objectFit = 'cover'; v.addEventListener('error', () => { fr.remove(); el.appendChild(ph(s)); }); }
+    fr.appendChild(v); el.appendChild(fr); s.video = v; s.frame = fr;
+  } else if (s.kind === 'title' || s.kind === 'credits') {
+    el.innerHTML = `<div class="card"><div class="k">${s.k}</div><div class="h">${s.h}<small>${s.small || ''}</small></div><div class="p">${s.p || ''}</div></div>`;
+  } else if (s.kind === 'stats') {
+    el.innerHTML = `<div class="card"><div class="k">${s.k}</div><div class="h" style="font-size:96px">${s.h}</div><div class="stats">${s.stats.map(([b, l]) => `<div class="stat"><b>${b}</b><span>${l}</span></div>`).join('')}</div><div class="chips">${s.chips.map(c => `<span class="chip">${c}</span>`).join('')}</div></div>`;
+  }
+  scene.appendChild(el); return el;
+});
+function ph(s) { const d = document.createElement('div'); d.className = 'ph'; d.innerHTML = `<div class="n">${s.n} · 실물 촬영 자리</div><div class="t">${s.t}</div><div class="d">${s.d}</div><div class="f">${s.src}</div>`; return d; }
+
+const capEl = $('#cap'), chapEl = $('#chap'), progEl = $('#prog');
+let cur = -1;
+function shotAt(t) { let i = SHOTS.length - 1; for (let k = 0; k < SHOTS.length; k++) if (t < SHOTS[k].start + SHOTS[k].dur) { i = k; break; } return i; }
+
+// t(초) 시점의 화면을 그린다. 상태 없이 t만으로 결정되므로 프레임 단위 렌더와 실시간 재생이 같은 그림을 낸다.
+function render(t) {
+  const i = shotAt(t), s = SHOTS[i], lt = t - s.start;
+  if (i !== cur) { nodes.forEach((n, k) => n.classList.toggle('hidden', k !== i)); cur = i; }
+  // 컷 들어올 때 페이드
+  nodes[i].style.opacity = ease(lt / 0.35);
+  // 카드 애니메이션
+  const card = nodes[i].querySelector('.card');
+  if (card) [...card.children].forEach((c, k) => { const a = ease((lt - 0.15 * k) / 0.7); c.style.opacity = a; c.style.transform = `translateY(${(1 - a) * 28}px)`; });
+  // 클립 줌
+  if (s.video) {
+    const z = s.zoom; let sc = 1;
+    if (z) { sc = (z.from ?? 1) + ((z.s - (z.from ?? 1)) * ease(lt / s.dur)); s.video.style.transformOrigin = `${z.x * 100}% ${z.y * 100}%`; }
+    s.video.style.transform = `scale(${sc})`;
+  }
+  // 챕터·캡션
+  document.getElementById('side').style.opacity = (s.kind === 'clip' || s.kind === 'footage') ? 1 : 0;
+  chapEl.innerHTML = s.chap ? `<b>${s.chap.split(' · ')[0]}</b>${s.chap.split(' · ').slice(1).join(' · ')}` : '';
+  const caps = (s.caps || []).filter(c => lt >= c.at);
+  const c = caps[caps.length - 1];
+  if (c) {
+    const a = ease((lt - c.at) / 0.55);
+    
+    capEl.innerHTML = `<div class="k">${c.k}</div><div class="l">${c.l}</div><div class="s">${c.s}</div>`;
+    capEl.style.opacity = a; capEl.style.transform = `translateY(${(1 - a) * 22}px)`;
+  } else { capEl.innerHTML = ''; capEl.style.opacity = 0; }
+  progEl.style.width = (t / TOTAL * 1920) + 'px';
+  return s;
+}
+
+// 프레임 렌더 모드: __seek(t) → 그림이 완성되면 resolve (영상은 seeked까지 기다린다)
+window.__seek = async (t) => {
+  const s = render(t);
+  if (s.video && !s.video.error) {
+    const v = s.video, want = (s.in || 0) + (t - s.start) * (s.rate || 1);
+    if (Math.abs(v.currentTime - want) > 0.001) {
+      await new Promise((res) => { const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); v.currentTime = want; setTimeout(res, 1500); });
+    }
+  }
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return true;
+};
+window.__total = TOTAL; window.__fps = FPS;
+window.__ready = Promise.all([document.fonts.ready, ...SHOTS.filter(s => s.video).map(s => new Promise(r => { const v = s.video; if (v.readyState >= 1) return r(); v.addEventListener('loadedmetadata', r, { once: true }); v.addEventListener('error', r, { once: true }); }))]);
+
+// 실시간 미리보기: ?play=1 (또는 ?t=초 로 한 시점 고정)
+const q = new URLSearchParams(location.search);
+if (q.get('t')) { window.__ready.then(() => window.__seek(+q.get('t'))); }
+else if (q.get('play')) {
+  let playing = null;
+  const start = performance.now() - (+(q.get('from') || 0)) * 1000;
+  (function loop() {
+    const t = (performance.now() - start) / 1000; if (t > TOTAL) return;
+    const s = render(t);
+    if (s.video && !s.video.error) {
+      const v = s.video, want = (s.in || 0) + (t - s.start) * (s.rate || 1);
+      if (playing !== v) { if (playing) playing.pause(); playing = v; v.playbackRate = s.rate || 1; v.currentTime = want; v.play().catch(() => {}); }
+      else if (Math.abs(v.currentTime - want) > 0.35) v.currentTime = want;
+    } else if (playing) { playing.pause(); playing = null; }
+    requestAnimationFrame(loop);
+  })();
+}
+</script>
+</body>
+</html>

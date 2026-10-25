@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    # real-lab 이 실제 작업·배포 브랜치(main 은 뒤처진 상태)라 둘 다 검증한다
+    branches: [main, real-lab]
+  pull_request:
+    branches: [main]
+  # Actions 탭에서 손으로도 돌릴 수 있게 (푸시를 기다리지 않고 현재 상태 점검)
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: E2E smoke (전 STEP 회귀)
+        run: npm run test:e2e
+
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
