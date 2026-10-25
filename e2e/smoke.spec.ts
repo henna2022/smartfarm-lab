@@ -870,6 +870,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // STEP 2 완료는 선택한 모델 ⑤ 평가 + 카메라 판정 한 번 뒤 — 잎 ⑤ 만으로는 아직이다
     expect(state.stations.transfer.active).toBe(false);
 
+    const manifest = JSON.parse(readFileSync(join(__dirname, "../public/train-samples/manifest.json"), "utf8")) as Record<string, string[]>;
+    const leafSampleCount = manifest.healthy.length + manifest.diseased.length;
     // 리더보드 upsert — 방 1의 실측 검증 정확도가 %(0~100)로 서버에 POST 된다
     //   (0~1 real 변환·최고 기록 비교는 이제 서버가 한다 — app/api/score/route.ts)
     //   (교육용 Supabase env 미설정 빌드는 요청 자체가 없으므로 이 검증만 생략)
@@ -877,7 +879,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       expect(rsPosts).toHaveLength(1);
       expect(rsPosts[0].room).toBe(1);
       expect(rsPosts[0].valAccPct as number).toBeCloseTo(state.transfer_runs[0].accuracy, 5);
-      expect(rsPosts[0].samples).toBe(76); // 견본 100장 중 홀드아웃 24장 제외
+      expect(rsPosts[0].samples).toBe(leafSampleCount - 24); // 학습 사진만 전송, 검증 24장 제외
       await expect(
         page.getByText("우리 방 기록이 리더보드에 올라갔어요", { exact: false })
       ).toBeVisible();
@@ -938,7 +940,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         .getByText(/데이터가 적으면 모델이 배울 재료가 부족해요|이번 판은 적은 데이터가 더 나았네요|이번 판은 두 모델의 점수가 같았어요/)
         .first()
     ).toBeVisible({ timeout: 120_000 });
-    await expect(page.getByText("전체 데이터 76장")).toBeVisible(); // 견본 100장 − 시험 24장(②에서 가짜 카메라 화면은 막힘)
+    await expect(page.getByText(`전체 데이터 ${leafSampleCount - 24}장`)).toBeVisible(); // 확대 견본 − 검증 24장
     await expect(expBar).toHaveCount(0);
     await expect(page.getByText("학습 중…", { exact: true })).toHaveCount(0);
     // 나란히 비교 라벨 — 실험 기록 표에도 같은 문구가 있어 first()로 짚는다
@@ -1455,13 +1457,12 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       { epochs: 15, learningRate: 0.001, trainLoss: 0.2, valAcc: a },
       { epochs: 30, learningRate: 0.001, trainLoss: 0.1, valAcc: b },
     ];
-    await page.addInitScript(
-      ([key, state]) => {
-        if (!localStorage.getItem(key as string)) localStorage.setItem(key as string, JSON.stringify(state));
-      },
+    await enableTestMode(page, TEST_PIN);
+    // Seed after the room helper has initialized storage; keep later reload edits.
+    await page.evaluate(
+      ([key, state]) => localStorage.setItem(key as string, JSON.stringify(state)),
       [STATE_KEY, { ...seededState(), transfer_loss_runs: runs(92, 92) }] as const
     );
-    await enableTestMode(page, TEST_PIN);
     await page.goto("/control/transfer");
     const table = page.getByRole("table", { name: /학습 시도 기록/ });
     const reversal = page.getByText("훈련 loss가 가장 낮은 판이 검증 정확도도 가장 높지는 않았어요", { exact: false });
@@ -2306,6 +2307,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await fileInputs
       .first()
       .setInputFiles(["public/train-samples/healthy/healthy_04.jpg"]);
+    await expect(healthyCard.getByText("4장", { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(fileInputs.nth(1)).toBeEnabled({ timeout: 60_000 });
     await fileInputs.nth(1).setInputFiles([
       "public/train-samples/diseased/blight_01.jpg",
       "public/train-samples/diseased/blight_02.jpg",
