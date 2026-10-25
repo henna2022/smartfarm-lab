@@ -85,7 +85,8 @@ test("개인 기존 기록과 초안을 보존하고 손상된 선택은 다시 
   await page.evaluate(() => localStorage.setItem("smartfarm_personal_v1", JSON.stringify({ completed: ["kit-intro"], drafts: { sensors: "기존 관찰 초안입니다" }, plant: { cropId: "lettuce", stageId: "fruiting" } })));
   await page.goto("/learn/sensors");
   await choose(page, "상추");
-  await expect(page.getByLabel("바꾼 조건과 관찰 결과")).toHaveValue("기존 관찰 초안입니다");
+  await expect(page.locator("textarea")).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("smartfarm_personal_v1")!).drafts.sensors)).toBe("기존 관찰 초안입니다");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("smartfarm_personal_v1")!).completed)).toEqual(["kit-intro"]);
 });
 

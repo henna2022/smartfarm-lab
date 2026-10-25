@@ -26,7 +26,7 @@ export function LearnShell({ children, title = "나의 학습" }: { children: Re
     wasChoosing.current = choosing;
   }, [choosing]);
   useEffect(() => { isStorageLimited(); }, []);
-  const links = [{ href: "/", name: "나의 학습", Icon: LayoutDashboard }, { href: "/learn/kit", name: "내 키트 준비", Icon: Package }, { href: "/learn/journal", name: "실험 노트", Icon: NotebookPen }];
+  const links = [{ href: "/", name: "나의 학습", Icon: LayoutDashboard }, { href: "/learn/kit", name: "내 키트 준비", Icon: Package }, { href: "/learn/journal", name: "학습 기록", Icon: NotebookPen }];
   return <div className="learn-app" lang="ko">
     <a className="learn-skip" href="#learning-content">본문으로 바로가기</a>
     <aside className="learn-sidebar">
@@ -36,7 +36,7 @@ export function LearnShell({ children, title = "나의 학습" }: { children: Re
       <div className="sidebar-course"><span className="eyebrow">MY JOURNEY</span><Sprout size={25}/><strong>작은 실험이<br/>큰 가능성으로.</strong><p>나만의 속도로 한 단계씩<br/>스마트팜을 완성해 보세요.</p><div className="learn-progress"><span style={{width:`${progress.completed.length/9*100}%`}}/></div><small>{progress.completed.length} / 9 미션 완료</small></div>
       <div className="sidebar-bottom"><Link href="/control"><GraduationCap size={19}/><span>학교·기관 실습실<small>배정받은 방으로 수업 참여</small></span><ArrowUpRight size={15}/></Link><span>관찰하고, 연결하고, 성장하기.</span></div>
     </aside>
-    <div className="learn-body"><header className="learn-header"><span><BookOpen size={16}/> 개인 학습 <ChevronRight size={14}/><b>{title}</b></span><Link className="mobile-classroom" href="/control">수업 참여<ArrowUpRight size={13}/></Link><span className="personal-tag"><span/> {limited ? "임시 저장 · 새로고침 주의" : "내 브라우저에 저장"}</span></header>{limited && <p role="status" className="feedback">이 브라우저는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요. 실험 노트에서 기록을 내려받아 보관하세요.</p>}<main ref={mainRef} id="learning-content" className="learn-main">
+    <div className="learn-body"><header className="learn-header"><span><BookOpen size={16}/> 개인 학습 <ChevronRight size={14}/><b>{title}</b></span><Link className="mobile-classroom" href="/control">수업 참여<ArrowUpRight size={13}/></Link><span className="personal-tag"><span/> {limited ? "임시 저장 · 새로고침 주의" : "내 브라우저에 저장"}</span></header>{limited && <p role="status" className="feedback">이 브라우저는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요. 학습 기록에서 기록을 내려받아 보관하세요.</p>}<main ref={mainRef} id="learning-content" className="learn-main">
       {choosing ? <PlantSetup initial={progress.plant} onSave={plant => { updateLearning({ plant }); setEditing(false); }} onCancel={progress.plant ? () => setEditing(false) : undefined} /> : <>
         {crop && progress.plant && <section className="personal-plant" aria-label="내 작물 정보">
           <div className="personal-plant-info"><CropIllustration cropId={crop.id} className="h-14 w-14 shrink-0" /><div><p>내 작물 · <strong>{crop.name.ko}</strong></p></div></div>

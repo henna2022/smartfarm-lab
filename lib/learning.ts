@@ -21,7 +21,7 @@ export const LESSONS: Lesson[] = [
   { id: "data", level: "beginner", title: "데이터에서 변화 찾기", desc: "한 번의 수치보다 전후 변화를 살펴봐요.", minutes: 15, tag: "데이터 해석", goal: "전후 데이터를 비교하고 인과관계를 조심스럽게 설명할 수 있어요.", concept: "급수 전후 수치가 올랐다고 한 번의 관찰로 모든 조건에서 효과가 같다고 결론 내릴 수는 없어요. 센서 위치·흙 종류·시간을 함께 기록하고 반복 관찰해야 해요.", task: "예제 기록에서 급수 전·후 평균과 변화량을 계산해 보세요.", question: "급수 전 평균 30, 후 평균 46이면 변화량은?", options: ["16%p 상승", "16% 감소", "46%p 상승"], answer: 0, explanation: "퍼센트로 표시된 수치의 차이는 퍼센트포인트(%p)로 표현해요. 46 − 30 = 16%p예요." },
   { id: "ai", level: "advanced", title: "잎을 구분하는 AI 만들기", desc: "사진으로 실제 분류 모델을 학습시켜요.", minutes: 25, tag: "AI 전이학습", goal: "학습 사진과 검증 사진을 분리해 모델을 평가할 수 있어요.", concept: "이미지 특징을 추출하는 MobileNet에 작은 분류기를 학습시켜요. 사진 전체를 분류하는 모델이며, 잎의 위치를 찾는 객체 탐지 모델은 아니에요. 검증 사진으로 반복 개선했다면 마지막 성능 확인에는 별도의 새 시험 사진이 필요해요.", task: "학습 시작을 눌러 24장으로 분류기를 학습하고, 학습에 쓰지 않은 8장의 검증 결과를 확인하세요.", question: "학습에 쓴 사진만으로 성능을 평가하면?", options: ["새 사진에서도 같은 성능을 보장해요", "외운 결과를 실력으로 오해할 수 있어요", "사진 수는 중요하지 않아요"], answer: 1, explanation: "학습에 없는 데이터에서 얼마나 잘 작동하는지 확인해야 해요. 여기의 작은 검증 점수는 실제 농장 성능을 보장하지 않아요." },
   { id: "confidence", level: "advanced", title: "AI가 자신 있어도 틀릴 수 있어요", desc: "확신 점수와 정확도를 구분해요.", minutes: 15, tag: "AI 해석", goal: "한 사진의 모델 점수와 여러 사진의 정확도를 구분할 수 있어요.", concept: "분류 점수 90%는 모델이 한 클래스를 강하게 선택했다는 뜻이에요. 실제로 맞을 확률이 90%라고 보장하지 않아요. 정확도는 정답이 있는 여러 사진에서 맞힌 비율이에요. 판단보류 기준 75%도 교육용 설정이며 보편적인 정답은 아니에요.", task: "예제 모델 점수와 판단보류 기준을 바꿔 보세요. 점수가 같아도 기준에 따라 판단이 달라져요.", question: "한 사진에서 분류 점수가 95%라는 것은?", options: ["실제 정답 확률이 반드시 95%예요", "작물의 95%가 건강해요", "모델이 해당 클래스를 강하게 선택했어요"], answer: 2, explanation: "점수는 모델의 출력이에요. 낯선 사진에서도 높은 점수로 틀릴 수 있어, 학습 범위와 실제 검증을 함께 봐야 해요." },
-  { id: "capstone", level: "advanced", title: "나만의 스마트팜 설계하기", desc: "빛·습도·흙 수분 규칙을 함께 실험해요.", minutes: 30, tag: "종합 프로젝트", goal: "세 가지 자동화 규칙을 검증하고 근거를 기록할 수 있어요.", concept: "LED·환기팬·급수는 서로 다른 조건으로 제어해요. 규칙 기반 자동화는 AI 학습과 달라요. 이 실험은 규칙의 동작을 검증하는 시뮬레이션이며 식물 생장이나 실제 온실 환경을 예측하지 않아요.", task: "환경과 세 기준값을 바꿔 규칙을 두 번 이상 실행하고, 결과가 달라지는 이유를 기록하세요.", question: "정해진 기준으로 펌프를 켜는 것은?", options: ["규칙 기반 자동화", "자동으로 학습한 AI", "실제 생장 예측"], answer: 0, explanation: "사람이 작성한 조건문을 실행하는 자동화예요. 데이터에서 판단 기준을 학습하는 AI와 구분해요." },
+  { id: "capstone", level: "advanced", title: "나만의 스마트팜 설계하기", desc: "빛·습도·흙 수분 규칙을 함께 실험해요.", minutes: 30, tag: "종합 프로젝트", goal: "세 가지 자동화 규칙의 동작을 확인할 수 있어요.", concept: "LED·환기팬·급수는 서로 다른 조건으로 제어해요. 규칙 기반 자동화는 AI 학습과 달라요. 이 실험은 규칙의 동작을 검증하는 시뮬레이션이며 식물 생장이나 실제 온실 환경을 예측하지 않아요.", task: "환경과 세 기준값을 바꿔 규칙을 두 번 이상 실행하고, 결과가 어떻게 달라지는지 확인하세요.", question: "정해진 기준으로 펌프를 켜는 것은?", options: ["규칙 기반 자동화", "자동으로 학습한 AI", "실제 생장 예측"], answer: 0, explanation: "사람이 작성한 조건문을 실행하는 자동화예요. 데이터에서 판단 기준을 학습하는 AI와 구분해요." },
 ];
 
 export type LearningRecord = { lesson: LessonId; note: string; at: string; result: string };
@@ -40,8 +40,7 @@ function parse(raw: string): Progress {
 }
 export function useLearning() { return parse(useSyncExternalStore(subscribe, read, () => "")); }
 export function updateLearning(patch: Partial<Progress>) { safeSet(KEY, JSON.stringify({ ...parse(read()), ...patch })); listeners.forEach(fn => fn()); }
-export function saveDraft(id: LessonId, note: string) { const p = parse(read()); updateLearning({ drafts: { ...p.drafts, [id]: note } }); }
-export function completeLesson(id: LessonId, note: string, result: string) {
+export function completeLesson(id: LessonId, result: string) {
   const p = parse(read());
-  updateLearning({ completed: [...new Set([...p.completed, id])], records: [...p.records, { lesson: id, note: note.trim(), result, at: new Date().toISOString() }].slice(-100), drafts: { ...p.drafts, [id]: note } });
+  updateLearning({ completed: [...new Set([...p.completed, id])], records: [...p.records, { lesson: id, note: "", result, at: new Date().toISOString() }].slice(-100) });
 }

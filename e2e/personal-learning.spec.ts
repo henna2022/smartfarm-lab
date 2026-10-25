@@ -164,15 +164,22 @@ for (const width of [375, 768, 1440]) {
   });
 }
 
-test("준비·개념·10자 노트가 모두 있어야 완료되며 기록·초안·다운로드가 복원된다", async ({ page }) => {
-  const note = "흙 센서는 입력이고 펌프는 출력이라는 차이를 확인했어요.";
+test("모든 개인 미션에서 서술형 입력과 작성 안내를 표시하지 않는다", async ({ page }) => {
+  for (const id of ["kit-intro", "sensors", "light", "weather", "rules", "data", "ai", "confidence", "capstone"]) {
+    await page.goto(`/learn/${id}`);
+    await expect(page.getByRole("button", { name: "미션 완료하기", exact: true })).toBeVisible();
+    await expect(page.locator("textarea")).toHaveCount(0);
+    await expect(page.getByText(/나의 발견 기록|어떤 발견을 했나요|10자 이상|관찰 노트를 완성|이유를 기록하세요/)).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "학습 단계 1/3" })).toBeVisible();
+  }
+});
+
+test("서술형 작성 없이 실험·개념 확인만으로 완료하고 결과를 복원·다운로드한다", async ({ page }) => {
   await page.goto("/learn/kit-intro");
-  const save = page.getByRole("button", { name: "기록 저장하고 미션 완료", exact: true });
+  const save = page.getByRole("button", { name: "미션 완료하기", exact: true });
   await expect(save).toBeDisabled();
   await expect(page.getByRole("button", { name: "준비 내용 확인하기" })).toBeDisabled();
-  await page.getByLabel("바꾼 조건과 관찰 결과").fill(note);
-  await page.reload();
-  await expect(page.getByLabel("바꾼 조건과 관찰 결과")).toHaveValue(note);
+  await expect(page.locator("textarea")).toHaveCount(0);
   await page.getByRole("radio", { name: "급수 펌프", exact: true }).check();
   await page.getByRole("button", { name: "답 확인하기" }).click();
   await expect(page.getByRole("status")).toContainText("다시 생각해 보세요");
@@ -183,17 +190,16 @@ test("준비·개념·10자 노트가 모두 있어야 완료되며 기록·초�
   for (const checkbox of await page.getByRole("checkbox").all()) await checkbox.check();
   await page.getByRole("button", { name: "준비 내용 확인하기" }).click();
   await expect(page.getByText("실험 확인 완료", { exact: false })).toBeVisible();
-  await page.getByLabel("바꾼 조건과 관찰 결과").fill("짧은 기록");
-  await expect(save).toBeDisabled();
-  await page.getByLabel("바꾼 조건과 관찰 결과").fill(note);
   await expect(save).toBeEnabled();
   await save.click();
-  await expect(page.getByRole("heading", { name: "하나의 발견을 더했어요!" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "미션 완료 · 기록 저장됨" })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "미션을 완료했어요!" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "미션 완료됨" })).toBeDisabled();
   await page.getByRole("link", { name: "내 기록 확인하기" }).click();
-  await expect(page.locator(".record-note")).toHaveText(note);
+  await expect(page).toHaveURL(/\/learn\/journal$/);
+  await expect(page.locator(".record-result")).toContainText("입력·판단·출력");
+  await expect(page.locator(".record-note")).toHaveCount(0);
   await page.reload();
-  await expect(page.locator(".record-note")).toHaveText(note);
+  await expect(page.locator(".record-note")).toHaveCount(0);
   await expect(page.locator(".record-result")).toContainText("입력·판단·출력");
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "기록 내려받기" }).click();
@@ -204,7 +210,7 @@ test("준비·개념·10자 노트가 모두 있어야 완료되며 기록·초�
   const exported = JSON.parse(await readFile(file!, "utf8"));
   expect(exported.format).toBe("smartfarm-learning-notes");
   expect(exported.records).toHaveLength(1);
-  expect(exported.records[0]).toMatchObject({ lesson: "kit-intro", note });
+  expect(exported.records[0]).toMatchObject({ lesson: "kit-intro", note: "" });
   await page.goto("/");
   await expect(page.getByRole("link", { name: "이어서 학습하기" })).toHaveAttribute("href", "/learn/sensors");
 });
