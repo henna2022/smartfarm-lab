@@ -45,7 +45,7 @@ export function LearnShell({ children, title = "나의 학습" }: { children: Re
         </section>}
         {children}
       </>}
-    </main><footer className="learn-footer"><span><Leaf size={14}/> SMARTFARM LAB · 2026</span><span>본 교육 프로그램 제작 · 이주원</span><span><FlaskConical size={14}/> 배우는 만큼 자라는 나의 농장</span></footer></div>
+    </main><footer className="learn-footer"><span><Leaf size={14}/> SMARTFARM LAB · 2026</span><span>본 교육 프로그램 제작 · MAKENEW</span><span><FlaskConical size={14}/> 배우는 만큼 자라는 나의 농장</span></footer></div>
   </div>;
 }
 
