@@ -1,4 +1,10 @@
-import { test, expect } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
+
+// Route modules capture environment values on import. Use a dedicated worker pool
+// so earlier spec files cannot supply cached credentials or mocked API clients.
+const test = base.extend<object, { routeModuleScope: string }>({
+  routeModuleScope: ["pump-lock", { scope: "worker", option: true }],
+});
 import Module from "node:module";
 import { join } from "node:path";
 import { NextRequest } from "next/server";

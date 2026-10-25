@@ -30,8 +30,8 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 120_000, // 테스트당 (STEP 2 학습 시뮬레이션 감안)
   expect: { timeout: 15_000 },
-  fullyParallel: false,
-  workers: 1, // dev 서버 최초 컴파일 경합을 피해 순차 실행 (전체 ~1분대)
+  fullyParallel: !!process.env.CI, // CI shards split independent tests; serial suites stay together.
+  workers: 1, // One browser per runner; GitHub splits tests across isolated shards.
   retries: 0, // 재시도 없이 green이어야 통과로 본다
   grep: runProbes ? SERVER_PROBES : undefined,
   grepInvert: runProbes ? undefined : SERVER_PROBES,
@@ -51,6 +51,7 @@ export default defineConfig({
           // 헤드리스에서 setTimeout/setInterval 기반 시뮬레이션이 스로틀되지 않게
           // + STEP 2 웹캠 흐름 검증용 가짜 카메라 (권한 팝업 자동 수락)
           args: [
+            ...(process.env.CI ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []),
             "--disable-background-timer-throttling",
             "--disable-backgrounding-occluded-windows",
             "--disable-renderer-backgrounding",
@@ -65,7 +66,7 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: "npm run dev",
+        command: process.env.CI ? "npm run start" : "npm run dev",
         url: "http://localhost:3000/control",
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

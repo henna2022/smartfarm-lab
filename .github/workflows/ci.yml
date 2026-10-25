@@ -2,17 +2,25 @@ name: CI
 
 on:
   push:
-    # real-lab 이 실제 작업·배포 브랜치(main 은 뒤처진 상태)라 둘 다 검증한다
     branches: [main, real-lab]
   pull_request:
     branches: [main]
-  # Actions 탭에서 손으로도 돌릴 수 있게 (푸시를 기다리지 않고 현재 상태 점검)
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      EDU_TEST_PIN: "0526"
     steps:
       - uses: actions/checkout@v4
 
@@ -20,6 +28,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Prepare isolated test authentication
+        run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "EDU_TEST_SECRET=" + require("crypto").randomBytes(32).toString("hex") + "\n")'
 
       - name: Install dependencies
         run: npm ci
@@ -33,13 +44,13 @@ jobs:
       - name: Install Playwright chromium
         run: npx playwright install chromium --with-deps
 
-      - name: E2E smoke (전 STEP 회귀)
-        run: npm run test:e2e
+      - name: E2E smoke (all tests, shard ${{ matrix.shard }}/4)
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
 
-      - name: Upload traces on failure
-        if: failure()
+      - name: Upload traces on failure or cancellation
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
