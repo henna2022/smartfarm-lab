@@ -474,7 +474,7 @@ test("내 AI 성능 검토하기: 저장된 모델부터 채점 → 기준만 �
   await expect(page.getByText("최고 점수를 넘어 대결에 쓰는 모델로 저장했어요.").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("70.00점 / 100점").first()).toBeVisible();
   const meta = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_model_meta_leaf:1")!));
-  expect(meta).toMatchObject({ holdThreshold: 90, classNames: ["건강한 잎", "병해 잎"] });
+  expect(meta).toMatchObject({ holdThreshold: 90, reviewScore: "70.00", classNames: ["건강한 잎", "병해 잎"] });
   expect(meta.scope).toBeTruthy();
 
   // 기준 60% → 다시 50.00: 최고 점수(70.00)를 못 넘어 저장된 기준은 90 그대로
@@ -493,6 +493,10 @@ test("내 AI 성능 검토하기: 저장된 모델부터 채점 → 기준만 �
   await page.reload();
   await expect(page.getByText("70.00점 / 100점").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("90.0%").first()).toBeVisible();
+
+  // STEP 2 모드 버튼은 검토에서 저장한 모델을 ⑤ 시험 정확도(「모델 n%」)와 섞지 않고 검토 점수로 보인다
+  await page.goto("/control/yolo");
+  await expect(page.locator("#model-status-leaf")).toHaveText("검토 모델 70.00점", { timeout: 60_000 });
 
   // 대결 화면은 그대로인데, 저장된 기준(90%)으로 판정해 잎 10장 모두 보류로 보낸다
   await page.goto("/control/battle");

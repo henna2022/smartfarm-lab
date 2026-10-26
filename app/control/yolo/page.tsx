@@ -62,7 +62,7 @@ import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
 import { aiLabelText, diagCellText } from "../displayMaps";
 import { CameraJudge } from "./CameraJudge";
-import { ModelModes } from "./ModelModes";
+import { ModelModes, type ModelBadge } from "./ModelModes";
 import {
   MIN_PER_CLASS,
   EPOCHS_MIN,
@@ -932,9 +932,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   // 마지막 진단이 시험 사진이면 그 정답(클래스 키). 웹캠 사진은 정답을 모르니 null
   const [diagTruth, setDiagTruth] = useState<ClassKey | null>(null);
   // 이 PC에 저장된 지금 모드의 모델 정보 (새로 고침 뒤 화면 상태와 실제를 구분하기 위해)
-  const [savedMeta, setSavedMeta] = useState<{ accuracy: number } | null>(null);
-  // 두 모드의 저장 모델 정확도 — 모드 버튼 옆에 함께 보인다(없으면 그 모드는 모델 없음)
-  const [modelAcc, setModelAcc] = useState<Partial<Record<TaskKey, number>>>({});
+  const [savedMeta, setSavedMeta] = useState<ModelBadge | null>(null);
+  // 두 모드의 저장 모델. 모드 버튼 옆에 정확도(검토에서 저장한 모델은 검토 점수)가 보인다(없으면 그 모드는 모델 없음)
+  const [modelAcc, setModelAcc] = useState<Partial<Record<TaskKey, ModelBadge>>>({});
 
   const ensureTrainer = useCallback(async (): Promise<Trainer> => {
     if (!trainerRef.current) {
@@ -963,7 +963,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           // 고른 모드는 방별로 저장해 새로고침·스테이션 이동 뒤에도 유지한다(키는 방 초기화 스윕 대상)
           const initialTask: TaskKey = chosenTask ?? (safeGet(taskKey(room)) === "ripeness" ? "ripeness" : "leaf");
           setSavedMeta(t.getMeta(room, initialTask));
-          setModelAcc({ leaf: t.getMeta(room, "leaf")?.accuracy, ripeness: t.getMeta(room, "ripeness")?.accuracy });
+          setModelAcc({ leaf: t.getMeta(room, "leaf") ?? undefined, ripeness: t.getMeta(room, "ripeness") ?? undefined });
           if (initializedRoom.current !== room) {
             initializedRoom.current = room;
             setTask(initialTask);
@@ -1590,7 +1590,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       if (savedOk) setSavedMeta({ accuracy }); // ⑤·⑧·⑨ 저장 모델 안내가 옛 정확도를 보이지 않게
       // 메타는 저장 실패여도 남고 같은 탭 메모리 폴백으로 카메라 판정에 쓰인다 — 모드 버튼 상태도 그대로 맞춘다.
       //   STEP 2 완료는 여기서 하지 않는다: 잎·딸기 카메라 판정을 둘 다 한 뒤(onCameraJudged)
-      setModelAcc((a) => ({ ...a, [task]: accuracy }));
+      setModelAcc((a) => ({ ...a, [task]: { accuracy } }));
       setOpError(null); // 앞선 중단 안내가 남아 있었다면 성공과 함께 걷어낸다
       setEvaluated(true);
       // 방의 최고 기록일 때만 리더보드(room_scores)에 upsert — 테이블이 없는 DB나
@@ -2130,10 +2130,17 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         {pick(
           lang,
           <>
-            학습해 둔 모델(시험 정확도 {savedMeta.accuracy}%)은 <b>카메라 판정</b>에서 그대로 쓸 수 있어요.
+            {savedMeta.holdThreshold != null
+              ? `검토에서 저장한 모델${savedMeta.reviewScore ? `(검토 점수 ${savedMeta.reviewScore}점)` : ""}`
+              : `학습해 둔 모델(시험 정확도 ${savedMeta.accuracy}%)`}
+            은 <b>카메라 판정</b>에서 그대로 쓸 수 있어요.
           </>,
           <>
-            <b>Camera check</b> can still use the trained model (test accuracy {savedMeta.accuracy}%).
+            <b>Camera check</b> can still use{" "}
+            {savedMeta.holdThreshold != null
+              ? `the model saved in the review${savedMeta.reviewScore ? ` (review score ${savedMeta.reviewScore} pts)` : ""}`
+              : `the trained model (test accuracy ${savedMeta.accuracy}%)`}
+            .
           </>
         )}
       </p>
@@ -3439,10 +3446,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       lang,
                       <>
                         <Term word="신뢰도" desc={CONFIDENCE_DESC.ko} /> <b>{HOLD_THRESHOLD}% 미만</b>이면 {holdLabelText(lang)}예요.
+                        혼동행렬과 정밀도·재현율도 판단보류한 사진을 AI가 가장 높게 본 칸으로 세요.
                       </>,
                       <>
                         Below <b>{HOLD_THRESHOLD}%</b> <Term word="confidence" desc={CONFIDENCE_DESC.en} /> the model says{" "}
-                        {holdLabelText(lang)}.
+                        {holdLabelText(lang)}. The confusion matrix, precision and recall also count hold photos by the AI&apos;s top class.
                       </>
                     )}
                   </p>
@@ -3605,12 +3613,15 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               </div>
             )}
 
-            {/* 실험 기록 (전원 심화) — epoch를 바꿔 같은 문제로 정확도를 비교 */}
+            {/* 채점 기록: 채점할 때마다 시험 정확도가 쌓인다. 설정 비교는 ④ 검증 정확도로 한다(세 묶음 원칙) */}
             {!isRipeness && state.yolo_runs.length > 0 && (
               <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                <h3 className="text-base font-extrabold mb-2">
-                  {pick(lang, "실험 기록: epoch별 정확도 비교", "Experiment log: accuracy by epoch")}
+                <h3 className="text-base font-extrabold mb-1">
+                  {pick(lang, "채점 기록(시험 정확도)", "Grading log (test accuracy)")}
                 </h3>
+                <p className="text-sm text-txt2 mb-2">
+                  {pick(lang, "설정(epoch 등) 비교는 ④ 검증 정확도로 해요.", "Compare settings such as epoch with step 4's validation accuracy.")}
+                </p>
                 <div className="overflow-hidden rounded-xl border border-brd max-w-md">
                   <table className="w-full text-sm">
                     <thead>
@@ -3672,7 +3683,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         <div className="space-y-5">
           <ConceptCard
             emoji={<FlaskConical className="w-5 h-5 text-g1" />}
-            title={pick(lang, "모델 실력은 데이터가 정해요", "Data decides the model's skill")}
+            title={pick(lang, "데이터가 실력을 크게 바꿔요", "Data changes the model's skill a lot")}
           >
             {pick(
               lang,
@@ -4227,13 +4238,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                         <Eye className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
-                          {pick(lang, "빨간 곳일수록 이 판정에 크게 쓴 자리예요.", "The redder the spot, the more this judgment leaned on it.")}
-                          {camResult.method === "occlusion" && (
-                            <>
-                              {" "}
-                              {pick(lang, "그 자리를 가리면 점수가 떨어져요.", "Covering that spot drops the score.")}
-                            </>
-                          )}
+                          {camResult.method === "occlusion"
+                            ? pick(lang, "빨간 곳일수록 그 자리를 가렸을 때 점수가 크게 떨어진 자리예요(사진 안에서 비교한 값).", "The redder the spot, the more the score dropped when that spot was covered (compared within this photo).")
+                            : pick(lang, "빨간 곳일수록 그 자리만 보여 줘도 AI가 같은 답을 강하게 낸 자리예요(사진 안에서 비교한 값).", "The redder the spot, the more strongly the AI gave the same answer when shown only that spot (compared within this photo).")}
                         </span>
                       </p>
                       <p className="text-xs text-txt3 mt-2">
@@ -4666,8 +4673,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                           {biasAfter.correct > biasBefore.correct
                             ? pick(
                                 lang,
-                                "건강한 잎 사진을 여러 구도로 더하니, 구도만 보고 병해라고 답하는 일이 줄었어요. 건강한 잎이 늘어 AI가 건강 쪽으로 기운 효과도 섞여 있을 수 있어요.",
-                                "Adding healthy leaves in many framings cut down on calling leaves diseased just from the framing. Part of this may also be the AI leaning toward healthy now that there are more healthy photos."
+                                "구도가 다른 건강한 잎을 병해로 답하는 일이 줄었어요. 건강한 잎이 늘어 AI가 건강 쪽으로 기운 효과도 섞여 있을 수 있어요.",
+                                "Fewer healthy leaves framed differently were called diseased. Part of this may also be the AI leaning toward healthy now that there are more healthy photos."
                               )
                             : pick(
                                 lang,

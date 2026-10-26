@@ -37,6 +37,7 @@ export interface ModelMeta {
   savedAt: string; // ISO 시각
   scope?: ModelScope; // 학습 범위(없는 예전 모델은 getMeta 가 없는 것으로 본다)
   holdThreshold?: number; // 판단보류 기준(%, 0.1 단위). 「내 AI 성능 검토하기」가 고른 값, 없으면 HOLD_THRESHOLD
+  reviewScore?: string; // 「내 AI 성능 검토하기」가 저장한 모델의 검토 점수(100점 환산, score100). 그 모델의 accuracy 는 ⑤ 시험 정확도가 아니라 검토 평가 사진 정확도
 }
 
 /** 학습 범위: 클래스별 평균 특징(정규화)과, 학습 사진이 그 평균과 닮은 정도의 하한(buildScope).

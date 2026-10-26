@@ -2546,9 +2546,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(
       page.getByText(/신뢰도 \d+(\.\d+)?%/).filter({ hasNotText: "히트맵이 그려졌어요" })
     ).toBeVisible();
-    // 색 설명 뒤에 괄호 보충(진하게 덮인 곳일수록)이 붙을 수 있어 꼬리 문장으로 잡는다 —
-    // 색만으로 정보를 전달하지 않도록 문구가 보강되어도 이 검사는 그대로 유효해야 한다.
-    await expect(page.getByText(/이 판정에 크게 쓴 자리예요\./)).toBeVisible();
+    // 색 설명은 방식마다 다르다: CAM 은 「그 자리만 보여 줘도 같은 답을 강하게 낸 자리」(아래에서 cam 인지 확인한다)
+    await expect(page.getByText(/그 자리만 보여 줘도 AI가 같은 답을 강하게 낸 자리예요/)).toBeVisible();
 
     // 1순위(CAM)가 됐는지 2순위(가림 실험) 폴백으로 떨어졌는지 — 알파채널 존재 여부만 보던
     // 예전 검사(캔버스가 원본 사진만으로도 항상 통과)와 달리, 실제로 판정 파이프라인(cam/

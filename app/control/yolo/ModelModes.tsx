@@ -5,6 +5,10 @@
 //   버튼 이름은 모드 이름 그대로(시험이 이 이름으로 찾는다), 모델 상태는 aria-describedby 로 잇는다.
 import { pick, type Lang } from "@/lib/lang";
 import type { TaskKey } from "@/lib/leafModelConstants";
+import type { ModelMeta } from "@/lib/trainer";
+
+/** 모드 버튼·저장 모델 안내가 보는 메타. holdThreshold 가 있으면 「내 AI 성능 검토하기」가 저장한 모델이라 accuracy 는 ⑤ 시험 정확도가 아니다 */
+export type ModelBadge = Pick<ModelMeta, "accuracy" | "holdThreshold" | "reviewScore">;
 
 const MODES: { key: TaskKey; ko: string; en: string }[] = [
   { key: "leaf", ko: "잎 질병 (2가지)", en: "Leaf disease (2 classes)" },
@@ -19,8 +23,8 @@ export function ModelModes({
   lang,
 }: {
   task: TaskKey;
-  /** 모드별 저장 모델의 홀드아웃 정확도(%) — 없으면 그 모드는 아직 모델이 없다 */
-  accuracy: Partial<Record<TaskKey, number>>;
+  /** 모드별 저장 모델 메타. 없으면 그 모드는 아직 모델이 없다 */
+  accuracy: Partial<Record<TaskKey, ModelBadge>>;
   disabled: boolean;
   onPick: (task: TaskKey) => void;
   lang: Lang;
@@ -29,7 +33,7 @@ export function ModelModes({
     <div role="group" aria-label={pick(lang, "학습 모드", "Training mode")} className="grid min-w-0 gap-2 sm:grid-cols-2">
       {MODES.map((m) => {
         const on = task === m.key;
-        const acc = accuracy[m.key];
+        const meta = accuracy[m.key];
         return (
           <button
             key={m.key}
@@ -48,7 +52,11 @@ export function ModelModes({
               id={`model-status-${m.key}`}
               className="shrink-0 whitespace-nowrap text-xs font-medium leading-relaxed tabular-nums text-txt3"
             >
-              {acc != null ? pick(lang, `모델 ${acc}%`, `Model ${acc}%`) : pick(lang, "모델 없음", "No model")}
+              {meta == null
+                ? pick(lang, "모델 없음", "No model")
+                : meta.holdThreshold != null
+                ? pick(lang, `검토 모델${meta.reviewScore ? ` ${meta.reviewScore}점` : ""}`, `Reviewed model${meta.reviewScore ? ` ${meta.reviewScore} pts` : ""}`)
+                : pick(lang, `모델 ${meta.accuracy}%`, `Model ${meta.accuracy}%`)}
             </span>
           </button>
         );

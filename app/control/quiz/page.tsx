@@ -106,7 +106,7 @@ const QUIZZES_KO: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "시험 문제도 같은 견본에서 골랐다면 같은 편향이 들어 있어 점수만 높게 나올 수 있어요. 데이터 편향 찾기에서 AI는 병 대신 사진을 찍은 구도를 보고 판정했어요.",
+      "시험 문제도 같은 견본에서 골랐다면 같은 편향이 들어 있어 점수만 높게 나올 수 있어요. 데이터 편향 찾기에서 AI가 병의 흔적보다 사진을 찍은 구도에 기댔을 가능성이 컸어요.",
   },
   {
     // STEP 4 미니 캡스톤 자동화 — 옛 캡스톤 「자동화 규칙」 문항을 바꿨다(2026-10-21)
@@ -183,7 +183,7 @@ const QUIZZES_EN: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "If the test questions come from the same samples, they carry the same bias, so only the score looks high. In Find the bias, the AI judged by how the photos were framed, not by the disease.",
+      "If the test questions come from the same samples, they carry the same bias, so only the score looks high. In Find the bias, the AI likely leaned on how the photos were framed more than on signs of disease.",
   },
   {
     type: "mc",

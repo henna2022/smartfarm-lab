@@ -338,6 +338,7 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
         epochs: model.epochs,
         savedAt: new Date().toISOString(),
         holdThreshold: thr,
+        reviewScore: score100(graded.score, graded.max), // STEP 2 모드 버튼이 ⑤ 시험 정확도와 섞지 않고 「검토 모델 n점」으로 보인다
         ...(model.scope ? { scope: model.scope } : {}),
       };
       savedHeads.current.add(model.head);
