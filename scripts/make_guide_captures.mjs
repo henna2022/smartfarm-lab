@@ -68,7 +68,7 @@
 //     (deck-modes·deck-camera 는 cap-yolo 컨텍스트에서 찍는다. deck-battle 과 함께 돌리면 숫자가 맞는다)
 //   deck/assets/img/app-step2.png    (1740×1185) 12번 방 STEP 2 ① 첫 화면, 1160×790 화면 DPR 1.5   ← deck-step2
 //   deck/assets/img/demo-15a-exp4-table.png (CSS 1136 폭) 잎 ④ 실험 ④ 기록표(epochs 15 → 30 → 5) 카드   ← deck-exp4
-//   deck/assets/img/demo-40c-lr01.png (CSS 1120 폭) 딸기 ④ learningRate 0.1 · epochs 15 학습 숫자와 곡선 ← deck-lr01
+//   deck/assets/img/demo-40c-lr01.png (CSS 1120 폭) 딸기 ④ learning_rate 0.1 · epochs 15 학습 숫자와 곡선 ← deck-lr01
 //     (deck-exp4·deck-lr01 은 cap-yolo-steps 컨텍스트에서 찍는다)
 //   덱 칸 크기가 정해져 있어 크롭 크기(CSS 1160×470 · 1200×600, DPR 2)를 고정하고, 남는 높이는 위아래 여백으로 나눈다.
 //
@@ -1296,7 +1296,7 @@ async function main() {
     };
     /** ④ 코드 셀로 한 번 학습 — 「학습 중…」이 떴다 사라질 때까지 */
     const trainOnce = async (epochs, learningRate) => {
-      await page.locator("#yolo-config-cell").fill(`const config = { epochs: ${epochs}, learningRate: ${learningRate} };`);
+      await page.locator("#yolo-config-cell").fill(`config = {"epochs": ${epochs}, "learning_rate": ${learningRate}}`);
       await page.locator("#yolo-config-cell").blur();
       await page.getByRole("button", { name: /^(다시 )?실행$/ }).click();
       await page.waitForFunction(() => document.body.innerText.includes("학습 중…"), null, { timeout: 60_000 });

@@ -701,7 +701,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
 
     term_note(doc, "loss: 정답과 다른 정도(학습은 이 값을 줄임) · "
                    "epochs: 학습 사진 전체를 몇 번 되풀이해 볼지 · "
-                   "learningRate: 한 번에 가중치를 얼마나 크게 고칠지(보폭)")
+                   "learning_rate: 한 번에 가중치를 얼마나 크게 고칠지(보폭)")
     # 세 묶음(2026-10-25 앱 ③): 검증 사진은 epoch마다 점수를 매겨 설정을 고르고, 시험 사진은 ⑤에서 한 번만 채점한다
     _t_acc = term_note(doc, "세 묶음: 학습 사진으로 공부하고, 검증 사진으로 설정을 고르고, 시험 사진은 마지막에 한 번만 봅니다 · "
                    "검증 정확도: epoch마다 검증 사진으로 매기는 점수 · "
@@ -709,7 +709,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     # 답지는 답 줄이 더해져 낱말 풀이~실험 ④ 묶음이 통째로 2쪽으로 넘어가 1쪽 아래가 비었다.
     # 답지에서만 낱말 풀이를 1쪽에 남긴다(학생 활동지는 1쪽에 다 들어가 그대로).
     _t_acc.paragraph_format.keep_with_next = not key
-    _p_exp4 = para(doc, "실험 ④ · 설정 바꿔 보기. epochs·learningRate를 "
+    _p_exp4 = para(doc, "실험 ④ · 설정 바꿔 보기. epochs·learning_rate를 "
                "바꿔 세 번 이상 다시 학습합니다",
          size=11, before=14, after=8)
     _p_exp4.paragraph_format.keep_with_next = True   # 안내문이 문항과 떨어져 쪽 끝에 홀로 남지 않게
@@ -722,12 +722,11 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     guide_figure(doc, "overfit.png", 16.8, label="외우기와 실력은 다르다(개념 그림)")
     write_box(doc, "실험 ④에서 알게 된 것", height_cm=2.4)
     A("‘loss가 낮아도 검증 정확도가 늘 높지는 않다’, ‘훈련 정확도 100%는 공부한 사진을 외운 것일 수 있어 실력은 검증·시험 정확도로 본다’ 또는 "
-      "‘learningRate가 너무 크면 loss가 내려가지 않는다’(이 앱에서 본 현상)면 정답. "
+      "‘learning_rate가 너무 크면 loss가 내려가지 않는다’(이 앱에서 본 현상)면 정답. "
       "참고 실측(잎 90번 평균 검증 정확도): epoch 5·15·30 = 92.9 · 93.5 · 93.7%. 훈련 정확도는 90번 모두 100%에 닿음.\n"
       # 이 줄은 \n 뒤에서 시작해 숫자 자리가 앞 글에 따라 움직이지 않는다(0.0000001 이 줄 끝 소수점 뒤에서 갈렸었다)
-      "learningRate가 크면 멈추는 까닭: TensorFlow.js는 로그 0을 피하려고 확률을 0.0000001에서 잘라 계산해, "
-      "그보다 0에 가까운 쪽에서는 고칠 방향이 0이 됨(PC 그래픽 장치에 따라 0.0001에서 자르면 잎 loss 약 4.6에서 멈춤. "
-      f"{WJ.join('fromLogits')}를 써도 softmax 뒤에 자름). 로짓 계산을 흉내 낸 시뮬레이션 20번 중 19번은 loss가 튀었다가 다시 내려감"
+      "learning_rate가 크면 멈추는 까닭: 확률이 0에 너무 가까워지면 train.py는 로그 0을 피하려고 0.0000001에서 잘라 계산함"
+      "(Keras와 같은 방식). 그 너머에서는 고칠 방향이 0이 되어 멈춤. 로짓 계산을 흉내 낸 시뮬레이션 20번 중 19번은 loss가 튀었다가 다시 내려감"
       "(1번은 ReLU가 다 꺼져 멈춤). 학습률이 너무 크면 다른 이유로도 불안정해질 수 있음.")
 
     para(doc, "혼동행렬(시험 평가): 화면의 표를 옮겨 적습니다", size=11, before=20, after=8)
@@ -752,7 +751,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     bullet(doc, f"시험 정확도 {BLANK} %")
     bullet(doc, f"정밀도 = TP ÷ (TP + FP) = {BLANK} %")
     A("시험 정확도 = (TP+TN) ÷ 시험 사진 장수(잎 50장), 정밀도 = TP ÷ (TP+FP).")
-    # 웹 ⑤ 시험 평가(홀드아웃) 화면 아래 「한 걸음 더: 성적 지표 코드 셀 3개」와 같은 자리. learningRate 0.1 미션은
+    # 웹 ⑤ 시험 평가(홀드아웃) 화면 아래 「한 걸음 더: 성적 지표 코드 셀 3개」와 같은 자리. learning_rate 0.1 미션은
     # ⑤ 채점 뒤에야 ④ 학습 화면에 뜨므로 이 묶음 끝에 둔다.
     deeper(doc, "점수를 의심하기")
     _p_metric_cells = para(doc, "① 화면 아래 「성적 지표 코드 셀 3개」에 식을 칩니다",
@@ -761,18 +760,18 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     term_note(doc, "recall(재현율): 실제 병 중 AI가 찾아낸 비율 · "
                    f"F{WJ}1: 정밀도와 재현율을 하나로 합친 점수(둘 중 하나라도 낮으면 F{WJ}1{WJ}도 낮음)")
     grid(doc, ["셀", "내가 친 식", "나온 값(%)"],
-         [["precision.js", "const precision =", ""],
-          ["recall.js", "const recall =", ""],
-          ["f1.js", "const f1 =", ""]],
+         [["precision.py", "precision =", ""],
+          ["recall.py", "recall =", ""],
+          ["f1.py", "f1 =", ""]],
          widths=[3.6, 9.0, 4.8])
-    A("const precision = tp / (tp + fp); · const recall = tp / (tp + fn); · const f1 = 2 * precision * recall / (precision + recall); "
+    A("precision = tp / (tp + fp) · recall = tp / (tp + fn) · f1 = 2 * precision * recall / (precision + recall) "
       f"(진짜 병해를 하나도 못 찾으면 이 식은 0÷0이 되는데, 이때 F{WJ}1은 0%로 봄. 같은 값을 2 × tp ÷ (2 × tp + fp + fn)으로도 구할 수 있음)")
     write_box(doc, "② 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까요? 그 이유는?", height_cm=2.4)
     A("근거가 있으면 어느 쪽이든 정답. 오탐 = 농약·물 낭비, 놓침 = 병이 번짐.")
     write_box(doc, "③ F1을 그냥 평균으로 바꾸면 무엇이 달라질까요?", height_cm=1.8 if key else 2.4)   # 답지는 위 F1 답에 0÷0 한 줄이 늘어 칸을 줄여 쪽을 지킨다
     A(f"평균은 한쪽만 높아도 높게 나오지만 F{WJ}1은 낮은 쪽에 끌려 내려가 둘 다 좋아야 높음. 예: 병해 25장 중 5장만 찾고 틀린 경보가 "
       f"없으면 정밀도 100% · 재현율 20%라 평균 60%, F{WJ}1 약 33%. ‘한쪽만 좋은 모델에 속지 않는다’는 요지면 정답.")
-    bullet(doc, f"④ learningRate 를 0.1 로 올려 다시 학습했을 때 loss는 어떻게 되나요?{NBSP}{BLANK*6}")
+    bullet(doc, f"④ learning_rate 를 0.1 로 올려 다시 학습했을 때 loss는 어떻게 되나요?{NBSP}{BLANK*6}")
     # 「7.8」이 줄 끝 소수점 뒤에서 갈렸다(ko-KR 줄바꿈이라 WJ 로도 못 막음). 실측 줄을 직접 내린다
     A("자기 화면대로 적으면 정답. 대부분은 큰 값에서 내려가지 않고 조금 오른 뒤 평평해짐. 첫 걸음에 모든 사진을 한 가지로만 답하는 "
       "자리로 튕겨 나가 기울기가 거의 사라지기 때문. 검증 정확도는 한 부류가 차지하는 비율(잎은 50%)에 붙음.\n"
