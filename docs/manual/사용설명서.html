@@ -900,7 +900,7 @@
 <span class="step-label">모드 버튼 · 위저드 위</span>
 <div class="capture-card cap-auto">
 <img alt="STEP 2 모드 버튼, 잎 질병 모델 정확도와 딸기 익음 모델 정확도" src="../guide-img/cap/cap-yolo-modes.png"/>
-<p class="capture-caption">「잎 질병 (2가지)」 · 「딸기 익음 (3단계)」, 오른쪽에 저장된 모델의 ⑤ 정확도(화면 예시)</p>
+<p class="capture-caption">「잎 질병 (2가지)」 · 「딸기 익음 (3단계)」, 오른쪽에 저장된 모델의 ⑤ 정확도(화면 예시, 34-a 검토로 바뀐 모델이면 검토 점수)</p>
 </div>
 <div class="callout">
 <span class="callout-title">모드를 바꿔도 다른 모델은 남습니다</span>
@@ -912,13 +912,58 @@
 <li><b>③ 세 묶음</b>: 클래스마다 견본 100장을 학습 60 · 검증 15 · 시험 25장으로 나눕니다(② 내 사진은 학습 쪽). 「학습 사진으로 공부하고, 검증 사진으로 설정을 고르고, 시험 사진은 마지막에 한 번만 봐요.」</li>
 <li><b>다음 버튼 잠금(잎)</b>: ① 5장 ② 내 모종 4장 ③ 시험 1 · 검증 1 · 학습 3장 ④ 학습 끝 ⑤ 채점 끝 ⑥ 실험 ①-A 1회 ⑦ 기준 한 번 바꾸기(슬라이더 또는 −·+, 0.1% 단위)</li>
 <li><b>⑤ 참고 수치</b>: 90번 학습 평균 시험 정확도 잎 93%(84~100%) · 딸기 92%(82.7~100%), 아래 줄에 「…이 범위 안이에요.」 등</li>
-<li><b>⑨ 편향 찾기</b>: 농장 사진 가운데 견본과 구도가 다른(비스듬히 · 가까이 찍힌) 건강한 잎 10장을 병해로 틀리는 까닭(견본 구도)을 찾고, 건강한 잎 20장을 더해 다시 학습합니다.</li>
+<li><b>⑨ 편향 찾기</b>: AI가 병해라고 틀린 건강한 잎 가운데 골라 온 10장(비스듬히 · 가까이 찍힌 사진)으로 견본 구도에 기댔을 가능성을 짚고, 건강한 잎 20장을 더해 다시 학습합니다. 건강한 잎 전체로는 6.6%만 틀립니다.</li>
 <li><b>「설정 바꿔 보기」(실험 ④, 전원)</b>: 학습할 때마다 기록표에 한 줄씩 쌓입니다. 훈련 loss가 가장 낮은 줄과 검증 정확도가 가장 높은 줄이 다를 수 있음을 학생이 확인합니다(그림 8).</li>
 </ul>
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
 <span class="right"><span class="page-num">14</span> / <span class="page-total">1</span></span>
+</div>
+</div>
+
+<div class="page air">
+<div class="page-inner">
+<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 2 ③ 세 묶음 · ⑤ 시험 평가</span></div>
+<div class="hairline"></div>
+<span class="step-label">③ 세 묶음 · 13장</span>
+<div class="capture-card cap-auto">
+<img alt="③ 세 묶음 띠. 학습 124장, 검증 30장, 시험 50장과 안내 한 줄" src="../guide-img/cap/cap-yolo-split.png"/>
+<p class="capture-caption">화면 예시 · 잎 기본 선택(학습 120 + 내 사진 4 · 검증 30 · 시험 50). 딸기는 학습 180 + 6 · 검증 45 · 시험 75</p>
+</div>
+<span class="step-label">⑤ 시험 평가 · 잎 · 18장</span>
+<div class="capture-card cap-auto">
+<img alt="잎 ⑤ 시험 평가 결과. 시험 정확도, 한 장의 무게와 참고 범위, 저장 안내, 2×2 혼동행렬과 정밀도 · 재현율 · 오탐 · 놓침 · 판단보류" src="../guide-img/cap/cap-yolo-eval.png"/>
+<p class="capture-caption">화면 예시 · 시험 정확도와 한 장의 무게 · 90번 참고 범위 · 저장 안내, 아래 혼동행렬과 지표 줄</p>
+</div>
+<ul class="dot-list">
+<li>시험 정확도 · 혼동행렬 · 정밀도 · 재현율은 판단보류한 사진도 AI가 가장 높게 본 칸으로 셉니다.</li>
+</ul>
+</div>
+<div class="footer">
+<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
+<span class="right"><span class="page-num">15</span> / <span class="page-total">1</span></span>
+</div>
+</div>
+
+<div class="page air">
+<div class="page-inner">
+<div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: STEP 2 ⑤ 시험 평가 (딸기)</span></div>
+<div class="hairline"></div>
+<span class="step-label">⑤ 시험 평가 · 딸기 익음 · 23장</span>
+<div class="capture-card cap-auto">
+<img alt="딸기 ⑤ 시험 평가 결과. 시험 정확도, 3×3 혼동행렬, 다 익음 기준 정밀도 · 재현율 · 오탐 · 놓침 · 판단보류(구간 판정 포함)" src="../guide-img/cap/cap-yolo-eval-ripe.png"/>
+<p class="capture-caption">화면 예시 · 3×3 혼동행렬, 아래 「다 익음」 기준 지표 줄</p>
+</div>
+<ul class="dot-list">
+<li><b>지표</b>: 정밀도 · 재현율 · 오탐 · 놓침은 덜 익음과 반쯤 익음을 「아직」으로 묶어 「다 익음」 기준으로 셉니다.</li>
+<li><b>틀린 곳</b>: 대부분 반쯤 익음 ↔ 다 익음입니다(90번 측정에서 덜 익음 ↔ 다 익음은 0장).</li>
+<li><b>판단보류 n장 (구간 판정 m장 포함)</b>: 「반쯤 익음~다 익음 사이」 같은 구간 판정도 판단보류 장수에 들어갑니다.</li>
+</ul>
+</div>
+<div class="footer">
+<span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
+<span class="right"><span class="page-num">16</span> / <span class="page-total">1</span></span>
 </div>
 </div>
 
@@ -966,8 +1011,8 @@
 <div class="section-title"><span class="bar"></span>질문 대비</div>
 <div class="mini-card">
 <div class="mini-row"><span class="mini-label">영상이 저장되나요</span><span>아니요. 판정 기록 한 줄만 남습니다. 사진은 서버로 보내지 않습니다.</span></div>
-<div class="mini-row"><span class="mini-label">손을 찍으면</span><span>학습 범위 밖이라 판단보류로 답합니다.</span></div>
-<div class="mini-row"><span class="mini-label">잎 모드에서 딸기를 찍으면</span><span>배운 사진과 너무 달라 잎 모델이 「판단보류 · 학습 범위 밖」으로 답합니다.</span></div>
+<div class="mini-row"><span class="mini-label">손을 찍으면</span><span>대부분 학습 범위 밖 판단보류로 답합니다.</span></div>
+<div class="mini-row"><span class="mini-label">잎 모드에서 딸기를 찍으면</span><span>배운 사진과 너무 달라 잎 모델이 대부분 「판단보류 · 학습 범위 밖」으로 답합니다.</span></div>
 <div class="mini-row"><span class="mini-label">다 익은 딸기인데 100점이 아님</span><span>정상. 익음 점수는 세 단계 확률을 섞은 값이라, 반쯤 익음 확률이 조금만 있어도 100점보다 낮습니다(시험 사진 다 익음 평균 93.9점).</span></div>
 </div>
 </div>
@@ -993,7 +1038,7 @@
 <p class="fig-label">그림 7 · 확신이 낮으면 판정 미루기</p>
 <div class="capture-card diagram-overview" style="width:140mm">
 <img alt="판단보류 기준 그림" src="../guide-img/hold.png"/>
-<p class="capture-caption">학생은 STEP 2 ⑦ 판단보류 실험에서 판단보류 기준을 0.1% 단위로 직접 바꿔 봅니다.<br/>학습 범위 밖 사진은 기준과 상관없이 보류합니다.</p>
+<p class="capture-caption">학생은 STEP 2 ⑦ 판단보류 실험에서 판단보류 기준을 0.1% 단위로 직접 바꿔 봅니다.<br/>검증 사진은 견본이라 학습 범위 검사를 하지 않아, 기준 50%에서는 보류가 0장입니다.</p>
 </div>
 </div>
 <div class="footer">
@@ -1014,7 +1059,7 @@
 <p class="fig-label mt-6">그림 9 · AI 성적표 네 칸</p>
 <div class="capture-card" style="width:140mm">
 <img alt="AI 성적표 네 칸(혼동행렬) 그림" src="../guide-img/confusion.png"/>
-<p class="capture-caption">STEP 2 잎 ⑤ 시험 평가의 채점표와 같은 방식입니다(딸기는 3×3).</p>
+<p class="capture-caption">STEP 2 잎 ⑤ 시험 평가의 채점표와 같은 방식입니다(딸기는 3×3).<br/>판단보류한 사진도 AI가 가장 높게 본 칸으로 셉니다.</p>
 </div>
 <div class="section-title"><span class="bar"></span>정확도 세 가지</div>
 <ul class="dot-list">
@@ -1183,7 +1228,7 @@
 <ol class="steps">
 <li>들어가면 저장된 모델(STEP 2 모델)을 평가 사진으로 먼저 채점해 ⑤ 검토 기록 1회차로 남깁니다. 이 점수가 첫 최고 점수입니다</li>
 <li>② 탭마다 「판단보류 기준 신뢰도」(50~95%, −·+로 0.1%씩) · 「반복 횟수 (epoch)」(5~30) · 「학습률 (learningRate)」(0.0001~0.5) · 「예비 사진 더하기」(클래스마다 0~150장) · 「카메라로 더 찍기」를 바꿉니다</li>
-<li>③ <span class="chip-btn">다시 학습하고 평가하기</span>는 견본 전체(잎은 ⑨ 보충 사진 포함)와 예비 사진, 찍은 사진으로 학습한 뒤 채점합니다. <span class="chip-btn">기준만 바꿔 다시 평가하기</span>는 학습 없이 바꾼 기준으로 다시 채점합니다</li>
+<li>③ <span class="chip-btn">다시 학습하고 평가하기</span>는 판별기를 새로 만들어 견본 전체(잎은 ⑨ 보충 사진 포함)와 예비 사진, 찍은 사진으로 처음부터 학습한 뒤 채점합니다. <span class="chip-btn">기준만 바꿔 다시 평가하기</span>는 학습 없이 바꾼 기준으로 다시 채점합니다</li>
 <li>④ 「대결에 쓰는 모델」의 「n점 / 100점」을 봅니다. 두 번째 평가부터 「이번 평가」 칸에 「맞힘 a · 판단보류 b · 틀림 c」가 나옵니다</li>
 </ol>
 <ul class="dot-list">
@@ -1237,7 +1282,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <li>자리 코드 4자리 → <span class="chip-btn">코드 확인</span>. 「7번 방으로 확인됐어요.」가 뜨면 그날 그 PC에서는 다시 넣지 않습니다</li>
 <li><span class="chip-btn">대결 시작</span>: 내 잎 모델과 딸기 모델이 19장을 한 장씩 판정합니다(「판정 중 n / 19」)</li>
 <li>점수와 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림. 정답 낱말은 나오지 않습니다</li>
-<li>모델을 바꿨으면 <span class="chip-btn">다시 도전</span>(선택). 제한 시간 안에 내 AI 성능 검토하기에서 모델이 바뀐 뒤에 합니다. STEP 2로 돌아가 다시 학습하지 않습니다. 같은 모델로 다시 누르면 같은 점수입니다</li>
+<li>모델을 바꿨으면 <span class="chip-btn">다시 도전</span>(선택). 제한 시간 안에 내 AI 성능 검토하기에서 모델이 바뀐 뒤에 합니다. STEP 2로 돌아가 다시 학습하지 않습니다. 같은 모델로 다시 누르면 같은 점수입니다. 시험지가 19장이라 한두 장 차이는 운이 섞이고, 여러 번 도전한 최고 점수에는 시험지에 맞춘 점수도 섞입니다</li>
 </ol>
 <div class="capture-card cap-auto">
 <img alt="AI 성능 대결 위 자리 코드 칸. 7번 방 코드 입력 칸과 코드 확인 버튼" src="../guide-img/cap/cap-room-code.png"/>
