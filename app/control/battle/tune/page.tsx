@@ -34,7 +34,7 @@ type Meta = import("@/lib/trainer").ModelMeta;
 const MODES: ExamMode[] = ["leaf", "ripeness"];
 const RESERVE_MAX = 150;
 const LR_CHOICES = [0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5]; // parseCells LR_MIN~LR_MAX 안
-const EPOCH_MS = 60; // 제한 시간이 있어 STEP 2 본 학습(500ms)보다 빠르게 그린다. 값은 model.fit() 실측 그대로
+const EPOCH_MS = 60; // 제한 시간이 있어 STEP 2 본 학습(500ms)보다 빠르게 그린다. 값은 학습 실측 그대로
 // 견본 폴더: 잎 「건강한 잎」 상자에는 STEP 2 ⑨ 에서 더한 보충 사진(bias_fix)도 들어 있다
 const BASE_FOLDERS: Record<string, string[]> = { healthy: ["healthy", "bias_fix"], diseased: ["diseased"], unripe: ["unripe"], half: ["half"], ripe: ["ripe"] };
 const logKey = (room: string) => `dg_tune_log:${room}`;
@@ -55,7 +55,7 @@ const COPY = {
     thrDown: "기준 0.1% 내리기",
     thrUp: "기준 0.1% 올리기",
     epochs: "반복 횟수 (epoch)",
-    lr: "학습률 (learningRate)",
+    lr: "학습률 (learning_rate)",
     reserve: "예비 사진 더하기",
     reserveValue: (n: number) => (n ? `클래스마다 ${n}장` : "더하지 않음"),
     trainCount: (n: number) => `학습 사진 모두 ${n}장`,
@@ -116,7 +116,7 @@ const COPY = {
     thrDown: "Lower threshold by 0.1%",
     thrUp: "Raise threshold by 0.1%",
     epochs: "Repetitions (epochs)",
-    lr: "Learning rate (learningRate)",
+    lr: "Learning rate (learning_rate)",
     reserve: "Add reserve photos",
     reserveValue: (n: number) => (n ? `${n} per class` : "None"),
     trainCount: (n: number) => `${n} training photos in all`,
@@ -267,6 +267,7 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
     (async () => {
       try {
         const t = await import("@/lib/trainer");
+        t.warmTrainer(); // 다시 학습할 때 쓸 Python 을 미리 준비한다
         trainerRef.current = t;
         const { tune } = await loadManifests();
         const photos = tune.eval[mode].map((x) => ({ url: `/tune/eval/${x.file}`, cls: x.cls }));

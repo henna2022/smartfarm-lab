@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import {
   openVirtualSensorLab, lockRoom, ROOM, STATE_KEY, seededState, passWebcamStep,
   REAL_DEVICE_ID, deviceRow, freshReadings, enableTestMode, blockWrites,
+  watchTfjsFallback,
 } from "./helpers";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -465,7 +466,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const trainAndGrade = async () => {
       await next.click();
       await next.click();
-      await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
+      await page.locator("#yolo-config-cell").fill('config = {"epochs": 15, "learning_rate": 0.001}');
       await page.getByRole("button", { name: "실행", exact: true }).click();
       await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
       await next.click();
@@ -665,7 +666,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(next).toBeEnabled({ timeout: 30_000 });
     await next.click();
     await next.click();
-    await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
+    await page.locator("#yolo-config-cell").fill('config = {"epochs": 15, "learning_rate": 0.001}');
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
     await next.click();
@@ -719,7 +720,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(next).toBeEnabled({ timeout: 30_000 });
     await next.click();
     await next.click();
-    await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
+    await page.locator("#yolo-config-cell").fill('config = {"epochs": 15, "learning_rate": 0.001}');
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
     await next.click();
@@ -738,14 +739,14 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       localStorage.setItem(key, v);
       window.dispatchEvent(new StorageEvent("storage", { key, newValue: v }));
     }, STATE_KEY);
-    await expect(page.getByText("// 내 결과: tp = 0, fp = 3")).toBeVisible();
+    await expect(page.getByText("# 내 결과: tp = 0, fp = 3")).toBeVisible();
     const runIn = (cellId: string) =>
       page.locator(`#${cellId}`).locator("xpath=ancestor::div[1]/parent::div").getByRole("button", { name: "실행", exact: true });
-    await page.locator("#yolo-precision-cell").fill("const precision = tp / (tp + fp);");
+    await page.locator("#yolo-precision-cell").fill("precision = tp / (tp + fp)");
     await runIn("yolo-precision-cell").click();
-    await page.locator("#yolo-recall-cell").fill("const recall = tp / (tp + fn);");
+    await page.locator("#yolo-recall-cell").fill("recall = tp / (tp + fn)");
     await runIn("yolo-recall-cell").click();
-    await page.locator("#yolo-f1-cell").fill("const f1 = 2 * precision * recall / (precision + recall);");
+    await page.locator("#yolo-f1-cell").fill("f1 = 2 * precision * recall / (precision + recall)");
     await runIn("yolo-f1-cell").click();
     // 학생 식은 tp 0 이면 0÷0 이라, 0%로 보는 까닭을 함께 말한다
     await expect(page.getByText("f1 = 0%: 진짜 병해를 하나도 못 찾았어요. 위 식은 0÷0이 되어 값이 안 나오지만, 이럴 때 F1은 0%로 봐요.")).toBeVisible();
@@ -800,7 +801,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 빈칸(___) 그대로 실행하면 익음 모드의 기본 권장 epoch(15)를 안내한다
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByText("기본 권장은 15예요", { exact: false })).toBeVisible();
-    await page.locator("#yolo-config-cell").fill("const config = { epochs: 5, learningRate: 0.001 };");
+    await page.locator("#yolo-config-cell").fill('config = {"epochs": 5, "learning_rate": 0.001}');
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
     await next.click();
@@ -808,7 +809,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
     // ⑤ 참고 수치(30회 평균) — epoch 5 로 학습했으니 같은 조건이 아니라고 말한다
     await expect(page.getByText("90번 재면 시험 정확도가 평균 92%예요(82.7~100%)", { exact: false })).toBeVisible();
-    await expect(page.getByText("학습 설정(epoch·learningRate)을 바꿔서 조건이 달라", { exact: false })).toBeVisible();
+    await expect(page.getByText("학습 설정(epoch·learning_rate)을 바꿔서 조건이 달라", { exact: false })).toBeVisible();
     const state = await readState(page);
     expect(state.yolo_tests.length).toBeGreaterThan(0);
     for (const row of state.yolo_tests) {
@@ -846,8 +847,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("3. STEP 2 — 위저드 8단계 순회·진짜 전이학습·홀드아웃 평가·리더보드 upsert·품질 실험·판단보류 실험·진단", async ({
     page,
   }) => {
-    // 실제 tfjs 학습(임베딩 추출 포함)이 도는 테스트 — CPU 백엔드 폴백까지 감안해 여유 있게
+    // 실제 학습(tfjs 임베딩 추출 + Python train.py)이 도는 테스트 — CPU 백엔드 폴백까지 감안해 여유 있게
     test.setTimeout(420_000);
+    const tfjsFallback = watchTfjsFallback(page);
     await lockRoom(page);
     // 리더보드 쓰기는 서버(/api/score)를 거친다 — 라우트 목으로 결정적으로 검증하고,
     // 실측 점수가 라이브 리더보드에 올라가는 것도 막는다(서버가 아예 돌지 않는다).
@@ -898,11 +900,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
 
-    // 위저드 4단계(학습) — F3: epoch·learningRate 코드 셀이 빈칸(___) 게이트로 뜬다
+    // 위저드 4단계(학습) — F3: epoch·learning_rate 코드 셀(Python)이 빈칸(___) 게이트로 뜬다
     await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
     const configCell = page.locator("#yolo-config-cell");
     await expect(configCell).toHaveValue(
-      "const config = { epochs: ___, learningRate: 0.001 };"
+      'config = {"epochs": ___, "learning_rate": 0.001}'
     );
     await expect(nextBtn).toBeDisabled(); // 학습 전에는 잠김
     const runCellBtn = page.getByRole("button", { name: "실행", exact: true });
@@ -913,17 +915,22 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       page.getByText("___ 자리에 반복 횟수(5~30)를 직접 써 넣어요", { exact: false })
     ).toBeVisible();
 
-    // 판서 그대로 15를 타이핑 — 세미콜론을 지우면 checkEduSql과 같은 엄격성으로 처음 어긋난 지점을 짚는다
-    await configCell.fill("const config = { epochs: 15, learningRate: 0.001 }");
+    // 판서 그대로 15를 타이핑 — 자바스크립트 습관(세미콜론)은 checkEduSql과 같은 엄격성으로 짚는다
+    await configCell.fill('config = {"epochs": 15, "learning_rate": 0.001};');
     await runCellBtn.click();
-    await expect(page.getByText("세미콜론(;)으로 끝나야 해요")).toBeVisible();
+    await expect(page.getByText("파이썬은 문장 끝에 세미콜론(;)을 쓰지 않아요.")).toBeVisible();
+    // 자바스크립트식 키 이름도 파이썬식(밑줄)으로 고치라고 짚는다
+    await configCell.fill('config = {"epochs": 15, "learningRate": 0.001}');
+    await runCellBtn.click();
+    await expect(page.getByText("파이썬에서는 learning_rate처럼 소문자와 밑줄(_)로 이어 써요", { exact: false })).toBeVisible();
 
-    // 판서 그대로 완성해 실행 → model.fit() 완료까지 대기 (epoch당 최소 0.5초 페이싱 포함)
-    await configCell.fill("const config = { epochs: 15, learningRate: 0.001 };");
+    // 판서 그대로 완성해 실행 → train.py 학습 완료까지 대기 (epoch당 최소 0.5초 페이싱 포함)
+    await configCell.fill('config = {"epochs": 15, "learning_rate": 0.001}');
     await runCellBtn.click();
     await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
       timeout: 120_000,
     });
+    expect(tfjsFallback, "STEP 2 학습은 Python(train.py)으로 돈다").toEqual([]);
 
     // Colab풍 epoch 로그 — 마지막 epoch 줄까지 실제 fit 값(val 포함)으로 찍힌다
     const epochLog = page.getByRole("log", { name: "epoch별 학습 로그" });
@@ -931,7 +938,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(epochLog).toContainText("Epoch 15/15");
     await expect(epochLog).toContainText("val_acc");
     // 학습률 과대 미션(learningRate 0.1)은 ⑤ 채점 전에는 안 보인다 — 이때 0.1 로 학습하면 그게 진짜 모델이 된다
-    await expect(page.getByText("미션: learningRate를 0.1로", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("미션: learning_rate를 0.1로", { exact: false })).toHaveCount(0);
 
     // 대표 숫자는 검증 정확도: 훈련 정확도는 보조 표기(「홀드아웃」은 ⑤에서만)
     await expect(page.getByText("검증 정확도", { exact: true }).first()).toBeVisible();
@@ -993,7 +1000,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         .locator("xpath=ancestor::div[1]/parent::div")
         .getByRole("button", { name: "실행", exact: true });
     const precisionCell = page.locator("#yolo-precision-cell");
-    await precisionCell.fill("const precision = tp / (tp + fp);");
+    await precisionCell.fill("precision = tp / (tp + fp)");
     await runIn("yolo-precision-cell").click();
     await expect(
       page.getByText(/위 화면의 정밀도와 일치해요|0으로 나누게 돼요/)
@@ -1002,18 +1009,18 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 재현율 — 정밀도를 통과해야 열린다. 오답(fp)은 어긋난 토큰 하나만 짚는다
     const recallCell = page.locator("#yolo-recall-cell");
     await expect(recallCell).toBeVisible();
-    await recallCell.fill("const recall = tp / (tp + fp);");
+    await recallCell.fill("recall = tp / (tp + fp)");
     await runIn("yolo-recall-cell").click();
     // 조사는 낱말을 읽는 소리로 고른다 — fn=에프엔이라 "fn가"가 아니라 "fn이"
     await expect(page.getByText("fn이 와야 해요")).toBeVisible();
-    await recallCell.fill("const recall = tp / (tp + fn);");
+    await recallCell.fill("recall = tp / (tp + fn)");
     await runIn("yolo-recall-cell").click();
     await expect(page.getByText(/찾아냈어요|0으로 나누게 돼요/)).toBeVisible();
 
     // F1 — 재현율을 통과해야 열린다
     const f1Cell = page.locator("#yolo-f1-cell");
     await expect(f1Cell).toBeVisible();
-    await f1Cell.fill("const f1 = 2 * precision * recall / (precision + recall);");
+    await f1Cell.fill("f1 = 2 * precision * recall / (precision + recall)");
     await runIn("yolo-f1-cell").click();
     await expect(page.getByText(/F1은 둘 다 좋아야 높아요|F1도 나오지 않아요|F1은 0%로 봐요/)).toBeVisible();
 
@@ -1083,29 +1090,29 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(nextBtn).toBeEnabled(); // 슬라이더를 움직였으므로 게이트 해제
     // 슬라이더와 코드 셀은 같은 기준을 보인다
     const thCell = page.locator("#yolo-threshold-cell");
-    await expect(thCell).toHaveValue("const threshold = 0.95;");
+    await expect(thCell).toHaveValue("threshold = 0.95");
     // 0.1% 단위 — 끝값에서 「+」는 멈추고, 「−」·화살표는 0.1%씩 움직이며 코드 칸도 소수 셋째 자리로 따라온다
     await expect(page.getByRole("button", { name: "기준 0.1% 올리기" })).toBeDisabled();
     await page.getByRole("button", { name: "기준 0.1% 내리기" }).click();
     await expect(thSlider).toHaveValue("94.9");
-    await expect(thCell).toHaveValue("const threshold = 0.949;");
+    await expect(thCell).toHaveValue("threshold = 0.949");
     await thSlider.press("ArrowLeft");
     await expect(thSlider).toHaveValue("94.8");
     await expect(page.getByText("94.8%", { exact: true })).toBeVisible();
 
     // F5(심화) threshold 코드 셀 — 슬라이더와 같은 기준을 코드로도 바꿀 수 있다.
     // 정답이 실제로 통과하는지 단언해 둔다(회귀 그물의 사각이었다)
-    await thCell.fill("const threshold = 0.75");
+    await thCell.fill("threshold = 0.75;");
     await runIn("yolo-threshold-cell").click();
-    await expect(page.getByText("문장은 세미콜론(;)으로 끝나야 해요")).toBeVisible();
-    await thCell.fill("const threshold = 0.7531;");
+    await expect(page.getByText("파이썬은 문장 끝에 세미콜론(;)을 쓰지 않아요.")).toBeVisible();
+    await thCell.fill("threshold = 0.7531");
     await runIn("yolo-threshold-cell").click();
     await expect(page.getByText("기준은 소수 셋째 자리까지 써요 (예: 0.753).")).toBeVisible();
-    await thCell.fill("const threshold = 0.753;");
+    await thCell.fill("threshold = 0.753");
     await runIn("yolo-threshold-cell").click();
     await expect(thSlider).toHaveValue("75.3");
     await expect(page.getByText("75.3%", { exact: true })).toBeVisible();
-    await thCell.fill("const threshold = 0.75;");
+    await thCell.fill("threshold = 0.75");
     await runIn("yolo-threshold-cell").click();
     await expect(thSlider).toHaveValue("75");
 
@@ -1183,8 +1190,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 19장 학습률 과대 실험: ⑤까지 마친 뒤 learningRate 0.1 로 다시 학습해도 임시 학습이라 ⑤ 결과·⑨ 잠금은 그대로
     await page.getByRole("button", { name: "4단계 학습" }).click();
-    await expect(page.getByText("미션: learningRate를 0.1로", { exact: false })).toBeVisible(); // ⑤ 채점 뒤라 이제 보인다
-    await configCell.fill("const config = { epochs: 5, learningRate: 0.1 };");
+    await expect(page.getByText("미션: learning_rate를 0.1로", { exact: false })).toBeVisible(); // ⑤ 채점 뒤라 이제 보인다
+    await configCell.fill('config = {"epochs": 5, "learning_rate": 0.1}');
     await page.getByRole("button", { name: "다시 실행" }).click();
     await expect(page.getByText("실험 학습이라 ⑤에서 채점한 내 모델은 그대로예요.")).toBeVisible({ timeout: 60_000 });
     expect((await readState(page)).yolo_tests).toHaveLength(50);
@@ -1472,7 +1479,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const runCellBtn = configCell.locator("xpath=ancestor::div[2]").getByRole("button");
 
     // 1회차 — epochs 15, learningRate 0.001
-    await configCell.fill("const config = { epochs: 15, learningRate: 0.001 };");
+    await configCell.fill('config = {"epochs": 15, "learning_rate": 0.001}');
     await runCellBtn.click();
     await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
       timeout: 120_000,
@@ -1494,7 +1501,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.yolo_loss_runs[0].holdoutAcc).toBeUndefined();
 
     // 2회차 — 서로 다른 값(epochs 30)으로 다시 학습
-    await configCell.fill("const config = { epochs: 30, learningRate: 0.001 };");
+    await configCell.fill('config = {"epochs": 30, "learning_rate": 0.001}');
     await runCellBtn.click();
     await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
       timeout: 120_000,
@@ -2603,7 +2610,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // epoch 최소값(5)으로 빠르게 — 값은 실측치, 실험③은 이 진짜 모델로 판정한다
     const configCell = page.locator("#yolo-config-cell");
-    await configCell.fill("const config = { epochs: 5, learningRate: 0.001 };");
+    await configCell.fill('config = {"epochs": 5, "learning_rate": 0.001}');
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
       timeout: 120_000,

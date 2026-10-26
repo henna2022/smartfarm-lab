@@ -196,3 +196,12 @@ export async function seedModels(page: Page, models: Partial<Record<ExamMode, nu
     }
   }, [models, room] as const);
 }
+
+/** trainHead 가 Python(train.py)을 못 띄워 tfjs 로 학습했다는 경고를 모은다 — 학습이 끝난 뒤 빈 배열이어야 한다 */
+export function watchTfjsFallback(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("console", (m) => {
+    if (m.text().includes("tfjs 로 학습")) seen.push(m.text());
+  });
+  return seen;
+}

@@ -2,7 +2,7 @@
 
 // ━━━ STEP 2 — AI 비전 학습 (PC 레이아웃) ━━━
 //
-//   ▸ 시뮬레이션이 아니라 "진짜" 학습: 브라우저 안 TensorFlow.js 전이학습.
+//   ▸ 시뮬레이션이 아니라 "진짜" 학습: 브라우저 안 전이학습(특징 추출 TensorFlow.js, 분류층 학습 Python + NumPy — lib/trainer.ts).
 //     (Teachable Machine 과 같은 원리 — 파이프라인은 lib/trainer.ts)
 //   ▸ 특징 추출기(MobileNet v2)는 public/models/ 셀프호스팅 — 외부 네트워크 없음.
 //   ▸ 견본 이미지 출처: AI Hub 71451 「시설작물 질병 진단 이미지」 딸기(설향) 샘플의
@@ -78,7 +78,6 @@ import {
   defaultHoldCount,
   defaultValCount,
   TRAIN_MIN,
-  METRIC_JS_HINT,
 } from "./parseCells";
 import { type Curve, LossChart, AccChart, EvalAccChart, EpochLogPanel } from "./charts";
 import {
@@ -101,6 +100,7 @@ import {
   Upload,
   Lightbulb,
 } from "lucide-react";
+import { TRAIN_PY } from "@/lib/trainPy";
 
 // 타입만 가져온다 — tfjs/trainer 코드는 dynamic import 로 이 페이지에서만 로드됨
 type Trainer = typeof import("@/lib/trainer");
@@ -161,7 +161,7 @@ const LABEL_NOISE_RATIOS = [0.2, 0.4];
 const EXP_EPOCH_MS = 150; // 비교 실험 페이싱 — 본 학습(500ms)보다 빠르게, 값은 실측치 그대로
 const LR_DEFAULT = 0.001; // F3 config 셀·슬라이더의 learningRate 초기값(허용 범위는 parseCells.ts)
 // F3 config 셀의 처음 뜨는 문구 — useState 초기값과 테스트 모드 채우기(blank 판정)가 같은 값을 본다
-const CONFIG_TEMPLATE = "const config = { epochs: ___, learningRate: 0.001 };";
+const CONFIG_TEMPLATE = 'config = {"epochs": ___, "learning_rate": 0.001}';
 
 type Phase = "idle" | "train" | "done";
 // source — 이 사진이 어디서 왔는지. 썸네일 배지로 보여줘서 학생이 "내가 넣은 것"과
@@ -837,7 +837,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [configNotice, setConfigNotice] = useState<string | null>(null);
   const ta = useTestAnswers();
   // 테스트 모드 정답의 epochs 도 이 모드의 기본값으로 맞춘다(⑤ 참고 수치와 같은 조건)
-  useTestFill(configCode, setConfigCode, ta?.["yolo.config"]?.replace(/epochs: \d+/, `epochs: ${taskDef.reference.epochs}`), CONFIG_TEMPLATE);
+  useTestFill(configCode, setConfigCode, ta?.["yolo.config"]?.replace(/"epochs": \d+/, `"epochs": ${taskDef.reference.epochs}`), CONFIG_TEMPLATE);
   // 이번 모델이 실제로 학습한 epoch — 학습 완료 후 슬라이더를 미리 움직여도(다음 실험
   // 준비) 실험 기록·저장 메타는 이 스냅샷 값으로 남는다
   const trainedEpochs = useRef(epochs);
@@ -912,11 +912,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const [lossRunAdded, setLossRunAdded] = useState(false);
   // 마지막 학습이 학습률 과대 실험(임시 학습)이었나 — ④에 「내 모델은 그대로」를 알린다
   const [trialRun, setTrialRun] = useState(false);
-  // F5(심화) — 슬라이더 옆 코드 셀. const threshold = 0.75; 형태를 %로 환산해 같은 재채점을 돌린다
-  const [thresholdCode, setThresholdCode] = useState("const threshold = 0.75;");
+  // F5(심화) — 슬라이더 옆 코드 셀. threshold = 0.75 형태(Python)를 %로 환산해 같은 재채점을 돌린다
+  const [thresholdCode, setThresholdCode] = useState("threshold = 0.75");
   const [thresholdCodeError, setThresholdCodeError] = useState<string | null>(null);
   const [thresholdCodeNotice, setThresholdCodeNotice] = useState<string | null>(null);
-  useTestFill(thresholdCode, setThresholdCode, ta?.["yolo.threshold"], "const threshold = 0.75;");
+  useTestFill(thresholdCode, setThresholdCode, ta?.["yolo.threshold"], "threshold = 0.75");
 
   // ── 실험 ③ 「AI는 어디를 봤을까」(순수 추가 — 실험①·②와 같은 카드 문법·게이트) ──
   //   ▸ 학생이 자기 학습 데이터(견본+내 사진) 중 한 장을 골라 실행 → lib/explain.ts 가
@@ -984,6 +984,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           }
         }
         await t.loadExtractor();
+        t.warmTrainer(); // ④ 학습에 쓸 Python(Pyodide·NumPy)을 미리 받아 둔다
         if (alive) {
           setAiStatus("ready");
           setAiSlow(false);
@@ -1710,7 +1711,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           if (alive()) setExpProgress([epoch, epochsUsed]);
         },
         { embeddings: valEmb, labels: valLabels },
-        EXP_EPOCH_MS // 비교 실험은 빠른 페이싱 — 값은 model.fit() 실측치 그대로
+        EXP_EPOCH_MS // 비교 실험은 빠른 페이싱 — 값은 학습 실측치 그대로
       );
       // 검증 사진을 한 장씩 직접 채점 — dispose 전에, ⑤ 평가와 같은 방식으로(기준 모델의 valResults 와 같은 규칙)
       const results: ExpResult[] = [];
@@ -2136,7 +2137,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     const v = Math.min(THRESH_MAX_PCT, Math.max(THRESH_MIN_PCT, Math.round(pct * 10) / 10));
     setThreshold(v);
     setThresholdMoved(true);
-    setThresholdCode(`const threshold = ${thresholdRatioText(v)};`);
+    setThresholdCode(`threshold = ${thresholdRatioText(v)}`);
     setThresholdCodeError(null);
     setThresholdCodeNotice(null);
   };
@@ -2677,14 +2678,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 lang,
                 <>
                   학습 사진으로 공부하고,{" "}
-                  <Term word="검증 사진" desc="학습에 쓰지 않고 epoch마다 점수만 매기는 사진이에요. 이 점수로 epoch·learningRate·판단보류 기준 같은 설정을 골라요." />
+                  <Term word="검증 사진" desc="학습에 쓰지 않고 epoch마다 점수만 매기는 사진이에요. 이 점수로 epoch·learning_rate·판단보류 기준 같은 설정을 골라요." />
                   으로 설정을 고르고,{" "}
                   <Term word="시험 사진" desc="학습에도 설정 고르기에도 쓰지 않고 ⑤에서 채점하는 사진이에요(홀드아웃). 설정을 고르는 데 쓴 사진으로 매긴 점수는 실제 실력보다 높게 나오기 쉬워요." />
                   은 마지막에 한 번만 봐요.
                 </>,
                 <>
                   Study with the training photos, pick settings with the{" "}
-                  <Term word="validation photos" desc="Photos kept out of training and only scored each epoch. Their score is what you use to pick settings such as epochs, learningRate and the hold threshold." />
+                  <Term word="validation photos" desc="Photos kept out of training and only scored each epoch. Their score is what you use to pick settings such as epochs, learning_rate and the hold threshold." />
                   , and look at the{" "}
                   <Term word="test photos" desc="Photos used neither for training nor for picking settings, graded in step 5 (the holdout). A score on photos you used to pick settings tends to come out higher than the model's real skill." />
                   {" "}only once, at the end.
@@ -2791,10 +2792,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             {pick(
               lang,
               <>
-                <b>epochs</b>는 학습 사진 전체를 몇 번 되풀이해 볼지, <b>learningRate</b>는 한 번에 가중치를 얼마나 크게 고칠지(보폭)예요.
+                <b>epochs</b>는 학습 사진 전체를 몇 번 되풀이해 볼지, <b>learning_rate</b>는 한 번에 가중치를 얼마나 크게 고칠지(보폭)예요.
               </>,
               <>
-                <b>epochs</b> is how many times to go over all the training photos; <b>learningRate</b> is how big a change
+                <b>epochs</b> is how many times to go over all the training photos; <b>learning_rate</b> is how big a change
                 each update makes to the weights (the step size).
               </>
             )}
@@ -2803,7 +2804,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           {/* F3 — epochs·learningRate를 코드 셀로 직접 써서 학습을 시작한다 */}
           <CodeCell
             id="yolo-config-cell"
-            filename="train_config.js"
+            filename="train_config.py"
             value={configCode}
             onChange={setConfigCode}
             onRun={runConfigCell}
@@ -2830,13 +2831,13 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               {pick(
                 lang,
                 <>
-                  미션: <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가{" "}
+                  미션: <b>learning_rate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가{" "}
                   <b>더 안 내려가고</b> 검증 점수가 <b>{isRipeness ? "33% 근처에 붙어요" : "50% 근처에 붙어요"}</b>.
                   보폭이 너무 커서 첫 걸음에 골짜기를 훌쩍 넘어, 모든 사진을 한 가지로만 답하는 자리로 튕겨
                   나가요. 거기서는 고칠 방향(기울기)이 거의 사라져 loss가 그대로 멈춰요.
                 </>,
                 <>
-                  Mission: raise <b>learningRate</b> to <b>0.1</b> and train again. The
+                  Mission: raise <b>learning_rate</b> to <b>0.1</b> and train again. The
                   loss <b>stops coming down</b> and the validation score{" "}
                   <b>{isRipeness ? "sticks near 33%" : "sticks near 50%"}</b>. The steps are so big that
                   the first one overshoots the valley and lands where the model gives every photo the same
@@ -2883,7 +2884,19 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             </div>
           </details>
 
-          {/* 진행 그래프·로그 — 전부 model.fit() 콜백의 진짜 loss/accuracy */}
+          {/* 실제로 도는 학습 코드(Python) — 학생이 고치지는 않고 읽기만 한다. config 의 두 값이 Model(..., learning_rate)·epoch 반복으로 들어간다 */}
+          <details className="mt-3 rounded-xl border border-brd">
+            <summary className="cursor-pointer select-none text-sm font-bold text-txt2 px-4 py-3">
+              {pick(lang, "학습 코드 보기 · train.py", "View the training code · train.py")}
+            </summary>
+            <div className="px-4 pb-4 pt-1">
+              <pre className="thin-scroll max-h-96 overflow-auto rounded-xl border border-[#334155] bg-[#0f172a] p-4 font-mono text-xs leading-relaxed text-[#e2e8f0] max-sm:text-[11px]">
+                {TRAIN_PY}
+              </pre>
+            </div>
+          </details>
+
+          {/* 진행 그래프·로그 — 전부 train.py 가 epoch 마다 계산한 진짜 loss/accuracy */}
           {curve.length > 0 && (
             <div className="mt-6">
               {trialRun && phase === "done" && (
@@ -2979,11 +2992,11 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   lang,
                   <>
                     위 코드 셀에서 <b>epochs</b>({EPOCHS_MIN}~{EPOCHS_MAX})나{" "}
-                    <b>learningRate</b>({LR_MIN}~{LR_MAX})를 바꿔 <b>세 번 이상</b> 학습해 보세요.
+                    <b>learning_rate</b>({LR_MIN}~{LR_MAX})를 바꿔 <b>세 번 이상</b> 학습해 보세요.
                   </>,
                   <>
                     Change <b>epochs</b> ({EPOCHS_MIN}-{EPOCHS_MAX}) or{" "}
-                    <b>learningRate</b> ({LR_MIN}-{LR_MAX}) in the code cell above and train at
+                    <b>learning_rate</b> ({LR_MIN}-{LR_MAX}) in the code cell above and train at
                     least <b>three times</b>.
                   </>
                 )}
@@ -2995,7 +3008,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 <caption className="sr-only">
                   {pick(
                     lang,
-                    "학습 시도 기록: 회차별 epochs, learningRate, 훈련 loss, 검증 정확도, 시험 정확도(⑤ 뒤 채움)",
+                    "학습 시도 기록: 회차별 epochs, learning_rate, 훈련 loss, 검증 정확도, 시험 정확도(⑤ 뒤 채움)",
                     "Training attempt log: epochs, learning rate, train loss, validation accuracy, and test accuracy per run"
                   )}
                 </caption>
@@ -3005,7 +3018,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       {pick(lang, "회차", "Run")}
                     </th>
                     <th scope="col" className="text-left font-semibold px-3 py-2">epochs</th>
-                    <th scope="col" className="text-left font-semibold px-3 py-2">learningRate</th>
+                    <th scope="col" className="text-left font-semibold px-3 py-2">learning_rate</th>
                     <th scope="col" className="text-left font-semibold px-3 py-2">
                       {pick(lang, "훈련 loss", "Train loss")}
                     </th>
@@ -3062,7 +3075,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 const last = lossRuns[lossRuns.length - 1];
                 return pick(
                   lang,
-                  `${lossRuns.length}번째 시도가 기록에 추가됐어요. epochs ${last.epochs}, learningRate ${last.learningRate}, 훈련 loss ${last.trainLoss}, 검증 정확도 ${last.valAcc}%.`,
+                  `${lossRuns.length}번째 시도가 기록에 추가됐어요. epochs ${last.epochs}, learning_rate ${last.learningRate}, 훈련 loss ${last.trainLoss}, 검증 정확도 ${last.valAcc}%.`,
                   `Attempt ${lossRuns.length} added to the log: epochs ${last.epochs}, learning rate ${last.learningRate}, train loss ${last.trainLoss}, validation accuracy ${last.valAcc}%.`
                 );
               })()}
@@ -3166,14 +3179,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                           lang,
                           <>
                             방금 학습의 검증 점수가 epoch마다 크게 오르내렸어요(최고 {valTop}%에서 {Math.round(valSwing * 10) / 10}%p만큼 떨어짐).
-                            learningRate가 커서 학습이 안정되지 않았어요. 지금 채점하면 이 모델이 그대로 저장돼요.{" "}
-                            <b>학습</b> 단계에서 learningRate를 0.001로 바꿔 다시 학습해 보세요.
+                            learning_rate가 커서 학습이 안정되지 않았어요. 지금 채점하면 이 모델이 그대로 저장돼요.{" "}
+                            <b>학습</b> 단계에서 learning_rate를 0.001로 바꿔 다시 학습해 보세요.
                           </>,
                           <>
                             This run&apos;s validation score swung up and down between epochs (it fell{" "}
-                            {Math.round(valSwing * 10) / 10} points from a high of {valTop}%). learningRate is too high for
+                            {Math.round(valSwing * 10) / 10} points from a high of {valTop}%). learning_rate is too high for
                             training to settle. Grading now saves this model as is. Go back to <b>Training</b> and retrain with
-                            learningRate 0.001.
+                            learning_rate 0.001.
                           </>
                         )
                       : (
@@ -3193,23 +3206,23 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                             ? pick(
                                 lang,
                                 <>
-                                  learningRate가 너무 컸을 수 있어요. 지금 채점하면 이 모델이 그대로 저장돼요.{" "}
-                                  <b>학습</b> 단계에서 learningRate를 0.001로 바꿔 다시 학습해 보세요.
+                                  learning_rate가 너무 컸을 수 있어요. 지금 채점하면 이 모델이 그대로 저장돼요.{" "}
+                                  <b>학습</b> 단계에서 learning_rate를 0.001로 바꿔 다시 학습해 보세요.
                                 </>,
                                 <>
-                                  learningRate may be too high. Grading now saves this model as is. Go back to <b>Training</b>{" "}
-                                  and retrain with learningRate 0.001.
+                                  learning_rate may be too high. Grading now saves this model as is. Go back to <b>Training</b>{" "}
+                                  and retrain with learning_rate 0.001.
                                 </>
                               )
                             : setupDiffers
                             ? pick(
                                 lang,
                                 <>
-                                  학습 설정이 기본값(epochs {ref.epochs}, learningRate {ref.learningRate})과 달라요. 지금 채점하면 이
+                                  학습 설정이 기본값(epochs {ref.epochs}, learning_rate {ref.learningRate})과 달라요. 지금 채점하면 이
                                   모델이 그대로 저장돼요. <b>학습</b> 단계에서 기본값으로 다시 학습해 보세요.
                                 </>,
                                 <>
-                                  The training settings differ from the defaults (epochs {ref.epochs}, learningRate {ref.learningRate}).
+                                  The training settings differ from the defaults (epochs {ref.epochs}, learning_rate {ref.learningRate}).
                                   Grading now saves this model as is. Go back to <b>Training</b> and retrain with the defaults.
                                 </>
                               )
@@ -3292,16 +3305,16 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       <p className="text-xs text-txt3 mt-1">
                         {pick(
                           lang,
-                          `참고: 같은 견본·설정(epoch ${ref.epochs}·learningRate ${ref.learningRate})으로 ${ref.runs}번 재면 시험 정확도가 평균 ${ref.mean}%예요(${ref.min}~${ref.max}%).`,
-                          `For reference: the same samples and settings (epoch ${ref.epochs}, learningRate ${ref.learningRate}) average ${ref.mean}% test accuracy over ${ref.runs} runs (${ref.min}% to ${ref.max}%).`
+                          `참고: 같은 견본·설정(epoch ${ref.epochs}·learning_rate ${ref.learningRate})으로 ${ref.runs}번 재면 시험 정확도가 평균 ${ref.mean}%예요(${ref.min}~${ref.max}%).`,
+                          `For reference: the same samples and settings (epoch ${ref.epochs}, learning_rate ${ref.learningRate}) average ${ref.mean}% test accuracy over ${ref.runs} runs (${ref.min}% to ${ref.max}%).`
                         )}
                       </p>
                       <p className="text-xs text-txt3 mt-1">
                         {refDiff
                           ? pick(
                               lang,
-                              `이번엔 ${{ settings: "학습 설정(epoch·learningRate)을 바꿔서", photos: "견본 말고 사진을 더 넣어서", tests: "시험 문제를 다르게 골라서" }[refDiff]} 조건이 달라 그대로 비교하긴 어려워요.`,
-                              `This run used different conditions (${{ settings: "changed epoch or learningRate", photos: "added photos beyond the samples", tests: "a different test set" }[refDiff]}), so it can't be compared directly.`
+                              `이번엔 ${{ settings: "학습 설정(epoch·learning_rate)을 바꿔서", photos: "견본 말고 사진을 더 넣어서", tests: "시험 문제를 다르게 골라서" }[refDiff]} 조건이 달라 그대로 비교하긴 어려워요.`,
+                              `This run used different conditions (${{ settings: "changed epoch or learning_rate", photos: "added photos beyond the samples", tests: "a different test set" }[refDiff]}), so it can't be compared directly.`
                             )
                           : finalAcc >= ref.min
                           ? pick(lang, `내 점수 ${finalAcc}%도 이 범위 안이에요.`, `Your ${finalAcc}% is within that range.`)
@@ -3519,15 +3532,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 </p>
                 <CodeCell
                   id="yolo-precision-cell"
-                  filename="precision.js"
+                  filename="precision.py"
                   prefixLines={[
-                    pick(lang, `// 내 결과: tp = ${TP}, fp = ${FP}`, `// my result: tp = ${TP}, fp = ${FP}`),
+                    pick(lang, `# 내 결과: tp = ${TP}, fp = ${FP}`, `# my result: tp = ${TP}, fp = ${FP}`),
                     pick(
                       lang,
-                      "// 목표 수식(수학): precision = tp / (tp + fp)",
-                      "// target formula (math): precision = tp / (tp + fp)"
+                      "# 목표 수식(수학): precision = tp / (tp + fp)",
+                      "# target formula (math): precision = tp / (tp + fp)"
                     ),
-                    METRIC_JS_HINT[lang],
                   ]}
                   value={precisionCode}
                   onChange={setPrecisionCode}
@@ -3557,19 +3569,18 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   <div className="mt-5">
                     <CodeCell
                       id="yolo-recall-cell"
-                      filename="recall.js"
+                      filename="recall.py"
                       prefixLines={[
                         pick(
                           lang,
-                          (isRipeness ? `// 내 결과: tp = ${TP}, fn = ${FN}   (fn = 다 익은 딸기인데 아직이라고 놓친 장수)` : `// 내 결과: tp = ${TP}, fn = ${FN}   (fn = 진짜 병인데 건강하다고 놓친 장수)`),
-                          (isRipeness ? `// my result: tp = ${TP}, fn = ${FN}   (fn = ripe but called not yet)` : `// my result: tp = ${TP}, fn = ${FN}   (fn = truly diseased but called healthy)`)
+                          (isRipeness ? `# 내 결과: tp = ${TP}, fn = ${FN}   (fn = 다 익은 딸기인데 아직이라고 놓친 장수)` : `# 내 결과: tp = ${TP}, fn = ${FN}   (fn = 진짜 병인데 건강하다고 놓친 장수)`),
+                          (isRipeness ? `# my result: tp = ${TP}, fn = ${FN}   (fn = ripe but called not yet)` : `# my result: tp = ${TP}, fn = ${FN}   (fn = truly diseased but called healthy)`)
                         ),
                         pick(
                           lang,
-                          "// 목표 수식(수학): recall = tp / (tp + fn)",
-                          "// target formula (math): recall = tp / (tp + fn)"
+                          "# 목표 수식(수학): recall = tp / (tp + fn)",
+                          "# target formula (math): recall = tp / (tp + fn)"
                         ),
-                        METRIC_JS_HINT[lang],
                       ]}
                       value={recallCode}
                       onChange={setRecallCode}
@@ -3601,19 +3612,18 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   <div className="mt-5">
                     <CodeCell
                       id="yolo-f1-cell"
-                      filename="f1.js"
+                      filename="f1.py"
                       prefixLines={[
                         pick(
                           lang,
-                          "// precision·recall 은 위에서 구한 값이에요",
-                          "// precision and recall are the values you computed above"
+                          "# precision·recall 은 위에서 구한 값이에요",
+                          "# precision and recall are the values you computed above"
                         ),
                         pick(
                           lang,
-                          "// 목표 수식(수학): f1 = 2 * precision * recall / (precision + recall)",
-                          "// target formula (math): f1 = 2 * precision * recall / (precision + recall)"
+                          "# 목표 수식(수학): f1 = 2 * precision * recall / (precision + recall)",
+                          "# target formula (math): f1 = 2 * precision * recall / (precision + recall)"
                         ),
-                        METRIC_JS_HINT[lang],
                       ]}
                       value={f1Code}
                       onChange={setF1Code}
@@ -4086,12 +4096,12 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   <p className="text-xs font-bold text-txt3 mb-1.5">{pick(lang, "또는 코드로", "Or in code")}</p>
                   <CodeCell
                     id="yolo-threshold-cell"
-                    filename="threshold.js"
+                    filename="threshold.py"
                     prefixLines={[
                       pick(
                         lang,
-                        `// 기준은 0~1 사이 비율로 써요 (0.75 = 75%) · 허용 범위 ${THRESH_MIN_PCT / 100} ~ ${THRESH_MAX_PCT / 100}`,
-                        `// write the threshold as a 0-1 ratio (0.75 = 75%) · allowed ${THRESH_MIN_PCT / 100} - ${THRESH_MAX_PCT / 100}`
+                        `# 기준은 0~1 사이 비율로 써요 (0.75 = 75%) · 허용 범위 ${THRESH_MIN_PCT / 100} ~ ${THRESH_MAX_PCT / 100}`,
+                        `# write the threshold as a 0-1 ratio (0.75 = 75%) · allowed ${THRESH_MIN_PCT / 100} - ${THRESH_MAX_PCT / 100}`
                       ),
                     ]}
                     value={thresholdCode}
