@@ -303,7 +303,7 @@ function transferHtml() {
       <div style="flex:none;font:800 ${Math.round(ICONSZ * 0.7)}px 'Paperlogy';color:${G1};">+</div>
       <div style="flex:1;background:#fff;border:1.5px solid ${G4};border-radius:16px;padding:26px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
         ${icon("ai", ICONSZ * 0.75, G1)}
-        <div style="font:700 ${LABEL}px/1.35 'Paperlogy';color:${INK};word-break:keep-all;">오늘 새로 가르치는 판단기</div>
+        <div style="font:700 ${LABEL}px/1.35 'Paperlogy';color:${INK};word-break:keep-all;">오늘 새로 가르치는 판별기</div>
       </div>
       <div style="flex:none;font:800 ${Math.round(ICONSZ * 0.7)}px 'Paperlogy';color:${G1};">=</div>
       <div style="flex:1.4;background:${G1};border-radius:16px;padding:26px 16px;display:flex;align-items:center;justify-content:center;text-align:center;">
