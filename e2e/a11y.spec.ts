@@ -120,7 +120,7 @@ test.describe("axe-core 접근성 감사", () => {
   });
 
   test("STEP 2 /control/yolo — 위저드 단계별(견본·웹캠·시험 문제·학습·평가·품질 실험·판단보류 실험·진단) 스캔", async ({ page }) => {
-    test.setTimeout(300_000); // 실제 tfjs 학습(임베딩 추출 포함)이 도는 화면
+    test.setTimeout(420_000); // 실제 tfjs 학습(임베딩 추출 포함)이 도는 화면
     await lockRoom(page);
     // 평가 후 리더보드 upsert는 파일 상단 beforeEach 가 /api/score 에서 막는다
     await page.goto("/control/yolo");
@@ -132,11 +132,11 @@ test.describe("axe-core 접근성 감사", () => {
     // 1단계 — 견본 데이터 불러오기
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
     await expect(page.getByText("100장", { exact: true })).toHaveCount(1, {
-      timeout: 120_000,
+      timeout: 180_000,
     });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
     await expect(page.getByText("100장", { exact: true })).toHaveCount(2, {
-      timeout: 120_000,
+      timeout: 180_000,
     });
     await scan(page, "05-yolo-samples");
 

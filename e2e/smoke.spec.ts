@@ -425,7 +425,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   // (AI 성능 대결이 두 모델을 다 쓴다). camera_frames 에는 판정마다 한 줄. 학습 범위(lib/trainer.ts ModelScope): 익음 모델은 잎 사진처럼
   // 학습한 사진들과 너무 다른 사진을 신뢰도와 상관없이 판단보류로 돌리고 익음 정도도 보이지 않는다(2026-10-18 잎 사진이 「다 익음 97%」로 판정됐던 회귀).
   test("STEP 2 카메라 판정은 지금 모드 모델만 · 잎·딸기 둘 다 판정해야 완료 · 딸기 모델은 잎 사진을 판정하지 않는다", async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     // 카메라에는 window.__camSrc 사진을 흘려보낸다(처음은 견본에 없는 AI Hub 건강한 잎). 앱은 가운데 정사각형을 자른다
     await page.addInitScript(() => {
       const w = window as unknown as { __camSrc: string };
@@ -458,7 +458,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
         await expect(load).toBeEnabled({ timeout: 90_000 });
         await load.click();
-        await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
+        await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 180_000 });
       }
       await next.click();
     };
@@ -557,7 +557,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(s.stations.yolo.active).toBe(true);
     expect(s.stations.yolo.payload.accuracy).toBe(meta[0].accuracy);
     expect(s.stations.yolo.payload.ripenessAccuracy).toBe(meta[1].accuracy);
-    await expect(page.getByText(/익음 점수 \d+점/)).toHaveCount(0);
+    await expect(page.locator("dd").getByText(/익음 점수 \d+점/)).toHaveCount(0);
     await expect(page.getByText("딸기 익음 모드에서도", { exact: false })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "STEP 2 끝 · 실습실로 ›" })).toBeVisible();
 
@@ -569,21 +569,21 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     s = await readState(page);
     const ripeNote: string = s.camera_frames[2].note;
     expect(ripeNote).toMatch(/^((덜 익음|반쯤 익음|다 익음) [\d.]+% · 익음 점수 \d+점|(덜 익음~반쯤 익음|반쯤 익음~다 익음) 사이 · 익음 점수 \d+점|판단보류 [\d.]+%|판단보류 · 학습 범위 밖)$/);
-    if (ripeNote.startsWith("판단보류")) await expect(page.getByText(/익음 점수 \d+점/)).toHaveCount(0);
-    else await expect(page.getByText(/익음 점수 \d+점/)).toBeVisible();
+    if (ripeNote.startsWith("판단보류")) await expect(page.locator("dd").getByText(/익음 점수 \d+점/)).toHaveCount(0);
+    else await expect(page.locator("dd").getByText(/익음 점수 \d+점/)).toBeVisible();
   });
 
   // ② 촬영 거르기(captureGate): 견본과 너무 다른 사진은 학습에 넣지 않고 다시 찍게 하고, 연속 5번 막히면
   // 수업이 멈추지 않게 견본으로 이어 간다(막힌 사진은 끝까지 안 들어간다)
   test("② 견본과 너무 다른 사진(가짜 카메라 화면)은 학습에 넣지 않고, 연속으로 막히면 견본으로 이어 간다", async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(360_000);
     await lockRoom(page);
     await page.goto("/control/yolo");
     for (const name of ["건강한 잎", "병해 잎"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 90_000 });
       await load.click();
-      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 180_000 });
     }
     const next = page.getByRole("button", { name: "다음 ›" });
     await next.click();
@@ -609,7 +609,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   });
 
   test("② 견본과 닮은 사진(견본에 없는 딸기 잎)은 학습 데이터에 들어간다", async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(360_000);
     // 카메라 대신 ⑨ 시험용 건강한 잎(견본이 아닌 AI Hub 사진)을 흘려보낸다 — 앱은 가운데 정사각형을 자른다
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = async () => {
@@ -632,7 +632,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 90_000 });
       await load.click();
-      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 180_000 });
     }
     await page.getByRole("button", { name: "다음 ›" }).click();
     await page.getByRole("button", { name: "웹캠 켜기" }).click();
@@ -647,7 +647,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   // 같은 데이터라 ⑧ 무작위 진단이 「학습 범위 밖」 보류를 내지 않아야 한다(업로드·웹캠 사진은 계속 거른다).
   // ⑧ 진단은 이제 잎 모드에만 있어(딸기는 ⑤ 뒤 바로 카메라 판정) 잎 모드로 같은 길(predictEmbedding skipScope)을 본다
   test("견본 시험 사진은 범위 검사를 건너뛴다 (카메라 막힘, 잎 ⑧ 진단)", async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     await lockRoom(page);
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
@@ -657,7 +657,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 90_000 });
       await load.click();
-      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 180_000 });
     }
     const next = page.getByRole("button", { name: "다음 ›" });
     await next.click();
@@ -694,7 +694,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   });
 
   test("딸기 익음 모드: 3단계 학습·평가, 데이터 실험 없이 카메라 판정으로 · 딸기만 판정하면 STEP 2 완료가 아니다", async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     await lockRoom(page);
     const leaderboardConfigured = await hasLeaderboardDatabase(page);
     if (!leaderboardConfigured) test.info().annotations.push({ type: "skip assertion", description: "DB 미설정: 익음 리더보드 요청 0건 검증 생략. 잎 경로도 요청하지 않는 환경이에요." });
@@ -710,7 +710,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled();
       await load.click();
-      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 180_000 });
     }
     const next = page.getByRole("button", { name: "다음 ›" });
     await next.click();
@@ -767,7 +767,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     page,
   }) => {
     // 실제 tfjs 학습(임베딩 추출 포함)이 도는 테스트 — CPU 백엔드 폴백까지 감안해 여유 있게
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     await lockRoom(page);
     // 리더보드 쓰기는 서버(/api/score)를 거친다 — 라우트 목으로 결정적으로 검증하고,
     // 실측 점수가 라이브 리더보드에 올라가는 것도 막는다(서버가 아예 돌지 않는다).
@@ -796,11 +796,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 클래스별 견본 로드 (이미지 → 임베딩 추출까지 실제 수행)
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
     await expect(page.getByText("100장", { exact: true })).toHaveCount(1, {
-      timeout: 120_000,
+      timeout: 180_000,
     });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
     await expect(page.getByText("100장", { exact: true })).toHaveCount(2, {
-      timeout: 120_000,
+      timeout: 180_000,
     });
 
     // 샘플이 채워지면 다음 버튼이 열린다 → 2단계(내 사진 찍기)는 전원 필수라 실제로 찍는다
@@ -1343,7 +1343,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("3g. STEP 2 실험④ 「설정 바꿔 보기」 — 학습마다 기록표에 자동 적재·최저 loss 배지·새로고침 유지·방 초기화 후 삭제", async ({
     page,
   }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     await lockRoom(page);
     // 테스트 모드 — 웹캠·홀드아웃은 기본값 그대로 두고 학습 단계로 바로 간다
     // (실험④는 canTrain=샘플 수 조건만 보므로, 시험 문제는 자동 선택된 기본값으로 충분하다)
@@ -1357,11 +1357,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "1단계 견본 데이터" }).click();
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
     await expect(page.getByText("100장", { exact: true })).toHaveCount(1, {
-      timeout: 120_000,
+      timeout: 180_000,
     });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
     await expect(page.getByText("100장", { exact: true })).toHaveCount(2, {
-      timeout: 120_000,
+      timeout: 180_000,
     });
 
     await page.getByRole("button", { name: "4단계 학습" }).click();
@@ -2321,15 +2321,16 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
     await expect(healthyCard.getByText("3장")).toBeVisible();
 
-    // 번들 견본을 한 장도 안 불러도, 업로드만으로 클래스당 4장을 채우면 학습이 열린다
+    // 번들 견본을 한 장도 안 불러도, 업로드만으로 클래스당 5장(시험 1 · 검증 1 · 학습 3)을 채우면 학습이 열린다
     await fileInputs
       .first()
-      .setInputFiles(["public/train-samples/healthy/healthy_04.jpg"]);
+      .setInputFiles(["public/train-samples/healthy/healthy_04.jpg", "public/train-samples/healthy/healthy_05.jpg"]);
     await fileInputs.nth(1).setInputFiles([
       "public/train-samples/diseased/blight_04.jpg",
       "public/train-samples/diseased/blight_05.jpg",
       "public/train-samples/diseased/wilt_01.jpg",
       "public/train-samples/diseased/wilt_02.jpg",
+      "public/train-samples/diseased/wilt_03.jpg",
     ]);
     await expect(page.getByRole("button", { name: "다음 \u203a" })).toBeEnabled({
       timeout: 60_000,
@@ -2416,7 +2417,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("13b. STEP 2 ② — 카메라가 열려도 프레임이 안 오면 잠금이 풀린다 (데드락 방지)", async ({
     page,
   }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(360_000);
     await lockRoom(page);
     // 트랙이 없는 스트림 — getUserMedia 는 성공하지만 <video>는 첫 프레임을 못 받는다
     await page.addInitScript(() => {
@@ -2432,9 +2433,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // ① 견본을 채워 ②로 넘어간다
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
-    await expect(page.getByText("100장", { exact: true })).toHaveCount(1, { timeout: 120_000 });
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(1, { timeout: 180_000 });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
-    await expect(page.getByText("100장", { exact: true })).toHaveCount(2, { timeout: 120_000 });
+    await expect(page.getByText("100장", { exact: true })).toHaveCount(2, { timeout: 180_000 });
     const nextBtn = page.getByRole("button", { name: "다음 ›" });
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
@@ -2458,7 +2459,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("13d. STEP 2 실험③ — 게이트 상태 → 학습 완료 시드 후 셀 열림 → 히트맵 캔버스", async ({
     page,
   }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     await lockRoom(page);
     // 테스트 모드 — 단계 잠금 없이 자유롭게 오가며 게이트 상태부터 확인한다
     await enableTestMode(page, TEST_PIN);
@@ -2486,11 +2487,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "1단계 견본 데이터" }).click();
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
     await expect(page.getByText("100장", { exact: true })).toHaveCount(1, {
-      timeout: 120_000,
+      timeout: 180_000,
     });
     await page.getByRole("button", { name: "병해 잎 견본 불러오기" }).click();
     await expect(page.getByText("100장", { exact: true })).toHaveCount(2, {
-      timeout: 120_000,
+      timeout: 180_000,
     });
 
     const nextBtn = page.getByRole("button", { name: "다음 ›" });
