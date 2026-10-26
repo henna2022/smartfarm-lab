@@ -693,6 +693,85 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("heading", { name: "데이터 편향 찾기" })).toBeVisible();
   });
 
+  // F1 은 2TP÷(2TP+FP+FN): tp 가 0 이고 fp·fn 이 있으면 0%(예전 식 2PR÷(P+R)은 0÷0 이라 「NaN%」가 떴다).
+  // 카메라가 막힌 자리의 「견본 사진으로 판정」은 ⑤ 시험 사진에서 고른다(학습 사진이면 외운 답이 실력처럼 보인다) — manifest 를 다시 안 읽는다
+  test("STEP 2 F1 은 tp 0 이면 0% · 카메라가 막힌 자리의 견본 판정은 ⑤ 시험 사진에서 고른다", async ({ page }) => {
+    test.setTimeout(420_000);
+    await lockRoom(page);
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
+    });
+    let manifestReads = 0;
+    await page.route("**/train-samples/manifest.json", (route) => {
+      manifestReads++;
+      return route.continue();
+    });
+    await page.goto("/control/yolo");
+    for (const name of ["건강한 잎", "병해 잎"]) {
+      const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
+      await expect(load).toBeEnabled({ timeout: 90_000 });
+      await load.click();
+      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 180_000 });
+    }
+    const next = page.getByRole("button", { name: "다음 ›" });
+    await next.click();
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    await expect(next).toBeEnabled({ timeout: 30_000 });
+    await next.click();
+    await next.click();
+    await page.locator("#yolo-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
+    await page.getByRole("button", { name: "실행", exact: true }).click();
+    await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
+    await next.click();
+    await page.getByRole("button", { name: "시험 채점 시작" }).click();
+    await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
+
+    // 혼동행렬을 tp 0 · fp 3 · fn 2 로 바꿔 넣는다(다른 탭이 바꾼 것처럼 storage 이벤트로 알린다)
+    await page.evaluate((key) => {
+      const s = JSON.parse(localStorage.getItem(key)!);
+      s.yolo_tests = [
+        ...Array(3).fill({ truth: "건강", pred: "병" }),
+        ...Array(2).fill({ truth: "병", pred: "건강" }),
+        ...Array(5).fill({ truth: "건강", pred: "건강" }),
+      ];
+      const v = JSON.stringify(s);
+      localStorage.setItem(key, v);
+      window.dispatchEvent(new StorageEvent("storage", { key, newValue: v }));
+    }, STATE_KEY);
+    await expect(page.getByText("// 내 결과: tp = 0, fp = 3")).toBeVisible();
+    const runIn = (cellId: string) =>
+      page.locator(`#${cellId}`).locator("xpath=ancestor::div[1]/parent::div").getByRole("button", { name: "실행", exact: true });
+    await page.locator("#yolo-precision-cell").fill("const precision = tp / (tp + fp);");
+    await runIn("yolo-precision-cell").click();
+    await page.locator("#yolo-recall-cell").fill("const recall = tp / (tp + fn);");
+    await runIn("yolo-recall-cell").click();
+    await page.locator("#yolo-f1-cell").fill("const f1 = 2 * precision * recall / (precision + recall);");
+    await runIn("yolo-f1-cell").click();
+    await expect(page.getByText("f1 = 0%: F1은 둘 다 좋아야 높아요.")).toBeVisible();
+    await expect(page.getByText("f1 = NaN", { exact: false })).toHaveCount(0);
+
+    // ⑩ 카메라 판정까지 새로고침 없이 간다(시험 묶음은 메모리에만 있다). 웹캠이 막혀 견본 사진으로 판정 —
+    //   시험 사진에서 고르므로 manifest 를 다시 읽지 않는다
+    await next.click();
+    await page.getByRole("button", { name: /실험 ①-A 시작/ }).click();
+    await expect(next).toBeEnabled({ timeout: 120_000 });
+    await next.click();
+    await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").press("End");
+    await next.click();
+    await next.click();
+    await expect(page.getByRole("heading", { name: "데이터 편향 찾기" })).toBeVisible();
+    await page.getByRole("button", { name: "카메라 판정하기 ›" }).click();
+    await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
+    await page.getByRole("button", { name: "웹캠 켜기" }).click();
+    const fromSample = page.getByRole("button", { name: "견본 사진으로 판정" });
+    await expect(fromSample).toBeEnabled({ timeout: 60_000 });
+    manifestReads = 0;
+    await fromSample.click();
+    await expect.poll(async () => (await readState(page)).camera_frames.length, { timeout: 60_000 }).toBe(1);
+    await expect(page.getByRole("img", { name: "방금 판정한 사진" })).toBeVisible();
+    expect(manifestReads).toBe(0);
+  });
+
   test("딸기 익음 모드: 3단계 학습·평가, 데이터 실험 없이 카메라 판정으로 · 딸기만 판정하면 STEP 2 완료가 아니다", async ({ page }) => {
     test.setTimeout(420_000);
     await lockRoom(page);
@@ -935,11 +1014,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(f1Cell).toBeVisible();
     await f1Cell.fill("const f1 = 2 * precision * recall / (precision + recall);");
     await runIn("yolo-f1-cell").click();
-    await expect(page.getByText(/F1이 올라가지 않아요|F1도 나오지 않아요/)).toBeVisible();
+    await expect(page.getByText(/F1은 둘 다 좋아야 높아요|F1도 나오지 않아요/)).toBeVisible();
 
     // 위저드 6단계(데이터 품질 실험) — 실험 A를 돌리기 전에는 다음이 잠긴다
     await nextBtn.click();
-    await expect(page.getByRole("heading", { name: "실험 ① · 데이터 품질" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "실험 ① · 데이터 양과 라벨" })).toBeVisible();
     await expect(nextBtn).toBeDisabled();
 
     // 실험 A — 클래스당 4장으로 다시 학습(임시 헤드), 실측 비교 숫자가 나란히 뜬다
@@ -1116,8 +1195,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "내 모델로 판정하기" }).click();
     // 0장이면 「모두 병해라고 했어요」 문장이 나온다(보완 전 평균 0.5장이라 흔하다)
     await expect(page.getByText(/건강한 잎으로 맞혔어요|장 모두 병해라고 했어요/)).toBeVisible({ timeout: 60_000 });
+    // 골라 온 10장이라는 범위를 결과 옆에 말한다
+    await expect(page.getByText("이 10장은 AI가 틀리기 쉬운 사진을 골라 온 것이라, 건강한 잎 전체로는 약 7%만 틀려요.")).toBeVisible();
     await page.getByRole("button", { name: "생각해 봤으면 정답 보기" }).click();
     await expect(page.getByRole("heading", { name: "3. 데이터 편향" })).toBeVisible();
+    await expect(page.getByText("찍은 모양(거리·바탕·앞뒷면)", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "여러 각도로 찍은 건강한 잎 더하기" }).click();
     await expect(page.getByRole("button", { name: "여러 각도 건강한 잎 20장 더했어요" })).toBeVisible({ timeout: 60_000 });
     const addedTitle = page.getByText("건강한 잎 상자에 더한 사진 20장", { exact: true });
@@ -1125,6 +1207,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(addedTitle.locator("xpath=following-sibling::div[1]//img")).toHaveCount(20);
     await page.getByRole("button", { name: "다시 학습하고 채점하기" }).click();
     await expect(page.getByText("건강한 잎 새 사진", { exact: true })).toBeVisible({ timeout: 120_000 });
+    // 나아지지 않은 판은 다시 하라고 권하지 않는다
+    await expect(page.getByText(/찍은 모양이 다른 건강한 잎을 병해로 답하는 일이 줄었어요|학습할 때마다 결과가 조금씩 달라요/)).toBeVisible();
+    await expect(page.getByText("한 번 더 다시 학습해 보세요", { exact: false })).toHaveCount(0);
     // 다시 학습한 모델도 ⑤와 같은 길로 채점·기록된다 (실험 로그 2건, 혼동행렬은 이번 모델 50건)
     await expect.poll(async () => ((await readState(page))?.yolo_runs ?? []).length, { timeout: 30_000 }).toBe(2);
     expect((await readState(page)).yolo_tests).toHaveLength(50);
@@ -2546,8 +2631,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(
       page.getByText(/신뢰도 \d+(\.\d+)?%/).filter({ hasNotText: "히트맵이 그려졌어요" })
     ).toBeVisible();
-    // 색 설명은 방식마다 다르다: CAM 은 「그 자리만 보여 줘도 같은 답을 강하게 낸 자리」(아래에서 cam 인지 확인한다)
-    await expect(page.getByText(/그 자리만 보여 줘도 AI가 같은 답을 강하게 낸 자리예요/)).toBeVisible();
+    // 색 설명은 방식마다 다르다: CAM 은 「그 자리의 특징만으로도 같은 답을 강하게 낸 자리」(아래에서 cam 인지 확인한다)
+    await expect(page.getByText(/그 자리의 특징만으로도 AI가 같은 답을 강하게 낸 자리예요\(대략적인 위치/)).toBeVisible();
 
     // 1순위(CAM)가 됐는지 2순위(가림 실험) 폴백으로 떨어졌는지 — 알파채널 존재 여부만 보던
     // 예전 검사(캔버스가 원본 사진만으로도 항상 통과)와 달리, 실제로 판정 파이프라인(cam/

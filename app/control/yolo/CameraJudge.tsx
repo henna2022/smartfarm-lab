@@ -5,7 +5,8 @@
 //     STEP 2 완료는 page.tsx(onCameraJudged → recordCameraJudge): 잎·딸기 카메라 판정을 둘 다 한 번 이상.
 //   ▸ 판정은 camera_frames 에 한 줄 남긴다. note 문법은 예전 STEP 4 카메라와 같다(허브 표가 그대로 읽는다).
 //   ▸ 카메라를 열 수 없는 자리는 지금 모드의 견본 사진 한 장으로 판정한다 — ② 처럼 기자재 사정으로 수업이 멈추지 않게.
-//     견본은 학습 데이터와 같은 사진이라 학습 범위 검사를 건너뛴다.
+//     ③에서 뗀 시험 사진(testThumbs)에서 고른다. 학습 사진을 고르면 외운 답이 실력처럼 보인다. 시험 묶음이 없으면
+//     (새로고침 뒤 등) 견본 전체에서. 견본은 학습 데이터와 같은 묶음의 사진이라 학습 범위 검사를 건너뛴다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { insertCameraFrame, getLockedRoom, useRoomState, type CameraRow } from "@/lib/sim";
 import {
@@ -59,12 +60,15 @@ export function CameraJudge({
   room,
   task,
   onJudged,
+  testThumbs,
 }: {
   room: string;
   /** 지금 위저드의 모드 — 이 모드의 모델만 판정한다 */
   task: TaskKey;
   /** 판정했을 때 — 이 모드 모델의 홀드아웃 정확도를 넘긴다 */
   onJudged: (accuracy: number) => void;
+  /** 저장된 모델을 채점한 ⑤ 시험 사진 주소 — 카메라가 막힌 자리의 견본 판정은 여기서 고른다(없으면 견본 전체) */
+  testThumbs?: readonly string[];
 }) {
   const lang = useLang();
   const state = useRoomState(room);
@@ -147,7 +151,9 @@ export function CameraJudge({
     try {
       const t = await ensureTrainer();
       let canvas: HTMLCanvasElement;
-      if (fromSample) {
+      if (fromSample && testThumbs?.length) {
+        canvas = t.snapshotToCanvas(await t.loadImageEl(testThumbs[Math.floor(Math.random() * testThumbs.length)]));
+      } else if (fromSample) {
         const res = await fetch("/train-samples/manifest.json");
         if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
         const manifest = (await res.json()) as Record<string, string[]>;

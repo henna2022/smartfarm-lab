@@ -7,8 +7,8 @@
 //   ▸ 특징 추출기(MobileNet v2)는 public/models/ 셀프호스팅 — 외부 네트워크 없음.
 //   ▸ 견본 이미지 출처: AI Hub 71451 「시설작물 질병 진단 이미지」 딸기(설향) 샘플의
 //     YOLO 라벨 박스를 잘라낸 것 (scripts/make_train_samples.py 로 생성,
-//     public/train-samples/ 에 커밋). 건강한 잎=정상(0) 박스, 병해 잎=역병·시들음병·
-//     잎끝마름·황화 박스 중 증상이 또렷한 것.
+//     public/train-samples/ 에 커밋). 건강한 잎=정상(0) 박스, 병해 잎=흰가루병 91·시들음병 7·역병 2장
+//     (증상이 또렷한 박스).
 //   ▸ 잎 질병·딸기 익음 두 모드를 한 STEP 안에서 둘 다 학습한다. 모델은 방·모드별 IndexedDB 저장이라
 //     모드를 바꿔도 다른 모드의 모델은 남는다(lib/trainer). 위저드 위치도 모드마다 따로 둔다.
 //   ▸ 화면 구성: StepWizard(공용) — 세부 단계를 한 화면에 하나씩 크게 보여준다.
@@ -192,6 +192,11 @@ const CONFIDENCE_DESC = {
 const RIPE_RULE = {
   ko: "단계 기준: 다 익음은 전체가 빨강(꼭지 둘레만 흰 것 포함), 반쯤 익음은 빨강과 흰 부분이 함께 넓게, 덜 익음은 초록이나 흰빛이에요.",
   en: "Stage rule: ripe is red all over (white only around the stem still counts), half-ripe shows wide red and white areas together, unripe is green or whitish.",
+} as const;
+// ⑥ 결론: 줄인 판이 한두 장만 덜 맞혔을 때 붙인다(같은 판·오른 판은 이미 검증 사진 장수로 흔들림을 말한다)
+const FEW_VAL_NOISE = {
+  ko: "검증 사진이 적어 한두 장 차이는 흔들림일 수 있어요.",
+  en: "With few validation photos, a gap of one or two photos may just be noise.",
 } as const;
 // 비교 실험(⑥)에서 검증 사진을 한 장씩 채점한 결과 — 화면의 O/X 그리드·분수가
 // runQualityExp 안에서 실제로 판정한 값과 반드시 같도록, 이 결과에서 acc 를 계산한다.
@@ -2011,6 +2016,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const TN = tests.filter((t) => t.truth === taskDef.negative && t.pred === taskDef.negative).length;
   const precision = TP + FP > 0 ? Math.round((TP / (TP + FP)) * 100) : null;
   const recall = TP + FN > 0 ? Math.round((TP / (TP + FN)) * 100) : null;
+  // F1 = 2TP÷(2TP+FP+FN): 2·P·R÷(P+R)과 같은 값인데 TP=0 이어도 0÷0(NaN)이 안 된다. 분모 0(병 판정도 진짜 병도 없음)만 「-」
+  const f1Den = 2 * TP + FP + FN;
+  const f1 = f1Den > 0 ? Math.round((200 * TP) / f1Den) : null;
   // 익음 모드 3×3 혼동행렬(행=실제, 열=판정) — ⑤ 채점 결과에서 센다
   const cm3 = CLASS_DEFS.map((_, r) =>
     CLASS_DEFS.map((__, c) => evalResults.filter((x) => CLASS_DEFS.findIndex((d) => d.key === x.truthKey) === r && x.pred.classIdx === c).length)
@@ -2296,7 +2304,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epoch"
                   desc="학습 사진을 한 번씩 다 보면 1 epoch이에요. epoch 15면 학습 사진 전체를 15번 되풀이해 봐요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "단계마다 100장, 모두 300장으로도" : "200장 정도로도"} 학습이 돼요.
+                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "300장(단계마다 100장)을 학습·검증·시험으로 나눠, 학습 사진 180장과 내 사진 6장" : "200장을 학습·검증·시험으로 나눠, 학습 사진 120장과 내 사진 4장"}으로도 학습이 돼요.
               </>,
               <>
                 <b>MobileNet</b>, already trained on about 1.28 million photos, turns each photo&apos;s
@@ -2310,7 +2318,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epochs"
                   desc="One pass over every training photo is 1 epoch. With 15 epochs, the model goes over all the training photos 15 times."
                 />
-                . That&apos;s why training works with just {isRipeness ? "100 samples per stage, 300 in all" : "about 200 samples"}.
+                . That&apos;s why training works with just {isRipeness ? "180 training photos plus your 6 photos (the 300 samples, 100 per stage, are split into training, validation and test)" : "120 training photos plus your 4 photos (the 200 samples are split into training, validation and test)"}.
               </>
             )}
           </ConceptCard>
@@ -3183,12 +3191,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                             : pick(
                                 lang,
                                 <>
-                                  검증 사진이 적거나 유난히 어려우면 이렇게 나오기도 해요. 지금 채점하면 이 모델이 그대로 저장돼요.{" "}
-                                  <b>시험 문제 고르기</b> 단계에서 사진을 다시 뽑거나 견본을 더 모아 다시 학습해 볼 수 있어요.
+                                  지금 채점하면 이 모델이 그대로 저장돼요. <b>학습</b> 단계에서 학습 설정을 확인해 보세요.
                                 </>,
                                 <>
-                                  Few or unusually hard validation photos can do this. Grading now saves this model as is. Re-pick the
-                                  photos in the <b>Pick test questions</b> step, or gather more samples and retrain.
+                                  Grading now saves this model as is. Check the training settings in the <b>Training</b> step.
                                 </>
                               )}
                         </>
@@ -3594,16 +3600,16 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                         <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
-                          {TP + FP > 0 && TP + FN > 0
+                          {f1 != null
                             ? pick(
                                 lang,
-                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}%: 한쪽만 높아서는 F1이 올라가지 않아요.`,
-                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}%: F1 doesn't rise unless both are good.`
+                                `f1 = ${f1}%: F1은 둘 다 좋아야 높아요.`,
+                                `f1 = ${f1}%: F1 is high only when both are good.`
                               )
                             : pick(
                                 lang,
-                                "정밀도나 재현율 중 하나를 매길 수 없어서 F1도 나오지 않아요.",
-                                "One of precision/recall has no value, so F1 has none either."
+                                "f1 = -: 정밀도와 재현율을 둘 다 매길 수 없어서 F1도 나오지 않아요.",
+                                "f1 = -: neither precision nor recall has a value, so F1 has none either."
                               )}
                         </span>
                       </p>
@@ -3675,7 +3681,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     {
       key: "quality",
       label: pick(lang, "데이터 실험", "Data experiments"),
-      title: pick(lang, "실험 ① · 데이터 품질", "Experiment 1: Data quality"),
+      title: pick(lang, "실험 ① · 데이터 양과 라벨", "Experiment 1: Data amount and labels"),
       sub: pick(lang, "데이터의 양과 라벨이 모델 실력을 어떻게 바꾸는지 직접 실험해요", "Experiment with how data volume and labels change the model's skill"),
       ready: qualityDone,
       readyHint: pick(lang, "실험 ①-A를 한 번 돌리면 다음으로 갈 수 있어요.", "Run experiment 1-A once to move on."),
@@ -3802,7 +3808,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                           )
                         : // 위 CompareStat 과 같은 반올림으로 갈라야 위아래 문구가 엇갈리지 않는다
                         Math.round((valAccNow - expA.acc) * 10) / 10 > 0
-                        ? pick(lang, "데이터가 적으면 모델이 배울 재료가 부족해요.", "With less data, the model has less material to learn from.")
+                        ? pick(lang, "데이터가 적으면 모델이 배울 재료가 부족해요.", "With less data, the model has less material to learn from.") +
+                          (valCorrectNow - expA.results.filter((r) => r.ok).length <= 2 ? " " + FEW_VAL_NOISE[lang] : "")
                         : Math.round((valAccNow - expA.acc) * 10) / 10 === 0
                         ? pick(
                             lang,
@@ -3818,8 +3825,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     {valAccNow - expA.acc < 5 && expA.trainThumbs.length < trainCount && (
                       <p className="text-sm text-txt2 mt-2 leading-relaxed">
                         {pick(lang,
-                          "특징 추출기(MobileNet)는 이미 많은 사진으로 배워 두어 적은 사진으로도 꽤 맞혀요. 이를 전이학습이라고 해요.",
-                          "MobileNet has already learned from many photos, so it classifies fairly well with few new ones. This is transfer learning.")}
+                          "특징 추출기(MobileNet)는 이미 많은 사진으로 배워 두어 적은 사진으로도 꽤 맞혀요. 이렇게 미리 학습한 모델의 능력을 다른 과제에 옮겨 쓰는 방법을 전이학습이라고 해요.",
+                          "MobileNet has already learned from many photos, so it classifies fairly well with few new ones. Reusing what a trained model learned for a different task like this is transfer learning.")}
                       </p>
                     )}
                   </>
@@ -3899,7 +3906,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                       <Eye className="w-4 h-4 shrink-0 mt-0.5" />{" "}
                       {Math.round((valAccNow - expB.acc) * 10) / 10 > 0
-                        ? pick(lang, "잘못된 라벨은 모델을 헷갈리게 해요.", "Wrong labels confuse the model.")
+                        ? pick(lang, "잘못된 라벨은 모델을 헷갈리게 해요.", "Wrong labels confuse the model.") +
+                          (valCorrectNow - expB.results.filter((r) => r.ok).length <= 2 ? " " + FEW_VAL_NOISE[lang] : "")
                         : pick(
                             lang,
                             `이번 판은 ${Math.round((valAccNow - expB.acc) * 10) / 10 === 0 ? "두 모델의 점수가 같았어요" : "라벨을 오염한 쪽이 더 나았어요"}. 검증 사진이 ${valResults.length}장뿐이라 한 장에 ${Math.round((100 / Math.max(1, valResults.length)) * 10) / 10}%p씩 움직이고, 여러 번 돌리면 대체로 라벨이 맞는 쪽이 유리해요.`,
@@ -3915,7 +3923,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           {/* 실험 기록 — 방별 스토어에 저장돼 새로고침에도 남는다 */}
           {qualityRuns.length > 0 && (
             <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-              <h3 className="text-base font-extrabold mb-2">{pick(lang, "실험 기록: 데이터 품질", "Experiment log: data quality")}</h3>
+              <h3 className="text-base font-extrabold mb-2">{pick(lang, "실험 기록: 데이터 양과 라벨", "Experiment log: data amount and labels")}</h3>
               <div className="overflow-hidden rounded-xl border border-brd max-w-xl">
                 <table className="w-full text-sm">
                   <thead>
@@ -4240,7 +4248,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         <span>
                           {camResult.method === "occlusion"
                             ? pick(lang, "빨간 곳일수록 그 자리를 가렸을 때 점수가 크게 떨어진 자리예요(사진 안에서 비교한 값).", "The redder the spot, the more the score dropped when that spot was covered (compared within this photo).")
-                            : pick(lang, "빨간 곳일수록 그 자리만 보여 줘도 AI가 같은 답을 강하게 낸 자리예요(사진 안에서 비교한 값).", "The redder the spot, the more strongly the AI gave the same answer when shown only that spot (compared within this photo).")}
+                            : pick(lang, "빨간 곳일수록 그 자리의 특징만으로도 AI가 같은 답을 강하게 낸 자리예요(대략적인 위치, 사진 안에서 비교한 값).", "The redder the spot, the more strongly the features at that spot alone pushed the AI to the same answer (a rough location, compared within this photo).")}
                         </span>
                       </p>
                       <p className="text-xs text-txt3 mt-2">
@@ -4493,20 +4501,27 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         {biasBefore.correct === 0
                           ? pick(
                               lang,
-                              `${biasBefore.results.length}장 모두 병해라고 했어요. 멀쩡한 잎에 약을 치게 되는 셈이에요.`,
-                              `It called all ${biasBefore.results.length} diseased, so healthy leaves would get sprayed.`
+                              `${biasBefore.results.length}장 모두 병해라고 했어요. 이 사진들에서는 멀쩡한 잎에 약을 치게 되는 셈이에요.`,
+                              `It called all ${biasBefore.results.length} diseased, so on these photos healthy leaves would get sprayed.`
                             )
                           : biasBefore.correct < biasBefore.results.length
                           ? pick(
                               lang,
-                              `${biasBefore.results.length}장 중 ${biasBefore.correct}장만 건강한 잎으로 맞혔어요. 멀쩡한 잎에 약을 치게 되는 셈이에요.`,
-                              `Only ${biasBefore.correct} of ${biasBefore.results.length} were called healthy, so healthy leaves would get sprayed.`
+                              `${biasBefore.results.length}장 중 ${biasBefore.correct}장만 건강한 잎으로 맞혔어요. 이 사진들에서는 멀쩡한 잎에 약을 치게 되는 셈이에요.`,
+                              `Only ${biasBefore.correct} of ${biasBefore.results.length} were called healthy, so on these photos healthy leaves would get sprayed.`
                             )
                           : pick(
                               lang,
                               `${biasBefore.results.length}장을 모두 건강한 잎으로 맞혔어요. 아래에서 견본 두 상자가 병 말고 무엇이 다른지 찾아봐요.`,
                               `All ${biasBefore.results.length} were called healthy. Below, look for what else differs between the two sample boxes.`
                             )}
+                      </p>
+                      <p className="text-xs text-txt3 mt-2">
+                        {pick(
+                          lang,
+                          `이 ${biasBefore.results.length}장은 AI가 틀리기 쉬운 사진을 골라 온 것이라, 건강한 잎 전체로는 약 7%만 틀려요.`,
+                          `These ${biasBefore.results.length} were picked because AI tends to get them wrong; on healthy leaves overall, it gets only about 7% wrong.`
+                        )}
                       </p>
                     </>
                   )}
@@ -4574,16 +4589,15 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       {pick(
                         lang,
                         <>
-                          건강한 잎 견본은 <b>잎이나 포기를 정면에서 반듯하게</b> 찍은 사진이 많고, 병해 잎 견본은{" "}
-                          <b>가까이·비스듬히</b> 찍은 사진이 많아요. 그래서 내 모델이 병의 흔적보다{" "}
-                          <b>「반듯하게 찍힌 잎이면 건강」</b>이라는 지름길을 배웠을 수 있어요. 이렇게 학습 데이터가 한쪽으로
+                          견본 두 상자는 병 말고도 <b>찍은 모양(거리·바탕·앞뒷면)</b>과 <b>찍은 곳·때</b>가 달라요. 건강한 잎
+                          견본은 잎이나 포기를 정면에서 반듯하게 찍은 사진이 많고, 병해 잎 견본은 가까이·비스듬히 찍은 사진이
+                          많아요. 그래서 내 모델이 병의 흔적보다 이런 차이에 기댔을 가능성이 커요. 이렇게 학습 데이터가 한쪽으로
                           치우쳐 AI가 엉뚱한 기준을 배우는 걸 <b>데이터 편향</b>이라고 해요.
                         </>,
                         <>
-                          {"Many healthy samples show "}<b>{"a leaf or whole plant shot straight on"}</b>
-                          {", while many diseased samples are "}<b>{"close-ups taken at an angle"}</b>
-                          {". So your model may have leaned on the framing more than on signs of disease, learning the shortcut "}<b>{"a neatly framed leaf means healthy"}</b>
-                          {". When training data leans one way and the AI learns the wrong rule, that is "}
+                          {"Apart from the disease, the two sample boxes also differ in "}<b>{"how the photos were shot (distance, background, front or back of the leaf)"}</b>
+                          {" and "}<b>{"where and when"}</b>
+                          {" they were taken. Many healthy samples show a leaf or whole plant shot straight on, while many diseased samples are close-ups taken at an angle. So your model most likely leaned on these differences more than on signs of disease. When training data leans one way and the AI learns the wrong rule, that is "}
                           <b>{"data bias"}</b>{"."}
                         </>
                       )}
@@ -4608,7 +4622,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                         </>,
                         <>
                           {"Add "}<b>{"healthy leaves shot from many angles"}</b>
-                          {" to the healthy box. Framing alone no longer separates the boxes well, so the AI is more likely to look at signs of disease."}
+                          {" to the healthy box. The way photos were shot no longer separates the boxes well on its own, so the AI is more likely to look at signs of disease."}
                         </>
                       )}
                     </p>
@@ -4673,13 +4687,13 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                           {biasAfter.correct > biasBefore.correct
                             ? pick(
                                 lang,
-                                "구도가 다른 건강한 잎을 병해로 답하는 일이 줄었어요. 건강한 잎이 늘어 AI가 건강 쪽으로 기운 효과도 섞여 있을 수 있어요.",
-                                "Fewer healthy leaves framed differently were called diseased. Part of this may also be the AI leaning toward healthy now that there are more healthy photos."
+                                "찍은 모양이 다른 건강한 잎을 병해로 답하는 일이 줄었어요. 건강한 잎이 늘어 AI가 건강 쪽으로 기운 효과와, 더한 사진이 새 사진과 같은 시기의 비슷한 농장 사진이라 익숙해진 효과도 섞여 있을 수 있어요.",
+                                "Fewer healthy leaves shot differently were called diseased. Part of this may be the AI leaning toward healthy now that there are more healthy photos, and part may be familiarity: the added photos come from similar farms at the same time as the new photos."
                               )
                             : pick(
                                 lang,
-                                "이번에는 크게 나아지지 않았어요. 한 번 더 다시 학습해 보세요.",
-                                "It didn't improve much this time. Try training once more."
+                                "보충 뒤에 건강한 잎으로 맞힌 장수가 보충 전보다 늘지 않았어요. 학습할 때마다 결과가 조금씩 달라요.",
+                                "After adding the photos, no more leaves were called healthy than before. Results vary a little each time you train."
                               )}
                         </p>
                         {biasBefore.acc != null && biasAfter.acc != null && biasAfter.acc < biasBefore.acc && holdout.length > 0 && (
@@ -4710,7 +4724,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         : pick(lang, "웹캠 한 장을 잎 모델이 판정해요", "The leaf model judges one webcam shot"),
       content: (
         <div className="space-y-4">
-          <CameraJudge room={room} task={task} onJudged={onCameraJudged} />
+          <CameraJudge room={room} task={task} onJudged={onCameraJudged} testThumbs={evaluated ? holdout.map((h) => h.sample.thumb) : undefined} />
           {active ? (
             <DoneNote>{pick(lang, "STEP 2를 마쳤어요.", "STEP 2 is done.")}</DoneNote>
           ) : (

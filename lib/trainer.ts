@@ -8,7 +8,7 @@
 //       ② 임베딩 위에 작은 dense 헤드(64 → 클래스 수)를 model.fit() 으로 학습
 //   ▸ 특징 추출기 가중치는 public/models/ 에 셀프호스팅 — 런타임에 외부
 //     네트워크(tfhub/CDN)로 절대 나가지 않는다 (과학관 방화벽 안전).
-//     출처: TF-Hub imagenet/mobilenet_v2_050_224/feature_vector/3 (uint8 양자화, 약 2.8MB)
+//     출처: TF-Hub imagenet/mobilenet_v2_050_224/feature_vector/3 (float32, 약 2.7 MB)
 //   ▸ 학습된 헤드는 방 번호·모드(잎·딸기)별 IndexedDB 에 저장 → 카메라 판정에서 재사용.
 //   ▸ tfjs 는 이 모듈을 dynamic import 하는 페이지에서만 로드된다 (초기 번들 제외).
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
