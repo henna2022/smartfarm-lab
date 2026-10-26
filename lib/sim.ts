@@ -59,7 +59,7 @@ export interface YoloQualityRun {
   baseAcc: number; // 기준(전체 데이터) 검증 정확도 % (2026-10-25 전 저장분은 시험 사진 점수)
   expAcc: number; // 실험 조건 검증 정확도 %
   at: string; // ISO 시각
-} // STEP2 데이터 품질 실험 기록
+} // STEP2 데이터 양과 라벨 실험 기록
 export interface YoloLossRun {
   epochs: number;
   learningRate: number;
@@ -81,7 +81,7 @@ export interface RoomState {
   camera_frames: CameraRow[]; // STEP 2 마지막 카메라 판정
   yolo_runs: YoloRun[]; // STEP2 실험 로그(에폭별 정확도)
   yolo_tests: YoloTest[]; // STEP2 혼동행렬(정답 vs 예측)
-  yolo_quality: YoloQualityRun[]; // STEP2 데이터 품질 실험(데이터 양·라벨 오염)
+  yolo_quality: YoloQualityRun[]; // STEP2 데이터 양과 라벨 실험(데이터 양·라벨 오염)
   yolo_loss_runs: YoloLossRun[]; // STEP2 실험④ 「설정 바꿔 보기」 기록표
   quiz: { score: number; total: number; at: string } | null; // 마무리 골든벨 퀴즈 결과
   gpio_guesses: Record<string, string>; // STEP3 GPIO 탐구 — 핀 번호별 학생 추측
@@ -371,7 +371,7 @@ export function clearYoloRuns(room: string) {
   save(room, { ...s, yolo_runs: [] });
 }
 
-// ━━━ STEP2: 데이터 품질 실험 기록(데이터 양·라벨 오염 비교) ━━━
+// ━━━ STEP2: 데이터 양과 라벨 실험 기록(데이터 양·라벨 오염 비교) ━━━
 export function addYoloQuality(room: string, q: YoloQualityRun) {
   const s = load(room);
   // 예전 저장분에는 yolo_quality가 없을 수 있다 (load 병합으로 기본값이 채워지지만 방어)

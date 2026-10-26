@@ -158,7 +158,8 @@ function evaluate(test, probs, numClasses) {
     const truth = test[i].label;
     matrix[truth][predicted]++;
     if (truth === predicted) correct++;
-    const isHeld = row[predicted] < HOLD_THRESHOLD;
+    // 앱과 같은 규칙(lib/trainer.ts predictEmbedding): 신뢰도를 0.1% 단위로 반올림한 뒤 기준과 비교한다
+    const isHeld = Math.round(row[predicted] * 1000) < Math.round(HOLD_THRESHOLD * 1000);
     if (isHeld) held++; else if (truth === predicted) decidedCorrect++;
     // 구간 판정(3단계): 확신도는 낮아도 이웃 두 단계에 확률이 몰렸으면 「A~B 사이」로 답한다(학습 범위 검사는 뺀 값)
     if (isHeld && numClasses === 3) {

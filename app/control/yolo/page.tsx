@@ -13,7 +13,7 @@
 //     모드를 바꿔도 다른 모드의 모델은 남는다(lib/trainer). 위저드 위치도 모드마다 따로 둔다.
 //   ▸ 화면 구성: StepWizard(공용) — 세부 단계를 한 화면에 하나씩 크게 보여준다.
 //     잎: ① 견본 데이터 → ② 웹캠으로 내 사진 찍기(필수 · 건강한 잎 4장) → ③ 시험 문제 고르기(학습·검증·시험) → ④ 학습
-//     → ⑤ 시험 평가(홀드아웃) → ⑥ 데이터 품질 실험(양·라벨 오염 비교) → ⑦ 판단보류 기준 실험 → ⑧ 진단
+//     → ⑤ 시험 평가(홀드아웃) → ⑥ 데이터 양과 라벨 실험(양·라벨 오염 비교) → ⑦ 판단보류 기준 실험 → ⑧ 진단
 //     → ⑨ 데이터 편향 찾기 → ⑩ 카메라 판정
 //     딸기: ① ~ ⑤(② 는 단계마다 2장) → ⑥ 카메라 판정 — 데이터 실험은 시간상 잎 모드에서만 한다
 //   ▸ 마지막 카메라 판정(CameraJudge)은 웹캠 한 장을 지금 모드의 모델만 판정한다. 그 모드 모델만 있으면 찍을 수 있고,
@@ -202,8 +202,9 @@ const FEW_VAL_NOISE = {
 // runQualityExp 안에서 실제로 판정한 값과 반드시 같도록, 이 결과에서 acc 를 계산한다.
 type ExpResult = { thumb: string; truthKey: ClassKey; classIdx: number; ok: boolean };
 // ⑨ 편향 찾기: 비스듬히 찍힌 건강한 잎 새 사진을 판정한 결과. correct = 건강한 잎으로 맞힌 장수,
-//   acc = 그 판정을 한 모델의 ⑤ 시험 문제 정확도(전후 비교가 다른 모델 숫자와 섞이지 않게 함께 둔다)
-type BiasRun = { results: ExpResult[]; correct: number; acc: number | null };
+//   acc = 그 판정을 한 모델의 ⑤ 시험 문제 정확도(전후 비교가 다른 모델 숫자와 섞이지 않게 함께 둔다),
+//   held = 병해로 고른 사진 가운데 실제 진단이면 판단보류(pred.hold: 기준 미만이거나 학습 범위 밖)인 장수
+type BiasRun = { results: ExpResult[]; correct: number; acc: number | null; held: number };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -469,13 +470,18 @@ const withIeyo = (word: string) => word + ((word.charCodeAt(word.length - 1) - 0
 // 으로만 정보를 담아 적록색약 학생은 구분이 어렵고, 스크린리더에는 아무 위치 정보도
 // 전달되지 않는다(role="img" aria-label이 예측 클래스·신뢰도만 말했다). 격자 해상도와
 // 무관하게 3×3 영역(위/가운데/아래 × 왼쪽/가운데/오른쪽)으로 설명한다.
-function hottestRegionLabel(grid: number[][], lang: Lang): string {
+//   히트맵은 칸마다 그 칸 특징만 판별기에 따로 넣은 값이라 「AI가 본 자리」가 아니라 「가장 빨간 자리」로 말한다.
+//   칸 값이 모두 같으면 첫 칸(위쪽 왼쪽)이 뽑히므로 위치를 말하지 않는다.
+function hottestRegionText(grid: number[][], lang: Lang): string {
   let best = { r: 0, c: 0, v: -Infinity };
+  let min = Infinity;
   grid.forEach((row, r) =>
     row.forEach((v, c) => {
       if (v > best.v) best = { r, c, v };
+      if (v < min) min = v;
     })
   );
+  if (!(best.v - min >= 1e-6)) return pick(lang, "히트맵에서 두드러진 자리가 없어요", "No spot stands out on the heatmap");
   const rows = grid.length || 1;
   const cols = grid[0]?.length || 1;
   const vBand = best.r < rows / 3 ? 0 : best.r < (rows * 2) / 3 ? 1 : 2;
@@ -486,8 +492,8 @@ function hottestRegionLabel(grid: number[][], lang: Lang): string {
   const H_EN = ["left", "center", "right"];
   return pick(
     lang,
-    vBand === 1 && hBand === 1 ? "사진 한가운데" : `사진 ${V_KO[vBand]} ${H_KO[hBand]}`,
-    vBand === 1 && hBand === 1 ? "the center of the photo" : `the ${V_EN[vBand]}-${H_EN[hBand]} of the photo`
+    `히트맵에서 가장 빨간 자리는 ${withIeyo(vBand === 1 && hBand === 1 ? "사진 한가운데" : `사진 ${V_KO[vBand]} ${H_KO[hBand]}`)}`,
+    `The reddest spot on the heatmap is ${vBand === 1 && hBand === 1 ? "the center of the photo" : `the ${V_EN[vBand]}-${H_EN[hBand]} of the photo`}`
   );
 }
 
@@ -881,7 +887,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   useTestFill(recallCode, setRecallCode, ta?.["yolo.recall"]);
   useTestFill(f1Code, setF1Code, ta?.["yolo.f1"]);
 
-  // ── ⑥ 데이터 품질 실험 (임시 헤드로만 학습 — 저장 모델은 안 건드림) ──
+  // ── ⑥ 데이터 양과 라벨 실험 (임시 헤드로만 학습 — 저장 모델은 안 건드림) ──
   const [expPhase, setExpPhase] = useState<null | "A" | "B">(null);
   const [expBN, setExpBN] = useState(0); // 지금 돌고 있는 ①-B 의 오염 비율(학습 사진 대비)
   const expRunId = useRef(0);
@@ -1372,7 +1378,12 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   //   ⚠ onClick={train}처럼 그대로 이벤트 핸들러로 넘기면 클릭 이벤트가 첫 인자로 들어와
   //   버리므로, 슬라이더 쪽 버튼은 반드시 onClick={() => train()}로 감싼다.
   // 성공하면 이번 시험 문제·학습 장수를 돌려준다. ⑨에서 곧바로 evaluate() 에 넘기려고(상태 반영 전)
-  const train = async (epochsArg?: number, lrArg?: number): Promise<{ held: Held[]; trainCount: number } | null> => {
+  //   keep: ⑨ 다시 학습. 학습률이 기본값보다 커도 실험 학습(trial)으로 보지 않고 내 모델을 바꾼다
+  const train = async (
+    epochsArg?: number,
+    lrArg?: number,
+    { keep = false }: { keep?: boolean } = {}
+  ): Promise<{ held: Held[]; trainCount: number } | null> => {
     if (!canTrain) return null;
     const useEpochs = epochsArg ?? epochs;
     const useLr = lrArg ?? learningRate;
@@ -1382,7 +1393,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     // 학습률 과대 실험: ⑤ 채점까지 마친 뒤 learningRate 를 기본값보다 올려 다시 학습하면 ⑥⑦처럼 임시 학습이다.
     //   곡선만 보여 주고 헤드는 버려, ⑤에서 채점·저장한 내 모델과 ⑤~⑨ 결과·단계 잠금은 그대로 둔다.
     //   (예전엔 이 학습이 ⑤를 지워 19장 바로 다음 ⑨가 잠기고, 그대로 채점하면 망가진 모델이 STEP 4 로 갔다)
-    const trial = evaluated && useLr > LR_DEFAULT;
+    const trial = !keep && evaluated && useLr > LR_DEFAULT;
 
     setPhase("train");
     setOpError(null);
@@ -1632,7 +1643,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     setF1Checked(res.ok);
   };
 
-  // ━━━ ⑥ 데이터 품질 실험 — 같은 검증 사진으로 채점하고 학습 데이터만 바꿔 다시 학습 ━━━
+  // ━━━ ⑥ 데이터 양과 라벨 실험 — 같은 검증 사진으로 채점하고 학습 데이터만 바꿔 다시 학습 ━━━
   //   ▸ mode "A": 학습 데이터를 클래스당 EXP_PER_CLASS 장만 남긴다 (데이터 양)
   //   ▸ mode "B": 무작위 nBad 장의 라벨을 반대로 뒤집는다 (라벨 오염) — 이 실험
   //     안에서만 뒤집을 뿐, 진짜 샘플·저장 모델(IndexedDB)은 절대 바꾸지 않는다
@@ -1815,11 +1826,13 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       biasTestSet.current ??= await loadManifestImages("bias_test");
       const healthyIdx = CLASS_DEFS.findIndex((c) => c.key === "healthy");
       const results: ExpResult[] = [];
+      let held = 0;
       for (const s of biasTestSet.current) {
-        const { classIdx } = await t.predictEmbedding(head, s.emb, classNames);
+        const { classIdx, hold } = await t.predictEmbedding(head, s.emb, classNames);
         results.push({ thumb: s.thumb, truthKey: "healthy", classIdx, ok: classIdx === healthyIdx });
+        if (classIdx !== healthyIdx && hold) held++;
       }
-      const run = { results, correct: results.filter((r) => r.ok).length, acc };
+      const run = { results, correct: results.filter((r) => r.ok).length, acc, held };
       if (which === "before") setBiasBefore(run);
       else setBiasAfter(run);
     } catch {
@@ -1852,8 +1865,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
   // 내 모델(⑤에서 저장한 것)을 그대로 다시 학습 → 같은 시험 사진으로 채점·저장 → 새 사진 재판정
   const retrainForBias = async () => {
-    // 데이터만 바꿔 다시 학습한다 — 설정은 내 모델 그대로(학습률 과대 실험으로 입력칸이 0.1 이어도 0.001)
-    const fresh = await train(trainedSetup.epochs, Math.min(trainedSetup.learningRate, LR_DEFAULT));
+    // 데이터만 바꿔 다시 학습한다. 설정은 내 모델 그대로(epochs·learningRate)
+    const fresh = await train(trainedSetup.epochs, trainedSetup.learningRate, { keep: true });
     if (!fresh) return;
     const acc = await evaluate(fresh);
     if (acc != null) await runBiasTest("after", acc);
@@ -2620,7 +2633,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       key: "holdout",
       label: pick(lang, "시험 문제", "Test set"),
       title: pick(lang, "시험 문제 고르기", "Pick the test questions"),
-      sub: pick(lang, "사진을 학습 · 검증 · 시험 세 묶음으로 나눠요. 시험 사진은 눌러서 바꿀 수 있어요", "Split the photos into training, validation and test sets. Tap a photo to change the test set"),
+      sub: pick(lang, "사진을 학습 · 검증 · 시험 세 묶음으로 무작위로 나눠요", "Photos are split at random into training, validation and test sets"),
       ready: holdoutReady,
       readyHint: pick(lang, `클래스마다 시험 사진 1장 이상, 검증 사진 1장 이상, 학습 사진 ${TRAIN_MIN}장 이상을 남겨야 해요.`, `Leave at least 1 test photo, 1 validation photo and ${TRAIN_MIN} training photos per class.`),
       content: (
@@ -2633,10 +2646,15 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               lang,
               <>
                 클릭한 사진은 <b>시험</b> 배지가 붙고 학습에서 빠져요. <b>검증</b> 사진은 남은 견본에서 자동으로 채워요.
+                <br />
+                시험 사진을 보고 고르면 시험지가 치우쳐 점수를 믿기 어려워요. 바꾸려면 「무작위로 다시 뽑기」를 써요.
               </>,
               <>
                 A photo you click gets a <b>test</b> badge and leaves training. <b>Validation</b> photos are filled in
                 automatically from the remaining samples.
+                <br />
+                Picking test photos by looking at them skews the test, so the score becomes hard to trust. To change them, use
+                &quot;Re-pick randomly&quot;.
               </>
             )}
           </ConceptCard>
@@ -2945,7 +2963,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           )}
         </div>
 
-        {/* 실험 ④ 「설정 바꿔 보기」 — 순수 추가. 실험①(⑥ 데이터 품질)·②(⑦ 판단보류)·
+        {/* 실험 ④ 「설정 바꿔 보기」 — 순수 추가. 실험①(⑥ 데이터 양과 라벨)·②(⑦ 판단보류)·
             ③(⑦의 히트맵 카드)과 같은 카드 문법. 슬라이더·프리셋 같은 새 입력 위젯은 만들지
             않는다 — 학생은 위 F3 코드 셀(또는 그 슬라이더 폴백)에 직접 값을 타이핑하고,
             그 결과를 train()이 자동으로 여기 한 행씩 쌓는다(학생이 따로 적지 않는다). */}
@@ -3029,6 +3047,13 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 </tbody>
               </table>
             </div>
+            <p className="text-xs text-txt3 mt-2">
+              {pick(
+                lang,
+                "설정은 검증 정확도로 견줘요. 시험 정확도는 마지막에 채점한 판만 봐요.",
+                "Compare settings by validation accuracy. Look at test accuracy only for the last graded run."
+              )}
+            </p>
 
             {/* 새 행이 쌓일 때마다 스크린리더에 알린다 — 표 자체는 시각적으로 갱신되지만
                 포커스가 다른 곳(코드 셀)에 있을 수 있어 role="status" 로 별도 공지한다 */}
@@ -3140,7 +3165,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       ? pick(
                           lang,
                           <>
-                            방금 학습의 검증 점수가 epoch마다 크게 오르내렸어요(최고 {valTop}%에서 {Math.round(valSwing * 10) / 10}%p까지 떨어짐).
+                            방금 학습의 검증 점수가 epoch마다 크게 오르내렸어요(최고 {valTop}%에서 {Math.round(valSwing * 10) / 10}%p만큼 떨어짐).
                             learningRate가 커서 학습이 안정되지 않았어요. 지금 채점하면 이 모델이 그대로 저장돼요.{" "}
                             <b>학습</b> 단계에서 learningRate를 0.001로 바꿔 다시 학습해 보세요.
                           </>,
@@ -3600,7 +3625,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                         <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
-                          {f1 != null
+                          {f1 != null && TP === 0
+                            ? pick(
+                                lang,
+                                // 학생이 친 식은 tp 0 이면 0÷0 이라 값이 없다. 화면 0%와 엇갈리지 않게 그 까닭을 말한다
+                                `f1 = 0%: 진짜 ${isRipeness ? "다 익은 딸기" : "병해"}를 하나도 못 찾았어요. 위 식은 0÷0이 되어 값이 안 나오지만, 이럴 때 F1은 0%로 봐요.`,
+                                `f1 = 0%: it found none of the real ${isRipeness ? "ripe strawberries" : "diseased leaves"}. The formula above becomes 0÷0 here, but F1 is taken as 0%.`
+                              )
+                            : f1 != null
                             ? pick(
                                 lang,
                                 `f1 = ${f1}%: F1은 둘 다 좋아야 높아요.`,
@@ -3677,7 +3709,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         ),
     },
 
-    // ── ⑥ 데이터 품질 실험 (양·라벨 오염 비교 — 임시 헤드로만 학습) ──
+    // ── ⑥ 데이터 양과 라벨 실험 (양·라벨 오염 비교 — 임시 헤드로만 학습) ──
     {
       key: "quality",
       label: pick(lang, "데이터 실험", "Data experiments"),
@@ -3792,7 +3824,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       </p>
                     </div>
                     {/* 결론은 학생이 본 숫자에 맞춰 말한다 — 홀드아웃 장수는 학생이 직접 고르므로
-                        눈금(한 장이 움직이는 %p)을 그 장수에서 계산해 쓴다. 실제로 절반 가까이는 오르거나 같게 나온다.
+                        눈금(한 장이 움직이는 %p)을 그 장수에서 계산해 쓴다. 기본 설정 측정에서는 90번 중 86번이 낮아졌다(같음 3·높음 1, docs/reports/모델_성능_측정_20261025.md).
                         그때도 "데이터가 적으면 부족해요"만 띄우면 화면이 자기 결과와
                         모순되고, 학생은 실험을 믿지 않게 된다. */}
                     <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
@@ -4195,8 +4227,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                     <p role="status" className="sr-only">
                       {pick(
                         lang,
-                        `실험 ③ 결과: ${camPredText}${camConf == null ? "" : `, 신뢰도 ${camConf}%`}. 히트맵이 그려졌어요. AI가 가장 크게 본 자리는 ${withIeyo(hottestRegionLabel(camResult.grid, lang))}.`,
-                        `Experiment 3 result: ${camPredText}${camConf == null ? "" : `, confidence ${camConf}%`}. Heatmap generated. The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}.`
+                        `실험 ③ 결과: ${camPredText}${camConf == null ? "" : `, 신뢰도 ${camConf}%`}. 히트맵이 그려졌어요. ${hottestRegionText(camResult.grid, lang)}.`,
+                        `Experiment 3 result: ${camPredText}${camConf == null ? "" : `, confidence ${camConf}%`}. Heatmap generated. ${hottestRegionText(camResult.grid, lang)}.`
                       )}
                     </p>
                     <HeatmapCanvas
@@ -4205,8 +4237,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       opacity={camOpacity}
                       label={pick(
                         lang,
-                        `히트맵이 그려진 사진 · ${camPredText}${camConf == null ? "" : `, 신뢰도 ${camConf}%`} · AI가 가장 크게 본 자리는 ${withIeyo(hottestRegionLabel(camResult.grid, lang))}`,
-                        `Photo with heatmap overlay: ${camPredText}${camConf == null ? "" : `, confidence ${camConf}%`} · The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}`
+                        `히트맵이 그려진 사진 · ${camPredText}${camConf == null ? "" : `, 신뢰도 ${camConf}%`} · ${hottestRegionText(camResult.grid, lang)}`,
+                        `Photo with heatmap overlay: ${camPredText}${camConf == null ? "" : `, confidence ${camConf}%`} · ${hottestRegionText(camResult.grid, lang)}`
                       )}
                     />
                     <div className="min-w-0">
@@ -4471,7 +4503,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                 {/* 1. 새 사진으로 판정: 시험 점수는 높은데 실제 건강한 잎을 병해라고 한다 */}
                 <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
                   <h3 className="text-base font-extrabold mb-1.5">
-                    {pick(lang, "1. 농장 사진 가운데 견본과 구도가 다른(비스듬히·가까이 찍힌) 건강한 잎 10장", "1. 10 healthy leaves from farm photos, framed unlike the samples (tilted or close up)")}
+                    {pick(lang, "1. 농장 사진 가운데 건강한 잎 견본과 다르게(가까이·비스듬히) 찍힌 건강한 잎 10장", "1. 10 healthy leaves from farm photos, shot differently from the healthy samples (close up or tilted)")}
                   </h3>
                   <p className="text-sm text-txt2 mb-3">
                     {pick(
@@ -4516,11 +4548,20 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                               `All ${biasBefore.results.length} were called healthy. Below, look for what else differs between the two sample boxes.`
                             )}
                       </p>
+                      {biasBefore.held > 0 && (
+                        <p className="text-sm text-txt2 mt-1">
+                          {pick(
+                            lang,
+                            `다만 그중 ${biasBefore.held}장은 확신이 판단보류 기준에 못 미치거나 학습 범위 밖이라, 실제 진단에서는 판단보류로 나와요.`,
+                            `Of these, ${biasBefore.held} would come out as ${HOLD_LABEL_EN} in a real diagnosis (confidence below the threshold or outside the training range).`
+                          )}
+                        </p>
+                      )}
                       <p className="text-xs text-txt3 mt-2">
                         {pick(
                           lang,
-                          `이 ${biasBefore.results.length}장은 AI가 틀리기 쉬운 사진을 골라 온 것이라, 건강한 잎 전체로는 약 7%만 틀려요.`,
-                          `These ${biasBefore.results.length} were picked because AI tends to get them wrong; on healthy leaves overall, it gets only about 7% wrong.`
+                          `이 ${biasBefore.results.length}장은 AI가 틀리기 쉬운 사진을 골라 온 것이에요. 미리 재 본 모델들은 따로 모은 건강한 잎 9,720장 가운데 약 7%만 병해로 잘못 골랐어요.`,
+                          `These ${biasBefore.results.length} were picked because AI tends to get them wrong. Models we tested beforehand wrongly called only about 7% of a separate set of 9,720 healthy leaves diseased.`
                         )}
                       </p>
                     </>

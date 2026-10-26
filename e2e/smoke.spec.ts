@@ -747,7 +747,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await runIn("yolo-recall-cell").click();
     await page.locator("#yolo-f1-cell").fill("const f1 = 2 * precision * recall / (precision + recall);");
     await runIn("yolo-f1-cell").click();
-    await expect(page.getByText("f1 = 0%: F1은 둘 다 좋아야 높아요.")).toBeVisible();
+    // 학생 식은 tp 0 이면 0÷0 이라, 0%로 보는 까닭을 함께 말한다
+    await expect(page.getByText("f1 = 0%: 진짜 병해를 하나도 못 찾았어요. 위 식은 0÷0이 되어 값이 안 나오지만, 이럴 때 F1은 0%로 봐요.")).toBeVisible();
     await expect(page.getByText("f1 = NaN", { exact: false })).toHaveCount(0);
 
     // ⑩ 카메라 판정까지 새로고침 없이 간다(시험 묶음은 메모리에만 있다). 웹캠이 막혀 견본 사진으로 판정 —
@@ -1014,7 +1015,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(f1Cell).toBeVisible();
     await f1Cell.fill("const f1 = 2 * precision * recall / (precision + recall);");
     await runIn("yolo-f1-cell").click();
-    await expect(page.getByText(/F1은 둘 다 좋아야 높아요|F1도 나오지 않아요/)).toBeVisible();
+    await expect(page.getByText(/F1은 둘 다 좋아야 높아요|F1도 나오지 않아요|F1은 0%로 봐요/)).toBeVisible();
 
     // 위저드 6단계(데이터 품질 실험) — 실험 A를 돌리기 전에는 다음이 잠긴다
     await nextBtn.click();
@@ -1194,9 +1195,19 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("heading", { name: "데이터 편향 찾기" })).toBeVisible();
     await page.getByRole("button", { name: "내 모델로 판정하기" }).click();
     // 0장이면 「모두 병해라고 했어요」 문장이 나온다(보완 전 평균 0.5장이라 흔하다)
-    await expect(page.getByText(/건강한 잎으로 맞혔어요|장 모두 병해라고 했어요/)).toBeVisible({ timeout: 60_000 });
+    const biasResult = page.getByText(/건강한 잎으로 맞혔어요|장 모두 병해라고 했어요/);
+    await expect(biasResult).toBeVisible({ timeout: 60_000 });
+    // 병해로 고른 사진 가운데 판단보류인 장수: 있을 때만 한 줄, 장수는 병해로 고른 장수 이하
+    const biasText = (await biasResult.textContent()) ?? "";
+    const biasCorrect = /모두 병해/.test(biasText) ? 0 : /모두 건강한 잎으로/.test(biasText) ? 10 : Number(/중 (\d+)장만/.exec(biasText)?.[1]);
+    const heldLine = page.getByText(/^다만 그중 \d+장은 확신이 판단보류 기준에 못 미치거나 학습 범위 밖이라, 실제 진단에서는 판단보류로 나와요\.$/);
+    if ((await heldLine.count()) > 0) {
+      const n = Number(/그중 (\d+)장/.exec((await heldLine.textContent()) ?? "")?.[1]);
+      expect(n).toBeGreaterThan(0);
+      expect(n).toBeLessThanOrEqual(10 - biasCorrect);
+    }
     // 골라 온 10장이라는 범위를 결과 옆에 말한다
-    await expect(page.getByText("이 10장은 AI가 틀리기 쉬운 사진을 골라 온 것이라, 건강한 잎 전체로는 약 7%만 틀려요.")).toBeVisible();
+    await expect(page.getByText("이 10장은 AI가 틀리기 쉬운 사진을 골라 온 것이에요. 미리 재 본 모델들은 따로 모은 건강한 잎 9,720장 가운데 약 7%만 병해로 잘못 골랐어요.")).toBeVisible();
     await page.getByRole("button", { name: "생각해 봤으면 정답 보기" }).click();
     await expect(page.getByRole("heading", { name: "3. 데이터 편향" })).toBeVisible();
     await expect(page.getByText("찍은 모양(거리·바탕·앞뒷면)", { exact: true })).toBeVisible();
@@ -1210,6 +1221,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 나아지지 않은 판은 다시 하라고 권하지 않는다
     await expect(page.getByText(/찍은 모양이 다른 건강한 잎을 병해로 답하는 일이 줄었어요|학습할 때마다 결과가 조금씩 달라요/)).toBeVisible();
     await expect(page.getByText("한 번 더 다시 학습해 보세요", { exact: false })).toHaveCount(0);
+    expect(await heldLine.count()).toBeLessThanOrEqual(1); // 판단보류 줄은 「판정 전」 결과에만
     // 다시 학습한 모델도 ⑤와 같은 길로 채점·기록된다 (실험 로그 2건, 혼동행렬은 이번 모델 50건)
     await expect.poll(async () => ((await readState(page))?.yolo_runs ?? []).length, { timeout: 30_000 }).toBe(2);
     expect((await readState(page)).yolo_tests).toHaveLength(50);
@@ -2625,6 +2637,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // ── 히트맵 캔버스가 그려짐 — 판정·신뢰도 표시 ──
     const canvas = page.getByRole("img", { name: /히트맵이 그려진 사진/ });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
+    // 위치는 「AI가 본 자리」가 아니라 히트맵 색으로 말한다(칸 값이 모두 같으면 위치를 말하지 않는다)
+    await expect(canvas).toHaveAccessibleName(/히트맵에서 (가장 빨간 자리는 사진 .+(이에요|예요)|두드러진 자리가 없어요)$/);
     // 화면에 보이는 신뢰도 표시만 잡는다 — 같은 값이 sr-only 상태 문구
     // ("실험 ③ 결과 — …, 신뢰도 74.5%. 히트맵이 그려졌어요.")에도 들어 있어,
     // 텍스트만으로 고르면 낭독용 문단까지 함께 걸려 두 개가 매칭된다.
