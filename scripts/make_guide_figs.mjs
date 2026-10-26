@@ -265,9 +265,9 @@ function aiFlowHtml() {
   const W = 1300, LABEL = 27, SMALL = 25, ICONSZ = 32, BADGE = 34;
   const steps = [
     { n: "①", ic: "images", t: "사진 모으기", s: "견본 사진 + 내가 찍은 사진" },
-    { n: "②", ic: "lock", t: "시험지 따로 떼어 두기", s: "「시험 문제」 · 홀드아웃" },
-    { n: "③", ic: "refresh", t: "공부시키기", s: "학습 · <span style='white-space:nowrap'>여러 바퀴(epoch)</span>" },
-    { n: "④", ic: "target", t: "처음 보는 사진으로 시험", s: "홀드아웃 정확도" },
+    { n: "②", ic: "lock", t: "검증·시험 사진 떼어 두기", s: "학습 · 검증 · 시험 세 묶음" },
+    { n: "③", ic: "refresh", t: "공부시키기", s: "<span style='white-space:nowrap'>epoch 되풀이</span> · 검증 점수" },
+    { n: "④", ic: "target", t: "처음 보는 사진으로 시험", s: "시험 정확도(홀드아웃)" },
     { n: "⑤", ic: "clipboard", t: "성적표 읽기", s: "혼동행렬" },
   ];
   const boxes = steps.map((s, i) => `
@@ -283,7 +283,7 @@ function aiFlowHtml() {
   return `<div id="fig" style="width:${W}px;">
     <div style="display:flex;align-items:stretch;">${boxes}</div>
     <div style="font:500 ${SMALL}px 'Paperlogy';color:${GREY};margin-top:26px;">
-      문제집으로 공부하고, 안 본 시험지로 시험을 봄
+      문제집으로 공부하고, 모의고사로 공부 방법을 고르고, 안 본 시험지로 마지막에 한 번 시험을 봄
     </div>
   </div>`;
 }
@@ -329,7 +329,7 @@ function overfitHtml() {
       <text x="65" y="272">검증 정확도 (점선)</text>
       <path d="${curve([.98,.68,.46,.30,.21,.15,.11,.08,.06,.05],85)}" fill="none" stroke="${G1}" stroke-width="4"/>
       <path d="${curve([.08,.35,.57,.72,.79,.82,.75,.65,.58,.52],290)}" fill="none" stroke="${G1}" stroke-width="4" stroke-dasharray="9 6"/>
-      <text x="490" y="465" text-anchor="middle">학습 바퀴 수(epoch)</text>
+      <text x="490" y="465" text-anchor="middle">epoch(학습 사진을 되풀이해 본 횟수)</text>
     </svg>
     <div style="font-size:23px;color:${GREY};">연습문제 답만 외운 학생은 새 문제에 약해짐</div>
   </div>`;

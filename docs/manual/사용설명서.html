@@ -595,7 +595,7 @@
 <table class="doc-table step-table">
 <tr><th>STEP</th><th>학생이 하는 일</th><th>진행도가 오르는 때</th></tr>
 <tr><td><b>1</b> 공공데이터 날씨</td><td><span class="chip-code">.env.local</span> 한 줄을 쳐서 기상청 날씨를 받습니다</td><td>날씨 카드를 받으면</td></tr>
-<tr><td><b>2</b> AI 비전 학습</td><td>잎 질병 AI와 딸기 익음 AI를 학습시키고, 웹캠 사진 한 장을 두 AI가 각각 판정합니다</td><td>두 모델 ⑤ 평가 + 카메라 판정 한 번</td></tr>
+<tr><td><b>2</b> AI 비전 학습</td><td>잎 질병 AI와 딸기 익음 AI를 학습시키고, 모드마다 그 AI로 웹캠 사진 한 장을 판정합니다</td><td>잎 · 딸기 카메라 판정을 둘 다 하면</td></tr>
 <tr><td><b>3</b> IoT 센서</td><td>실물 보드의 측정값을 받고, SQL로 LCD·핀을 바꾸고 측정값을 읽습니다</td><td>첫 측정값을 받으면</td></tr>
 <tr><td><b>4</b> 미니 캡스톤 자동화</td><td>기준값 세 개를 정하면 보드가 스스로 LED·환기팬·펌프를 움직입니다</td><td>자동화를 켜고 기준값을 바꿔 저장하면</td></tr>
 </table>
@@ -626,7 +626,7 @@
 <tr><td><b>스마트팜 보드(ESP32)</b> <span class="nowrap">(학생용 15대)</span></td><td>온도 · 습도 · 흙 수분 · 밝기 측정, LED · 환기팬 · 물펌프 원격 제어, 자동화가 켜지면 기준값으로 직접 판단</td></tr>
 <tr><td><b>교육용 데이터 저장소</b> (Supabase)</td><td>측정값 · 제어 상태 · 자동화 기준값 · 리더보드 · AI 성능 대결 순위 저장</td></tr>
 <tr><td><b>기상청 API</b></td><td>STEP 1 실제 날씨 제공, 인증키는 서버에 저장</td></tr>
-<tr><td><b>브라우저 AI 학습</b></td><td>학생 PC 크롬 안에서 전이학습(잎 질병 · 딸기 익음 두 모델), 사진은 서버로 보내지 않음</td></tr>
+<tr><td><b>브라우저 AI 학습</b></td><td>학생 PC 크롬 안에서 TensorFlow.js로 전이학습(잎 질병 · 딸기 익음 두 모델), 모델은 그 PC 브라우저(IndexedDB)에 저장, 사진 · 모델은 서버로 보내지 않음</td></tr>
 </table>
 <p class="fig-label mt-3">그림 2 · 책상 위 구성</p>
 <div class="capture-card diagram-pair" style="width:150mm">
@@ -881,7 +881,7 @@
 <div class="step-block">
 <span class="step-label">STEP 2 · AI 비전 학습 (잎 질병 · 딸기 익음)</span>
 <ul class="dot-list">
-<li><b>잎 질병 10단계</b>:<div class="stage-grid"><div class="stage-cell">① 견본 데이터</div><div class="stage-cell">② 내 사진 찍기</div><div class="stage-cell">③ 시험 문제</div><div class="stage-cell">④ 학습</div><div class="stage-cell">⑤ 홀드아웃 평가</div><div class="stage-cell">⑥ 데이터 실험</div><div class="stage-cell">⑦ 판단보류 실험</div><div class="stage-cell">⑧ 진단</div><div class="stage-cell">⑨ 편향 찾기</div><div class="stage-cell">⑩ 카메라 판정</div></div></li>
+<li><b>잎 질병 10단계</b>:<div class="stage-grid"><div class="stage-cell">① 견본 데이터</div><div class="stage-cell">② 내 사진 찍기</div><div class="stage-cell">③ 시험 문제</div><div class="stage-cell">④ 학습</div><div class="stage-cell">⑤ 시험 평가</div><div class="stage-cell">⑥ 데이터 실험</div><div class="stage-cell">⑦ 판단보류 실험</div><div class="stage-cell">⑧ 진단</div><div class="stage-cell">⑨ 편향 찾기</div><div class="stage-cell">⑩ 카메라 판정</div></div></li>
 <li><b>딸기 익음 6단계</b>: ①~⑤는 잎과 같고 ⑥이 카메라 판정입니다. 데이터 실험 · 판단보류 실험 · 진단 · 편향 찾기는 잎에만 있습니다.</li>
 </ul>
 </div>
@@ -907,13 +907,13 @@
 저장 안 한 사진이 있을 때만 확인 창: 「모드를 바꾸면 불러온 사진과 학습 화면이 지워져요…」. 저장된 모델은 그대로 남음.
 </div>
 <ul class="dot-list">
-<li><b>① 견본</b>: 잎은 건강한 잎 · 병해 잎 각 50장, 딸기는 덜 익음 · 반쯤 익음 · 다 익음 각 50장(모두 150장)</li>
+<li><b>① 견본</b>: 잎은 건강한 잎 · 병해 잎 각 100장(모두 200장), 딸기는 덜 익음 · 반쯤 익음 · 다 익음 각 100장(모두 300장). 불러오기는 보통 PC 잎 약 30초 · 딸기 약 1분</li>
 <li><b>② 내 사진</b>: 잎은 내 모종을 「건강한 잎으로 캡처」로 4장, 딸기는 진짜 열매를 단계마다 2장. 화면을 채우게 가까이 찍어야 들어갑니다. 5번 연속 막히면 다음이 열립니다(견본으로 계속).</li>
-<li><b>다음 버튼 잠금(잎)</b>: ① 4장 ② 내 모종 4장 ③ 시험 1 · 학습 3장 ④ 학습 끝 ⑤ 평가 끝 ⑥ 실험 ①-A 1회 ⑦ 기준 한 번 바꾸기(슬라이더 또는 −·+, 0.1% 단위)</li>
-<li><b>⑤ 참고 수치</b>: 90번 학습 평균 잎 91%(75~100%) · 딸기 93%(86.1~100%), 아래 줄에 「이 범위 안이에요」 등</li>
+<li><b>③ 세 묶음</b>: 클래스마다 견본 100장을 학습 60 · 검증 15 · 시험 25장으로 나눕니다(② 내 사진은 학습 쪽). 「학습 사진으로 공부하고, 검증 사진으로 설정을 고르고, 시험 사진은 마지막에 한 번만 봐요.」</li>
+<li><b>다음 버튼 잠금(잎)</b>: ① 5장 ② 내 모종 4장 ③ 시험 1 · 검증 1 · 학습 3장 ④ 학습 끝 ⑤ 채점 끝 ⑥ 실험 ①-A 1회 ⑦ 기준 한 번 바꾸기(슬라이더 또는 −·+, 0.1% 단위)</li>
+<li><b>⑤ 참고 수치</b>: 90번 학습 평균 시험 정확도 잎 93%(84~100%) · 딸기 92%(82.7~100%), 아래 줄에 「…이 범위 안이에요.」 등</li>
 <li><b>⑨ 편향 찾기</b>: 농장 사진 가운데 견본과 구도가 다른(비스듬히 · 가까이 찍힌) 건강한 잎 10장을 병해로 틀리는 까닭(견본 구도)을 찾고, 건강한 잎 20장을 더해 다시 학습합니다.</li>
-<li><b>「loss를 더 낮춰 보기」(실험 ④, 전원)</b>: 학습할 때마다 기록표에 한 줄씩 쌓입니다. 훈련 loss가 가장 낮은 줄과 검증 정확도가 가장 높은 줄이 다를 수 있음을 학생이 확인합니다(그림 8).</li>
-<li>대표 숫자는 ④ <b>검증 정확도</b>, ⑤에서는 같은 값을 「홀드아웃 정확도」라고 부릅니다.</li>
+<li><b>「설정 바꿔 보기」(실험 ④, 전원)</b>: 학습할 때마다 기록표에 한 줄씩 쌓입니다. 훈련 loss가 가장 낮은 줄과 검증 정확도가 가장 높은 줄이 다를 수 있음을 학생이 확인합니다(그림 8).</li>
 </ul>
 </div>
 <div class="footer">
@@ -928,19 +928,18 @@
 <div class="hairline"></div>
 <span class="step-label">잎 ⑩ · 딸기 ⑥ 카메라 판정 · 24~25장</span>
 <ol class="steps">
-<li>두 모델을 ⑤ 평가까지 마칩니다. 하나라도 없으면 「딸기 익음 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.」</li>
-<li>두 모델이 다 있으면 딸기 ⑤ 아래 버튼이 <span class="chip-btn">카메라 판정하기 ›</span>로 바뀌어 바로 옵니다(잎 모드로 돌아가지 않음)</li>
-<li><span class="chip-btn">웹캠 켜기</span> → 잎 한 장, 딸기 한 장을 <span class="chip-btn">촬영 · 판정</span></li>
-<li>웹캠 사진 한 장을 두 모델이 각각 판정하고, camera_frames 표에 모델마다 한 줄씩 쌓입니다. 첫 판정에서 진행도 2/4</li>
+<li>그 모드의 모델만 판정합니다(잎 ⑩은 잎 모델, 딸기 ⑥은 딸기 모델). 모델이 없으면 「잎 질병 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.」처럼 알려 줍니다</li>
+<li>모델을 저장하면 앞 단계(잎 ⑨ · 딸기 ⑤) 아래 버튼이 <span class="chip-btn">카메라 판정하기 ›</span>로 바뀌어 바로 옵니다</li>
+<li><span class="chip-btn">웹캠 켜기</span> → <span class="chip-btn">촬영 · 판정</span>, camera_frames 표에 판정마다 한 줄씩 쌓입니다</li>
+<li>한 모드만 했으면 「딸기 익음 모드에서도 카메라 판정을 하면 STEP 2를 마쳐요.」와 <span class="chip-btn">딸기 익음 모드로 가기</span>. 잎 · 딸기를 둘 다 하면 진행도 2/4</li>
 </ol>
 <div class="capture-card cap-auto">
-<img alt="카메라 판정 결과. 딸기 사진에 잎 질병 모델은 판단보류 학습 범위 밖, 딸기 익음 모델은 다 익음 신뢰도와 익음 정도, 아래 camera_frames 표 두 줄" src="../guide-img/cap/cap-yolo-camera.png"/>
-<p class="capture-caption">화면 예시 · 딸기 한 장을 찍은 결과. 위: 두 모델의 판정, 아래: camera_frames 표</p>
+<img alt="딸기 모드 카메라 판정 결과. 딸기 익음 모델의 단계, 신뢰도와 익음 점수, 아래 camera_frames 표" src="../guide-img/cap/cap-yolo-camera.png"/>
+<p class="capture-caption">화면 예시 · 딸기 모드에서 딸기 한 장을 찍은 결과. 위: 딸기 모델의 판정, 아래: camera_frames 표</p>
 </div>
 <ul class="dot-list">
-<li><b>신뢰도와 익음 정도는 다른 숫자</b>: 신뢰도는 고른 단계를 얼마나 확신하는지, 익음 정도는 덜 익음 × 0 + 반쯤 익음 × 50 + 다 익음 × 100입니다.</li>
-<li><b>구간 답</b>: 신뢰도 75% 미만이어도 이웃 두 단계 합이 90% 이상이면 「반쯤 익음~다 익음 사이 · 익음 정도 n%」</li>
-<li><b>학습 범위 밖</b>: 배운 사진과 너무 다른 사진(예: 잎 모델에 넣은 딸기 사진)은 「판단보류 · 학습 범위 밖」으로 답합니다.</li>
+<li><b>신뢰도와 익음 점수는 다른 숫자</b>: 신뢰도는 가장 높게 준 확률, 익음 점수는 세 단계 확률로 만든 0~100점(덜 익음 0 · 반쯤 익음 50 · 다 익음 100을 확률만큼 더함)입니다. 색이 몇 % 빨간지를 잰 값이 아닙니다.</li>
+<li><b>구간 판정</b>: 신뢰도 75% 미만이어도 이웃한 두 단계 확률의 합이 0.9 이상이면 「반쯤 익음~다 익음 사이 · 익음 점수 n점」. 판단보류 장수에 들어갑니다</li>
 </ul>
 </div>
 <div class="footer">
@@ -956,7 +955,7 @@
 <div class="section-title"><span class="bar"></span>웹캠을 쓸 수 없는 자리</div>
 <ol class="steps">
 <li>권한을 거부했거나 첫 화면이 오지 않으면 「웹캠을 쓸 수 없어요. 견본 사진으로 판정하고 선생님께 알려 주세요.」와 <span class="chip-btn">견본 사진으로 판정</span>이 뜹니다</li>
-<li>그 버튼으로 판정해도 STEP 2가 끝납니다(견본 사진 한 장을 두 모델이 판정)</li>
+<li>그 버튼으로 판정해도 그 모드의 카메라 판정이 됩니다(견본 사진 한 장을 그 모드의 모델이 판정)</li>
 <li>권한을 푸는 순서: 크롬 탭에서 같은 주소를 열고 → 주소창 왼쪽 자물쇠 → 카메라 「허용」(사이트 단위라 앱 창에도 적용) → 앱 창에서 <span class="chip-btn">웹캠 다시 켜기</span></li>
 </ol>
 <div class="section-title"><span class="bar"></span>저장이 막힌 PC</div>
@@ -968,7 +967,8 @@
 <div class="mini-card">
 <div class="mini-row"><span class="mini-label">영상이 저장되나요</span><span>아니요. 판정 기록 한 줄만 남습니다. 사진은 서버로 보내지 않습니다.</span></div>
 <div class="mini-row"><span class="mini-label">손을 찍으면</span><span>학습 범위 밖이라 판단보류로 답합니다.</span></div>
-<div class="mini-row"><span class="mini-label">다 익은 딸기인데 100%가 아님</span><span>정상. 익음 정도는 세 단계 확률을 섞은 값이라, 반쯤 익음 확률이 조금만 있어도 100%보다 낮습니다.</span></div>
+<div class="mini-row"><span class="mini-label">잎 모드에서 딸기를 찍으면</span><span>배운 사진과 너무 달라 잎 모델이 「판단보류 · 학습 범위 밖」으로 답합니다.</span></div>
+<div class="mini-row"><span class="mini-label">다 익은 딸기인데 100점이 아님</span><span>정상. 익음 점수는 세 단계 확률을 섞은 값이라, 반쯤 익음 확률이 조금만 있어도 100점보다 낮습니다(시험 사진 다 익음 평균 93.9점).</span></div>
 </div>
 </div>
 <div class="footer">
@@ -984,7 +984,7 @@
 <p class="fig-label">그림 5 · AI를 가르치는 다섯 단계</p>
 <div class="capture-card diagram-overview" style="width:153mm">
 <img alt="AI를 가르치는 다섯 단계 그림" src="../guide-img/ai-flow.png"/>
-<p class="capture-caption">① 사진 모으기 = 세부 ①·② ② 시험지 떼어 두기 = 세부 ③<br/>③ 공부시키기 = 세부 ④ ④ 시험 = 세부 ⑤ ⑤ 성적표 읽기 = 세부 ⑤ 결과와 ⑥~⑧</p>
+<p class="capture-caption">① 사진 모으기 = 세부 ①·② ② 시험지 떼어 두기 = 세부 ③(학습 · 검증 · 시험 세 묶음)<br/>③ 공부시키기 = 세부 ④ ④ 시험 = 세부 ⑤(홀드아웃 정확도 = 시험 정확도) ⑤ 성적표 읽기 = 세부 ⑤ 결과와 ⑥~⑧</p>
 </div>
 <p class="fig-label mt-6">그림 6 · 적은 사진으로도 배우는 까닭</p>
 <div class="capture-card diagram-overview" style="width:140mm">
@@ -1007,15 +1007,21 @@
 <div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 더 알아보기 (계속)</span></div>
 <div class="hairline"></div>
 <p class="fig-label">그림 8 · 외우기와 실력은 다르다</p>
-<div class="capture-card">
+<div class="capture-card" style="width:140mm">
 <img alt="외우기와 실력은 다르다(과적합) 그림" src="../guide-img/overfit.png"/>
-<p class="capture-caption">개념 그림입니다. 오늘 견본은 epoch 15 근처부터 검증 정확도가 거의 그대로입니다(90번 평균 epoch 5 87.8% · 15 91.0% · 30 91.2%).</p>
+<p class="capture-caption">개념 그림입니다. 오늘 견본은 epoch를 바꿔도 검증 정확도가 거의 그대로입니다(잎 90번 평균 epoch 5 92.9% · 15 93.5% · 30 93.7%).</p>
 </div>
 <p class="fig-label mt-6">그림 9 · AI 성적표 네 칸</p>
-<div class="capture-card">
+<div class="capture-card" style="width:140mm">
 <img alt="AI 성적표 네 칸(혼동행렬) 그림" src="../guide-img/confusion.png"/>
-<p class="capture-caption">STEP 2 ⑤ 홀드아웃 평가의 채점표와 같은 방식입니다.</p>
+<p class="capture-caption">STEP 2 잎 ⑤ 시험 평가의 채점표와 같은 방식입니다(딸기는 3×3).</p>
 </div>
+<div class="section-title"><span class="bar"></span>정확도 세 가지</div>
+<ul class="dot-list">
+<li><b>훈련</b>(학습 사진): 외워도 100%가 됨(90번 중 잎 90번). 실력이 아님</li>
+<li><b>검증</b>(검증 사진): ④ 큰 숫자 · 곡선 점선 · 실험 ④ · ⑥ · ⑦</li>
+<li><b>시험</b>(시험 사진): ⑤에서 한 번 채점 · ⑧ 진단</li>
+</ul>
 </div>
 <div class="footer">
 <span>스마트팜 실습실 수업 진행·사용 설명서 (2026년 10월)</span>
@@ -1365,8 +1371,8 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 </div>
 <div>
 <ol class="steps">
-<li>방별 최고 홀드아웃 정확도(STEP 2 ⑤ 값)가 방 번호 순으로 10초마다 갱신됩니다</li>
-<li>순위 열은 없습니다. 방마다 시험 문제가 달라 이 숫자로 등수를 매기지 않습니다</li>
+<li>방별 최고 「시험 정확도」(STEP 2 잎 ⑤ 값)가 방 번호 순으로 10초마다 갱신됩니다</li>
+<li>순위 열은 없습니다. 방마다 시험 사진이 달라 이 숫자로 등수를 매기지 않습니다</li>
 <li>② 줄에 아직 없는 방 번호가 나옵니다. 그 방은 ⑤ 평가 전입니다</li>
 <li>「리더보드 갱신이 멈췄어요」 배너는 인터넷 · DB 문제입니다. 표는 마지막 값을 유지합니다</li>
 </ol>
@@ -1546,7 +1552,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <tr><th style="width:30%">증상</th><th>조치</th></tr>
 <tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">공통</td></tr>
 <tr><td><b>화면 멈춤 / 이상</b></td><td>화면의 안내 · 버튼부터 사용, 없으면 F5(진행 기록 유지). 단, STEP 2 <span class="nowrap">①~④(평가 전)는</span> F5로 사라지니 기다림.</td></tr>
-<tr><td><b>진행도가 안 오름</b></td><td>완료 조건 확인: 날씨 카드 · 두 모델 ⑤ 평가 + 카메라 판정 한 번 · 첫 측정값 · 자동화를 켜고 기준값을 바꿔 저장.</td></tr>
+<tr><td><b>진행도가 안 오름</b></td><td>완료 조건 확인: 날씨 카드 · 잎 · 딸기 카메라 판정 둘 다 · 첫 측정값 · 자동화를 켜고 기준값을 바꿔 저장.</td></tr>
 <tr><td><b>학생 PC가 단계에서 막힘</b></td><td>잠금 이유 확인 → 견본 인증키(STEP 1) · 견본(STEP 2 ②) · 체험 모드(STEP 3 · 4). 넘길 길 없는 고장만 선생님이 테스트 모드로 그 단계만 넘기고 바로 끔.</td></tr>
 </table>
 </div>
@@ -1571,8 +1577,11 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <tr><td><b>「AI 엔진 준비 중…」이 오래 감</b></td><td>20초 뒤 뜨는 <span class="nowrap">「AI 엔진 다시 받기」</span>. F5는 다운로드를 처음부터 다시 함.</td></tr>
 <tr><td><b>② 다음으로 못 감</b></td><td>잎은 「건강한 잎으로 캡처」로 4장, 딸기는 단계마다 2장. 「…화면을 채우게 다시 찍어요.」면 가까이 다시. 5번 연속 막히면 다음이 열림.</td></tr>
 <tr><td><b>진단이 판단보류</b></td><td>정상. 신뢰도 75% 미만이거나 학습 범위 밖이면 답하지 않음. 잎(열매)이 화면을 채우게, 밝게 다시.</td></tr>
-<tr><td><b>결과가 지워지고 「다시 학습해요」</b></td><td>정상. ③ 시험 문제 선택을 바꾸면 이전 학습 · 평가가 무효. 같은 문제로 비교하려면 ③을 그대로 둠.</td></tr>
-<tr><td><b>카메라 판정 버튼이 안 눌림</b></td><td>두 모델이 모두 ⑤ 평가까지 있어야 함. 화면 문구의 모델(잎 · 딸기)로 모드를 바꿔 ⑤까지.</td></tr>
+<tr><td><b>결과가 지워지고 「다시 학습해요」</b></td><td>정상. ③에서 시험 사진을 바꾸면 이전 학습 · 평가가 무효. 같은 사진으로 비교하려면 ③을 그대로 둠.</td></tr>
+<tr><td><b>견본 불러오기가 오래 걸림</b></td><td>기기 시간이라 기다림. 보통 PC 잎 약 30초 · 딸기 약 1분, 느린 PC 잎 약 2분 · 딸기 약 4분.</td></tr>
+<tr><td><b>「훈련 정확도가 100%」</b></td><td>정상. 공부한 사진을 외워도 오르는 값. 실력은 검증 · 시험 정확도로 봄.</td></tr>
+<tr><td><b>카메라 판정 버튼이 안 눌림</b></td><td>지금 모드의 모델을 ⑤ 평가까지 마쳐야 함(잎 ⑩은 잎 모델, 딸기 ⑥은 딸기 모델).</td></tr>
+<tr><td><b>STEP 2가 「연결됨」이 안 됨</b></td><td>잎 · 딸기 카메라 판정을 둘 다 해야 함. 화면의 「… 모드로 가기」로 남은 모드에서 한 번 더.</td></tr>
 <tr><td><b>웹캠이 안 켜짐</b></td><td>「견본 사진으로 판정」으로 마침. 권한은 크롬 탭 자물쇠에서 카메라 허용(4장).</td></tr>
 </table>
 </div>
@@ -1653,7 +1662,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <tr><td><b>02 수업교안</b></td><td>상세 교안(타임라인 · 활동지 근거)</td></tr>
 <tr><td><b>03 활동지</b> · <b>04 활동지 답지</b></td><td>활동 1~5, 학생 배부용 · 교사용 답지</td></tr>
 <tr><td><b>05 방배정표</b></td><td>학생 이름과 방 번호를 미리 채우는 표</td></tr>
-<tr><td><b>06 수업슬라이드</b></td><td>52장(본 장 38장 + 보강 14장). 폴더 안 <span class="chip-code">index.html</span> 더블클릭, 인터넷 없이도 열림(영상만 새 탭)</td></tr>
+<tr><td><b>06 수업슬라이드</b></td><td>53장(본 장 38장 + 보강 15장). 폴더 안 <span class="chip-code">index.html</span> 더블클릭, 인터넷 없이도 열림(영상만 새 탭)</td></tr>
 <tr><td><b>07 수업대본</b> (워드)</td><td>그대로 읽는 수업 대본</td></tr>
 <tr><td><b>08 1분 문제해결 카드</b></td><td>수업 중 증상별 조치 요약(교사용)</td></tr>
 <tr><td><b>09 딸기 익음 사진</b></td><td>예비 인쇄물. 모종에 없는 익음 단계를 찍을 때(자리마다 한 장, 컬러)</td></tr>

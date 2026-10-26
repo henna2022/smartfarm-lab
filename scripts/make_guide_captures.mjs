@@ -3,10 +3,12 @@
 // 실행법
 //   개발 서버를 먼저 띄운 뒤(기본 http://localhost:3000):
 //     E2E_BASE_URL=http://localhost:3000 node scripts/make_guide_captures.mjs [묶음 이름 …]
-//   묶음 이름: cap-room cap-hub cap-hub-steps cap-check cap-wizard cap-sensor-sql cap-yolo cap-battle cap-tune
+//   묶음 이름: cap-room cap-hub cap-hub-steps cap-check cap-wizard cap-sensor-sql cap-yolo cap-yolo-steps cap-battle cap-tune
 //              cap-room-code cap-battle-intro cap-auto cap-teacher cap-teacher-codes cap-board-battle cap-quiz
 //   (cap-yolo 는 cap-yolo-modes·cap-yolo-camera, cap-battle·cap-tune 은 cap-yolo 와 같은 컨텍스트에서 모델을 만들고 찍는다.
+//    cap-yolo-steps 는 앱 화면을 실제로 눌러 ①~⑤(잎·딸기)를 지나며 ③·⑤ 를 찍는다(견본 불러오기 포함 몇 분 걸린다).
 //    cap-teacher 는 cap-teacher-tune-limit 도 찍는다)
+//   대결 숫자가 서로 맞게 cap-yolo·cap-battle·cap-tune·cap-board-battle·deck-battle 은 한 번에 돌린다(모델을 실행마다 새로 학습한다).
 //   이 스크립트는 서버를 띄우지 않는다. /control 이 200을 주지 않으면 멈춘다.
 //
 // 무엇을 만드는가: docs/guide-img/cap/*.png (교안 make_guideline.py · 사용설명서가 함께 쓴다)
@@ -22,9 +24,10 @@
 // 방 상태 시드(lib/sim.ts 저장 형식 그대로, 앱 코드는 건드리지 않는다)
 //   방 7(보드 esp32-07). 허브·선생님 확인은 4/4(진행 코드 R07-W1Y1S1A1).
 //   STEP 2 모델: 견본(public/train-samples)으로 이 스크립트가 브라우저 안에서 직접 학습해 IndexedDB 에 넣는다
-//     (앱과 같은 특징 추출기·헤드 구조·학습 범위 규칙). 그래서 카메라 판정·대결의 판정은 그 모델이 실제로 낸 값이고,
+//     (앱과 같은 특징 추출기·헤드 구조·③ 세 묶음 비율·학습 범위 규칙). 그래서 카메라 판정·대결의 판정은 그 모델이 실제로 낸 값이고,
 //     대결 점수는 서버 정답(app/api/battle/answers.ts)으로 이 스크립트가 같은 규칙(맞힘 10·판단보류 7·틀림 0)으로 매긴다.
-//   웹캠: getUserMedia 를 견본 딸기 사진을 흘려보내는 캔버스로 바꾼다(e2e/smoke.spec.ts 와 같은 방법).
+//   웹캠: getUserMedia 를 견본 사진을 흘려보내는 캔버스로 바꾼다(e2e/smoke.spec.ts 와 같은 방법, window.__camSrc 로 사진을 바꾼다).
+//   카메라 판정은 모드마다 그 모드 모델만 쓴다: 잎 ⑩ 에서 건강한 잎 한 장 → 딸기 ⑥ 에서 다 익은 딸기 한 장(둘 다 해야 STEP 2 완료).
 //
 // 만드는 파일
 //   cap-room.png            방 선택 화면 ① 방 번호 버튼 ② 보드 스티커 안내
@@ -36,8 +39,11 @@
 //   cap-check-code.png      선생님 확인 ② 진행 코드(R07-W1Y1S1A1)
 //   cap-wizard.png          STEP 위저드(센서·체험 모드) ① 단계 표시줄 ② 다음 버튼과 잠긴 이유 ③ 체험 모드 배너
 //   cap-sensor-sql.png      STEP 3 SQL 칸에 SELECT 세 줄과 결과 표
-//   cap-yolo-modes.png      STEP 2 모드 버튼(두 모델 정확도)
-//   cap-yolo-camera.png     STEP 2 카메라 판정 결과(두 모델)와 camera_frames 표
+//   cap-yolo-modes.png      STEP 2 모드 버튼(두 모델 시험 정확도)
+//   cap-yolo-camera.png     STEP 2 딸기 ⑥ 카메라 판정 결과(딸기 모델 · 익음 점수)와 camera_frames 표(잎 ⑩ 한 줄 · 딸기 한 줄)
+//   cap-yolo-split.png      STEP 2 ③ 학습 · 검증 · 시험 세 묶음 띠와 한 줄 설명(잎, 내 사진 4장 포함)
+//   cap-yolo-eval.png       STEP 2 ⑤ 잎 시험 정확도 · 혼동행렬 · 지표 줄(정밀도 · 재현율 · 오탐 · 놓침)과 해설
+//   cap-yolo-eval-ripe.png  STEP 2 ⑤ 딸기 시험 정확도 · 3×3 혼동행렬 · 「다 익음」 기준 지표 줄과 구간 판정 설명
 //   cap-auto.png            STEP 4 미니 캡스톤 자동화(지금 값 · 기준값 · 장치 상태 · 자동화 스위치 · 보드에 저장)
 //   cap-battle.png          AI 성능 대결 채점 뒤(점수 · 잎 시험지 첫 줄)
 //   cap-battle-intro.png    AI 성능 대결 규칙 화면(/control/battle/intro) ① 규칙 ② 내 AI 성능 검토하기 ③ 대결 시작하기
@@ -54,9 +60,16 @@
 //   cap-board-battle.png    /teacher/board 전자칠판 AI 성능 대결 순위판(1280×720)
 //   cap-quiz.png            마무리 골든벨 문제 카드 한 장
 //
-// 덱 그림(이름을 줄 때만 찍는다: node scripts/make_guide_captures.mjs deck-hub deck-battle)
+// 덱 그림(이름을 줄 때만 찍는다: node scripts/make_guide_captures.mjs deck-hub deck-battle …)
 //   deck/assets/img/app-hub-44.png   (2320×940) 7번 방 허브 4/4: 위 카드(진행 막대 · 방 · 보드)와 STEP 카드 넷, 1280px 화면
 //   deck/assets/img/app-battle.jpg   (2400×1200) 대결 채점 뒤 위쪽: 점수 카드와 「잎 시험지」 첫 줄 다섯 장, 1280px 화면
+//   deck/assets/img/app-mode-buttons.png (2272×102) STEP 2 모드 버튼 두 개(잎 눌림, 두 모델 정확도), 1280px 화면   ← deck-modes
+//   deck/assets/img/app-camera-judge.jpg (2400×1250) 딸기 ⑥ 카메라 판정 뒤 단계 제목 · 웹캠 · 결과 · camera_frames, 1280px  ← deck-camera
+//     (deck-modes·deck-camera 는 cap-yolo 컨텍스트에서 찍는다. deck-battle 과 함께 돌리면 숫자가 맞는다)
+//   deck/assets/img/app-step2.png    (1740×1185) 12번 방 STEP 2 ① 첫 화면, 1160×790 화면 DPR 1.5   ← deck-step2
+//   deck/assets/img/demo-15a-exp4-table.png (CSS 1136 폭) 잎 ④ 실험 ④ 기록표(epochs 15 → 30 → 5) 카드   ← deck-exp4
+//   deck/assets/img/demo-40c-lr01.png (CSS 1120 폭) 딸기 ④ learningRate 0.1 · epochs 15 학습 숫자와 곡선 ← deck-lr01
+//     (deck-exp4·deck-lr01 은 cap-yolo-steps 컨텍스트에서 찍는다)
 //   덱 칸 크기가 정해져 있어 크롭 크기(CSS 1160×470 · 1200×600, DPR 2)를 고정하고, 남는 높이는 위아래 여백으로 나눈다.
 //
 // 화면 밖 검사: shoot() 은 크롭이 뷰포트를 넘으면 멈춘다. 그때는 그 캡처의 뷰포트를 키운다.
@@ -81,12 +94,12 @@ const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 const dev = (n) => `esp32-${String(n).padStart(2, "0")}`;
 
-// 리더보드(⑤ 홀드아웃 정확도) — 12개 방이 올린 상태
-const ROOM_SCORES = [0.917, 0.875, 0.958, 0.833, 0.917, 0.792, 0.958, 0.875, 0.917, 0.875, 0.833, 0.958].map((v, i) => ({
+// 리더보드(⑤ 잎 시험 정확도, 시험 50장이라 2% 단위 · 표본 수 = 학습 사진 120 + 내 사진 4) — 12개 방이 올린 상태
+const ROOM_SCORES = [0.92, 0.88, 0.96, 0.86, 0.94, 0.9, 0.96, 0.92, 0.94, 0.88, 0.9, 0.98].map((v, i) => ({
   room: i + 1,
   val_acc: v,
-  samples: 24,
-  updated_at: ago(900 - i * 50),
+  samples: 124,
+  age: 900 - i * 50,
 }));
 // 보드 현황: 13대 응답 · 9번 조용함 · 14번 응답 없음
 const DEVICES = Array.from({ length: 15 }, (_, i) => ({
@@ -96,7 +109,7 @@ const DEVICES = Array.from({ length: 15 }, (_, i) => ({
   pump_on: false,
   lcd_name: i % 5 === 0 ? "RAIM" : null,
   probe_pin: null,
-  updated_at: ago(60),
+  age: 60,
 }));
 const READINGS_ALL = Array.from({ length: 15 }, (_, i) => i + 1)
   .filter((n) => n !== 14)
@@ -106,25 +119,30 @@ const READINGS_ALL = Array.from({ length: 15 }, (_, i) => i + 1)
     temp: 23.5 + (n % 4) * 0.4,
     hum: 54 + (n % 6) * 2,
     soil: 36 + (n % 7) * 3,
-    created_at: ago(n === 9 ? 78 : 4 + (n % 8) * 3),
+    age: n === 9 ? 78 : 4 + (n % 8) * 3,
   }));
 // STEP 4 자동화: 교실 불을 끈 직후(밝기 12% → LED 켜짐), 45초 전에 자동 급수(펌프 쉬는 중)
 const AUTO_DEVICE = { auto_on: true, light_th: 40, hum_th: 70, soil_th: 40, led_on: true, fan_on: false };
 const AUTO_READINGS = [
-  { hum: 63, soil: 37, light: 12, led_on: true, fan_on: false, pump_ran: false, created_at: ago(3) },
-  { hum: 62, soil: 36, light: 13, led_on: true, fan_on: false, pump_ran: false, created_at: ago(12) },
-  { hum: 62, soil: 35, light: 84, led_on: false, fan_on: false, pump_ran: false, created_at: ago(21) },
-  { hum: 61, soil: 33, light: 85, led_on: false, fan_on: false, pump_ran: false, created_at: ago(36) },
-  { hum: 61, soil: 31, light: 85, led_on: false, fan_on: false, pump_ran: true, created_at: ago(45) },
+  { hum: 63, soil: 37, light: 12, led_on: true, fan_on: false, pump_ran: false, age: 3 },
+  { hum: 62, soil: 36, light: 13, led_on: true, fan_on: false, pump_ran: false, age: 12 },
+  { hum: 62, soil: 35, light: 84, led_on: false, fan_on: false, pump_ran: false, age: 21 },
+  { hum: 61, soil: 33, light: 85, led_on: false, fan_on: false, pump_ran: false, age: 36 },
+  { hum: 61, soil: 31, light: 85, led_on: false, fan_on: false, pump_ran: true, age: 45 },
 ];
+
+// 시각(age 초 전)은 응답할 때 매긴다 — 스크립트를 띄울 때 매기면 전체 실행(10분 넘게)의 뒤쪽 화면에서 측정값이 낡아
+//   STEP 4 가 체험 모드로, 보드 현황이 「응답 없음」으로 보였다
+const stamp = (rows, key) => rows.map(({ age, ...r }) => ({ ...r, [key]: ago(age) }));
 
 function restMock(url) {
   const u = new URL(url);
   const table = u.pathname.split("/rest/v1/")[1];
   const q = decodeURIComponent(u.search);
-  if (table === "room_scores") return ROOM_SCORES;
-  if (table === "devices") return q.includes("auto_on") ? [AUTO_DEVICE] : q.includes("id=eq.") ? DEVICES.filter((d) => q.includes(d.id)) : DEVICES;
-  if (table === "sensor_readings") return q.includes("light") ? AUTO_READINGS : q.includes("device_id=eq.") ? READINGS_ALL.filter((r) => q.includes(r.device_id)) : READINGS_ALL;
+  if (table === "room_scores") return stamp(ROOM_SCORES, "updated_at");
+  if (table === "devices") return q.includes("auto_on") ? [AUTO_DEVICE] : stamp(q.includes("id=eq.") ? DEVICES.filter((d) => q.includes(d.id)) : DEVICES, "updated_at");
+  if (table === "sensor_readings")
+    return stamp(q.includes("light") ? AUTO_READINGS : q.includes("device_id=eq.") ? READINGS_ALL.filter((r) => q.includes(r.device_id)) : READINGS_ALL, "created_at");
   return [];
 }
 
@@ -214,7 +232,8 @@ async function seedRoom(ctx, { room = ROOM, active = ALL4, sensorMode = null, ex
 }
 
 /** 견본으로 잎·딸기 모델을 학습해 이 컨텍스트의 IndexedDB·localStorage 에 넣는다(앱 lib/trainer.ts 와 같은 구조·규칙).
- *  돌려주는 값: 모드별 홀드아웃 정확도(%)와, 다 익음 학습 사진 가운데 그 단계 평균과 가장 닮은 사진(웹캠 대역).
+ *  ③ 처럼 클래스마다 시험 25% · 검증 15% · 학습 60%로 나눈다(견본 100장이면 25 · 15 · 60). 검증 사진은 학습에 쓰지 않는다.
+ *  돌려주는 값: 모드별 시험 정확도(%)와, 웹캠 대역 사진(camSample: 잎은 건강한 잎, 딸기는 다 익음 학습 사진 가운데 그 클래스 평균과 가장 닮은 것).
  *  딸기 견본을 단계마다 50장으로 늘린 뒤(2026-10-23) 고정 사진(ripe_05)은 웹캠으로 다시 찍으면 학습 범위 밖으로
  *  떨어져, 카메라 판정 캡처에 딸기 모델 판정이 나오지 않았다 */
 async function trainModels(ctx, room = ROOM) {
@@ -245,14 +264,19 @@ async function trainModels(ctx, room = ROOM) {
       };
       const out = {};
       const MODES = {
-        leaf: { keys: ["healthy", "diseased"], names: ["건강한 잎", "병해 잎"] },
-        ripeness: { keys: ["unripe", "half", "ripe"], names: ["덜 익음", "반쯤 익음", "다 익음"] },
+        leaf: { keys: ["healthy", "diseased"], names: ["건강한 잎", "병해 잎"], camKey: "healthy" },
+        ripeness: { keys: ["unripe", "half", "ripe"], names: ["덜 익음", "반쯤 익음", "다 익음"], camKey: "ripe" },
       };
-      for (const [mode, { keys, names }] of Object.entries(MODES)) {
+      out.camSample = {};
+      for (const [mode, { keys, names, camKey }] of Object.entries(MODES)) {
         const train = [];
         const test = [];
         for (const [ci, key] of keys.entries()) {
-          for (const [i, f] of manifest[key].entries()) (i % 4 === 3 ? test : train).push({ e: await embed(`/train-samples/${key}/${f}`), y: ci, src: `/train-samples/${key}/${f}` });
+          for (const [i, f] of manifest[key].entries()) {
+            const k = i % 20; // 0~4 시험(25%) · 5~7 검증(15%, 학습에 안 씀) · 나머지 학습(60%)
+            if (k >= 5 && k < 8) continue;
+            (k < 5 ? test : train).push({ e: await embed(`/train-samples/${key}/${f}`), y: ci, src: `/train-samples/${key}/${f}` });
+          }
         }
         const head = tf.sequential({
           layers: [
@@ -267,7 +291,7 @@ async function trainModels(ctx, room = ROOM) {
         await head.fit(xs, ys, { epochs: 15, batchSize: 16, shuffle: true });
         const pred = head.predict(tf.tensor2d(test.map((s) => s.e))).argMax(1).dataSync();
         const accuracy = Math.round((test.filter((s, i) => pred[i] === s.y).length / test.length) * 1000) / 10;
-        // 학습 범위(lib/trainer.ts buildScope 와 같은 규칙: 울타리 배수 1.5, FENCE_K)
+        // 학습 범위(lib/trainer.ts buildScope 와 같은 규칙: 판정 울타리 배수 2, FENCE_K)
         const units = train.map((s) => unit(s.e));
         const centroids = keys.map((_, c) => {
           const sum = new Array(1280).fill(0);
@@ -276,46 +300,49 @@ async function trainModels(ctx, room = ROOM) {
         });
         const sims = units.map((u) => Math.max(...centroids.map((c) => c.reduce((s, x, k) => s + x * u[k], 0)))).sort((a, b) => a - b);
         const q = (p) => sims[Math.floor((sims.length - 1) * p)];
-        const threshold = Math.max(sims[0], q(0.25) - 1.5 * (q(0.75) - q(0.25)));
+        const threshold = Math.max(sims[0], q(0.25) - 2 * (q(0.75) - q(0.25)));
         await head.save(`indexeddb://dg-head-${mode}:${room}`);
         localStorage.setItem(
           `dg_model_meta_${mode}:${room}`,
           JSON.stringify({ task: mode, classNames: names, accuracy, samples: train.length, epochs: 15, savedAt: new Date().toISOString(), scope: { centroids, threshold } })
         );
         out[mode] = accuracy;
-        if (mode === "ripeness") {
-          const c = keys.indexOf("ripe");
-          const sim = (i) => centroids[c].reduce((s, x, k) => s + x * units[i][k], 0);
-          const idx = train.map((s, i) => i).filter((i) => train[i].y === c);
-          out.ripeSample = train[idx.reduce((a, b) => (sim(b) > sim(a) ? b : a))].src;
-        }
+        const c = keys.indexOf(camKey);
+        const sim = (i) => centroids[c].reduce((s, x, k) => s + x * units[i][k], 0);
+        const idx = train.map((s, i) => i).filter((i) => train[i].y === c);
+        out.camSample[mode] = train[idx.reduce((a, b) => (sim(b) > sim(a) ? b : a))].src;
       }
       return out;
     },
     { room, manifest }
   );
   await page.close();
-  console.log(`[make_guide_captures] 견본으로 학습한 모델 홀드아웃 정확도: 잎 ${acc.leaf}% · 딸기 ${acc.ripeness}%`);
+  console.log(`[make_guide_captures] 견본으로 학습한 모델 시험 정확도: 잎 ${acc.leaf}% · 딸기 ${acc.ripeness}%`);
   return acc;
 }
 
-/** 웹캠 대신 사진 한 장을 흘려보낸다(e2e/smoke.spec.ts 와 같은 방법) */
+/** 웹캠 대신 사진 한 장을 흘려보낸다(e2e/smoke.spec.ts 와 같은 방법). 페이지에서 window.__camSrc 를 바꾸면 그 사진으로 바뀐다 */
 async function fakeWebcam(ctx, src) {
   await ctx.addInitScript((src) => {
+    window.__camSrc = src;
     navigator.mediaDevices.getUserMedia = async () => {
       const c = document.createElement("canvas");
       c.width = 640;
       c.height = 480;
       const g = c.getContext("2d");
       const img = new Image();
-      img.src = src;
-      await img.decode().catch(() => undefined);
-      const draw = () => {
+      let cur = "";
+      const draw = async () => {
+        if (cur !== window.__camSrc) {
+          cur = window.__camSrc;
+          img.src = cur;
+          await img.decode().catch(() => undefined);
+        }
         g.fillStyle = "#20302a";
         g.fillRect(0, 0, 640, 480);
         g.drawImage(img, 80, 0, 480, 480);
       };
-      draw();
+      await draw();
       setInterval(draw, 100);
       return c.captureStream(10);
     };
@@ -1012,41 +1039,62 @@ async function main() {
   }
 
   // ── cap-yolo-modes / cap-yolo-camera / cap-battle — 견본으로 학습한 두 모델로 한 컨텍스트에서 이어 간다 ──
-  //   3/4(STEP 2만 아직)에서 시작 → 딸기 ⑥ 카메라 판정 한 번으로 STEP 2 완료(4/4) → AI 성능 대결
-  if (want("cap-yolo") || want("cap-battle") || want("cap-tune") || wantDeck("deck-battle")) {
+  //   3/4(STEP 2만 아직)에서 시작 → 잎 ⑩ 카메라 판정(잎 모델) → 딸기 ⑥ 카메라 판정(딸기 모델)으로 STEP 2 완료(4/4) → AI 성능 대결
+  if (want("cap-yolo") || want("cap-battle") || want("cap-tune") || wantDeck("deck-battle") || wantDeck("deck-modes") || wantDeck("deck-camera")) {
     const ctx = await newCtx(browser, { width: 784, height: 2200 });
     await seedRoom(ctx, {
       active: { weather: true, sensor: true, auto: true },
       keep: true,
       keys: {
-        "dg_yolo_task:7": "ripeness",
-        "dg_wizard:yolo:7:ripeness": JSON.stringify({ i: 5, done: [] }),
+        "dg_yolo_task:7": "leaf",
+        "dg_wizard:yolo:7": JSON.stringify({ i: 9, done: [] }), // 잎 ⑩ 카메라 판정
+        "dg_wizard:yolo:7:ripeness": JSON.stringify({ i: 5, done: [] }), // 딸기 ⑥ 카메라 판정
         dg_room_tokens: JSON.stringify({ [ROOM]: `v1.${ROOM}.${today()}.capture-not-signed` }),
       },
     });
-    const { ripeSample } = await trainModels(ctx);
-    await fakeWebcam(ctx, ripeSample); // 이 뒤에 여는 화면부터 적용된다
-    console.log(`[make_guide_captures] 웹캠 대역 사진: ${ripeSample}`);
+    const { camSample } = await trainModels(ctx);
+    await fakeWebcam(ctx, camSample.leaf); // 이 뒤에 여는 화면부터 적용된다
+    console.log(`[make_guide_captures] 웹캠 대역 사진: 잎 ${camSample.leaf} · 딸기 ${camSample.ripeness}`);
 
-    const page = await openPage(ctx, "/control/yolo", "카메라로 판정하기", 120_000);
-    await page.waitForFunction(() => /^모델 [\d.]+%$/.test(document.getElementById("model-status-ripeness")?.textContent ?? ""), null, { timeout: 60_000 });
-    if (want("cap-yolo")) {
-      const r = await rectOf(page.locator('[role="group"][aria-label="학습 모드"]'));
-      await shoot(page, "cap-yolo-modes.png", [r], [], { pad: 12 });
+    const page = await openPage(ctx, "/control/yolo", "웹캠 한 장을 잎 모델이 판정해요", 120_000);
+    page.on("dialog", (d) => d.accept());
+    await page.waitForFunction(
+      () => ["leaf", "ripeness"].every((m) => /^모델 [\d.]+%$/.test(document.getElementById(`model-status-${m}`)?.textContent ?? "")),
+      null,
+      { timeout: 60_000 }
+    );
+    const modesLoc = page.locator('[role="group"][aria-label="학습 모드"]');
+    if (want("cap-yolo")) await shoot(page, "cap-yolo-modes.png", [await rectOf(modesLoc)], [], { pad: 12 });
+    if (wantDeck("deck-modes")) {
+      await page.setViewportSize({ width: 1280, height: 1400 });
+      await ready(page);
+      const r = await rectOf(modesLoc);
+      await shootDeck(page, "app-mode-buttons.png", r, 1136, Math.max(51, Math.ceil(r.h))); // 덱 그림 2272×102
+      await page.setViewportSize({ width: 784, height: 2200 });
     }
-    await page.getByRole("button", { name: "웹캠 켜기" }).click();
-    const shootBtn = page.getByRole("button", { name: "촬영 · 판정" });
-    await shootBtn.waitFor();
-    await page.waitForFunction(() => {
-      const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("촬영 · 판정"));
-      return b && !b.disabled;
-    }, null, { timeout: 60_000 });
-    await shootBtn.click();
-    await page.waitForFunction(() => document.body.innerText.includes("STEP 2를 마쳤어요."), null, { timeout: 60_000 });
+    /** 지금 모드의 카메라 판정 한 번 — doneText 가 뜰 때까지 기다린다 */
+    const judge = async (doneText) => {
+      const camOn = page.getByRole("button", { name: "웹캠 켜기" });
+      if (await camOn.count()) await camOn.click();
+      const shootBtn = page.getByRole("button", { name: "촬영 · 판정" });
+      await shootBtn.waitFor();
+      await page.waitForFunction(() => {
+        const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("촬영 · 판정"));
+        return b && !b.disabled;
+      }, null, { timeout: 60_000 });
+      await page.waitForTimeout(500); // 바꾼 웹캠 사진이 화면에 그려진 뒤
+      await shootBtn.click();
+      await page.waitForFunction((t) => document.body.innerText.includes(t), doneText, { timeout: 60_000 });
+    };
+    await judge("딸기 익음 모드에서도 카메라 판정을 하면 STEP 2를 마쳐요.");
+    await page.getByRole("button", { name: "딸기 익음 모드로 가기" }).click();
+    await page.waitForFunction(() => document.body.innerText.includes("웹캠 한 장을 딸기 모델이 판정해요"), null, { timeout: 60_000 });
+    await page.evaluate((src) => (window.__camSrc = src), camSample.ripeness);
+    await judge("STEP 2를 마쳤어요.");
     await page.waitForTimeout(800);
     await ready(page);
     if (want("cap-yolo")) {
-      // 판정 결과 카드(두 모델)와 camera_frames 표 — 오른쪽 단(좁은 화면에서는 아래)
+      // 판정 결과 카드(딸기 모델)와 camera_frames 표 — 오른쪽 단(좁은 화면에서는 아래)
       const r = await page.evaluate(() => {
         const col = document.querySelector('dl[aria-live="polite"]')?.closest(".bg-bg-card")?.parentElement;
         if (!col) return null;
@@ -1055,6 +1103,36 @@ async function main() {
       });
       if (!r) fail("cap-yolo-camera: 필요한 요소를 찾지 못했습니다");
       await shoot(page, "cap-yolo-camera.png", [r], [], { pad: 12 });
+    }
+
+    // deck-camera: 같은 화면을 1280px 로 넓혀 단계 제목 · 웹캠 · 결과 · camera_frames · 「STEP 2를 마쳤어요.」 를 1200×625 에 담는다
+    //   (단계 표시줄과 완료 상자 사이가 625 보다 좁아, 완료 상자를 통째로 넣고 남는 높이는 위아래로 나눈다)
+    if (wantDeck("deck-camera")) {
+      await page.setViewportSize({ width: 1280, height: 1400 });
+      await page.waitForTimeout(400);
+      await ready(page);
+      const r = await page.evaluate(() => {
+        const rect = (el) => {
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const h2 = [...document.querySelectorAll("section h2")].find((h) => h.textContent.trim() === "카메라로 판정하기");
+        const head = h2?.parentElement;
+        const grid = document.querySelector('dl[aria-live="polite"]')?.closest(".grid");
+        const done = [...document.querySelectorAll('p[role="status"]')].find((p) => p.textContent.includes("STEP 2를 마쳤어요."));
+        const nav = document.querySelector('nav[aria-label="세부 단계"]');
+        return { head: rect(head), grid: rect(grid), done: rect(done), nav: rect(nav) };
+      });
+      if (!r.head || !r.grid || !r.done || !r.nav) fail("deck-camera: 단계 제목·판정 칸·완료 상자를 찾지 못했습니다");
+      const W = 1200, H = 625;
+      const u = unionRects([r.head, r.grid, r.done]);
+      const clip = { x: Math.round(u.x - (W - u.w) / 2), y: Math.round(u.y - (H - u.h) / 2), width: W, height: H };
+      if (u.h > H - 4 || clip.y < r.nav.y + r.nav.h) fail(`deck-camera: 내용 높이 ${Math.round(u.h)} 이 ${H} 에 들지 않습니다`);
+      await checkEdgeClipping(page, "app-camera-judge.jpg", clip);
+      await page.screenshot({ path: path.join(DECK_DIR, "app-camera-judge.jpg"), clip, type: "jpeg", quality: 90 });
+      console.log(`wrote deck/assets/img/app-camera-judge.jpg (crop ${W}x${H} css px, 내용 ${Math.round(u.w)}x${Math.round(u.h)})`);
+      await page.setViewportSize({ width: 784, height: 2200 });
     }
 
     if (want("cap-battle")) {
@@ -1167,6 +1245,181 @@ async function main() {
         { x: r.logH2.x + r.logH2.w + 22, y: r.logH2.y + r.logH2.h / 2, n: 5 },
       ]);
     }
+    await ctx.close();
+  }
+
+  // ── cap-yolo-steps(③ 세 묶음 · ⑤ 지표) · deck-exp4 · deck-lr01 — 앱 화면을 실제로 눌러 잎 ①~⑤, 딸기 ①~⑤ 를 지난다 ──
+  //   잎: 견본 200장 → 내 사진(건강한 잎 4장, 웹캠 대역은 견본) → ③ → ④ epochs 15 · 30 · 5 · 15 → ⑤
+  //   딸기: 견본 300장 → 내 사진(단계마다 2장) → ③ → ④ learningRate 0.1 → 0.001 → ⑤
+  //   ⑤ 의 리더보드 올리기(POST /api/score)는 guard 가 끊는다
+  if (want("cap-yolo-steps") || wantDeck("deck-exp4") || wantDeck("deck-lr01")) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "public/train-samples/manifest.json"), "utf8"));
+    const sample = (key) => `/train-samples/${key}/${manifest[key][0]}`;
+    const ctx = await newCtx(browser, { width: 784, height: 3400 });
+    await seedRoom(ctx, { active: { weather: true, sensor: true, auto: true }, keys: { "dg_yolo_task:7": "leaf" } });
+    await fakeWebcam(ctx, sample("healthy"));
+    const page = await openPage(ctx, "/control/yolo", "AI 준비 완료", 120_000);
+    page.on("dialog", (d) => d.accept());
+    const next = page.getByRole("button", { name: "다음 ›" });
+    const heading = (t) => page.getByRole("heading", { name: t, exact: true }).waitFor({ timeout: 60_000 });
+    const textGone = (t, timeout = 300_000) => page.waitForFunction((t) => !document.body.innerText.includes(t), t, { timeout });
+    const loadAll = async (names) => {
+      for (const name of names) {
+        const btn = page.getByRole("button", { name: `${name} 견본 불러오기`, exact: true });
+        await page.waitForFunction((n) => !document.querySelector(`button[aria-label="${n} 견본 불러오기"]`)?.disabled, name, { timeout: 120_000 });
+        await btn.click();
+        await page.waitForFunction(
+          (n) => {
+            const id = document.querySelector(`button[aria-label="${n} 견본 불러오기"]`)?.getAttribute("aria-describedby");
+            return !!id && (document.getElementById(id)?.textContent ?? "").includes("견본 불러오기 완료");
+          },
+          name,
+          { timeout: 600_000 }
+        );
+      }
+      await next.click();
+    };
+    const shots = async (plan) => {
+      await heading("웹캠으로 내 데이터 만들기");
+      await page.getByRole("button", { name: "웹캠 켜기" }).click();
+      for (const [name, key, n] of plan) {
+        await page.evaluate((src) => (window.__camSrc = src), sample(key));
+        await page.waitForTimeout(400);
+        const btn = page.getByRole("button", { name: new RegExp(`${name}으로 캡처$`) });
+        for (let i = 1; i <= n; i++) {
+          await page.waitForFunction((n) => [...document.querySelectorAll("button")].some((b) => b.textContent.endsWith(`${n}으로 캡처`) && !b.disabled), name, { timeout: 60_000 });
+          await btn.click();
+          await page.waitForFunction((t) => document.body.innerText.includes(t), `${name} ${i}/${n}`, { timeout: 60_000 });
+        }
+      }
+      await next.click();
+    };
+    /** ④ 코드 셀로 한 번 학습 — 「학습 중…」이 떴다 사라질 때까지 */
+    const trainOnce = async (epochs, learningRate) => {
+      await page.locator("#yolo-config-cell").fill(`const config = { epochs: ${epochs}, learningRate: ${learningRate} };`);
+      await page.locator("#yolo-config-cell").blur();
+      await page.getByRole("button", { name: /^(다시 )?실행$/ }).click();
+      await page.waitForFunction(() => document.body.innerText.includes("학습 중…"), null, { timeout: 60_000 });
+      await textGone("학습 중…");
+      await page.waitForTimeout(600);
+    };
+    const grade = async () => {
+      await next.click();
+      await heading("시험 평가(홀드아웃)");
+      await page.getByRole("button", { name: "시험 채점 시작" }).click();
+      await page.getByRole("button", { name: "다시 채점하기" }).waitFor({ timeout: 120_000 });
+      await page.waitForTimeout(600);
+      await ready(page);
+    };
+    /** ⑤ 시험 정확도 줄부터 지표 줄 아래 설명까지 */
+    const shootEval = async (file) => {
+      const r = await page.evaluate(() => {
+        const rect = (el) => {
+          const b = el.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const acc = [...document.querySelectorAll("p")].find((p) => /^시험 정확도 [\d.]+%$/.test(p.textContent.trim()));
+        const row = [...document.querySelectorAll("span")].find((s) => s.textContent.trim().startsWith("재현율"))?.parentElement;
+        const last = row?.nextElementSibling;
+        return acc && row && last ? { top: rect(acc.parentElement), last: rect(last), text: `${acc.textContent.trim()} · ${row.innerText.replace(/\s+/g, " ")}` } : null;
+      });
+      if (!r) fail(`${file}: 시험 정확도 줄이나 지표 줄을 찾지 못했습니다`);
+      console.log(`[make_guide_captures] ${file}: ${r.text}`);
+      await shoot(page, file, [r.top, r.last], [], { pad: 12 });
+    };
+
+    // 잎
+    await loadAll(["건강한 잎", "병해 잎"]);
+    await shots([["건강한 잎", "healthy", 4]]);
+    await heading("시험 문제 고르기");
+    await ready(page);
+    if (want("cap-yolo-steps")) {
+      const r = await page.evaluate(() => {
+        const card = [...document.querySelectorAll("p")].find((p) => p.textContent.startsWith("학습 사진으로 공부하고"))?.closest(".bg-bg-card");
+        if (!card) return null;
+        const b = card.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height, text: card.innerText.split("\n").slice(0, 3).join(" · ") };
+      });
+      if (!r) fail("cap-yolo-split: 세 묶음 띠를 찾지 못했습니다");
+      console.log(`[make_guide_captures] cap-yolo-split: ${r.text}`);
+      await shoot(page, "cap-yolo-split.png", [r], [], { pad: 12 });
+    }
+    await next.click();
+    await heading("학습");
+    // 덱 15-a 노트가 짚는 판(훈련 loss 최저 배지와 검증 정확도 최고 배지가 다른 줄)이 나올 때까지 기록을 지우고 다시(최대 5번)
+    for (let t = 1; t <= 5; t++) {
+      for (const ep of [15, 30, 5]) await trainOnce(ep, 0.001);
+      if (!wantDeck("deck-exp4") || (await page.getByText("훈련 loss가 가장 낮은 판이 검증 정확도도 가장 높지는 않았어요.", { exact: false }).count())) {
+        console.log(`[make_guide_captures] 실험 ④ 기록표: ${t}번째 세 판`);
+        break;
+      }
+      if (t === 5) console.warn("[make_guide_captures] 실험 ④: 5번 모두 최저 loss 판이 검증 최고였습니다. 마지막 판을 찍습니다");
+      else await page.getByRole("button", { name: "기록 지우기" }).click(); // 확인창은 dialog 처리기가 받는다
+    }
+    if (wantDeck("deck-exp4")) {
+      await page.setViewportSize({ width: 1280, height: 3000 });
+      await page.waitForTimeout(400);
+      await ready(page);
+      const r = await page.evaluate(() => {
+        const card = [...document.querySelectorAll("h3")].find((h) => h.textContent.trim() === "실험 ④ · 설정 바꿔 보기")?.closest(".bg-bg-card");
+        if (!card) return null;
+        const b = card.getBoundingClientRect();
+        return { x: b.x, y: b.y, w: b.width, h: b.height, text: card.innerText.replace(/\s+/g, " ") };
+      });
+      if (!r) fail("deck-exp4: 실험 ④ 카드를 찾지 못했습니다");
+      console.log(`[make_guide_captures] deck-exp4: ${r.text}`);
+      await shootDeck(page, "demo-15a-exp4-table.png", r, Math.ceil(r.w), Math.ceil(r.h));
+      await page.setViewportSize({ width: 784, height: 3400 });
+    }
+    await trainOnce(15, 0.001); // ⑤ 는 기본 설정 모델로
+    await grade();
+    if (want("cap-yolo-steps")) await shootEval("cap-yolo-eval.png");
+
+    // 딸기
+    await page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true }).click();
+    await heading("견본 데이터 불러오기");
+    await loadAll(["덜 익음", "반쯤 익음", "다 익음"]);
+    await shots([["덜 익음", "unripe", 2], ["반쯤 익음", "half", 2], ["다 익음", "ripe", 2]]);
+    await heading("시험 문제 고르기");
+    await next.click();
+    await heading("학습");
+    await trainOnce(15, 0.1);
+    if (wantDeck("deck-lr01")) {
+      await page.setViewportSize({ width: 1280, height: 3000 });
+      await page.waitForTimeout(400);
+      await ready(page);
+      const r = await page.evaluate(() => {
+        const rect = (el) => {
+          const b = el.getBoundingClientRect();
+          return { x: b.x, y: b.y, w: b.width, h: b.height };
+        };
+        const stats = [...document.querySelectorAll("p")].find((p) => p.className.includes("text-4xl"))?.parentElement?.parentElement;
+        const charts = stats?.nextElementSibling?.nextElementSibling?.nextElementSibling;
+        const log = charts?.nextElementSibling; // epoch 기록 — 크롭 아래 여백이 이 줄에 걸리지 않게
+        // 기록 칸은 맨 아래로 스크롤돼 있어 위로 밀려 가려진 줄이 곡선 바로 아래 걸친다 — 맨 위로 돌려 가려진 줄을 칸 아래로 보낸다
+        if (log) for (const el of [log, ...log.querySelectorAll("*")]) if (el.scrollHeight > el.clientHeight + 1) el.scrollTop = 0;
+        return stats && charts && log ? { stats: rect(stats), charts: rect(charts), gap: log.getBoundingClientRect().top - charts.getBoundingClientRect().bottom, text: stats.innerText.replace(/\s+/g, " ") } : null;
+      });
+      if (!r) fail("deck-lr01: 학습 숫자 줄이나 곡선을 찾지 못했습니다");
+      console.log(`[make_guide_captures] deck-lr01: ${r.text}`);
+      const u = unionRects([r.stats, r.charts]);
+      const m = Math.max(0, Math.min(16, Math.floor(r.gap) - 1));
+      await shootDeck(page, "demo-40c-lr01.png", u, Math.ceil(u.w) + 32, Math.ceil(u.h) + 2 * m);
+      await page.setViewportSize({ width: 784, height: 3400 });
+    }
+    await trainOnce(15, 0.001);
+    await grade();
+    if (want("cap-yolo-steps")) await shootEval("cap-yolo-eval-ripe.png");
+    await ctx.close();
+  }
+
+  // ── deck-step2: 덱 02장 STEP 2 카드 그림 — 12번 방 STEP 2 ① 첫 화면(1160×790, DPR 1.5 → 1740×1185) ──
+  if (wantDeck("deck-step2")) {
+    const ctx = await newCtx(browser, { width: 1160, height: 790 }, { dsf: 1.5 });
+    await seedRoom(ctx, { room: "12", active: {} });
+    const page = await openPage(ctx, "/control/yolo", "AI 준비 완료", 120_000);
+    await page.screenshot({ path: path.join(DECK_DIR, "app-step2.png") });
+    console.log("wrote deck/assets/img/app-step2.png (1160x790 css px, DPR 1.5)");
     await ctx.close();
   }
 
