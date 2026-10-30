@@ -27,7 +27,7 @@
 //     (앱과 같은 특징 추출기·헤드 구조·③ 세 묶음 비율·학습 범위 규칙). 그래서 카메라 판정·대결의 판정은 그 모델이 실제로 낸 값이고,
 //     대결 점수는 서버 정답(app/api/battle/answers.ts)으로 이 스크립트가 같은 규칙(맞힘 10·판단보류 7·틀림 0)으로 매긴다.
 //   웹캠: getUserMedia 를 견본 사진을 흘려보내는 캔버스로 바꾼다(e2e/smoke.spec.ts 와 같은 방법, window.__camSrc 로 사진을 바꾼다).
-//   카메라 판정은 모드마다 그 모드 모델만 쓴다: 잎 ⑩ 에서 건강한 잎 한 장 → 딸기 ⑥ 에서 다 익은 딸기 한 장(둘 다 해야 STEP 2 완료).
+//   카메라 판정은 모드마다 그 모드 모델만 쓴다: 잎 ⑩ 에서 건강한 잎 한 장 → 딸기 ⑥ 에서 다 익은 딸기 한 장(모드마다 따로 마침, 한 모드만 해도 STEP 2 완료).
 //
 // 만드는 파일
 //   cap-room.png            방 선택 화면 ① 방 번호 버튼 ② 보드 스티커 안내
@@ -40,7 +40,7 @@
 //   cap-wizard.png          STEP 위저드(센서·체험 모드) ① 단계 표시줄 ② 다음 버튼과 잠긴 이유 ③ 체험 모드 배너
 //   cap-sensor-sql.png      STEP 3 SQL 칸에 SELECT 세 줄과 결과 표
 //   cap-yolo-modes.png      STEP 2 모드 버튼(두 모델 시험 정확도)
-//   cap-yolo-camera.png     STEP 2 딸기 ⑥ 카메라 판정 결과(딸기 모델 · 익음 점수)와 camera_frames 표(잎 ⑩ 한 줄 · 딸기 한 줄)
+//   cap-yolo-camera.png     STEP 2 딸기 ⑥ 카메라 판정 결과(딸기 모델 · 익음 점수)와 camera_frames 표(이 화면 표는 지금 모드 줄만: 딸기 한 줄)
 //   cap-yolo-split.png      STEP 2 ③ 학습 · 검증 · 시험 세 묶음 띠와 한 줄 설명(잎, 내 사진 4장 포함)
 //   cap-yolo-eval.png       STEP 2 ⑤ 잎 시험 정확도 · 혼동행렬 · 지표 줄(정밀도 · 재현율 · 오탐 · 놓침)과 해설
 //   cap-yolo-eval-ripe.png  STEP 2 ⑤ 딸기 시험 정확도 · 3×3 혼동행렬 · 「다 익음」 기준 지표 줄과 구간 판정 설명
@@ -1086,11 +1086,11 @@ async function main() {
       await shootBtn.click();
       await page.waitForFunction((t) => document.body.innerText.includes(t), doneText, { timeout: 60_000 });
     };
-    await judge("딸기 익음 모드에서도 카메라 판정을 하면 STEP 2를 마쳐요.");
+    await judge("잎 질병 모드를 마쳤어요.");
     await page.getByRole("button", { name: "딸기 익음 모드로 가기" }).click();
     await page.waitForFunction(() => document.body.innerText.includes("웹캠 한 장을 딸기 모델이 판정해요"), null, { timeout: 60_000 });
     await page.evaluate((src) => (window.__camSrc = src), camSample.ripeness);
-    await judge("STEP 2를 마쳤어요.");
+    await judge("딸기 익음 모드를 마쳤어요.");
     await page.waitForTimeout(800);
     await ready(page);
     if (want("cap-yolo")) {

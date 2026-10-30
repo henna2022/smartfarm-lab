@@ -14,7 +14,7 @@
 | 단계 | 내용 | 동작 방식 |
 |---|---|---|
 | STEP 1 | 공공데이터 날씨 연결 | **실제 기상청 초단기실황 API** 호출. 서버 보관 키(`KMA_SERVICE_KEY`)를 쓰고, 키/네트워크 문제 시 🧪 체험 모드(시뮬레이션 날씨)로 폴백 |
-| STEP 2 | AI 비전 학습 | **브라우저 안 실제 전이학습**. 잎 질병·딸기 익음 두 모델, MobileNet v2 셀프호스팅 + dense 헤드 `model.fit()`, 학습한 모델은 방·모드별 IndexedDB에 저장. 견본 클래스마다 100장을 학습·검증·시험 세 묶음(60·15·25, `parseCells.ts` `defaultHoldCount`·`defaultValCount`)으로 나눠 ④ 검증 곡선, ⑤ 시험 정확도. 마지막 단계 카메라 판정은 모드마다 그 모델로(잎 ⑩·딸기 ⑥, `camera_frames`), 둘 다 하면 STEP 2 완료 |
+| STEP 2 | AI 비전 학습 | **브라우저 안 실제 전이학습**. 잎 질병·딸기 익음 두 모델, MobileNet v2 셀프호스팅 + dense 헤드 `model.fit()`, 학습한 모델은 방·모드별 IndexedDB에 저장. 견본 클래스마다 100장을 학습·검증·시험 세 묶음(60·15·25, `parseCells.ts` `defaultHoldCount`·`defaultValCount`)으로 나눠 ④ 검증 곡선, ⑤ 시험 정확도. 마지막 단계 카메라 판정은 모드마다 그 모델로(잎 ⑩·딸기 ⑥, `camera_frames`), 한 모드만 해도 STEP 2 완료 |
 | STEP 3 | IoT 센서 연결 | **실물 ESP32 보드**. 교육용 Supabase로 실측값 수신, SQL 콘솔(LCD 이름·GPIO 탐구), LED·환기팬·펌프 원격 제어. 보드가 없거나 응답이 없으면 체험 모드로 폴백 |
 | STEP 4 | 미니 캡스톤 자동화 (`/control/auto`) | 기준값 세 개(밝기·습도·흙 수분)와 자동화 스위치를 `/api/device`로 저장하면 **보드가 스스로** LED·환기팬·펌프를 켠다(펌웨어 autoStep). 보드가 조용하면 같은 규칙(`lib/automation.ts` decide)의 체험 모드 |
 | AI 성능 대결 | `/control/battle`. 4 STEP이 모두 연결돼야 열린다(테스트 모드 예외). 내 잎·딸기 모델이 같은 시험지(잎 10·딸기 9장)를 풀고 판정만 보내면 서버가 채점해 방별 최고 점수 순위를 남긴다(190점 만점, 화면은 100점 환산 소수 둘째 자리 `lib/examScore.ts` score100, 순위는 원점수). 시작 전 자리 코드 | 서버 채점(`app/api/battle`) |

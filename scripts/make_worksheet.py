@@ -693,7 +693,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
         "icon-ai.png")
     guide_figure(doc, "ai-flow.png", 16.8, label="AI를 가르치는 흐름")
     # 웹 ① 견본 데이터의 「이번엔 진짜 학습이에요: 전이학습」 카드
-    bullet(doc, f"견본 200장(학습에는 120장과 내 사진 4장)으로도 되는 이유: 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델{WJ}(MobileNet) 위에 "
+    bullet(doc, f"견본 200장(학습 120장, 내 사진을 찍으면 4장 더)으로도 되는 이유: 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델{WJ}(MobileNet) 위에 "
                 f"내 {BLANK*2}만 얹어 배웁니다.\n이 방식의 이름:{NBSP}{BLANK*2}")
     # 「이 방식의 이름:」 앞은 줄을 직접 바꾼다. 저절로 갈리게 두면 「이름:」 뒤에서 빈칸만 다음 줄로
     # 떨어졌다(밑줄 칸 앞은 NBSP·WJ 로도 LibreOffice 가 줄을 가른다)
