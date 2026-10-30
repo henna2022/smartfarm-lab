@@ -12,12 +12,13 @@
 //   ▸ 잎 질병·딸기 익음 두 모드를 한 STEP 안에서 둘 다 학습한다. 모델은 방·모드별 IndexedDB 저장이라
 //     모드를 바꿔도 다른 모드의 모델은 남는다(lib/trainer). 위저드 위치도 모드마다 따로 둔다.
 //   ▸ 화면 구성: StepWizard(공용) — 세부 단계를 한 화면에 하나씩 크게 보여준다.
-//     잎: ① 견본 데이터 → ② 웹캠으로 내 사진 찍기(필수 · 건강한 잎 4장) → ③ 시험 문제 고르기(학습·검증·시험) → ④ 학습
+//     잎: ① 견본 데이터 → ② 웹캠으로 내 사진 찍기(선택 · 건강한 잎 4장까지) → ③ 시험 문제 고르기(학습·검증·시험) → ④ 학습
 //     → ⑤ 시험 평가(홀드아웃) → ⑥ 데이터 양과 라벨 실험(양·라벨 오염 비교) → ⑦ 판단보류 기준 실험 → ⑧ 진단
 //     → ⑨ 데이터 편향 찾기 → ⑩ 카메라 판정
-//     딸기: ① ~ ⑤(② 는 단계마다 2장) → ⑥ 카메라 판정 — 데이터 실험은 시간상 잎 모드에서만 한다
+//     딸기: ① ~ ⑤(② 는 단계마다 2장까지) → ⑥ 카메라 판정 — 데이터 실험은 시간상 잎 모드에서만 한다
 //   ▸ 마지막 카메라 판정(CameraJudge)은 웹캠 한 장을 지금 모드의 모델만 판정한다. 그 모드 모델만 있으면 찍을 수 있고,
-//     잎·딸기 카메라 판정을 둘 다 한 번 이상 하면 STEP 2 완료다(recordCameraJudge) — AI 성능 대결이 두 모델을 다 쓴다.
+//     잎이나 딸기 어느 한 모드라도 카메라 판정을 하면 STEP 2 완료다(recordCameraJudge, 2026-10-30 모드마다 따로).
+//     모드마다 마쳤는지는 payload(잎 accuracy · 딸기 ripenessAccuracy)로 따로 보인다. AI 성능 대결은 있는 모델만 쓴다.
 //   ▸ ③에서 나눈 세 묶음을 그대로 쓴다(2026-10-25): 학습 사진으로 가중치를 배우고, 검증 사진으로 설정·기준을 고르고
 //     (④ val 곡선·실험 ④·⑥·⑦), 시험 사진은 ⑤에서 채점한다. 예전에는 시험 사진이 ④ val 곡선·실험 ④ 고르기에도 쓰였다.
 //     선택을 바꾸면(학습·평가 후) 그 결과는 더 이상 유효하지 않으므로 하류 결과를 전부 지운다.
@@ -2042,13 +2043,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
 
   const samplesReady = CLASS_DEFS.every((c) => samples[c.key].length >= MIN_PER_CLASS);
 
-  // ② 게이트 — 클래스마다 내가 웹캠으로 찍은 사진 ≥camQuota 장.
-  //   전원이 라벨링부터 진단까지 전 과정을 직접 하도록 필수 단계로 둔다. 카메라를
-  //   아예 열 수 없는 자리(camBlocked)에서만 잠금이 풀린다 — 학생 선택이 아니라 기자재 사정.
+  // ② 내 사진은 선택이다(2026-10-30 본인) — 찍으면 클래스마다 camQuota 장까지 학습에 더하고, 안 찍어도 다음으로 간다.
   const camShots = (key: ClassKey) =>
     samples[key].filter((s) => s.source === "웹캠").length;
-  const camShotsMet = CLASS_DEFS.every((c) => camShots(c.key) >= camQuota(isRipeness, c.key));
-  const webcamReady = camBlocked || camGaveUp || camShotsMet;
   // 직접 찍는 클래스만(잎 모드는 건강한 잎 하나) — 진행 배지·캡처 버튼이 이것만 보여 준다
   const camClasses = CLASS_DEFS.filter((c) => camQuota(isRipeness, c.key) > 0);
 
@@ -2205,9 +2202,10 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     )
   );
 
-  // 카메라 판정 한 번 — 이 모드의 정확도를 남기고, 잎·딸기 둘 다 판정했으면 STEP 2 완료(recordCameraJudge)
+  // 카메라 판정 한 번 — 이 모드의 정확도를 남기고 STEP 2 완료(recordCameraJudge). 모드마다 마쳤는지는 따로 본다
   const onCameraJudged = (acc: number) => recordCameraJudge(room, task, acc);
   const cameraJudgedHere = state.stations.yolo.payload[isRipeness ? "ripenessAccuracy" : "accuracy"] != null;
+  const otherJudged = state.stations.yolo.payload[isRipeness ? "accuracy" : "ripenessAccuracy"] != null;
 
   // 저장 안 한 작업 — 불러온·찍은 사진과 학습은 메모리라 모드를 바꾸거나 페이지를 떠나면 사라진다. ⑤ 평가로 저장했으면 묻지 않는다
   const unsavedWork = totalSamples > 0 && !(evaluated && modelSaved === true);
@@ -2318,7 +2316,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epoch"
                   desc="학습 사진을 한 번씩 다 보면 1 epoch이에요. epoch 15면 학습 사진 전체를 15번 되풀이해 봐요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "300장(단계마다 100장)을 학습·검증·시험으로 나눠, 학습 사진 180장과 내 사진 6장" : "200장을 학습·검증·시험으로 나눠, 학습 사진 120장과 내 사진 4장"}으로도 학습이 돼요.
+                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "300장(단계마다 100장)을 학습·검증·시험으로 나눈 학습 사진 180장" : "200장을 학습·검증·시험으로 나눈 학습 사진 120장"}으로도 학습이 돼요(② 내 사진을 찍으면 {isRipeness ? "6" : "4"}장 더).
               </>,
               <>
                 <b>MobileNet</b>, already trained on about 1.28 million photos, turns each photo&apos;s
@@ -2451,18 +2449,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         : isRipeness
         ? pick(
             lang,
-            "클래스마다 2장씩 직접 찍어 학습 데이터에 더해요.",
-            "Shoot 2 photos per class yourself and add them to the training data."
+            "클래스마다 2장까지 직접 찍어 학습 데이터에 더할 수 있어요. 찍지 않으면 견본만으로 배워요.",
+            "You can shoot up to 2 photos per class and add them to the training data. Without them, the model learns from the samples only."
           )
         : pick(
             lang,
-            "내 딸기 모종을 4장 찍어 건강한 잎에 더해요. 병해 잎은 견본으로 배워요.",
-            "Shoot 4 photos of your strawberry plant and add them to Healthy leaf. Diseased leaves come from the samples."
+            "내 딸기 모종을 4장까지 찍어 건강한 잎에 더할 수 있어요. 찍지 않으면 견본만으로 배워요.",
+            "You can shoot up to 4 photos of your strawberry plant and add them to Healthy leaf. Without them, the model learns from the samples only."
           ),
-      ready: webcamReady,
-      readyHint: isRipeness
-        ? pick(lang, "클래스마다 2장씩 직접 찍으면 다음으로 갈 수 있어요.", "Shoot 2 photos per class to move on.")
-        : pick(lang, "건강한 잎을 4장 찍으면 다음으로 갈 수 있어요.", "Shoot 4 healthy-leaf photos to move on."),
       content: (
         <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm grid min-w-0 gap-5 break-keep lg:grid-cols-2 lg:items-start">
           <StopWebcamOnLeave stop={stopWebcam} />
@@ -2592,8 +2586,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               <p role="status" className="text-xs text-txt3 mt-3">
                 {pick(
                   lang,
-                  "다음 단계는 열려 있어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
-                  "The next step is unlocked. Continue with the sample photos and let your teacher know."
+                  "견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
+                  "Continue with the sample photos and let your teacher know."
                 )}
               </p>
             ) : (
@@ -4776,17 +4770,17 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
       content: (
         <div className="space-y-4">
           <CameraJudge room={room} task={task} onJudged={onCameraJudged} testThumbs={evaluated ? holdout.map((h) => h.sample.thumb) : undefined} />
-          {active ? (
-            <DoneNote>{pick(lang, "STEP 2를 마쳤어요.", "STEP 2 is done.")}</DoneNote>
-          ) : (
-            cameraJudgedHere && (
-              // 이 모드만 판정했으면 남은 쪽 — 다른 모드로 바로 가는 단추(H5)
+          {cameraJudgedHere && (
+            // 모드마다 따로 마친다(2026-10-30) — 이 모드를 판정했으면 이 모드 결과로 STEP 2 완료
+            <DoneNote>
+              {isRipeness
+                ? pick(lang, "딸기 익음 모드를 마쳤어요. STEP 2를 마쳤어요.", "Strawberry ripeness mode is done. STEP 2 is done.")
+                : pick(lang, "잎 질병 모드를 마쳤어요. STEP 2를 마쳤어요.", "Leaf disease mode is done. STEP 2 is done.")}
+            </DoneNote>
+          )}
+          {cameraJudgedHere && !otherJudged && (
+              // 다른 모드는 아직 — 바로 가는 단추(H5). 하지 않아도 STEP 2 는 끝난다
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <p role="status" className="text-sm font-bold text-txt2">
-                  {isRipeness
-                    ? pick(lang, "잎 질병 모드에서도 카메라 판정을 하면 STEP 2를 마쳐요.", "Run the camera check in leaf disease mode too to finish STEP 2.")
-                    : pick(lang, "딸기 익음 모드에서도 카메라 판정을 하면 STEP 2를 마쳐요.", "Run the camera check in strawberry ripeness mode too to finish STEP 2.")}
-                </p>
                 <button
                   type="button"
                   onClick={() => {
@@ -4797,7 +4791,6 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   {isRipeness ? pick(lang, "잎 질병 모드로 가기", "Go to leaf disease mode") : pick(lang, "딸기 익음 모드로 가기", "Go to strawberry ripeness mode")}
                 </button>
               </div>
-            )
           )}
         </div>
       ),
@@ -4812,7 +4805,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   //   StepWizard(공용)는 ✓·위치를 저장분에서 그대로 복원한다. 사진·학습은 메모리라 새로고침하면 사라지는데 ✓와 칩이 남아
   //   「4단계 학습」 칩으로 건너뛰어 내 사진 0장으로 학습·저장할 수 있었다. 마운트할 때와 단계를 옮길 때마다 저장분을
   //   실제 데이터로 고쳐 쓰고, 바뀌었으면 위저드를 다시 마운트해 그 값을 읽게 한다.
-  //   ▸ ✓: 그 단계를 마친 데이터가 지금 있다. ② 는 내가 찍은 사진 수로 센다(거르기·카메라 고장으로 넘어가면 열리기만 한다).
+  //   ▸ ✓: 그 단계를 마친 데이터가 지금 있다. ② 는 선택이라 ① 을 마치면 ✓.
   //   ▸ 위치: 처음 막힌 단계까지. 이 모드의 모델이 저장돼 있으면 ⑤부터의 단계는 그대로 둔다(저장 모델 안내·카메라 판정이 할 일을 말한다).
   //   ▸ 테스트 모드는 잠금을 다 푸니 손대지 않는다.
   const testMode = useTestMode();
@@ -4832,15 +4825,15 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
     if (!saved) return;
     const i0 = typeof saved.i === "number" ? saved.i : 0;
     const done0 = Array.isArray(saved.done) ? (saved.done as string[]) : [];
-    const chain = samplesReady && webcamReady && holdoutReady;
+    const chain = samplesReady && holdoutReady;
     const evalLive = evaluated || evaluating || phase === "train"; // 다시 학습·채점하는 동안은 ⑤ 결과가 있는 것으로 본다
     const isDone = (key: string) =>
       key === "samples"
         ? samplesReady
         : key === "webcam"
-        ? samplesReady && camShotsMet
+        ? samplesReady
         : key === "holdout"
-        ? samplesReady && webcamReady && holdoutReady
+        ? samplesReady && holdoutReady
         : key === "train"
         ? chain && phase !== "idle"
         : chain && evalLive;
@@ -4876,6 +4869,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
         <ModelModes
           task={task}
           accuracy={modelAcc}
+          done={{ leaf: state.stations.yolo.payload.accuracy != null, ripeness: state.stations.yolo.payload.ripenessAccuracy != null }}
           lang={lang}
           onPick={pickTask}
           disabled={aiStatus !== "ready" || capturing || judging || running}
@@ -4967,7 +4961,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             href: "/control",
             label: pick(lang, "STEP 2 끝 · 실습실로 ›", "STEP 2 done · Back to the lab ›"),
             ready: active,
-            hint: pick(lang, "잎·딸기 카메라 판정을 둘 다 마치면 열려요", "Opens after the camera check in both leaf and strawberry modes"),
+            hint: pick(lang, "잎이나 딸기 카메라 판정을 마치면 열려요", "Opens after a camera check in leaf or strawberry mode"),
           }}
         />
       </div>

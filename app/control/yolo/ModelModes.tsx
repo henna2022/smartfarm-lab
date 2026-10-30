@@ -2,6 +2,7 @@
 
 // ━━━ STEP 2 모드 고르기 + 두 모델 상태 — 위저드 위에 늘 보인다 ━━━
 //   잎 질병·딸기 익음 모델은 따로 저장된다(lib/trainer). 모드를 바꿔도 다른 모드의 모델은 남는다.
+//   카메라 판정까지 마친 모드는 「마침」을 붙인다(모드마다 따로 마친다, 2026-10-30).
 //   버튼 이름은 모드 이름 그대로(시험이 이 이름으로 찾는다), 모델 상태는 aria-describedby 로 잇는다.
 import { pick, type Lang } from "@/lib/lang";
 import type { TaskKey } from "@/lib/leafModelConstants";
@@ -18,6 +19,7 @@ const MODES: { key: TaskKey; ko: string; en: string }[] = [
 export function ModelModes({
   task,
   accuracy,
+  done,
   disabled,
   onPick,
   lang,
@@ -25,6 +27,8 @@ export function ModelModes({
   task: TaskKey;
   /** 모드별 저장 모델 메타. 없으면 그 모드는 아직 모델이 없다 */
   accuracy: Partial<Record<TaskKey, ModelBadge>>;
+  /** 카메라 판정까지 마친 모드 */
+  done: Partial<Record<TaskKey, boolean>>;
   disabled: boolean;
   onPick: (task: TaskKey) => void;
   lang: Lang;
@@ -57,6 +61,7 @@ export function ModelModes({
                 : meta.holdThreshold != null
                 ? pick(lang, `검토 모델${meta.reviewScore ? ` ${meta.reviewScore}점` : ""}`, `Reviewed model${meta.reviewScore ? ` ${meta.reviewScore} pts` : ""}`)
                 : pick(lang, `모델 ${meta.accuracy}%`, `Model ${meta.accuracy}%`)}
+              {meta != null && done[m.key] && pick(lang, " · 마침", " · Done")}
             </span>
           </button>
         );

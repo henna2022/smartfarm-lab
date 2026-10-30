@@ -2,8 +2,9 @@
 
 // ━━━ STEP 2 마지막 단계 — 카메라 판정 ━━━
 //   ▸ 웹캠 한 장을 지금 모드(잎 질병 · 딸기 익음)의 모델만 판정한다. 지금 모드 모델만 저장돼 있으면 찍을 수 있다.
-//     STEP 2 완료는 page.tsx(onCameraJudged → recordCameraJudge): 잎·딸기 카메라 판정을 둘 다 한 번 이상.
+//     STEP 2 완료는 page.tsx(onCameraJudged → recordCameraJudge): 어느 모드든 카메라 판정 한 번(모드마다 따로).
 //   ▸ 판정은 camera_frames 에 한 줄 남긴다. note 문법은 예전 STEP 4 카메라와 같다(허브 표가 그대로 읽는다).
+//     파일 이름 끝에 모드를 붙여(frame_0003_leaf.jpg) 이 화면의 표는 지금 모드 줄만 보인다. 허브 표는 전부.
 //   ▸ 카메라를 열 수 없는 자리는 지금 모드의 견본 사진 한 장으로 판정한다 — ② 처럼 기자재 사정으로 수업이 멈추지 않게.
 //     ③에서 뗀 시험 사진(testThumbs)에서 고른다. 학습 사진을 고르면 외운 답이 실력처럼 보인다. 시험 묶음이 없으면
 //     (새로고침 뒤 등) 견본 전체에서. 견본은 학습 데이터와 같은 묶음의 사진이라 학습 범위 검사를 건너뛴다.
@@ -44,10 +45,10 @@ function frameNote(pred: Prediction, isRipe: boolean, classNames: readonly strin
   return `${judgementName(isRipe, pred.classIdx, pred.className)} ${pred.confidence}%` + (isRipe ? ripenessSuffix(ripenessPercent(pred.probs)) : "");
 }
 
-// 다음 파일명 — 마지막 행 번호에서 잇는다(표는 최근 80행만 보관해 길이로 세면 이름이 겹친다)
-function nextFrameName(rows: readonly CameraRow[]): string {
+// 다음 파일명 — 마지막 행 번호에서 잇고 모드를 붙인다(표는 최근 80행만 보관해 길이로 세면 이름이 겹친다)
+function nextFrameName(rows: readonly CameraRow[], task: TaskKey): string {
   const prev = Number(/frame_(\d+)/.exec(rows[rows.length - 1]?.file ?? "")?.[1] ?? 0);
-  return `frame_${String((Number.isFinite(prev) ? prev : 0) + 1).padStart(4, "0")}.jpg`;
+  return `frame_${String((Number.isFinite(prev) ? prev : 0) + 1).padStart(4, "0")}_${task}.jpg`;
 }
 
 const CAM_COLUMNS = [
@@ -169,7 +170,7 @@ export function CameraJudge({
       const emb = await t.embedImage(canvas);
       const pred = await t.predictEmbedding(model.head, emb, model.meta.classNames, { skipScope: fromSample });
       if (getLockedRoom() !== startRoom) return;
-      insertCameraFrame(room, { file: nextFrameName(state.camera_frames), note: frameNote(pred, isRipe, model.meta.classNames) });
+      insertCameraFrame(room, { file: nextFrameName(state.camera_frames, task), note: frameNote(pred, isRipe, model.meta.classNames) });
       setShot({ thumb: canvas.toDataURL("image/jpeg", 0.85), pred });
       onJudged(model.meta.accuracy);
     } catch {
@@ -300,7 +301,7 @@ export function CameraJudge({
         <SupabasePanel
           table="camera_frames"
           columns={CAM_COLUMNS}
-          rows={state.camera_frames}
+          rows={state.camera_frames.filter((r) => r.file?.endsWith(`_${task}.jpg`))}
           maxRows={4}
           format={(k, v) => (k === "note" ? noteDisplay(lang, String(v ?? "-")) : String(v ?? "-"))}
         />

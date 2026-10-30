@@ -39,7 +39,7 @@ export interface SensorRow extends SimRow {
   soil?: number; // 토양수분(%) — 실물 센서 보드에도 있는 항목, 물 주기(관수) 판단 기준 (구 저장분에는 없음)
 }
 export interface CameraRow extends SimRow {
-  file: string; // 시뮬레이션 스냅샷 파일명 (예: frame_0007.jpg)
+  file: string; // 스냅샷 파일명 (예: frame_0007_leaf.jpg, 끝에 판정한 모드)
   note: string; // 카메라가 본 것 (예: 딸기 잎 감지)
 }
 
@@ -304,12 +304,12 @@ export function activateStation(
 }
 
 // STEP 2 카메라 판정 한 번 — 그 모드의 홀드아웃 정확도를 payload 에 남기고(잎 accuracy · 딸기 ripenessAccuracy),
-//   두 모드를 다 판정했으면 완료(AI 성능 대결이 두 모델을 다 쓴다). 이미 완료면 그대로 둔다
+//   어느 모드든 판정하면 STEP 2 완료. AI 성능 대결은 있는 모델만 쓴다
 export function recordCameraJudge(room: string, mode: "leaf" | "ripeness", accuracy: number) {
   const s = load(room);
   const payload = { ...s.stations.yolo.payload, [mode === "leaf" ? "accuracy" : "ripenessAccuracy"]: accuracy };
-  const active = s.stations.yolo.active || (payload.accuracy != null && payload.ripenessAccuracy != null);
-  save(room, { ...s, stations: { ...s.stations, yolo: { active, payload } } });
+  // 모드마다 따로 마친다(2026-10-30) — 어느 모드든 판정하면 STEP 2 완료, 모드별 마침은 payload 로 본다
+  save(room, { ...s, stations: { ...s.stations, yolo: { active: true, payload } } });
 }
 
 export function deactivateStation(room: string, station: Station) {
