@@ -2647,25 +2647,26 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const canvas = page.getByRole("img", { name: /히트맵이 그려진 사진/ });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     // 위치는 「AI가 본 자리」가 아니라 히트맵 색으로 말한다(칸 값이 모두 같으면 위치를 말하지 않는다)
-    await expect(canvas).toHaveAccessibleName(/히트맵에서 (가장 빨간 자리는 사진 .+(이에요|예요)|두드러진 자리가 없어요)$/);
+    await expect(canvas).toHaveAccessibleName(/(히트맵에서 가장 빨간 자리는 사진 .+(이에요|예요)|히트맵: 위치별 차이 없음)$/);
     // 화면에 보이는 신뢰도 표시만 잡는다 — 같은 값이 sr-only 상태 문구
     // ("실험 ③ 결과 — …, 신뢰도 74.5%. 히트맵이 그려졌어요.")에도 들어 있어,
     // 텍스트만으로 고르면 낭독용 문단까지 함께 걸려 두 개가 매칭된다.
     await expect(
       page.getByText(/신뢰도 \d+(\.\d+)?%/).filter({ hasNotText: "히트맵이 그려졌어요" })
     ).toBeVisible();
-    // 색 설명은 방식마다 다르다: CAM 은 「그 자리의 특징만으로도 같은 답을 강하게 낸 자리」(아래에서 cam 인지 확인한다)
-    await expect(page.getByText(/그 자리의 특징만으로도 AI가 같은 답을 강하게 낸 자리예요\(대략적인 위치/)).toBeVisible();
+    // 색 설명은 방식마다 다르다: 특징 반응 지도는 「표준 CAM·Grad-CAM은 아니에요」(아래에서 local-score 인지 확인한다)
+    await expect(page.getByText(/표준 CAM·Grad-CAM은 아니에요/)).toBeVisible();
+    await expect(page.getByText(/색은 사진 안에서 견준 값/)).toBeVisible();
 
-    // 1순위(CAM)가 됐는지 2순위(가림 실험) 폴백으로 떨어졌는지 — 알파채널 존재 여부만 보던
-    // 예전 검사(캔버스가 원본 사진만으로도 항상 통과)와 달리, 실제로 판정 파이프라인(cam/
+    // 1순위(특징 반응 지도)가 됐는지 2순위(가림 실험) 폴백으로 떨어졌는지 — 알파채널 존재 여부만 보던
+    // 예전 검사(캔버스가 원본 사진만으로도 항상 통과)와 달리, 실제로 판정 파이프라인(local-score/
     // occlusion 중 하나)이 결과를 냈는지를 값으로 확인한다.
     const resultBlock = page.locator("[data-cam-method]");
     await expect(resultBlock).toBeVisible();
-    // 실측: 지금 모델(public/models/mobilenet_v2_050_224)·이 브라우저 환경에서는 항상 CAM이
+    // 실측: 지금 모델(public/models/mobilenet_v2_050_224)·이 브라우저 환경에서는 항상 특징 반응 지도가
     // 된다(FEATURE_MAP_NODE 노드가 실제로 존재) — 느린 가림 실험 폴백으로 매번 떨어지는 회귀를
     // (occlusion 도 결과를 내므로 이전 검사로는 못 잡던 자리) 여기서 값으로 잡는다.
-    await expect(resultBlock).toHaveAttribute("data-cam-method", "cam");
+    await expect(resultBlock).toHaveAttribute("data-cam-method", "local-score");
     // 실험 ③ 은 학습 묶음 사진이라 범위 검사를 하지 않고(A012), 잎 모드 이름은 ⑧ 진단과 같다(「병해 잎」이 아니라 「병해 의심」)
     await expect(resultBlock).not.toContainText("학습 범위 밖");
     await expect(resultBlock.getByText(/^\s*(병해 의심|건강한 잎|판단보류)\s*$/).first()).toBeVisible();

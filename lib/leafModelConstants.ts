@@ -69,7 +69,7 @@ export interface ReferenceScore {
   max: number;
   sd: number; // 한 번 돌릴 때의 표준편차(%p)
   valMean: number; // 같은 측정에서 ④ 마지막 epoch 의 검증 정확도 평균(%)
-  valMin: number; // 그 최저값(%) — ⑤ 채점 전 「검증 점수가 유난히 낮다」 경고의 기준
+  valMin: number; // 그 최저값(%) — 기록용. 과거 최저값으로 새 학습의 이상 여부를 판정하지 않는다
   tests: number; // 회차마다 시험 문제 장수 (defaultHoldCount 그대로)
   runs: number;
   epochs: number;

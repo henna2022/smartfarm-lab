@@ -1,25 +1,16 @@
 "use client";
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// STEP 2 실험 ③ 「AI는 어디를 봤을까」 — 판정에 사진의 어느 자리가 크게 쓰였는지
-// 보여주는 히트맵. lib/trainer.ts 의 특징 추출기·헤드를 그대로 재사용한다.
+// STEP 2 실험 ③ 히트맵 — 교육용 특징 반응 지도와 가림 실험. lib/trainer.ts 의 특징 추출기·헤드를 재사용한다.
 //
-//   ▸ 1순위(CAM): 풀링(Logits/AvgPool) 직전의 7×7×1280 특징맵 노드를
-//     model.execute()로 뽑아, 칸(49개) 전부를 한 번에 학생 헤드(head.predict)에
-//     통과시켜 대상 클래스 확률 7×7 지도를 만든다. 사진 한 장에 forward 2회
-//     (특징맵 1회 + 헤드 배치 1회)뿐이라 빠르다.
-//       확인됨 — 이 특징맵을 공간축으로 평균 풀링하면 trainer.ts 의 embedImage()가
-//       내놓는 임베딩과 근사 일치한다(같은 그래프의 AvgPool 이 하는 일과 같으므로).
-//       실측: 같은 입력에서 두 값의 최대 절대오차 6×10⁻⁸(float32 반올림 수준).
-//   ▸ 2순위(가림 실험, occlusion): 위 노드가 없거나 execute 가 실패하면(다른 모델로
-//     교체된 경우 등) 폴백한다 — 격자 칸을 회색으로 가리며 다시 판정해, 그 자리를
-//     가렸을 때 점수가 얼마나 떨어지는지로 지도를 만든다. 칸마다 forward 가 한 번씩
-//     더 필요해 느리므로, CPU 백엔드(WebGL 이 안 되는 PC의 폴백)에서는 격자를
-//     5×5로 줄여 부담을 낮춘다.
-//   ▸ 두 방식 모두 반환 전에 0~1로 min-max 정규화한다 — 방식마다 값의 범위(확률 vs
-//     점수 하락폭)가 달라도 화면은 같은 색 스케일로 칠하면 된다.
+//   ▸ 1순위(특징 반응 지도, local-score): 풀링 직전 7×7×1280 특징맵의 칸(49개)을 하나씩
+//     학생 헤드(비선형 Dense/ReLU/softmax)에 따로 넣은 대상 클래스 확률을 그린다. 빠르다(forward 2회).
+//     표준 CAM/Grad-CAM이 아니다. head(mean(F)) 와 mean(head(F)) 는 일반적으로 같지 않으므로
+//     원래 판정의 기여도, 물체·병든 위치, 인과적 판단 근거로 해석하지 않는다.
+//     (특징맵을 공간 평균하면 embedImage() 임베딩과 최대 절대오차 6×10⁻⁸로 같다 — 같은 그래프의 AvgPool.)
+//   ▸ 2순위(가림 실험, occlusion): 위 노드가 없거나 execute 가 실패하면 폴백한다 — 격자 칸을 회색으로
+//     가리며 다시 판정해 점수가 얼마나 떨어지는지로 지도를 만든다. 느리므로 CPU 백엔드에서는 5×5.
+//   ▸ 두 방식 모두 사진 안에서 0~1 min-max 정규화한다 — 다른 사진과 색의 절댓값을 견줄 수 없다.
 //   ▸ tfjs 는 이 모듈을 dynamic import 하는 페이지에서만 로드된다(trainer.ts 와 같은 패턴).
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import * as tf from "@tensorflow/tfjs";
 import { IMG_SIZE, EMBED_DIM, embedImage, predictEmbedding } from "@/lib/trainer";
@@ -29,9 +20,9 @@ import { IMG_SIZE, EMBED_DIM, embedImage, predictEmbedding } from "@/lib/trainer
 const FEATURE_MAP_NODE = "module_apply_default/MobilenetV2/Conv_1/Relu6";
 
 export interface ExplainResult {
-  /** grid[row][col] — 0~1로 정규화된 중요도(1에 가까울수록 이 판정에 크게 쓰인 자리) */
+  /** grid[row][col] — 사진 안에서 0~1로 정규화된 상대 반응(인과적 중요도가 아님) */
   grid: number[][];
-  method: "cam" | "occlusion";
+  method: "local-score" | "occlusion";
 }
 
 /** 0~1 min-max 정규화. 값이 전부 같으면(분산 없음) 가운데(0.5)로 채운다 — 색이
@@ -50,9 +41,9 @@ function normalize(values: number[][]): number[][] {
   return values.map((row) => row.map((v) => (v - min) / span));
 }
 
-/** CAM — 특징맵을 칸 위치별로 학생 헤드에 통과시켜 대상 클래스 확률 지도를 만든다.
+/** 특징 반응 지도 — 특징맵을 칸 위치별로 학생 헤드에 따로 넣은 대상 클래스 확률. 표준 CAM이 아님.
  *  노드가 없거나 execute 가 실패하면 null(호출부가 가림 실험으로 폴백). */
-async function tryCam(
+async function tryLocalScoreMap(
   extractor: tf.GraphModel,
   head: tf.LayersModel,
   src: HTMLImageElement | HTMLCanvasElement,
@@ -88,7 +79,7 @@ async function tryCam(
 }
 
 /** 가림 실험(occlusion) — 격자 칸을 회색으로 가리고 다시 판정해, 기준 확률(baseProb)
- *  대비 얼마나 떨어지는지로 지도를 만든다. 칸마다 embedImage 를 다시 뽑아야 해 CAM보다
+ *  대비 얼마나 떨어지는지로 지도를 만든다. 칸마다 embedImage 를 다시 뽑아야 해 특징 반응 지도보다
  *  느리다 — CPU 백엔드에서는 격자를 5×5로 줄인다. */
 async function occlusionMap(
   head: tf.LayersModel,
@@ -134,7 +125,7 @@ async function occlusionMap(
 
 /**
  * 대상 클래스(classIdx — 보통 모델이 실제로 낸 판정 클래스)에 대해 사진 위 히트맵을
- * 만든다. CAM 이 되면 그 결과를, 안 되면 가림 실험으로 폴백한다. 어느 쪽이든 grid 는
+ * 만든다. 특징 반응 지도를 만들 수 없으면 가림 실험으로 폴백한다. 어느 쪽이든 grid 는
  * 0~1 로 정규화돼 있다 — 호출부는 색만 입히면 된다.
  */
 export async function explainImage(
@@ -144,8 +135,8 @@ export async function explainImage(
   classIdx: number,
   onProgress?: (done: number, total: number) => void
 ): Promise<ExplainResult> {
-  const cam = await tryCam(extractor, head, src, classIdx);
-  if (cam) return { grid: normalize(cam), method: "cam" };
+  const local = await tryLocalScoreMap(extractor, head, src, classIdx);
+  if (local) return { grid: normalize(local), method: "local-score" };
 
   const emb = await embedImage(src);
   const basePred = await predictEmbedding(head, emb);
