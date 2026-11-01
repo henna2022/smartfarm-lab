@@ -1,0 +1,453 @@
+-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+-- 스마트팜 실습실 신버전 스키마 v2 (FRD 부록 4, R3 기관 분리)
+--
+--   ▸ 새 Supabase 프로젝트의 SQL Editor 에 이 파일 전체를 붙여넣고 Run. 여러 번 실행해도 된다.
+--     구버전 교육용 DB(DoctorGreenEdu)에는 실행하지 않는다 — 표 모양이 다르다.
+--   ▸ 쓰는 쪽은 셋이다.
+--       키트(anon 공개 키)   : 측정값 INSERT, 자기 행 읽기, 펌프·탐구 명령 스스로 끄기
+--       선생님(authenticated) : 자기 기관 행 읽기만. 쓰기는 모두 서버 API 를 거친다
+--       서버(service_role)    : 전부. 방 토큰·로그인·값 검사는 서버가 한다
+--   ▸ 구버전에서 그대로 가져온 규칙: 측정값 시각은 서버 시각, 1초 안 중복 버림, 공개 키는 끄기만,
+--     명령 시각(cmd_at), 2분 지난 명령 정리, 측정값 솎기, 최고 점수만 덮어쓰기.
+-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+-- ━━━ 1) 기관·사람 ━━━
+create table if not exists public.institutions (
+  id           uuid primary key default gen_random_uuid(),
+  code         text not null unique check (code ~ '^[a-z0-9]{3,12}$'),
+  name         text not null check (char_length(name) between 1 and 60),
+  crop_id      text not null default 'strawberry',
+  room_count   int  not null default 25 check (room_count between 1 and 40),
+  tune_minutes int  not null default 5  check (tune_minutes between 3 and 15),
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create table if not exists public.operators (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+
+create table if not exists public.memberships (
+  user_id        uuid not null references auth.users (id) on delete cascade,
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  role           text not null check (role in ('admin', 'teacher')),
+  created_at     timestamptz not null default now(),
+  primary key (user_id, institution_id)
+);
+
+create table if not exists public.invitations (
+  id             uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  email          text not null check (email = lower(email) and email like '%_@_%'),
+  role           text not null check (role in ('admin', 'teacher')),
+  token_hash     text not null unique,
+  expires_at     timestamptz not null default now() + interval '7 days',
+  accepted_at    timestamptz,
+  created_by     uuid references auth.users (id) on delete set null,
+  created_at     timestamptz not null default now()
+);
+
+-- RLS 정책 안에서 memberships 를 다시 읽으면 정책이 자기 자신을 부른다 → security definer 로 한 번에 묻는다
+create or replace function public.is_operator() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.operators where user_id = auth.uid());
+$$;
+
+create or replace function public.is_member(inst uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.memberships where user_id = auth.uid() and institution_id = inst);
+$$;
+
+create or replace function public.is_admin_of(inst uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.memberships where user_id = auth.uid() and institution_id = inst and role = 'admin');
+$$;
+
+-- 기관 코드는 키트 이름(<기관코드>-NN)과 학생 입장 주소에 박히므로 만든 뒤에는 바꾸지 않는다
+create or replace function public.institutions_guard() returns trigger
+language plpgsql as $$
+begin
+  if new.code is distinct from old.code then
+    raise exception 'institution code is immutable' using errcode = 'P0001';
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists institutions_guard on public.institutions;
+create trigger institutions_guard before update on public.institutions
+  for each row execute function public.institutions_guard();
+
+-- 방 번호가 그 기관의 방 수 안인가(0 = 시연 방). 서버도 검사하지만 DB 가 마지막으로 막는다(FR-R2-03)
+create or replace function public.room_in_range(inst uuid, r int, allow_demo boolean) returns boolean
+language sql stable as $$
+  select (allow_demo and r = 0) or exists (select 1 from public.institutions where id = inst and r between 1 and room_count);
+$$;
+
+-- ━━━ 2) 키트 ━━━
+create table if not exists public.devices (
+  id             text primary key check (id ~ '^[a-z0-9]{3,12}-[0-9]{2}$'),
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  room           int check (room between 0 and 40),           -- null = 예비 키트(아직 방 없음)
+  led_on         boolean  not null default false,
+  fan_on         boolean  not null default false,
+  pump_on        boolean  not null default false,
+  lcd_name       text check (lcd_name is null or lcd_name ~ '^[A-Za-z0-9 ]{1,16}$'),
+  probe_pin      smallint check (probe_pin is null or probe_pin in (18, 19, 23, 26, 27)),
+  cmd_at         timestamptz,
+  pump_at        timestamptz,                                 -- 펌프가 돈 명령(물 주기·23번 탐구) 시각. 55초 쿨다운 기준
+  auto_on        boolean  not null default false,
+  light_th       smallint not null default 40 check (light_th between 0 and 100),
+  hum_th         smallint not null default 70 check (hum_th   between 0 and 100),
+  soil_th        smallint not null default 40 check (soil_th  between 0 and 100),
+  pump_run_ms    int not null default 4000 check (pump_run_ms between 1000 and 20000),
+  soil_dry_raw   int not null default 2530 check (soil_dry_raw between 0 and 4095),
+  soil_wet_raw   int not null default 950  check (soil_wet_raw between 0 and 4095),
+  updated_at     timestamptz not null default now(),
+  unique (institution_id, room)
+);
+create index if not exists devices_institution_idx on public.devices (institution_id);
+
+-- 한 함수에서 차례대로: ① 이름·방 검사 ② 공개 키는 끄기만 ③ 명령 시각 ④ updated_at
+--   (트리거를 여럿 두면 이름 순서로 돌아 읽기 어렵다 — 구버전 migration-005·010·011 을 하나로 합침)
+create or replace function public.devices_guard() returns trigger
+language plpgsql as $$
+declare
+  inst_code text;
+begin
+  if tg_op = 'UPDATE' and current_user = 'anon' then
+    -- 키트는 자기 명령을 스스로 끄는 것만(펌프 true→false, 탐구 핀 → null). 나머지 칸은 되돌린다.
+    --   이름·기관·방이 그대로라 아래 검사는 필요 없다(anon 은 기관 표를 읽지도 못한다)
+    new.id := old.id; new.institution_id := old.institution_id; new.room := old.room;
+    new.led_on := old.led_on; new.fan_on := old.fan_on; new.lcd_name := old.lcd_name;
+    new.auto_on := old.auto_on; new.light_th := old.light_th; new.hum_th := old.hum_th; new.soil_th := old.soil_th;
+    new.pump_run_ms := old.pump_run_ms; new.soil_dry_raw := old.soil_dry_raw; new.soil_wet_raw := old.soil_wet_raw;
+    new.cmd_at := old.cmd_at; new.pump_at := old.pump_at;
+    if new.pump_on and not old.pump_on then new.pump_on := old.pump_on; end if;
+    if new.probe_pin is not null then new.probe_pin := old.probe_pin; end if;
+    new.updated_at := now();
+    return new;
+  end if;
+
+  select code into inst_code from public.institutions where id = new.institution_id;
+  if new.id not like inst_code || '-%' then
+    raise exception 'device id must start with institution code' using errcode = 'P0001';
+  end if;
+  if new.room is not null and not public.room_in_range(new.institution_id, new.room, true) then
+    raise exception 'room out of range' using errcode = 'P0001';
+  end if;
+
+  -- 펌프 명령이 남아 있는 동안 탐구 명령이 시각을 새로 찍으면 묵은 급수 명령이 정리되지 않는다(구버전 migration-010 조건)
+  if tg_op = 'UPDATE' and ((new.pump_on and not old.pump_on)
+     or (new.probe_pin is not null and new.probe_pin is distinct from old.probe_pin and not old.pump_on)) then
+    new.cmd_at := now();
+  end if;
+  -- 키트는 23번 탐구 펄스도 급수로 센다(firmware). 그래서 쿨다운도 둘을 함께 본다
+  if tg_op = 'UPDATE' and ((new.pump_on and not old.pump_on) or (new.probe_pin = 23 and old.probe_pin is distinct from 23)) then
+    new.pump_at := now();
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists devices_guard on public.devices;
+create trigger devices_guard before insert or update on public.devices
+  for each row execute function public.devices_guard();
+
+-- ━━━ 3) 측정값 ━━━
+create table if not exists public.sensor_readings (
+  id             bigint generated always as identity primary key,
+  device_id      text not null references public.devices (id) on update cascade on delete cascade,
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  temp           numeric  check (temp is null or temp between -50 and 100),
+  hum            numeric  check (hum  is null or hum  between 0 and 100),
+  soil           int      check (soil is null or soil between 0 and 100),
+  light          smallint check (light is null or light between 0 and 100),
+  led_on         boolean,
+  fan_on         boolean,
+  pump_ran       boolean,
+  created_at     timestamptz not null default now()
+);
+create index if not exists sensor_readings_device_created_idx on public.sensor_readings (device_id, created_at desc);
+create index if not exists sensor_readings_inst_created_idx on public.sensor_readings (institution_id, created_at desc);
+
+-- 키트는 기관을 보내지 않는다. 기관은 devices 에서 채우고, 시각은 서버 시각, 1초 안 중복은 버린다
+create or replace function public.sensor_readings_stamp() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  inst uuid;
+  last_at timestamptz;
+begin
+  select institution_id into inst from public.devices where id = new.device_id;
+  if inst is null then
+    raise exception 'unknown device' using errcode = 'P0001';
+  end if;
+  new.institution_id := inst;
+  new.created_at := now();
+  select max(created_at) into last_at from public.sensor_readings where device_id = new.device_id;
+  if last_at is not null and now() - last_at < interval '1 second' then
+    return null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists sensor_readings_stamp on public.sensor_readings;
+create trigger sensor_readings_stamp before insert on public.sensor_readings
+  for each row execute function public.sensor_readings_stamp();
+
+-- ━━━ 4) 점수 ━━━
+create table if not exists public.room_scores (
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  room           int  not null check (room between 1 and 40),
+  val_acc        real check (val_acc is null or val_acc between 0 and 1),
+  samples        int  check (samples is null or samples >= 0),
+  updated_at     timestamptz not null default now(),
+  primary key (institution_id, room)
+);
+
+create table if not exists public.battle_scores (
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  room           int not null check (room between 1 and 40),
+  score          int not null check (score >= 0),
+  leaf_score     int check (leaf_score >= 0),
+  ripe_score     int check (ripe_score >= 0),
+  correct        int not null default 0,
+  held           int not null default 0,
+  wrong          int not null default 0,
+  updated_at     timestamptz not null default now(),
+  primary key (institution_id, room)
+);
+
+-- 더 높을 때만 바꾼다. 같거나 낮으면 행 전체를 그대로 둔다(구버전 migration-004 와 같음).
+--   표마다 칸 이름이 달라 함수를 둘로 나눈다(plpgsql 은 없는 칸을 읽으면 실행 중에 오류가 난다)
+create or replace function public.room_scores_guard() returns trigger
+language plpgsql as $$
+begin
+  if not public.room_in_range(new.institution_id, new.room, false) then
+    raise exception 'room out of range' using errcode = 'P0001';
+  end if;
+  if tg_op = 'UPDATE' and old.val_acc is not null and (new.val_acc is null or new.val_acc <= old.val_acc) then
+    return old;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+
+create or replace function public.battle_scores_guard() returns trigger
+language plpgsql as $$
+begin
+  if not public.room_in_range(new.institution_id, new.room, false) then
+    raise exception 'room out of range' using errcode = 'P0001';
+  end if;
+  if tg_op = 'UPDATE' and new.score <= old.score then
+    return old;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists room_scores_guard on public.room_scores;
+create trigger room_scores_guard before insert or update on public.room_scores
+  for each row execute function public.room_scores_guard();
+drop trigger if exists battle_scores_guard on public.battle_scores;
+create trigger battle_scores_guard before insert or update on public.battle_scores
+  for each row execute function public.battle_scores_guard();
+
+-- ━━━ 5) 지표(R4) — 학생 이름·기기 정보는 저장하지 않는다 ━━━
+create table if not exists public.assessments (
+  id             bigint generated always as identity primary key,
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  room           int  not null check (room between 1 and 40),
+  session_date   date not null,
+  phase          text not null check (phase in ('pre', 'post')),
+  answers        jsonb not null,
+  correct        int not null check (correct >= 0),
+  total          int not null check (total > 0 and correct <= total),
+  created_at     timestamptz not null default now(),
+  unique (institution_id, room, session_date, phase)
+);
+
+create table if not exists public.prep_logs (
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  user_id        uuid not null references auth.users (id) on delete cascade,
+  log_date       date not null default (now() at time zone 'Asia/Seoul')::date,
+  minutes        int  not null check (minutes between 0 and 600),
+  note           text check (note is null or char_length(note) <= 500),
+  updated_at     timestamptz not null default now(),
+  primary key (institution_id, user_id, log_date)
+);
+
+create table if not exists public.support_logs (
+  id             bigint generated always as identity primary key,
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  date           date not null,
+  minutes        int  not null check (minutes between 0 and 1440),
+  kind           text not null check (kind in ('remote', 'visit', 'kit_swap', 'training', 'other')),
+  note           text check (note is null or char_length(note) <= 1000),
+  cost_krw       int  not null default 0 check (cost_krw >= 0),
+  created_by     uuid references auth.users (id) on delete set null,
+  created_at     timestamptz not null default now()
+);
+
+create table if not exists public.renewal_surveys (
+  id             bigint generated always as identity primary key,
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  user_id        uuid not null references auth.users (id) on delete cascade,
+  role           text not null check (role in ('admin', 'teacher')),
+  intent         int  not null check (intent between 1 and 4),
+  reason         text check (reason is null or char_length(reason) <= 1000),
+  created_at     timestamptz not null default now()
+);
+
+-- ━━━ 6) 공용 요청 제한(NFR-04) — 서버가 여러 대여도 같은 값을 본다 ━━━
+create table if not exists public.rate_limits (
+  key          text not null,
+  window_start timestamptz not null,
+  count        int not null default 0,
+  primary key (key, window_start)
+);
+
+-- 고정 창. 이번 요청까지 센 수가 p_max 를 넘었는가. 세기와 판정이 한 문장이라 동시에 온 요청도 빠짐없이 센다
+create or replace function public.rate_limit(p_key text, p_window_seconds int, p_max int)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  ws timestamptz := to_timestamp(floor(extract(epoch from now()) / p_window_seconds) * p_window_seconds);
+  n int;
+begin
+  insert into public.rate_limits as r (key, window_start, count) values (p_key, ws, 1)
+    on conflict (key, window_start) do update set count = r.count + 1
+    returning r.count into n;
+  return n > p_max;
+end $$;
+
+-- ━━━ 7) 정리 작업(pg_cron) ━━━
+create or replace function public.expire_device_commands() returns integer
+language sql as $$
+  with done as (
+    update public.devices set pump_on = false, probe_pin = null, cmd_at = null
+     where (pump_on or probe_pin is not null) and coalesce(cmd_at, updated_at) < now() - interval '2 minutes'
+    returning 1
+  )
+  select count(*)::integer from done;
+$$;
+
+-- 3시간 넘은 값은 30분 경계의 첫 30초만, 8일 넘으면 지운다. 키트마다 마지막 1행은 남긴다
+create or replace function public.prune_sensor_readings() returns integer
+language sql as $$
+  with gone as (
+    delete from public.sensor_readings where id in (
+      select r.id from public.sensor_readings r
+       where r.created_at < now() - interval '3 hours'
+         and (r.created_at < now() - interval '8 days' or mod(extract(epoch from r.created_at)::numeric, 1800) >= 30)
+         and r.created_at < (select max(s.created_at) from public.sensor_readings s where s.device_id = r.device_id)
+       limit 500000)
+    returning 1
+  )
+  select count(*)::integer from gone;
+$$;
+
+-- 키트를 방에 붙이거나 예비로 뺀다(예비 키트 교체, R5). 한 트랜잭션이라 중간에 실패해도 방이 비지 않는다.
+--   방에서 빠지는 키트(옮겨지는 키트의 옛 방 자리, 새 방에 있던 키트)는 자동화·명령을 모두 끈다. 예비로 남은 키트가
+--   자동 급수를 계속하거나, 옛 방 학생 명령이 남지 않게
+create or replace function public.assign_kit(p_kit text, p_room int) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  inst uuid;
+begin
+  select institution_id into inst from public.devices where id = p_kit for update;
+  if inst is null then
+    raise exception 'unknown kit' using errcode = 'P0002';
+  end if;
+  update public.devices
+     set room = null, auto_on = false, pump_on = false, probe_pin = null, led_on = false, fan_on = false, cmd_at = null
+   where institution_id = inst and room = p_room and id <> p_kit;
+  update public.devices
+     set room = p_room, auto_on = false, pump_on = false, probe_pin = null, led_on = false, fan_on = false, cmd_at = null
+   where id = p_kit;
+end $$;
+
+create or replace function public.prune_rate_limits() returns integer
+language sql as $$
+  with gone as (delete from public.rate_limits where window_start < now() - interval '1 day' returning 1)
+  select count(*)::integer from gone;
+$$;
+
+do $$
+begin
+  create extension if not exists pg_cron with schema pg_catalog;
+  perform cron.schedule('sfl-expire-device-commands', '* * * * *', 'select public.expire_device_commands()');
+  perform cron.schedule('sfl-prune-sensor-readings', '30 18-21 * * *', 'select public.prune_sensor_readings()');  -- 03:30~06:30 KST
+  perform cron.schedule('sfl-prune-rate-limits', '50 18 * * *', 'select public.prune_rate_limits()');
+  perform cron.schedule('sfl-prune-cron-log', '40 18 * * *',
+                        $c$delete from cron.job_run_details where end_time < now() - interval '2 days'$c$);
+exception when others then
+  raise warning 'pg_cron 예약을 걸지 못했습니다: %', sqlerrm;
+end $$;
+
+-- ━━━ 8) 권한: 먼저 모두 닫고 필요한 것만 연다 ━━━
+--   Supabase 는 public 표를 anon·authenticated 에게 기본으로 열어 두므로 revoke 가 먼저다.
+do $$
+declare t text;
+begin
+  foreach t in array array['institutions','operators','memberships','invitations','devices','sensor_readings',
+                           'room_scores','battle_scores','assessments','prep_logs','support_logs','renewal_surveys','rate_limits']
+  loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
+
+drop function if exists public.rate_limit(text, int, int, boolean);
+revoke all on function public.rate_limit(text, int, int) from public, anon, authenticated;
+revoke all on function public.expire_device_commands() from public, anon, authenticated;
+revoke all on function public.prune_sensor_readings() from public, anon, authenticated;
+revoke all on function public.prune_rate_limits() from public, anon, authenticated;
+revoke all on function public.assign_kit(text, int) from public, anon, authenticated;
+
+-- 키트(anon): 측정값 INSERT, devices 읽기(키트 인증 P1 전까지 전체가 보이는 것은 알려진 한계), 명령 끄기
+grant insert (device_id, temp, hum, soil, light, led_on, fan_on, pump_ran) on public.sensor_readings to anon;
+grant select on public.devices to anon;
+grant update (pump_on, probe_pin) on public.devices to anon;
+
+-- 선생님(authenticated): 자기 기관 읽기
+grant select on public.institutions, public.memberships, public.operators, public.devices, public.sensor_readings,
+                public.room_scores, public.battle_scores, public.assessments, public.prep_logs, public.renewal_surveys
+  to authenticated;
+grant insert (institution_id, user_id, log_date, minutes, note), update (minutes, note) on public.prep_logs to authenticated;
+grant insert (institution_id, user_id, role, intent, reason) on public.renewal_surveys to authenticated;
+grant select on public.support_logs to authenticated;
+
+drop policy if exists kit_insert on public.sensor_readings;
+create policy kit_insert on public.sensor_readings for insert to anon with check (true);
+drop policy if exists kit_select on public.devices;
+create policy kit_select on public.devices for select to anon using (true);
+drop policy if exists kit_update on public.devices;
+create policy kit_update on public.devices for update to anon using (true) with check (true);
+
+drop policy if exists member_select on public.institutions;
+create policy member_select on public.institutions for select to authenticated using (public.is_member(id) or public.is_operator());
+drop policy if exists self_select on public.operators;
+create policy self_select on public.operators for select to authenticated using (user_id = auth.uid());
+drop policy if exists member_select on public.memberships;
+create policy member_select on public.memberships for select to authenticated
+  using (user_id = auth.uid() or public.is_admin_of(institution_id) or public.is_operator());
+
+do $$
+declare t text;
+begin
+  foreach t in array array['devices','sensor_readings','room_scores','battle_scores','assessments','prep_logs','renewal_surveys']
+  loop
+    execute format('drop policy if exists member_select on public.%I', t);
+    execute format('create policy member_select on public.%I for select to authenticated using (public.is_member(institution_id) or public.is_operator())', t);
+  end loop;
+end $$;
+
+drop policy if exists self_insert on public.prep_logs;
+create policy self_insert on public.prep_logs for insert to authenticated
+  with check (user_id = auth.uid() and public.is_member(institution_id));
+drop policy if exists self_update on public.prep_logs;
+create policy self_update on public.prep_logs for update to authenticated
+  using (user_id = auth.uid() and public.is_member(institution_id)) with check (user_id = auth.uid());
+drop policy if exists self_insert on public.renewal_surveys;
+create policy self_insert on public.renewal_surveys for insert to authenticated
+  with check (user_id = auth.uid() and exists (
+    select 1 from public.memberships m where m.user_id = auth.uid() and m.institution_id = renewal_surveys.institution_id and m.role = renewal_surveys.role));
+drop policy if exists operator_select on public.support_logs;
+create policy operator_select on public.support_logs for select to authenticated using (public.is_operator());

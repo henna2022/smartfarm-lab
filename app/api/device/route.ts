@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, createCooldownGate, createRateLimiter, pumpLocked, sameOrigin } from "@/lib/rateLimit";
 import { TEST_COOKIE, validTestCookie } from "@/lib/testModeCookie";
+import { PUMP_PIN, THRESHOLDS, validatePatch } from "@/lib/devicePatch";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 보드 제어 프록시 (STEP 3 원격 제어 · SQL 콘솔 · 캡스톤 실물 연동)
@@ -34,11 +35,6 @@ const SERVICE_KEY = process.env.EDU_SUPABASE_SERVICE_KEY;
 // 아래 분당 제한·보드별 제한·펌프 쿨다운은 00 번도 똑같이 받는다.
 const DEVICE_ID = /^esp32-(0[0-9]|1[0-5])$/;
 const TEACHER_DEVICE = "esp32-00";
-// firmware/src/main.cpp 화이트리스트 · supabase/migration-004 제약과 같은 목록
-const PROBE_PINS = [18, 19, 23, 26, 27];
-// 1602 LCD 1행에 표시할 수 있는 값 (앱 SQL 검사기와 같은 규격)
-const LCD_NAME = /^[A-Za-z0-9 ]{1,16}$/;
-
 // 요청 제한 — /api/kma 와 같은 최선 노력 방어(서버리스라 인스턴스별).
 // 교실 15명이 같은 공인 IP로 나가고, 실물 연동은 10초마다 평가하며 한 번에
 // 최대 2건(LED·팬)을 보낸다 → 분당 180 이상은 정상 사용으로 보기 어렵다.
@@ -73,75 +69,10 @@ const pumpCooldown = createCooldownGate({ windowMs: PUMP_COOLDOWN_MS, maxKeys: 1
 // 수업 기간이 끝나고 보드를 켜 둔 채 식물만 돌볼 때 Vercel 에 EDU_PUMP_LOCK=1 을 넣는다(판정은 lib/rateLimit pumpLocked).
 // 그러면 켜는 쪽 명령은 테스트 모드 쿠키가 있는 기기에서만 받는다. 수업 기간에는 비워 둔다
 // (켜 두면 학생 STEP 3 물 주기·23번 탐구·LED·팬·LCD·캡스톤 실물 연동이 막힌다).
-const PUMP_PIN = 23;
 // 펌프 명령 직전 「보드가 살아 있나」 기준. lib/eduSupabase hasFreshReading(STEP 3 실물 판정·캡스톤 연동)과 같은 120초.
 // 서버 시계보다 1분 넘게 앞선 측정값은 위조로 보고 꺼진 것으로 친다(migration-010 이 시각을 DB 에서 정하기 전 행).
 const BOARD_FRESH_MS = 120_000;
 const CLOCK_SLACK_MS = 60_000;
-
-// STEP 4 자동화 기준값(migration-011 check 제약과 같은 범위, 정수 %)
-const THRESHOLDS = ["light_th", "hum_th", "soil_th"] as const;
-
-type Patch = Partial<{
-  led_on: boolean;
-  fan_on: boolean;
-  pump_on: boolean;
-  lcd_name: string | null;
-  probe_pin: number;
-  auto_on: boolean;
-  light_th: number;
-  hum_th: number;
-  soil_th: number;
-}>;
-
-/** 허용된 컬럼·값만 남긴다. 하나라도 규격을 벗어나면 통째로 거절. */
-function validatePatch(raw: unknown): { ok: true; patch: Patch } | { ok: false; why: string } {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return { ok: false, why: "patch 가 객체가 아니에요." };
-  }
-  const entries = Object.entries(raw as Record<string, unknown>);
-  if (entries.length === 0) return { ok: false, why: "바꿀 값이 없어요." };
-
-  const patch: Patch = {};
-  for (const [key, value] of entries) {
-    switch (key) {
-      case "led_on":
-      case "fan_on":
-      case "pump_on":
-      case "auto_on":
-        if (typeof value !== "boolean") return { ok: false, why: `${key} 는 true/false 여야 해요.` };
-        patch[key] = value;
-        break;
-      case "lcd_name":
-        if (value === null) {
-          patch.lcd_name = null;
-        } else if (typeof value === "string" && LCD_NAME.test(value)) {
-          patch.lcd_name = value;
-        } else {
-          return { ok: false, why: "lcd_name 은 영문·숫자 16자까지예요." };
-        }
-        break;
-      case "probe_pin":
-        if (typeof value === "number" && PROBE_PINS.includes(value)) {
-          patch.probe_pin = value;
-        } else {
-          return { ok: false, why: `probe_pin 은 ${PROBE_PINS.join("·")} 중 하나예요.` };
-        }
-        break;
-      case "light_th":
-      case "hum_th":
-      case "soil_th":
-        if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 100) {
-          return { ok: false, why: `${key} 는 0~100 정수예요.` };
-        }
-        patch[key] = value as number;
-        break;
-      default:
-        return { ok: false, why: `${key} 는 바꿀 수 없는 항목이에요.` };
-    }
-  }
-  return { ok: true, patch };
-}
 
 export async function POST(req: NextRequest) {
   if (!EDU_URL || !ANON_KEY) {

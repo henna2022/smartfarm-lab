@@ -40,6 +40,14 @@ export function checkBattle(body: Record<string, unknown>, testCookie = false): 
   if (room === 0) {
     if (!testCookie) return { ok: false, error: "TEACHER_ONLY", status: 403 };
   } else if (!verifyRoomToken(token, room)) return { ok: false, error: "BAD_TOKEN", status: 401 };
+  const scored = scoreBattle(body);
+  return scored.ok ? { ...scored, room } : scored;
+}
+
+/** 방 확인 없이 판정만 채점한다. 신버전 /api/v2/battle 은 방을 방 토큰으로 따로 확인한다 */
+export function scoreBattle(body: Record<string, unknown>):
+  | { ok: false; error: string; status: number }
+  | (Omit<Extract<BattleCheck, { ok: true }>, "room">) {
   const leaf = cleanPreds("leaf", body.leaf);
   const ripeness = cleanPreds("ripeness", body.ripeness);
   if (leaf === false || ripeness === false || (!leaf && !ripeness)) return { ok: false, error: "BAD_PREDS", status: 400 };
@@ -50,7 +58,6 @@ export function checkBattle(body: Record<string, unknown>, testCookie = false): 
   const sum = (k: "score" | "correct" | "held" | "wrong") => (parts.leaf?.[k] ?? 0) + (parts.ripeness?.[k] ?? 0);
   return {
     ok: true,
-    room,
     parts,
     row: {
       score: sum("score"),

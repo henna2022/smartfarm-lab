@@ -13,7 +13,8 @@
     "test:mobile": "MOBILE=1 playwright test e2e/mobile.spec.ts",
     "test:e2e:prod": "E2E_BASE_URL=https://doctor-green-edu.vercel.app playwright test",
     "test:probes": "SERVER_PROBES=1 playwright test",
-    "preflight": "bash scripts/preflight.sh"
+    "preflight": "bash scripts/preflight.sh",
+    "test:db": "node scripts/test_db_v2.mjs"
   },
   "dependencies": {
     "@tensorflow/tfjs": "^4.22.0",
@@ -25,6 +26,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
+    "@electric-sql/pglite": "^0.3.16",
     "@next/env": "^16.2.6",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4",
