@@ -11,15 +11,17 @@
   · 답지는 같은 문항 순서를 그대로 두고 답과 채점 포인트만 얹는다. 두 문서가
     한 소스에서 나오므로 문항이 어긋날 수 없다.
   · 심화(E-1~E-3)는 **별도 기록지로 빼지 않고** 각 활동 안에 '한 걸음 더'로 들어가 있다.
-    수업의 한 부분이지 부록이 아니다. 전원이 같은 종이에 같은 칸을 채운다.
+    공통 질문은 모두 확인하고 선택 심화는 수업 전에 정한 범위만 채운다.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from document_runtime import document_environment
 
 import pypdf
 
@@ -388,10 +390,10 @@ def cell_shade(cell, hex_fill):
     tcpr.append(shd)
 
 
-def deeper(doc, text):
+def deeper(doc, text, *, scope="선택 심화"):
     """활동 안의 '한 걸음 더' 소제목. 부록이 아니라 그 활동의 마지막 칸이다.
-    왼쪽 세로 막대로 본문과 구분한다. 진행 안내(누가 하는지·시간)는 학생 종이에 쓰지 않는다."""
-    p = para(doc, f"한 걸음 더: {text}", size=12, bold=True, color=INK, before=20, after=8, indent=0.0)
+    왼쪽 세로 막대로 본문과 구분한다. 공통과 선택 심화를 소제목에 표시한다."""
+    p = para(doc, f"한 걸음 더: {text} ({scope})", size=12, bold=True, color=INK, before=20, after=8, indent=0.0)
     _heading_border(p, "left", ACCENT, 12)
     # 소제목이 쪽 끝에 홀로 남지 않게 다음 문단과 붙여 둔다
     p.paragraph_format.keep_with_next = True
@@ -683,6 +685,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
         r = p.add_run("이름 ______________________            방 번호(= 보드 번호) ________ 번")
         r.font.size, r.font.bold = Pt(11), True
 
+    term_note(doc, "공통 질문은 모두 확인합니다. ‘선택 심화’는 선생님이 정한 칸만 풀고, 선택하지 않은 칸은 비워 둡니다. 실물·체험 모드·슬라이드로 관찰한 결과를 구별해 적습니다.")
+
     # ── 활동 1 ─────────────────────────────────────────
     # 제목에 "(전이학습)" 을 넣지 않는다 · 같은 쪽 빈칸 "이 방식의 이름: ___" 의 답을 제목이 미리
     # 밝히게 된다(FIX-SPEC r2 §2-SHEET-2). 개념은 뒤에서 그림·빈칸으로 여전히 배운다.
@@ -693,22 +697,22 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
         "icon-ai.png")
     guide_figure(doc, "ai-flow.png", 16.8, label="AI를 가르치는 흐름")
     # 웹 ① 견본 데이터의 「이번엔 진짜 학습이에요: 전이학습」 카드
-    bullet(doc, f"사진 100장 정도로도 되는 이유: 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델{WJ}(MobileNet) 위에 "
+    bullet(doc, f"적은 사진으로도 학습을 시도할 수 있는 이유: 이미 사진의 {BLANK*2}을 뽑을 줄 아는 모델{WJ}(MobileNet) 위에 "
                 f"내 {BLANK*2}만 얹어 배웁니다.\n이 방식의 이름:{NBSP}{BLANK*2}")
     # 「이 방식의 이름:」 앞은 줄을 직접 바꾼다. 저절로 갈리게 두면 「이름:」 뒤에서 빈칸만 다음 줄로
     # 떨어졌다(밑줄 칸 앞은 NBSP·WJ 로도 LibreOffice 가 줄을 가른다)
     A("특징 / 판별기 / 전이학습.")
 
-    term_note(doc, "loss: 정답과 다른 정도(낮을수록 좋음) · "
-                   "epochs: 사진 전체를 몇 바퀴 돌며 배울지 · "
+    term_note(doc, "loss: 정답 클래스 점수가 낮을수록 커지는 손실(교차엔트로피) · "
+                   "epochs: 학습 사진 전체를 몇 번 사용할지 · "
                    "learningRate: 한 번에 값을 바꾸는 보폭")
-    _t_acc = term_note(doc, "검증 정확도: 학습 중 바퀴마다 시험 문제로 매기는 점수 · "
-                   "홀드아웃 정확도: 학습 뒤 시험 문제로 매긴 최종 점수")
+    _t_acc = term_note(doc, "검증 정확도: 가중치 갱신에서 뺀 사진으로 epoch마다 매기는 점수 · "
+                   "⑤ 홀드아웃 평가도 같은 검증셋. 최종 시험은 별도 사진(잎 100장·딸기 120장)")
     # 답지는 답 줄이 더해져 낱말 풀이~실험 ④ 묶음이 통째로 2쪽으로 넘어가 1쪽 아래가 비었다.
     # 답지에서만 낱말 풀이를 1쪽에 남긴다(학생 활동지는 1쪽에 다 들어가 그대로).
     _t_acc.paragraph_format.keep_with_next = not key
-    _p_exp4 = para(doc, "실험 ④ · loss를 더 낮춰 보기. epochs·learningRate를 "
-               "바꿔 세 번 이상 다시 학습합니다",
+    _p_exp4 = para(doc, "실험 ④ · loss를 더 낮춰 보기 (공통). 기본값으로 학습한 뒤 epochs 값을 "
+               "한 번 바꿔 비교합니다. 추가 반복은 선택입니다",
          size=11, before=14, after=8)
     _p_exp4.paragraph_format.keep_with_next = True   # 안내문이 문항과 떨어져 쪽 끝에 홀로 남지 않게
     bullet(doc, "앱 기록표에서 훈련 loss가 가장 낮았던 회차가 검증 정확도도 가장 높았나요? ( 예 / 아니요 )")
@@ -719,7 +723,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     guide_figure(doc, "overfit.png", 16.8, label="외우기와 실력은 다르다")
     write_box(doc, "실험 ④에서 알게 된 것", height_cm=2.4)
     A("‘loss가 낮아도 검증 정확도가 늘 높지는 않다’ 또는 "
-      "‘learningRate가 너무 크면 loss가 내려가지 않는다’면 정답.")
+      "‘큰 learningRate는 학습을 불안정하게 할 수 있다’면 정답. 곡선만으로 기울기 소실을 단정하지 않음.")
 
     para(doc, "혼동행렬(홀드아웃 시험): 화면의 표를 옮겨 적습니다", size=11, before=20, after=8)
     t_cm = grid(doc,
@@ -740,74 +744,68 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     term_note(doc, "정밀도(precision): AI가 병이라 한 것 중 진짜 병의 비율 · "
                    "판단보류: 확신이 75% 미만이거나 학습한 사진과 많이 달라(학습 범위 밖) 답하지 않는 것")
     bullet(doc, f"홀드아웃 정확도 {BLANK} %")
-    bullet(doc, f"정밀도 = TP ÷ (TP + FP) = {BLANK} %")
+    bullet(doc, f"선택 심화: 정밀도 = TP ÷ (TP + FP) = {BLANK} %")
     A("홀드아웃 정확도 = (TP+TN) ÷ 전체 시험 장수, 정밀도 = TP ÷ (TP+FP). "
       "앱은 판단보류 사진도 AI가 가장 높게 본 칸으로 맞음·틀림을 셈.")
     # 웹 ⑤ 홀드아웃 평가 화면 아래 「한 걸음 더: 성적 지표 코드 셀 3개」와 같은 자리. learningRate 0.1 미션은
     # ⑤ 채점 뒤에야 ④ 학습 화면에 뜨므로 이 묶음 끝에 둔다.
-    deeper(doc, "점수를 의심하기")
-    _p_metric_cells = para(doc, "① 화면 아래 「성적 지표 코드 셀 3개」에 식을 칩니다",
+    deeper(doc, "점수를 의심하기", scope="② 공통 · 나머지 선택 심화")
+    _p_metric_cells = para(doc, "① 선택 심화: 화면 아래 「성적 지표 코드 셀 3개」에 식을 칩니다",
          size=11, after=8, indent=0.35)
     _p_metric_cells.paragraph_format.keep_with_next = True
     term_note(doc, "recall(재현율): 실제 병 중 AI가 찾아낸 비율 · "
-                   f"F{WJ}1: 정밀도와 재현율을 하나로 합친 점수(둘 중 하나가 0이면 F{WJ}1{WJ}도 0)")
+                   f"F{WJ}1: 정밀도와 재현율의 조화평균. 장수식은 2TP ÷ (2TP+FP+FN)")
     grid(doc, ["셀", "내가 친 식", "나온 값(%)"],
          [["precision.js", "const precision =", ""],
           ["recall.js", "const recall =", ""],
           ["f1.js", "const f1 =", ""]],
          widths=[3.6, 9.0, 4.8])
-    A("const precision = tp / (tp + fp); · const recall = tp / (tp + fn); · const f1 = 2 * precision * recall / (precision + recall);")
-    write_box(doc, "② 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까요? 그 이유는?", height_cm=2.4)
+    A("const precision = tp / (tp + fp); · const recall = tp / (tp + fn); · const f1 = 2 * precision * recall / (precision + recall); 장수식에서 TP=0이고 FP+FN>0이면 F1=0, TP=FP=FN=0이면 정의되지 않음. 정밀도·재현율도 분모 0이면 정의되지 않음.")
+    write_box(doc, "② 공통: 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까요? 그 이유는?", height_cm=2.4)
     A("근거가 있으면 어느 쪽이든 정답. 오탐 = 농약·물 낭비, 놓침 = 병이 번짐.")
-    write_box(doc, "③ F1을 그냥 평균으로 바꾸면 무엇이 달라질까요?", height_cm=2.4)
-    A(f"평균은 한쪽이 0이어도 높게 나오지만 F{WJ}1{WJ}은 0. ‘한쪽만 좋은 모델에 속지 않는다’는 요지면 정답.")
-    bullet(doc, f"④ learningRate 를 0.1 로 올려 다시 학습했을 때 loss는 어떻게 되나요?{NBSP}{BLANK*6}")
-    # 「7.8」이 줄 끝 소수점 뒤에서 갈렸다(ko-KR 줄바꿈이라 WJ 로도 못 막음). 실측 줄을 직접 내린다
-    A("큰 값에서 내려가지 않고 조금 오른 뒤 평평해짐. 「널뛴다」는 정답 아님. 첫 걸음에 모든 사진을 한 가지로만 답하는 "
-      "자리로 튕겨 나가 기울기가 거의 사라지기 때문. 검증 점수는 한 부류가 시험에서 차지하는 비율(잎은 50%)에 붙음.\n"
-      "실측 30번 평균: loss 6.3 → 7.8 → 8.0, 검증 점수 30번 모두 50%.")
+    write_box(doc, "③ 선택 심화: F1을 그냥 평균으로 바꾸면 무엇이 달라질까요?", height_cm=2.4, page_break=key)
+    A(f"산술평균은 큰 값으로 작은 값을 보완하지만 조화평균 F{WJ}1은 작은 값의 영향을 더 받음. 예: 정밀도 1, 재현율 0.1이면 산술평균 0.55, F1은 약 0.18. 0 분모는 위의 장수식으로 따로 확인.")
+    bullet(doc, f"④ 선택 심화: ⑤ 평가 뒤 learningRate를 0.1로 바꿔 다시 학습하면 loss는 어떻게 되나요?{NBSP}{BLANK*6}")
+    A("오늘 견본에서는 loss가 크게 남고 한 종류로만 답하는 등 학습이 잘 안 될 수 있음. 자기 화면에서 본 곡선과 판정을 설명하면 정답. 사진·조건에 따라 결과가 달라지므로 특정 수치나 곡선 모양만 정답으로 삼지 않음.")
 
     step_head(doc, "실험 ① · 데이터 품질")   # 웹 ⑥
     term_note(doc, "%p(퍼센트포인트): 두 퍼센트의 차이(80% → 90%는 10%p)")
     bullet(doc, f"실험 ①-A(데이터 양): 전체 데이터 {BLANK} % → 클래스당 4장 {BLANK} % (변화 {BLANK} %p)")
-    A("대체로 떨어짐(실측 90번 평균: 91.0% → 67.4%, 한 번 돌리면 ±6~9%p 흔들림). 오르거나 그대로여도 정상(시험 24장이면 한 장에 약 4%p).")
-    # 실험 ①-A 점수를 ⑤ 화면의 「시험 24장 · 한 장 4.2%p」로 의심해 본다.
-    deeper(doc, "점수의 오차 범위")
-    term_note(doc, "오차 범위: 시험 사진이 n장이면 내 점수 ± 1 ÷ √n 안에 "
-                   "실제 실력이 있다고 꽤 믿을 수 있습니다. 넉넉하게 잡은 폭이라 100번 중 적어도 95번은 맞고, "
-                   "점수가 90%대면 실제 폭은 이것의 절반쯤입니다")
-    bullet(doc, f"내 시험 장수 n = {BLANK} 장  →  한 장 = 100 ÷ n ≈ {BLANK} %p")
-    A("24장이면 약 4.2%p(100 ÷ 24).")
-    bullet(doc, f"1 ÷ √n ≈ {BLANK}  →  오차 범위 ± {BLANK} %p").paragraph_format.keep_with_next = True   # 답 줄이 두 칸을 함께 풀어 쪽 사이로 갈리지 않게
-    bullet(doc, f"내 홀드아웃 정확도 {BLANK} % 의 범위: {BLANK} % ~ {BLANK} %")
-    A("24장이면 1 ÷ √24 ≈ 0.20 → ± 약 20%p. 91%면 71% ~ 100%(위는 100%에서 자름), 75%면 55% ~ 95%.")
-    write_box(doc, f"· 실험 ①-A 점수 {BLANK} % 는 이 범위 ( 안 / 밖 ). 한 번 잰 점수로 「데이터가 줄어 실력이 떨어졌다」고 "
-                   f"단정할 수 있을까요? ({NBSP}O{NBSP}/{NBSP}X{NBSP}) 그 이유는?",
-              height_cm=2.4 if key else 3.0)   # 학생 쪽은 넉넉히 · 이 상자가 7쪽으로 넘어가 편향 찾기 쪽이 반만 차지 않게
-    A("범위 안이면 X(오차 범위 안의 차이라 가릴 수 없음), 밖이면 O. 자기 점수로 판정: 91%면 ①-A 평균 67.4%는 범위 밖"
-      "(떨어졌다고 볼 수 있음), 75%면 안(단정 못 함). 참고: 90번 평균은 91.0% → 67.4%로 실제로 떨어짐.")
-    bullet(doc, f"범위를 ± 5%p 로 좁히려면 시험 사진이 몇 장 필요할까요? {BLANK} 장")
-    A("가장 넉넉하게 잡으면 400장. 1 ÷ √n = 0.05 → √n = 20 → n = 400.")
+    A("자기 결과대로 기록. 데이터가 적으면 성능이 나빠질 수 있지만 한 번의 결과는 오르거나 같을 수도 있음. 과거 견본 90회 평균 91.0% → 67.4%는 현재 확대 견본의 보장 점수가 아님.")
+    # 공통은 적은 시험 사진의 한계, 제곱근과 구간 계산은 선택 심화.
+    deeper(doc, "점수의 흔들림", scope="공통 질문 · 계산은 선택 심화")
+    term_note(doc, "시험 사진이 적으면 한두 장만 달라져도 점수가 크게 바뀝니다. 점수 ± 1 ÷ √n은 표본 수에 따른 흔들림을 보는 어림이며, 실제 실력을 95% 보장하는 범위가 아닙니다.")
+    bullet(doc, f"공통: 내 시험 장수 n = {BLANK} 장  →  한 장 = 100 ÷ n ≈ {BLANK} %p")
+    A("자기 화면의 시험 장수로 계산. 24장이면 약 4.2%p(100 ÷ 24).")
+    write_box(doc, "공통: 실험 ①-A에서 점수가 달라졌습니다. 한 번의 점수만으로 실력 차이를 단정하기 어려운 이유와 더 확인할 것은?",
+              height_cm=2.4 if key else 3.0)
+    A("시험 사진이 적어 한두 장 차이가 크게 보일 수 있음. 같은 시험 사진에서 무엇을 맞히고 틀렸는지 비교하고, 반복 실험 결과도 함께 확인. 데이터 양을 줄이면 성능이 나빠질 수 있지만 한 번의 점수만으로 단정하지 않음.")
+    bullet(doc, f"선택 심화: 1 ÷ √n ≈ {BLANK}  →  어림 폭 ± {BLANK} %p").paragraph_format.keep_with_next = True
+    bullet(doc, f"내 홀드아웃 정확도 {BLANK} % 의 어림 범위: {BLANK} % ~ {BLANK} %")
+    A("24장이면 1 ÷ √24 ≈ 0.20 → ± 약 20%p. 91%면 약 71% ~ 100%(0~100% 안으로 표시). 이는 계산 연습용 어림이며 두 모델의 차이를 검정하는 기준이 아님.")
+    bullet(doc, f"실험 ①-A 점수 {BLANK} % 는 어림 범위 ( 안 / 밖 ). 이 결과만으로 성능 하락 여부를 O/X로 정하지 않습니다.")
+    bullet(doc, f"선택 심화: 1 ÷ √n = 0.05가 되는 n은? {BLANK} 장")
+    A("400장. √n = 20 → n = 400. 이 계산만으로 오차 ±5%p나 95% 포함 확률을 보장하지 않음.")
 
     step_head(doc, "실험 ② · 판단보류 기준")   # 웹 ⑦, 같은 화면 아래 실험 ③
     # hold.png 는 "실험 ② · 판단보류 기준" 문항 바로 위로(FIX-SPEC r2 §2-SHEET-10). 그림의
     # 작은 글자가 읽히도록 폭 15cm로 배치하고 문항과 붙인다.
     guide_figure(doc, "hold.png", 15.0, before=14,
                  label="확신이 낮으면 판정 미루기").paragraph_format.keep_with_next = True
-    bullet(doc, "기준을 올리면 판정한 비율은 ( 늘어남 / 줄어듦 ),\n"
-                "판정한 것 중 정확도는 ( 오름 / 내림 )")
-    A("줄어듦 · 대체로 오름. AI가 확신이 높은 사진만 골라 판정하기 때문.")
-    bullet(doc, f"실험 ③ · AI가 가장 크게 본 자리 {BLANK}(잎 안 / 배경)  ·  "
-                f"배경이면 믿어도 될까요? ( O / X )")
-    A("배경이면 X(판정 근거가 어긋남). 잎 안이어도 그것만으로 믿을 수는 없음(병 흔적이 아니라 잎 모양·구도를 봤을 수 있음).")
+    bullet(doc, "기준을 올린 뒤 판정한 비율은 ( 같음 / 줄어듦 ),\n"
+                "판정한 것 중 정확도는 ( 오름 / 같음 / 내림 / 판정 없음 )")
+    A("같은 사진·모델이면 판정한 비율은 같거나 줄어듦. 정확도는 자기 화면의 변화대로 답함. 높은 확신이 정답을 보장하지 않아 정확도가 내려갈 수도 있고, 모두 보류면 비교할 정확도가 없음.")
+    bullet(doc, f"[선택] 실험 ③ · 상대 반응이 높은 곳 {BLANK}(잎 안 / 배경 / 차이 없음). "
+                "이 색만으로 판단 근거를 확정할 수 있을까요? 이유를 적으세요.")
+    A("확정할 수 없음. 기본 히트맵은 위치별 특징을 따로 넣은 상대 점수로 표준 CAM·Grad-CAM이 아님. 빨간 곳이 병든 위치·판단 원인을 증명하지 않음. 배경을 바꾼 사진 등으로 추가 확인. 다른 사진의 색과 절댓값을 비교하지 않음.")
     term_note(doc, "라벨(정답표): 사진마다 붙인 정답(건강/병해)")
-    write_box(doc, "실험 ①(데이터 양 · 라벨 오염)과 ②에서 알게 된 것", height_cm=2.4)
-    A("‘데이터가 적거나 라벨(정답표)이 틀리면 실력이 떨어진다’ 또는 ‘기준을 높이면 덜 판정한다’면 정답.")
+    write_box(doc, "실험 ①-A(데이터 양)와 ②에서 알게 된 것 (①-B 라벨 오염은 실험하거나 시연을 본 경우 함께 쓰기)", height_cm=2.4)
+    A("‘데이터가 적거나 라벨(정답표)이 틀리면 실력이 떨어질 수 있다’ 또는 ‘기준을 높이면 덜 판정한다’면 정답.")
 
     # 웹 ⑦ 판단보류 기준 슬라이더로 다시 돌아가 점 다섯 개를 찍는다.
     deeper(doc, "판정 기준 고르기")
     _p_sweep = para(doc, "① 기준을 옮기며 점 다섯 개를 찍습니다. "
-              "보류 장수는 화면의 「n/N장 판정 · m장 판단보류」에서 읽습니다",
+              "보류 장수는 화면의 「n/N장 판정 · m장 판단보류」에서 읽습니다. 모두 보류면 정확도 칸은 ‘판정 없음’, 틀림은 0으로 적고 그래프 점은 찍지 않습니다",
          size=11, after=8, indent=0.35)
     _p_sweep.paragraph_format.keep_with_next = True   # 안내문이 쪽 끝에 홀로 남고 표만 다음 쪽으로 넘어가지 않게
     # 비용 칸(②)은 같은 다섯 점에서 바로 나온다. 표를 따로 두지 않고 열을 늘려 슬라이더를 한 번만 옮기게 한다.
@@ -818,7 +816,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
          widths=[2.4, 3.0, 3.6, 2.6, 2.6, 3.4])
     # 빈 좌표축: 위 표를 채운 다섯 점을 손으로 직접 찍어 곡선을 눈으로 본다(FIX-SPEC r2 §2-SHEET-11).
     _f_axes = figure(doc, "axes.png", 8.0 if key else 10.4, before=14, label="판정 기준과 정확도")
-    A("기준을 올리면 판정한 비율은 내려가고 정확도는 대체로 오름(왼쪽 위로). 보류는 늘고 틀림은 줄어듦. "
+    A("같은 사진·모델에서 기준을 올리면 판정 비율은 같거나 내려가고, 보류는 같거나 늘며 틀림은 같거나 줄어듦. 정확도는 실제 관찰대로 기록하며 상승을 성공 조건으로 삼지 않음. "
       f"5{WJ}0%에서도 학습 범위 밖 사진은 보류로 남을 수 있음. 점을 이은 선이 울퉁불퉁해도 정상.")
     _f_axes.paragraph_format.keep_with_next = False   # 답지: 그림이 답 줄에 묶여 다음 쪽으로 가면 앞 쪽 아래 절반이 비었다
     _p_cost = para(doc, "② 비용으로 기준 고르기",
@@ -828,9 +826,9 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     A("자기 표에서 비용이 가장 작은 기준이면 정답. "
       "예(가정한 숫자): 보류 0·1·4·9·16장, 틀림 6·5·3·1·0장 → 비용 60·53·42·37·48점 → 85%. "
       "다섯 칸이 모두 같으면 ‘어느 기준이든 같다’.")
-    write_box(doc, "보류 1장이 6점이면 가장 좋은 기준은 ( 올라간다 / 내려간다 ). 그 이유는?",
+    write_box(doc, "보류 1장을 6점으로 바꿔 다시 계산하세요. 최소 비용 기준이 달라졌나요? 같거나 달라진 이유는?",
               height_cm=2.4 if key else 3.0)
-    A("내려간다. 보류가 비싸지면 기준을 낮춰야 비용이 줄어듦. 위 예로는 60·56·54·64·96점 → 75%.")
+    A("자기 표에서 틀림 × 10 + 보류 × 6을 계산해 최소 비용 기준을 고름. 보류 비용이 커지면 덜 보류하는 기준이 유리해지지만 최소 기준이 그대로거나 동률일 수도 있음. 위 예는 60·56·54·64·96점으로 75%.")
     bullet(doc, f"신뢰도가 실제로 맞힐 확률과 같다고 치면, 신뢰도가 p인 사진을 판정할 때 예상 손해는 (1 − p) × 10점, 보류하면 3점. 둘이{NBSP}같아지는{NBSP}p{NBSP}={NBSP}{BLANK}{NBSP}%  ·  "
                 f"기준 75%는 보류{NBSP}1장을{NBSP}{BLANK}{NBSP}점으로 본 셈")
     A("70% · 2.5점. (1 − p) × 10 = 3 → p = 0.7, (1 − 0.75) × 10 = 2.5. 표에서 고른 기준과 달라도 정상.")
@@ -845,26 +843,27 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
               height_cm=3.0 if key else 4.0)
     A("각도·거리·배경처럼 찍은 방식의 차이를 하나라도 짚으면 정답. 건강 견본은 잎 한 장을 가운데에 반듯하게, "
       "병해 견본은 병든 부분을 가까이·비스듬히 찍은 사진이 많음(데이터 편향). "
-      "여러 모양으로 찍은 건강한 잎을 더해 다시 학습하면 맞힌 장수가 늘어남(골라 온 10장 기준, 평균 0.5장 → 9.5장).")
+      "여러 모양의 건강한 잎을 학습에 더하면 찍은 방식에 치우친 판단을 줄이는 데 도움이 될 수 있음. 평가 사진을 학습에 넣지 않으며 개선 여부는 별도 사진으로 확인.")
 
     # ── 활동 2 ─────────────────────────────────────────
-    # 웹 순서: 딸기 익음 모델 ①~⑤ → ⑥ 두 모델 카메라 판정(익음 정도와 신뢰도, 학습 범위 밖).
+    # 웹 순서: 딸기 익음 모델 ①~⑤ → ⑥ 두 모델 카메라 판정(익음 분류 지수와 신뢰도, 학습 범위 밖).
     section_icon(section(doc, act_title(2, "활동 2. STEP 2: 딸기 익음 모델과 카메라 판정"),
             page_break=True),
         "icon-camera.png")
+    term_note(doc, "공통 ①~③. 웹캠이 안 되면 「견본 사진으로 판정」을 사용합니다. 화면도 열리지 않으면 슬라이드 23~25장의 예시로 답합니다.")
     # 웹 딸기 ⑤ 홀드아웃 평가의 정확도부터. ②·③ 쓰기 칸 물음과 같은 꼴(가운뎃점 없음)로 둔다
-    para(doc, f"① 아무것도 배우지 않고 찍기만 해도 맞히는 비율은\n"
+    para(doc, f"① 각 답을 똑같은 확률로 무작위로 고를 때, 평균적으로 맞히는 비율은\n"
               f"두 가지 중 고르기 {BLANK} %, 세 가지 중 고르기 {BLANK} % 입니다",
          size=11, before=20, after=8, indent=0.35)
     bullet(doc, "두 모델의 정확도가 똑같이 60%라면 찍기 점수보다 더 많이 앞선 모델은? ( 잎 2가지 / 딸기 3단계 )",
            indent=0.7)
     A("50% · 약 33%. 딸기 3단계(60 − 33 = 약 27%p, 잎은 60 − 50 = 10%p).")
-    # 웹 ⑥ 카메라 판정: 딸기 사진은 「반쯤 익음 96% · 익음 정도 약 50%」처럼 두 수가 함께 뜬다
-    write_box(doc, "② 「익음 정도 70%」와 「신뢰도 70%」는 같은 말일까요? ( 같다 / 다르다 )\n"
+    # 웹 ⑥ 카메라 판정: 딸기 사진은 「반쯤 익음 96% · 익음 분류 지수 약 50/100」처럼 두 수가 함께 뜬다
+    write_box(doc, "② 「익음 분류 지수 70/100」와 「신뢰도 70%」는 같은 말일까요? ( 같다 / 다르다 )\n"
                    "다르다면 무엇이 다를까요?", height_cm=2.2 if key else 3.6)
-    A("다르다. 신뢰도는 AI가 고른 단계를 얼마나 확신하는지, 익음 정도는 세 단계 확률에 0·50·100을 곱해 더한 값"
-      "(얼마나 익었는지의 눈금). 예: 「반쯤 익음」을 96% 확신하면 신뢰도 96%, 익음 정도 약 50%.")
-    write_box(doc, "③ AI는 배운 것 가운데서만 답을 고릅니다. 잎 사진을 딸기 모델에 보여 주면 "
+    A("다르다. 신뢰도는 모델의 최고 분류 점수(실제 정답 확률 보장 아님). 익음 분류 지수는 세 단계 점수(0~1)에 0·50·100을 곱해 더한 값"
+      "(0~100, 실제 숙도·당도 측정값 아님). 예: 「반쯤 익음」을 96% 확신하면 신뢰도 96%, 익음 분류 지수 약 50/100.")
+    write_box(doc, "③ 딸기 모델에 학습 범위 밖인 잎 사진을 보여 주면 "
                    "어떤 일이 생길 수 있을까요?", height_cm=2.2 if key else 3.6)
     A("「판단보류 · 학습 범위 밖」(학습한 사진들과 많이 달라 판단하지 않음)으로 답하거나, 배운 세 단계 가운데 하나로 "
       "잘못 답할 수 있음. 「배운 범위 밖이라 믿을 수 없다」는 취지면 정답.")
@@ -875,7 +874,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     section_icon(section(doc, act_title(3, "활동 3. STEP 3: 실물 보드(SQL · 입출력 핀 · 센서)"),
             page_break=True),
         "icon-sensor.png")
-    write_box(doc, "26·27번 핀에 신호를 보냈을 때는 아무 일도 없었습니다. 까닭은 무엇이고, "
+    term_note(doc, "오늘 관찰: □ 실물 보드 □ 체험 모드 □ 슬라이드. 보드가 응답하지 않으면 화면 아래 「체험 모드로 전환」을 누릅니다. 체험 모드에 없는 LCD·GPIO는 슬라이드 28~29장으로 설명합니다.")
+    write_box(doc, "실물 실험 또는 슬라이드에서 26·27번 핀에 신호를 보내도 반응이 없는 까닭은 무엇이고, "
                    "핀마다 하는 일은 무엇이 정할까요?", height_cm=2.2 if key else 3.0)
     A("26·27번에는 아무것도 연결하지 않았음(미배선). 핀이 하는 일은 무엇을 연결했는지(배선)와 프로그램이 그 핀을 "
       "어떻게 쓰는지가 정함. 다만 35번처럼 읽기만 할 수 있는 핀도 있어 칩이 정해 둔 한계도 있음. "
@@ -887,14 +887,14 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     guide_figure(doc, "sql.png", 13.0 if key else 16.8, label="SQL 문장 읽는 법")
 
     deeper(doc, "보드와 데이터베이스의 속사정")
+    term_note(doc, "실물 보드의 측정값으로만 속도를 잽니다. 체험 모드의 전송은 실물 보드와 다르므로 아래 예시 300 → 310으로 계산하거나 이 심화를 생략합니다.")
     # 한 줄로 이으면 「초당 ⏎ ___ 개」로 갈렸다. 계산 줄을 직접 내린다
     bullet(doc, f"COUNT(*) 두 번 세기: 처음 {BLANK} 줄 → 30초 뒤 {BLANK} 줄\n"
            f"→ 늘어난 수 ÷ 30 = 초당 {BLANK} 개")
     write_box(doc, "설정은 2초에 한 번(0.5/초)인데 실측이 더 느린 이유", height_cm=1.6 if key else 2.4, indent=0.7)
-    A(f"예) 300 → 310이면 10 ÷ 30 ≈ 0.3/초(보통 3초 안팎에 한 줄). 수업 직전 초기화가 측정값을 지워 COUNT(*) 결과는 수백{WJ}~{WJ}천대. "
-      "이유: 보드 프로그램이 데이터를 보낸 뒤 답이 올 때까지 기다리는 방식(블로킹)으로 짜여 있고, 보낼 때마다 서버와 "
-      "새로 연결하느라 한 번에 1초 넘게 걸려 설정(2초)보다 느려짐. ‘보낼 때마다 새로 연결’ 또는 ‘답을 기다리는 방식’이 "
-      "있으면 정답(‘한 번에 한 가지 일만 한다’만 써도 정답).")
+    A("예) 300 → 310이면 10 ÷ 30 ≈ 0.3/초. 처음 줄 수는 초기화 여부와 보드 가동 시간에 따라 다르므로 차이를 계산. "
+      "보드가 데이터를 보낸 뒤 답을 기다리고, 보낼 때마다 서버와 새로 연결하는 시간도 걸려 설정 간격보다 느려질 수 있음. ‘보낼 때마다 새로 연결’ 또는 ‘답을 기다리는 방식’이 "
+      "있으면 정답(‘한 번에 한 가지 일만 한다’만 써도 정답). 체험 모드는 「측정값 1회 전송」이나 「자동측정 시작」을 눌러 기록을 만듦. 체험의 전송 간격을 실물 보드의 속도로 해석하지 않음.")
     # 표가 두 개인 이유 · 폴링 이름 · 푸시 · PWM 은 웹 화면에 없는 이야기라 뺐다(2026-10-22).
 
     # ── 활동 4 ─────────────────────────────────────────
@@ -904,7 +904,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     section_icon(section(doc, act_title(4, "활동 4. STEP 4: 미니 캡스톤 자동화"),
             page_break=True),
         "icon-rule.png")
-    write_box(doc, "① 자동화를 켜면 LED·팬·펌프를 켤지 말지 판단하는 곳은? ( 내 PC의 앱 / 보드 )\n"
+    term_note(doc, "공통 ①②. 오늘 관찰: □ 실물 □ 체험 모드 □ 슬라이드 31~33장. 체험 모드는 화면의 예시이며 실제 보드를 움직이지 않습니다. 아래는 실물 자동화의 원리를 묻습니다.")
+    write_box(doc, "① 실물 자동화를 켜면 LED·팬·펌프를 켤지 말지 판단하는 곳은? ( 내 PC의 앱 / 보드 )\n"
                    "그쪽이 판단하면 좋은 점은?", height_cm=2.2 if key else 3.0)
     A("보드. 앱 창을 닫아도, 인터넷이 잠깐 끊겨도 보드는 마지막으로 받은 기준값과 자기 센서값으로 "
       "조명·환기·급수를 계속 판단함. 다만 기준값은 보드 메모리에만 있어서, 전원이 꺼졌다 켜지면 인터넷으로 "
@@ -920,6 +921,8 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     section_icon(section(doc, act_title(5, "활동 5. AI 성능 대결"),
             page_break=True),
         "icon-ai.png")
+    term_note(doc, "공통 ①~④. 검토에서 설정 한 번을 바꿔 비교하고 추가 반복·대결 재도전은 선택합니다. 학습은 견본·예비·촬영 사진으로, 채점은 따로 둔 평가 사진으로 합니다.")
+    A("자리 코드가 없으면 대결은 생략. 4/4 뒤에는 「내 AI 성능 검토하기」에서 같은 모델의 변경 전후를 비교할 수 있음. 이것도 안 되면 STEP 2 결과나 슬라이드 34·34-a장으로 토의. 다른 사진으로 평가한 방별 점수에 등수를 매기지 않음. 마지막에는 허브 「마무리 퀴즈」 사용.")
     write_box(doc, "① 틀리면 0점인데 판단보류는 7점입니다. 판단보류를 틀림보다 높게 치는 까닭은?",
               height_cm=3.6 if key else 4.5)
     A("AI가 확신이 낮을 때 보류하면 사람이 다시 확인할 수 있음. 판정했다가 틀려서 생기는 손해(병든 잎을 건강하다고 해 약을 안 침, "
@@ -927,7 +930,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     write_box(doc, "② 대결 시험지는 학습에 쓰지 않은 사진으로만 만들었습니다.\n"
                    "학습에 쓴 사진으로 시험하면 무엇이 문제일까요?", height_cm=3.6 if key else 4.5)
     A("외운 사진으로 시험하면 점수가 실력보다 높게 나옴(홀드아웃 평가와 같은 이유).")
-    # 34-a장 「내 AI 성능 검토하기」: 평가 묶음(잎 20 · 딸기 15장, 시험지와 다른 사진)으로 다시 학습 · 채점하는 화면의 개념 두 가지
+    # 34-a장: 견본·예비·촬영 사진으로 재학습하고 별도 평가 묶음(잎20·딸기15장)으로 채점.
     write_box(doc, "③ 「내 AI 성능 검토하기」에서 평가 사진 점수만 보고 설정을 여러 번 바꿔 가장 높은 판을 골랐습니다.\n"
                    "대결 점수가 평가 사진 점수만큼 오르지 않을 수 있는 까닭은?", height_cm=3.2 if key else 6.0,
               page_break=True)  # ①②와 한 쪽에 넣으면 ④ 하나만 다음 쪽으로 넘어가 검토 두 문항을 한 쪽에 모은다
@@ -935,7 +938,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
       "평가 사진이 잎 20장 · 딸기 15장뿐이라 한두 장 차이로 점수가 크게 움직이는 것도 까닭.")
     write_box(doc, "④ 예비 사진을 더 넣거나 epoch를 늘려도 점수가 계속 오르지는 않습니다. 까닭은?",
               height_cm=3.2 if key else 6.0)
-    A("15 epoch면 이미 배울 만큼 배워 더 늘려도 거의 안 오름(실측 91.0% → 91.2%). 너무 오래 학습하면 학습 사진에만 맞춰지는 "
+    A("이미 배운 내용이 많으면 epoch를 늘려도 점수가 거의 오르지 않을 수 있음. 너무 오래 학습하면 학습 사진에만 맞춰지는 "
       "과적합이 생길 수도 있음. 예비 사진도 이미 가진 사진과 비슷하면 새로 배울 게 적고, 흰 가루가 잘 안 보이는 병해 잎처럼 "
       "헷갈리는 사진은 오히려 점수를 낮출 수 있음. 평가 사진을 이미 대부분 맞히면 더 오를 자리도 적음.")
 
@@ -957,14 +960,16 @@ def emit(key: bool, out: Path, *, page_map: dict[int, str] | None = None,
 
 
 def to_pdf(paths: list[Path]):
-    soffice = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
-    if not Path(soffice).exists():
-        soffice = "soffice"
+    bundled = Path("/Users/henna/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override/soffice")
+    soffice = Path(os.environ.get("SMARTFARM_SOFFICE", str(bundled))).expanduser()
+    if soffice != bundled or not soffice.is_file():
+        raise RuntimeError(f"SMARTFARM_SOFFICE는 번들 LibreOffice 경로여야 합니다: {bundled}")
     for p in paths:
-        subprocess.run(
-            [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(DOCS), str(p)],
-            check=True, capture_output=True,
-        )
+        with document_environment() as font_env:
+            subprocess.run(
+            [str(soffice), "--headless", "--convert-to", "pdf", "--outdir", str(DOCS), str(p)],
+            check=True, capture_output=True, env=font_env,
+            )
         print(f"  wrote {(DOCS / (p.stem + '.pdf')).relative_to(ROOT)}")
 
 

@@ -1,0 +1,16 @@
+[
+  {
+    "host": "https://doctor-green-edu.vercel.app",
+    "transferBundle": "/_next/static/chunks/app/control/transfer/page-678fdb05e906264b.js",
+    "theoryAssertions": 4,
+    "pythonWorker": 200,
+    "personalKitConfigured": false
+  },
+  {
+    "host": "https://smartfarm-lab.vercel.app",
+    "transferBundle": "/_next/static/chunks/app/control/transfer/page-678fdb05e906264b.js",
+    "theoryAssertions": 4,
+    "pythonWorker": 200,
+    "personalKitConfigured": false
+  }
+]

@@ -37,6 +37,14 @@
 
 ## 규칙
 
+### AI 이론 검수와 전체 배포 ZIP (2026-10-25)
+
+- 현재 검수 결과: `reports/2026-10-25-ai-distribution-audit.md`. 기존 이론 검수 보고서 이후 PDF·DOCX 배포본까지 반영한 기록이다.
+- 대본의 AI 본문을 고친 뒤 `python3 scripts/sync_ai_speaker_notes.py`로 정규 슬라이드 11~25의 발표자 노트를 맞춘다. 보강 슬라이드의 별도 설명과 화면 본문은 직접 확인한다.
+- 각 원본에서 PDF·DOCX를 다시 만들고 렌더링으로 확인한 뒤 `python3 scripts/check_ai_education.py`를 실행한다. 이 검사는 알려진 오류 문구, 필수 설명, DOCX→PDF 한글 문자 보존, 설명서 두 판의 본문 일치, 대본·발표자 노트 일치를 확인한다. 의미 검수와 화면 확인을 대체하지 않는다.
+- `python3 scripts/package_ai_education.py`는 검사를 통과한 정본 PDF 12종·DOCX 4종과 현재 슬라이드를 `스마트팜_수업자료_수정본.zip`으로 묶는다. 임시 ZIP에서 무결성과 원본 대비 SHA-256을 검증한 뒤 기존 ZIP을 교체한다. 내부 `파일대조표.json`에 원본과 배포 이름의 대응을 기록한다.
+- 위 Python 명령에는 `pypdf`·`python-docx`가 필요하다. 문서 생성 시 저장소의 Paperlogy 글꼴을 사용하며, `scripts/document_runtime.py`가 PDF 변환용 글꼴 경로를 설정한다.
+
 - 배부 정본(docx·pdf)은 직접 고치지 않는다. 생성 스크립트나 HTML 원본을 고쳐 다시 만든다.
 - 정본을 다시 만들기 전에 기존 파일을 `backup/`으로 옮기는 건 **생성 스크립트가 없는 문서에만** 한다. 스크립트로 되만들 수 있는 문서는 그냥 덮어쓴다(git이 이전 세대를 갖고 있다).
 - 설계 문서와 리포트는 작성 시점의 기록이라 고치지 않고, 바뀐 사실은 새 문서나 `instructor-guide.md`에 적는다.

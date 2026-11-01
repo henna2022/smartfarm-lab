@@ -1,0 +1,14 @@
+
+Running 6 tests using 1 worker
+
+(node:63327) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/deployed-education.spec.ts:8:5 › 배포 교육자료: 슬라이드·캡처·학습/시험 명세가 검수한 정본과 동일하다 (3.7s)
+  ✓  2 [chromium] › e2e/deployed-education.spec.ts:22:5 › 배포 교육자료: 학교 카메라의 지수·신뢰도 설명과 최종 시험 구분 (5.9s)
+  ✓  3 [chromium] › e2e/deployed-education.spec.ts:36:5 › 배포 교육자료: 개인 AI·Python의 학습 범위와 점수 해석 (2.8s)
+FINAL_EXAM_RESULT leaf {"total":100,"correct":98,"held":3,"automaticCorrect":96,"accuracy":98,"version":"2026-10-25-v1","attempts":1,"at":"2026-10-25T09:23:09.033Z"}
+  ✓  4 [chromium] › e2e/final-exam.spec.ts:45:7 › leaf: 확대 견본 실제 학습 → 별도 최종 시험 → 정답·보류 저장·복원 (3.0m)
+  ✓  5 [chromium] › e2e/personal-learning.spec.ts:134:5 › 확신 점수는 판단보류 기준에 따라 표시가 달라진다 (847ms)
+  ✓  6 [chromium] › e2e/personal-learning.spec.ts:220:5 › AI는 24장 특징 추출과 실제 학습을 실행하고 별도 8장 검증값을 남긴다 (9.8s)
+
+  6 passed (3.4m)

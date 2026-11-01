@@ -919,7 +919,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(f1Cell).toBeVisible();
     await f1Cell.fill("const f1 = 2 * precision * recall / (precision + recall);");
     await runIn("transfer-f1-cell").click();
-    await expect(page.getByText(/F1이 올라가지 않아요|F1도 나오지 않아요/)).toBeVisible();
+    await expect(page.getByText(/F1은 정밀도와 재현율의 조화평균|F1의 분모가 0/)).toBeVisible();
 
     // 위저드 6단계(데이터 품질 실험) — 실험 A를 돌리기 전에는 다음이 잠긴다
     await nextBtn.click();
@@ -2445,7 +2445,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     test.setTimeout(300_000);
     await lockRoom(page);
     // 테스트 모드 — 단계 잠금 없이 자유롭게 오가며 게이트 상태부터 확인한다
-    await enableTestMode(page, TEST_PIN);
+    // 이 시험은 히트맵을 검증한다. 교사 인증은 별도 시험이 담당하며
+    // 로컬 production 서버의 Secure 쿠키·PIN 설정에 의존하지 않는다.
+    await page.route("**/api/test-mode", route => route.fulfill({ json: { on: true } }));
     await page.goto("/control/transfer");
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
@@ -2531,17 +2533,18 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible();
     // 색 설명 뒤에 괄호 보충(진하게 덮인 곳일수록)이 붙을 수 있어 꼬리 문장으로 잡는다 —
     // 색만으로 정보를 전달하지 않도록 문구가 보강되어도 이 검사는 그대로 유효해야 한다.
-    await expect(page.getByText(/이 판정에 크게 쓴 자리예요\./)).toBeVisible();
+    await expect(page.getByText(/표준 CAM·Grad-CAM은 아니에요/)).toBeVisible();
+    await expect(page.getByText(/색은 사진 안의 상대값/)).toBeVisible();
 
-    // 1순위(CAM)가 됐는지 2순위(가림 실험) 폴백으로 떨어졌는지 — 알파채널 존재 여부만 보던
-    // 예전 검사(캔버스가 원본 사진만으로도 항상 통과)와 달리, 실제로 판정 파이프라인(cam/
+    // 1순위(특징 반응 지도)가 됐는지 2순위(가림 실험) 폴백으로 떨어졌는지 — 알파채널 존재 여부만 보던
+    // 예전 검사(캔버스가 원본 사진만으로도 항상 통과)와 달리, 실제로 판정 파이프라인(local-score/
     // occlusion 중 하나)이 결과를 냈는지를 값으로 확인한다.
     const resultBlock = page.locator("[data-cam-method]");
     await expect(resultBlock).toBeVisible();
-    // 실측: 지금 모델(public/models/mobilenet_v2_050_224)·이 브라우저 환경에서는 항상 CAM이
+    // 실측: 지금 모델(public/models/mobilenet_v2_050_224)·이 브라우저 환경에서는 항상 특징 반응 지도 계산이
     // 된다(FEATURE_MAP_NODE 노드가 실제로 존재) — 느린 가림 실험 폴백으로 매번 떨어지는 회귀를
     // (occlusion 도 결과를 내므로 이전 검사로는 못 잡던 자리) 여기서 값으로 잡는다.
-    await expect(resultBlock).toHaveAttribute("data-cam-method", "cam");
+    await expect(resultBlock).toHaveAttribute("data-cam-method", "local-score");
     // 실험 ③ 은 학습 묶음 사진이라 범위 검사를 하지 않고(A012), 잎 모드 이름은 ⑧ 진단과 같다(「병해 잎」이 아니라 「병해 의심」)
     await expect(resultBlock).not.toContainText("학습 범위 밖");
     await expect(resultBlock.getByText(/^\s*(병해 의심|건강한 잎|판단보류)\s*$/).first()).toBeVisible();

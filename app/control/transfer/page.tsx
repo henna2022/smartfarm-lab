@@ -64,6 +64,7 @@ import { CameraJudge } from "./CameraJudge";
 import { ModelModes } from "./ModelModes";
 import { FinalExam } from "./FinalExam";
 import { type FinalExamResult } from "@/lib/finalExam";
+import { binaryF1 } from "@/lib/classificationMetrics";
 import {
   MIN_PER_CLASS,
   EPOCHS_MIN,
@@ -388,14 +389,14 @@ function heatColor(v: number): [number, number, number] {
 // 상수로 둔다(정적 import 로 trainer.ts/tfjs 를 이 페이지 초기 번들에 끌어들이지 않기 위해).
 const CAM_CANVAS_SIZE = 224;
 
-// 받침이 있으면 「이에요」, 없으면 「예요」 (「오른쪽이에요」·「한가운데예요」)
-const withIeyo = (word: string) => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? "이에요" : "예요");
-
 // 히트맵에서 주목도가 가장 높은 칸의 위치를 말로 바꾼다 — 캔버스는 색(초록→호박→빨강)
 // 으로만 정보를 담아 적록색약 학생은 구분이 어렵고, 스크린리더에는 아무 위치 정보도
 // 전달되지 않는다(role="img" aria-label이 예측 클래스·신뢰도만 말했다). 격자 해상도와
 // 무관하게 3×3 영역(위/가운데/아래 × 왼쪽/가운데/오른쪽)으로 설명한다.
 function hottestRegionLabel(grid: number[][], lang: Lang): string {
+  const values = grid.flat();
+  if (!values.length || Math.max(...values) - Math.min(...values) < 1e-9)
+    return pick(lang, "위치별 차이 없음", "no spatial differences");
   let best = { r: 0, c: 0, v: -Infinity };
   grid.forEach((row, r) =>
     row.forEach((v, c) => {
@@ -832,15 +833,15 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
 
   // ── 실험 ③ 「AI는 어디를 봤을까」(순수 추가 — 실험①·②와 같은 카드 문법·게이트) ──
   //   ▸ 학생이 자기 학습 데이터(견본+내 사진) 중 한 장을 골라 실행 → lib/explain.ts 가
-  //     CAM(되면)/가림 실험(안 되면)으로 히트맵을 만든다. ⑥·⑦처럼 evaluated 가 열림 조건.
+  //     특징 반응 지도(되면)/가림 실험(안 되면)으로 히트맵을 만든다. ⑥·⑦처럼 evaluated 가 열림 조건.
   const [camPickId, setCamPickId] = useState<number | null>(null);
   const [camRunning, setCamRunning] = useState(false);
   // CPU 폴백(가림 실험)에서 칸마다 forward 1회라 수 초 걸릴 수 있어 진행률을 보여준다.
-  // CAM 경로(빠름)에서는 채워지지 않으므로 [0,0]으로 남아 있으면 진행률 문구를 안 보여준다.
+  // 특징 반응 지도 경로(빠름)에서는 채워지지 않으므로 [0,0]으로 남아 있으면 진행률 문구를 안 보여준다.
   const [camProgress, setCamProgress] = useState<[number, number]>([0, 0]);
   const [camResult, setCamResult] = useState<{
     grid: number[][];
-    method: "cam" | "occlusion";
+    method: "local-score" | "occlusion";
     pred: Prediction;
     thumb: string;
   } | null>(null);
@@ -1917,12 +1918,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
     (r) => !r.pred.hold && CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx
   ).length;
   const gradedPct = gradedCount > 0 ? Math.round((gradedCorrect / gradedCount) * 1000) / 10 : 0;
-  // ⑤ 참고 수치(같은 견본 30회 평균)와 견줄 수 있는가 — 측정과 다른 점을 하나만 골라 말한다.
-  //   필수 웹캠 사진(camQuota 장)은 평소 흐름이라 같은 조건으로 본다(보고서에 적힌 차이).
+  // 기본 학습 설정. 과거 견본의 최저 점수로 현재 모델의 이상 여부를 판정하지 않는다.
   const ref = taskDef.reference;
-  // ⑤ 채점 전 경고: 검증 점수가 같은 견본으로 ref.runs 번 잰 가장 낮은 값보다 낮다(반반 수준이 아니어도 반쯤 망가진 판).
-  //   원인 안내는 학습률을 올렸는가 → 설정이 기본값과 다른가 → 그 밖(시험 문제) 순으로 하나만 고른다.
-  const lastValAccLow = totalSamples <= 50 * CLASS_DEFS.length && lastValAcc != null && !lastValAccNearChance && lastValAcc < ref.min;
   const setupDiffers = trainedSetup.epochs !== ref.epochs || trainedSetup.learningRate !== ref.learningRate;
   // 누적 정확도 곡선 — x=채점한 장수, y=그 시점까지의 누적 정확도(%). evalResults가
   // 한 장씩 늘 때만 다시 계산한다 (memo 컴포넌트로 넘길 안정된 배열 참조)
@@ -1941,6 +1938,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   const FN = tests.filter((t) => t.truth === taskDef.positive && t.pred === taskDef.negative).length; // 놓침
   const TN = tests.filter((t) => t.truth === taskDef.negative && t.pred === taskDef.negative).length;
   const precision = TP + FP > 0 ? Math.round((TP / (TP + FP)) * 100) : null;
+  const f1 = binaryF1(TP, FP, FN);
   const holdCount = evalResults.filter((r) => r.pred.hold).length;
   const rangeCount = evalResults.filter((r) => r.pred.range).length; // 판단보류 장수에 들어 있는 구간 판정
 
@@ -2200,31 +2198,31 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             {pick(
               lang,
               <>
-                이미 수백만 장으로 공부한 <b>MobileNet</b>이 사진의 특징을{" "}
+                ImageNet으로 사전 학습된 <b>MobileNet</b>이 사진의 특징을{" "}
                 <Term
                   word="임베딩"
-                  desc="사진을 AI가 이해할 수 있는 숫자 목록(여기선 1,280개)으로 바꾼 거예요. 비슷한 사진은 비슷한 숫자가 나와요."
+                  desc="사진의 특징을 나타내는 숫자 목록(여기선 1,280개)이에요. 모델이 비슷하게 표현하는 사진은 가까운 특징값을 가질 수 있지만, 사람이 보는 유사성과 항상 같지는 않아요."
                 />
                 으로 바꿔주면, 그 위에 우리만의 작은 판별기를{" "}
                 <Term
                   word="epoch"
-                  desc="AI에게 정답 사진을 여러 번 반복해서 보여주는 그 반복 횟수예요."
+                  desc="1 epoch는 학습 데이터 전체를 한 번 사용하는 과정이에요. epochs는 이를 몇 번 반복할지 정하는 값이에요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "단계마다 100장, 모두 300장으로" : "200장으로"} 학습이 돼요.
+                 만큼 반복 학습시켜요. 견본 {isRipeness ? "단계마다 100장, 모두 300장" : "200장"} 중 검증용을 뺀 사진으로 학습해요. 적은 데이터로 실습할 수 있지만 높은 성능이 보장되지는 않아요.
               </>,
               <>
-                <b>MobileNet</b>, already trained on millions of photos, turns each photo&apos;s
+                <b>MobileNet</b>, pretrained on ImageNet, turns each photo&apos;s
                 features into an{" "}
                 <Term
                   word="embedding"
-                  desc="A list of numbers (1,280 of them here) that AI can understand a photo by. Similar photos get similar numbers."
+                  desc="A list of 1,280 feature values. Photos the model represents similarly may have nearby features, but this need not match human judgments of similarity."
                 />
                 . On top of that we train our own small classifier for a number of{" "}
                 <Term
                   word="epochs"
-                  desc="The number of times AI is shown the labeled photos, over and over."
+                  desc="One epoch is one pass through all training data. Epochs specifies how many passes to make."
                 />
-                . That&apos;s why training works with just {isRipeness ? "100 samples per stage, 300 in all" : "200 samples"}.
+                . We train on the {isRipeness ? "100 samples per stage, 300 in all" : "200 samples"} after setting aside validation photos. Small-data training is possible, but high accuracy is not guaranteed.
               </>
             )}
           </ConceptCard>
@@ -2632,12 +2630,12 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             {pick(
               lang,
               <>
-                시험 문제로는 epoch마다 <b>검증(val) 점수</b>만 매겨요. 반복을 늘려도{" "}
-                <b>어느 순간부터 거의 안 올라요(수확체감)</b>.
+                검증 사진은 가중치 갱신에 쓰지 않고 epoch마다 <b>검증(val) 점수</b>만 매겨요.
+                반복을 늘려도 점수가 계속 오르지는 않으며, 과적합으로 새 사진에서의 성능이 나빠질 수도 있어요.
               </>,
               <>
-                Each epoch, the test photos get only a <b>validation (val) score</b>. More
-                repetitions help until <b>gains flatten out (diminishing returns)</b>.
+                Validation photos are scored each epoch but never used to update weights.
+                More epochs need not improve the score; overfitting can hurt performance on new photos.
               </>
             )}
           </p>
@@ -2672,17 +2670,18 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               {pick(
                 lang,
                 <>
-                  미션: <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요. loss가{" "}
-                  <b>더 안 내려가고</b> 검증 점수가 <b>{isRipeness ? "33% 근처에 붙어요" : "50% 근처에 붙어요"}</b>.
-                  보폭이 너무 커서 첫 걸음에 골짜기를 훌쩍 넘어, 모든 사진을 한 가지로만 답하는 자리로 튕겨
-                  나가요. 거기서는 고칠 방향(기울기)이 거의 사라져 loss가 그대로 멈춰요.
+                  미션: <b>learningRate</b>를 <b>0.1</b>로 올려 다시 학습해 보세요.
+                  학습률이 너무 크면 손실이 줄지 않거나 학습이 불안정해질 수 있어요.
+                  결과는 데이터와 무작위 초기값 등에 따라 달라져요. 두 클래스 수가 같은 검증셋에서
+                  모두 한 클래스로 예측하면 정확도는 50%지만, 반드시 그렇게 되지는 않아요.
+                  곡선만으로 기울기가 사라졌다고 단정할 수는 없어요.
                 </>,
                 <>
-                  Mission: raise <b>learningRate</b> to <b>0.1</b> and train again. The
-                  loss <b>stops coming down</b> and the validation score{" "}
-                  <b>{isRipeness ? "sticks near 33%" : "sticks near 50%"}</b>. The steps are so big that
-                  the first one overshoots the valley and lands where the model gives every photo the same
-                  answer. There the slope almost vanishes, so the loss stops moving.
+                  Mission: raise <b>learningRate</b> to <b>0.1</b> and train again.
+                  An excessive learning rate can stall or destabilize training. Results depend on data
+                  and random initialization. Predicting one class for every photo scores 50% on a balanced
+                  two-class validation set, but this outcome is not guaranteed. A flat curve alone does
+                  not establish that gradients vanished.
                 </>
               )}
             </span>
@@ -2781,8 +2780,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               <p className="text-xs text-txt3 mt-1.5">
                 {pick(
                   lang,
-                  "학습이 잘 되면 손실은 줄고 정확도는 올라요.",
-                  "When training goes well, loss drops and accuracy rises."
+                  "손실은 정답 클래스에 낮은 점수를 줄수록 커지는 교차엔트로피예요. 정확도는 가장 높은 점수의 클래스가 정답인 비율이에요. 손실이 줄어도 정확도가 매번 오르지는 않아요. 훈련은 가중치를 갱신하며 드롭아웃을 적용하고, 검증은 epoch가 끝난 모델로 드롭아웃 없이 계산하므로 두 곡선의 조건도 달라요.",
+                  "Cross-entropy loss penalizes low scores for the true class; accuracy counts correct top-class predictions. Lower loss need not increase accuracy at every epoch. Training metrics use changing weights with dropout; validation uses the end-of-epoch model without dropout, so their conditions differ."
                 )}
               </p>
             </div>
@@ -2987,7 +2986,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               {/* 미션(심화)의 learningRate=0.1 학습률 과대 실험을 겪은 채로 곧장 채점을 누르면 그 결과가
                   그대로 저장된다 — 막지는 않고(정말 어려운 데이터일 수도 있으므로) 되돌아가
                   다시 학습할 수 있다는 것만 알려준다. */}
-              {!evaluating && !evaluated && (lastValAccNearChance || lastValAccUnstable || lastValAccLow) && (
+              {!evaluating && !evaluated && (lastValAccNearChance || lastValAccUnstable) && (
                 <div
                   role="status"
                   className="rounded-xl bg-[#fffbeb] border border-[#fde68a] px-4 py-3 mb-4 flex items-start gap-2"
@@ -2999,29 +2998,20 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           lang,
                           <>
                             방금 학습의 검증 점수가 epoch마다 크게 오르내렸어요(최고 {valTop}%에서 {Math.round(valSwing * 10) / 10}%p까지 떨어짐).
-                            learningRate가 커서 학습이 안정되지 않았어요. 지금 채점하면 이 모델이 그대로 저장돼요.{" "}
+                            큰 learningRate가 원인일 수 있지만 이 곡선만으로 확정할 수는 없어요. 지금 채점하면 이 모델이 그대로 저장돼요.{" "}
                             <b>학습</b> 단계에서 learningRate를 0.001로 바꿔 다시 학습해 보세요.
                           </>,
                           <>
                             This run&apos;s validation score swung up and down between epochs (it fell{" "}
-                            {Math.round(valSwing * 10) / 10} points from a high of {valTop}%). learningRate is too high for
-                            training to settle. Grading now saves this model as is. Go back to <b>Training</b> and retrain with
+                            {Math.round(valSwing * 10) / 10} points from a high of {valTop}%). A large learningRate may contribute, but the curve alone cannot establish the cause. Grading now saves this model as is. Go back to <b>Training</b> and retrain with
                             learningRate 0.001.
                           </>
                         )
                       : (
                         <>
-                          {lastValAccNearChance
-                            ? pick(
-                                lang,
-                                `방금 학습의 검증 점수가 ${lastValAcc}%로 ${isRipeness ? "무작위 선택 수준이에요." : "반반 수준이에요."}`,
-                                `This run's validation score is ${lastValAcc}%: ${isRipeness ? "close to random guessing." : "close to a coin flip."}`
-                              )
-                            : pick(
-                                lang,
-                                `방금 학습의 검증 점수가 ${lastValAcc}%로, 같은 견본으로 ${ref.runs}번 잰 가장 낮은 값(${ref.min}%)보다 낮아요.`,
-                                `This run's validation score is ${lastValAcc}%, below the lowest of ${ref.runs} runs on the same samples (${ref.min}%).`
-                              )}{" "}
+                          {pick(lang,
+                            `방금 학습의 검증 점수는 ${lastValAcc}%예요. 낮은 점수만으로 무작위로 답했다거나 한 클래스로만 답했다고 단정할 수는 없어요.`,
+                            `This run's validation score is ${lastValAcc}%. A low score alone does not establish random guessing or single-class predictions.`)}{" "}
                           {lastValAccLrElevated
                             ? pick(
                                 lang,
@@ -3379,6 +3369,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           "// 목표 수식(수학): f1 = 2 * precision * recall / (precision + recall)",
                           "// target formula (math): f1 = 2 * precision * recall / (precision + recall)"
                         ),
+                        pick(lang,
+                          "// 0으로 나누는 경우는 장수식 2*tp / (2*tp+fp+fn)으로 확인해요. 분모가 양수이고 tp=0이면 F1=0, 분모도 0이면 정의되지 않아요.",
+                          "// For zero divisions use counts: 2*tp / (2*tp+fp+fn). TP=0 with a positive denominator gives F1=0; a zero denominator is undefined."),
                         METRIC_JS_HINT[lang],
                       ]}
                       value={f1Code}
@@ -3391,16 +3384,16 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                         <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
-                          {TP + FP > 0 && TP + FN > 0
+                          {f1 != null
                             ? pick(
                                 lang,
-                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}%: 한쪽만 높아서는 F1이 올라가지 않아요.`,
-                                `f1 = ${Math.round(((2 * (TP / (TP + FP)) * (TP / (TP + FN))) / (TP / (TP + FP) + TP / (TP + FN))) * 100)}%: F1 doesn't rise unless both are good.`
+                                `f1 = ${Math.round(f1 * 100)}%: F1은 정밀도와 재현율의 조화평균이에요. 한쪽이 낮으면 높은 F1을 얻기 어려워요. 0으로 나누는 경우는 장수식으로 계산해요.`,
+                                `f1 = ${Math.round(f1 * 100)}%: F1 is the harmonic mean of precision and recall. A low value of either limits F1. Zero divisions are handled using the count formula.`
                               )
                             : pick(
                                 lang,
-                                "정밀도나 재현율 중 하나를 매길 수 없어서 F1도 나오지 않아요.",
-                                "One of precision/recall has no value, so F1 has none either."
+                                "실제 양성과 예측 양성이 모두 없어 F1의 분모가 0이에요. 여기서는 정의되지 않음으로 표시해요.",
+                                "There are no actual or predicted positives, so the F1 denominator is zero. We display it as undefined."
                               )}
                         </span>
                       </p>
@@ -3897,8 +3890,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 <span>
                   {pick(
                     lang,
-                    "기준을 높일수록 판정하는 장수는 줄고, 판정한 것의 정확도는 대체로 올라요.",
-                    "The higher the threshold, the fewer photos get judged, and accuracy on the judged ones generally rises."
+                    "같은 사진·모델에서 기준을 높이면 판정 장수는 같거나 줄어요. 남은 사진의 정확도는 오르거나 내리거나 같을 수 있어요. 높은 분류 점수도 정답을 보장하지 않아요.",
+                    "For the same photos and model, raising the threshold keeps or reduces the judged count. Accuracy among those photos may rise, fall, or stay unchanged. A high model score does not guarantee a correct answer."
                   )}
                 </span>
               </p>
@@ -3916,12 +3909,12 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               {pick(
                 lang,
                 <>
-                  사진 한 장을 골라 실행하면 <b>내 모델</b>이 어느 자리를 크게 봤는지 색으로
-                  보여줘요.
+                  사진 한 장에서 <b>내 모델</b>의 특징 반응을 색으로 살펴봐요.
+                  빨간 부분이 실제 판단 근거나 병든 위치임을 증명하는 그림은 아니에요.
                 </>,
                 <>
-                  Pick a photo and run it to see, in color, which spot <b>your model</b> leaned on
-                  most.
+                  Explore <b>your model</b>&apos;s feature responses in color.
+                  Red areas do not prove what caused the prediction or locate disease.
                 </>
               )}
             </p>
@@ -3982,8 +3975,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     <p role="status" className="sr-only">
                       {pick(
                         lang,
-                        `실험 ③ 결과: ${camPredText}${camConf == null ? "" : `, 신뢰도 ${camConf}%`}. 히트맵이 그려졌어요. AI가 가장 크게 본 자리는 ${withIeyo(hottestRegionLabel(camResult.grid, lang))}.`,
-                        `Experiment 3 result: ${camPredText}${camConf == null ? "" : `, confidence ${camConf}%`}. Heatmap generated. The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}.`
+                        `실험 ③ 결과: ${camPredText}${camConf == null ? "" : `, 신뢰도 ${camConf}%`}. 히트맵이 그려졌어요. 상대 반응이 높은 영역: ${hottestRegionLabel(camResult.grid, lang)}.`,
+                        `Experiment 3 result: ${camPredText}${camConf == null ? "" : `, confidence ${camConf}%`}. Heatmap generated. High relative response: ${hottestRegionLabel(camResult.grid, lang)}.`
                       )}
                     </p>
                     <HeatmapCanvas
@@ -3992,8 +3985,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       opacity={camOpacity}
                       label={pick(
                         lang,
-                        `히트맵이 그려진 사진 · ${camPredText}${camConf == null ? "" : `, 신뢰도 ${camConf}%`} · AI가 가장 크게 본 자리는 ${withIeyo(hottestRegionLabel(camResult.grid, lang))}`,
-                        `Photo with heatmap overlay: ${camPredText}${camConf == null ? "" : `, confidence ${camConf}%`} · The AI focused most on ${hottestRegionLabel(camResult.grid, lang)}`
+                        `히트맵이 그려진 사진 · ${camPredText}${camConf == null ? "" : `, 신뢰도 ${camConf}%`} · 상대 반응이 높은 영역: ${hottestRegionLabel(camResult.grid, lang)}`,
+                        `Photo with heatmap overlay: ${camPredText}${camConf == null ? "" : `, confidence ${camConf}%`} · High relative response: ${hottestRegionLabel(camResult.grid, lang)}`
                       )}
                     />
                     <div className="min-w-0">
@@ -4033,20 +4026,21 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
                         <Eye className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
-                          {pick(lang, "빨간 곳일수록 이 판정에 크게 쓴 자리예요.", "The redder the spot, the more this judgment leaned on it.")}
-                          {camResult.method === "occlusion" && (
-                            <>
-                              {" "}
-                              {pick(lang, "그 자리를 가리면 점수가 떨어져요.", "Covering that spot drops the score.")}
-                            </>
-                          )}
+                          {camResult.method === "occlusion"
+                            ? pick(lang,
+                                "가림 실험: 빨간 곳은 회색으로 가렸을 때 선택한 클래스 점수가 상대적으로 더 떨어진 영역이에요.",
+                                "Occlusion: red areas show relatively larger drops in the selected class score when covered with gray.")
+                            : pick(lang,
+                                "특징 반응 지도: 위치별 특징을 분류기에 따로 넣었을 때 선택한 클래스 점수가 상대적으로 높은 곳을 빨갛게 표시해요. 표준 CAM·Grad-CAM은 아니에요.",
+                                "Local feature-score map: red marks relatively higher class scores when each location's features are passed through the classifier separately. This is not standard CAM or Grad-CAM.")}
+
                         </span>
                       </p>
                       <p className="text-xs text-txt3 mt-2">
                         {pick(
                           lang,
-                          (isRipeness ? "딸기가 아닌 배경이 빨갛게 나오면, 그 판정은 의심해 보세요." : "잎이 아닌 배경이 빨갛게 나오면, 그 판정은 의심해 보세요."),
-                          (isRipeness ? "If the background, not the strawberry, comes out red, be suspicious of that judgment." : "If the background, not the leaf, comes out red, be suspicious of that judgment.")
+                          "색은 사진 안의 상대값이며 작은 차이도 강조될 수 있어요. 다른 사진의 색과 직접 비교하지 마세요. 배경 영향이 의심되면 배경을 바꾼 사진 등으로 추가 확인해요.",
+                          "Colors are relative within each photo and can amplify small differences. Do not compare colors across photos. Check suspected background effects using changed-background photos or other controlled comparisons."
                         )}
                       </p>
                     </div>
@@ -4468,8 +4462,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           {biasAfter.correct > biasBefore.correct
                             ? pick(
                                 lang,
-                                "데이터를 고르게 모으니 AI가 찍은 모양이 아니라 잎 자체를 더 보게 됐어요.",
-                                "With evenly collected data, the AI looks more at the leaf itself instead of how the photo was framed."
+                                "이번 새 사진 묶음에서 정답 수가 늘었어요. 이 결과만으로 모델이 잎 자체를 보게 됐다고 단정할 수는 없어요. 학습의 무작위성도 있으므로 여러 번 비교해 보세요.",
+                                "Correct predictions increased on this photo set. This alone does not prove the model now relies on the leaf itself. Training randomness also matters; compare repeated runs."
                               )
                             : pick(
                                 lang,
@@ -4481,8 +4475,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           <p className="text-sm text-txt2 mt-2">
                             {pick(
                               lang,
-                              "시험 문제 정확도는 오히려 내려갔어요. 시험 문제에도 같은 편향이 있어 지름길이 점수를 올려 주고 있었거든요.",
-                              "The test set accuracy went down. The test set shares the same bias, so the shortcut was helping its score."
+                              "검증 정확도는 내려갔어요. 표본 구성이나 학습의 무작위성 등 여러 원인이 있을 수 있어요. 이 변화만으로 검증 사진의 편향이나 모델의 지름길 학습을 입증할 수는 없어요.",
+                              "Validation accuracy decreased. Sample composition and training randomness are among the possible causes. This change alone does not establish dataset bias or shortcut learning."
                             )}
                           </p>
                         )}

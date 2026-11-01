@@ -32,7 +32,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.SMARTFARM_NODE_MODULES ? `${process.env.SMARTFARM_NODE_MODULES}/playwright` : "playwright");
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -651,7 +653,9 @@ ${bodyHtml}
 <div id="pages"></div>
 
 <script>
-(function () {
+(async function () {
+  // 실제 서체가 준비된 뒤 페이지를 나눠 인쇄 시 줄 수가 바뀌지 않게 한다.
+  await document.fonts.ready;
   var DOC_TITLE = ${JSON.stringify(title)};
   var HEAD_HTML = ${JSON.stringify(headHtml({ title, subtitle }))};
 
@@ -877,8 +881,9 @@ async function main() {
   const htmlPath = path.join(tmpDir, "doc.html");
   fs.writeFileSync(htmlPath, html, "utf8");
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.SMARTFARM_CHROMIUM ? { executablePath: process.env.SMARTFARM_CHROMIUM } : {});
   const page = await browser.newPage();
+  await page.emulateMedia({ media: "print" });
   const fileUrl = pathToFileURL(htmlPath).href;
   console.log(`[make_docpdf] ${path.basename(mdPath)} → ${path.basename(pdfPath)}`);
   await page.goto(fileUrl, { waitUntil: "networkidle" });

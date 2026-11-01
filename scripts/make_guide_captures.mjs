@@ -61,7 +61,9 @@
 //
 // 화면 밖 검사: shoot() 은 크롭이 뷰포트를 넘으면 멈춘다. 그때는 그 캡처의 뷰포트를 키운다.
 
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.SMARTFARM_NODE_MODULES ? `${process.env.SMARTFARM_NODE_MODULES}/playwright` : "playwright");
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -735,7 +737,7 @@ async function openPage(ctx, url, waitText, timeout = 60_000, viewport = null) {
 
 async function main() {
   await preflight();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.SMARTFARM_CHROMIUM ? { executablePath: process.env.SMARTFARM_CHROMIUM } : {});
 
   // ── cap-room.png — 방 선택 화면 (방 미배정) ──
   if (want("cap-room")) {
@@ -1029,7 +1031,7 @@ async function main() {
     console.log(`[make_guide_captures] 웹캠 대역 사진: ${ripeSample}`);
 
     const page = await openPage(ctx, "/control/transfer", "카메라로 판정하기", 120_000);
-    await page.waitForFunction(() => /^모델 [\d.]+%$/.test(document.getElementById("model-status-ripeness")?.textContent ?? ""), null, { timeout: 60_000 });
+    await page.waitForFunction(() => /^검증 [\d.]+%/.test(document.getElementById("model-status-ripeness")?.textContent ?? ""), null, { timeout: 60_000 });
     if (want("cap-transfer")) {
       const r = await rectOf(page.locator('[role="group"][aria-label="학습 모드"]'));
       await shoot(page, "cap-transfer-modes.png", [r], [], { pad: 12 });

@@ -18,7 +18,9 @@
 // 의존성: 저장소 node_modules 의 playwright 패키지를 그대로 사용한다.
 // (playwright 브라우저 바이너리가 설치되어 있지 않다면 `npx playwright install chromium` 필요)
 
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.SMARTFARM_NODE_MODULES ? `${process.env.SMARTFARM_NODE_MODULES}/playwright` : "playwright");
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -31,7 +33,7 @@ const htmlPath = argIn ? path.resolve(argIn) : path.join(repoRoot, "docs", "manu
 const pdfPath = argOut ? path.resolve(argOut) : path.join(repoRoot, "docs", "스마트팜실습실_사용설명서.pdf");
 
 async function main() {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.SMARTFARM_CHROMIUM ? { executablePath: process.env.SMARTFARM_CHROMIUM } : {});
   const page = await browser.newPage();
 
   const fileUrl = pathToFileURL(htmlPath).href;

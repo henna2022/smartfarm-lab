@@ -13,8 +13,7 @@
     오탈자가 보여도 여기서 고치지 않는다 — 고칠 곳은 원본 마크다운이다.
   · 선생님이 워드에서 손대는 문서라 서식을 직접 입히지 않고 **스타일에 연결**한다.
     제목 1~3·본문·인용·목록은 워드 기본 스타일이라 스타일 창에서 일괄로 바뀐다.
-  · 맨 앞에 TOC 필드를 둔다. 워드에서 F9 로 갱신하면 슬라이드 절 목록이 채워진다.
-    (LibreOffice 로 PDF 를 뽑을 때는 자리표시 문구가 그대로 보인다 — 정상이다.)
+  · 맨 앞에 제목 기반 클릭 목차를 둔다. 워드와 PDF에서 해당 절로 바로 이동한다.
 
 `make_guideline.py` 의 관례(서체·여백·표 스타일·바닥글 쪽번호·`w:tblLayout fixed`)를 따르되
 대본은 구조가 달라 스크립트를 따로 둔다. 두 스크립트를 import 로 엮지 않는다.
@@ -27,12 +26,14 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import unicodedata
 from pathlib import Path
+from document_runtime import document_environment
 
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
@@ -46,7 +47,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 SRC = DOCS / "스마트팜실습실_수업대본.md"
 
-FONT = "Apple SD Gothic Neo"
+FONT = "Paperlogy"
 MONO = "Menlo"
 GREEN = RGBColor(0x2C, 0x5F, 0x2D)
 DEEP = RGBColor(0x1F, 0x45, 0x20)
@@ -590,12 +591,24 @@ def add_table(doc, rows: list[str]):
 
 
 # ───────────────────────────────────────────────── 앞머리(제목·안내·목차)
-LEAD_NOTE = ("이 파일은 선생님이 자유롭게 고쳐 쓰시라고 워드로 드리는 대본입니다. "
-             "고치신 내용을 알려주시면 원본에도 반영하겠습니다.")
-TOC_NOTE = "목차는 워드에서 목차 위를 클릭하고 F9 키를 누르면 채워집니다."
+LEAD_NOTE = "이 대본은 수업 환경에 맞게 고쳐 쓸 수 있습니다. 차례의 제목을 누르면 해당 절로 이동합니다."
 
 
-def front_matter(doc, title: str):
+def _heading_anchor(index: int) -> str:
+    return f"daebon_heading_{index}"
+
+
+def _bookmark(p, index: int):
+    start = OxmlElement("w:bookmarkStart")
+    start.set(qn("w:id"), str(index + 1))
+    start.set(qn("w:name"), _heading_anchor(index))
+    end = OxmlElement("w:bookmarkEnd")
+    end.set(qn("w:id"), str(index + 1))
+    p._p.append(start)
+    p._p.append(end)
+
+
+def front_matter(doc, title: str, blocks: list[tuple]):
     p = doc.add_paragraph(style="Title")
     add_inline(doc, p, title)
     note = doc.add_paragraph(style="편집 안내")
@@ -603,20 +616,24 @@ def front_matter(doc, title: str):
     _run_font(r, FONT)
     doc.add_paragraph(style="편집 안내")
 
-    toc = doc.add_paragraph()
-    toc.paragraph_format.space_before = Pt(6)
-    run = toc.add_run()
-    _run_font(run, FONT)
-    _field(run, ' TOC \\o "1-2" \\h \\z \\u ', dirty=True)
-    ph = toc.add_run("목차 항목이 없습니다.")
-    ph.font.color.rgb = GREY
-    _run_font(ph, FONT)
-    _field_end(ph)
-
-    tip = doc.add_paragraph(style="편집 안내")
-    r = tip.add_run(TOC_NOTE)
-    _run_font(r, FONT)
-    doc.add_page_break()
+    toc_title = doc.add_paragraph()
+    add_inline(doc, toc_title, "차례", bold=True, size=14)
+    toc_title.paragraph_format.keep_with_next = True
+    for idx, block in enumerate(blocks):
+        if block[0] != "h" or block[1] > 2:
+            continue
+        p = doc.add_paragraph()
+        p.paragraph_format.left_indent = Cm(0 if block[1] == 1 else 0.45)
+        p.paragraph_format.space_before = Pt(5 if block[1] == 1 else 0)
+        p.paragraph_format.space_after = Pt(3)
+        p.paragraph_format.keep_with_next = block[1] == 1
+        add_inline(doc, p, block[2], bold=block[1] == 1, size=10)
+        link = OxmlElement("w:hyperlink")
+        link.set(qn("w:anchor"), _heading_anchor(idx))
+        link.set(qn("w:history"), "1")
+        for run in list(p._p.findall(qn("w:r"))):
+            link.append(run)
+        p._p.append(link)
 
 
 # ───────────────────────────────────────────────── 조립
@@ -646,6 +663,7 @@ def render(doc, blocks: list[tuple]):
             level = min(b[1], 4)
             p = doc.add_paragraph(style=f"Heading {level}")
             add_inline(doc, p, b[2])
+            _bookmark(p, idx)
 
         elif kind == "quote":
             for indent, text in b[2]:
@@ -708,8 +726,12 @@ def build(src: Path, out: Path) -> Path:
     doc = new_doc()
     setup_styles(doc)
     build_footer(doc)
-    front_matter(doc, title)
+    front_matter(doc, title, blocks[1:])
+    first_body_paragraph = len(doc.paragraphs)
     render(doc, blocks[1:])
+    # A standalone page-break paragraph can overflow the full table of contents
+    # and create an empty page. Start the first body paragraph on a new page.
+    doc.paragraphs[first_body_paragraph].paragraph_format.page_break_before = True
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))
     return out
@@ -776,18 +798,21 @@ def check(src: Path, out: Path) -> int:
     return 0 if ok else 1
 
 
-SOFFICE = ["/Applications/LibreOffice.app/Contents/MacOS/soffice", "soffice"]
+BUNDLED_SOFFICE = Path("/Users/henna/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override/soffice")
 
 
 def to_pdf(path: Path) -> Path | None:
     """검수용 PDF. 산출 폴더에는 다른 사람이 만든 같은 이름의 PDF 가 있을 수 있어
     임시 폴더에만 쓴다 — 이 스크립트가 만드는 것은 docx 하나뿐이다."""
-    exe = next((c for c in SOFFICE if c == "soffice" or Path(c).exists()), None)
-    if exe is None:
+    exe = Path(os.environ.get("SMARTFARM_SOFFICE", str(BUNDLED_SOFFICE))).expanduser()
+    if exe.absolute() != BUNDLED_SOFFICE:
+        raise ValueError("SMARTFARM_SOFFICE는 번들 LibreOffice 경로만 사용할 수 있습니다.")
+    if not exe.is_file():
         return None
     outdir = Path(tempfile.mkdtemp(prefix="daebon-pdf-"))
-    subprocess.run([exe, "--headless", "--convert-to", "pdf", "--outdir", str(outdir),
-                    str(path)], check=True, capture_output=True)
+    with document_environment() as font_env:
+        subprocess.run([str(exe), "--headless", "--convert-to", "pdf", "--outdir", str(outdir),
+                    str(path)], check=True, capture_output=True, env=font_env)
     return outdir / (path.stem + ".pdf")
 
 

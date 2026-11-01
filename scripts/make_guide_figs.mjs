@@ -16,7 +16,9 @@
 //   - 덱 30장 SQL 문장 원문
 // 총 수업 시간(합계)은 어디에도 쓰지 않는다 (SPEC §1-2).
 
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.SMARTFARM_NODE_MODULES ? `${process.env.SMARTFARM_NODE_MODULES}/playwright` : "playwright");
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -265,9 +267,9 @@ function aiFlowHtml() {
   const W = 1300, LABEL = 27, SMALL = 25, ICONSZ = 32, BADGE = 34;
   const steps = [
     { n: "①", ic: "images", t: "사진 모으기", s: "견본 사진 + 내가 찍은 사진" },
-    { n: "②", ic: "lock", t: "시험지 따로 떼어 두기", s: "「시험 문제」 · 홀드아웃" },
+    { n: "②", ic: "lock", t: "검증 사진 떼어 두기", s: "「시험 문제」 · 홀드아웃" },
     { n: "③", ic: "refresh", t: "공부시키기", s: "학습 · <span style='white-space:nowrap'>여러 바퀴(epoch)</span>" },
-    { n: "④", ic: "target", t: "처음 보는 사진으로 시험", s: "홀드아웃 정확도" },
+    { n: "④", ic: "target", t: "검증 사진 다시 평가", s: "홀드아웃 정확도" },
     { n: "⑤", ic: "clipboard", t: "성적표 읽기", s: "혼동행렬" },
   ];
   const boxes = steps.map((s, i) => `
@@ -283,7 +285,7 @@ function aiFlowHtml() {
   return `<div id="fig" style="width:${W}px;">
     <div style="display:flex;align-items:stretch;">${boxes}</div>
     <div style="font:500 ${SMALL}px 'Paperlogy';color:${GREY};margin-top:26px;">
-      문제집으로 공부하고, 안 본 시험지로 시험을 봄
+      학습으로 가중치 갱신 · 검증으로 설정 비교 · 별도 사진으로 최종 시험
     </div>
   </div>`;
 }
@@ -578,7 +580,7 @@ const jobs = [
 
 // 인자로 이름을 주면 그 그림만 다시 뜬다(예: node scripts/make_guide_figs.mjs prep.png). 없으면 13장 모두.
 const only = process.argv.slice(2);
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.SMARTFARM_CHROMIUM ? { executablePath: process.env.SMARTFARM_CHROMIUM } : {});
 const page = await browser.newPage({ viewport: { width: 1700, height: 1300 }, deviceScaleFactor: 2 });
 for (const [name, fn] of jobs.filter(([n]) => !only.length || only.includes(n))) {
   const html = fn().replace(/ · /g, "\u00A0· ");   // 가운뎃점이 줄 맨 앞에 오지 않게

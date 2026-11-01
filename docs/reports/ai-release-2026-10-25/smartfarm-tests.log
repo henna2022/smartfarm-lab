@@ -1,0 +1,14 @@
+
+Running 7 tests using 1 worker
+
+(node:63355) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/deployed-education.spec.ts:8:5 › 배포 교육자료: 슬라이드·캡처·학습/시험 명세가 검수한 정본과 동일하다 (3.1s)
+  ✓  2 [chromium] › e2e/deployed-education.spec.ts:22:5 › 배포 교육자료: 학교 카메라의 지수·신뢰도 설명과 최종 시험 구분 (6.8s)
+  ✓  3 [chromium] › e2e/deployed-education.spec.ts:36:5 › 배포 교육자료: 개인 AI·Python의 학습 범위와 점수 해석 (2.9s)
+  ✓  4 [chromium] › e2e/personal-learning.spec.ts:36:5 › 개인 홈의 세 과정과 학교 방 선택 경로가 공존한다 (1.9s)
+  ✓  5 [chromium] › e2e/personal-learning.spec.ts:134:5 › 확신 점수는 판단보류 기준에 따라 표시가 달라진다 (663ms)
+  ✓  6 [chromium] › e2e/personal-learning.spec.ts:220:5 › AI는 24장 특징 추출과 실제 학습을 실행하고 별도 8장 검증값을 남긴다 (17.6s)
+  ✓  7 [chromium] › e2e/personal-python.spec.ts:276:5 › 기본 예제 300장은 실제 사진으로 100장씩 준비하고 Python 학습·별도 시험을 실행한다 (2.0m)
+
+  7 passed (2.6m)
