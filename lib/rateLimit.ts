@@ -159,3 +159,16 @@ export function pumpLocked(): boolean {
   const v = process.env.EDU_PUMP_LOCK?.trim().toLowerCase() ?? "";
   return v !== "" && !["0", "false", "off", "no"].includes(v);
 }
+
+// ━━━ 구버전 인증 없는 쓰기(/api/device·/api/score) 끄기 — 사이트 점검 H5 ━━━
+//   두 라우트는 방 인증 없이 구버전 교육용 DB(esp32-NN, 방 1~15, 기관 없음)에 쓴다. 신버전 방 토큰으로 막지 않고 끈다:
+//   ▸ v2 방 토큰은 「기관+방」을 서명한 값인데 구버전 DB 에는 기관이 없다. 아무 기관의 토큰이든 구버전 방에 쓸 수 있게 되므로
+//     토큰을 확인해도 지키는 것이 없다(어느 기관의 15번 방이 esp32-15 인지 정할 수 없음).
+//   ▸ FRD FR-R3-07·부록 8: 신버전에는 토큰 없이 받는 쓰기를 두지 않는다 → 신버전 DB(SFL_SUPABASE_URL)가 설정된 배포에서는 꺼진다(410).
+//     학생 화면은 /api/v2/device·/api/v2/score 를 쓴다.
+//   ▸ 부록 8: 구버전은 동결 → SFL 이 없는 구버전 배포(doctor-green-edu)는 수업이 돌고 있어 그대로 둔다.
+//     수업이 끝나면 EDU_LEGACY_WRITES=off 로 거기서도 끈다(코드 수정·재빌드 없이 환경변수만).
+//   시험이 켜고 끄므로 요청마다 읽는다.
+export function legacyWritesOff(): boolean {
+  return !!process.env.SFL_SUPABASE_URL?.trim() || process.env.EDU_LEGACY_WRITES?.trim().toLowerCase() === "off";
+}

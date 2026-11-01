@@ -1,7 +1,8 @@
-// ━━━ 서버 전용 · 자리 코드와 방 토큰(FR-R3-06·08) ━━━
+// ━━━ 서버 전용 · 자리 코드와 방 토큰(FR-R3-06·08), 테스트 모드 쿠키(TC_08) ━━━
 //   구버전 lib/roomCode.ts 와 같은 방식(DB 표 없이 HMAC)에 기관 ID 를 더했다. 다른 기관의 같은 방 번호와 겹치지 않는다.
 //     자리 코드: HMAC(code|기관|방|날짜) 의 4자리
 //     방 토큰  : v2.<기관 ID>.<방>.<날짜>.<서명> — 그날 자정(KST)에 끝난다
+//     테스트 모드: tm.<기관 ID>.<사용자 ID>.<만료 ms>.<서명> — 12시간(부록 12-1), 앞머리가 달라 방 토큰과 섞이지 않는다
 //   비밀값 SFL_ROOM_SECRET(32자 이상)이 없으면 아무 토큰도 만들거나 통과시키지 않는다. 구버전처럼 다른 키에서 파생하지 않는다.
 import { createHmac, timingSafeEqual } from "crypto";
 
@@ -48,3 +49,34 @@ export function readRoomToken(token: unknown, day = today()): RoomClaim | null {
 
 /** 학생 요청의 방 토큰: x-room-token 머리글 */
 export const roomFromRequest = (req: Request) => readRoomToken(req.headers.get("x-room-token"));
+
+export const TEST_COOKIE = "sfl_tm";
+export const TEST_MODE_MS = 12 * 60 * 60 * 1000;
+
+const tmSig = (institutionId: string, userId: string, exp: number) =>
+  mac(`tm|${institutionId}|${userId}|${exp}`).toString("base64url").slice(0, 32);
+
+export function signTestMode(institutionId: string, userId: string, exp = Date.now() + TEST_MODE_MS): string {
+  return `tm.${institutionId}.${userId}.${exp}.${tmSig(institutionId, userId, exp)}`;
+}
+
+export interface TestModeClaim {
+  institutionId: string;
+  userId: string;
+  exp: number;
+}
+
+/** 서명이 맞고 안 끝난 테스트 모드 쿠키면 기관·켠 사람을 돌려준다. 그 사람이 아직 그 기관 소속인지는 부르는 쪽이 본다 */
+export function readTestMode(value: unknown, now = Date.now()): TestModeClaim | null {
+  if (!secret() || typeof value !== "string" || value.length > 160) return null;
+  const [v, inst, user, e, s, extra] = value.split(".");
+  if (v !== "tm" || extra !== undefined || !UUID.test(inst ?? "") || !UUID.test(user ?? "") || !/^\d{13}$/.test(e ?? "") || !s) return null;
+  const exp = Number(e);
+  if (exp <= now || exp > now + TEST_MODE_MS) return null;
+  const want = Buffer.from(tmSig(inst, user, exp));
+  const got = Buffer.from(s);
+  return got.length === want.length && timingSafeEqual(got, want) ? { institutionId: inst, userId: user, exp } : null;
+}
+
+export const testModeFromRequest = (req: Request) =>
+  readTestMode(new RegExp(`(?:^|;\\s*)${TEST_COOKIE}=([^;]+)`).exec(req.headers.get("cookie") ?? "")?.[1]);

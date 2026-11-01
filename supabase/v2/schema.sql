@@ -46,6 +46,8 @@ create table if not exists public.invitations (
   created_by     uuid references auth.users (id) on delete set null,
   created_at     timestamptz not null default now()
 );
+-- 기관·이메일마다 기다리는 초대는 하나(다시 초대하면 서버가 옛 초대를 지우고 새로 만든다, FR-R3-04)
+create unique index if not exists invitations_pending_idx on public.invitations (institution_id, email) where accepted_at is null;
 
 -- RLS 정책 안에서 memberships 를 다시 읽으면 정책이 자기 자신을 부른다 → security definer 로 한 번에 묻는다
 create or replace function public.is_operator() returns boolean
@@ -76,6 +78,51 @@ end $$;
 drop trigger if exists institutions_guard on public.institutions;
 create trigger institutions_guard before update on public.institutions
   for each row execute function public.institutions_guard();
+
+-- 마지막 담당자는 내보낼 수 없다(AD_01, R3 예외 처리). 기관 행을 잠가 두 담당자를 동시에 내보내는 요청도 하나만 통과.
+--   기관·계정 삭제로 따라 지워질 때(cascade, 트리거 깊이 2)는 막지 않는다
+create or replace function public.memberships_guard() returns trigger
+language plpgsql as $$
+begin
+  if pg_trigger_depth() > 1 or old.role <> 'admin' or (tg_op = 'UPDATE' and new.role = 'admin') then
+    return coalesce(new, old);
+  end if;
+  perform 1 from public.institutions where id = old.institution_id for update;
+  if not exists (select 1 from public.memberships
+                  where institution_id = old.institution_id and role = 'admin' and user_id <> old.user_id) then
+    raise exception 'last admin' using errcode = 'P0001';
+  end if;
+  return coalesce(new, old);
+end $$;
+drop trigger if exists memberships_guard on public.memberships;
+create trigger memberships_guard before delete or update of role on public.memberships
+  for each row execute function public.memberships_guard();
+
+-- A-01 선생님 목록(서버 전용). 이메일은 auth.users 에만 있어 PostgREST 로는 못 읽는다
+create or replace function public.institution_members(inst uuid)
+returns table (user_id uuid, email text, role text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select m.user_id, u.email::text, m.role, m.created_at
+    from public.memberships m join auth.users u on u.id = m.user_id
+   where m.institution_id = inst order by m.created_at;
+$$;
+
+-- 초대 수락(서버 전용). 토큰 해시·만료·이메일이 맞는 기다리는 초대를 한 번만 쓰고 소속을 만든다. 맞는 초대가 없으면 null
+create or replace function public.accept_invitation(p_token_hash text, p_user uuid, p_email text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  inv public.invitations;
+begin
+  update public.invitations set accepted_at = now()
+   where token_hash = p_token_hash and accepted_at is null and expires_at > now() and email = lower(p_email)
+  returning * into inv;
+  if inv.id is null then
+    return null;
+  end if;
+  insert into public.memberships (user_id, institution_id, role) values (p_user, inv.institution_id, inv.role)
+    on conflict (user_id, institution_id) do nothing;
+  return inv.institution_id;
+end $$;
 
 -- 방 번호가 그 기관의 방 수 안인가(0 = 시연 방). 서버도 검사하지만 DB 가 마지막으로 막는다(FR-R2-03)
 create or replace function public.room_in_range(inst uuid, r int, allow_demo boolean) returns boolean
@@ -151,6 +198,21 @@ end $$;
 drop trigger if exists devices_guard on public.devices;
 create trigger devices_guard before insert or update on public.devices
   for each row execute function public.devices_guard();
+
+-- 키트 인증(P1, PRD 9장): 키트마다 비밀 키. 원문은 발급할 때 한 번만 보여 주고 여기는 SHA-256 해시만 둔다.
+--   표를 따로 둔 이유: devices 는 키트(anon)·선생님이 읽으므로 해시 칸이 함께 보이면 안 된다. 이 표는 서버만 읽는다.
+--   키가 있는 키트는 v2 키트 API(/api/v2/kit/*)로만 말한다. 공개 키(anon)로는 그 키트 행을 읽지도, 측정값을 넣지도,
+--   명령을 끄지도 못한다(아래 kit_* 정책). 키가 없는 키트는 첫 납품 방식(공개 키) 그대로 — 펌웨어를 바꾸는 동안 둘이 함께 돈다
+create table if not exists public.kit_keys (
+  device_id  text primary key references public.devices (id) on update cascade on delete cascade,
+  key_hash   text not null check (key_hash ~ '^[0-9a-f]{64}$'),
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.kit_has_key(kit text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.kit_keys where device_id = kit);
+$$;
 
 -- ━━━ 3) 측정값 ━━━
 create table if not exists public.sensor_readings (
@@ -386,7 +448,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['institutions','operators','memberships','invitations','devices','sensor_readings',
+  foreach t in array array['institutions','operators','memberships','invitations','devices','kit_keys','sensor_readings',
                            'room_scores','battle_scores','assessments','prep_logs','support_logs','renewal_surveys','rate_limits']
   loop
     execute format('alter table public.%I enable row level security', t);
@@ -400,8 +462,11 @@ revoke all on function public.expire_device_commands() from public, anon, authen
 revoke all on function public.prune_sensor_readings() from public, anon, authenticated;
 revoke all on function public.prune_rate_limits() from public, anon, authenticated;
 revoke all on function public.assign_kit(text, int) from public, anon, authenticated;
+revoke all on function public.institution_members(uuid) from public, anon, authenticated;
+revoke all on function public.accept_invitation(text, uuid, text) from public, anon, authenticated;
 
--- 키트(anon): 측정값 INSERT, devices 읽기(키트 인증 P1 전까지 전체가 보이는 것은 알려진 한계), 명령 끄기
+-- 키트(anon): 측정값 INSERT, devices 읽기, 명령 끄기. 키가 없는 키트만(키트 인증 P1). 키 없는 키트끼리는 서로의
+--   명령 상태가 보이는 것이 알려진 한계로 남는다(부록 4-3) — 키를 발급하면 그 키트는 공개 키 목록에서 빠진다
 grant insert (device_id, temp, hum, soil, light, led_on, fan_on, pump_ran) on public.sensor_readings to anon;
 grant select on public.devices to anon;
 grant update (pump_on, probe_pin) on public.devices to anon;
@@ -415,11 +480,11 @@ grant insert (institution_id, user_id, role, intent, reason) on public.renewal_s
 grant select on public.support_logs to authenticated;
 
 drop policy if exists kit_insert on public.sensor_readings;
-create policy kit_insert on public.sensor_readings for insert to anon with check (true);
+create policy kit_insert on public.sensor_readings for insert to anon with check (not public.kit_has_key(device_id));
 drop policy if exists kit_select on public.devices;
-create policy kit_select on public.devices for select to anon using (true);
+create policy kit_select on public.devices for select to anon using (not public.kit_has_key(id));
 drop policy if exists kit_update on public.devices;
-create policy kit_update on public.devices for update to anon using (true) with check (true);
+create policy kit_update on public.devices for update to anon using (not public.kit_has_key(id)) with check (true);
 
 drop policy if exists member_select on public.institutions;
 create policy member_select on public.institutions for select to authenticated using (public.is_member(id) or public.is_operator());

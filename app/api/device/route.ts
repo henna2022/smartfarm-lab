@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, createCooldownGate, createRateLimiter, pumpLocked, sameOrigin } from "@/lib/rateLimit";
+import { clientIp, createCooldownGate, createRateLimiter, legacyWritesOff, pumpLocked, sameOrigin } from "@/lib/rateLimit";
 import { TEST_COOKIE, validTestCookie } from "@/lib/testModeCookie";
 import { PUMP_PIN, THRESHOLDS, validatePatch } from "@/lib/devicePatch";
 
@@ -75,6 +75,10 @@ const BOARD_FRESH_MS = 120_000;
 const CLOCK_SLACK_MS = 60_000;
 
 export async function POST(req: NextRequest) {
+  // 사이트 점검 H5: 신버전 배포에서는 꺼진다(이유는 lib/rateLimit legacyWritesOff)
+  if (legacyWritesOff()) {
+    return NextResponse.json({ error: "MOVED_TO_V2" }, { status: 410 });
+  }
   if (!EDU_URL || !ANON_KEY) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
   }

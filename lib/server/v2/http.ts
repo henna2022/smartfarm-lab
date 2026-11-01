@@ -3,8 +3,8 @@
 import { NextResponse } from "next/server";
 import { sameOrigin } from "../../rateLimit";
 import { readBody } from "../../tokenHash";
-import { dbReady, DbError, institutionById, type Institution } from "./db";
-import { roomAuthReady, roomFromRequest } from "./roomAuth";
+import { dbReady, DbError, institutionById, rows, type Institution } from "./db";
+import { roomAuthReady, roomFromRequest, testModeFromRequest } from "./roomAuth";
 import { staffFromRequest, type Staff } from "./teacher";
 
 export const json = (body: unknown, status = 200) =>
@@ -36,11 +36,31 @@ export async function guarded(run: () => Promise<Response>): Promise<Response> {
 export interface StudentCtx {
   institution: Institution;
   room: number;
+  /** 테스트 모드(TC_08)로 들어온 선생님. kit: 시연 키트(0번) 명령을 보낼 수 있나(소속 선생님·담당자 ○, 운영자 ×, 부록 2-2) */
+  test?: { userId: string; kit: boolean; exp: number };
 }
 
-/** 방 토큰을 확인하고 기관을 읽는다. 기관 방 수가 줄어 방이 밖으로 나갔으면 그 토큰도 거절 */
+/** 테스트 모드 쿠키가 맞고, 켠 사람이 아직 그 기관 소속(또는 운영자)이면 그 기관 시연 방(0번) 맥락.
+ *  쿠키는 12시간 가지만 소속은 요청마다 다시 본다 — 내보낸 선생님의 PC 가 남은 시간 동안 테스트 모드로 남지 않게 */
+export async function testMode(req: Request): Promise<StudentCtx | null> {
+  const claim = testModeFromRequest(req);
+  if (!claim) return null;
+  const user = encodeURIComponent(claim.userId);
+  const [institution, member, op] = await Promise.all([
+    institutionById(claim.institutionId),
+    rows(`memberships?user_id=eq.${user}&institution_id=eq.${claim.institutionId}&select=role`),
+    rows(`operators?user_id=eq.${user}&select=user_id`),
+  ]);
+  if (!institution || (!member.length && !op.length)) return null;
+  return { institution, room: 0, test: { userId: claim.userId, kit: member.length > 0, exp: claim.exp } };
+}
+
+/** 방 토큰을 확인하고 기관을 읽는다. 기관 방 수가 줄어 방이 밖으로 나갔으면 그 토큰도 거절.
+ *  테스트 모드 쿠키가 살아 있으면 방 토큰보다 먼저 본다. 그 PC 의 점수·대결은 실습 DB 에 쓰지 않는다(score·battle 이 ctx.test 를 본다) */
 export async function student(req: Request): Promise<StudentCtx | Response> {
   if (!roomAuthReady()) return fail("NO_SECRET", 503);
+  const tm = await testMode(req);
+  if (tm) return tm;
   const claim = roomFromRequest(req);
   if (!claim) return fail("BAD_TOKEN", 401);
   const institution = await institutionById(claim.institutionId);

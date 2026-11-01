@@ -103,7 +103,7 @@ test("A. 정답표 검사기 통과 — TEST_ANSWERS 전 항목이 실제 검사
   ).toBe(true);
 });
 
-test("B. import 경계 — answers.ts 는 route.ts 외에는 아무도 import하지 않는다", async () => {
+test("B. import 경계 — answers.ts 는 테스트 모드 서버 라우트 외에는 아무도 import하지 않는다", async () => {
   const files: string[] = [];
   const walk = (dir: string) => {
     if (!existsSync(dir)) return;
@@ -118,10 +118,11 @@ test("B. import 경계 — answers.ts 는 route.ts 외에는 아무도 import하
   walk("lib");
   expect(files.length).toBeGreaterThan(0);
 
-  const routeFile = join("app", "api", "test-mode", "route.ts");
+  // 서버 라우트 둘만: 구버전 /api/test-mode 와 신버전 /api/v2/teacher/test-mode(TC_08)
+  const routeFiles = [join("app", "api", "test-mode", "route.ts"), join("app", "api", "v2", "teacher", "test-mode", "route.ts")];
   const offenders: string[] = [];
   for (const file of files) {
-    if (file === routeFile) continue;
+    if (routeFiles.includes(file)) continue;
     const src = readFileSync(file, "utf-8");
     // "test-mode/answers" 뿐 아니라 "test-mode/route" (그 안에서 정적으로 answers를
     // import해 함께 번들에 실을 수 있다)도, 그리고 "./answers"·"../answers" 같은

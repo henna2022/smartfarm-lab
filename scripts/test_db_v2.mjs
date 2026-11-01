@@ -165,6 +165,97 @@ await check("키트 교체: 새 방 자리의 키트는 예비로, 둘 다 자�
   await db.query(`select public.assign_kit('hana-01', 1)`); // 되돌려 두기
   await rejects(as("authenticated", UA, `select public.assign_kit('hana-01', 2)`), /permission/);
 });
+// ━━━ R3 나머지(feat/r3-rest) ━━━
+const UN = "10000000-0000-0000-0000-0000000000c1", UA2 = "10000000-0000-0000-0000-0000000000a2";
+await db.exec(`insert into auth.users values ('${UN}','new@x.kr'),('${UA2}','a2@x.kr')`);
+
+await check("AD_01 마지막 담당자는 내보낼 수 없음(두리초 담당자 한 명)", () =>
+  rejects(db.exec(`delete from public.memberships where user_id='${UB}' and institution_id='${B}'`), /last admin/));
+await check("AD_01 마지막 담당자를 선생님으로 낮출 수 없음", () =>
+  rejects(db.exec(`update public.memberships set role='teacher' where user_id='${UB}' and institution_id='${B}'`), /last admin/));
+await check("AD_01 담당자가 둘이면 한 명은 내보낼 수 있고, 선생님은 언제든", async () => {
+  await db.exec(`insert into public.memberships (user_id, institution_id, role) values ('${UA2}','${B}','admin'),('${UA}','${B}','teacher')`);
+  await db.exec(`delete from public.memberships where user_id='${UA}' and institution_id='${B}'`);
+  await db.exec(`delete from public.memberships where user_id='${UA2}' and institution_id='${B}'`);
+  const { rows } = await db.query(`select user_id from public.memberships where institution_id='${B}'`);
+  assert.deepEqual(rows.map((r) => r.user_id), [UB]);
+});
+await check("AD_01 기관을 지우면 마지막 담당자 소속도 함께 지워짐(cascade 는 막지 않음)", async () => {
+  await db.exec(`insert into public.institutions (id, code, name) values ('00000000-0000-0000-0000-0000000000ee','temp','임시');
+                 insert into public.memberships (user_id, institution_id, role) values ('${UA2}','00000000-0000-0000-0000-0000000000ee','admin');
+                 delete from public.institutions where id='00000000-0000-0000-0000-0000000000ee';`);
+  const { rows } = await db.query(`select count(*)::int n from public.memberships where user_id='${UA2}'`);
+  assert.equal(rows[0].n, 0);
+});
+await check("FR-R3-04 같은 기관·이메일에 기다리는 초대는 하나", async () => {
+  await db.exec(`insert into public.invitations (institution_id, email, role, token_hash) values ('${A}','new@x.kr','teacher','h1')`);
+  await rejects(db.exec(`insert into public.invitations (institution_id, email, role, token_hash) values ('${A}','new@x.kr','admin','h2')`), /duplicate|unique/);
+});
+await check("FR-R3-04 초대 수락: 해시·이메일(대소문자 무시)이 맞으면 소속이 생기고 한 번만 쓰임", async () => {
+  const acc = async (h, u, e) => (await db.query(`select public.accept_invitation($1, $2, $3) id`, [h, u, e])).rows[0].id;
+  assert.equal(await acc("h1", UN, "other@x.kr"), null); // 다른 이메일
+  assert.equal(await acc("h1", UN, "NEW@x.kr"), A);
+  assert.equal(await acc("h1", UN, "new@x.kr"), null); // 두 번째
+  const { rows } = await db.query(`select role from public.memberships where user_id='${UN}' and institution_id='${A}'`);
+  assert.deepEqual(rows, [{ role: "teacher" }]);
+});
+await check("FR-R3-04 7일 지난 초대는 수락 안 됨", async () => {
+  await db.exec(`insert into public.invitations (institution_id, email, role, token_hash, expires_at) values ('${B}','new@x.kr','teacher','h3', now() - interval '1 minute')`);
+  const { rows } = await db.query(`select public.accept_invitation('h3', '${UN}', 'new@x.kr') id`);
+  assert.equal(rows[0].id, null);
+});
+await check("A-01 초대·소속 목록 함수와 초대 표는 서버만(키트·선생님·담당자 ×)", async () => {
+  const { rows } = await db.query(`select email, role from public.institution_members('${B}')`);
+  assert.deepEqual(rows, [{ email: "b@x.kr", role: "admin" }]);
+  await rejects(as("authenticated", UB, `select * from public.institution_members('${B}')`), /permission/);
+  await rejects(as("authenticated", UB, `select * from public.invitations`), /permission/);
+  await rejects(as("authenticated", UN, `select public.accept_invitation('h1', '${UN}', 'new@x.kr')`), /permission/);
+  await rejects(as("anon", null, `select public.accept_invitation('h1', '${UN}', 'new@x.kr')`), /permission/);
+});
+
+await check("TC_07 물 주기: 서버가 켜면 pump_at, 55초 안 두 번째 조건부 PATCH 는 0행", async () => {
+  await db.exec(`insert into public.devices (id, institution_id, room) values ('dule-02','${B}',2)`);
+  const water = () => db.query(`update public.devices set pump_on = true where id='dule-02'
+                                and (pump_at is null or pump_at < now() - interval '55 seconds') returning pump_at`);
+  const first = await water();
+  assert.equal(first.rows.length, 1); assert.ok(first.rows[0].pump_at);
+  await db.exec(`update public.devices set pump_on = false where id='dule-02'`); // 키트가 끔
+  assert.equal((await water()).rows.length, 0);
+});
+await check("TC_07 23번 탐구 직후에도 물 주기는 쿨다운(키트가 탐구 펄스도 급수로 셈)", async () => {
+  await db.exec(`insert into public.devices (id, institution_id, room) values ('dule-03','${B}',3);
+                 update public.devices set probe_pin = 23 where id='dule-03'`);
+  const { rows } = await db.query(`update public.devices set pump_on = true where id='dule-03'
+                                   and (pump_at is null or pump_at < now() - interval '55 seconds') returning id`);
+  assert.equal(rows.length, 0);
+});
+
+await check("P1 키트 키 표는 키트·선생님이 못 읽음", async () => {
+  await db.exec(`insert into public.kit_keys (device_id, key_hash) values ('dule-01', repeat('a', 64))`);
+  await rejects(as("anon", null, `select * from public.kit_keys`), /permission/);
+  await rejects(as("authenticated", UB, `select * from public.kit_keys`), /permission/);
+});
+await check("P1 키 해시는 SHA-256 16진 64자만", () =>
+  rejects(db.exec(`insert into public.kit_keys (device_id, key_hash) values ('dule-02', 'plain-secret')`), /check/));
+await check("P1 키가 있는 키트는 공개 키로 측정값을 못 넣음", async () => {
+  // 1초 안 중복으로 조용히 버려지면 정책까지 가지 않으므로 앞 행을 1분 전으로 민다
+  await db.exec(`update public.sensor_readings set created_at = now() - interval '1 minute' where device_id='dule-01'`);
+  await rejects(as("anon", null, `insert into public.sensor_readings (device_id, soil) values ('dule-01', 30)`), /row-level security/);
+});
+await check("P1 키가 있는 키트는 공개 키 목록에서 빠지고 명령도 못 끔, 키 없는 키트는 그대로", async () => {
+  await db.exec(`update public.devices set pump_on = true where id='dule-01'`);
+  const { rows } = await as("anon", null, `select id from public.devices where institution_id='${B}' order by id`);
+  assert.deepEqual(rows.map((r) => r.id), ["dule-02", "dule-03"]);
+  await as("anon", null, `update public.devices set pump_on = false where id='dule-01'`);
+  const after = await db.query(`select pump_on from public.devices where id='dule-01'`);
+  assert.equal(after.rows[0].pump_on, true);
+  await as("anon", null, `insert into public.sensor_readings (device_id, soil) values ('dule-02', 30)`);
+});
+await check("P1 선생님은 키가 있어도 자기 기관 키트를 그대로 봄", async () => {
+  const { rows } = await as("authenticated", UB, `select id from public.devices order by id`);
+  assert.deepEqual(rows.map((r) => r.id), ["dule-01", "dule-02", "dule-03"]);
+});
+
 await check("스키마를 두 번 실행해도 됨", () => db.exec(schema));
 
 console.log(failed ? `\n${failed}개 실패` : "\n모두 통과");

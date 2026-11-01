@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, createRateLimiter, sameOrigin } from "@/lib/rateLimit";
+import { clientIp, createRateLimiter, legacyWritesOff, sameOrigin } from "@/lib/rateLimit";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 리더보드 기록 쓰기 프록시 (STEP 2 홀드아웃 평가 결과)
@@ -60,6 +60,10 @@ const isMissingTable = (status: number) =>
   status === 404 || status === 400 || status === 406;
 
 export async function POST(req: NextRequest) {
+  // 사이트 점검 H5: 신버전 배포에서는 꺼진다(이유는 lib/rateLimit legacyWritesOff)
+  if (legacyWritesOff()) {
+    return NextResponse.json({ error: "MOVED_TO_V2" }, { status: 410 });
+  }
   if (!EDU_URL || !ANON_KEY) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
   }

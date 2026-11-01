@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { NextRequest } from "next/server";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 // ━━━ 신버전 API(/api/v2, R3 기관 분리) — 서버 검사만, DB 는 가짜 ━━━
 //   ▸ 라우트를 Node 에서 직접 부르고, DB(PostgREST·Auth) 요청은 fetch 를 바꿔 끼워 받는다. 어떤 운영 DB 로도 나가지 않는다.
@@ -15,9 +17,17 @@ const INST = {
 };
 const ORIGIN = "http://app.test";
 
-process.env.SFL_SUPABASE_URL = "http://db.test";
-process.env.SFL_SUPABASE_SERVICE_KEY = "service-key-for-tests";
-process.env.SFL_ROOM_SECRET = "x".repeat(40);
+// 이 파일 안에서만 켠다. 같은 작업자에서 뒤에 도는 구버전 시험(auto·pump-lock)은 SFL_SUPABASE_URL 이 있으면
+// 구버전 /api/device 가 꺼진 배포로 보여 410 을 받는다(H5)
+const ENV = { SFL_SUPABASE_URL: "http://db.test", SFL_SUPABASE_SERVICE_KEY: "service-key-for-tests", SFL_ROOM_SECRET: "x".repeat(40) };
+const savedEnv = Object.fromEntries(Object.keys(ENV).map((k) => [k, process.env[k]]));
+test.beforeAll(() => Object.assign(process.env, ENV));
+test.afterAll(() => {
+  for (const [k, v] of Object.entries(savedEnv)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+});
 
 type Call = { method: string; path: string; body: unknown };
 type Handler = (c: Call, url: URL, headers: Headers) => unknown;
@@ -61,7 +71,43 @@ const routes = async () => ({
   codes: await import("../app/api/v2/teacher/codes/route"),
   reset: await import("../app/api/v2/teacher/reset/route"),
   opsInst: await import("../app/api/v2/ops/institutions/route"),
+  opsKits: await import("../app/api/v2/ops/kits/route"),
+  battle: await import("../app/api/v2/battle/route"),
+  invitations: await import("../app/api/v2/admin/invitations/route"),
+  members: await import("../app/api/v2/admin/members/route"),
+  accept: await import("../app/api/v2/invitations/accept/route"),
+  testMode: await import("../app/api/v2/teacher/test-mode/route"),
+  water: await import("../app/api/v2/teacher/water/route"),
+  kit: await import("../app/api/v2/kit/route"),
 });
+
+// 로그인 흉내: 토큰 → 사용자, 사용자 → 소속. 운영자는 UO
+const UA = "10000000-0000-4000-8000-00000000000a"; // 하나중 선생님
+const UAD = "10000000-0000-4000-8000-0000000000ad"; // 하나중 담당자
+const UB = "10000000-0000-4000-8000-00000000000b"; // 두리초 담당자
+const UO = "10000000-0000-4000-8000-0000000000ff"; // 운영자
+const PEOPLE: Record<string, { id: string; email: string; m: { institution_id: string; role: string }[] }> = {
+  "teacher-a-token-xxxxxxxxxxxx": { id: UA, email: "a@x.kr", m: [{ institution_id: A, role: "teacher" }] },
+  "admin-a-token-xxxxxxxxxxxxxx": { id: UAD, email: "ad@x.kr", m: [{ institution_id: A, role: "admin" }] },
+  "admin-b-token-xxxxxxxxxxxxxx": { id: UB, email: "b@x.kr", m: [{ institution_id: B, role: "admin" }] },
+  "operator-token-xxxxxxxxxxxxx": { id: UO, email: "o@x.kr", m: [] },
+};
+const bearerOf = (t: string) => ({ authorization: `Bearer ${t}` });
+
+/** 로그인·소속·운영자 요청에 답하고, 나머지는 next 에 넘긴다 */
+const staffDb = (next: Handler = () => undefined): Handler => (c, url, headers) => {
+  if (url.pathname === "/auth/v1/user") {
+    const p = PEOPLE[(headers.get("authorization") ?? "").replace("Bearer ", "")];
+    return p ? { id: p.id, email: p.email } : new Response("{}", { status: 401 });
+  }
+  const who = Object.values(PEOPLE).find((p) => p.id === url.searchParams.get("user_id")?.replace("eq.", ""));
+  if (url.pathname === "/rest/v1/memberships" && c.method === "GET") {
+    const inst = url.searchParams.get("institution_id")?.replace("eq.", "");
+    return (who?.m ?? []).filter((m) => !inst || m.institution_id === inst);
+  }
+  if (url.pathname === "/rest/v1/operators") return who?.id === UO ? [{ user_id: UO }] : [];
+  return next(c, url, headers);
+};
 
 test.describe.configure({ mode: "serial" });
 
@@ -229,5 +275,285 @@ test("v2 선생님: 로그인 없으면 401, 다른 기관 자리 코드·초기
     expect((await opsInst.POST(req("/api/v2/ops/institutions", { method: "POST", body: { code: "sete", name: "세종" }, headers: bearer }))).status).toBe(403);
   } finally {
     db.restore();
+  }
+});
+
+test("A-01·FR-R3-04 초대: 담당자·운영자만, 해시만 저장, 계정 있으면 로그인 링크, 이미 소속이면 409, 취소는 우리 기관만", async () => {
+  const { invitations } = await routes();
+  let inviteStatus = 200;
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname === "/rest/v1/rpc/institution_members") return [{ user_id: UA, email: "a@x.kr", role: "teacher" }];
+    if (url.pathname === "/rest/v1/invitations" && c.method === "POST") return [{ id: "inv-1", email: "new@x.kr", role: "teacher", expires_at: "2026-11-08T00:00:00Z" }];
+    if (url.pathname === "/rest/v1/invitations" && c.method === "DELETE" && url.searchParams.get("id")) return url.searchParams.get("institution_id") === `eq.${A}` ? [{ id: "inv-1" }] : [];
+    if (url.pathname === "/auth/v1/invite") return new Response("{}", { status: inviteStatus });
+    if (url.pathname === "/auth/v1/otp") return {};
+  }));
+  const post = (token: string, body: unknown) => invitations.POST(req("/api/v2/admin/invitations", { method: "POST", body, headers: bearerOf(token) }));
+  try {
+    expect((await invitations.POST(req("/api/v2/admin/invitations", { method: "POST", body: { institution: A, email: "n@x.kr", role: "teacher" } }))).status).toBe(401);
+    expect((await post("teacher-a-token-xxxxxxxxxxxx", { institution: A, email: "n@x.kr", role: "teacher" })).status).toBe(403); // 선생님 ×
+    expect((await post("admin-b-token-xxxxxxxxxxxxxx", { institution: A, email: "n@x.kr", role: "teacher" })).status).toBe(403); // 남의 기관
+    expect((await post("admin-a-token-xxxxxxxxxxxxxx", { institution: A, email: "not-an-email", role: "teacher" })).status).toBe(400);
+    expect((await post("admin-a-token-xxxxxxxxxxxxxx", { institution: A, email: "n@x.kr", role: "owner" })).status).toBe(400);
+    expect((await (await post("admin-a-token-xxxxxxxxxxxxxx", { institution: A, email: "A@X.kr", role: "teacher" })).json()).error).toBe("ALREADY_MEMBER");
+
+    const n = db.calls.length;
+    const r = await post("admin-a-token-xxxxxxxxxxxxxx", { institution: A, email: " New@X.kr ", role: "teacher" });
+    expect(r.status).toBe(201);
+    const out = await r.json();
+    expect(out.mailed).toBe(true);
+    const token = new URL(out.link).searchParams.get("invite")!;
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const calls = db.calls.slice(n);
+    const ins = calls.find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/invitations"))!;
+    expect(ins.body).toMatchObject({ institution_id: A, email: "new@x.kr", role: "teacher", created_by: UAD });
+    expect((ins.body as { token_hash: string }).token_hash).toBe(createHash("sha256").update(token).digest("hex"));
+    expect(JSON.stringify(calls.filter((c) => c.path.startsWith("/rest/")))).not.toContain(token); // 원문은 DB 로 안 감
+    expect(calls.find((c) => c.method === "DELETE")!.path).toContain(`institution_id=eq.${A}&email=eq.new@x.kr&accepted_at=is.null`); // 다시 보내기
+    expect(calls.find((c) => c.path.startsWith("/auth/v1/invite"))!.path).toBe(`/auth/v1/invite?redirect_to=${ORIGIN}/t?invite=${token}`);
+
+    inviteStatus = 422; // 이미 계정이 있는 이메일 → 로그인 링크
+    const m = db.calls.length;
+    expect((await post("operator-token-xxxxxxxxxxxxx", { institution: A, email: "first-admin@x.kr", role: "admin" })).status).toBe(201); // 운영자 ○
+    expect(db.calls.slice(m).find((c) => c.path.startsWith("/auth/v1/otp"))!.body).toEqual({ email: "first-admin@x.kr", create_user: false });
+
+    const del = (token: string, inst: string) => invitations.DELETE(req("/api/v2/admin/invitations", { method: "DELETE", body: { institution: inst, id: "00000000-0000-4000-8000-000000000001" }, headers: bearerOf(token) }));
+    expect((await del("admin-a-token-xxxxxxxxxxxxxx", A)).status).toBe(200);
+    expect((await del("admin-b-token-xxxxxxxxxxxxxx", B)).status).toBe(404); // 우리 기관 초대가 아님
+    expect((await del("teacher-a-token-xxxxxxxxxxxx", A)).status).toBe(403);
+  } finally {
+    db.restore();
+  }
+});
+
+test("FR-R3-04 초대 수락: 로그인한 이메일·토큰 해시를 DB 함수 한 번으로, 틀리면 404", async () => {
+  const { accept } = await routes();
+  const good = "a".repeat(43);
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname === "/rest/v1/rpc/accept_invitation")
+      return (c.body as { p_token_hash: string }).p_token_hash === createHash("sha256").update(good).digest("hex") ? A : null;
+  }));
+  const post = (body: unknown, h: Record<string, string> = bearerOf("teacher-a-token-xxxxxxxxxxxx")) =>
+    accept.POST(req("/api/v2/invitations/accept", { method: "POST", body, headers: h }));
+  try {
+    expect((await post({ token: good }, {})).status).toBe(401);
+    expect((await post({ token: "short" })).status).toBe(404);
+    expect((await post({ token: "b".repeat(43) })).status).toBe(404);
+    const ok = await post({ token: good });
+    expect(await ok.json()).toEqual({ institution: { id: A, code: "hana", name: "하나중" } });
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/rpc/accept_invitation"))!.body).toMatchObject({ p_user: UA, p_email: "a@x.kr" });
+  } finally {
+    db.restore();
+  }
+});
+
+test("AD_01 목록·내보내기: 담당자·운영자만, 마지막 담당자는 409 LAST_ADMIN, 우리 기관 소속만 지움", async () => {
+  const { members } = await routes();
+  let lastAdmin = false;
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname === "/rest/v1/rpc/institution_members") return [{ user_id: UAD, email: "ad@x.kr", role: "admin" }];
+    if (url.pathname === "/rest/v1/memberships" && c.method === "DELETE")
+      return lastAdmin ? new Response(JSON.stringify({ code: "P0001", message: "last admin" }), { status: 400 }) : [{ user_id: UA }];
+  }));
+  const del = (token: string, body: unknown) => members.DELETE(req("/api/v2/admin/members", { method: "DELETE", body, headers: bearerOf(token) }));
+  try {
+    expect((await members.GET(req(`/api/v2/admin/members?institution=${A}`, { headers: bearerOf("teacher-a-token-xxxxxxxxxxxx") }))).status).toBe(403);
+    const list = await (await members.GET(req(`/api/v2/admin/members?institution=${A}`, { headers: bearerOf("admin-a-token-xxxxxxxxxxxxxx") }))).json();
+    expect(list.members).toHaveLength(1);
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/invitations"))!.path).toContain(`institution_id=eq.${A}&accepted_at=is.null`);
+
+    expect((await del("teacher-a-token-xxxxxxxxxxxx", { institution: A, userId: UA })).status).toBe(403);
+    expect((await del("admin-b-token-xxxxxxxxxxxxxx", { institution: A, userId: UA })).status).toBe(403);
+    const n = db.calls.length;
+    expect((await del("admin-a-token-xxxxxxxxxxxxxx", { institution: A, userId: UA })).status).toBe(200);
+    expect(db.calls.slice(n).find((c) => c.method === "DELETE")!.path).toContain(`user_id=eq.${UA}&institution_id=eq.${A}`);
+    expect((await del("operator-token-xxxxxxxxxxxxx", { institution: A, userId: UA })).status).toBe(200); // 운영자 ○
+    lastAdmin = true;
+    const r = await del("admin-a-token-xxxxxxxxxxxxxx", { institution: A, userId: UAD }); // 자기 자신, 담당자 한 명
+    expect(r.status).toBe(409);
+    expect((await r.json()).error).toBe("LAST_ADMIN");
+  } finally {
+    db.restore();
+  }
+});
+
+test("TC_08 테스트 모드: 로그인으로 켬, 쿠키 PC 의 점수·대결은 실습 DB 에 안 씀, 시연 키트는 소속 선생님만, 내보내면 꺼짐", async () => {
+  const { auth, testMode, score, battle, readings, device } = await routes();
+  let removed = false;
+  const db = fakeDb((c, url, headers) => {
+    if (removed && url.pathname === "/rest/v1/memberships") return [];
+    if (url.pathname === "/rest/v1/devices" && c.method === "GET") return [{ id: "hana-00", pump_at: null }];
+    if (url.pathname === "/rest/v1/devices" && c.method === "PATCH") return [{ id: "hana-00" }];
+    if (url.pathname === "/rest/v1/sensor_readings") return [{ created_at: new Date().toISOString() }];
+    return staffDb()(c, url, headers);
+  });
+  try {
+    const on = (token?: string) => testMode.POST(req("/api/v2/teacher/test-mode", { method: "POST", body: { institution: A, on: true }, headers: token ? bearerOf(token) : {} }));
+    expect((await on()).status).toBe(401);
+    expect((await on("admin-b-token-xxxxxxxxxxxxxx")).status).toBe(403);
+    const r = await on("teacher-a-token-xxxxxxxxxxxx");
+    expect(r.status).toBe(200);
+    const set = r.headers.get("set-cookie")!;
+    expect(set).toMatch(/^sfl_tm=tm\./);
+    expect(set).toContain("HttpOnly");
+    expect(set).toContain("Path=/api/v2");
+    expect(set).toContain(`Max-Age=${12 * 3600}`);
+    const cookie = { cookie: set.split(";")[0] };
+    expect(auth.readTestMode(cookie.cookie.slice("sfl_tm=".length))).toMatchObject({ institutionId: A, userId: UA });
+
+    expect(await (await testMode.GET(req("/api/v2/teacher/test-mode", { headers: cookie }))).json()).toMatchObject({ on: true, code: "hana" });
+    expect(await (await testMode.GET(req("/api/v2/teacher/test-mode"))).json()).toEqual({ on: false });
+
+    // 방 토큰이 함께 와도 테스트 모드가 먼저 — 점수·대결은 검사만 하고 안 씀
+    const both = { ...cookie, "x-room-token": auth.signRoomToken(A, 4) };
+    const n = db.calls.length;
+    expect(await (await score.POST(req("/api/v2/score", { method: "POST", body: { valAccPct: 99, samples: 10 }, headers: both }))).json()).toEqual({ posted: false, test: true });
+    const preds = { leaf: Array(10).fill({ cls: "healthy", hold: true }), ripeness: Array(9).fill({ cls: "ripe", hold: true }) };
+    const b = await (await battle.POST(req("/api/v2/battle", { method: "POST", body: preds, headers: both }))).json();
+    expect(b).toMatchObject({ saved: false, best: false, test: true });
+    expect(db.calls.slice(n).some((c) => /room_scores|battle_scores/.test(c.path))).toBe(false);
+    expect((await score.POST(req("/api/v2/score", { method: "POST", body: { valAccPct: 101, samples: 10 }, headers: cookie }))).status).toBe(400);
+
+    // 측정값·키트 명령은 시연 방(0번) 키트로, 소속 선생님은 펌프 잠금도 넘음(구버전 테스트 모드와 같은 예외)
+    await readings.GET(req("/api/v2/readings", { headers: cookie }));
+    expect(db.calls.filter((c) => c.path.startsWith("/rest/v1/devices")).at(-1)!.path).toContain(`institution_id=eq.${A}&room=eq.0`);
+    process.env.EDU_PUMP_LOCK = "1";
+    const dv = await device.POST(req("/api/v2/device", { method: "POST", body: { patch: { led_on: true } }, headers: cookie }));
+    expect(dv.status).toBe(200);
+    expect(db.calls.filter((c) => c.method === "PATCH").at(-1)!.path).toContain("room=eq.0");
+
+    // 운영자가 켠 테스트 모드는 키트 명령 ×(부록 2-2)
+    const opCookie = { cookie: `sfl_tm=${auth.signTestMode(A, UO)}` };
+    expect((await device.POST(req("/api/v2/device", { method: "POST", body: { patch: { led_on: true } }, headers: opCookie }))).status).toBe(403);
+    delete process.env.EDU_PUMP_LOCK;
+
+    // 정답 채우기는 쿠키가 살아 있을 때만
+    expect((await testMode.POST(req("/api/v2/teacher/test-mode", { method: "POST", body: { fill: true } }))).status).toBe(403);
+    expect(Object.keys((await (await testMode.POST(req("/api/v2/teacher/test-mode", { method: "POST", body: { fill: true }, headers: cookie }))).json()).answers).length).toBeGreaterThan(0);
+
+    // 내보낸 선생님의 쿠키는 남은 시간이 있어도 통하지 않는다(방 토큰이 없으면 401)
+    removed = true;
+    expect((await score.POST(req("/api/v2/score", { method: "POST", body: { valAccPct: 90, samples: 10 }, headers: cookie }))).status).toBe(401);
+    // 위조·남의 비밀로 만든 쿠키도 ×
+    expect(auth.readTestMode(auth.signTestMode(A, UA).replace(`.${A}.`, `.${B}.`))).toBeNull();
+    // 끄기는 로그인 없이, 쿠키를 지운다
+    const off = await testMode.POST(req("/api/v2/teacher/test-mode", { method: "POST", body: { on: false } }));
+    expect(off.headers.get("set-cookie")).toMatch(/^sfl_tm=; Path=\/api\/v2; Max-Age=0/);
+  } finally {
+    delete process.env.EDU_PUMP_LOCK;
+    db.restore();
+  }
+});
+
+test("TC_07 선생님 물 주기: 우리 기관 선생님·담당자만, 펌프 잠금과 별개, 꺼진 키트·pump_at 쿨다운 거절", async () => {
+  const { water } = await routes();
+  let age = 5_000;
+  let cooled = true;
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname === "/rest/v1/devices" && c.method === "GET") return [{ id: "hana-03", pump_at: new Date(Date.now() - 20_000).toISOString() }];
+    if (url.pathname === "/rest/v1/devices" && c.method === "PATCH") return cooled ? [{ id: "hana-03", pump_on: true }] : [];
+    if (url.pathname === "/rest/v1/sensor_readings") return [{ created_at: new Date(Date.now() - age).toISOString() }];
+  }));
+  const post = (token: string, body: unknown) => water.POST(req("/api/v2/teacher/water", { method: "POST", body, headers: bearerOf(token) }));
+  try {
+    expect((await water.POST(req("/api/v2/teacher/water", { method: "POST", body: { institution: A, room: 3 } }))).status).toBe(401);
+    expect((await post("admin-b-token-xxxxxxxxxxxxxx", { institution: A, room: 3 })).status).toBe(403);
+    expect((await post("operator-token-xxxxxxxxxxxxx", { institution: A, room: 3 })).status).toBe(403); // 운영자 ×
+    expect((await post("teacher-a-token-xxxxxxxxxxxx", { institution: A, room: 26 })).status).toBe(400);
+    process.env.EDU_PUMP_LOCK = "1"; // 학생 잠금이 켜져 있어도 선생님 물 주기는 된다
+    const n = db.calls.length;
+    expect(await (await post("teacher-a-token-xxxxxxxxxxxx", { institution: A, room: 3 })).json()).toEqual({ ok: true, kit: "hana-03" });
+    const patch = db.calls.slice(n).find((c) => c.method === "PATCH")!;
+    expect(patch.body).toEqual({ pump_on: true });
+    expect(patch.path).toContain(`institution_id=eq.${A}&room=eq.3`);
+    expect(patch.path).toMatch(/or=\(pump_at\.is\.null,pump_at\.lt\."[^"]+"\)/);
+    expect((await post("admin-a-token-xxxxxxxxxxxxxx", { institution: A, room: 0 })).status).toBe(200); // 시연 방도
+    cooled = false;
+    const cd = await post("teacher-a-token-xxxxxxxxxxxx", { institution: A, room: 3 });
+    expect(cd.status).toBe(429);
+    const wait = (await cd.json()).waitMs;
+    expect(wait).toBeGreaterThan(30_000);
+    expect(wait).toBeLessThanOrEqual(35_000);
+    age = 180_000;
+    const m = db.calls.length;
+    expect((await (await post("teacher-a-token-xxxxxxxxxxxx", { institution: A, room: 3 })).json()).error).toBe("BOARD_OFF");
+    expect(db.calls.slice(m).some((c) => c.method === "PATCH")).toBe(false);
+  } finally {
+    delete process.env.EDU_PUMP_LOCK;
+    db.restore();
+  }
+});
+
+test("P1 키트 인증: 키트 이름+비밀 키, 해시만 저장, 측정값은 그 키트로만, 만료 명령은 꺼진 것으로, ACK 는 명령 ID 가 같을 때만", async () => {
+  const { kit, opsKits } = await routes();
+  const key = "k".repeat(43);
+  const hash = createHash("sha256").update(key).digest("hex");
+  let cmdAt: string | null = new Date(Date.now() - 10_000).toISOString();
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname === "/rest/v1/kit_keys" && c.method === "GET") return url.searchParams.get("device_id") === "eq.hana-03" ? [{ device_id: "hana-03", key_hash: hash }] : [];
+    if (url.pathname === "/rest/v1/devices" && c.method === "GET")
+      return [{ id: "hana-03", institution_id: A, room: 3, pump_on: true, probe_pin: 23, led_on: false, cmd_at: cmdAt }];
+    if (url.pathname === "/rest/v1/devices" && c.method === "PATCH" && url.searchParams.get("cmd_at")) return url.searchParams.get("cmd_at") === `eq.${cmdAt}` ? [{ id: "hana-03" }] : [];
+  }));
+  const kitReq = (method: string, body?: unknown, auth = `Kit hana-03.${key}`) =>
+    new NextRequest(`${ORIGIN}/api/v2/kit`, { method, headers: { authorization: auth, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  try {
+    expect((await kit.GET(kitReq("GET", undefined, ""))).status).toBe(401);
+    expect((await kit.GET(kitReq("GET", undefined, `Kit hana-03.${"x".repeat(43)}`))).status).toBe(401);
+    expect((await kit.GET(kitReq("GET", undefined, `Kit dule-01.${key}`))).status).toBe(401); // 다른 키트 이름에 같은 키
+    const st = await (await kit.GET(kitReq("GET"))).json();
+    expect(st).toMatchObject({ pump_on: true, probe_pin: 23, cmd: cmdAt });
+    expect(Date.parse(st.cmdExpiresAt) - Date.parse(cmdAt!)).toBe(120_000);
+    cmdAt = new Date(Date.now() - 180_000).toISOString(); // 2분 지난 명령
+    expect(await (await kit.GET(kitReq("GET"))).json()).toMatchObject({ pump_on: false, probe_pin: null });
+
+    // 측정값: 키트 이름은 머리글에서, 몸통의 device_id·institution_id 는 버린다. 브라우저가 아니라 출처 검사 없음
+    const n = db.calls.length;
+    expect((await kit.POST(kitReq("POST", { device_id: "dule-01", institution_id: B, temp: 21.5, soil: 40, pump_ran: false }))).status).toBe(201);
+    expect(db.calls.slice(n).find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/sensor_readings"))!.body).toEqual({ device_id: "hana-03", temp: 21.5, soil: 40, pump_ran: false });
+    expect((await kit.POST(kitReq("POST", { soil: 40.5 }))).status).toBe(400);
+    expect((await kit.POST(kitReq("POST", { temp: "hot" }))).status).toBe(400);
+
+    // ACK: 지금 명령 ID 와 같을 때만, 끄는 값만
+    expect(await (await kit.PATCH(kitReq("PATCH", { cmd: cmdAt, pump_on: false }))).json()).toEqual({ acked: true });
+    expect(db.calls.filter((c) => c.method === "PATCH").at(-1)!.path).toContain(`devices?id=eq.hana-03&cmd_at=eq.${cmdAt}`);
+    expect(await (await kit.PATCH(kitReq("PATCH", { cmd: "2026-01-01T00:00:00Z", pump_on: false }))).json()).toEqual({ acked: false });
+    expect((await kit.PATCH(kitReq("PATCH", { cmd: cmdAt, pump_on: true }))).status).toBe(400);
+    expect((await kit.PATCH(kitReq("PATCH", { cmd: cmdAt, pump_on: false, led_on: true }))).status).toBe(400);
+
+    // O-02 키 발급: 운영자만, 원문은 응답에 한 번, DB 에는 해시만
+    const issue = (token: string) => opsKits.PATCH(req("/api/v2/ops/kits", { method: "PATCH", body: { id: "hana-03", newKey: true }, headers: bearerOf(token) }));
+    expect((await issue("admin-a-token-xxxxxxxxxxxxxx")).status).toBe(403);
+    const m = db.calls.length;
+    const issued = await (await issue("operator-token-xxxxxxxxxxxxx")).json();
+    expect(issued.key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const saved = db.calls.slice(m).find((c) => c.path.startsWith("/rest/v1/kit_keys"))!;
+    expect(saved.body).toMatchObject({ device_id: "hana-03", key_hash: createHash("sha256").update(issued.key).digest("hex") });
+    expect(JSON.stringify(saved.body)).not.toContain(issued.key);
+  } finally {
+    db.restore();
+  }
+});
+
+test("H5 구버전 /api/device·/api/score: 신버전 DB 가 설정된 배포에서는 꺼짐, 구버전 배포는 EDU_LEGACY_WRITES=off 로 끔", async () => {
+  const { legacyWritesOff } = await import("../lib/rateLimit");
+  const keep = process.env.SFL_SUPABASE_URL;
+  try {
+    expect(legacyWritesOff()).toBe(true); // 이 시험은 SFL_SUPABASE_URL 을 넣고 돈다
+    delete process.env.SFL_SUPABASE_URL;
+    expect(legacyWritesOff()).toBe(false); // 구버전 배포(동결, 부록 8)는 그대로
+    process.env.EDU_LEGACY_WRITES = "off";
+    expect(legacyWritesOff()).toBe(true);
+  } finally {
+    process.env.SFL_SUPABASE_URL = keep;
+    delete process.env.EDU_LEGACY_WRITES;
+  }
+  // 두 라우트가 맨 앞에서 이 판정으로 410 을 돌려주는지(라우트는 @/ 경로라 Node 에서 직접 못 부른다 — test-mode-fill 주석)
+  for (const f of ["app/api/device/route.ts", "app/api/score/route.ts"]) {
+    const src = readFileSync(f, "utf-8");
+    const body = src.slice(src.indexOf("export async function POST"));
+    expect(body.indexOf("legacyWritesOff()")).toBeGreaterThan(0);
+    expect(body.indexOf("legacyWritesOff()")).toBeLessThan(body.indexOf("sameOrigin(req)"));
+    expect(body).toContain('"MOVED_TO_V2" }, { status: 410 }');
   }
 });
