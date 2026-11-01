@@ -1,81 +1,77 @@
 "use client";
 
-// ━━━ T-04 자리 코드표 (/t/codes?institution=<ID>) — 오늘 날짜, 방 수만큼 4자리, 학생 입장 주소. A4 인쇄 ━━━
-//   R3 기능 확인용 임시 화면. 로그인한 그 기관 선생님만 받는다(/api/v2/teacher/codes).
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { staffFetch } from "@/lib/v2/staffSession";
-
+// ━━━ T-04 오늘 자리 코드표: 학생 주소와 A4 한 장의 절취용 코드 ━━━
+import { useEffect, useState } from "react";
+import { ErrorNote, errorMessage, InstitutionPage, PageTitle, primary, request, type Institution } from "../_ui";
 type Sheet = { day: string; code: string; name: string; codes: { room: number; code: string }[] };
-
-const ERR: Record<string, string> = {
-  NOT_SIGNED_IN: "로그인이 끝났습니다. 다시 로그인해 주세요.",
-  FORBIDDEN: "이 기관의 코드표를 볼 수 없습니다.",
-  other: "코드표를 받지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
-};
-
-function CodesBody() {
-  const id = useSearchParams().get("institution") ?? "";
+function Codes({ institution }: { institution: Institution }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
+  const [err, setErr] = useState("");
   useEffect(() => {
-    staffFetch(`/api/v2/teacher/codes?institution=${encodeURIComponent(id)}`)
-      .then(async (r) => {
-        const d = await r.json().catch(() => ({}));
-        if (r.ok) setSheet(d as Sheet);
-        else setErr(ERR[d.error] ?? ERR.other);
+    let active = true;
+    request<Sheet>(`/api/v2/teacher/codes?institution=${encodeURIComponent(institution.id)}`)
+      .then((d) => {
+        if (active) setSheet(d);
       })
-      .catch(() => setErr(ERR.other));
-  }, [id]);
-
-  const entry = typeof window === "undefined" || !sheet ? "" : `${window.location.host}/k/${sheet.code}`;
-
+      .catch((e) => {
+        if (active) setErr(errorMessage(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [institution.id]);
+  const entry = typeof window !== "undefined" ? `${window.location.host}/k/${sheet?.code ?? institution.code}` : "";
   return (
-    <main lang="ko" className="mx-auto flex min-h-svh w-full max-w-6xl flex-col gap-6 break-keep px-4 py-10 sm:px-8 print:max-w-none print:p-0">
-      <header className="flex flex-wrap items-end justify-between gap-4 print:hidden">
-        <div>
-          <Link href="/t" className="text-sm font-bold text-txt2 underline">
-            우리 기관
-          </Link>
-          <h1 className="mt-1 text-3xl font-extrabold">자리 코드표</h1>
-        </div>
-        {sheet && (
-          <button type="button" onClick={() => window.print()} className="min-h-11 rounded-xl bg-g1 px-5 font-extrabold text-bg-card">
-            인쇄
-          </button>
-        )}
-      </header>
-      {err && (
-        <p role="alert" className="text-base font-bold text-red">
-          {err}
-        </p>
-      )}
+    <>
+      <PageTitle title="자리 코드표">
+        <button className={primary} disabled={!sheet} onClick={() => window.print()}>
+          인쇄
+        </button>
+      </PageTitle>
+      <ErrorNote>{err}</ErrorNote>
+      {!sheet && !err && <p role="status">불러오는 중입니다.</p>}
       {sheet && (
-        <>
-          <p className="text-base font-bold">
-            {sheet.name} · {sheet.day} 수업용 · 학생 입장 주소 {entry}
-          </p>
-          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 print:grid-cols-5">
-            {sheet.codes.map((c) => (
-              <li key={c.room} className="flex flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-brd p-4 text-center">
-                <span className="text-sm font-bold text-txt2">{c.room}번 방</span>
-                <span className="text-3xl font-extrabold tracking-[0.2em]">{c.code}</span>
-                <span className="text-xs text-txt2">{entry}</span>
+        <div className="code-sheet">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-brd bg-bg-card p-5 print:mb-3 print:rounded-none print:border-0 print:p-0">
+            <div>
+              <h2 className="text-lg font-bold">{sheet.name}</h2>
+              <p className="mt-1 text-sm text-txt2">
+                <time dateTime={sheet.day}>{sheet.day}</time> 자리 코드
+              </p>
+            </div>
+            <div className="min-w-0 text-sm">
+              <p className="text-txt2">학생 입장 주소</p>
+              <p className="font-semibold [overflow-wrap:anywhere]">{entry}</p>
+            </div>
+          </div>
+          <ul className="code-grid grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-5">
+            {sheet.codes.slice(0, 40).map((c) => (
+              <li
+                key={c.room}
+                className="code-cell flex min-w-0 flex-col items-center rounded-xl border border-dashed border-brd bg-bg-card px-3 py-4 text-center"
+              >
+                <span className="text-sm font-semibold text-txt2">{c.room}번 방</span>
+                <span className="my-1 text-3xl font-extrabold tracking-[0.15em]">{c.code}</span>
+                <span className="w-full text-xs text-txt2 [overflow-wrap:anywhere]">{entry}</span>
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
-    </main>
+      <style>{`@media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      html, body { background: var(--color-bg-card); }
+      main { min-height: 0 !important; }
+      .code-sheet { width: 100%; color: var(--color-txt); }
+      .code-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
+      .code-cell { height: 30mm; padding: 2mm; border-radius: 0; border-color: var(--color-txt3); break-inside: avoid; }
+      .code-cell > span:first-child { font-size: 10pt; }
+      .code-cell > span:nth-child(2) { font-size: 22pt; line-height: 1.2; }
+      .code-cell > span:last-child { font-size: 7pt; line-height: 1.25; }
+    }`}</style>
+    </>
   );
 }
-
 export default function CodesPage() {
-  return (
-    <Suspense>
-      <CodesBody />
-    </Suspense>
-  );
+  return <InstitutionPage>{(i) => <Codes institution={i} />}</InstitutionPage>;
 }

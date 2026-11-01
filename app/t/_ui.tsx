@@ -1,0 +1,165 @@
+"use client";
+
+// ━━━ T·A 공통: 로그인 확인, 기관 머리, 권한별 메뉴와 API 오류 ━━━
+import { Suspense, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { accessToken, signOut, staffFetch, takeSessionFromUrl } from "@/lib/v2/staffSession";
+
+export type Institution = { id: string; code: string; name: string; room_count: number; role: string };
+export type Me = { email: string; operator: boolean; institutions: Institution[] };
+export const primary =
+  "inline-flex min-h-11 items-center justify-center rounded-xl bg-g3 px-5 py-2.5 font-bold text-g1 transition-colors hover:bg-g4 disabled:cursor-not-allowed disabled:bg-brd disabled:text-txt2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g2";
+export const secondary =
+  "inline-flex min-h-11 items-center justify-center rounded-xl border border-brd bg-bg-card px-4 py-2 font-semibold text-txt2 transition-colors hover:bg-g5 disabled:cursor-not-allowed disabled:text-txt3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g2";
+export const input =
+  "mt-2 block min-h-12 w-full min-w-0 rounded-xl border border-brd bg-bg-card px-3 text-base focus-visible:outline-2 focus-visible:outline-g2";
+export class ApiError extends Error {
+  constructor(
+    public code: string,
+    public status: number,
+    public data: Record<string, unknown>,
+  ) {
+    super(code);
+  }
+}
+export function errorMessage(error: unknown, specific: Record<string, string> = {}) {
+  if (!(error instanceof ApiError)) return "서버에 연결하지 못했습니다.";
+  if (error.status === 401) return "다시 로그인해 주세요.";
+  if (specific[error.code]) return specific[error.code];
+  if (error.status === 502 || error.status === 503) return "서버에 연결하지 못했습니다.";
+  if (error.code === "FORBIDDEN") return "이 기관 권한이 없습니다.";
+  return "다시 시도해 주세요.";
+}
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const r = await staffFetch(path, { ...init, signal: AbortSignal.timeout(15_000) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 401 && window.location.pathname !== "/t") window.location.replace("/t");
+    throw new ApiError(d.error ?? "UNKNOWN", r.status, d);
+  }
+  return d as T;
+}
+export const jsonBody = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+export function ErrorNote({ children }: { children: ReactNode }) {
+  return children ? (
+    <p role="alert" className="rounded-xl border border-brd bg-bg-card p-4 text-sm font-semibold text-red">
+      {children}
+    </p>
+  ) : null;
+}
+
+/** 기관 메뉴: 물 주기는 운영자 ×, 선생님 관리는 담당자·운영자만(부록 2-2) */
+export const menus = (i: Institution, operator: boolean) =>
+  [
+    { href: "/t/codes", name: "자리 코드표", show: true },
+    { href: "/t/care", name: "물 주기", show: !operator },
+    { href: "/t/test", name: "테스트 모드", show: true },
+    { href: "/t/members", name: "선생님 관리", show: operator || i.role === "admin" },
+  ].filter((m) => m.show);
+
+export function StaffFrame({ me, institution, children }: { me: Me | null; institution?: Institution; children: ReactNode }) {
+  const path = usePathname();
+  return (
+    <main lang="ko" className="min-h-svh break-keep">
+      <header className="border-b border-brd bg-bg-card print:hidden">
+        <div className="mx-auto flex min-h-20 max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3 sm:px-8">
+          <Link href="/t" className="flex min-h-11 min-w-0 items-center text-lg font-extrabold">
+            {institution?.name ?? (me ? "우리 기관" : "선생님 로그인")}
+          </Link>
+          {me && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <span className="min-w-0 text-txt2 [overflow-wrap:anywhere]">{me.email}</span>
+              {me.operator && <span className="font-semibold text-txt2">운영자</span>}
+              <button
+                className="min-h-11 font-semibold underline underline-offset-4"
+                onClick={() => {
+                  signOut();
+                  window.location.replace("/t");
+                }}
+              >
+                로그아웃
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+      {institution && (
+        <nav aria-label="기관 메뉴" className="border-b border-brd print:hidden">
+          <div className="mx-auto grid max-w-[1440px] auto-cols-fr grid-flow-col px-2 sm:flex sm:px-8">
+            {menus(institution, !!me?.operator).map((t) => (
+              <Link
+                key={t.href}
+                href={`${t.href}?institution=${encodeURIComponent(institution.id)}`}
+                aria-current={path === t.href ? "page" : undefined}
+                className={`flex min-h-14 items-center justify-center border-b-2 px-1 text-xs font-semibold transition-colors sm:px-6 sm:text-sm ${path === t.href ? "border-g3 text-g2" : "border-transparent text-txt2 hover:bg-g5"}`}
+              >
+                {t.name}
+              </Link>
+            ))}
+          </div>
+        </nav>
+      )}
+      <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8 sm:py-10 print:max-w-none print:p-0">{children}</div>
+    </main>
+  );
+}
+
+function InstitutionBody({ children }: { children: (i: Institution, me: Me) => ReactNode }) {
+  const id = useSearchParams().get("institution") ?? "";
+  const [me, setMe] = useState<Me | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let active = true;
+    takeSessionFromUrl();
+    async function load() {
+      if (!(await accessToken())) {
+        if (active) window.location.replace("/t");
+        return;
+      }
+      const d = await request<Me>("/api/v2/me");
+      if (active) setMe(d);
+    }
+    void load().catch((e) => {
+      if (active) setErr(errorMessage(e));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const institution = me?.institutions.find((i) => i.id === id);
+  return (
+    <StaffFrame me={me} institution={institution}>
+      {err ? (
+        <ErrorNote>{err}</ErrorNote>
+      ) : !me ? (
+        <p role="status">불러오는 중입니다.</p>
+      ) : !institution ? (
+        <ErrorNote>이 기관 권한이 없습니다.</ErrorNote>
+      ) : (
+        <div key={institution.id}>{children(institution, me)}</div>
+      )}
+    </StaffFrame>
+  );
+}
+export function InstitutionPage({ children }: { children: (i: Institution, me: Me) => ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <main lang="ko" className="break-keep p-8" role="status">
+          불러오는 중입니다.
+        </main>
+      }
+    >
+      <InstitutionBody>{children}</InstitutionBody>
+    </Suspense>
+  );
+}
+export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="mb-7 flex flex-wrap items-center justify-between gap-4 print:hidden">
+      <h1 className="text-3xl font-extrabold sm:text-4xl">{title}</h1>
+      {children}
+    </div>
+  );
+}
