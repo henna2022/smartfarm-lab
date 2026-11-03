@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { accessToken, signOut, staffFetch, takeSessionFromUrl } from "@/lib/v2/staffSession";
 
-export type Institution = { id: string; code: string; name: string; room_count: number; role: string };
+export type Institution = { id: string; code: string; name: string; room_count: number; role: string; tune_minutes?: number };
 export type Me = { email: string; operator: boolean; institutions: Institution[] };
 export const primary =
   "inline-flex min-h-11 items-center justify-center rounded-xl bg-g3 px-5 py-2.5 font-bold text-g1 transition-colors hover:bg-g4 disabled:cursor-not-allowed disabled:bg-brd disabled:text-txt2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g2";
@@ -49,19 +49,29 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   ) : null;
 }
 
-/** 기관 메뉴: 물 주기는 운영자 ×, 선생님 관리는 담당자·운영자만(부록 2-2) */
+/** 기관 메뉴: 수업 도구와 역할별 기록·관리 */
 export const menus = (i: Institution, operator: boolean) =>
   [
+    { href: "/t/class", name: "수업 현황", show: true },
+    { href: "/t/care", name: "흙 수분 관리", show: !operator },
     { href: "/t/codes", name: "자리 코드표", show: true },
-    { href: "/t/care", name: "물 주기", show: !operator },
+    { href: "/t/board", name: "전자칠판", show: true },
     { href: "/t/test", name: "테스트 모드", show: true },
+    { href: "/t/prep", name: "준비시간", show: !operator },
     { href: "/t/members", name: "선생님 관리", show: operator || i.role === "admin" },
+    { href: "/t/survey", name: "학기 말 설문", show: !operator },
   ].filter((m) => m.show);
 
-export function StaffFrame({ me, institution, children }: { me: Me | null; institution?: Institution; children: ReactNode }) {
+export function StaffFrame({ me, institution, children, bare = false }: { me: Me | null; institution?: Institution; children: ReactNode; bare?: boolean }) {
   const path = usePathname();
+  if (bare)
+    return (
+      <main lang="ko" className="min-h-svh min-w-0 break-keep bg-bg-main p-4 text-txt sm:px-8">
+        {children}
+      </main>
+    );
   return (
-    <main lang="ko" className="min-h-svh break-keep">
+    <main lang="ko" className="min-h-svh min-w-0 break-keep bg-bg-main text-txt">
       <header className="border-b border-brd bg-bg-card print:hidden">
         <div className="mx-auto flex min-h-20 max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3 sm:px-8">
           <Link href="/t" className="flex min-h-11 min-w-0 items-center text-lg font-extrabold">
@@ -85,14 +95,14 @@ export function StaffFrame({ me, institution, children }: { me: Me | null; insti
         </div>
       </header>
       {institution && (
-        <nav aria-label="기관 메뉴" className="border-b border-brd print:hidden">
-          <div className="mx-auto grid max-w-[1440px] auto-cols-fr grid-flow-col px-2 sm:flex sm:px-8">
+        <nav aria-label="기관 메뉴" className="overflow-x-auto border-b border-brd print:hidden">
+          <div className="mx-auto flex w-full max-w-[1440px] px-2 sm:px-8">
             {menus(institution, !!me?.operator).map((t) => (
               <Link
                 key={t.href}
                 href={`${t.href}?institution=${encodeURIComponent(institution.id)}`}
                 aria-current={path === t.href ? "page" : undefined}
-                className={`flex min-h-14 items-center justify-center border-b-2 px-1 text-xs font-semibold transition-colors sm:px-6 sm:text-sm ${path === t.href ? "border-g3 text-g2" : "border-transparent text-txt2 hover:bg-g5"}`}
+                className={`flex min-h-14 shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-4 text-sm font-semibold transition-colors sm:px-6 ${path === t.href ? "border-g3 text-g2" : "border-transparent text-txt2 hover:bg-g5"}`}
               >
                 {t.name}
               </Link>
@@ -105,7 +115,7 @@ export function StaffFrame({ me, institution, children }: { me: Me | null; insti
   );
 }
 
-function InstitutionBody({ children }: { children: (i: Institution, me: Me) => ReactNode }) {
+function InstitutionBody({ children, bare }: { children: (i: Institution, me: Me) => ReactNode; bare: boolean }) {
   const id = useSearchParams().get("institution") ?? "";
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState("");
@@ -129,7 +139,7 @@ function InstitutionBody({ children }: { children: (i: Institution, me: Me) => R
   }, []);
   const institution = me?.institutions.find((i) => i.id === id);
   return (
-    <StaffFrame me={me} institution={institution}>
+    <StaffFrame me={me} institution={institution} bare={bare}>
       {err ? (
         <ErrorNote>{err}</ErrorNote>
       ) : !me ? (
@@ -142,7 +152,7 @@ function InstitutionBody({ children }: { children: (i: Institution, me: Me) => R
     </StaffFrame>
   );
 }
-export function InstitutionPage({ children }: { children: (i: Institution, me: Me) => ReactNode }) {
+export function InstitutionPage({ children, bare = false }: { children: (i: Institution, me: Me) => ReactNode; bare?: boolean }) {
   return (
     <Suspense
       fallback={
@@ -151,7 +161,7 @@ export function InstitutionPage({ children }: { children: (i: Institution, me: M
         </main>
       }
     >
-      <InstitutionBody>{children}</InstitutionBody>
+      <InstitutionBody bare={bare}>{children}</InstitutionBody>
     </Suspense>
   );
 }

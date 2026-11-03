@@ -9,6 +9,8 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import { DeviceApiError } from "./eduSupabase";
+import { getLabCode, labFetch } from "./v2/labMode";
+import { fetchLabReadings, invalidateLabReadings, setSensorTrial } from "./v2/labReadings";
 import { activateStation } from "./sim";
 
 const EDU_URL = process.env.NEXT_PUBLIC_EDU_SUPABASE_URL;
@@ -68,6 +70,22 @@ async function get<T>(path: string): Promise<T> {
 
 /** 내 보드의 자동화 설정과 최근 측정값 5개(최신이 앞). 보드 행이 없으면 device 가 null. */
 export async function fetchAutoState(deviceId: string): Promise<{ device: AutoDevice | null; readings: AutoReading[] }> {
+  if (getLabCode()) {
+    // 신버전: 방 토큰의 키트 하나(/api/v2/readings). 체험 모드 이유는 진행 보고(T-02)가 읽는다
+    let data: Awaited<ReturnType<typeof fetchLabReadings>>;
+    try {
+      data = await fetchLabReadings();
+    } catch (e) {
+      setSensorTrial("internet");
+      throw e;
+    }
+    setSensorTrial(data.device && data.live ? null : "kit");
+    const d = data.device as (AutoDevice & Record<string, unknown>) | null;
+    return {
+      device: d && { auto_on: d.auto_on, light_th: d.light_th, hum_th: d.hum_th, soil_th: d.soil_th, led_on: d.led_on, fan_on: d.fan_on },
+      readings: data.readings.slice(0, 5) as unknown as AutoReading[],
+    };
+  }
   const id = encodeURIComponent(deviceId);
   const [devices, readings] = await Promise.all([
     get<AutoDevice[]>(`devices?id=eq.${id}&select=auto_on,light_th,hum_th,soil_th,led_on,fan_on`),
@@ -86,11 +104,11 @@ export function readingAgeSec(createdAt: string): number {
 
 /** 기준값·자동화 스위치 저장 — /api/device 를 거친다(값 검사·요청 제한·꺼진 보드·잠금은 서버가). 거절이면 DeviceApiError. */
 export async function saveAuto(deviceId: string, patch: Partial<AutoSettings>): Promise<AutoDevice | null> {
-  const res = await fetch("/api/device", {
+  const res = await labFetch("/api/device", {
     method: "POST",
     signal: AbortSignal.timeout(8000), // 서버는 자동화 켜기 때 측정값 확인(2초)과 PATCH(5초)를 차례로 한다
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ deviceId, patch }),
+    body: JSON.stringify(getLabCode() ? { patch } : { deviceId, patch }), // 신버전은 키트를 방 토큰으로 찾는다
   });
   if (!res.ok) {
     let body: { error?: string; waitMs?: number } = {};
@@ -102,6 +120,7 @@ export async function saveAuto(deviceId: string, patch: Partial<AutoSettings>): 
     throw new DeviceApiError(`보드 제어 응답 오류: HTTP ${res.status}`, body.error, body.waitMs);
   }
   const rows = (await res.json()) as AutoDevice[];
+  if (getLabCode()) invalidateLabReadings();
   return Array.isArray(rows) ? (rows[0] ?? null) : null;
 }
 

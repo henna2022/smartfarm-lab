@@ -12,6 +12,8 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { type PlantSelection } from "./crops";
+import { getLabCode } from "./v2/labMode";
+import { getRoomSession } from "./v2/roomSession";
 import { CLASSROOM_PLANT } from "./classroom";
 import { legacyTransferStorageKey, upgradeTransferState } from "./transferLegacy";
 
@@ -100,7 +102,9 @@ export const ROOMS: string[] = Array.from({ length: 15 }, (_, i) => String(i + 1
 //   들어가는 길은 /teacher 「교사용 방 열기」(= /control?room=0)이고, 보드 명령은 테스트 모드인
 //   PC에서만 서버가 받는다(app/api/device).
 export const TEACHER_ROOM = "0";
-const isRoomId = (r: string) => ROOMS.includes(r) || r === TEACHER_ROOM;
+const isRoomId = (r: string) => getLabCode()
+  ? /^(?:[1-9]|[1-3][0-9]|40)$/.test(r)
+  : ROOMS.includes(r) || r === TEACHER_ROOM;
 /** 방 미배정 상태 — 허브가 방 선택(진입) 화면을 보여주는 기준 */
 export const NO_ROOM = "";
 
@@ -546,6 +550,8 @@ function stripRoomParam() {
 }
 
 function getRoomSnapshot(): string {
+  const code = getLabCode();
+  if (code) return String(getRoomSession(code)?.room ?? NO_ROOM);
   if (currentRoom == null) {
     if (typeof window === "undefined") return NO_ROOM;
     // 선생님용: ?room=N 이 있으면 잠긴 방보다 우선한다 (PC 사전 세팅·잘못 고른 방 교정)
@@ -578,6 +584,11 @@ function getRoomSnapshot(): string {
 export function resolveRoomQuery(ask: (from: string, to: string) => boolean) {
   // 하이드레이션 첫 렌더는 서버 스냅샷만 쓰고, 부모의 스냅샷 확인 effect 는 이 자식 effect 뒤에 돈다 —
   //   그래서 ?room 을 아직 아무도 안 읽었을 수 있다. 여기서 먼저 읽는다.
+  if (getLabCode()) {
+    pendingRoom = null;
+    stripRoomParam();
+    return;
+  }
   const from = getRoomSnapshot();
   const to = pendingRoom;
   if (to == null) return;
@@ -592,6 +603,8 @@ export function getLockedRoom(): string {
 }
 
 export function setRoom(r: string) {
+  const code = getLabCode();
+  if (code && String(getRoomSession(code)?.room ?? NO_ROOM) !== r) return;
   if (!isRoomId(r)) return; // 유효하지 않은 값은 무시 (잠금 유지)
   currentRoom = r;
   safeSet(ROOM_KEY, currentRoom);

@@ -3,6 +3,7 @@
 // ━━━ 자리 코드 — AI 성능 대결 점수를 올리기 전에 한 번 넣는다 ━━━
 //   선생님이 /teacher/codes 에서 출력한 방별 4자리 코드를 맞히면 이 PC에 방 확인 표시가 남는다
 //   (lib/roomToken.ts). 코드는 날마다 바뀐다.
+import { getLabCode } from "@/lib/v2/labMode";
 import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import { setRoomToken, useRoomToken } from "@/lib/roomToken";
@@ -54,6 +55,8 @@ export function RoomCodeGate({ room }: { room: string }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (getLabCode()) return null;
 
   if (token) {
     return (

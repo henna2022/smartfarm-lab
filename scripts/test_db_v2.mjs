@@ -256,6 +256,84 @@ await check("P1 선생님은 키가 있어도 자기 기관 키트를 그대로 
   assert.deepEqual(rows.map((r) => r.id), ["dule-01", "dule-02", "dule-03"]);
 });
 
+// 새 화면 API: 진행·현황·흙 수분 흐름
+await db.exec(`insert into public.room_progress (institution_id, room, session_date, at, at_since)
+               values ('${A}',1,'2026-11-03','weather','2026-11-03T00:00:00Z')`);
+await check("진행: 다른 기관 선생님에게는 0행, 같은 기관에는 보임", async () => {
+  assert.equal((await as("authenticated", UB, `select * from public.room_progress`)).rows.length, 0);
+  const { rows } = await as("authenticated", UA, `select room, at from public.room_progress`);
+  assert.deepEqual(rows, [{ room: 1, at: "weather" }]);
+});
+await check("진행: anon 은 읽기·쓰기 불가, 선생님도 직접 쓰기 불가", async () => {
+  await rejects(as("anon", null, `select * from public.room_progress`), /permission/);
+  await rejects(as("anon", null, `insert into public.room_progress (institution_id, room, session_date, at) values ('${A}',2,current_date,'hub')`), /permission/);
+  await rejects(as("authenticated", UA, `update public.room_progress set at='hub'`), /permission/);
+});
+await check("진행: 기관 방 수 밖과 시연 방은 저장 불가", async () => {
+  for (const room of [0, 4]) {
+    await rejects(db.exec(`insert into public.room_progress (institution_id, room, session_date, at) values ('${B}',${room},current_date,'hub')`), /room out of range/);
+  }
+});
+await check("진행: 화면이 같으면 at_since 유지, 바뀌면 현재 시각, updated_at 은 매번 현재 시각", async () => {
+  const same = await db.query(`update public.room_progress set weather=true, at_since=now(), updated_at='2000-01-01'
+                               where institution_id='${A}' returning at_since, updated_at=now() as updated`);
+  assert.equal(new Date(same.rows[0].at_since).toISOString(), "2026-11-03T00:00:00.000Z");
+  assert.equal(same.rows[0].updated, true);
+  const changed = await db.query(`update public.room_progress set at='ai', at_since='2000-01-01'
+                                  where institution_id='${A}' returning at_since=now() as changed, updated_at=now() as updated`);
+  assert.deepEqual(changed.rows, [{ changed: true, updated: true }]);
+});
+
+// 측정값은 실제 키트 쓰기 때 서버 시각으로 찍힌다. 집계 시험만 과거 값을 직접 넣는다
+await db.exec(`
+  alter table public.sensor_readings disable trigger sensor_readings_stamp;
+  delete from public.sensor_readings;
+  insert into public.sensor_readings (device_id, institution_id, created_at, soil, temp, hum, light, pump_ran) values
+    ('hana-01','${A}','2026-11-02T23:59:00Z',90,90,90,90,true),
+    ('hana-01','${A}','2026-11-03T00:01:00Z',20,20,40,10,false),
+    ('hana-01','${A}','2026-11-03T00:15:00Z',40,24,60,30,true),
+    ('hana-01','${A}','2026-11-03T00:31:00Z',null,26,null,50,false),
+    ('hana-00','${A}','2026-11-03T00:05:00Z',10,10,20,40,false),
+    ('dule-01','${B}','2026-11-03T00:10:00Z',100,100,100,100,true);
+  alter table public.sensor_readings enable trigger sensor_readings_stamp;
+`);
+await check("latest_readings: 기관 안 키트마다 최근 한 행, 시연 키트·null 값 유지", async () => {
+  const { rows } = await as("service_role", null, `select * from public.latest_readings('${A}')`);
+  assert.deepEqual(rows.map((r) => ({ ...r, temp: Number(r.temp), hum: r.hum === null ? null : Number(r.hum), created_at: new Date(r.created_at).toISOString() })), [
+    { device_id: "hana-00", temp: 10, hum: 20, soil: 10, light: 40, created_at: "2026-11-03T00:05:00.000Z" },
+    { device_id: "hana-01", temp: 26, hum: null, soil: null, light: 50, created_at: "2026-11-03T00:31:00.000Z" },
+  ]);
+});
+await check("reading_series: 기관·since 필터, 30분 평균·급수 합집합·시각 순서", async () => {
+  const { rows } = await as("service_role", null, `select * from public.reading_series('${A}', '2026-11-03T00:00:00Z', 1800)`);
+  const n = (v) => v === null ? null : Number(v);
+  assert.deepEqual(rows.map((r) => ({ ...r, bucket: new Date(r.bucket).toISOString(), soil: n(r.soil), temp: n(r.temp), hum: n(r.hum) })), [
+    { device_id: "hana-00", bucket: "2026-11-03T00:00:00.000Z", soil: 10, temp: 10, hum: 20, pump_ran: false },
+    { device_id: "hana-01", bucket: "2026-11-03T00:00:00.000Z", soil: 30, temp: 22, hum: 50, pump_ran: true },
+    { device_id: "hana-01", bucket: "2026-11-03T00:30:00.000Z", soil: null, temp: 26, hum: null, pump_ran: false },
+  ]);
+});
+await check("측정값 집계 RPC 는 anon·authenticated 가 실행 불가", async () => {
+  for (const role of ["anon", "authenticated"]) {
+    await rejects(as(role, UA, `select * from public.latest_readings('${A}')`), /permission/);
+    await rejects(as(role, UA, `select * from public.reading_series('${A}', now(), 1800)`), /permission/);
+  }
+});
+
+await check("측정값 솎기: 3시간 지난 값은 30분마다 하나만 남기되 물 준 기록은 남김", async () => {
+  await db.exec(`
+    alter table public.sensor_readings disable trigger sensor_readings_stamp;
+    delete from public.sensor_readings where device_id = 'hana-01';
+    insert into public.sensor_readings (device_id, institution_id, created_at, soil, pump_ran) values
+      ('hana-01','${A}', to_timestamp(floor(extract(epoch from now() - interval '5 hours') / 1800) * 1800 + 600), 40, false),
+      ('hana-01','${A}', to_timestamp(floor(extract(epoch from now() - interval '5 hours') / 1800) * 1800 + 700), 41, true),
+      ('hana-01','${A}', now(), 42, false);
+    alter table public.sensor_readings enable trigger sensor_readings_stamp;
+  `);
+  await db.query(`select public.prune_sensor_readings()`);
+  const { rows } = await db.query(`select soil from public.sensor_readings where device_id = 'hana-01' order by created_at`);
+  assert.deepEqual(rows.map((r) => r.soil), [41, 42]);
+});
 await check("스키마를 두 번 실행해도 됨", () => db.exec(schema));
 
 console.log(failed ? `\n${failed}개 실패` : "\n모두 통과");

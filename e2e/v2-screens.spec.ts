@@ -13,7 +13,7 @@ const INST = { id: A, code: "hana", name: "하나중학교", crop_id: "strawberr
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 const SHOTS = process.env.SHOTS_DIR;
 
-type Call = { method: string; path: string; body: unknown };
+type Call = { method: string; path: string; body: unknown; query?: string };
 type Reply = [number, unknown];
 type Handler = (c: Call, url: URL) => Reply | undefined;
 
@@ -28,13 +28,69 @@ const members = () => ({
   ],
 });
 
+/** 수업 현황: 25방. 2번 키트 끊김, 4번 체험 모드, 6번 15분째 센서, 9번 키트 없음, 1·3·5번 대결 */
+function overview(roomCount = 25) {
+  const now = Date.now();
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  return {
+    now: new Date(now).toISOString(),
+    rooms: Array.from({ length: roomCount + 1 }, (_, room) => {
+      const kit = room === 9 ? null : `hana-${String(room).padStart(2, "0")}`;
+      const live = kit && room !== 2;
+      return {
+        room,
+        kit,
+        lastAt: kit ? ago(room === 2 ? 5 * 60_000 : 5_000) : null,
+        latest: live ? { temp: 23.5, hum: 55, soil: room % 3 === 0 ? 30 : 55, light: 60 } : null,
+        progress:
+          room === 0 || room > 12
+            ? null
+            : {
+                weather: true,
+                ai: room % 2 === 1,
+                sensor: room < 4,
+                auto: room === 1,
+                at: room === 6 ? "sensor" : "hub",
+                atSince: ago(room === 6 ? 15 * 60_000 : 60_000),
+                trial: room === 4 ? "kit" : null,
+                updatedAt: ago(5_000),
+              },
+        valAcc: room && room <= 8 ? 0.6 + room / 40 : null,
+        battle: [1, 3, 5].includes(room) ? { score: 100 - room * 7, leaf: 50, ripe: 50 - room * 7 } : null,
+      };
+    }),
+  };
+}
+
+function care(range: string) {
+  const start = Date.now() - 24 * 3600_000;
+  return {
+    range,
+    bucketMinutes: range === "7d" ? 180 : 30,
+    rooms: Array.from({ length: 26 }, (_, room) => ({
+      room,
+      kit: room === 9 ? null : `hana-${String(room).padStart(2, "0")}`,
+      series:
+        room === 9
+          ? []
+          : Array.from({ length: 12 }, (_, i) => ({ t: new Date(start + i * 7200_000).toISOString(), soil: 40 + ((i * 7 + room) % 25), temp: 23, hum: 55 })),
+      watered: room === 3 ? [new Date(start + 6 * 7200_000).toISOString()] : [],
+    })),
+  };
+}
+
 /** /api/v2/** 를 가짜로 받는다. handler 가 undefined 면 기본 응답 */
 async function fakeApi(page: Page, handler: Handler = () => undefined) {
   const calls: Call[] = [];
   await page.route("**/api/v2/**", async (route: Route) => {
     const req = route.request();
     const url = new URL(req.url());
-    const c = { method: req.method(), path: url.pathname, body: req.postData() ? JSON.parse(req.postData()!) : null };
+    const c = {
+      method: req.method(),
+      path: url.pathname,
+      body: req.postData() ? JSON.parse(req.postData()!) : null,
+      query: url.searchParams.get("range") ?? undefined,
+    };
     calls.push(c);
     const [status, body] = handler(c, url) ?? defaults(c);
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -57,6 +113,14 @@ function defaults(c: Call): Reply {
       ];
     case "GET /api/v2/admin/members":
       return [200, members()];
+    case "GET /api/v2/teacher/overview":
+      return [200, overview()];
+    case "GET /api/v2/teacher/care":
+      return [200, care(c.query ?? "24h")];
+    case "GET /api/v2/teacher/prep":
+      return [200, { log: null }];
+    case "GET /api/v2/teacher/survey":
+      return [200, { term: "2026-2", survey: null }];
     default:
       return [404, { error: "NOT_FAKED" }];
   }
@@ -188,25 +252,107 @@ test("A-01 선생님 관리: 마지막 담당자는 못 내보내고, 메일이 
   });
 });
 
-test("T-05 물 주기: 쿨다운이면 남은 초 동안 버튼을 막는다", async ({ page }) => {
+test("T-05 흙 수분 관리: 물 필요한 방 먼저, 쿨다운이면 남은 초 동안 버튼을 막는다", async ({ page }) => {
   await signIn(page);
   const calls = await fakeApi(page, (c) => {
     if (c.path !== "/api/v2/teacher/water") return;
     return (c.body as { room: number }).room === 3 ? [429, { error: "PUMP_COOLDOWN", waitMs: 30_000 }] : [200, { ok: true, kit: "hana-05" }];
   });
   await page.goto(`/t/care?institution=${A}`);
-  await checkLayout(page, "T-05-물주기");
-  const water = page.getByRole("button", { name: "물 주기" });
-  await expect(water).toHaveCount(26); // 시연 키트 + 25방
-  await water.nth(3).click();
+  await expect(page.getByRole("button", { name: /물 주기$/ })).toHaveCount(26); // 시연 키트 + 25방
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(/^(시연 키트 \(0번\)|3번 방)$/); // 흙 수분 30% < 기준 40
+  await checkLayout(page, "T-05-흙수분관리");
+  const water3 = page.getByRole("button", { name: "3번 방 물 주기", exact: true });
+  await water3.click();
   await expect(page.getByText(/\d+초 뒤 다시/)).toBeVisible();
-  await expect(water.nth(3)).toBeDisabled();
-  await water.nth(5).click();
+  await expect(water3).toBeDisabled();
+  await page.getByRole("button", { name: "5번 방 물 주기", exact: true }).click();
   await expect(page.getByText(/물을 줬습니다/)).toBeVisible();
   expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
     { institution: A, room: 3 },
     { institution: A, room: 5 },
   ]);
+  await page.getByRole("button", { name: "7일" }).click();
+  await expect.poll(() => calls.some((c) => c.path === "/api/v2/teacher/care" && c.query === "7d")).toBe(true);
+});
+
+test("T-02 수업 현황: 급한 일을 맨 위에, 초기화는 확인 두 번 뒤 RESET 을 보낸다", async ({ page }) => {
+  await signIn(page);
+  const calls = await fakeApi(page, (c) => (c.path === "/api/v2/teacher/reset" ? [200, { ok: true }] : undefined));
+  await page.goto(`/t/class?institution=${A}`);
+  const urgent = page.locator("section[aria-labelledby=urgent-title]");
+  await expect(urgent).toContainText("2번 방");
+  await expect(urgent).toContainText("4번 방");
+  await expect(urgent).toContainText("6번 방");
+  await expect(urgent).not.toContainText("5번 방");
+  await checkLayout(page, "T-02-수업현황");
+
+  await page
+    .getByRole("button", { name: /초기화/ })
+    .first()
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /계속|확인|다음/ })
+    .click();
+  const final = page.getByRole("dialog");
+  const confirm = final.getByRole("button", { name: /초기화|확인/ }).last();
+  await expect(confirm).toBeDisabled();
+  await final.getByRole("textbox").fill("RESET");
+  await confirm.click();
+  await expect.poll(() => calls.find((c) => c.path === "/api/v2/teacher/reset")?.body).toEqual({ institution: A, confirm: "RESET" });
+});
+
+test("T-03 전자칠판: 도전한 방 수와 순위를 스크롤 없이 보여 준다", async ({ page }) => {
+  await signIn(page);
+  await fakeApi(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`/t/board?institution=${A}`);
+  await expect(page.getByText("3개 방이 도전했어요.")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "T-03-전자칠판-1280.png") });
+  await checkLayout(page, "T-03-전자칠판");
+});
+
+test("T-03 전자칠판: 방 40개도 1280×720 에서 두 열로 스크롤 없이", async ({ page }) => {
+  await signIn(page);
+  await fakeApi(page, (c) => (c.path === "/api/v2/teacher/overview" ? [200, overview(40)] : undefined));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`/t/board?institution=${A}`);
+  await expect(page.getByRole("rowheader", { name: "40번" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "T-03-전자칠판-40방-1280.png") });
+});
+
+test("T-07 준비시간: 저장하면 수업 현황으로 간다", async ({ page }) => {
+  await signIn(page);
+  const calls = await fakeApi(page, (c) =>
+    c.method === "POST" && c.path === "/api/v2/teacher/prep" ? [200, { log: { logDate: today(), minutes: 45, note: "키트 점검" } }] : undefined,
+  );
+  await page.goto(`/t/prep?institution=${A}`);
+  await page.getByLabel(/분/).fill("45");
+  await page.getByLabel(/메모/).fill("키트 점검");
+  await checkLayout(page, "T-07-준비시간");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page).toHaveURL(/\/t\/class\?institution=/, { timeout: 60_000 });
+  expect(calls.find((c) => c.method === "POST" && c.path === "/api/v2/teacher/prep")?.body).toEqual({ institution: A, minutes: 45, note: "키트 점검" });
+});
+
+test("A-02 학기 말 설문: 의향을 골라야 제출된다", async ({ page }) => {
+  await signIn(page);
+  const calls = await fakeApi(page, (c) =>
+    c.method === "POST" && c.path === "/api/v2/teacher/survey"
+      ? [200, { term: "2026-2", survey: { intent: 2, reason: null, createdAt: new Date().toISOString() } }]
+      : undefined,
+  );
+  await page.goto(`/t/survey?institution=${A}`);
+  const submit = page.getByRole("button", { name: "제출" });
+  await expect(submit).toBeDisabled();
+  await checkLayout(page, "A-02-학기말설문");
+  await page.getByRole("radio", { name: "아마 쓰겠음" }).check();
+  await submit.click();
+  await expect(page.getByRole("status").filter({ hasText: "저장했습니다." })).toBeVisible();
+  expect((calls.find((c) => c.method === "POST" && c.path === "/api/v2/teacher/survey")?.body as { intent: number }).intent).toBe(2);
 });
 
 test("T-06 테스트 모드 켜고 끄기", async ({ page }) => {

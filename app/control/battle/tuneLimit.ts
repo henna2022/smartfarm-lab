@@ -4,6 +4,7 @@
 //   ▸ 몇 분인지는 선생님이 /teacher 에서 고른다(/api/tune-limit, migration-013). 표가 없거나 못 읽으면 5분.
 //   ▸ 언제부터인지는 이 PC 가 검토 화면에 처음 들어온 때. 방·날짜(한국 날짜)별로 브라우저에 남겨 새로고침해도 이어진다.
 //     키에 방 이름표(:<방>)를 붙여 「이 방 초기화」가 함께 지운다.
+import { getLabCode, labFetch } from "@/lib/v2/labMode";
 import { useEffect, useState } from "react";
 import { safeGet, safeSet } from "@/lib/sim";
 
@@ -16,7 +17,7 @@ export const isTuneMinutes = (m: unknown): m is number =>
 
 export async function fetchTuneMinutes(): Promise<{ minutes: number; tableMissing: boolean } | null> {
   try {
-    const res = await fetch("/api/tune-limit", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    const res = await labFetch("/api/tune-limit", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
     const data = (await res.json()) as { minutes?: number; tableMissing?: boolean };
     const m = isTuneMinutes(data.minutes) ? data.minutes : DEFAULT_TUNE_MINUTES;
     return { minutes: m, tableMissing: !!data.tableMissing };
@@ -27,6 +28,8 @@ export async function fetchTuneMinutes(): Promise<{ minutes: number; tableMissin
 
 /** 선생님 화면에서 바꾸기. 돌려주는 값은 화면이 문구를 고르는 코드 */
 export async function postTuneMinutes(pin: string, minutes: number): Promise<"OK" | string> {
+  // 신버전 설정 쓰기는 /t에서 staffFetch로 한다. 구버전 PIN 경로로 우회하지 않는다.
+  if (getLabCode()) return "FORBIDDEN";
   try {
     const res = await fetch("/api/tune-limit", {
       method: "POST",

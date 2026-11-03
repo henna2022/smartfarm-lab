@@ -3,6 +3,7 @@
 // ━━━ S-02 방 선택과 자리 코드: 오늘의 방 토큰을 저장하고 입장 ━━━
 import { useRef, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { startLab } from "@/lib/v2/labMode";
 import { setRoomSession } from "@/lib/v2/roomSession";
 import { primary, StudentFrame, useInstitution } from "../../_ui";
 
@@ -36,6 +37,7 @@ export default function RoomPage() {
       const d = await r.json();
       if (r.ok && typeof d.token === "string") {
         setRoomSession(code, { room, token: d.token });
+        startLab(code);
         router.replace(`/k/${encodeURIComponent(code)}`);
       } else setErr(errors[d.error] ?? "연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
     } catch {

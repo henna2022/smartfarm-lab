@@ -1,0 +1,146 @@
+import { test, expect, type Page } from "@playwright/test";
+
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+const tokenFor = (room: number) => `v2.hana.${room}.${today()}.sig`;
+type Call = { path: string; method: string; token?: string; body: unknown };
+type Progress = { steps: { weather: boolean; ai: boolean; sensor: boolean; auto: boolean }; at: string; trial: string | null };
+type Fake = { calls: Call[]; blocked: string[]; kit: boolean; offline: boolean; progressStatus: number };
+const fixtures = new WeakMap<Page, Fake>();
+
+async function fakeApi(page: Page): Promise<Fake> {
+  const fake: Fake = { calls: [], blocked: [], kit: true, offline: false, progressStatus: 200 };
+  // 로컬 페이지·정적 자산 외에는 허용하지 않는다. 운영 주소, 직접 DB, 구버전 API는 모두 실패.
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || url.pathname.startsWith("/api/") || url.pathname.startsWith("/rest/")) {
+      fake.blocked.push(url.origin + url.pathname);
+      return route.abort("blockedbyclient");
+    }
+    return route.continue();
+  });
+  await page.route("**/api/v2/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+      fake.blocked.push(url.origin + url.pathname);
+      return route.abort("blockedbyclient");
+    }
+    const path = url.pathname;
+    const call = { path, method: req.method(), token: req.headers()["x-room-token"], body: req.postDataJSON() };
+    fake.calls.push(call);
+    let status = 200;
+    let body: unknown;
+    switch (path) {
+      case "/api/v2/institution": body = { code: "hana", name: "하나중학교", roomCount: 40 }; break;
+      case "/api/v2/enter": body = { token: tokenFor((call.body as { room: number }).room) }; break;
+      case "/api/v2/teacher/test-mode": body = { on: false }; break;
+      case "/api/v2/progress": status = fake.progressStatus; body = status === 200 ? { ok: true } : { error: "UPSTREAM_ERROR" }; break;
+      case "/api/v2/readings": {
+        if (fake.offline) return route.abort("internetdisconnected");
+        body = fake.kit ? {
+          device: { id: "hana-27", led_on: false, fan_on: false, pump_on: false, lcd_name: null, probe_pin: null, updated_at: new Date().toISOString() },
+          readings: Array.from({ length: 60 }, (_, i) => ({ id: 100 - i, temp: 24, hum: 60, soil: 55, light: 40, created_at: new Date(Date.now() - i * 2000).toISOString() })),
+          live: true,
+        } : { device: null, readings: [], live: false };
+        break;
+      }
+      default: fake.blocked.push(`UNMOCKED ${path}`); status = 404; body = { error: "NOT_FAKED" };
+    }
+    await route.fulfill({ status, json: body });
+  });
+  return fake;
+}
+
+async function seed(page: Page, room = 27, token: string | null = tokenFor(room)) {
+  await page.addInitScript(({ room, token }) => {
+    localStorage.setItem("sfl:lab:code", "hana");
+    if (token) localStorage.setItem("sfl:hana:room", JSON.stringify({ room, token }));
+    localStorage.setItem("dg_sim_room", "2"); // 구버전 잠금·URL보다 방 토큰이 우선한다.
+    localStorage.setItem(`dg_sim_state:${room}`, JSON.stringify({ stations: {
+      weather: { active: true, payload: {} }, transfer: { active: true, payload: {} },
+      sensor: { active: false, payload: {} }, auto: { active: false, payload: {} },
+    } }));
+  }, { room, token });
+}
+
+const reports = (fake: Fake) => fake.calls.filter((call) => call.path === "/api/v2/progress");
+
+test.beforeEach(async ({ page }) => { fixtures.set(page, await fakeApi(page)); });
+test.afterEach(async ({ page }) => { expect(fixtures.get(page)!.blocked, "구버전 DB·API·운영 주소 요청").toEqual([]); });
+
+for (const room of [7, 40]) {
+  test(`/k 입장 → 실습 시작 → ${room}번 방 허브`, async ({ page }) => {
+    await page.goto("/k/hana");
+    await page.getByRole("link", { name: "시작", exact: true }).click();
+    await page.getByRole("button", { name: String(room), exact: true }).click();
+    await page.getByRole("textbox", { name: "자리 코드" }).fill("1234");
+    await page.getByRole("button", { name: "들어가기", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: `${room}번 방` })).toBeVisible();
+    await page.getByRole("link", { name: "실습 시작", exact: true }).click();
+    await expect(page).toHaveURL(/\/control$/);
+    await expect(page.getByText(`${room}번 방 · 보드 esp32-${String(room).padStart(2, "0")}`).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "1번 방", exact: true })).toHaveCount(0);
+    expect(await page.evaluate(() => [localStorage.getItem("sfl:lab:code"), localStorage.getItem("dg_sim_room")])).toEqual(["hana", String(room)]);
+    await page.goto("/control?room=1");
+    await expect(page.getByText(`${room}번 방 · 보드 esp32-${String(room).padStart(2, "0")}`).first()).toBeVisible();
+  });
+}
+
+test("STEP 3는 방 토큰으로 readings를 읽고 완료 변경을 보고한다", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  await seed(page);
+  await page.goto("/control/sensor");
+  await expect.poll(() => fake.calls.filter((call) => call.path === "/api/v2/readings").length).toBeGreaterThan(0);
+  await expect.poll(() => reports(fake).some((call) => (call.body as Progress).steps.sensor)).toBe(true);
+  for (const call of fake.calls.filter((c) => ["/api/v2/readings", "/api/v2/progress"].includes(c.path))) expect(call.token).toBe(tokenFor(27));
+  expect(reports(fake).at(-1)?.body).toEqual({ steps: { weather: true, ai: true, sensor: true, auto: false }, at: "sensor", trial: null });
+  // 진입 프로브 뒤 병렬 측정값·키트 읽기도 첫 응답을 공유한다.
+  expect(fake.calls.filter((call) => call.path === "/api/v2/readings").length).toBe(1);
+});
+
+test("키트 없음 → 체험 사유 보고, 60초 반복, 주소 변경, 보고 실패 무시", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  fake.kit = false;
+  fake.progressStatus = 503;
+  await seed(page);
+  await page.clock.install();
+  await page.goto("/control/sensor");
+  await expect.poll(() => reports(fake).some((call) => (call.body as Progress).trial === "kit")).toBe(true);
+  const before = reports(fake).length;
+  await page.clock.fastForward(60_001);
+  await expect.poll(() => reports(fake).length).toBeGreaterThan(before);
+  expect(reports(fake).at(-1)?.body).toEqual({ steps: { weather: true, ai: true, sensor: false, auto: false }, at: "sensor", trial: "kit" });
+  await page.goto("/control");
+  await expect.poll(() => (reports(fake).at(-1)?.body as Progress)?.at).toBe("hub");
+  expect((reports(fake).at(-1)?.body as Progress).trial).toBeNull();
+});
+
+test("STEP 3 인터넷 실패·직접 선택은 현재 체험 사유로 보고한다", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  fake.offline = true;
+  await seed(page);
+  await page.goto("/control/sensor");
+  await expect.poll(() => (reports(fake).at(-1)?.body as Progress)?.trial).toBe("internet");
+  await page.evaluate(() => localStorage.setItem("dg_sensormode:27", "virtual"));
+  await page.reload();
+  await expect.poll(() => (reports(fake).at(-1)?.body as Progress)?.trial).toBe("choice");
+});
+
+for (const stale of [false, true]) {
+  test(`신버전 토큰 ${stale ? "날짜 만료" : "없음"} → 기관 입장, 방 잠금 해제`, async ({ page }) => {
+    await seed(page, 27, stale ? "v2.hana.27.2000-01-01.sig" : null);
+    await page.goto("/control/sensor");
+    await expect(page).toHaveURL(/\/k\/hana$/);
+    await expect(page.getByRole("link", { name: "시작", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => [localStorage.getItem("sfl:lab:code"), localStorage.getItem("dg_sim_room")])).toEqual([null, null]);
+    expect(fixtures.get(page)!.calls.some((c) => c.path === "/api/v2/readings" || c.path === "/api/v2/progress")).toBe(false);
+  });
+}
+
+test("다른 방 고르기는 실습 기관 표시와 방 잠금을 모두 해제한다", async ({ page }) => {
+  await seed(page, 7);
+  await page.goto("/k/hana");
+  await page.getByRole("button", { name: "다른 방 고르기" }).click();
+  await expect(page).toHaveURL(/\/k\/hana\/room$/);
+  expect(await page.evaluate(() => [localStorage.getItem("sfl:lab:code"), localStorage.getItem("dg_sim_room"), localStorage.getItem("sfl:hana:room")])).toEqual([null, null, "null"]);
+});

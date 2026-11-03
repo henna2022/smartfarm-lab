@@ -79,6 +79,11 @@ const routes = async () => ({
   testMode: await import("../app/api/v2/teacher/test-mode/route"),
   water: await import("../app/api/v2/teacher/water/route"),
   kit: await import("../app/api/v2/kit/route"),
+  progress: await import("../app/api/v2/progress/route"),
+  overview: await import("../app/api/v2/teacher/overview/route"),
+  care: await import("../app/api/v2/teacher/care/route"),
+  prep: await import("../app/api/v2/teacher/prep/route"),
+  survey: await import("../app/api/v2/teacher/survey/route"),
 });
 
 // 로그인 흉내: 토큰 → 사용자, 사용자 → 소속. 운영자는 UO
@@ -459,6 +464,9 @@ test("TC_07 선생님 물 주기: 우리 기관 선생님·담당자만, 펌프 
     expect((await water.POST(req("/api/v2/teacher/water", { method: "POST", body: { institution: A, room: 3 } }))).status).toBe(401);
     expect((await post("admin-b-token-xxxxxxxxxxxxxx", { institution: A, room: 3 })).status).toBe(403);
     expect((await post("operator-token-xxxxxxxxxxxxx", { institution: A, room: 3 })).status).toBe(403); // 운영자 ×
+    PEOPLE["operator-token-xxxxxxxxxxxxx"].m = [{ institution_id: A, role: "teacher" }];
+    expect((await post("operator-token-xxxxxxxxxxxxx", { institution: A, room: 3 })).status).toBe(403); // 그 기관 소속 운영자도 ×
+    PEOPLE["operator-token-xxxxxxxxxxxxx"].m = [];
     expect((await post("teacher-a-token-xxxxxxxxxxxx", { institution: A, room: 26 })).status).toBe(400);
     process.env.EDU_PUMP_LOCK = "1"; // 학생 잠금이 켜져 있어도 선생님 물 주기는 된다
     const n = db.calls.length;
@@ -556,4 +564,353 @@ test("H5 구버전 /api/device·/api/score: 신버전 DB 가 설정된 배포에
     expect(body.indexOf("legacyWritesOff()")).toBeLessThan(body.indexOf("sameOrigin(req)"));
     expect(body).toContain('"MOVED_TO_V2" }, { status: 410 }');
   }
+});
+
+const PROGRESS = { steps: { weather: true, ai: false, sensor: false, auto: false }, at: "weather", trial: null };
+const TEACHER = bearerOf("teacher-a-token-xxxxxxxxxxxx");
+
+test("progress: 토큰 없으면 BAD_TOKEN 401", async () => {
+  const { progress } = await routes();
+  const db = fakeDb();
+  try {
+    const r = await progress.POST(req("/api/v2/progress", { method: "POST", body: PROGRESS }));
+    expect(r.status).toBe(401);
+    expect(await r.json()).toEqual({ error: "BAD_TOKEN" });
+  } finally { db.restore(); }
+});
+
+test("progress: 잘못된 steps·at·trial 은 BAD_PROGRESS 400", async () => {
+  const { progress, auth } = await routes();
+  const db = fakeDb();
+  try {
+    for (const body of [null, { ...PROGRESS, steps: [] }, { ...PROGRESS, steps: { ...PROGRESS.steps, ai: 1 } }, { ...PROGRESS, at: "other" }, { ...PROGRESS, trial: undefined }, { ...PROGRESS, trial: "other" }]) {
+      const r = await progress.POST(req("/api/v2/progress", { method: "POST", body, headers: { "x-room-token": auth.signRoomToken(A, 3) } }));
+      expect(r.status).toBe(400);
+      expect(await r.json()).toEqual({ error: "BAD_PROGRESS" });
+    }
+    expect(db.calls.some((c) => c.path.startsWith("/rest/v1/room_progress"))).toBe(false);
+  } finally { db.restore(); }
+});
+
+test("progress: 토큰의 기관·방·KST 오늘로만 upsert, 방마다 분당 30회", async () => {
+  const { progress, auth } = await routes();
+  let prefer: string | null = null;
+  const db = fakeDb((c, url, headers) => {
+    if (url.pathname === "/rest/v1/room_progress") prefer = headers.get("prefer");
+  });
+  try {
+    const r = await progress.POST(req("/api/v2/progress", {
+      method: "POST", headers: { "x-room-token": auth.signRoomToken(A, 3) },
+      body: { ...PROGRESS, institution: B, institution_id: B, room: 9, session_date: "2000-01-01", at_since: "2000-01-01" },
+    }));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true });
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/room_progress"))?.body).toEqual({
+      institution_id: A, room: 3, session_date: auth.today(), ...PROGRESS.steps, at: "weather", trial: null,
+    });
+    expect(prefer).toBe("resolution=merge-duplicates");
+    expect(db.calls.find((c) => c.path.endsWith("rate_limit"))?.body).toEqual({ p_key: `progress:${A}:3`, p_window_seconds: 60, p_max: 30 });
+  } finally { db.restore(); }
+});
+
+test("progress: 테스트 모드는 검사만 하고 시연 방에 저장하지 않음", async () => {
+  const { progress, auth } = await routes();
+  const db = fakeDb(staffDb());
+  try {
+    const headers = { cookie: `sfl_tm=${auth.signTestMode(A, UA)}`, "x-room-token": auth.signRoomToken(A, 3) };
+    expect(await (await progress.POST(req("/api/v2/progress", { method: "POST", body: PROGRESS, headers }))).json()).toEqual({ ok: true, test: true });
+    expect((await progress.POST(req("/api/v2/progress", { method: "POST", body: { ...PROGRESS, at: "other" }, headers }))).status).toBe(400);
+    expect(db.calls.some((c) => c.path.startsWith("/rest/v1/room_progress"))).toBe(false);
+  } finally { db.restore(); }
+});
+
+test("overview: 로그인 없으면 401, 남의 기관이면 403, 기관 ID 오류는 400", async () => {
+  const { overview } = await routes();
+  const db = fakeDb(staffDb());
+  try {
+    const r = await overview.GET(req(`/api/v2/teacher/overview?institution=${A}`));
+    expect(r.status).toBe(401);
+    expect(await r.json()).toEqual({ error: "NOT_SIGNED_IN" });
+    expect((await overview.GET(req(`/api/v2/teacher/overview?institution=${B}`, { headers: TEACHER }))).status).toBe(403);
+    expect(await (await overview.GET(req("/api/v2/teacher/overview?institution=bad", { headers: TEACHER }))).json()).toEqual({ error: "BAD_INSTITUTION" });
+  } finally { db.restore(); }
+});
+
+test("overview: 0~방 수가 빠짐없이 나오고 오늘 진행·최신값·점수를 합침, 운영자도 조회", async () => {
+  const { overview, auth } = await routes();
+  const stamp = new Date().toISOString();
+  const p = { session_date: auth.today(), ...PROGRESS.steps, at: "weather", at_since: stamp, trial: "kit", updated_at: stamp };
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname === "/rest/v1/devices") return [{ id: "hana-00", room: 0 }, { id: "hana-03", room: 3 }, { id: "hana-26", room: 26 }];
+    if (url.pathname === "/rest/v1/rpc/latest_readings") return [{ device_id: "hana-03", temp: 21.5, hum: 50, soil: null, light: 40, created_at: stamp }];
+    if (url.pathname === "/rest/v1/room_progress") return [{ room: 0, ...p }, { room: 3, ...p }, { room: 4, ...p, session_date: "2000-01-01" }, { room: 26, ...p }];
+    if (url.pathname === "/rest/v1/room_scores") return [{ room: 0, val_acc: 1 }, { room: 3, val_acc: 0.85 }, { room: 26, val_acc: 1 }];
+    if (url.pathname === "/rest/v1/battle_scores") return [0, 3, 26].map((room) => ({ room, score: 50, leaf_score: 20, ripe_score: 30 }));
+  }));
+  try {
+    const r = await overview.GET(req(`/api/v2/teacher/overview?institution=${A}`, { headers: bearerOf("operator-token-xxxxxxxxxxxxx") }));
+    expect(r.status).toBe(200);
+    const out = await r.json();
+    expect(Number.isFinite(Date.parse(out.now))).toBe(true);
+    expect(out.rooms.map((r: { room: number }) => r.room)).toEqual(Array.from({ length: 26 }, (_, i) => i));
+    expect(out.rooms[0]).toEqual({ room: 0, kit: "hana-00", lastAt: null, latest: null, progress: null, valAcc: null, battle: null });
+    expect(out.rooms[3]).toEqual({
+      room: 3, kit: "hana-03", lastAt: stamp, latest: { temp: 21.5, hum: 50, soil: null, light: 40 },
+      progress: { ...PROGRESS.steps, at: "weather", atSince: stamp, trial: "kit", updatedAt: stamp },
+      valAcc: 0.85, battle: { score: 50, leaf: 20, ripe: 30 },
+    });
+    expect(out.rooms[4]).toEqual({ room: 4, kit: null, lastAt: null, latest: null, progress: null, valAcc: null, battle: null });
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/room_progress"))?.path).toContain(`session_date=eq.${auth.today()}`);
+    expect(db.calls.find((c) => c.path.endsWith("latest_readings"))?.body).toEqual({ p_institution: A });
+    expect(db.calls.find((c) => c.path.endsWith("rate_limit"))?.body).toEqual({ p_key: `overview:${A}`, p_window_seconds: 60, p_max: 60 });
+  } finally { db.restore(); }
+});
+
+test("care: 잘못되거나 빠진 range 는 BAD_RANGE 400", async () => {
+  const { care } = await routes();
+  const db = fakeDb(staffDb());
+  try {
+    for (const range of ["", "&range=1d"]) {
+      const r = await care.GET(req(`/api/v2/teacher/care?institution=${A}${range}`, { headers: TEACHER }));
+      expect(r.status).toBe(400);
+      expect(await r.json()).toEqual({ error: "BAD_RANGE" });
+    }
+  } finally { db.restore(); }
+});
+
+for (const [range, bucketMinutes, days] of [["24h", 30, 1], ["7d", 180, 7]] as const) {
+  test(`care: ${range} 는 ${bucketMinutes}분 집계, 방 연결·급수 시각·오래된 순서`, async () => {
+    const { care } = await routes();
+    const early = "2026-11-02T00:00:00Z", late = "2026-11-02T03:00:00Z";
+    const db = fakeDb(staffDb((c, url) => {
+      if (url.pathname === "/rest/v1/devices") return [{ id: "hana-00", room: 0 }, { id: "hana-03", room: 3 }, { id: "hana-26", room: 26 }];
+      if (url.pathname === "/rest/v1/rpc/reading_series") return [
+        { device_id: "hana-03", bucket: late, soil: 40, temp: null, hum: 50, pump_ran: true },
+        { device_id: "hana-03", bucket: early, soil: 30, temp: 20, hum: null, pump_ran: false },
+        { device_id: "hana-00", bucket: early, soil: 10, temp: 20, hum: 30, pump_ran: true },
+        { device_id: "hana-26", bucket: early, soil: 90, temp: 20, hum: 30, pump_ran: true },
+      ];
+    }));
+    try {
+      const before = Date.now();
+      const r = await care.GET(req(`/api/v2/teacher/care?institution=${A}&range=${range}`, { headers: bearerOf("operator-token-xxxxxxxxxxxxx") }));
+      expect(r.status).toBe(200);
+      const out = await r.json();
+      expect(out.range).toBe(range);
+      expect(out.bucketMinutes).toBe(bucketMinutes);
+      expect(out.rooms.map((r: { room: number }) => r.room)).toEqual(Array.from({ length: 26 }, (_, i) => i));
+      expect(out.rooms[3]).toEqual({ room: 3, kit: "hana-03", series: [{ t: early, soil: 30, temp: 20, hum: null }, { t: late, soil: 40, temp: null, hum: 50 }], watered: [late] });
+      expect(out.rooms[0].watered).toEqual([early]);
+      expect(out.rooms[1]).toEqual({ room: 1, kit: null, series: [], watered: [] });
+      const args = db.calls.find((c) => c.path.endsWith("reading_series"))!.body as { p_since: string };
+      expect(args).toMatchObject({ p_institution: A, p_bucket_seconds: bucketMinutes * 60 });
+      expect(Date.parse(args.p_since)).toBeGreaterThanOrEqual(before - days * 86_400_000);
+      expect(Date.parse(args.p_since)).toBeLessThanOrEqual(Date.now() - days * 86_400_000);
+      expect(db.calls.find((c) => c.path.endsWith("rate_limit"))?.body).toEqual({ p_key: `care:${A}`, p_window_seconds: 60, p_max: 20 });
+    } finally { db.restore(); }
+  });
+}
+
+for (const name of ["prep", "survey"] as const) {
+  test(`${name}: 운영자는 기관 소속이 있어도 GET·POST 403`, async () => {
+    const route = (await routes())[name];
+    const db = fakeDb(staffDb());
+    const person = PEOPLE["operator-token-xxxxxxxxxxxxx"];
+    const keep = person.m;
+    try {
+      for (const memberships of [[], [{ institution_id: A, role: "teacher" }]]) {
+        person.m = memberships;
+        const headers = bearerOf("operator-token-xxxxxxxxxxxxx");
+        expect((await route.GET(req(`/api/v2/teacher/${name}?institution=${A}`, { headers }))).status).toBe(403);
+        expect((await route.POST(req(`/api/v2/teacher/${name}`, { method: "POST", headers, body: { institution: A, minutes: 30, intent: 1 } }))).status).toBe(403);
+      }
+      expect(db.calls.some((c) => /prep_logs|renewal_surveys/.test(c.path))).toBe(false);
+    } finally { person.m = keep; db.restore(); }
+  });
+}
+
+test("prep: 기록이 있으면 내 가장 최근 날짜를 그대로 PATCH", async () => {
+  const { prep } = await routes();
+  const log = { log_date: "2026-09-03", minutes: 40, note: "준비" };
+  const db = fakeDb(staffDb((c, url) => url.pathname === "/rest/v1/prep_logs" ? [{ ...log, ...(c.body as object ?? {}) }] : undefined));
+  try {
+    expect(await (await prep.GET(req(`/api/v2/teacher/prep?institution=${A}`, { headers: TEACHER }))).json()).toEqual({ log: { logDate: log.log_date, minutes: 40, note: "준비" } });
+    const r = await prep.POST(req("/api/v2/teacher/prep", { method: "POST", headers: TEACHER, body: { institution: A, minutes: 25, note: "수정", user_id: UB, log_date: "2000-01-01" } }));
+    expect(await r.json()).toEqual({ log: { logDate: log.log_date, minutes: 25, note: "수정" } });
+    const patch = db.calls.find((c) => c.method === "PATCH")!;
+    expect(patch.path).toContain(`institution_id=eq.${A}&user_id=eq.${UA}`);
+    expect(patch.path).toContain("log_date=eq.2026-09-03");
+    expect(patch.body).toEqual({ minutes: 25, note: "수정", updated_at: expect.any(String) });
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/prep_logs"))?.path).toContain("order=log_date.desc&limit=1");
+  } finally { db.restore(); }
+});
+
+test("prep: 내 기록이 없으면 null, 첫 기록은 KST 오늘 날짜", async () => {
+  const { prep, auth } = await routes();
+  const db = fakeDb(staffDb((c, url) => url.pathname === "/rest/v1/prep_logs" ? (c.method === "GET" ? [] : [c.body]) : undefined));
+  try {
+    expect(await (await prep.GET(req(`/api/v2/teacher/prep?institution=${A}`, { headers: TEACHER }))).json()).toEqual({ log: null });
+    expect(await (await prep.POST(req("/api/v2/teacher/prep", { method: "POST", headers: TEACHER, body: { institution: A, minutes: 0 } }))).json()).toEqual({ log: { logDate: auth.today(), minutes: 0, note: null } });
+    expect(db.calls.find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/prep_logs"))?.body).toMatchObject({ institution_id: A, user_id: UA, log_date: auth.today() });
+  } finally { db.restore(); }
+});
+
+test("prep: 분은 0~600 정수, 메모는 선택 문자열 500자까지", async () => {
+  const { prep } = await routes();
+  const db = fakeDb(staffDb());
+  try {
+    for (const minutes of [-1, 601, 1.5, "30"]) {
+      const r = await prep.POST(req("/api/v2/teacher/prep", { method: "POST", headers: TEACHER, body: { institution: A, minutes } }));
+      expect(r.status).toBe(400);
+      expect(await r.json()).toEqual({ error: "BAD_MINUTES" });
+    }
+    for (const note of [null, 3, "가".repeat(501)]) {
+      expect(await (await prep.POST(req("/api/v2/teacher/prep", { method: "POST", headers: TEACHER, body: { institution: A, minutes: 30, note } }))).json()).toEqual({ error: "BAD_NOTE" });
+    }
+  } finally { db.restore(); }
+});
+
+test("survey: intent 는 1~4 정수, reason 은 선택 문자열 1000자까지", async () => {
+  const { survey } = await routes();
+  const db = fakeDb(staffDb());
+  try {
+    for (const intent of [0, 5, 1.5, "1", null]) {
+      const r = await survey.POST(req("/api/v2/teacher/survey", { method: "POST", headers: TEACHER, body: { institution: A, intent } }));
+      expect(r.status).toBe(400);
+      expect(await r.json()).toEqual({ error: "BAD_INTENT" });
+    }
+    for (const reason of [null, 3, "가".repeat(1001)]) {
+      expect(await (await survey.POST(req("/api/v2/teacher/survey", { method: "POST", headers: TEACHER, body: { institution: A, intent: 1, reason } }))).json()).toEqual({ error: "BAD_REASON" });
+    }
+  } finally { db.restore(); }
+});
+
+test("survey: 같은 학기 내 응답은 PATCH, role 은 요청 대신 소속에서, createdAt 유지", async () => {
+  const { survey } = await routes();
+  const { schoolTerm } = await import("../lib/server/v2/term");
+  const term = schoolTerm();
+  const existing = { id: 7, intent: 2, reason: null, created_at: term.since };
+  const db = fakeDb(staffDb((c, url) => url.pathname === "/rest/v1/renewal_surveys" ? [{ ...existing, ...(c.body as object ?? {}) }] : undefined));
+  try {
+    expect(await (await survey.GET(req(`/api/v2/teacher/survey?institution=${A}`, { headers: TEACHER }))).json()).toEqual({ term: term.term, survey: { intent: 2, reason: null, createdAt: term.since } });
+    const r = await survey.POST(req("/api/v2/teacher/survey", { method: "POST", headers: TEACHER, body: { institution: A, intent: 1, reason: "계속", role: "admin", user_id: UB } }));
+    expect(await r.json()).toEqual({ term: term.term, survey: { intent: 1, reason: "계속", createdAt: term.since } });
+    const patch = db.calls.find((c) => c.method === "PATCH")!;
+    expect(patch.path).toContain(`institution_id=eq.${A}&user_id=eq.${UA}`);
+    expect(patch.path).toContain(`created_at=gte.${term.since}&created_at=lt.${term.until}`);
+    expect(patch.path).toContain("id=eq.7");
+    expect(patch.body).toEqual({ role: "teacher", intent: 1, reason: "계속" });
+  } finally { db.restore(); }
+});
+
+test("survey: 이번 학기 응답 없으면 null, 새 응답에 기관·사용자·소속 역할 저장", async () => {
+  const { survey } = await routes();
+  const { schoolTerm } = await import("../lib/server/v2/term");
+  const stamp = new Date().toISOString();
+  const db = fakeDb(staffDb((c, url) => url.pathname === "/rest/v1/renewal_surveys" ? (c.method === "GET" ? [] : [{ id: 8, ...(c.body as object), created_at: stamp }]) : undefined));
+  try {
+    const headers = bearerOf("admin-a-token-xxxxxxxxxxxxxx");
+    expect(await (await survey.GET(req(`/api/v2/teacher/survey?institution=${A}`, { headers }))).json()).toEqual({ term: schoolTerm().term, survey: null });
+    expect(await (await survey.POST(req("/api/v2/teacher/survey", { method: "POST", headers, body: { institution: A, intent: 4 } }))).json()).toEqual({ term: schoolTerm().term, survey: { intent: 4, reason: null, createdAt: stamp } });
+    expect(db.calls.find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/renewal_surveys"))?.body).toEqual({ institution_id: A, user_id: UAD, role: "admin", intent: 4, reason: null });
+  } finally { db.restore(); }
+});
+
+test("survey: KST 학기 계산, 1·2월은 전년도 2학기, 3·9월 경계", async () => {
+  const { schoolTerm } = await import("../lib/server/v2/term");
+  const { auth } = await routes();
+  expect(auth.today(new Date("2026-11-02T15:00:00Z"))).toBe("2026-11-03");
+  for (const stamp of ["2026-01-15T00:00:00Z", "2026-02-28T14:59:59Z"]) {
+    expect(schoolTerm(new Date(stamp))).toEqual({ term: "2025-2", since: "2025-08-31T15:00:00.000Z", until: "2026-02-28T15:00:00.000Z" });
+  }
+  expect(schoolTerm(new Date("2026-02-28T15:00:00Z"))).toEqual({ term: "2026-1", since: "2026-02-28T15:00:00.000Z", until: "2026-08-31T15:00:00.000Z" });
+  expect(schoolTerm(new Date("2026-08-31T14:59:59Z"))).toMatchObject({ term: "2026-1" });
+  expect(schoolTerm(new Date("2026-08-31T15:00:00Z"))).toEqual({ term: "2026-2", since: "2026-08-31T15:00:00.000Z", until: "2027-02-28T15:00:00.000Z" });
+});
+
+/** 새 API 공통 오류 시험에도 실제 라우트와 같은 요청을 보낸다 */
+async function screenRequests() {
+  const { auth, progress, overview, care, prep, survey } = await routes();
+  return [
+    () => progress.POST(req("/api/v2/progress", { method: "POST", headers: { "x-room-token": auth.signRoomToken(A, 3) }, body: PROGRESS })),
+    () => overview.GET(req(`/api/v2/teacher/overview?institution=${A}`, { headers: TEACHER })),
+    () => care.GET(req(`/api/v2/teacher/care?institution=${A}&range=24h`, { headers: TEACHER })),
+    () => prep.GET(req(`/api/v2/teacher/prep?institution=${A}`, { headers: TEACHER })),
+    () => prep.POST(req("/api/v2/teacher/prep", { method: "POST", headers: TEACHER, body: { institution: A, minutes: 30 } })),
+    () => survey.GET(req(`/api/v2/teacher/survey?institution=${A}`, { headers: TEACHER })),
+    () => survey.POST(req("/api/v2/teacher/survey", { method: "POST", headers: TEACHER, body: { institution: A, intent: 1 } })),
+  ];
+}
+
+test("새 API: 요청 제한 초과는 RATE_LIMITED 429, 데이터 쓰기 없음", async () => {
+  const requests = await screenRequests();
+  const db = fakeDb(staffDb((c, url) => url.pathname === "/rest/v1/rpc/rate_limit" ? true : undefined));
+  try {
+    for (const send of requests) {
+      const r = await send();
+      expect(r.status).toBe(429);
+      expect(await r.json()).toEqual({ error: "RATE_LIMITED" });
+    }
+    expect(db.calls.some((c) => /room_progress|prep_logs|renewal_surveys/.test(c.path))).toBe(false);
+  } finally { db.restore(); }
+});
+
+test("새 API: DB 설정 없음은 NOT_CONFIGURED 503", async () => {
+  const requests = await screenRequests();
+  const keep = process.env.SFL_SUPABASE_URL;
+  const db = fakeDb();
+  try {
+    delete process.env.SFL_SUPABASE_URL;
+    for (const send of requests) {
+      const r = await send();
+      expect(r.status).toBe(503);
+      expect(await r.json()).toEqual({ error: "NOT_CONFIGURED" });
+    }
+    expect(db.calls).toHaveLength(0);
+  } finally { process.env.SFL_SUPABASE_URL = keep; db.restore(); }
+});
+
+test("progress: 방 토큰 비밀 설정 없음도 NOT_CONFIGURED 503", async () => {
+  const { progress } = await routes();
+  const keep = process.env.SFL_ROOM_SECRET;
+  const db = fakeDb();
+  try {
+    delete process.env.SFL_ROOM_SECRET;
+    const r = await progress.POST(req("/api/v2/progress", { method: "POST", body: PROGRESS }));
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ error: "NOT_CONFIGURED" });
+    expect(db.calls).toHaveLength(0);
+  } finally { process.env.SFL_ROOM_SECRET = keep; db.restore(); }
+});
+
+for (const network of [false, true]) {
+  test(`새 API: ${network ? "네트워크 연결 실패" : "DB 응답 실패"}는 UPSTREAM_ERROR 502`, async () => {
+    const requests = await screenRequests();
+    const db = fakeDb(staffDb((c, url) => {
+      if (url.pathname === "/rest/v1/rpc/rate_limit") {
+        if (network) throw new TypeError("fetch failed");
+        return new Response("{}", { status: 500 });
+      }
+    }));
+    try {
+      for (const send of requests) {
+        const r = await send();
+        expect(r.status).toBe(502);
+        expect(await r.json()).toEqual({ error: "UPSTREAM_ERROR" });
+      }
+    } finally { db.restore(); }
+  });
+}
+
+test("새 API 쓰기: 다른 출처는 BAD_ORIGIN 403", async () => {
+  const { progress, prep, survey } = await routes();
+  const db = fakeDb();
+  try {
+    for (const [route, path] of [[progress, "progress"], [prep, "teacher/prep"], [survey, "teacher/survey"]] as const) {
+      const r = await route.POST(req(`/api/v2/${path}`, { method: "POST", headers: { origin: "http://evil.test" }, body: {} }));
+      expect(r.status).toBe(403);
+      expect(await r.json()).toEqual({ error: "BAD_ORIGIN" });
+    }
+    expect(db.calls).toHaveLength(0);
+  } finally { db.restore(); }
 });

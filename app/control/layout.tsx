@@ -1,0 +1,103 @@
+"use client";
+
+// ━━━ /control 공통: /k 로 들어온 PC(신버전 모드)면 그날 방 토큰을 확인하고 진행을 보고한다(POST /api/v2/progress → T-02) ━━━
+//   신버전 모드가 아니면 children 을 그대로 그린다(구버전 배포 동작 그대로).
+import { useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { safeGet, safeRemove, safeSet, useRoomState } from "@/lib/sim";
+import { expireLab, getLabCode, labFetch, LAB_EVENT } from "@/lib/v2/labMode";
+import { getRoomSession } from "@/lib/v2/roomSession";
+import { getSensorTrial, type Trial } from "@/lib/v2/labReadings";
+
+function subscribe(check: () => void) {
+  const storage = (event: StorageEvent) => {
+    // safeGet의 메모리 폴백도 다른 탭의 입장·퇴장과 맞춘다.
+    if (event.key?.startsWith("sfl:")) {
+      if (event.newValue === null) safeRemove(event.key);
+      else safeSet(event.key, event.newValue);
+    }
+    check();
+  };
+  const timer = setInterval(check, 1000); // 자정 만료·기존 체험 모드 저장값 변경도 감지
+  window.addEventListener(LAB_EVENT, check);
+  window.addEventListener("focus", check);
+  window.addEventListener("storage", storage);
+  return () => {
+    clearInterval(timer);
+    window.removeEventListener(LAB_EVENT, check);
+    window.removeEventListener("focus", check);
+    window.removeEventListener("storage", storage);
+  };
+}
+
+const atPath = (path: string) => {
+  if (path.startsWith("/control/battle/tune")) return "tune";
+  const step = path.split("/")[2];
+  if (step === "transfer") return "ai";
+  return ["weather", "sensor", "auto", "battle", "quiz"].includes(step) ? step : "hub";
+};
+
+function Progress({ room, token, trial }: { room: string; token: string; trial: Trial }) {
+  const pathname = usePathname();
+  const state = useRoomState(room);
+  // 허브 completedCount와 동일하게 stations.*.active를 본다.
+  const body = JSON.stringify({
+    steps: {
+      weather: !!state.stations.weather.active,
+      ai: !!state.stations.transfer.active,
+      sensor: !!state.stations.sensor.active,
+      auto: !!state.stations.auto.active,
+    },
+    at: atPath(pathname),
+    trial,
+  });
+  const sent = useRef({ body: "", token: "", at: 0 });
+  useEffect(() => {
+    const report = () => {
+      if (sent.current.body === body && sent.current.token === token && Date.now() - sent.current.at < 60_000) return;
+      sent.current = { body, token, at: Date.now() };
+      void labFetch("/api/progress", { method: "POST", body, signal: AbortSignal.timeout(10_000) }).catch(() => {});
+    };
+    report();
+    const timer = setInterval(report, 60_000);
+    return () => clearInterval(timer);
+  }, [body, token]);
+  return null;
+}
+
+export default function ControlLayout({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const snapshot = useCallback(() => {
+    const code = getLabCode();
+    if (!code) return "legacy";
+    const session = getRoomSession(code);
+    if (!session) return JSON.stringify({ code });
+    const step = atPath(pathname);
+    const chosen = step === "weather"
+      ? safeGet(`dg_wxsim:${session.room}`) === "1"
+      : (step === "sensor" || step === "auto") && safeGet(`dg_${step}mode:${session.room}`) === "virtual";
+    // STEP 3·4 는 마지막 측정값 요청 결과(키트 응답 없음·인터넷)를 이유로 쓴다(lib/v2/labReadings)
+    const trial: Trial = chosen ? "choice" : step === "sensor" || step === "auto" ? getSensorTrial() : null;
+    return JSON.stringify({ code, ...session, trial });
+  }, [pathname]);
+  const value = useSyncExternalStore(subscribe, snapshot, () => "");
+  const access = value && value !== "legacy"
+    ? JSON.parse(value) as { code: string; room?: number; token?: string; trial?: Trial }
+    : null;
+  const code = access?.code;
+  const token = access?.token;
+  useEffect(() => {
+    if (code && !token) {
+      expireLab(code);
+      router.replace(`/k/${encodeURIComponent(code)}`);
+    }
+  }, [code, token, router]);
+
+  // 인증 확인 전에는 구버전 방 고르기나 STEP의 데이터 효과를 마운트하지 않는다.
+  if (!value || (access && !access.token)) return null;
+  return <>
+    {access?.token && <Progress room={String(access.room)} token={access.token} trial={access.trial ?? null} />}
+    {children}
+  </>;
+}

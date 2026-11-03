@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { getRoomSession, setRoomSession, type RoomSession } from "@/lib/v2/roomSession";
+import { getRoomSession, type RoomSession } from "@/lib/v2/roomSession";
+import { startLab, leaveLab, expireLab, getLabCode } from "@/lib/v2/labMode";
 import { primary, secondary, StudentFrame, useInstitution } from "../_ui";
 
 export default function EnterPage() {
@@ -14,8 +15,11 @@ export default function EnterPage() {
   const [session, setSession] = useState<RoomSession | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    const current = getRoomSession(code);
+    if (current) startLab(code);
+    else if (getLabCode() === code) expireLab(code);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 오늘 방 토큰은 하이드레이션 뒤 브라우저 저장소에서 읽는다
-    setSession(getRoomSession(code));
+    setSession(current);
     // 저장소 확인 전에는 시작 동작을 막는다.
     setReady(true);
   }, [code]);
@@ -30,10 +34,13 @@ export default function EnterPage() {
               <h1 role="status" className="text-6xl font-extrabold sm:text-8xl">
                 {session.room}번 방
               </h1>
+              <Link href="/control" className={`${primary} mt-12 w-full max-w-xs text-lg`}>
+                실습 시작
+              </Link>
               <button
-                className={`${secondary} mt-12`}
+                className={`${secondary} mt-4`}
                 onClick={() => {
-                  setRoomSession(code, null);
+                  leaveLab(code);
                   router.push(roomPath);
                 }}
               >

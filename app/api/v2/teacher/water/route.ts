@@ -20,7 +20,8 @@ export async function POST(req: NextRequest) {
     const s = await staff(req);
     if (s instanceof Response) return s;
     const id = typeof body.institution === "string" && UUID.test(body.institution) ? body.institution : "";
-    if (!id || !canAct(s, id)) return fail("FORBIDDEN", 403);
+    // 운영자는 그 기관 소속이어도 막는다(화면 T-05도 운영자에게 물 주기를 숨김)
+    if (!id || s.operator || !canAct(s, id)) return fail("FORBIDDEN", 403);
     const inst = await institutionById(id);
     if (!inst) return fail("NO_INSTITUTION", 404);
     const room = asInt(body.room, 0, inst.room_count);

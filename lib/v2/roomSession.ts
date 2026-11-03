@@ -16,7 +16,7 @@ const todayKst = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/
 export function getRoomSession(code: string): RoomSession | null {
   try {
     const v = JSON.parse(safeGet(key(code)) ?? "null") as RoomSession | null;
-    if (!v || typeof v.token !== "string" || typeof v.room !== "number") return null;
+    if (!v || typeof v.token !== "string" || !Number.isInteger(v.room) || v.room < 1 || v.room > 40) return null;
     return v.token.split(".")[3] === todayKst() ? v : null;
   } catch {
     return null;
@@ -30,8 +30,8 @@ export function setRoomSession(code: string, s: RoomSession | null) {
 /** 방 토큰을 붙여 신버전 학생 API 를 부른다 */
 export function roomFetch(code: string, path: string, init: RequestInit = {}) {
   const s = getRoomSession(code);
-  return fetch(path, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...(s ? { "x-room-token": s.token } : {}), ...(init.headers ?? {}) },
-  });
+  const headers = new Headers(init.headers);
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (s) headers.set("x-room-token", s.token);
+  return fetch(path, { ...init, headers });
 }

@@ -8,6 +8,9 @@
 import { useSyncExternalStore } from "react";
 import { safeGet, safeSet } from "@/lib/sim";
 
+import { getLabCode, expireLab, LAB_EVENT } from "./v2/labMode";
+import { getRoomSession } from "./v2/roomSession";
+
 const KEY = "dg_room_tokens";
 const subs = new Set<() => void>();
 
@@ -21,6 +24,11 @@ const readMap = (): Record<string, unknown> => {
 };
 
 export function roomToken(room: string): string | null {
+  const code = getLabCode();
+  if (code) {
+    const session = getRoomSession(code);
+    return session && String(session.room) === room ? session.token : null;
+  }
   const t = readMap()[room];
   if (typeof t !== "string") return null;
   const [, r, day] = t.split(".");
@@ -28,6 +36,11 @@ export function roomToken(room: string): string | null {
 }
 
 export function setRoomToken(room: string, token: string | null) {
+  const code = getLabCode();
+  if (code) {
+    if (!token) expireLab(code);
+    return;
+  }
   const map = readMap();
   if (token) map[room] = token;
   else delete map[room];
@@ -39,7 +52,8 @@ export function useRoomToken(room: string): string | null {
   return useSyncExternalStore(
     (f) => {
       subs.add(f);
-      return () => subs.delete(f);
+      window.addEventListener(LAB_EVENT, f);
+      return () => { subs.delete(f); window.removeEventListener(LAB_EVENT, f); };
     },
     () => roomToken(room),
     () => null,

@@ -79,3 +79,15 @@ export const asInt = (v: unknown, min: number, max: number): number | null =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : null;
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** 새 화면 API 계약: 네트워크 연결 실패도 UPSTREAM_ERROR. 기존 guarded 의 응답은 유지한다 */
+export async function guardedForScreens(run: () => Promise<Response>): Promise<Response> {
+  return guarded(async () => {
+    try {
+      return await run();
+    } catch (e) {
+      if (e instanceof TypeError) throw new DbError(502);
+      throw e;
+    }
+  });
+}

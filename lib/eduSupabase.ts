@@ -11,6 +11,8 @@
 //   ▸ 스키마: supabase/schema.sql · 펌웨어: firmware/src/main.cpp
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+import { getLabCode, labFetch } from "./v2/labMode";
+import { fetchLabReadings, invalidateLabReadings, readingLive, setSensorTrial } from "./v2/labReadings";
 import type { Lang } from "./lang";
 
 // NEXT_PUBLIC_* 은 빌드 시점에 번들에 인라인된다 (동적 접근 불가 — 반드시 풀네임으로)
@@ -19,7 +21,7 @@ const EDU_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
 
 /** 실물 모드 가능 여부 — 환경변수 두 개가 모두 설정돼 있는가 */
 export function eduConfigured(): boolean {
-  return Boolean(EDU_URL && EDU_KEY);
+  return Boolean(getLabCode() || (EDU_URL && EDU_KEY));
 }
 
 // ━━━ 행 타입 (supabase/schema.sql과 1:1) ━━━
@@ -76,12 +78,12 @@ let cmdColumnMissing = false; // cmd_at (migration-010)
 
 /** DB에 pump_on 컬럼이 있다고 알려져 있는가 — false면 migration-002 실행 필요 */
 export function pumpColumnAvailable(): boolean {
-  return !pumpColumnMissing;
+  return !!getLabCode() || !pumpColumnMissing;
 }
 
 /** DB에 lcd_name·probe_pin 컬럼이 있다고 알려져 있는가 — false면 migration-003 실행 필요 */
 export function exploreColumnsAvailable(): boolean {
-  return !exploreColumnsMissing;
+  return !!getLabCode() || !exploreColumnsMissing;
 }
 
 // ━━━ 서버 시계 오프셋 (PC 시계 스큐 보정) ━━━
@@ -139,6 +141,18 @@ export async function fetchRecentReadings(
   deviceId: string,
   limit = 60
 ): Promise<EduReading[]> {
+  if (getLabCode()) {
+    try {
+      const data = await fetchLabReadings();
+      const rows = data.readings.slice(0, limit).reverse();
+      readingLive.set(rows, !!data.device && data.live);
+      if (limit === 5) setSensorTrial(data.device && data.live ? null : "kit");
+      return rows;
+    } catch (error) {
+      if (limit === 5) setSensorTrial("internet");
+      throw error;
+    }
+  }
   const rows = await rest<EduReading[]>(
     `sensor_readings?device_id=eq.${encodeURIComponent(deviceId)}` +
       `&select=id,device_id,temp,hum,soil,created_at` +
@@ -157,6 +171,8 @@ export async function fetchRecentReadings(
  * 읽어야 하는데 rest()는 JSON 본문만 돌려준다.
  */
 export async function fetchDeviceReadingCount(deviceId: string): Promise<number> {
+  // v2는 최근 60개만 제공한다. 이를 전체 COUNT로 표시하면 틀린 결과가 된다.
+  if (getLabCode()) throw new Error("READING_COUNT_UNAVAILABLE");
   if (!EDU_URL || !EDU_KEY) {
     throw new Error("교육용 Supabase 환경변수가 설정되지 않았어요.");
   }
@@ -200,6 +216,7 @@ const DEVICE_COLS_LEGACY = "id,led_on,fan_on,updated_at"; // migration-002 이�
 
 /** 보드 한 대의 제어 상태(led_on·fan_on·pump_on·lcd_name·probe_pin)를 읽는다. 없으면 null. */
 export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
+  if (getLabCode()) return normalizeDevice((await fetchLabReadings()).device ?? undefined);
   const query = (cols: string) =>
     rest<RawDevice[]>(`devices?id=eq.${encodeURIComponent(deviceId)}&select=${cols}`);
 
@@ -256,6 +273,10 @@ export async function fetchDevice(deviceId: string): Promise<EduDevice | null> {
 // ━━━ 교사 화면 보드 현황판(/teacher) — 15대를 한 번에 읽는다 (anon 읽기만, 쓰기 없음) ━━━
 /** 모든 보드의 devices 행 (id 순). 구 스키마면 좁은 컬럼으로 한 번 더 시도한다. */
 export async function fetchAllDevices(): Promise<EduDevice[]> {
+  if (getLabCode()) {
+    const device = await fetchDevice("");
+    return device ? [device] : [];
+  }
   const query = (cols: string) => rest<RawDevice[]>(`devices?select=${cols}&order=id`);
   const rows = await query(DEVICE_COLS_FULL).catch(() => query(DEVICE_COLS_LEGACY));
   return rows.map((r) => normalizeDevice(r)!);
@@ -264,6 +285,8 @@ export async function fetchAllDevices(): Promise<EduDevice[]> {
 /** 최근 windowSec 초 안에 들어온 모든 보드의 측정값 (최신순). 현황판이 방별 최신 1행으로 줄인다.
  *  보드 15대 × 실측 8초 간격이면 180초에 약 340행이라 limit 500 안에 든다. */
 export async function fetchRecentReadingsAll(windowSec = 180): Promise<EduReading[]> {
+  if (getLabCode()) return (await fetchRecentReadings(""))
+    .filter((r) => secondsSince(r.created_at, serverNow()) <= windowSec).reverse();
   const since = new Date(serverNow() - windowSec * 1000).toISOString();
   return rest<EduReading[]>(
     `sensor_readings?select=id,device_id,temp,hum,soil,created_at&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=500`
@@ -344,11 +367,11 @@ async function patchDevice(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const res = await fetch("/api/device", {
+    const res = await labFetch("/api/device", {
       method: "POST",
       signal: controller.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ deviceId, patch: body }),
+      body: JSON.stringify(getLabCode() ? { patch: body } : { deviceId, patch: body }),
     });
     if (!res.ok) {
       let code: string | undefined;
@@ -363,6 +386,7 @@ async function patchDevice(
       throw new DeviceApiError(`보드 제어 응답 오류: HTTP ${res.status}`, code, waitMs);
     }
     const rows = (await res.json()) as RawDevice[];
+    if (getLabCode()) invalidateLabReadings();
     return normalizeDevice(Array.isArray(rows) ? rows[0] : undefined);
   } finally {
     clearTimeout(timer);
@@ -453,6 +477,8 @@ function markRoomScoresMissing(err: unknown) {
  * 미설정·미설치·오류면 null (호출부는 오류 UI 없이 마지막 값을 유지하면 된다).
  */
 export async function fetchRoomScores(): Promise<RoomScoreRow[] | null> {
+  // 학생 v2에는 정확도 순위 읽기 API가 없다. 구버전 기관의 점수를 섞지 않는다.
+  if (getLabCode()) return null;
   if (!eduConfigured() || roomScoresMissing()) return null;
   try {
     // 2차 정렬 키(room.asc)가 없으면 동점 방들의 순서를 Postgres 가 정하는 대로 받는다 —
@@ -484,8 +510,9 @@ export async function upsertRoomScoreIfBetter(
   valAccPct: number,
   samples: number
 ): Promise<boolean> {
-  if (!eduConfigured() || roomScoresMissing()) return false;
-  if (!Number.isInteger(room) || room < 1 || room > 15) return false;
+  const v2 = !!getLabCode();
+  if (!eduConfigured() || (!v2 && roomScoresMissing())) return false;
+  if (!Number.isInteger(room) || room < 1 || room > (v2 ? 40 : 15)) return false;
   const controller = new AbortController();
   // /api/score 는 상류(Supabase)를 순서대로 두 번(GET 확인 → POST 저장) 부르고, 각각
   // 독립된 5000ms 타임아웃을 쓴다(app/api/score/route.ts upstream()) — 최악의 경우
@@ -495,11 +522,11 @@ export async function upsertRoomScoreIfBetter(
   // 시간보다 넉넉히 길게 잡아 그 사이에 끊지 않는다.
   const timer = setTimeout(() => controller.abort(), 12_000);
   try {
-    const res = await fetch("/api/score", {
+    const res = await labFetch("/api/score", {
       method: "POST",
       signal: controller.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ room, valAccPct, samples }),
+      body: JSON.stringify(v2 ? { valAccPct, samples } : { room, valAccPct, samples }),
     });
     if (!res.ok) return false; // 오류 UI 없음 — 수업 흐름 우선 (기존 동작 그대로)
     const data = (await res.json()) as { posted?: boolean; tableMissing?: boolean };
@@ -530,6 +557,7 @@ export function secondsSince(createdAt: string, now: number = Date.now()): numbe
  * 살아 있는 보드를 놓쳐 체험 모드로 열리는 방이 생긴다.
  */
 export function hasFreshReading(rows: EduReading[], windowSec = 120): boolean {
+  if (getLabCode() && windowSec === 120 && readingLive.has(rows)) return readingLive.get(rows)!;
   const last = rows[rows.length - 1];
   return last != null && secondsSince(last.created_at, serverNow()) <= windowSec;
 }

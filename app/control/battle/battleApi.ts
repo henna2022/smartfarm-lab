@@ -1,5 +1,6 @@
 // ━━━ 「AI 성능 대결」 화면 공용: 시험지 사진 주소와 /api/battle 읽기·내기 ━━━
 //   학생 화면(/control/battle)과 전자칠판(/teacher/board?view=battle)이 같이 쓴다. 정답은 서버만 안다.
+import { getLabCode, labFetch } from "@/lib/v2/labMode";
 import type { ExamMark, ExamMode, ExamPred } from "@/lib/examScore";
 
 const pad = (i: number) => String(i + 1).padStart(2, "0");
@@ -26,7 +27,7 @@ export type BattleResult = { score: number; max: BattleMax; leaf: BattlePart | n
 /** 순위표. null = 읽기 실패, missing = 표가 아직 없음(migration-012 전) */
 export async function fetchBattle(): Promise<{ rows: BattleRow[]; max: BattleMax; missing: boolean } | null> {
   try {
-    const res = await fetch("/api/battle", { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+    const res = await labFetch("/api/battle", { cache: "no-store", signal: AbortSignal.timeout(12_000) });
     const data = (await res.json()) as { rows?: BattleRow[]; max?: BattleMax; tableMissing?: boolean };
     if (!res.ok || !data.rows || !data.max) return null;
     return { rows: data.rows, max: data.max, missing: !!data.tableMissing };
@@ -42,11 +43,11 @@ export async function postBattle(body: {
   ripeness: ExamPred[] | null;
 }): Promise<{ ok: true; data: BattleResult } | { ok: false; error: string }> {
   try {
-    const res = await fetch("/api/battle", {
+    const res = await labFetch("/api/battle", {
       method: "POST",
       signal: AbortSignal.timeout(15_000),
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(getLabCode() ? { leaf: body.leaf, ripeness: body.ripeness } : body),
     });
     const data = (await res.json().catch(() => ({}))) as BattleResult & { error?: string };
     if (!res.ok || data.error) return { ok: false, error: data.error ?? `HTTP_${res.status}` };

@@ -254,6 +254,28 @@ drop trigger if exists sensor_readings_stamp on public.sensor_readings;
 create trigger sensor_readings_stamp before insert on public.sensor_readings
   for each row execute function public.sensor_readings_stamp();
 
+-- T-04·T-05 현황·흐름 조회(서버 RPC 전용). 기관 밖 측정값은 집계에 섞이지 않는다
+create or replace function public.latest_readings(p_institution uuid)
+returns table (device_id text, temp numeric, hum numeric, soil int, light smallint, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select distinct on (r.device_id) r.device_id, r.temp, r.hum, r.soil, r.light, r.created_at
+    from public.sensor_readings r
+   where r.institution_id = p_institution
+   order by r.device_id, r.created_at desc;
+$$;
+
+create or replace function public.reading_series(p_institution uuid, p_since timestamptz, p_bucket_seconds int)
+returns table (device_id text, bucket timestamptz, soil numeric, temp numeric, hum numeric, pump_ran boolean)
+language sql stable security definer set search_path = public as $$
+  select r.device_id,
+         to_timestamp(floor(extract(epoch from r.created_at) / p_bucket_seconds) * p_bucket_seconds) as bucket,
+         avg(r.soil), avg(r.temp), avg(r.hum), bool_or(r.pump_ran)
+    from public.sensor_readings r
+   where r.institution_id = p_institution and r.created_at >= p_since
+   group by r.device_id, bucket
+   order by r.device_id, bucket;
+$$;
+
 -- ━━━ 4) 점수 ━━━
 create table if not exists public.room_scores (
   institution_id uuid not null references public.institutions (id) on delete cascade,
@@ -310,6 +332,42 @@ create trigger room_scores_guard before insert or update on public.room_scores
 drop trigger if exists battle_scores_guard on public.battle_scores;
 create trigger battle_scores_guard before insert or update on public.battle_scores
   for each row execute function public.battle_scores_guard();
+
+-- 학생 진행(K-02·T-04). KST 수업 날짜마다 한 줄, 같은 화면의 보고는 머문 시작 시각을 유지한다
+create table if not exists public.room_progress (
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  room           int not null check (room between 1 and 40),
+  session_date   date not null,
+  weather        boolean not null default false,
+  ai             boolean not null default false,
+  sensor         boolean not null default false,
+  auto           boolean not null default false,
+  at             text not null check (at in ('hub','weather','ai','sensor','auto','battle','tune','quiz')),
+  at_since       timestamptz not null default now(),
+  trial          text check (trial is null or trial in ('internet','kit','choice')),
+  updated_at     timestamptz not null default now(),
+  primary key (institution_id, room, session_date)
+);
+
+create or replace function public.room_progress_guard() returns trigger
+language plpgsql as $$
+begin
+  if not public.room_in_range(new.institution_id, new.room, false) then
+    raise exception 'room out of range' using errcode = 'P0001';
+  end if;
+  if tg_op = 'UPDATE' then
+    if new.at is distinct from old.at then
+      new.at_since := now();
+    else
+      new.at_since := old.at_since;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists room_progress_guard on public.room_progress;
+create trigger room_progress_guard before insert or update on public.room_progress
+  for each row execute function public.room_progress_guard();
 
 -- ━━━ 5) 지표(R4) — 학생 이름·기기 정보는 저장하지 않는다 ━━━
 create table if not exists public.assessments (
@@ -397,7 +455,8 @@ language sql as $$
     delete from public.sensor_readings where id in (
       select r.id from public.sensor_readings r
        where r.created_at < now() - interval '3 hours'
-         and (r.created_at < now() - interval '8 days' or mod(extract(epoch from r.created_at)::numeric, 1800) >= 30)
+         and (r.created_at < now() - interval '8 days'
+              or (mod(extract(epoch from r.created_at)::numeric, 1800) >= 30 and not coalesce(r.pump_ran, false)))  -- 물 준 기록은 8일 남긴다(T-05 7일 흐름)
          and r.created_at < (select max(s.created_at) from public.sensor_readings s where s.device_id = r.device_id)
        limit 500000)
     returning 1
@@ -449,7 +508,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['institutions','operators','memberships','invitations','devices','kit_keys','sensor_readings',
-                           'room_scores','battle_scores','assessments','prep_logs','support_logs','renewal_surveys','rate_limits']
+                           'room_scores','battle_scores','room_progress','assessments','prep_logs','support_logs','renewal_surveys','rate_limits']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
@@ -464,6 +523,9 @@ revoke all on function public.prune_rate_limits() from public, anon, authenticat
 revoke all on function public.assign_kit(text, int) from public, anon, authenticated;
 revoke all on function public.institution_members(uuid) from public, anon, authenticated;
 revoke all on function public.accept_invitation(text, uuid, text) from public, anon, authenticated;
+revoke all on function public.latest_readings(uuid) from public, anon, authenticated;
+revoke all on function public.reading_series(uuid, timestamptz, int) from public, anon, authenticated;
+grant execute on function public.latest_readings(uuid), public.reading_series(uuid, timestamptz, int) to service_role;
 
 -- 키트(anon): 측정값 INSERT, devices 읽기, 명령 끄기. 키가 없는 키트만(키트 인증 P1). 키 없는 키트끼리는 서로의
 --   명령 상태가 보이는 것이 알려진 한계로 남는다(부록 4-3) — 키를 발급하면 그 키트는 공개 키 목록에서 빠진다
@@ -473,7 +535,7 @@ grant update (pump_on, probe_pin) on public.devices to anon;
 
 -- 선생님(authenticated): 자기 기관 읽기
 grant select on public.institutions, public.memberships, public.operators, public.devices, public.sensor_readings,
-                public.room_scores, public.battle_scores, public.assessments, public.prep_logs, public.renewal_surveys
+                public.room_scores, public.battle_scores, public.room_progress, public.assessments, public.prep_logs, public.renewal_surveys
   to authenticated;
 grant insert (institution_id, user_id, log_date, minutes, note), update (minutes, note) on public.prep_logs to authenticated;
 grant insert (institution_id, user_id, role, intent, reason) on public.renewal_surveys to authenticated;
@@ -497,7 +559,7 @@ create policy member_select on public.memberships for select to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['devices','sensor_readings','room_scores','battle_scores','assessments','prep_logs','renewal_surveys']
+  foreach t in array array['devices','sensor_readings','room_scores','battle_scores','room_progress','assessments','prep_logs','renewal_surveys']
   loop
     execute format('drop policy if exists member_select on public.%I', t);
     execute format('create policy member_select on public.%I for select to authenticated using (public.is_member(institution_id) or public.is_operator())', t);

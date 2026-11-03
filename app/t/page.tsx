@@ -109,7 +109,14 @@ export default function StaffHome() {
                       {me.operator && <span>운영자</span>}
                       <span>방 {i.room_count}개</span>
                     </p>
-                    <h2 className="mt-3 text-2xl font-bold sm:text-3xl">{i.name}</h2>
+                    <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
+                      <Link
+                        href={`/t/class?institution=${encodeURIComponent(i.id)}`}
+                        className="inline-flex min-h-11 items-center rounded focus-visible:outline-2 focus-visible:outline-g2"
+                      >
+                        {i.name}
+                      </Link>
+                    </h2>
                     <p className="mt-4 text-sm text-txt2">학생 입장 주소</p>
                     <p className="mt-1 font-semibold [overflow-wrap:anywhere]">
                       {host}/k/{i.code}

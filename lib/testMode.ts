@@ -25,7 +25,14 @@
 //     쓰지 않는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+import { getLabCode, LAB_EVENT } from "./v2/labMode";
+import { roomFetch } from "./v2/roomSession";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+
+function testModeFetch(init: RequestInit) {
+  const code = getLabCode();
+  return code ? roomFetch(code, "/api/v2/teacher/test-mode", init) : fetch("/api/test-mode", init);
+}
 
 const listeners = new Set<() => void>();
 
@@ -34,6 +41,18 @@ const listeners = new Set<() => void>();
 //     순간적인 네트워크 오류로 리허설 중에 잠금이 되살아나지도 않는다.
 let state: boolean | null = null;
 let asking = false;
+let stateContext: string | null | undefined;
+let askId = 0;
+
+function syncContext() {
+  const context = getLabCode();
+  if (stateContext === context) return;
+  stateContext = context;
+  state = null;
+  answers = null;
+  asking = false;
+  seq++;
+}
 
 // 서버가 준 정답표. null = 아직 안 채웠거나(꺼짐 포함) 지웠다.
 let answers: Readonly<Record<string, string>> | null = null;
@@ -59,10 +78,13 @@ export function clearTestAnswers(): void {
 
 /** 서버에 "지금 테스트 모드인가"를 물어보고, 값이 바뀌었을 때만 반영한다 */
 function ask(onDone?: () => void) {
-  if (typeof window === "undefined" || asking) return;
+  if (typeof window === "undefined") return;
+  syncContext();
+  if (asking) return;
   asking = true;
+  const id = ++askId;
   const mySeq = seq; // 응답이 오는 사이 unlock/off/fill 이 먼저 끝나면 이 응답은 버린다
-  fetch("/api/test-mode", { cache: "no-store" })
+  testModeFetch({ cache: "no-store" })
     .then(async (res) => {
       // 확실한 답(200)일 때만 기억한다. 429 같은 일시적 응답을 "꺼짐"으로 굳히면
       // 그 뒤로 다시 묻지 않아, 켜 둔 테스트 모드가 영영 안 돌아온다.
@@ -83,13 +105,14 @@ function ask(onDone?: () => void) {
       // 확인 실패는 지금 값을 그대로 둔다 — 다음 재확인에서 다시 시도한다.
     })
     .finally(() => {
-      asking = false;
+      if (id === askId) asking = false;
       onDone?.();
     });
 }
 
 /** 서버에 "지금 테스트 모드인가"를 물어본다 (탭당 최초 1회, 실패하면 다음 마운트에서 재시도) */
 function ensureAsked() {
+  syncContext();
   if (state !== null || asking) return;
   ask();
 }
@@ -106,6 +129,12 @@ if (typeof window !== "undefined") {
   };
   document.addEventListener("visibilitychange", recheck);
   window.addEventListener("focus", recheck);
+  window.addEventListener(LAB_EVENT, () => {
+    if (stateContext === getLabCode()) return;
+    syncContext();
+    emit();
+    if (listeners.size) ask();
+  });
 }
 
 function subscribe(cb: () => void) {
@@ -150,7 +179,7 @@ export function useTestAnswers(): Readonly<Record<string, string>> | null {
 export async function fillTestAnswers(): Promise<boolean> {
   const mySeq = seq; // 응답이 오는 사이 끄기·초기화가 먼저 끝나면 이 응답은 버린다
   try {
-    const res = await fetch("/api/test-mode", {
+    const res = await testModeFetch({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fill: true }),
@@ -159,7 +188,7 @@ export async function fillTestAnswers(): Promise<boolean> {
     const data = (await res.json().catch(() => null)) as
       | { ok?: boolean; answers?: Record<string, string> }
       | null;
-    if (!data?.ok || !data.answers) return false;
+    if (!data?.answers || (!getLabCode() && !data.ok)) return false;
     // 그사이 테스트 모드가 꺼졌거나(순번이 바뀌었거나 state가 이미 false) 다른 요청이
     // 먼저 상태를 바꿨다면, 늦게 도착한 이 정답은 버린다 — 그러지 않으면 "끄기"를
     // 누른 뒤에도 뒤늦은 fill 응답이 정답을 다시 채운다.
@@ -175,12 +204,16 @@ export async function fillTestAnswers(): Promise<boolean> {
 
 /** 끄기 — 서버가 쿠키를 지운다 (끌 때는 비밀번호를 묻지 않는다) */
 export async function turnOffTestMode(): Promise<void> {
+  if (getLabCode()) {
+    window.alert("선생님 화면에서 꺼 주세요.");
+    return;
+  }
   seq++;
   state = false;
   answers = null;
   emit();
   try {
-    await fetch("/api/test-mode", {
+    await testModeFetch({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ off: true }),
@@ -205,8 +238,12 @@ export type UnlockFail =
  * 예전에는 한국어 문장을 그대로 돌려줘 en 사용자가 실패 이유를 읽을 수 없었다).
  */
 export async function unlockTestMode(pin: string): Promise<UnlockFail | null> {
+  if (getLabCode()) {
+    window.alert("선생님 화면에서 켜 주세요.");
+    return { code: "HTTP", status: 403 };
+  }
   try {
-    const res = await fetch("/api/test-mode", {
+    const res = await testModeFetch({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pin }),
