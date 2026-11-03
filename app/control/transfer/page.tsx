@@ -1096,7 +1096,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   //     그 뒤로는 "이미 유효 선택 있음"으로 취급돼 50장이 다 찬 뒤에도 안 늘어난다.
   //     그래서 해당 클래스가 로딩 중(loadingCls/uploadingCls)이면 자동 선택을 미루고,
   //     로딩이 끝나 목록이 확정된 다음(의존성 배열의 상태가 바뀔 때) 한 번에 뽑는다.
+  //   ▸ 어느 반이든 불러오는 동안에는 아예 돌지 않는다. 한 장마다 값이 그대로인 setHeldSel 이라도
+  //     React 는 effect 안 갱신으로 세어, 100장을 이어 받으면 「Maximum update depth exceeded」가
+  //     났다(2026-11-03). 불러오는 동안은 running 이라 지우기·시험 문제 변경도 막혀 있어 미뤄도 같다.
   useEffect(() => {
+    if (loadingCls || uploadingCls) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 샘플/로딩 상태가 바뀔 때만 시험 문제 선택을 정리/자동 채움하는 의도된 동기화 (사용자 입력이 아니라 데이터 변화에 대한 반응)
     setHeldSel((prev) => {
       let changed = false;

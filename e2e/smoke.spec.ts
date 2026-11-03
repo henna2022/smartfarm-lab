@@ -759,6 +759,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       rsPosts.push(route.request().postDataJSON() as Record<string, unknown>);
       return route.fulfill({ json: { posted: true } }); // 기존 기록 없음 → 새 기록
     });
+    // 견본 200장을 이어 받는 동안 effect 갱신이 쌓여 React 경고가 나던 회귀(2026-11-03)
+    const depthWarnings: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error" && m.text().includes("Maximum update depth")) depthWarnings.push(m.text());
+    });
     await page.goto("/control/transfer");
 
     // 셀프호스팅 MobileNet 특징 추출기 로드 완료
@@ -784,6 +789,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("100장", { exact: true })).toHaveCount(2, {
       timeout: 120_000,
     });
+    expect(depthWarnings).toEqual([]);
 
     // 샘플이 채워지면 다음 버튼이 열린다 → 2단계(내 사진 찍기)는 전원 필수라 실제로 찍는다
     await expect(nextBtn).toBeEnabled();
