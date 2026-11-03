@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { lockRoom, STATE_KEY, seededState, blockWrites, fakeRoomToken, seedRoomToken, seedModels, watchTfjsFallback } from "./helpers";
 import { roomCodeReady, signRoomToken } from "../lib/roomCode";
-import { score100, scoreExam, type ExamMode } from "../lib/examScore";
+import { EXAM_CLASSES, score100, scoreExam, type ExamMode } from "../lib/examScore";
 import { BATTLE_ANSWERS } from "../app/api/battle/answers";
 import { BATTLE_PHOTOS } from "../app/control/battle/battleApi";
+/** 서버(app/api/battle/check.ts)와 같은 만점: 정답표 장수 × 10 — 시험지마다 학습 범위 밖 사진 1장이 있어 받을 수 있는 최고점은 이보다 작다 */
+const MAX = { leaf: BATTLE_ANSWERS.leaf.length * 10, ripeness: BATTLE_ANSWERS.ripeness.length * 10 };
 
 // ━━━ AI 성능 대결 (/control/battle · app/api/battle · /teacher/board?view=battle) ━━━
 //   ▸ /api/battle 은 전부 목으로 받는다: 운영 DB 로는 아무것도 나가지 않는다(blockWrites 로 다른 쓰기도 끊는다).
@@ -31,11 +33,12 @@ test("AI 성능 대결: 시험지 사진 장 수 = 정답 수, 잎 건강 5·병
 
 test("AI 성능 대결: 서버 검사·채점(DB 전), 방·토큰·판정 모양, 맞힘 10 · 판단보류 7 · 틀림 0, 모델 하나면 다른 쪽 0점", async () => {
   const { checkBattle } = await import("../app/api/battle/check");
-  const right = (m: ExamMode) => BATTLE_ANSWERS[m].map((cls) => ({ cls, hold: false }));
+  // 가장 잘 푼 판정: 잎·딸기 사진은 정답 클래스, 학습 범위 밖 키트 사진(정답 none)은 판단보류
+  const right = (m: ExamMode) => BATTLE_ANSWERS[m].map((cls) => (cls === "none" ? { cls: EXAM_CLASSES[m][0], hold: true } : { cls, hold: false }));
   expect(checkBattle({})).toMatchObject({ ok: false, error: "BAD_ROOM", status: 400 });
   // 교사용 방(0번): 자리 코드 대신 테스트 모드 쿠키(route.ts 가 확인해 넘긴다). 쿠키가 학생 방 자리 코드를 대신하지는 않는다
   expect(checkBattle({ room: 0, leaf: right("leaf") })).toMatchObject({ ok: false, error: "TEACHER_ONLY", status: 403 });
-  expect(checkBattle({ room: 0, leaf: right("leaf") }, true)).toMatchObject({ ok: true, room: 0, row: { score: 100, leaf_score: 100, ripe_score: null } });
+  expect(checkBattle({ room: 0, leaf: right("leaf") }, true)).toMatchObject({ ok: true, room: 0, row: { score: 107, leaf_score: 107, ripe_score: null } });
   expect(checkBattle({ room: 1, leaf: right("leaf") }, true)).toMatchObject({ ok: false, error: "BAD_TOKEN", status: 401 });
   expect(checkBattle({ room: -1, leaf: right("leaf") }, true)).toMatchObject({ ok: false, error: "BAD_ROOM" });
   expect(checkBattle({ room: 1, token: fakeRoomToken(), leaf: right("leaf") })).toMatchObject({ ok: false, error: "BAD_TOKEN", status: 401 });
@@ -47,14 +50,15 @@ test("AI 성능 대결: 서버 검사·채점(DB 전), 방·토큰·판정 모�
   expect(checkBattle({ room: 1, token, leaf: right("ripeness").concat(right("ripeness").slice(0, 1)) })).toMatchObject({ ok: false, error: "BAD_PREDS" });
   expect(checkBattle({ room: 1, token, ripeness: right("ripeness").map((p) => ({ ...p, hold: "no" })) })).toMatchObject({ ok: false, error: "BAD_PREDS" });
 
-  expect(checkBattle({ room: 1, token, leaf: right("leaf"), ripeness: right("ripeness") })).toMatchObject({
-    ok: true, room: 1, row: { score: 190, leaf_score: 100, ripe_score: 90, correct: 19, held: 0, wrong: 0 },
-  });
+  // 다 잘 풀어도 키트 사진은 판단보류 7점이라 204 / 210 — 100점(만점)은 나올 수 없다
+  const best = checkBattle({ room: 1, token, leaf: right("leaf"), ripeness: right("ripeness") });
+  expect(best).toMatchObject({ ok: true, room: 1, row: { score: 204, leaf_score: 107, ripe_score: 97, correct: 19, held: 2, wrong: 0 } });
+  if (best.ok) expect(score100(best.row.score, MAX.leaf + MAX.ripeness)).toBe("97.14");
   const held = checkBattle({ room: 1, token, leaf: null, ripeness: BATTLE_ANSWERS.ripeness.map(() => ({ cls: "half", hold: true })) });
-  expect(held).toMatchObject({ ok: true, row: { score: 63, leaf_score: null, ripe_score: 63, held: 9 } });
+  expect(held).toMatchObject({ ok: true, row: { score: 70, leaf_score: null, ripe_score: 70, held: 10 } });
   const allHealthy = BATTLE_ANSWERS.leaf.map(() => ({ cls: "healthy", hold: false }));
   const r = checkBattle({ room: 1, token, leaf: allHealthy });
-  expect(r).toMatchObject({ ok: true, row: { score: 50, correct: 5, wrong: 5 } });
+  expect(r).toMatchObject({ ok: true, row: { score: 50, correct: 5, wrong: 6 } }); // 키트 사진도 「건강한 잎」으로 판정하면 틀림
   if (r.ok) expect(r.parts.leaf!.marks).toEqual(scoreExam(BATTLE_ANSWERS.leaf, allHealthy).marks);
 });
 
@@ -132,7 +136,7 @@ test("AI 성능 대결: 시험지 사진은 학습 견본(⑨ 편향 사진 포�
     return out;
   }, { train, sheet });
   expect(train.length).toBeGreaterThanOrEqual(190);
-  expect(nearest).toHaveLength(19);
+  expect(nearest).toHaveLength(21);
   for (const d of nearest) expect(d).toBeGreaterThan(40);
 });
 
@@ -153,7 +157,7 @@ test("AI 성능 대결: 내 두 모델이 시험지를 한 장씩 풀고, 판정
   await openBattlePage(page);
   const posts: Record<string, unknown>[] = [];
   let rows: object[] = [{ room: 5, score: 120, leaf_score: 70, ripe_score: 50, correct: 12, held: 0, wrong: 7, updated_at: "2026-10-24T01:00:00Z" }];
-  const max = { leaf: 100, ripeness: 90 };
+  const max = MAX; // 서버와 같이 정답표 장수 × 10(잎 110 · 딸기 100)
   await page.route("**/api/battle", (route) => {
     const req = route.request();
     if (req.method() !== "POST") return route.fulfill({ json: { rows, max } });
@@ -162,7 +166,7 @@ test("AI 성능 대결: 내 두 모델이 시험지를 한 장씩 풀고, 판정
     const leaf = scoreExam(BATTLE_ANSWERS.leaf, body.leaf);
     const ripeness = scoreExam(BATTLE_ANSWERS.ripeness, body.ripeness);
     const score = leaf.score + ripeness.score;
-    rows = [...rows, { room: 1, score, leaf_score: leaf.score, ripe_score: ripeness.score, correct: 8, held: 0, wrong: 11, updated_at: "2026-10-24T01:05:00Z" }];
+    rows = [...rows, { room: 1, score, leaf_score: leaf.score, ripe_score: ripeness.score, correct: 8, held: 0, wrong: 13, updated_at: "2026-10-24T01:05:00Z" }];
     return route.fulfill({ json: { score, max, leaf, ripeness, saved: true, best: true } });
   });
   await seedModels(page, { leaf: [10, 0], ripeness: [0, 0, 10] });
@@ -171,18 +175,19 @@ test("AI 성능 대결: 내 두 모델이 시험지를 한 장씩 풀고, 판정
   await skipIfNoDb(page);
   await expect(page.getByText("잎 모델 · 준비됨")).toBeVisible();
   await expect(page.getByText("딸기 모델 · 준비됨")).toBeVisible();
-  await expect(page.getByRole("img", { name: /시험 사진/ })).toHaveCount(19);
-  await expect(page.getByText("63.16점 / 100점")).toBeVisible(); // 다른 방 순위가 먼저 보인다
+  await expect(page.getByRole("img", { name: /시험 사진/ })).toHaveCount(21);
+  await expect(page.getByText("57.14점 / 100점")).toBeVisible(); // 다른 방 순위가 먼저 보인다
 
   await page.getByRole("button", { name: "대결 시작" }).click();
-  await expect(page.getByText(/^판정 중 \d+ \/ 19$/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^판정 중 \d+ \/ 21$/)).toBeVisible({ timeout: 60_000 });
   const status = page.getByRole("status").filter({ hasText: "점 / 100점" });
-  await expect(status).toContainText("42.11점 / 100점", { timeout: 90_000 });
-  await expect(status).toContainText("잎 50.00 / 100 · 딸기 33.33 / 100");
+  // 범위 검사가 꺼진 가짜 모델이라 키트 사진(정답 none)도 판정해 틀림: 잎 50/110 · 딸기 30/100 → 80/210
+  await expect(status).toContainText("38.10점 / 100점", { timeout: 90_000 });
+  await expect(status).toContainText("잎 45.45 / 100 · 딸기 30.00 / 100");
   await expect(status).toContainText("최고 점수 갱신");
-  await expect(status).toContainText("우리 방 최고 42.11점 · 2위");
+  await expect(status).toContainText("우리 방 최고 38.10점 · 2위");
 
-  // 판정만 보낸다: 자리 코드 토큰, 잎 10장 모두 건강한 잎, 딸기 9장 모두 다 익음
+  // 판정만 보낸다: 자리 코드 토큰, 잎 11장 모두 건강한 잎, 딸기 10장 모두 다 익음
   expect(posts).toHaveLength(1);
   expect(posts[0]).toEqual({
     room: 1, token: fakeRoomToken(),
@@ -190,16 +195,16 @@ test("AI 성능 대결: 내 두 모델이 시험지를 한 장씩 풀고, 판정
     ripeness: BATTLE_ANSWERS.ripeness.map(() => ({ cls: "ripe", hold: false })),
   });
   // 사진마다 판정 이름(⑧ 진단과 같은 이름·상한)과 맞힘·틀림 표시, 정답 낱말은 없다
-  await expect(page.getByText("건강한 잎 99.9%")).toHaveCount(10);
-  await expect(page.getByText("다 익음 99.9%")).toHaveCount(9);
+  await expect(page.getByText("건강한 잎 99.9%")).toHaveCount(11);
+  await expect(page.getByText("다 익음 99.9%")).toHaveCount(10);
   await expect(page.getByText("맞힘", { exact: true })).toHaveCount(8);
-  await expect(page.getByText("틀림", { exact: true })).toHaveCount(11);
+  await expect(page.getByText("틀림", { exact: true })).toHaveCount(13);
   await expect(page.getByText(/^정답 /)).toHaveCount(0);
   // 순위: 5번 방 1위, 우리 방 2위
   const ranking = page.locator("section", { has: page.getByRole("heading", { name: "방별 순위" }) }).getByRole("listitem");
   await expect(ranking).toHaveCount(2);
-  await expect(ranking.nth(0)).toContainText("1위5번 방63.16점 / 100점");
-  await expect(ranking.nth(1)).toContainText("2위1번 방42.11점 / 100점");
+  await expect(ranking.nth(0)).toContainText("1위5번 방57.14점 / 100점");
+  await expect(ranking.nth(1)).toContainText("2위1번 방38.10점 / 100점");
   await expect(page.getByRole("button", { name: "다시 도전" })).toBeEnabled();
 });
 
@@ -212,7 +217,7 @@ test("AI 성능 대결: 딸기 모델만 있으면 잎은 보내지 않는다(nu
     const body = route.request().postDataJSON();
     posts.push(body);
     const ripeness = scoreExam(BATTLE_ANSWERS.ripeness, body.ripeness);
-    return route.fulfill({ json: { score: ripeness.score, max: { leaf: 100, ripeness: 90 }, leaf: null, ripeness, saved: false, tableMissing: true } });
+    return route.fulfill({ json: { score: ripeness.score, max: MAX, leaf: null, ripeness, saved: false, tableMissing: true } });
   });
   await seedModels(page, { ripeness: [10, 0, 0] });
   await page.goto("/control/battle");
@@ -220,11 +225,11 @@ test("AI 성능 대결: 딸기 모델만 있으면 잎은 보내지 않는다(nu
   await expect(page.getByText("잎 모델 · 없음")).toBeVisible();
   await page.getByRole("button", { name: "대결 시작" }).click();
   const status = page.getByRole("status").filter({ hasText: "점 / 100점" });
-  await expect(status).toContainText("15.79점 / 100점", { timeout: 90_000 });
-  await expect(status).toContainText("잎 - / 100 · 딸기 33.33 / 100");
+  await expect(status).toContainText("14.29점 / 100점", { timeout: 90_000 }); // 30 / 210
+  await expect(status).toContainText("잎 - / 100 · 딸기 30.00 / 100");
   await expect(status).toContainText("순위표가 아직 없어 점수만 보여요.");
   expect(posts[0]).toMatchObject({ leaf: null });
-  expect((posts[0].ripeness as object[]).length).toBe(9);
+  expect((posts[0].ripeness as object[]).length).toBe(10);
 });
 
 // 채점 요청이 서버 문제(502)로 실패하면 인터넷 탓을 하지 않고 선생님께 알리게 하고, 그 문구는 언어를 바꾸면 따라 바뀐다(태윤 L7).
@@ -250,13 +255,13 @@ test("AI 성능 대결: 채점 서버 502·순위 못 읽음 문구 · 「채점
   await page.getByRole("button", { name: "대결 시작" }).click();
   await expect(page.getByText("채점 서버에 닿지 못했어요. 선생님께 알려요.")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("인터넷을 확인", { exact: false })).toHaveCount(0);
-  await expect(page.getByText("판단보류 · 학습 범위 밖", { exact: true })).toHaveCount(10);
-  await expect(page.getByText("학습한 사진들과 많이 달라 판단하지 않았어요.")).toHaveCount(10);
+  await expect(page.getByText("판단보류 · 학습 범위 밖", { exact: true })).toHaveCount(11);
+  await expect(page.getByText("학습한 사진들과 많이 달라 판단하지 않았어요.")).toHaveCount(11);
   await page.getByRole("button", { name: "Switch to English" }).click();
   await expect(page.getByText("Couldn't reach the scoring server. Tell your teacher.")).toBeVisible();
   await expect(page.getByText("Scoring: correct 10 · hold 7 · wrong 0", { exact: false })).toBeVisible();
   await expect(page.getByText("Couldn't load the ranking.")).toBeVisible();
-  await expect(page.getByText("Too different from the training photos, so the model didn't judge.")).toHaveCount(10);
+  await expect(page.getByText("Too different from the training photos, so the model didn't judge.")).toHaveCount(11);
 });
 
 test("AI 성능 대결: STEP 4 전에는 잠김 · 자리 코드 전·모델이 없으면 시작 못 함 · 375px 가로 넘침 없음 · 접근성 · 정답이 화면 스크립트에 없다", async ({ page }) => {
@@ -434,8 +439,8 @@ test("AI 성능 대결 설명: 규칙·판단보류 기준이 점수에 주는 �
   await page.route("**/api/tune-limit", (route) => route.fulfill({ json: { minutes: 10 } }));
   await page.goto("/control/battle/intro");
   await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
-  await expect(page.getByText("잎 사진 10장과 딸기 사진 9장이에요. 학습 견본에 없는 사진이에요.")).toBeVisible();
-  await expect(page.getByText("190점을 100점 만점으로 환산해 소수 둘째 자리까지 보여요.", { exact: false })).toBeVisible();
+  await expect(page.getByText("잎 시험지 11장과 딸기 시험지 10장이에요. 학습 견본에 없는 사진이고, 시험지마다 잎·딸기가 아닌 사진(학습 범위 밖)이 1장 섞여 있어요.")).toBeVisible();
+  await expect(page.getByText("판정하면 틀림이라 100점은 나오지 않아요. 210점을 100점 만점으로 환산해 소수 둘째 자리까지 보여요.", { exact: false })).toBeVisible();
   await expect(page.getByText("틀릴 사진이 보류되면 0점 대신 7점, 맞힐 사진이 보류되면 10점 대신 7점이에요.", { exact: false })).toBeVisible();
   await expect(page.getByText("10분 동안 판단보류 기준", { exact: false })).toBeVisible(); // 선생님이 고른 시간
   await expect(page.getByRole("link", { name: "내 AI 성능 검토하기" })).toHaveAttribute("href", "/control/battle/tune");
@@ -461,13 +466,13 @@ test("내 AI 성능 검토하기: 저장된 모델부터 채점 → 기준만 �
   await seedModels(page, { leaf: [2, 0] });
   await page.goto("/control/battle/tune");
   await expect(page.getByRole("heading", { name: "내 AI 성능 검토하기" })).toBeVisible();
-  await expect(page.getByText("평가 사진(잎 20장 · 딸기 15장)을 대결과 같은 규칙으로 채점해요.", { exact: false })).toBeVisible();
+  await expect(page.getByText("평가 사진(잎 21장 · 딸기 16장, 잎·딸기가 아닌 사진 1장씩 포함)을 대결과 같은 규칙으로 채점해요.", { exact: false })).toBeVisible();
   await expect(page.getByRole("timer")).toContainText(/남은 시간 [45]:\d\d/);
-  // 평가 묶음 잎 10·10 → 모두 건강한 잎으로 판정: 맞힘 10 · 틀림 10 = 100 / 200 → 50.00
-  await expect(page.getByText("50.00점 / 100점").first()).toBeVisible({ timeout: 90_000 });
+  // 평가 묶음 잎 10·10 + 키트 1 → 모두 건강한 잎으로 판정(가짜 모델은 범위 검사 꺼짐): 맞힘 10 · 틀림 11 = 100 / 210 → 47.62
+  await expect(page.getByText("47.62점 / 100점").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole("cell", { name: "STEP 2 모델" }).first()).toBeVisible();
 
-  // 기준 90% → 모두 판단보류: 7 × 20 = 140 / 200 → 70.00. 더 높아 대결에 쓰는 모델로 저장된다
+  // 기준 90% → 모두 판단보류: 7 × 21 = 147 / 210 → 70.00. 더 높아 대결에 쓰는 모델로 저장된다
   await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").first().fill("90");
   await expect(page.getByText("90.0%").first()).toBeVisible();
   await page.getByRole("button", { name: "기준만 바꿔 다시 평가하기" }).first().click();
@@ -477,7 +482,7 @@ test("내 AI 성능 검토하기: 저장된 모델부터 채점 → 기준만 �
   expect(meta).toMatchObject({ holdThreshold: 90, reviewScore: "70.00", classNames: ["건강한 잎", "병해 잎"] });
   expect(meta.scope).toBeTruthy();
 
-  // 기준 60% → 다시 50.00: 최고 점수(70.00)를 못 넘어 저장된 기준은 90 그대로
+  // 기준 60% → 다시 47.62: 최고 점수(70.00)를 못 넘어 저장된 기준은 90 그대로
   await page.getByLabel("판단보류 기준 신뢰도 (50~95%)").first().fill("60");
   await page.getByRole("button", { name: "기준만 바꿔 다시 평가하기" }).first().click();
   await expect(page.getByText("최고 점수를 넘지 못해 대결에 쓰는 모델은 그대로예요.").first()).toBeVisible({ timeout: 30_000 });
@@ -485,7 +490,7 @@ test("내 AI 성능 검토하기: 저장된 모델부터 채점 → 기준만 �
   const log = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_tune_log:1")!).leaf);
   expect(log.map((r: { kind: string; threshold: number; score: number; best: boolean }) => [r.kind, r.threshold, r.score, r.best])).toEqual([
     ["step2", 75, 100, true],
-    ["threshold", 90, 140, true],
+    ["threshold", 90, 147, true],
     ["threshold", 60, 100, false],
   ]);
 
@@ -498,7 +503,7 @@ test("내 AI 성능 검토하기: 저장된 모델부터 채점 → 기준만 �
   await page.goto("/control/yolo");
   await expect(page.locator("#model-status-leaf")).toHaveText("검토 모델 70.00점 · 마침", { timeout: 60_000 }); // 방 상태에 잎 카메라 판정이 있어 「· 마침」
 
-  // 대결 화면은 그대로인데, 저장된 기준(90%)으로 판정해 잎 10장 모두 보류로 보낸다
+  // 대결 화면은 그대로인데, 저장된 기준(90%)으로 판정해 잎 11장 모두 보류로 보낸다
   await page.goto("/control/battle");
   await skipIfNoDb(page);
   await page.getByRole("button", { name: "대결 시작" }).click();
@@ -510,10 +515,10 @@ test("내 AI 성능 검토하기: 견본 + 예비 사진 N장으로 실제로 �
   test.setTimeout(300_000);
   const tfjsFallback = watchTfjsFallback(page);
   await openBattlePage(page);
-  await seedModels(page, { ripeness: [0, 0, 2] }); // 딸기: 늘 「다 익음」 → 평가 15장 중 5장만 맞힘 = 50 / 150 → 33.33
+  await seedModels(page, { ripeness: [0, 0, 2] }); // 딸기: 늘 「다 익음」 → 평가 16장(키트 1 포함) 중 5장만 맞힘 = 50 / 160 → 31.25
   await page.goto("/control/battle/tune");
   await page.getByRole("tab", { name: "딸기 모델" }).click();
-  await expect(page.getByText("33.33점 / 100점").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("31.25점 / 100점").first()).toBeVisible({ timeout: 90_000 });
   await page.getByLabel("예비 사진 더하기 (0~150)").last().fill("4");
   await expect(page.getByText("클래스마다 4장").first()).toBeVisible();
   await page.getByLabel("반복 횟수 (epoch) (5~30)").last().fill("10");
@@ -648,6 +653,6 @@ test("예비 사진·평가 묶음: 장 수, 견본·대결 시험지와 같은 
     const dist = (a: number[], b: number[]) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
     return T.map((t, i) => Math.min(...K.map((k) => dist(k, t)), ...T.filter((_, j) => j !== i).map((u) => dist(u, t))));
   }, { known, tune });
-  expect(nearest).toHaveLength(750 + 35);
+  expect(nearest).toHaveLength(750 + 37);
   expect(Math.min(...nearest)).toBeGreaterThan(30);
 });

@@ -12,7 +12,7 @@ import { StationShell } from "../../stationShell";
 import { useTestMode } from "@/lib/testMode";
 import { useLang } from "@/lib/lang";
 import { EXAM_POINTS } from "@/lib/examScore";
-import { BATTLE_PHOTOS } from "../battleApi";
+import { BATTLE_OUT_OF_SCOPE, BATTLE_PHOTOS } from "../battleApi";
 import { DEFAULT_TUNE_MINUTES, fetchTuneMinutes } from "../tuneLimit";
 import { FlaskConical, Swords } from "lucide-react";
 
@@ -25,8 +25,8 @@ const COPY = {
     title: "AI 성능 대결",
     lead: "내 잎 모델과 딸기 모델이 모든 방과 같은 시험지를 풀고 점수를 겨뤄요.",
     rules: [
-      ["시험지", `잎 사진 ${LEAF}장과 딸기 사진 ${FRUIT}장이에요. 학습 견본에 없는 사진이에요.`],
-      ["채점", `맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점이에요. ${MAX}점을 100점 만점으로 환산해 소수 둘째 자리까지 보여요.`],
+      ["시험지", `잎 시험지 ${LEAF}장과 딸기 시험지 ${FRUIT}장이에요. 학습 견본에 없는 사진이고, 시험지마다 잎·딸기가 아닌 사진(학습 범위 밖)이 ${BATTLE_OUT_OF_SCOPE}장 섞여 있어요.`],
+      ["채점", `맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점이에요. 잎·딸기가 아닌 사진은 판단보류하면 ${EXAM_POINTS.hold}점, 판정하면 틀림이라 100점은 나오지 않아요. ${MAX}점을 100점 만점으로 환산해 소수 둘째 자리까지 보여요.`],
       ["판단보류 기준", `신뢰도가 기준보다 낮으면 판단보류예요. 틀릴 사진이 보류되면 ${EXAM_POINTS.wrong}점 대신 ${EXAM_POINTS.hold}점, 맞힐 사진이 보류되면 ${EXAM_POINTS.ok}점 대신 ${EXAM_POINTS.hold}점이에요.`],
       ["순위", "여러 번 할 수 있고, 방마다 가장 높은 점수가 순위에 남아요."],
     ] as [string, string][],
@@ -45,8 +45,8 @@ const COPY = {
     title: "AI performance battle",
     lead: "Your leaf and ripeness models take the same test sheet as every room and compete on score.",
     rules: [
-      ["Test sheet", `${LEAF} leaf photos and ${FRUIT} strawberry photos, none of them in the training samples.`],
-      ["Scoring", `Correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}. The ${MAX} points are scaled to 100, shown to two decimal places.`],
+      ["Test sheet", `A leaf sheet of ${LEAF} and a strawberry sheet of ${FRUIT}, none of them in the training samples. Each sheet has ${BATTLE_OUT_OF_SCOPE} photo that is neither a leaf nor a strawberry (outside the training range).`],
+      ["Scoring", `Correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}. A photo that is neither a leaf nor a strawberry scores ${EXAM_POINTS.hold} if held and counts as wrong if judged, so 100 can't be reached. The ${MAX} points are scaled to 100, shown to two decimal places.`],
       ["Hold threshold", `Below the threshold confidence the model holds. A held photo it would have got wrong scores ${EXAM_POINTS.hold} instead of ${EXAM_POINTS.wrong}; one it would have got right scores ${EXAM_POINTS.hold} instead of ${EXAM_POINTS.ok}.`],
       ["Ranking", "You can go as many times as you like. Each room's best score stays on the ranking."],
     ] as [string, string][],

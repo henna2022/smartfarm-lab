@@ -43,7 +43,7 @@ const COPY = {
   ko: {
     title: "내 AI 성능 검토하기",
     desc: (leaf: number, fruit: number) =>
-      `평가 사진(잎 ${leaf}장 · 딸기 ${fruit}장)을 대결과 같은 규칙으로 채점해요. 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점, 100점 만점으로 환산해요. 점수가 가장 높은 모델과 기준이 대결에 쓰여요.`,
+      `평가 사진(잎 ${leaf}장 · 딸기 ${fruit}장, 잎·딸기가 아닌 사진 1장씩 포함)을 대결과 같은 규칙으로 채점해요. 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점, 100점 만점으로 환산해요. 점수가 가장 높은 모델과 기준이 대결에 쓰여요.`,
     left: (t: string) => `남은 시간 ${t}`,
     limit: (m: number) => `제한 시간 ${m}분`,
     timeUp: "제한 시간이 지났어요. 대결을 시작해요.",
@@ -104,7 +104,7 @@ const COPY = {
   en: {
     title: "Review my AI",
     desc: (leaf: number, fruit: number) =>
-      `Scores the evaluation photos (${leaf} leaf · ${fruit} strawberry) with the battle rules: correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}, scaled to 100. The model and threshold with the highest score are used in the battle.`,
+      `Scores the evaluation photos (${leaf} leaf · ${fruit} strawberry, each set with 1 photo that is neither) with the battle rules: correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}, scaled to 100. The model and threshold with the highest score are used in the battle.`,
     left: (t: string) => `Time left ${t}`,
     limit: (m: number) => `Time limit ${m} min`,
     timeUp: "Time is up. Start the battle.",

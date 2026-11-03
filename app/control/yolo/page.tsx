@@ -12,7 +12,7 @@
 //   ▸ 잎 질병·딸기 익음 두 모드를 한 STEP 안에서 둘 다 학습한다. 모델은 방·모드별 IndexedDB 저장이라
 //     모드를 바꿔도 다른 모드의 모델은 남는다(lib/trainer). 위저드 위치도 모드마다 따로 둔다.
 //   ▸ 화면 구성: StepWizard(공용) — 세부 단계를 한 화면에 하나씩 크게 보여준다.
-//     잎: ① 견본 데이터 → ② 웹캠으로 내 사진 찍기(선택 · 건강한 잎 4장까지) → ③ 시험 문제 고르기(학습·검증·시험) → ④ 학습
+//     잎: ① 견본 데이터 → ② 웹캠으로 내 사진 찍기(선택 · 건강한 잎·병해 잎을 골라 클래스마다 4장까지) → ③ 시험 문제 고르기(학습·검증·시험) → ④ 학습
 //     → ⑤ 시험 평가(홀드아웃) → ⑥ 데이터 양과 라벨 실험(양·라벨 오염 비교) → ⑦ 판단보류 기준 실험 → ⑧ 진단
 //     → ⑨ 데이터 편향 찾기 → ⑩ 카메라 판정
 //     딸기: ① ~ ⑤(② 는 단계마다 2장까지) → ⑥ 카메라 판정 — 데이터 실험은 시간상 잎 모드에서만 한다
@@ -140,13 +140,11 @@ function diagnosisOf(pred: Prediction, isRipeness: boolean, classNames: readonly
   const percent = isRipeness && (!pred.hold || pred.range) ? ripenessPercent(pred.probs) : null; // 판단보류면 익음 점수를 보이지 않는다
   return { label: percent === null ? label : `${label}${ripenessSuffix(percent)}`, percent };
 }
-// ② 웹캠 단계에서 클래스마다 직접 찍어야 하는 장수 — 전원이 데이터 만드는 과정을
-// 손으로 겪게 하려고 둔 게이트다(견본만으로는 통과되지 않는다). 0 이면 그 클래스는 직접 찍지 않는다.
-//   잎 모드는 건강한 잎만 4장: 학생에게 있는 건 건강한 모종뿐이라 병해 칸을 자기 모종으로 채우면
-//   라벨이 틀리고, STEP 4 에서 그 모종을 병해로 잡는다. 병해는 견본으로 배운다.
-//   (2026-10-17 측정 30회, ⑨ 뒤 모델, 웹캠처럼 바꾼 AI Hub 건강한 잎: 모종을 건강으로 46~57% → 87~89%,
-//   병해 오판 7.5~14.8% → 0.3~1.2%. docs/reports/잎_병해_모종판정_측정_20261017.md)
-const camQuota = (isRipeness: boolean, key: ClassKey) => (isRipeness ? 2 : key === "healthy" ? 4 : 0);
+// ② 웹캠 단계에서 클래스마다 직접 찍어 더하는 장수(선택, 진행 배지의 분모). 모든 클래스를 직접 찍을 수 있다.
+//   잎 모드는 2026-11-03 본인 요청으로 건강한 잎·병해 잎을 학생이 골라 찍는다(클래스마다 4장까지) — 교실 모종 상태가
+//   나빠 「건강한 잎」만 찍게 하면 라벨이 틀렸다. 예전(10-17~11-02)에는 건강한 잎만 4장이었다
+//   (그때 측정: docs/reports/잎_병해_모종판정_측정_20261017.md).
+const camQuota = (isRipeness: boolean) => (isRipeness ? 2 : 4);
 // ② 견본과 너무 다른 사진(빈 화면·키트 등)이 연속으로 이만큼 막히면 견본으로 이어 가게 잠금을 푼다 — 수업이 멈추지 않게.
 //   진짜 사진이 연속 5번 막힐 확률은 측정상 0.3% 남짓(잎이 많이 섞인 먼 딸기 사진이 한 번 막힐 확률 32%)
 const CAM_MISS_LIMIT = 5;
@@ -1999,14 +1997,14 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   ).length;
   const gradedPct = gradedCount > 0 ? Math.round((gradedCorrect / gradedCount) * 1000) / 10 : 0;
   // ⑤ 참고 수치(같은 견본 30회 평균)와 견줄 수 있는가 — 측정과 다른 점을 하나만 골라 말한다.
-  //   필수 웹캠 사진(camQuota 장)은 평소 흐름이라 같은 조건으로 본다(보고서에 적힌 차이).
+  //   ② 웹캠 사진(클래스마다 camQuota 장까지)은 평소 흐름이라 같은 조건으로 본다(보고서에 적힌 차이).
   const ref = taskDef.reference;
   // 과거 견본 측정의 최저 점수로 현재 모델의 이상 여부를 판정하지 않는다(과거 최저~최고는 새 실험의 정상 범위가 아니다).
   const setupDiffers = trainedSetup.epochs !== ref.epochs || trainedSetup.learningRate !== ref.learningRate;
   const refDiff =
     trainedSetup.epochs !== ref.epochs || trainedSetup.learningRate !== ref.learningRate
       ? "settings"
-      : CLASS_DEFS.some((c) => samples[c.key].filter((s) => s.source !== "견본").length > camQuota(isRipeness, c.key))
+      : CLASS_DEFS.some((c) => samples[c.key].filter((s) => s.source !== "견본").length > camQuota(isRipeness))
       ? "photos"
       : holdout.length !== ref.tests || holdout.some((h) => h.sample.source !== "견본")
       ? "tests"
@@ -2045,7 +2043,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
   const camShots = (key: ClassKey) =>
     samples[key].filter((s) => s.source === "웹캠").length;
   // 직접 찍는 클래스만(잎 모드는 건강한 잎 하나) — 진행 배지·캡처 버튼이 이것만 보여 준다
-  const camClasses = CLASS_DEFS.filter((c) => camQuota(isRipeness, c.key) > 0);
+  const camClasses = CLASS_DEFS;
 
   // ③ 게이트 — 클래스마다 시험 문제 ≥1장, 남는 학습용 ≥MIN_PER_CLASS-1(=3)장
   // (canTrain 위에서 계산한 holdoutReadyForTrain 과 동일 조건 — 하나로 유지)
@@ -2314,7 +2312,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epoch"
                   desc="학습 사진을 한 번씩 다 보면 1 epoch이에요. epoch 15면 학습 사진 전체를 15번 되풀이해 봐요."
                 />
-                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "300장(단계마다 100장)을 학습·검증·시험으로 나눈 학습 사진 180장" : "200장을 학습·검증·시험으로 나눈 학습 사진 120장"}으로도 학습할 수 있어요(② 내 사진을 찍으면 {isRipeness ? "6" : "4"}장 더). 사진이 적으면 높은 정확도가 보장되지는 않아요.
+                 만큼 반복 학습시켜요. 그래서 견본 {isRipeness ? "300장(단계마다 100장)을 학습·검증·시험으로 나눈 학습 사진 180장" : "200장을 학습·검증·시험으로 나눈 학습 사진 120장"}으로도 학습할 수 있어요(② 내 사진을 찍으면 클래스마다 {isRipeness ? "2" : "4"}장까지 더). 사진이 적으면 높은 정확도가 보장되지는 않아요.
               </>,
               <>
                 <b>MobileNet</b>, already trained on about 1.28 million photos, turns each photo&apos;s
@@ -2328,7 +2326,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   word="epochs"
                   desc="One pass over every training photo is 1 epoch. With 15 epochs, the model goes over all the training photos 15 times."
                 />
-                . That&apos;s why training works with just {isRipeness ? "180 training photos plus your 6 photos (the 300 samples, 100 per stage, are split into training, validation and test)" : "120 training photos plus your 4 photos (the 200 samples are split into training, validation and test)"}. With few photos, high accuracy isn&apos;t guaranteed.
+                . That&apos;s why training works with just {isRipeness ? "180 training photos (the 300 samples, 100 per stage, are split into training, validation and test), plus up to 2 of your own photos per class from step 2" : "120 training photos (the 200 samples are split into training, validation and test), plus up to 4 of your own photos per class from step 2"}. With few photos, high accuracy isn&apos;t guaranteed.
               </>
             )}
           </ConceptCard>
@@ -2452,8 +2450,8 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           )
         : pick(
             lang,
-            "내 딸기 모종을 4장까지 찍어 건강한 잎에 더할 수 있어요. 찍지 않으면 견본만으로 배워요.",
-            "You can shoot up to 4 photos of your strawberry plant and add them to Healthy leaf. Without them, the model learns from the samples only."
+            "내 딸기 모종 잎을 보고 건강한 잎이나 병해 잎을 골라 찍어요. 클래스마다 4장까지 학습 데이터에 더하고, 찍지 않으면 견본만으로 배워요.",
+            "Look at your strawberry plant's leaves and shoot each one as Healthy or Diseased. Up to 4 per class are added to the training data; without them, the model learns from the samples only."
           ),
       content: (
         <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm grid min-w-0 gap-5 break-keep lg:grid-cols-2 lg:items-start">
@@ -2467,7 +2465,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
               </span>
               {camClasses.map((cls) => {
                 const n = camShots(cls.key);
-                const ok = n >= camQuota(isRipeness, cls.key);
+                const ok = n >= camQuota(isRipeness);
                 return (
                   <span
                     key={cls.key}
@@ -2475,7 +2473,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                       ok ? "bg-g5 text-g1" : "bg-bg-main text-txt3 border border-brd"
                     }`}
                   >
-                    {clsName(cls, lang)} {n}/{camQuota(isRipeness, cls.key)}
+                    {clsName(cls, lang)} {n}/{camQuota(isRipeness)}
                   </span>
                 );
               })}
@@ -4768,7 +4766,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
             </DoneNote>
           )}
           {cameraJudgedHere && !otherJudged && (
-              // 다른 모드는 아직 — 바로 가는 단추(H5). 하지 않아도 STEP 2 는 끝난다
+              // 다른 모드는 아직 — 바로 가는 단추(H5). 하지 않아도 STEP 2 는 끝난다(딸기 익음은 부가 활동, 단추에 「선택」)
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <button
                   type="button"
@@ -4777,7 +4775,7 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
                   }}
                   className="text-sm font-extrabold text-g1 border-2 border-g1 rounded-xl px-4 py-2 hover:bg-g5"
                 >
-                  {isRipeness ? pick(lang, "잎 질병 모드로 가기", "Go to leaf disease mode") : pick(lang, "딸기 익음 모드로 가기", "Go to strawberry ripeness mode")}
+                  {isRipeness ? pick(lang, "잎 질병 모드로 가기", "Go to leaf disease mode") : pick(lang, "딸기 익음 모드도 해 보기(선택)", "Try strawberry ripeness mode too (optional)")}
                 </button>
               </div>
           )}
@@ -4947,8 +4945,9 @@ function YoloStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey | n
           }}
           steps={steps}
           finish={{
-            href: "/control",
-            label: pick(lang, "STEP 2 끝 · 실습실로 ›", "STEP 2 done · Back to the lab ›"),
+            // 딸기 익음은 부가 활동이라(2026-11-03 본인) 한 모드를 마치면 바로 STEP 3 로 간다
+            href: "/control/sensor",
+            label: pick(lang, "STEP 2 끝 · STEP 3로 ›", "STEP 2 done · On to STEP 3 ›"),
             ready: active,
             hint: pick(lang, "잎이나 딸기 카메라 판정을 마치면 열려요", "Opens after a camera check in leaf or strawberry mode"),
           }}

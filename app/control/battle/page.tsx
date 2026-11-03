@@ -22,7 +22,7 @@ import { eduConfigured } from "@/lib/eduSupabase";
 import { OUT_OF_SCOPE_NOTE, TASK_DEFS, judgementLabel } from "@/lib/leafModelConstants";
 import { EXAM_POINTS, score100, type ExamMark, type ExamMode } from "@/lib/examScore";
 import { useLang, type Lang } from "@/lib/lang";
-import { BATTLE_PHOTOS, fetchBattle, postBattle, rankOf, sortBattle, type BattleMax, type BattleResult, type BattleRow } from "./battleApi";
+import { BATTLE_OUT_OF_SCOPE, BATTLE_PHOTOS, fetchBattle, postBattle, rankOf, sortBattle, type BattleMax, type BattleResult, type BattleRow } from "./battleApi";
 import { Circle, Play, RotateCcw, Swords, Triangle, Trophy, X } from "lucide-react";
 
 const MODES: ExamMode[] = ["leaf", "ripeness"];
@@ -35,7 +35,7 @@ type Sheets = Record<ExamMode, Judged[] | null>;
 const COPY = {
   ko: {
     title: "AI 성능 대결",
-    info: `잎 사진 ${BATTLE_PHOTOS.leaf.length}장 · 딸기 사진 ${BATTLE_PHOTOS.ripeness.length}장 · 채점: 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점 · 100점 만점으로 환산`,
+    info: `잎 시험지 ${BATTLE_PHOTOS.leaf.length}장 · 딸기 시험지 ${BATTLE_PHOTOS.ripeness.length}장(시험지마다 잎·딸기가 아닌 사진 ${BATTLE_OUT_OF_SCOPE}장) · 채점: 맞힘 ${EXAM_POINTS.ok}점 · 판단보류 ${EXAM_POINTS.hold}점 · 틀림 ${EXAM_POINTS.wrong}점 · 100점 만점으로 환산`,
     model: { leaf: "잎 모델", ripeness: "딸기 모델" } as Record<ExamMode, string>,
     ready: "준비됨",
     none: "없음",
@@ -74,7 +74,7 @@ const COPY = {
   },
   en: {
     title: "AI performance battle",
-    info: `${BATTLE_PHOTOS.leaf.length} leaf photos · ${BATTLE_PHOTOS.ripeness.length} strawberry photos · Scoring: correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong} · scaled to 100`,
+    info: `Leaf sheet ${BATTLE_PHOTOS.leaf.length} · strawberry sheet ${BATTLE_PHOTOS.ripeness.length} (each has ${BATTLE_OUT_OF_SCOPE} photo that is neither a leaf nor a strawberry) · Scoring: correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong} · scaled to 100`,
     model: { leaf: "Leaf model", ripeness: "Ripeness model" } as Record<ExamMode, string>,
     ready: "ready",
     none: "none",

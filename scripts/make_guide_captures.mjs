@@ -154,7 +154,7 @@ const ANSWERS = (() => {
 })();
 const BATTLE_MAX = { leaf: ANSWERS.leaf.length * 10, ripeness: ANSWERS.ripeness.length * 10 };
 let battleRows = [
-  [3, 100, 77],   // 점수는 맞힘 10 · 판단보류 7 로 나올 수 있는 값(잎 10장 · 딸기 9장)
+  [3, 100, 77],   // 점수는 맞힘 10 · 판단보류 7 로 나올 수 있는 값(잎 11장 · 딸기 10장, 시험지마다 키트 사진 1장 포함)
   [12, 97, 77],
   [5, 94, 74],
   [1, 90, 70],
@@ -1087,7 +1087,7 @@ async function main() {
       await page.waitForFunction((t) => document.body.innerText.includes(t), doneText, { timeout: 60_000 });
     };
     await judge("잎 질병 모드를 마쳤어요.");
-    await page.getByRole("button", { name: "딸기 익음 모드로 가기" }).click();
+    await page.getByRole("button", { name: "딸기 익음 모드도 해 보기(선택)" }).click();
     await page.waitForFunction(() => document.body.innerText.includes("웹캠 한 장을 딸기 모델이 판정해요"), null, { timeout: 60_000 });
     await page.evaluate((src) => (window.__camSrc = src), camSample.ripeness);
     await judge("딸기 익음 모드를 마쳤어요.");

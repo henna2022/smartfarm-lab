@@ -5,9 +5,11 @@ import type { ExamMark, ExamMode, ExamPred } from "@/lib/examScore";
 const pad = (i: number) => String(i + 1).padStart(2, "0");
 /** 시험지 사진(scripts/make_battle_sheet.py 가 만든 224px JPEG): 장 수는 서버 정답 수와 같아야 한다 */
 export const BATTLE_PHOTOS: Record<ExamMode, string[]> = {
-  leaf: Array.from({ length: 10 }, (_, i) => `/battle/leaf_${pad(i)}.jpg`),
-  ripeness: Array.from({ length: 9 }, (_, i) => `/battle/fruit_${pad(i)}.jpg`),
+  leaf: Array.from({ length: 11 }, (_, i) => `/battle/leaf_${pad(i)}.jpg`),
+  ripeness: Array.from({ length: 10 }, (_, i) => `/battle/fruit_${pad(i)}.jpg`),
 };
+/** 시험지마다 섞인 학습 범위 밖 사진(잎·딸기가 아닌 키트 사진) 장수 — 판단보류만 7점이라 100점이 나오지 않는다(2026-11-03) */
+export const BATTLE_OUT_OF_SCOPE = 1;
 
 export type BattleRow = {
   room: number;

@@ -842,6 +842,10 @@
    {
     "file": "leaf_20.jpg",
     "cls": "diseased"
+   },
+   {
+    "file": "leaf_21.jpg",
+    "cls": "none"
    }
   ],
   "ripeness": [
@@ -904,6 +908,10 @@
    {
     "file": "fruit_15.jpg",
     "cls": "ripe"
+   },
+   {
+    "file": "fruit_16.jpg",
+    "cls": "none"
    }
   ]
  }
