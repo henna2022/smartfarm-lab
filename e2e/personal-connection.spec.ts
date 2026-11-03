@@ -176,7 +176,8 @@ test("오래된 심박의 센서값은 실제 연결값으로 표시하지 않�
 for (const width of [375, 1440]) {
   test(`개인 키트 연결 ${width}px에서 가로 넘침과 심각한 접근성 위반이 없다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await mockSession(page, { configured: true, device: null });
+    // 키트 세션이 없으면 입장 화면이 먼저 뜬다(입장 화면은 first-page-class-code.spec.ts 가 본다)
+    await mockSession(page, { configured: true, device: kit() });
     await page.goto("/learn/kit");
     await expect(page.getByRole("heading", { name: "내 키트 연결하기" })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);

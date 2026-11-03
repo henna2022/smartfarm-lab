@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { enterPersonal } from "./helpers";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
@@ -44,6 +45,7 @@ async function uploadDataset(page: Page) {
 const forbidden = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page }) => {
+  await enterPersonal(page);
   await page.addInitScript(() => {
     if (!localStorage.getItem("smartfarm_personal_v1")) {
       localStorage.setItem("smartfarm_personal_v1", JSON.stringify({ plant: { cropId: "strawberry", stageId: "unknown" } }));

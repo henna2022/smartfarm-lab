@@ -201,3 +201,15 @@ export async function seedModels(page: Page, models: Partial<Record<ExamMode, nu
     }
   }, [models, room] as const);
 }
+
+/** 개인 학습 화면은 키트 연결코드로 연 세션(쿠키)이 있어야 열린다(입장 화면, reference/FIRST_PAGE.md).
+ *  입장 자체를 보지 않는 시험은 그 세션이 이미 있는 것으로 받는다. */
+export async function enterPersonal(page: Page) {
+  await page.route("**/api/personal/session", (route) =>
+    route.fulfill({
+      json: route.request().method() === "GET"
+        ? { configured: true, device: { id: "sf-test-kit", name: "시험용 키트", lastSeen: null, telemetry: null } }
+        : { ok: true },
+    })
+  );
+}

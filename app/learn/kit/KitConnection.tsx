@@ -5,7 +5,7 @@ import { KitSerial, supportsSerial, validateWifi } from "@/lib/personal/serial";
 import { KIT_CODE_PATTERN, kitIsOnline, normalizeKitCode, type KitSession } from "@/lib/personal/types";
 import styles from "./connection.module.css";
 
-async function api(method = "GET", body?: object) {
+export async function api(method = "GET", body?: object) {
   const response = await fetch("/api/personal/session", {
     method, cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(10000),
     headers: body ? { "Content-Type": "application/json" } : undefined,

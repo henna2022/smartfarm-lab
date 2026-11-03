@@ -1,11 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
-import { blockWrites } from "./helpers";
+import { blockWrites, enterPersonal } from "./helpers";
 
 // 개인 미션은 서버·교실 장치를 조작하지 않는다. 예상치 못한 요청도 전송 전에 막고 실패시킨다.
 const forbiddenRequests = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
+  await enterPersonal(page);
   await page.addInitScript(() => {
     if (!localStorage.getItem("smartfarm_personal_v1")) localStorage.setItem("smartfarm_personal_v1", JSON.stringify({ plant: { cropId: "strawberry", stageId: "unknown" } }));
   });

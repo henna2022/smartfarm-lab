@@ -1,8 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
-// ━━━ 첫 화면 「학교·기관 수업인가요?」 → 수업 코드 → /k/코드 (reference/FIRST_PAGE.md) ━━━
-//   개인 화면은 학교 API 를 부르지 않는다. 이동한 뒤 /k 화면이 부르는 기관 조회만 목으로 받는다.
+// ━━━ 입장 화면: 개인은 키트 연결코드 → 개인 화면, 학교·기관은 수업 코드 → /k/코드 (reference/FIRST_PAGE.md) ━━━
+//   입장 화면은 학교 API 를 부르지 않는다. 이동한 뒤 /k 화면이 부르는 기관 조회만 목으로 받는다.
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+const KIT = "SF0123456789ABCDEF0123456789ABCDEF";
 
 async function watchSchoolApi(page: Page) {
   const calls: string[] = [];
@@ -13,57 +15,93 @@ async function watchSchoolApi(page: Page) {
   return calls;
 }
 
-const seedPlant = (page: Page) =>
-  page.addInitScript(() => localStorage.setItem("smartfarm_personal_v1", JSON.stringify({ plant: { cropId: "strawberry", stageId: "unknown" } })));
+/** 키트 세션 목: POST 가 맞으면 그 뒤 GET 이 키트를 돌려준다 */
+async function kitSession(page: Page, device: boolean) {
+  const state = { device: device ? { id: "sf-test-kit", name: "시험용 키트", lastSeen: null, telemetry: null } : null };
+  const posts: string[] = [];
+  await page.route("**/api/personal/session", async (route) => {
+    const method = route.request().method();
+    if (method === "POST") { posts.push(route.request().postData()!); state.device = { id: "sf-test-kit", name: "시험용 키트", lastSeen: null, telemetry: null }; }
+    await route.fulfill({ json: method === "GET" ? { configured: true, ...state } : { ok: true } });
+  });
+  return posts;
+}
 
-test("작물 고르기 화면에서도 수업 코드 줄이 보이고, 코드를 넣으면 /k/코드로 간다", async ({ page }) => {
+test("키트 연결코드가 맞아야 개인 화면이 열린다", async ({ page }) => {
   const calls = await watchSchoolApi(page);
+  const posts = await kitSession(page, false);
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "스마트팜 실습실에 들어가기" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "어떤 식물을 키우고 있나요?" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "선생님 로그인 ›" })).toHaveAttribute("href", "/t");
+
+  await page.getByLabel("키트 연결코드", { exact: true }).fill("잘못된 코드");
+  await page.getByRole("button", { name: "내 키트 확인" }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("전체를 입력");
+  expect(posts).toEqual([]);
+
+  await page.getByLabel("키트 연결코드", { exact: true }).fill(KIT);
+  await page.getByRole("button", { name: "내 키트 확인" }).click();
   await expect(page.getByRole("heading", { name: "어떤 식물을 키우고 있나요?" })).toBeVisible();
+  expect(JSON.parse(posts[0])).toEqual({ code: KIT });
+  expect(calls).toEqual([]); // 입장 화면·개인 화면은 학교 API 를 부르지 않는다
+});
+
+test("학교·기관은 수업 코드로 /k/코드에 가고, 키트 코드·잘못된 형식은 그 자리에서 안내한다", async ({ page }) => {
+  const calls = await watchSchoolApi(page);
+  await kitSession(page, false);
+  await page.goto("/");
   const line = page.getByRole("button", { name: /학교·기관 수업인가요\?/ });
   await expect(line).toHaveAttribute("aria-expanded", "false");
   await line.click();
   await expect(line).toHaveAttribute("aria-expanded", "true");
-  expect(calls).toEqual([]); // 개인 화면에서는 학교 API 를 부르지 않는다
-  await page.getByLabel("수업 코드").fill("  HANA1 ");
-  await page.getByRole("button", { name: "입장하기" }).click();
-  await expect(page).toHaveURL(/\/k\/hana1$/);
-});
-
-test("키트 코드·잘못된 형식은 그 자리에서 안내하고, 다시 누르면 접힌다", async ({ page }) => {
-  await watchSchoolApi(page);
-  await seedPlant(page);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "오늘은 어떤 발견을 해볼까요?" })).toBeVisible();
-  const line = page.getByRole("button", { name: /학교·기관 수업인가요\?/ });
-  await line.click();
   const code = page.getByLabel("수업 코드");
 
-  await code.fill("SF0123456789ABCDEF0123456789ABCDEF");
+  await code.fill(KIT);
   await page.getByRole("button", { name: "입장하기" }).click();
   await expect(page.locator(".class-entry-error")).toContainText("키트 코드예요.");
-  await expect(page.getByRole("link", { name: "내 키트 연결로 갈까요?" })).toHaveAttribute("href", "/learn/kit");
 
   await code.fill("우리 학교!");
   await page.getByRole("button", { name: "입장하기" }).click();
   await expect(page.locator(".class-entry-error")).toHaveText("수업 코드를 다시 확인해 주세요. 선생님이 알려 준 코드예요.");
   await expect(code).toHaveAttribute("aria-invalid", "true");
-  await expect(page).toHaveURL(/\/$/);
+  expect(calls).toEqual([]);
 
-  await line.click();
-  await expect(line).toHaveAttribute("aria-expanded", "false");
-  await expect(code).toBeHidden();
+  await code.fill("  HANA1 ");
+  await page.getByRole("button", { name: "입장하기" }).click();
+  await expect(page).toHaveURL(/\/k\/hana1$/, { timeout: 60_000 }); // 개발 서버는 /k 를 처음 열 때 컴파일한다
 });
 
-test("오늘 들어간 방이 있으면 맨 위 줄이 돌아가기로 바뀐다", async ({ page }) => {
+test("한 번 들어온 브라우저는 입장 화면 없이 개인 화면을 연다", async ({ page }) => {
+  await kitSession(page, true);
+  await page.addInitScript(() => localStorage.setItem("smartfarm_personal_v1", JSON.stringify({ plant: { cropId: "strawberry", stageId: "unknown" } })));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "오늘은 어떤 발견을 해볼까요?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "스마트팜 실습실에 들어가기" })).toHaveCount(0);
+  await page.goto("/learn/journal");
+  await expect(page.getByRole("heading", { name: "스마트팜 실습실에 들어가기" })).toHaveCount(0);
+});
+
+test("오늘 들어간 학교 방이 있으면 그 기관 입장으로 바로 간다", async ({ page }) => {
   await watchSchoolApi(page);
-  await seedPlant(page);
+  await kitSession(page, false);
   await page.addInitScript((t) => {
     localStorage.setItem("sfl:lab:code", "hana1");
     localStorage.setItem("sfl:hana1:room", JSON.stringify({ room: 7, token: `v2.hana1.7.${t}.sig` }));
   }, today());
   await page.goto("/");
-  const back = page.getByRole("link", { name: /hana1 실습실 · 7번 방으로 돌아가기/ });
-  await expect(back).toHaveAttribute("href", "/k/hana1");
-  await expect(page.getByRole("button", { name: /학교·기관 수업인가요\?/ })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/k\/hana1$/, { timeout: 60_000 }); // 개발 서버는 /k 를 처음 열 때 컴파일한다
+});
+
+test("입장 화면은 375·1440에서 넘치지 않고 심각한 접근성 위반이 없다", async ({ page }) => {
+  await kitSession(page, false);
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.getByRole("button", { name: /학교·기관 수업인가요\?/ }).click();
+    await expect(page.getByLabel("수업 코드")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+  }
 });

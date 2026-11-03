@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { enterPersonal } from "./helpers";
 import { deflateSync } from "node:zlib";
 
 // Synthetic test pixels only: these fixtures do not represent independent leaf photos.
@@ -33,6 +34,7 @@ function fixturePNG(id: number) {
 const forbidden = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page }) => {
+  await enterPersonal(page);
   await page.addInitScript(() => {
     if (!localStorage.getItem("smartfarm_personal_v1")) {
       localStorage.setItem("smartfarm_personal_v1", JSON.stringify({ plant: { cropId: "strawberry", stageId: "unknown" } }));

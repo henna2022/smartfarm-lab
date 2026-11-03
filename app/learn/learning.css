@@ -28,6 +28,99 @@
 .learn-app .plant-setup h1:focus{outline:none}
 .learn-app .plant-setup .plant-setup-intro{margin:12px 0 28px}
 
+/* 입장 화면: 기존 학습 화면과 분리된 카드와 폼. */
+.entry-gate{
+  display:flex;
+  min-height:100vh;
+  min-height:100svh;
+  padding:32px 16px;
+  background:var(--color-bg-alt);
+  color:var(--color-label-normal);
+  font-size:14px;
+  line-height:1.5;
+  word-break:keep-all;
+  overflow-wrap:normal;
+}
+.entry-gate-main{
+  width:100%;
+  max-width:560px;
+  min-width:0;
+  margin:auto;
+  padding:32px;
+  border-radius:12px;
+  background:var(--color-surface);
+}
+.entry-gate-brand{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:28px;
+  font-size:16px;
+  font-weight:700;
+  line-height:1.4;
+}
+.entry-gate-brand small{
+  display:block;
+  margin-top:4px;
+  color:var(--color-label-alternative);
+  font-size:10px;
+  font-weight:500;
+  letter-spacing:.12em;
+}
+.entry-gate-main h1{
+  margin:0 0 8px;
+  color:var(--color-label-strong);
+  font-size:24px;
+  font-weight:700;
+  line-height:1.4;
+  letter-spacing:-.02em;
+}
+.entry-gate-intro{margin:0;color:var(--color-label-neutral);font-size:14px;line-height:1.6}
+.entry-gate-form{margin-top:24px}
+.entry-gate-form>label{display:block;margin-bottom:8px;font-size:14px;font-weight:600}
+.entry-gate-form .class-entry-row{flex-wrap:nowrap}
+.entry-gate .class-entry-row .learn-input{
+  width:100%;
+  min-width:0;
+  height:44px;
+  padding:10px 12px;
+  border:1px solid var(--color-line);
+  border-radius:8px;
+  background:var(--color-surface);
+  color:var(--color-label-normal);
+  font:inherit;
+  font-size:16px;
+}
+.entry-gate .learn-input::placeholder{color:var(--color-label-alternative);opacity:1}
+.entry-gate .class-entry-row .learn-input[aria-invalid="true"]{border-color:var(--color-error-mark-text)}
+.entry-gate-form .class-entry-row>button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  height:44px;
+  white-space:nowrap;
+}
+.entry-gate-form button>svg{flex-shrink:0}
+.entry-gate-form :disabled{cursor:wait}
+.entry-gate-form button:disabled{background:var(--color-label-neutral);opacity:1}
+.entry-gate :is(input,button,a):focus-visible{outline:2px solid var(--color-primary-readable);outline-offset:3px}
+.entry-gate .class-entry-hint{margin:10px 0 0;color:var(--color-label-neutral);font-size:12px;line-height:1.6}
+.entry-gate .class-entry-error{margin:6px 0 0;color:var(--color-error-mark-text);font-size:13px;line-height:1.6}
+.entry-gate .class-entry{width:100%;margin:24px 0 0}
+.entry-gate-teacher{margin:24px 0 0;text-align:right;font-size:13px}
+.entry-gate-teacher a{display:inline-flex;align-items:center;min-height:32px;color:var(--color-label-neutral);text-decoration:none}
+.entry-gate-teacher a:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:480px){
+  .entry-gate{padding-block:24px}
+  .entry-gate-main{padding:24px}
+  .entry-gate-form .class-entry-row{flex-direction:column;align-items:stretch}
+  .entry-gate-form .class-entry-row .learn-input{flex:0 0 auto}
+  .entry-gate-form .class-entry-row>button{width:100%}
+  .entry-gate .class-entry-form{padding:16px}
+  .entry-gate .class-entry-form .learn-input{flex-basis:120px}
+}
+
 /* 첫 화면 수업 코드 안내와 펼침 칸. */
 .class-entry{
   margin:0 0 24px;

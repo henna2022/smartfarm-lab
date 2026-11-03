@@ -1,24 +1,34 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BookOpen, ChevronRight, FlaskConical, GraduationCap, LayoutDashboard, Leaf, NotebookPen, Package, Sprout } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { BookOpen, ChevronRight, FlaskConical, LayoutDashboard, Leaf, LogOut, NotebookPen, Package, Sprout } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { isStorageLimited, useStorageLimited } from "@/lib/sim";
 import { LESSONS, updateLearning, useLearning } from "@/lib/learning";
 import { getCrop, getCropLesson } from "@/lib/crops";
 import { CropIllustration } from "@/app/components/CropIllustration";
 import { PlantSetup } from "./PlantSetup";
-import { ClassCodeEntry, useTodayClass } from "./ClassCodeEntry";
+import { useTodayClass } from "./ClassCodeEntry";
+import { EntryGate } from "./EntryGate";
+import { api as kitSession } from "./kit/KitConnection";
 
 export function LearnShell({ children, title = "나의 학습" }: { children: React.ReactNode; title?: string }) {
   const path = usePathname();
+  const router = useRouter();
   const progress = useLearning();
   const limited = useStorageLimited();
   const [editing, setEditing] = useState(false);
-  // 수업 코드 줄은 첫 화면·작물 고르기에 늘 보이고, 다른 화면에서는 사이드바로 열었을 때만 보인다
-  const [classOpen, setClassOpen] = useState(false);
+  // 입장: 키트 연결코드로 연 세션(쿠키)이 있어야 개인 화면을 연다. 없으면 입장 화면,
+  //   오늘 학교 방 토큰이 있으면 그 기관 입장(/k/코드)으로 보낸다 (reference/FIRST_PAGE.md)
+  const [entry, setEntry] = useState<"checking" | "gate" | "in">("checking");
   const today = useTodayClass();
-  const openClass = () => { setClassOpen(true); requestAnimationFrame(() => document.getElementById("class-entry")?.scrollIntoView({ block: "nearest" })); };
+  useEffect(() => {
+    let alive = true;
+    kitSession().then((s) => alive && setEntry(s.device ? "in" : "gate"), () => alive && setEntry("gate"));
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => { if (entry === "gate" && today) router.replace(`/k/${today.code}`); }, [entry, today, router]);
+  const leave = () => { void kitSession("DELETE").catch(() => {}).finally(() => setEntry("gate")); };
   const choosing = !progress.plant || editing;
   const crop = progress.plant ? getCrop(progress.plant.cropId) : null;
   const mainRef = useRef<HTMLElement>(null);
@@ -31,6 +41,7 @@ export function LearnShell({ children, title = "나의 학습" }: { children: Re
     wasChoosing.current = choosing;
   }, [choosing]);
   useEffect(() => { isStorageLimited(); }, []);
+  if (entry !== "in") return entry === "gate" && !today ? <EntryGate onEntered={() => setEntry("in")} /> : <div className="learn-app" lang="ko" aria-busy="true" />;
   const links = [{ href: "/", name: "나의 학습", Icon: LayoutDashboard }, { href: "/learn/kit", name: "내 키트 준비", Icon: Package }, { href: "/learn/journal", name: "학습 기록", Icon: NotebookPen }];
   return <div className="learn-app" lang="ko">
     <a className="learn-skip" href="#learning-content">본문으로 바로가기</a>
@@ -39,10 +50,9 @@ export function LearnShell({ children, title = "나의 학습" }: { children: Re
       <div className="workspace-label">나만의 작은 연구실</div>
       <nav aria-label="개인 학습 메뉴">{links.map(({href,name,Icon}) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className={path === href ? "active" : ""}><Icon size={19}/>{name}{path === href && <ChevronRight size={15}/>}</Link>)}</nav>
       <div className="sidebar-course"><span className="eyebrow">MY JOURNEY</span><Sprout size={25}/><strong>작은 실험이<br/>큰 가능성으로.</strong><p>나만의 속도로 한 단계씩<br/>스마트팜을 완성해 보세요.</p><div className="learn-progress"><span style={{width:`${progress.completed.length/LESSONS.length*100}%`}}/></div><small>{progress.completed.length} / {LESSONS.length} 미션 완료</small></div>
-      <div className="sidebar-bottom"><button type="button" onClick={openClass}><GraduationCap size={19}/><span>학교·기관 실습실<small>수업 코드로 들어가기</small></span><ChevronRight size={15}/></button><span>관찰하고, 연결하고, 성장하기.</span></div>
+      <div className="sidebar-bottom"><button type="button" onClick={leave}><LogOut size={19}/><span>나가기<small>다른 코드로 들어가기</small></span><ChevronRight size={15}/></button><span>관찰하고, 연결하고, 성장하기.</span></div>
     </aside>
-    <div className="learn-body"><header className="learn-header"><span><BookOpen size={16}/> 개인 학습 <ChevronRight size={14}/><b>{title}</b></span><button type="button" className="mobile-classroom" onClick={openClass}>수업 참여<ChevronRight size={13}/></button><span className="personal-tag"><span/> {limited ? "임시 저장 · 새로고침 주의" : "내 브라우저에 저장"}</span></header>{limited && <p role="status" className="feedback">이 브라우저는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요. 학습 기록에서 기록을 내려받아 보관하세요.</p>}<main ref={mainRef} id="learning-content" className="learn-main">
-      {(path === "/" || choosing || classOpen) && <ClassCodeEntry open={classOpen} onToggle={() => setClassOpen(o => !o)} today={today} />}
+    <div className="learn-body"><header className="learn-header"><span><BookOpen size={16}/> 개인 학습 <ChevronRight size={14}/><b>{title}</b></span><button type="button" className="mobile-classroom" onClick={leave}>나가기<ChevronRight size={13}/></button><span className="personal-tag"><span/> {limited ? "임시 저장 · 새로고침 주의" : "내 브라우저에 저장"}</span></header>{limited && <p role="status" className="feedback">이 브라우저는 저장이 제한되어 새로고침하면 진행이 사라질 수 있어요. 학습 기록에서 기록을 내려받아 보관하세요.</p>}<main ref={mainRef} id="learning-content" className="learn-main">
       {choosing ? <PlantSetup initial={progress.plant} onSave={plant => { updateLearning({ plant }); setEditing(false); }} onCancel={progress.plant ? () => setEditing(false) : undefined} /> : <>
         {crop && progress.plant && <section className="personal-plant" aria-label="내 작물 정보">
           <div className="personal-plant-info"><CropIllustration cropId={crop.id} className="h-14 w-14 shrink-0" /><div><p>내 작물 · <strong>{crop.name.ko}</strong></p></div></div>

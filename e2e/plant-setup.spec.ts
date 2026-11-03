@@ -1,8 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { blockWrites, seededState } from "./helpers";
+import { blockWrites, enterPersonal, seededState } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
+  await enterPersonal(page);
   await blockWrites(page);
   await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
 });
@@ -95,6 +96,7 @@ test("다른 개인 학습 탭에서 바꾼 작물을 동기화한다", async ({
   await choose(page, "강낭콩");
   const other = await context.newPage();
   await blockWrites(other);
+  await enterPersonal(other);
   await other.goto("/learn/kit");
   await other.getByRole("button", { name: "작물 변경" }).click();
   await choose(other, "민트", true);

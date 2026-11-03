@@ -1,13 +1,12 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, GraduationCap } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { getLabCode } from "@/lib/v2/labMode";
 import { getRoomSession } from "@/lib/v2/roomSession";
 
-// ━━━ 첫 화면 「학교·기관 수업인가요?」 → 수업 코드 → /k/코드 (reference/FIRST_PAGE.md) ━━━
-//   ▸ 개인 화면이라 학교 API 를 부르지 않는다. 형식만 보고 /k/코드 로 이동하면, 기관이 없을 때의
+// ━━━ 입장 화면의 「학교·기관 수업인가요?」 → 수업 코드 → /k/코드 (reference/FIRST_PAGE.md) ━━━
+//   ▸ 학교 API 를 부르지 않는다. 형식만 보고 /k/코드 로 이동하면, 기관이 없을 때의
 //     안내는 /k 화면이 이미 보여 준다(e2e/personal-connection.spec.ts 가 개인 화면의 학교 API 호출을 막는다).
 //   ▸ 기관 코드는 supabase/v2/schema.sql institutions.code 와 같은 형식. 키트 코드(SF+32자)는 길이로 겹치지 않는다.
 const INST_CODE = /^[a-z0-9]{3,12}$/;
@@ -24,7 +23,7 @@ export function useTodayClass() {
   return today;
 }
 
-export function ClassCodeEntry({ open, onToggle, today }: { open: boolean; onToggle: () => void; today: { code: string; room: number } | null }) {
+export function ClassCodeEntry({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [error, setError] = useState<"format" | "kit" | null>(null);
@@ -36,17 +35,6 @@ export function ClassCodeEntry({ open, onToggle, today }: { open: boolean; onTog
   useEffect(() => {
     if (open) input.current?.focus();
   }, [open]);
-
-  if (today)
-    return (
-      <div className="class-entry" id="class-entry">
-        <Link className="class-entry-line" href={`/k/${today.code}`}>
-          <GraduationCap size={18} aria-hidden="true" />
-          <span>{today.code} 실습실 · {today.room}번 방으로 돌아가기</span>
-          <ChevronRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
-    );
 
   return (
     <div className="class-entry" id="class-entry">
@@ -88,11 +76,9 @@ export function ClassCodeEntry({ open, onToggle, today }: { open: boolean; onTog
         <p id={hintId} className="class-entry-hint">선생님이 알려 준 코드예요</p>
         {error && (
           <p id={errorId} role="alert" className="class-entry-error">
-            {error === "kit" ? (
-              <>키트 코드예요. <Link href="/learn/kit">내 키트 연결로 갈까요?</Link></>
-            ) : (
-              "수업 코드를 다시 확인해 주세요. 선생님이 알려 준 코드예요."
-            )}
+            {error === "kit"
+              ? "키트 코드예요. 위 「키트 연결코드」 칸에 넣어 주세요."
+              : "수업 코드를 다시 확인해 주세요. 선생님이 알려 준 코드예요."}
           </p>
         )}
       </form>
