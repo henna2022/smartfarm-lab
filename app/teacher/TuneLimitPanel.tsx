@@ -62,7 +62,7 @@ export function TuneLimitPanel() {
     setMsg(null);
   };
   const stepBtn =
-    "w-11 h-11 shrink-0 rounded-xl border-2 border-brd text-xl font-extrabold text-txt2 hover:border-g3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 disabled:cursor-not-allowed disabled:opacity-50";
+    "w-11 h-11 shrink-0 rounded-lg border border-line bg-surface text-xl font-bold text-label-neutral hover:border-inverse-bg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse-bg disabled:cursor-not-allowed disabled:opacity-50";
 
   useEffect(() => {
     fetchTuneMinutes().then((r) => {
@@ -90,13 +90,13 @@ export function TuneLimitPanel() {
   };
 
   return (
-    <div className="mt-5 min-w-0 break-keep rounded-2xl bg-bg-main p-4 sm:p-5">
-      <h3 className="flex flex-wrap items-center gap-2 text-balance text-sm font-extrabold text-g1">
-        <Timer className="h-4 w-4 shrink-0 text-txt3" />
+    <div className="mt-5 min-w-0 break-keep rounded-xl bg-lime-95 p-3">
+      <h3 className="flex flex-wrap items-center gap-2 text-balance text-base font-bold text-label-strong">
+        <Timer className="h-4 w-4 shrink-0 text-label-alternative" />
         {c.title}
-        {current != null && <span className="ml-1 rounded-full bg-g5 px-2.5 py-0.5 text-xs font-extrabold text-g1">{c.now(current)}</span>}
+        {current != null && <span className="ml-1 rounded-lg bg-inverse-bg px-2.5 py-1 text-xs font-semibold text-lime-80">{c.now(current)}</span>}
       </h3>
-      <p className="mt-2 max-w-2xl text-pretty text-sm leading-relaxed text-txt2">{c.desc}</p>
+      <p className="mt-2 max-w-2xl text-pretty text-sm leading-relaxed text-label-neutral">{c.desc}</p>
       {missing && <p className="mt-1 text-sm font-bold text-orange">{c.missing}</p>}
       <form
         className="mt-4 flex flex-wrap items-end gap-3"
@@ -105,18 +105,18 @@ export function TuneLimitPanel() {
           void save();
         }}
       >
-        <div role="group" aria-label={c.title} className="inline-flex items-center gap-2 rounded-2xl bg-bg-card p-1 shadow-sm">
+        <div role="group" aria-label={c.title} className="inline-flex items-center gap-2 rounded-lg bg-surface p-1 border border-line">
           <button type="button" onClick={() => step(-1)} disabled={pick <= TUNE_MIN_MINUTES} aria-label={c.less} className={stepBtn}>
             −
           </button>
-          <output aria-live="polite" className="min-w-16 text-center text-lg font-extrabold tabular-nums text-g1">
+          <output aria-live="polite" className="min-w-16 text-center text-lg font-bold tabular-nums text-inverse-bg">
             {c.minutes(pick)}
           </output>
           <button type="button" onClick={() => step(1)} disabled={pick >= TUNE_MAX_MINUTES} aria-label={c.more} className={stepBtn}>
             +
           </button>
         </div>
-        <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold text-txt2">
+        <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold text-label-neutral">
           {c.pin}
           <input
             type="password"
@@ -127,15 +127,15 @@ export function TuneLimitPanel() {
               setPin(e.target.value);
               setMsg(null);
             }}
-            className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 w-36 max-w-full rounded-xl border border-brd bg-bg-card px-3 py-2 text-base"
+            className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse-bg w-36 max-w-full rounded-lg border border-line bg-surface px-3 py-2 text-base"
           />
         </label>
-        <button type="submit" disabled={busy || !pin.trim()} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-xl bg-g1 px-5 py-2 text-sm font-bold text-bg-card hover:bg-g2 disabled:cursor-not-allowed disabled:opacity-40">
+        <button type="submit" disabled={busy || !pin.trim()} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse-bg rounded-lg bg-inverse-bg px-5 py-2 text-sm font-semibold text-lime-80 hover:bg-label-neutral disabled:cursor-not-allowed disabled:opacity-40">
           {busy ? c.saving : c.save}
         </button>
       </form>
       {msg && (
-        <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-sm font-bold ${msg.ok ? "text-g1" : "text-red"}`}>
+        <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-sm font-bold ${msg.ok ? "text-inverse-bg" : "text-red"}`}>
           {msg.text}
         </p>
       )}

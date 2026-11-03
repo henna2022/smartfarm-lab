@@ -74,7 +74,7 @@ function Prep({ institution }: { institution: Institution }) {
           )}
         </div>
       ) : (
-        <form onSubmit={save} className="rounded-2xl border border-brd bg-bg-card p-5 sm:p-6">
+        <form onSubmit={save} className="rounded-xl border border-line bg-surface p-5">
           <div className="grid gap-6 md:grid-cols-3">
             <div>
               <label htmlFor="prep-minutes" className="font-semibold">
@@ -93,7 +93,7 @@ function Prep({ institution }: { institution: Institution }) {
                 className={input}
                 aria-describedby="prep-range"
               />
-              <p id="prep-range" className="mt-2 text-sm text-txt2">
+              <p id="prep-range" className="mt-2 text-sm text-label-neutral">
                 0~600분
               </p>
             </div>
@@ -111,7 +111,7 @@ function Prep({ institution }: { institution: Institution }) {
                 className={`${input} resize-y py-3`}
                 aria-describedby="prep-count"
               />
-              <p id="prep-count" className="mt-2 text-right text-sm text-txt2">
+              <p id="prep-count" className="mt-2 text-right text-sm text-label-neutral">
                 {note.length}/500자
               </p>
             </div>

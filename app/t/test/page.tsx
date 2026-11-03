@@ -46,16 +46,16 @@ function TestMode({ institution }: { institution: Institution }) {
     <>
       <PageTitle title="테스트 모드" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section className="flex flex-col items-start rounded-2xl border border-brd bg-bg-card p-6 sm:p-10">
+        <section className="flex flex-col items-start rounded-xl border border-line bg-surface p-5">
           {!mode ? (
             <p role="status">{err ? "상태를 불러오지 못했습니다." : "불러오는 중입니다."}</p>
           ) : (
             <>
-              <p role="status" className="mb-4 text-xl font-bold sm:text-2xl">
+              <p role="status" className="mb-4 text-base font-bold">
                 {mode.on ? "이 PC는 테스트 모드입니다." : "이 PC는 테스트 모드가 꺼져 있습니다."}
               </p>
               {mode.on && mode.until && (
-                <p className="mb-6 text-txt2">
+                <p className="mb-6 text-label-neutral">
                   끝나는 시각{" "}
                   <time dateTime={mode.until} className="font-semibold">
                     {new Date(mode.until).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}
@@ -73,9 +73,9 @@ function TestMode({ institution }: { institution: Institution }) {
             </div>
           )}
         </section>
-        <section className="rounded-2xl border border-brd p-6 sm:p-10">
-          <h2 className="mb-5 text-lg font-bold">켜면 달라지는 것</h2>
-          <ul className="list-inside list-disc space-y-4 text-txt2">
+        <section className="rounded-xl border border-line bg-surface p-5">
+          <h2 className="mb-5 text-base font-bold">켜면 달라지는 것</h2>
+          <ul className="list-inside list-disc space-y-4 text-label-neutral">
             <li>단계 잠금 풀림</li>
             <li>정답 채우기</li>
             <li>시연 키트 명령</li>

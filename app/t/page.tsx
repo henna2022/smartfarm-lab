@@ -83,7 +83,7 @@ export default function StaffHome() {
       {!authConfigured() && <ErrorNote>서버에 로그인 설정이 없습니다.</ErrorNote>}
       <ErrorNote>{err}</ErrorNote>
       {status && (
-        <p role="status" className="mb-6 rounded-xl bg-g5 p-4 font-semibold text-g2">
+        <p role="status" className="mb-6 rounded-xl bg-lime-95 p-3 font-semibold text-label-normal">
           {status}
         </p>
       )}
@@ -95,29 +95,29 @@ export default function StaffHome() {
         <>
           <PageTitle title="우리 기관" />
           {me.institutions.length === 0 ? (
-            <p className="rounded-2xl border border-brd bg-bg-card p-8 text-txt2">소속된 기관이 없습니다. 학교 담당자에게 초대를 요청해 주세요.</p>
+            <p className="rounded-xl border border-line bg-surface p-5 text-label-neutral">소속된 기관이 없습니다. 학교 담당자에게 초대를 요청해 주세요.</p>
           ) : (
             <ul className="flex flex-col gap-5">
               {me.institutions.map((i) => (
                 <li
                   key={i.id}
-                  className="grid min-w-0 gap-6 rounded-2xl border border-brd bg-bg-card p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center lg:gap-12"
+                  className="grid min-w-0 gap-6 rounded-xl border border-line bg-surface p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center lg:gap-12"
                 >
                   <div className="min-w-0">
-                    <p className="flex flex-wrap gap-3 text-sm text-txt2">
+                    <p className="flex flex-wrap gap-3 text-sm text-label-neutral">
                       <span>{i.role === "admin" ? "담당자" : "선생님"}</span>
                       {me.operator && <span>운영자</span>}
                       <span>방 {i.room_count}개</span>
                     </p>
-                    <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
+                    <h2 className="mt-3 text-base font-bold text-label-strong">
                       <Link
                         href={`/t/class?institution=${encodeURIComponent(i.id)}`}
-                        className="inline-flex min-h-11 items-center rounded focus-visible:outline-2 focus-visible:outline-g2"
+                        className="inline-flex min-h-11 items-center rounded text-primary-readable focus-visible:outline-2 focus-visible:outline-primary-readable"
                       >
                         {i.name}
                       </Link>
                     </h2>
-                    <p className="mt-4 text-sm text-txt2">학생 입장 주소</p>
+                    <p className="mt-4 text-sm text-label-neutral">학생 입장 주소</p>
                     <p className="mt-1 font-semibold [overflow-wrap:anywhere]">
                       {host}/k/{i.code}
                     </p>
@@ -127,7 +127,7 @@ export default function StaffHome() {
                       <Link
                         key={m.href}
                         href={`${m.href}?institution=${encodeURIComponent(i.id)}`}
-                        className="flex min-h-20 items-center justify-center rounded-xl border border-brd px-3 text-center font-bold transition-colors hover:border-g3 hover:bg-g5 focus-visible:outline-2 focus-visible:outline-g2"
+                        className="flex min-h-20 items-center justify-center rounded-lg border border-line bg-surface px-3 text-center font-semibold transition-colors hover:border-inverse-bg hover:bg-fill-normal focus-visible:outline-2 focus-visible:outline-primary-readable"
                       >
                         {m.name}
                       </Link>
@@ -141,15 +141,15 @@ export default function StaffHome() {
       ) : (
         <div className="grid min-h-[65svh] items-center gap-10 py-8 md:grid-cols-2 lg:gap-20">
           <div>
-            <h1 className="text-4xl font-extrabold sm:text-5xl lg:text-6xl">
+            <h1 className="text-2xl font-bold text-label-strong">
               우리 기관에
               <br />
               로그인
             </h1>
           </div>
-          <form onSubmit={submit} className="w-full max-w-xl rounded-2xl border border-brd bg-bg-card p-6 sm:p-10">
+          <form onSubmit={submit} className="w-full max-w-xl rounded-xl border border-line bg-surface p-5">
             {sent && !usePassword ? (
-              <p role="status" className="mb-6 text-xl font-bold">
+              <p role="status" className="mb-6 text-base font-bold">
                 메일함에서 링크를 눌러 주세요.
               </p>
             ) : (
@@ -192,7 +192,7 @@ export default function StaffHome() {
                 setUsePassword((v) => !v);
                 setSent(false);
               }}
-              className="mt-4 min-h-11 text-sm font-semibold text-txt2 underline underline-offset-4"
+              className="mt-4 min-h-11 text-sm font-semibold text-primary-readable underline underline-offset-4"
             >
               {usePassword ? "이메일 링크로 로그인" : "비밀번호로 로그인"}
             </button>

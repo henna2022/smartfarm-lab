@@ -16,12 +16,12 @@ function Board({ institution }: { institution: Institution }) {
     <>
       <Link
         href={teacherUrl("class", institution.id)}
-        className="inline-flex min-h-11 items-center text-sm font-semibold text-txt2 underline underline-offset-4"
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-readable underline underline-offset-4"
       >
         수업 현황
       </Link>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h1 className="text-2xl font-extrabold text-g2 sm:text-3xl">{institution.name}</h1>
+        <h1 className="text-2xl font-bold text-label-strong">{institution.name}</h1>
         {data && <p className="font-semibold sm:text-lg">{rows.filter((r) => r.room.battle).length}개 방이 도전했어요.</p>}
       </div>
       <ErrorNote>{error ? `${error}${data ? " 마지막으로 받은 순위입니다." : ""}` : ""}</ErrorNote>

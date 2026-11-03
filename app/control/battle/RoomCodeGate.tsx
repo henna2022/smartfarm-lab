@@ -60,7 +60,7 @@ export function RoomCodeGate({ room }: { room: string }) {
 
   if (token) {
     return (
-      <p role="status" className="mt-8 flex items-center gap-2 rounded-2xl bg-g5 px-5 py-3 text-sm font-bold text-g1 break-keep">
+      <p role="status" className="mt-8 flex items-center gap-2 rounded-xl bg-g5 px-5 py-3 text-sm font-bold text-g1 break-keep">
         <KeyRound className="h-4 w-4 shrink-0" /> {c.ok(room)}
       </p>
     );
@@ -89,13 +89,13 @@ export function RoomCodeGate({ room }: { room: string }) {
   return (
     <section
       id="cap-code"
-      className="mt-8 flex min-w-0 flex-col gap-4 break-keep rounded-3xl bg-bg-card p-5 shadow-sm sm:p-8 md:flex-row md:items-end md:justify-between md:gap-8"
+      className="mt-8 flex min-w-0 flex-col gap-4 break-keep rounded-xl bg-surface p-5 sm:p-5 md:flex-row md:items-end md:justify-between md:gap-8"
     >
       <div className="min-w-0">
-        <h2 className="mb-1.5 flex items-center gap-2 text-xl font-extrabold">
+        <h2 className="mb-1.5 flex items-center gap-2 text-base font-bold">
           <KeyRound className="h-5 w-5 text-g1" /> {c.title}
         </h2>
-        <p className="text-sm leading-relaxed text-txt2">{c.ask}</p>
+        <p className="font-medium text-xs leading-[1.4] text-txt2">{c.ask}</p>
         {error && (
           <p role="alert" className="mt-3 text-sm font-bold text-red">
             {error}
@@ -110,13 +110,13 @@ export function RoomCodeGate({ room }: { room: string }) {
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
             inputMode="numeric"
             autoComplete="off"
-            className="mt-1 block min-h-11 w-32 rounded-xl border border-brd bg-bg-main px-3 py-2 text-center text-lg font-extrabold tracking-[0.3em]"
+            className="mt-1 block min-h-11 w-32 rounded-xl border border-brd bg-bg-main px-3 py-2 text-center text-lg font-bold tracking-[0.3em]"
           />
         </label>
         <button
           type="submit"
           disabled={busy || code.length !== 4}
-          className="inline-flex min-h-11 items-center rounded-xl bg-g1 px-5 py-2.5 text-base font-extrabold text-bg-card transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-10 items-center rounded-lg bg-inverse-bg px-5 py-2 text-sm font-semibold text-lime-80 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
         >
           {c.submit}
         </button>

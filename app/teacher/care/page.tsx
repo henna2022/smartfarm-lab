@@ -178,10 +178,10 @@ function when(ms: number): string {
 const waterSpan = (a: number, b: number) => `${when(a)}~${sameDay(a, b) ? "" : md(b)}${hm(b)}`;
 
 const TONE: Record<CareStatus, { chip: string; text: string; mark: string }> = {
-  water: { chip: "bg-[#FDECEA] text-red", text: "text-red", mark: "!" },
-  sensor: { chip: "bg-[#FFF8E7] text-orange", text: "text-orange", mark: "?" },
-  off: { chip: "bg-bg-main text-txt3", text: "text-txt3", mark: "-" },
-  ok: { chip: "bg-g5 text-g1", text: "text-g1", mark: "●" },
+  water: { chip: "bg-error-bg text-red", text: "text-red", mark: "!" },
+  sensor: { chip: "bg-warning-bg text-orange", text: "text-orange", mark: "?" },
+  off: { chip: "bg-bg-alt text-label-alternative", text: "text-label-alternative", mark: "-" },
+  ok: { chip: "bg-lime-95 text-inverse-bg", text: "text-inverse-bg", mark: "●" },
 };
 
 function readThreshold(): number {
@@ -351,16 +351,16 @@ export default function CarePage() {
 
   return (
     <div className="lab-page min-h-screen">
-      <header className="border-b border-brd bg-white/85 backdrop-blur-md sticky top-0 z-20">
+      <header className="border-b border-line bg-surface sticky top-0 z-20">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 max-sm:h-auto max-sm:py-2 flex flex-wrap sm:flex-nowrap items-center gap-4 max-sm:gap-x-2.5 max-sm:gap-y-1.5">
-          <span className="flex items-center gap-2 font-extrabold text-g1">
+          <span className="flex items-center gap-2 font-bold text-inverse-bg">
             <Sprout className="w-5 h-5 shrink-0" />
-            <span className="text-[15px] hidden sm:inline">{c.labName}</span>
+            <span className="text-sm hidden sm:inline">{c.labName}</span>
           </span>
-          <span className="text-sm font-bold text-white bg-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap">{c.badge}</span>
+          <span className="text-xs font-semibold text-lime-80 bg-inverse-bg px-3 py-1.5 rounded-lg whitespace-nowrap">{c.badge}</span>
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />
-            <Link href="/teacher" className="text-sm font-bold text-txt3 hover:text-g1 whitespace-nowrap">
+            <Link href="/teacher" className="text-sm font-bold text-primary-readable hover:underline whitespace-nowrap">
               {c.back}
             </Link>
           </div>
@@ -371,17 +371,17 @@ export default function CarePage() {
       <TestModeBanner />
 
       <main className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 [word-break:keep-all]">
-        <h1 className="text-2xl font-extrabold mb-1.5 flex items-center gap-2">
-          <Droplets className="w-6 h-6 text-g1 shrink-0" />
+        <h1 className="text-2xl font-bold mb-1.5 flex items-center gap-2 text-label-strong">
+          <Droplets className="w-6 h-6 text-inverse-bg shrink-0" />
           {c.title}
         </h1>
-        <p className="text-sm text-txt2 leading-relaxed mb-6">{c.desc}</p>
+        <p className="text-xs font-medium text-label-neutral leading-relaxed mb-6">{c.desc}</p>
 
         {!configured ? (
-          <p className="bg-bg-card rounded-2xl p-6 shadow-sm text-sm text-txt2 leading-relaxed">{c.notConfigured}</p>
+          <p className="bg-surface rounded-xl p-5 border-r border-b border-line text-sm text-label-neutral leading-relaxed">{c.notConfigured}</p>
         ) : (
           <>
-            <section aria-label={c.title} className="bg-bg-card border border-brd rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center gap-x-6 gap-y-4">
+            <section aria-label={c.title} className="bg-surface rounded-xl p-5 border-r border-b border-line flex flex-wrap items-center gap-x-6 gap-y-4">
               <ul className="grid grid-cols-2 min-[480px]:flex min-[480px]:flex-wrap gap-2 w-full xl:w-auto">
                 {counts.map(({ s, n }) => (
                   <li key={s} className={`rounded-lg px-3 py-2 text-sm font-bold whitespace-nowrap ${TONE[s].chip}`}>
@@ -389,7 +389,7 @@ export default function CarePage() {
                   </li>
                 ))}
               </ul>
-              <label className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-x-3 gap-y-1.5 w-full sm:w-auto sm:flex-1 text-sm font-bold text-txt2">
+              <label className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-x-3 gap-y-1.5 w-full sm:w-auto sm:flex-1 text-sm font-bold text-label-neutral">
                 <span className="whitespace-nowrap">{c.threshold}</span>
                 <input
                   type="range"
@@ -398,9 +398,9 @@ export default function CarePage() {
                   step={5}
                   value={threshold}
                   onChange={(e) => changeThreshold(Number(e.target.value))}
-                  className="col-span-2 row-start-2 w-full sm:w-36 h-6 accent-g1 cursor-pointer"
+                  className="col-span-2 row-start-2 w-full sm:w-36 h-6 accent-inverse-bg cursor-pointer"
                 />
-                <span className="whitespace-nowrap text-txt text-right">{c.thresholdValue(threshold)}</span>
+                <span className="whitespace-nowrap text-label-normal text-right">{c.thresholdValue(threshold)}</span>
               </label>
               <div role="group" aria-label={c.range} className="flex gap-1">
                 {(Object.keys(RANGES) as RangeKey[]).map((k) => (
@@ -409,20 +409,20 @@ export default function CarePage() {
                     type="button"
                     aria-pressed={range === k}
                     onClick={() => setRange(k)}
-                    className={`rounded-xl px-3.5 py-2 text-sm font-bold whitespace-nowrap border-2 ${
-                      range === k ? "border-g1 bg-g1 text-white" : "border-brd bg-white text-txt2"
+                    className={`min-h-10 rounded-lg px-3.5 py-2 text-sm font-semibold whitespace-nowrap border ${
+                      range === k ? "border-inverse-bg bg-inverse-bg text-lime-80" : "border-line bg-surface text-label-neutral"
                     }`}
                   >
                     {c.rangeName[k]}
                   </button>
                 ))}
               </div>
-              {now > 0 && <span className="ml-auto text-xs text-txt3 whitespace-nowrap">{c.updated(when(now))}</span>}
+              {now > 0 && <span className="ml-auto text-xs text-label-alternative whitespace-nowrap">{c.updated(when(now))}</span>}
               {/* 첫 값을 받은 뒤에만 그린다: 테스트 모드 확인 전에 그렸다가 지우면 목록이 위로 튄다 */}
               {now > 0 && !testOn && (
-                <p className="w-full min-w-0 border-t border-brd pt-3 text-sm text-txt2 leading-7">
+                <p className="w-full min-w-0 border-t border-line pt-3 text-sm text-label-neutral leading-7">
                   {c.testHint}{" "}
-                  <Link href="/teacher/test" className="inline-block font-bold text-g1 underline underline-offset-4 whitespace-nowrap">
+                  <Link href="/teacher/test" className="inline-block font-bold text-primary-readable underline underline-offset-4 whitespace-nowrap">
                     {c.testLink}
                   </Link>
                 </p>
@@ -430,7 +430,7 @@ export default function CarePage() {
             </section>
 
             {failed && (
-              <p role="status" className="mt-4 text-sm font-bold text-orange bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
+              <p role="status" className="mt-4 text-sm font-bold text-orange bg-warning-bg rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
                 <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{c.readFailed}</span>
               </p>
@@ -460,25 +460,25 @@ export default function CarePage() {
                   : activeCards.length % 3 === 2 && index >= activeCards.length - 2 ? "xl:col-span-3" : "xl:col-span-2";
                 return (
                   <li key={x.room} className={`group min-w-0 row-span-3 grid grid-rows-subgrid ${mdSpan} ${xlSpan}`}>
-                    <article aria-labelledby={`care-${x.room}`} className="min-w-0 row-span-3 grid grid-rows-subgrid md:max-xl:group-[.care-wide-md]:grid-cols-2 md:max-xl:group-[.care-wide-md]:gap-x-[calc(2.5rem+2px+1rem)] xl:group-[.care-three-xl]:grid-cols-3 xl:group-[.care-wide-xl]:gap-x-[calc(2.5rem+2px+1rem)] bg-bg-card rounded-2xl p-4 sm:p-5 shadow-sm border border-brd">
+                    <article aria-labelledby={`care-${x.room}`} className="min-w-0 row-span-3 grid grid-rows-subgrid md:max-xl:group-[.care-wide-md]:grid-cols-2 md:max-xl:group-[.care-wide-md]:gap-x-[calc(2.5rem+2px+1rem)] xl:group-[.care-three-xl]:grid-cols-3 xl:group-[.care-wide-xl]:gap-x-[calc(2.5rem+2px+1rem)] bg-surface rounded-xl p-5 border-r border-b border-line">
                       <div className="min-w-0 grid grid-cols-2 content-start gap-x-3 gap-y-2 md:max-xl:group-[.care-wide-md]:col-start-1 md:max-xl:group-[.care-wide-md]:row-start-1 xl:group-[.care-wide-xl]:col-start-1 xl:group-[.care-wide-xl]:row-start-1">
                         <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
-                          <h2 id={`care-${x.room}`} className="text-lg font-extrabold text-txt whitespace-nowrap">
+                          <h2 id={`care-${x.room}`} className="text-base font-bold text-label-strong whitespace-nowrap">
                             {c.room(x.room)}
                           </h2>
                           <span className={`rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap ${tone.chip}`}>
                             {tone.mark} {c.status[x.status]}
                           </span>
                         </div>
-                        <p className={`row-span-2 self-center ${stale ? "text-txt3" : tone.text}`}>
-                          <span className="text-xs font-bold text-txt3 block">
+                        <p className={`row-span-2 self-center ${stale ? "text-label-alternative" : tone.text}`}>
+                          <span className="text-xs font-bold text-label-alternative block">
                             {c.soil}
                             {stale && x.soil != null ? ` (${c.lastKnown})` : ""}
                           </span>
-                          <span className="text-[52px] sm:text-6xl font-extrabold font-mono tracking-tight leading-none">{x.soil != null ? `${x.soil}%` : "-"}</span>
+                          <span className="text-[52px] sm:text-6xl font-bold font-mono tracking-tight leading-none">{x.soil != null ? `${x.soil}%` : "-"}</span>
                         </p>
                         {x.last && (
-                          <p className="self-end text-xs sm:text-sm text-txt2 leading-relaxed">
+                          <p className="self-end text-xs sm:text-sm text-label-neutral leading-relaxed">
                             {c.airLine(String(x.last.temp ?? "-"), String(x.last.hum ?? "-")).split(" · ").map((part, i, all) => (
                               <Fragment key={i}>
                                 {i > 0 && " "}
@@ -487,7 +487,7 @@ export default function CarePage() {
                             ))}
                           </p>
                         )}
-                        <p className="text-xs sm:text-sm text-txt2 leading-relaxed">
+                        <p className="text-xs sm:text-sm text-label-neutral leading-relaxed">
                           {x.board === "never" ? c.board.never : c.board[x.board](c.ago(x.age ?? 0))}
                         </p>
                         {x.status === "sensor" && (
@@ -503,19 +503,19 @@ export default function CarePage() {
                             type="button"
                             disabled={note?.busy || waiting}
                             onClick={() => water(x.room, x.deviceId)}
-                            className={`w-full rounded-xl border border-g1 px-4 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-2 ${x.status === "water" ? "min-h-12 bg-g1 py-3 text-bg-card" : "min-h-11 bg-bg-card py-2 text-g1"} disabled:border-brd disabled:bg-bg-main disabled:text-txt3 disabled:cursor-not-allowed`}
+                            className={`w-full rounded-lg border border-inverse-bg px-4 text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center gap-2 ${x.status === "water" ? "min-h-11 bg-inverse-bg py-2 text-lime-80" : "min-h-11 bg-surface py-2 text-inverse-bg"} disabled:border-line disabled:bg-bg-alt disabled:text-label-alternative disabled:cursor-not-allowed`}
                           >
                             <Droplets aria-hidden="true" className="w-4 h-4 shrink-0" />
                             {note?.busy ? note.text : waiting ? c.pumpWaiting : c.pumpButton(x.room)}
                           </button>
                         )}
                         {(canWater || note || statusText) && (
-                          <p role="status" className={`col-span-2 min-w-0 self-stretch mb-2 text-sm leading-6 empty:hidden ${note && !note.busy && !note.ok ? "rounded-lg bg-[#FFF8E7] px-3 py-2.5 font-bold text-orange" : "text-txt2"}`}>
+                          <p role="status" className={`col-span-2 min-w-0 self-stretch mb-2 text-sm leading-6 empty:hidden ${note && !note.busy && !note.ok ? "rounded-lg bg-warning-bg px-3 py-2.5 font-bold text-orange" : "text-label-neutral"}`}>
                             {statusText}
                             {note?.testLink && (
                               <>
                                 {" "}
-                                <Link href="/teacher/test" className="inline-block font-bold text-g1 underline underline-offset-4 whitespace-nowrap">
+                                <Link href="/teacher/test" className="inline-block font-bold text-primary-readable underline underline-offset-4 whitespace-nowrap">
                                   {c.testLink}
                                 </Link>
                               </>
@@ -525,7 +525,7 @@ export default function CarePage() {
                       </div>
                       <div className="min-w-0 grid content-start gap-2 md:max-xl:group-[.care-wide-md]:col-start-2 md:max-xl:group-[.care-wide-md]:col-end-[-1] md:max-xl:group-[.care-wide-md]:row-start-1 md:max-xl:group-[.care-wide-md]:row-span-3 md:max-xl:group-[.care-wide-md]:content-center xl:group-[.care-wide-xl]:col-start-2 xl:group-[.care-wide-xl]:col-end-[-1] xl:group-[.care-wide-xl]:row-start-1 xl:group-[.care-wide-xl]:row-span-3 xl:group-[.care-wide-xl]:content-center">
                         <Sparkline points={x.points} range={range} now={now} threshold={threshold} label={c} rangeName={rangeName} />
-                        <p className="col-span-2 text-xs text-txt2 leading-relaxed">
+                        <p className="col-span-2 text-xs text-label-neutral leading-relaxed">
                           {x.water
                             ? c.watered(waterSpan(x.water.from, x.water.to), x.water.rise)
                             : x.points.length > 0
@@ -550,18 +550,18 @@ export default function CarePage() {
               >
                 {offCards.map((card) => (
                   <li key={card.room} className="min-w-0 basis-[calc((100%-0.375rem)/2)] sm:basis-[calc((100%-1.5rem)/3)] lg:basis-[calc((100%-(var(--off-columns)-1)*0.75rem)/var(--off-columns))]">
-                    <article aria-labelledby={`care-${card.room}`} className="h-full rounded-xl border border-brd bg-bg-card px-2 py-2 sm:p-4 shadow-sm">
+                    <article aria-labelledby={`care-${card.room}`} className="h-full rounded-xl bg-surface p-5 border-r border-b border-line">
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <h2 id={`care-${card.room}`} className="text-sm sm:text-base font-extrabold text-txt whitespace-nowrap">{c.room(card.room)}</h2>
+                        <h2 id={`care-${card.room}`} className="text-base font-bold text-label-strong whitespace-nowrap">{c.room(card.room)}</h2>
                         <span className={`rounded-full px-1.5 py-0.5 sm:px-2 sm:py-1 text-xs font-bold ${TONE.off.chip}`}>
                           {TONE.off.mark} {c.status.off}
                         </span>
                       </div>
-                      <p className="mt-1 sm:mt-2 text-xs text-txt2 leading-snug sm:leading-relaxed">
+                      <p className="mt-1 sm:mt-2 text-xs text-label-neutral leading-snug sm:leading-relaxed">
                         {card.board === "never" ? c.board.never : c.board[card.board](c.ago(card.age ?? 0))}
                       </p>
                       {card.soil != null && (
-                        <p className="mt-1 text-xs text-txt3 leading-snug sm:leading-relaxed">
+                        <p className="mt-1 text-xs text-label-alternative leading-snug sm:leading-relaxed">
                           <span className="inline-block">{c.soil}</span> <span className="inline-block">({c.lastKnown})</span> <span className="inline-block font-mono font-bold tabular-nums">{card.soil}%</span>
                         </p>
                       )}
@@ -609,15 +609,15 @@ function Sparkline({
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
-        className="w-full h-16 sm:h-20 bg-bg-main rounded-lg overflow-visible"
+        className="w-full h-16 sm:h-20 bg-bg-alt rounded-lg overflow-visible"
         role="img"
         aria-label={points.length ? label.trendLabel(rangeName, points[0].soil, points[points.length - 1].soil) : label.noTrend}
       >
-        <line x1={0} x2={W} y1={y(threshold)} y2={y(threshold)} stroke="#B45309" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-        {d && <path d={d} fill="none" stroke="#0F4636" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-        {dots && <path d={dots} fill="none" stroke="#0F4636" strokeWidth={5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+        <line x1={0} x2={W} y1={y(threshold)} y2={y(threshold)} className="stroke-orange" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+        {d && <path d={d} fill="none" className="stroke-primary-readable" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+        {dots && <path d={dots} fill="none" className="stroke-primary-readable" strokeWidth={5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
       </svg>
-      <figcaption className="flex justify-between text-xs text-txt3 mt-0.5">
+      <figcaption className="flex justify-between text-xs text-label-alternative mt-0.5">
         <span>{label.start(rangeName)}</span>
         <span>{label.now}</span>
       </figcaption>

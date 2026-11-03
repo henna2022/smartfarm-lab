@@ -113,10 +113,10 @@ function Members({ institution }: { institution: Institution }) {
         </div>
       )}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <section className="min-w-0 overflow-hidden rounded-2xl border border-brd bg-bg-card" aria-label="소속 선생님과 초대">
+        <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface" aria-label="소속 선생님과 초대">
           <table className="w-full table-fixed text-left text-xs sm:text-sm">
             <caption className="sr-only">소속 선생님과 초대 현황</caption>
-            <thead className="border-b border-brd bg-bg-main text-txt2">
+            <thead className="border-b border-line bg-fill-normal text-label-neutral">
               <tr>
                 <th scope="col" className="w-[62%] px-3 py-4 sm:w-[43%] sm:px-5">
                   이메일
@@ -135,35 +135,35 @@ function Members({ institution }: { institution: Institution }) {
             <tbody>
               {!people ? (
                 <tr>
-                  <td colSpan={4} className="p-6" role="status">
+                  <td colSpan={4} className="p-5" role="status">
                     {err ? "목록을 불러오지 못했습니다." : "불러오는 중입니다."}
                   </td>
                 </tr>
               ) : people.members.length + people.invitations.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="p-6 text-txt2">
+                  <td colSpan={4} className="p-5 text-label-neutral">
                     아직 선생님이 없습니다.
                   </td>
                 </tr>
               ) : (
                 <>
                   {people.members.map((m) => (
-                    <tr key={m.user_id} className="border-b border-brd last:border-0">
+                    <tr key={m.user_id} className="border-b border-line last:border-0">
                       <td className="px-3 py-4 sm:px-5">
                         <span className="[overflow-wrap:anywhere]">{m.email}</span>
-                        <span className="mt-1 block text-txt2 sm:hidden">
+                        <span className="mt-1 block text-label-neutral sm:hidden">
                           {m.role === "admin" ? "담당자" : "선생님"} · {"소속"}
                         </span>
                       </td>
                       <td className="hidden px-1 py-4 sm:table-cell">{m.role === "admin" ? "담당자" : "선생님"}</td>
-                      <td className="hidden px-1 py-4 text-txt2 sm:table-cell">소속</td>
+                      <td className="hidden px-1 py-4 text-label-neutral sm:table-cell">소속</td>
                       <td className="px-1 py-2">
                         <button
                           type="button"
                           disabled={busy || (m.role === "admin" && admins === 1)}
                           title={m.role === "admin" && admins === 1 ? "마지막 담당자" : undefined}
                           onClick={() => confirmRemoval({ kind: "member", id: m.user_id, email: m.email })}
-                          className="min-h-11 px-1 font-semibold underline underline-offset-4 disabled:cursor-not-allowed disabled:text-txt3 disabled:no-underline"
+                          className="min-h-11 px-1 font-semibold text-primary-readable underline underline-offset-4 disabled:cursor-not-allowed disabled:text-label-alternative disabled:no-underline"
                         >
                           내보내기
                         </button>
@@ -171,28 +171,28 @@ function Members({ institution }: { institution: Institution }) {
                     </tr>
                   ))}
                   {people.invitations.map((i) => (
-                    <tr key={i.id} className="border-b border-brd last:border-0">
+                    <tr key={i.id} className="border-b border-line last:border-0">
                       <td className="px-3 py-4 sm:px-5">
                         <span className="[overflow-wrap:anywhere]">{i.email}</span>
-                        <span className="mt-1 block text-txt2 sm:hidden">
+                        <span className="mt-1 block text-label-neutral sm:hidden">
                           {i.role === "admin" ? "담당자" : "선생님"} · {new Date(i.expires_at).getTime() <= now ? "만료" : "초대 중"}
                         </span>
                       </td>
                       <td className="hidden px-1 py-4 sm:table-cell">{i.role === "admin" ? "담당자" : "선생님"}</td>
-                      <td className="hidden px-1 py-4 text-txt2 sm:table-cell">{new Date(i.expires_at).getTime() <= now ? "만료" : "초대 중"}</td>
+                      <td className="hidden px-1 py-4 text-label-neutral sm:table-cell">{new Date(i.expires_at).getTime() <= now ? "만료" : "초대 중"}</td>
                       <td className="px-1 py-2">
                         <div className="flex flex-wrap">
                           <button
                             disabled={busy}
                             onClick={() => void invite(i.email, i.role)}
-                            className="min-h-11 px-1 font-semibold underline underline-offset-4 disabled:text-txt3"
+                            className="min-h-11 px-1 font-semibold text-primary-readable underline underline-offset-4 disabled:text-label-alternative"
                           >
                             다시 보내기
                           </button>
                           <button
                             disabled={busy}
                             onClick={() => confirmRemoval({ kind: "invitation", id: i.id, email: i.email })}
-                            className="min-h-11 px-1 font-semibold text-txt2 underline underline-offset-4"
+                            className="min-h-11 px-1 font-semibold text-primary-readable underline underline-offset-4"
                           >
                             취소
                           </button>
@@ -205,8 +205,8 @@ function Members({ institution }: { institution: Institution }) {
             </tbody>
           </table>
         </section>
-        <aside className="min-w-0 rounded-2xl border border-brd bg-bg-card p-6">
-          <h2 className="mb-6 text-xl font-bold">선생님 초대</h2>
+        <aside className="min-w-0 rounded-xl border border-line bg-surface p-5">
+          <h2 className="mb-6 text-base font-bold">선생님 초대</h2>
           <form onSubmit={submit} className="space-y-5">
             <label className="block text-sm font-semibold">
               이메일
@@ -224,13 +224,13 @@ function Members({ institution }: { institution: Institution }) {
             </button>
           </form>
           {status && (
-            <p role="status" className="mt-5 text-sm text-txt2">
+            <p role="status" className="mt-5 text-sm text-label-neutral">
               {status}
             </p>
           )}
           {link && (
-            <div className="mt-5 border-t border-brd pt-5">
-              <p className="mb-3 text-sm text-txt2">메일이 가지 않았습니다. 이 링크를 직접 전해 주세요.</p>
+            <div className="mt-5 border-t border-line pt-5">
+              <p className="mb-3 text-sm text-label-neutral">메일이 가지 않았습니다. 이 링크를 직접 전해 주세요.</p>
               <label className="text-sm font-semibold">
                 초대 링크
                 <input readOnly value={link} onFocus={(e) => e.target.select()} className={`${input} text-sm`} />
@@ -249,9 +249,9 @@ function Members({ institution }: { institution: Institution }) {
           if (busy) e.preventDefault();
         }}
         onClose={() => setRemoval(null)}
-        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-brd bg-bg-card p-6 text-txt backdrop:bg-txt/30"
+        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-5 text-label-normal backdrop:bg-inverse-bg/30"
       >
-        <h2 id="remove-title" className="text-xl font-bold [overflow-wrap:anywhere]">
+        <h2 id="remove-title" className="text-base font-bold [overflow-wrap:anywhere]">
           {removal?.kind === "member" ? `${removal.email} 선생님을 내보낼까요?` : `${removal?.email ?? ""} 초대를 취소할까요?`}
         </h2>
         {dialogError && (

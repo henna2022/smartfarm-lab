@@ -111,10 +111,10 @@ export function BattleTable({
   const row = rowHeight ? { height: rowHeight } : undefined;
   const score = (value: number | null | undefined) => (value == null ? "-" : String(value));
   return (
-    <div className="min-w-0 overflow-hidden rounded-2xl border border-brd bg-bg-card">
-      <table className={`w-full table-fixed text-right tabular-nums ${compact ? "text-sm font-bold lg:text-xl" : "text-xs sm:text-base"}`}>
+    <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
+      <table className={`w-full table-fixed text-right tabular-nums ${compact ? "text-sm font-bold lg:text-xl" : "text-xs sm:text-sm"}`}>
         <caption className="sr-only">{label}</caption>
-        <thead className="bg-bg-main text-txt2">
+        <thead className="bg-fill-normal text-label-neutral">
           <tr style={row}>
             <th scope="col" className={`${cell} w-[16%] text-left`}>
               순위
@@ -135,19 +135,19 @@ export function BattleTable({
         </thead>
         <tbody>
           {rows.map(({ room: r, rank }) => (
-            <tr key={r.room} style={row} className={`border-t border-brd ${rank === 1 ? "bg-g5" : ""} ${!r.battle ? "text-txt2" : ""}`}>
+            <tr key={r.room} style={row} className={`border-t border-line ${rank === 1 ? "bg-lime-95" : ""} ${!r.battle ? "text-label-neutral" : ""}`}>
               <td className={`${cell} text-left`}>{rank ? `${rank}위` : "-"}</td>
               <th scope="row" className={`${cell} text-left font-bold`}>
                 {r.room}번
               </th>
-              <td className={`${cell} font-bold ${r.battle ? "text-g2" : ""}`}>{score(r.battle?.score)}</td>
+              <td className={`${cell} font-bold ${r.battle ? "text-primary-readable" : ""}`}>{score(r.battle?.score)}</td>
               <td className={cell}>{score(r.battle?.leaf)}</td>
               <td className={cell}>{score(r.battle?.ripe)}</td>
             </tr>
           ))}
           {!rows.length && (
             <tr>
-              <td colSpan={5} className="p-5 text-center text-txt2">
+              <td colSpan={5} className="p-5 text-center text-label-neutral">
                 아직 도전한 방이 없습니다.
               </td>
             </tr>

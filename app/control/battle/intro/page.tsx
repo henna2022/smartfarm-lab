@@ -83,45 +83,45 @@ export default function BattleIntroPage() {
   return (
     <StationShell room={room} state={state}>
       {!mounted || !room ? (
-        <p role="status" className="py-10 text-center text-txt3">{c.loading}</p>
+        <p role="status" className="font-medium py-10 text-center text-txt3">{c.loading}</p>
       ) : locked ? (
-        <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
-          <h1 className="mb-1.5 text-2xl font-extrabold">{c.lockedTitle}</h1>
-          <p className="mb-4 text-sm leading-relaxed text-txt2">{c.lockedBody(done)}</p>
-          <Link href="/control" className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-xl bg-g1 px-4 py-2 text-sm font-extrabold text-white">
+        <div className="rounded-xl bg-surface p-5">
+          <h1 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h1>
+          <p className="font-medium mb-4 text-xs leading-[1.4] text-txt2">{c.lockedBody(done)}</p>
+          <Link href="/control" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-lg bg-inverse-bg px-4 py-2 text-sm font-semibold text-lime-80">
             {c.lockedLink}
           </Link>
         </div>
       ) : room === TEACHER_ROOM && !testMode ? (
-        <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
-          <h1 className="mb-1.5 text-2xl font-extrabold">{c.title}</h1>
-          <p className="text-sm leading-relaxed text-txt2">{c.teacherRoom}</p>
+        <div className="rounded-xl bg-surface p-5">
+          <h1 className="mb-1.5 text-2xl font-bold">{c.title}</h1>
+          <p className="font-medium text-xs leading-[1.4] text-txt2">{c.teacherRoom}</p>
         </div>
       ) : (
-        <div className="min-w-0 break-keep rounded-3xl bg-bg-card p-5 shadow-sm sm:p-8">
-          <h1 className="mb-3 flex items-center gap-3 text-balance text-2xl font-extrabold">
+        <div className="min-w-0 break-keep rounded-xl bg-surface p-5 sm:p-5">
+          <h1 className="mb-3 flex items-center gap-3 text-balance text-2xl font-bold">
             <Swords className="h-6 w-6 shrink-0 text-g1" /> {c.title}
           </h1>
-          <p className="max-w-3xl text-pretty text-base leading-relaxed text-txt2">{c.lead}</p>
+          <p className="font-medium max-w-3xl text-pretty text-xs leading-[1.4] text-txt2">{c.lead}</p>
           <dl className="mt-7 grid gap-3">
             {c.rules.map(([k, v]) => (
-              <div key={k} className="grid gap-2 rounded-2xl bg-bg-main p-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6 sm:px-5 sm:py-4">
-                <dt className="text-sm font-extrabold text-g1 sm:text-base">{k}</dt>
+              <div key={k} className="grid gap-2 rounded-xl bg-bg-main p-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6 sm:px-5 sm:py-4">
+                <dt className="text-sm font-bold text-g1 sm:text-base">{k}</dt>
                 <dd className="break-keep text-pretty text-sm leading-7 sm:text-base">{v}</dd>
               </div>
             ))}
           </dl>
-          <div className="mt-6 rounded-2xl bg-g5 p-5 sm:p-6">
-            <h2 className="flex items-center gap-2 text-base font-extrabold text-g1 sm:text-lg">
+          <div className="mt-6 rounded-xl bg-g5 p-5 sm:p-5">
+            <h2 className="flex items-center gap-2 text-base font-bold text-g1">
               <FlaskConical className="h-5 w-5 shrink-0" /> {c.tuneTitle}
             </h2>
             <p className="mt-1.5 break-keep text-pretty text-sm leading-7 sm:text-base">{c.tune(minutes)}</p>
           </div>
           <div className="mt-7 grid gap-3 sm:grid-cols-2">
-            <Link href="/control/battle/tune" className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 border-g1 px-6 py-3 text-lg font-extrabold text-g1 hover:bg-g5">
+            <Link href="/control/battle/tune" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-surface border border-line px-6 py-2 text-sm font-semibold text-g1 hover:bg-g5">
               <FlaskConical className="h-5 w-5 shrink-0" /> {c.tuneBtn}
             </Link>
-            <Link href="/control/battle" className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-g1 px-6 py-3 text-lg font-extrabold text-white hover:bg-g2">
+            <Link href="/control/battle" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-inverse-bg px-6 py-2 text-sm font-semibold text-lime-80 hover:bg-g2">
               <Swords className="h-5 w-5 shrink-0" /> {c.battleBtn}
             </Link>
           </div>

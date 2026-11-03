@@ -23,16 +23,16 @@ export function PlantSetup({ initial, onSave, onCancel, lang = "ko" }: {
 
   return (
     <div className="plant-setup max-w-4xl mx-auto py-2 sm:py-6">
-      <h1 ref={heading} tabIndex={-1} className="text-2xl sm:text-3xl font-extrabold tracking-tight focus:outline-none">
+      <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold tracking-tight focus:outline-none">
         {pick(lang, "어떤 식물을 키우고 있나요?", "What are you growing?")}
       </h1>
-      <p className="plant-setup-intro mt-3 mb-7 text-sm sm:text-base text-txt2 leading-relaxed">
+      <p className="plant-setup-intro mt-3 mb-7 text-sm sm:text-base text-label-neutral leading-relaxed">
         {pick(lang, "잎과 줄기가 있는 모종을 준비한 뒤 작물을 골라 주세요. 선택하면 바로 실습을 시작할 수 있어요.", "Prepare a young plant with leaves and a stem, then choose your crop to start learning.")}
       </p>
           <div role="group" aria-label={pick(lang, "작물 카테고리", "Plant categories")} className="flex flex-wrap gap-2 mb-5">
             {[{ id: "all", name: { ko: "전체 8종", en: "All 8 plants" } }, ...CROP_CATEGORIES].map(item => (
               <button key={item.id} type="button" aria-pressed={category === item.id} onClick={() => setCategory(item.id as CropCategoryId | "all")}
-                className={`rounded-full px-4 py-2.5 text-sm font-bold border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g1 ${category === item.id ? "bg-g1 text-white border-g1" : "bg-white text-txt2 border-brd hover:border-g1"}`}>
+                className={`rounded-lg px-4 py-2.5 text-sm font-bold border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable ${category === item.id ? "bg-inverse-bg text-lime-80 border-inverse-bg" : "bg-surface text-label-neutral border-line hover:border-primary-readable"}`}>
                 {item.name[lang]}
               </button>
             ))}
@@ -44,26 +44,26 @@ export function PlantSetup({ initial, onSave, onCancel, lang = "ko" }: {
                 <label key={item.id} className="relative cursor-pointer">
                   <input type="radio" name="crop" value={item.id} aria-label={item.name[lang]} checked={cropId === item.id}
                     onChange={() => setCropId(item.id)} className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
-                  <span className="flex h-full min-h-40 flex-col items-start rounded-2xl border-2 border-brd bg-bg-card p-4 sm:p-5 transition peer-checked:border-g1 peer-checked:bg-g5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-g1 hover:border-g3">
+                  <span className="flex h-full min-h-40 flex-col items-start rounded-xl border border-line bg-surface p-5 transition peer-checked:border-inverse-bg peer-checked:bg-lime-95 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary-readable hover:border-primary-readable">
                     <CropIllustration cropId={item.id} className="h-20 w-20 mb-2" />
-                    <span className="font-extrabold text-base text-g1">{item.name[lang]}</span>
-                    <span className="mt-1 text-xs text-txt2">{CROP_CATEGORIES.find(c => c.id === item.category)!.name[lang]}</span>
+                    <span className="font-bold text-base text-label-normal">{item.name[lang]}</span>
+                    <span className="mt-1 text-xs text-label-neutral">{CROP_CATEGORIES.find(c => c.id === item.category)!.name[lang]}</span>
                   </span>
-                  {cropId === item.id && <Check aria-hidden="true" className="absolute right-3 top-3 w-5 h-5 text-g1" />}
+                  {cropId === item.id && <Check aria-hidden="true" className="absolute right-3 top-3 w-5 h-5 text-label-normal" />}
                 </label>
               ))}
             </div>
           </fieldset>
 
-      <div className="mt-7 border-t border-brd pt-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="text-sm text-txt2" aria-live="polite">
-          {crop ? <span className="font-extrabold text-g1">{crop.name[lang]}</span> : pick(lang, "작물을 선택해 주세요", "Choose a plant to continue")}
+      <div className="mt-7 border-t border-line pt-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="text-sm text-label-neutral" aria-live="polite">
+          {crop ? <span className="font-bold text-label-normal">{crop.name[lang]}</span> : pick(lang, "작물을 선택해 주세요", "Choose a plant to continue")}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {onCancel && <button type="button" onClick={onCancel} className="py-3 px-2 text-sm font-bold text-txt2">{pick(lang, "취소", "Cancel")}</button>}
+          {onCancel && <button type="button" onClick={onCancel} className="py-3 px-2 text-sm font-bold text-label-neutral">{pick(lang, "취소", "Cancel")}</button>}
           <button type="button" disabled={!crop}
             onClick={() => { if (cropId) onSave({ cropId, stageId: initial?.cropId === cropId ? initial.stageId : "growing" }); }}
-            className="inline-flex items-center justify-center gap-2 bg-g1 text-white rounded-xl px-5 py-3 text-sm font-extrabold disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1">
+            className="inline-flex items-center justify-center gap-2 bg-inverse-bg text-lime-80 rounded-lg min-h-10 px-4 py-2.5 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-readable">
             {initial ? pick(lang, "변경 저장", "Save changes") : pick(lang, "실습 시작하기", "Start learning")}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>

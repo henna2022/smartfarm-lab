@@ -486,18 +486,18 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
 
   return (
     <div hidden={!active} className="mt-5 grid min-w-0 gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
-      <section className="min-w-0 break-keep rounded-3xl bg-bg-card p-5 shadow-sm sm:p-7">
-        <h2 className="flex items-center gap-2 text-lg font-extrabold">
+      <section className="min-w-0 break-keep rounded-xl bg-surface p-5 sm:p-5">
+        <h2 className="flex items-center gap-2 text-base font-bold">
           <FlaskConical className="h-5 w-5 shrink-0 text-g1" /> {c.settings}
         </h2>
 
         <div className="mt-5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold sm:text-base">{c.threshold}</span>
-            <span className="text-xl font-extrabold tabular-nums text-g1">{thrText(threshold)}</span>
+            <span className="text-xl font-bold tabular-nums text-g1">{thrText(threshold)}</span>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => moveThr(threshold - 0.1)} disabled={off || threshold <= THRESH_MIN_PCT} aria-label={c.thrDown} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 h-11 w-11 shrink-0 rounded-xl bg-g5 text-xl font-extrabold text-g1 hover:bg-g4 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" onClick={() => moveThr(threshold - 0.1)} disabled={off || threshold <= THRESH_MIN_PCT} aria-label={c.thrDown} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 h-10 w-11 shrink-0 rounded-lg border border-line bg-surface text-sm font-semibold text-g1 hover:bg-g4 disabled:cursor-not-allowed disabled:opacity-50">
               −
             </button>
             <input
@@ -511,7 +511,7 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
               onChange={(e) => moveThr(+e.target.value)}
               className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 h-11 w-full min-w-0 cursor-pointer accent-g1 disabled:cursor-not-allowed disabled:opacity-40"
             />
-            <button type="button" onClick={() => moveThr(threshold + 0.1)} disabled={off || threshold >= THRESH_MAX_PCT} aria-label={c.thrUp} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 h-11 w-11 shrink-0 rounded-xl bg-g5 text-xl font-extrabold text-g1 hover:bg-g4 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" onClick={() => moveThr(threshold + 0.1)} disabled={off || threshold >= THRESH_MAX_PCT} aria-label={c.thrUp} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 h-10 w-11 shrink-0 rounded-lg border border-line bg-surface text-sm font-semibold text-g1 hover:bg-g4 disabled:cursor-not-allowed disabled:opacity-50">
               +
             </button>
           </div>
@@ -520,7 +520,7 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
         <div className="mt-5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold sm:text-base">{c.epochs}</span>
-            <span className="text-xl font-extrabold tabular-nums text-g1">{epochs}</span>
+            <span className="text-xl font-bold tabular-nums text-g1">{epochs}</span>
           </div>
           <input type="range" min={EPOCHS_MIN} max={EPOCHS_MAX} value={epochs} disabled={off} aria-label={`${c.epochs} (${EPOCHS_MIN}~${EPOCHS_MAX})`} onChange={(e) => setEpochs(+e.target.value)} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 h-11 w-full min-w-0 cursor-pointer accent-g1 disabled:cursor-not-allowed disabled:opacity-40" />
         </div>
@@ -539,18 +539,18 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
         <div className="mt-5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 gap-3">
             <span className="text-sm font-bold sm:text-base">{c.reserve}</span>
-            <span className="text-base font-extrabold tabular-nums text-g1">{c.reserveValue(reserve)}</span>
+            <span className="text-base font-bold tabular-nums text-g1">{c.reserveValue(reserve)}</span>
           </div>
           <input type="range" min={0} max={RESERVE_MAX} value={reserve} disabled={off} aria-label={`${c.reserve} (0~${RESERVE_MAX})`} onChange={(e) => setReserve(+e.target.value)} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 h-11 w-full min-w-0 cursor-pointer accent-g1 disabled:cursor-not-allowed disabled:opacity-40" />
-          {baseCount != null && <p className="mt-1 text-sm text-txt2 tabular-nums">{c.trainCount(baseCount + reserve * classes.length + shots.length)}</p>}
+          {baseCount != null && <p className="font-medium mt-1 text-xs text-txt2 tabular-nums">{c.trainCount(baseCount + reserve * classes.length + shots.length)}</p>}
         </div>
 
-        <div className="mt-6 rounded-2xl bg-bg-main p-4">
+        <div className="mt-6 rounded-xl bg-bg-main p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-sm font-bold sm:text-base">
               <Camera className="h-4 w-4 shrink-0 text-g1" /> {c.camera}
             </span>
-            <button type="button" onClick={cam === "on" ? stopCam : startCam} disabled={off} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-xl border-2 border-g1 px-3 py-1.5 text-sm font-extrabold text-g1 hover:bg-g5 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" onClick={cam === "on" ? stopCam : startCam} disabled={off} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-lg bg-surface border border-line px-3 py-2 text-sm font-semibold text-g1 hover:bg-g5 disabled:cursor-not-allowed disabled:opacity-50">
               {cam === "on" ? c.camOff : c.camOn}
             </button>
           </div>
@@ -560,7 +560,7 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
               <video ref={videoRef} autoPlay playsInline muted className="mt-3 aspect-[4/3] w-full rounded-xl bg-black object-cover" />
               <div className="mt-3 flex flex-wrap gap-2">
                 {classes.map((cls, i) => (
-                  <button key={cls.key} type="button" onClick={() => capture(i)} disabled={off || capturing} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-xl bg-g1 px-3 py-2 text-sm font-extrabold text-white hover:bg-g2 disabled:cursor-not-allowed disabled:opacity-50">
+                  <button key={cls.key} type="button" onClick={() => capture(i)} disabled={off || capturing} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-lg bg-inverse-bg px-3 py-2 text-sm font-semibold text-lime-80 hover:bg-g2 disabled:cursor-not-allowed disabled:opacity-50">
                     {c.shoot(lang === "en" ? cls.nameEn : cls.name)} · {shotCount(i)}
                   </button>
                 ))}
@@ -580,7 +580,7 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
               </ul>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="text-sm text-txt2">{c.shot(shots.length)}</span>
-                <button type="button" onClick={() => setShots([])} disabled={off} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center gap-1 text-sm font-bold text-txt2 hover:text-red disabled:opacity-50">
+                <button type="button" onClick={() => setShots([])} disabled={off} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center gap-1 text-sm font-semibold text-txt2 hover:text-red disabled:opacity-50">
                   <Trash2 className="h-4 w-4 shrink-0" /> {c.clearShots}
                 </button>
               </div>
@@ -589,10 +589,10 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
         </div>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-          <button type="button" onClick={train} disabled={off} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-g1 px-4 py-3 text-base font-extrabold text-white hover:bg-g2 disabled:cursor-not-allowed disabled:opacity-40">
+          <button type="button" onClick={train} disabled={off} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-inverse-bg px-4 py-2 text-sm font-semibold text-lime-80 hover:bg-g2 disabled:cursor-not-allowed disabled:opacity-40">
             <Play className="h-4 w-4 shrink-0" /> {c.train}
           </button>
-          <button type="button" onClick={rejudge} disabled={off || lastThreshold == null || threshold === lastThreshold} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-g1 px-4 py-3 text-base font-extrabold text-g1 hover:bg-g5 disabled:cursor-not-allowed disabled:opacity-40">
+          <button type="button" onClick={rejudge} disabled={off || lastThreshold == null || threshold === lastThreshold} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-surface border border-line px-4 py-2 text-sm font-semibold text-g1 hover:bg-g5 disabled:cursor-not-allowed disabled:opacity-40">
             <RefreshCw className="h-4 w-4 shrink-0" /> {c.rejudge}
           </button>
         </div>
@@ -601,26 +601,26 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
       </section>
 
       <div className="grid min-w-0 gap-6">
-        <section className="min-w-0 break-keep rounded-3xl bg-g5 p-5 shadow-sm sm:p-7">
-          <h2 className="flex items-center gap-2 text-lg font-extrabold">
+        <section className="min-w-0 break-keep rounded-xl bg-g5 p-5 sm:p-5">
+          <h2 className="flex items-center gap-2 text-base font-bold">
             <Trophy className="h-5 w-5 shrink-0 text-g1" /> {c.current}
           </h2>
           {best ? (
             <>
-              <p className="mt-5 break-keep font-mono text-[clamp(1.5rem,7.5vw,2.25rem)] font-extrabold tabular-nums leading-tight tracking-tight text-g1 xl:text-[2.5rem]">{c.score(score100(best.graded.score, best.graded.max))}</p>
-              <p className="mt-2 text-sm text-txt2">
+              <p className="mt-5 break-keep font-mono text-[clamp(1.5rem,7.5vw,2.25rem)] font-bold tabular-nums leading-tight tracking-tight text-g1 xl:text-[2.5rem]">{c.score(score100(best.graded.score, best.graded.max))}</p>
+              <p className="font-medium mt-2 text-xs text-txt2">
                 {thrText(best.model.threshold)} · {best.model.kind === "train" ? c.setup(best.model.epochs, best.model.lr ?? 0, best.model.reserve ?? 0, best.model.cam ?? 0) : c.kind[best.model.kind]}
               </p>
             </>
           ) : (
-            <p className="mt-3 text-sm text-txt2">{status === "loading" ? c.loading : c.noModel}</p>
+            <p className="font-medium mt-3 text-xs text-txt2">{status === "loading" ? c.loading : c.noModel}</p>
           )}
           {last && log.length > 1 && (
-            <div className="mt-5 rounded-2xl bg-bg-card p-4">
-              <p className="text-sm font-bold text-txt2">{c.last}</p>
-              <p className="mt-2 font-mono text-xl font-extrabold tabular-nums">{c.score(score100(last.graded.score, last.graded.max))}</p>
-              <p className="mt-1 text-sm text-txt2">{c.counts(last.graded.correct, last.graded.held, last.graded.wrong)}</p>
-              <p role="status" className={`mt-2 text-sm font-bold ${last.saved === "fail" ? "text-red" : last.saved ? "text-g1" : "text-txt2"}`}>
+            <div className="mt-5 rounded-xl bg-surface p-5">
+              <p className="text-xs font-bold text-txt2">{c.last}</p>
+              <p className="mt-2 font-mono text-xl font-bold tabular-nums">{c.score(score100(last.graded.score, last.graded.max))}</p>
+              <p className="font-medium mt-1 text-xs text-txt2">{c.counts(last.graded.correct, last.graded.held, last.graded.wrong)}</p>
+              <p role="status" className={`mt-2 text-xs font-bold ${last.saved === "fail" ? "text-red" : last.saved ? "text-g1" : "text-txt2"}`}>
                 {last.saved === "fail" ? c.saveFail : last.saved ? c.newBest : c.notBest}
               </p>
             </div>
@@ -628,8 +628,8 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
         </section>
 
         {last && (
-          <section className="min-w-0 rounded-3xl bg-bg-card p-5 shadow-sm sm:p-7">
-            <h2 className="text-lg font-extrabold">{c.evalPhotos}</h2>
+          <section className="min-w-0 rounded-xl bg-surface p-5 sm:p-5">
+            <h2 className="text-base font-bold">{c.evalPhotos}</h2>
             <ul className="mt-4 grid grid-cols-4 gap-x-2 gap-y-4 sm:grid-cols-5">
               {evalPhotos.map((p, i) => {
                 const mark = last.graded.marks[i];
@@ -638,7 +638,7 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
                   <li key={p.url} className="min-w-0">
                     {/* eslint-disable-next-line @next/next/no-img-element -- 224px 정적 사진 */}
                     <img src={p.url} alt={c.photoAlt(i + 1)} className="aspect-square w-full rounded-lg object-cover" />
-                    <p className={`mt-1.5 flex flex-wrap items-center gap-1 break-keep text-xs font-extrabold ${MARK_TONE[mark]}`}>
+                    <p className={`mt-1.5 flex flex-wrap items-center gap-1 break-keep text-xs font-bold ${MARK_TONE[mark]}`}>
                       <Icon className="h-3.5 w-3.5 shrink-0" /> {c.mark[mark]}
                     </p>
                   </li>
@@ -649,8 +649,8 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
         )}
 
         {log.length > 0 && (
-          <section className="min-w-0 rounded-3xl bg-bg-card p-5 shadow-sm sm:p-7">
-            <h2 className="text-lg font-extrabold">{c.log}</h2>
+          <section className="min-w-0 rounded-xl bg-surface p-5 sm:p-5">
+            <h2 className="text-base font-bold">{c.log}</h2>
             {/* 영어 화면에서 표가 넓어 가로로 밀린다: 키보드로도 닿게(axe scrollable-region-focusable) */}
             <div tabIndex={0} role="region" aria-label={c.log} className="mt-3 overflow-x-auto thin-scroll focus-visible:outline-2 focus-visible:outline-g1">
               <table className="w-full break-keep text-sm">
@@ -669,10 +669,10 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
                       <td className="px-2 py-3 tabular-nums text-txt2">{r.n}</td>
                       <td className="px-2 py-3">
                         {kindText(r)}
-                        {r.best && <span className="ml-1.5 whitespace-nowrap rounded-full bg-g5 px-2 py-0.5 text-xs font-extrabold text-g1">{c.bestTag}</span>}
+                        {r.best && <span className="ml-1.5 whitespace-nowrap rounded-full bg-g5 px-2 py-0.5 text-xs font-bold text-g1">{c.bestTag}</span>}
                       </td>
                       <td className="whitespace-nowrap px-2 py-3 tabular-nums">{thrText(r.threshold)}</td>
-                      <td className="whitespace-nowrap px-2 py-3 font-mono font-extrabold tabular-nums">{score100(r.score, r.max)}</td>
+                      <td className="whitespace-nowrap px-2 py-3 font-mono font-bold tabular-nums">{score100(r.score, r.max)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -708,21 +708,21 @@ function Tune({ room, c, lang, testMode }: { room: string; c: C; lang: Lang; tes
 
   return (
     <>
-      <div className="min-w-0 break-keep rounded-3xl bg-bg-card p-5 shadow-sm sm:p-7">
+      <div className="min-w-0 break-keep rounded-xl bg-surface p-5 sm:p-5">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 break-keep">
-            <h1 className="mb-3 flex items-center gap-2 text-balance text-2xl font-extrabold">
+            <h1 className="mb-3 flex items-center gap-2 text-balance text-2xl font-bold">
               <FlaskConical className="h-6 w-6 shrink-0 text-g1" /> {c.title}
             </h1>
-            {counts && <p className="break-keep text-pretty text-sm leading-7 text-txt2">{c.desc(counts.leaf, counts.ripeness)}</p>}
+            {counts && <p className="font-medium break-keep text-pretty text-xs leading-[1.4] text-txt2">{c.desc(counts.leaf, counts.ripeness)}</p>}
           </div>
           <div className="order-first flex shrink-0 flex-wrap items-center gap-2 sm:order-none sm:flex-col sm:items-end">
-            <p role="timer" aria-live="off" className={`inline-flex items-center gap-1.5 self-start rounded-full px-3.5 py-1.5 text-base font-extrabold tabular-nums sm:self-end ${locked ? "bg-red/10 text-red" : "bg-g5 text-g1"}`}>
+            <p role="timer" aria-live="off" className={`inline-flex items-center gap-1.5 self-start rounded-full px-3.5 py-1.5 text-base font-bold tabular-nums sm:self-end ${locked ? "bg-red/10 text-red" : "bg-g5 text-g1"}`}>
               <Timer className="h-4 w-4 shrink-0" /> {left == null ? c.limit(minutes) : c.left(fmtLeft(left))}
             </p>
-            <p className="text-sm text-txt2">{c.limit(minutes)}</p>
+            <p className="font-medium text-xs text-txt2">{c.limit(minutes)}</p>
             {teacher && testMode && (
-              <button type="button" onClick={() => setStart(restartTune(room))} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center gap-1.5 self-start text-sm font-bold text-txt2 hover:text-g1 sm:self-end">
+              <button type="button" onClick={() => setStart(restartTune(room))} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-txt2 hover:text-g1 sm:self-end">
                 <RotateCcw className="h-4 w-4 shrink-0" /> {c.restart}
               </button>
             )}
@@ -733,12 +733,12 @@ function Tune({ room, c, lang, testMode }: { room: string; c: C; lang: Lang; tes
             {c.timeUp}
           </p>
         )}
-        <Link href="/control/battle" className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 sm:w-auto rounded-xl bg-g1 px-6 py-3 text-base font-extrabold text-white hover:bg-g2">
+        <Link href="/control/battle" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 mt-5 inline-flex w-full items-center justify-center gap-2 sm:w-auto rounded-lg bg-inverse-bg px-6 py-2 text-sm font-semibold text-lime-80 hover:bg-g2">
           <Swords className="h-4 w-4 shrink-0" /> {c.battle}
         </Link>
       </div>
 
-      <div role="tablist" aria-label={c.title} className="mt-6 inline-flex max-w-full rounded-2xl bg-bg-card p-1.5 shadow-sm">
+      <div role="tablist" aria-label={c.title} className="mt-6 inline-flex max-w-full rounded-xl bg-surface p-1.5">
         {MODES.map((m) => (
           <button
             key={m}
@@ -746,7 +746,7 @@ function Tune({ room, c, lang, testMode }: { room: string; c: C; lang: Lang; tes
             role="tab"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={`min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-xl px-5 py-2.5 text-base font-extrabold ${mode === m ? "bg-g1 text-white" : "text-txt2 hover:text-g1"}`}
+            className={`min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-lg px-5 py-2 text-sm font-semibold ${mode === m ? "bg-inverse-bg text-lime-80" : "text-txt2 hover:text-g1"}`}
           >
             {c.model[m]}
           </button>
@@ -776,19 +776,19 @@ export default function BattleTunePage() {
   return (
     <StationShell room={room} state={state}>
       {!mounted || !room ? (
-        <p role="status" className="py-10 text-center text-txt3">{c.loading}</p>
+        <p role="status" className="font-medium py-10 text-center text-txt3">{c.loading}</p>
       ) : locked ? (
-        <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
-          <h1 className="mb-1.5 text-2xl font-extrabold">{c.lockedTitle}</h1>
-          <p className="mb-4 break-keep text-pretty text-sm leading-7 text-txt2">{c.lockedBody(done)}</p>
-          <Link href="/control" className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-xl bg-g1 px-4 py-2 text-sm font-extrabold text-white">
+        <div className="rounded-xl bg-surface p-5">
+          <h1 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h1>
+          <p className="font-medium mb-4 break-keep text-pretty text-xs leading-[1.4] text-txt2">{c.lockedBody(done)}</p>
+          <Link href="/control" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-lg bg-inverse-bg px-4 py-2 text-sm font-semibold text-lime-80">
             {c.lockedLink}
           </Link>
         </div>
       ) : teacherClosed ? (
-        <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
-          <h1 className="mb-1.5 text-2xl font-extrabold">{c.title}</h1>
-          <p className="break-keep text-pretty text-sm leading-7 text-txt2">{c.teacherRoom}</p>
+        <div className="rounded-xl bg-surface p-5">
+          <h1 className="mb-1.5 text-2xl font-bold">{c.title}</h1>
+          <p className="font-medium break-keep text-pretty text-xs leading-[1.4] text-txt2">{c.teacherRoom}</p>
         </div>
       ) : (
         <Tune room={room} c={c} lang={lang} testMode={testMode} />

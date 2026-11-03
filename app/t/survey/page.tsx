@@ -77,15 +77,15 @@ function Survey({ institution }: { institution: Institution }) {
           )}
         </div>
       ) : (
-        <form onSubmit={save} className="rounded-2xl border border-brd bg-bg-card p-5 sm:p-6">
-          {existing && <p className="mb-5 text-sm text-txt2">이번 학기 응답을 고칩니다.</p>}
+        <form onSubmit={save} className="rounded-xl border border-line bg-surface p-5">
+          {existing && <p className="mb-5 text-sm text-label-neutral">이번 학기 응답을 고칩니다.</p>}
           <fieldset disabled={busy} className="min-w-0">
-            <legend className="text-lg font-bold">다음 학기에도 이 실습실을 쓰시겠어요?</legend>
+            <legend className="text-base font-bold">다음 학기에도 이 실습실을 쓰시겠어요?</legend>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {choices.map((choice, index) => (
                 <label
                   key={choice}
-                  className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3 font-semibold ${intent === index + 1 ? "border-g2 bg-g5 text-g1" : "border-brd text-txt2"}`}
+                  className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3 font-semibold ${intent === index + 1 ? "border-inverse-bg bg-lime-95 text-label-normal" : "border-line text-label-neutral"}`}
                 >
                   <input
                     type="radio"
@@ -97,7 +97,7 @@ function Survey({ institution }: { institution: Institution }) {
                       setIntent(index + 1);
                       setStatus("");
                     }}
-                    className="h-5 w-5 shrink-0 accent-g2"
+                    className="h-5 w-5 shrink-0 accent-primary-readable"
                   />
                   <span>{choice}</span>
                 </label>
@@ -120,13 +120,13 @@ function Survey({ institution }: { institution: Institution }) {
             className={`${input} resize-y py-3`}
             aria-describedby="survey-count"
           />
-          <p id="survey-count" className="mt-2 text-right text-sm text-txt2">
+          <p id="survey-count" className="mt-2 text-right text-sm text-label-neutral">
             {reason.length}/1000자
           </p>
           <button type="submit" disabled={busy || intent === null || reason.length > 1000} aria-busy={busy} className={`${primary} mt-5`}>
             제출
           </button>
-          <p role="status" className="mt-3 min-h-5 text-sm text-txt2">
+          <p role="status" className="mt-3 min-h-5 text-sm text-label-neutral">
             {status}
           </p>
         </form>

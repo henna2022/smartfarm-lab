@@ -33,16 +33,16 @@ export default function NotFound() {
   const lang = useLang();
   const c = COPY[lang];
   return (
-    <main className="min-h-screen bg-bg-main flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-bg-card border border-brd rounded-3xl p-8 text-center shadow-sm">
-        <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-g5 border border-g4 flex items-center justify-center">
-          <Sprout className="w-8 h-8 text-g1" />
+    <main className="min-h-screen min-w-0 break-keep bg-bg-alt flex items-center justify-center p-6">
+      <div className="w-full max-w-md bg-surface border border-line rounded-xl p-5 text-center">
+        <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-inverse-bg border border-inverse-bg flex items-center justify-center">
+          <Sprout className="w-8 h-8 text-lime-80" />
         </div>
-        <h1 className="text-xl font-extrabold text-g1 mb-3">{c.title}</h1>
-        <p className="text-sm text-txt2 leading-relaxed mb-6">{c.desc}</p>
+        <h1 className="text-2xl font-bold text-label-strong mb-3">{c.title}</h1>
+        <p className="text-sm text-label-neutral leading-relaxed mb-6">{c.desc}</p>
         <Link
           href="/control"
-          className="inline-flex items-center justify-center gap-2 bg-g1 text-white text-base font-bold rounded-full px-6 py-3 hover:bg-g2 transition-colors"
+          className="inline-flex items-center justify-center gap-2 min-h-10 bg-inverse-bg text-lime-80 text-sm font-semibold rounded-lg px-4 py-2.5 hover:bg-label-neutral transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable"
         >
           {c.back}
         </Link>

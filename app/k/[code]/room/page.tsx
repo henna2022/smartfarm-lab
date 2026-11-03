@@ -51,8 +51,8 @@ export default function RoomPage() {
     <StudentFrame>
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 py-10 sm:px-10 sm:py-14">
         <header className="mb-8 sm:mb-12">
-          {inst && <p className="mb-3 font-semibold text-txt2">{inst.name}</p>}
-          <h1 className="text-3xl font-extrabold sm:text-5xl">방에 들어가기</h1>
+          {inst && <p className="mb-3 font-semibold text-label-neutral">{inst.name}</p>}
+          <h1 className="text-3xl font-bold sm:text-5xl">방에 들어가기</h1>
         </header>
         {error && (
           <p role="alert" className="text-red">
@@ -74,14 +74,14 @@ export default function RoomPage() {
                       setRoom(n);
                       setErr("");
                     }}
-                    className={`min-h-14 rounded-xl border-2 text-xl font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g2 sm:min-h-16 sm:text-2xl ${room === n ? "border-g3 bg-g5 text-g2" : "border-brd bg-bg-card hover:bg-g5"}`}
+                    className={`min-h-14 rounded-lg border-2 text-xl font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable sm:min-h-16 sm:text-2xl ${room === n ? "border-inverse-bg bg-inverse-bg text-lime-80" : "border-line bg-surface hover:bg-fill-normal"}`}
                   >
                     {n}
                   </button>
                 ))}
               </div>
             </fieldset>
-            <div className="rounded-2xl border border-brd bg-bg-card p-6 sm:p-8 lg:mt-11">
+            <div className="rounded-xl border border-line bg-surface p-5 lg:mt-11">
               <label htmlFor="seat" className="text-lg font-bold">
                 {room ? `${room}번 방 자리 코드` : "자리 코드"}
               </label>
@@ -99,7 +99,7 @@ export default function RoomPage() {
                 aria-describedby={err ? "entry-error" : undefined}
                 aria-invalid={!!err}
                 disabled={busy}
-                className="mt-4 min-h-20 w-full min-w-0 rounded-xl border border-brd bg-bg-main px-4 text-center text-3xl font-bold tracking-[0.4em] focus-visible:outline-2 focus-visible:outline-g2"
+                className="mt-4 min-h-20 w-full min-w-0 rounded-lg border border-line bg-surface px-4 text-center text-3xl font-bold tracking-[0.4em] focus-visible:outline-2 focus-visible:outline-primary-readable"
               />
               {err && (
                 <p id="entry-error" role="alert" className="mt-4 text-sm text-red">

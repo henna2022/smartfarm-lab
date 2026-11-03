@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1B5E4B", // 파비콘(app/icon.svg)·global-error 인라인 스타일과 맞춘 고정 브랜드색 — CSS 변수(--color-g1)와는 별개로 관리
+  themeColor: "#1B1C1E", // 시안 Inverse/Background. 브라우저 UI도 실습실의 진한 바탕색을 사용한다.
 };
 
 export default function RootLayout({

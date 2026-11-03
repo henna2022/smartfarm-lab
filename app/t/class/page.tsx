@@ -75,10 +75,10 @@ function Management({ institution, onReset }: { institution: Institution; onRese
       setBusy(false);
     }
   }
-  const dialogClass = "fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-brd bg-bg-card p-6 text-txt backdrop:bg-txt/30";
+  const dialogClass = "fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-5 text-label-normal backdrop:bg-inverse-bg/30";
   return (
-    <section aria-labelledby="management-title" className="mt-8 rounded-2xl border border-brd bg-bg-card p-5 sm:p-6">
-      <h2 id="management-title" className="mb-5 text-xl font-bold">
+    <section aria-labelledby="management-title" className="mt-8 rounded-xl border border-line bg-surface p-5">
+      <h2 id="management-title" className="mb-5 text-base font-bold">
         관리
       </h2>
       <div className="grid items-end gap-6 md:grid-cols-2">
@@ -119,11 +119,11 @@ function Management({ institution, onReset }: { institution: Institution; onRese
           <ErrorNote>{error}</ErrorNote>
         </div>
       )}
-      <p role="status" className="mt-3 min-h-5 text-sm text-txt2">
+      <p role="status" className="mt-3 min-h-5 text-sm text-label-neutral">
         {status}
       </p>
       <dialog ref={firstDialog} aria-labelledby="reset-first-title" className={dialogClass}>
-        <h2 id="reset-first-title" className="text-xl font-bold">
+        <h2 id="reset-first-title" className="text-base font-bold">
           오늘 점수·대결·측정값을 지울까요?
         </h2>
         <div className="mt-7 flex justify-end gap-3">
@@ -154,10 +154,10 @@ function Management({ institution, onReset }: { institution: Institution; onRese
         }}
         onClose={() => resetButton.current?.focus()}
       >
-        <h2 id="reset-final-title" className="text-xl font-bold">
+        <h2 id="reset-final-title" className="text-base font-bold">
           실습 데이터 초기화 확인
         </h2>
-        <p className="mt-3 text-sm text-txt2">지운 데이터는 되돌릴 수 없습니다.</p>
+        <p className="mt-3 text-sm text-label-neutral">지운 데이터는 되돌릴 수 없습니다.</p>
         <form onSubmit={reset} className="mt-5">
           <label htmlFor="reset-confirm" className="text-sm font-semibold">
             RESET을 직접 입력해 주세요.
@@ -226,7 +226,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
   return (
     <>
       <PageTitle title="수업 현황">
-        <span className="text-sm text-txt2">10초마다 갱신</span>
+        <span className="text-sm text-label-neutral">10초마다 갱신</span>
       </PageTitle>
       <ErrorNote>{error ? `${error}${data ? " 마지막으로 받은 현황입니다." : ""}` : ""}</ErrorNote>
       {!data ? (
@@ -235,9 +235,9 @@ function Classroom({ institution, operator }: { institution: Institution; operat
         </p>
       ) : (
         <>
-          <section aria-labelledby="urgent-title" className="mb-6 rounded-2xl border border-brd bg-bg-card p-4">
-            <h2 id="urgent-title" className="text-lg font-bold">
-              급한 일 <span className="text-txt2">{urgent.length}</span>
+          <section aria-labelledby="urgent-title" className="mb-6 rounded-xl border border-line bg-surface p-5">
+            <h2 id="urgent-title" className="text-base font-bold">
+              급한 일 <span className="text-label-neutral">{urgent.length}</span>
             </h2>
             {urgent.length ? (
               <ul className="mt-2 grid max-h-40 gap-x-4 overflow-y-auto sm:grid-cols-2 xl:grid-cols-4">
@@ -250,7 +250,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
                         history.replaceState(null, "", `#room-${item.room}`);
                         focusRoom(item.room);
                       }}
-                      className="flex min-h-11 flex-wrap items-center gap-x-2 rounded px-1 text-sm font-semibold text-orange underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-g2"
+                      className="flex min-h-11 flex-wrap items-center gap-x-2 rounded px-1 text-sm font-semibold text-orange underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-readable"
                     >
                       <span>{item.room}번 방</span>
                       <span>{item.text}</span>
@@ -259,12 +259,12 @@ function Classroom({ institution, operator }: { institution: Institution; operat
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-txt2">지금 손댈 일 없음</p>
+              <p className="mt-2 text-sm text-label-neutral">지금 손댈 일 없음</p>
             )}
           </section>
           <section aria-labelledby="rooms-title">
-            <h2 id="rooms-title" className="mb-3 text-xl font-bold">
-              방별 진행 <span className="text-base font-normal text-txt2">{rooms.length}개 방</span>
+            <h2 id="rooms-title" className="mb-3 text-base font-bold">
+              방별 진행 <span className="text-base font-normal text-label-neutral">{rooms.length}개 방</span>
             </h2>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
               {rooms.map((r) => {
@@ -274,7 +274,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
                     key={r.room}
                     id={`room-${r.room}`}
                     tabIndex={-1}
-                    className={`min-w-0 scroll-mt-5 rounded-xl border bg-bg-card p-3 focus-visible:outline-2 focus-visible:outline-g2 ${highlight === r.room ? "border-g2 outline-2 outline-g2" : "border-brd"}`}
+                    className={`min-w-0 scroll-mt-5 rounded-xl border bg-surface p-5 focus-visible:outline-2 focus-visible:outline-primary-readable ${highlight === r.room ? "border-inverse-bg outline-2 outline-primary-readable" : "border-line"}`}
                   >
                     <h3 className="text-base font-bold">{r.room}번 방</h3>
                     <div
@@ -286,16 +286,16 @@ function Classroom({ institution, operator }: { institution: Institution; operat
                         <span
                           key={s.key}
                           aria-hidden="true"
-                          className={`rounded py-1 text-center text-[10px] font-semibold ${r.progress?.[s.key] ? "bg-g3 text-g1" : "bg-bg-main text-txt2"}`}
+                          className={`rounded py-1 text-center text-xs font-semibold ${r.progress?.[s.key] ? "bg-blue-95 text-primary-readable" : "bg-fill-normal text-label-neutral"}`}
                         >
                           {s.name}
                         </span>
                       ))}
                     </div>
-                    <p className={`text-xs font-semibold ${status === "끊김" || status === "체험" ? "text-orange" : "text-txt2"}`}>키트 · {status}</p>
-                    <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-1 text-xs text-txt2">
+                    <p className={`text-xs font-semibold ${status === "끊김" || status === "체험" ? "text-orange" : "text-label-neutral"}`}>키트 · {status}</p>
+                    <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-1 text-xs text-label-neutral">
                       <span>STEP 2 정확도</span>
-                      <strong className="text-sm text-txt">{r.valAcc == null ? "-" : `${Math.round(r.valAcc * 100)}%`}</strong>
+                      <strong className="text-sm text-label-normal">{r.valAcc == null ? "-" : `${Math.round(r.valAcc * 100)}%`}</strong>
                     </p>
                   </li>
                 );
@@ -304,7 +304,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
           </section>
           <section aria-labelledby="battle-title" className="mt-8">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <h2 id="battle-title" className="text-xl font-bold">
+              <h2 id="battle-title" className="text-base font-bold">
                 대결
               </h2>
               <Link href={teacherUrl("board", institution.id)} className={secondary}>

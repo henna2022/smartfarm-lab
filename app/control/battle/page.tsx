@@ -244,13 +244,13 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
 
   return (
     <>
-      <section className="mt-8 min-w-0 break-keep rounded-3xl bg-bg-card p-5 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-5 rounded-2xl border border-brd bg-bg-main p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <section className="mt-8 min-w-0 break-keep rounded-xl bg-surface p-5 sm:p-5">
+        <div className="flex flex-col gap-5 rounded-xl border border-brd bg-bg-main p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             {MODES.map((m) => (
               <span
                 key={m}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-extrabold ${models?.[m] ? "bg-g5 text-g1" : "bg-bg-main text-txt3"}`}
+                className={`rounded-full px-3.5 py-1.5 text-sm font-bold ${models?.[m] ? "bg-g5 text-g1" : "bg-bg-main text-txt3"}`}
               >
                 {c.model[m]} · {models ? (models[m] ? c.ready : c.none) : "…"}
               </span>
@@ -261,19 +261,19 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
               type="button"
               onClick={run}
               disabled={!canStart || !hasModel || busy}
-              className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-g1 px-8 py-3.5 text-lg font-extrabold text-bg-card hover:bg-g2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 motion-safe:transition motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-inverse-bg px-8 py-2 text-sm font-semibold text-lime-80 hover:bg-g2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 motion-safe:transition motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
               {result ? <RotateCcw className="h-4 w-4" /> : <Play className="h-4 w-4" />} {result ? c.again : c.start}
             </button>
             {running && (
               <div className="w-full min-w-0 sm:w-52">
-                <p className="text-base font-extrabold tabular-nums text-g1">{c.judging(done, total)}</p>
+                <p className="text-base font-bold tabular-nums text-g1">{c.judging(done, total)}</p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-g1/10">
                   <div className="h-full rounded-full bg-g2 motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
                 </div>
               </div>
             )}
-            {sending && <p className="text-sm font-bold text-txt2">{c.sending}</p>}
+            {sending && <p className="text-xs font-bold text-txt2">{c.sending}</p>}
             {!canStart && !busy && <p className="text-sm font-bold text-orange">{c.needCode}</p>}
             {models && !hasModel && <p className="text-sm font-bold text-orange">{c.noModel}</p>}
           </div>
@@ -284,8 +284,8 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
           </p>
         )}
         {result && (
-          <div role="status" className="mt-6 rounded-2xl border border-g1/15 bg-g5 p-5 text-center sm:p-7">
-            <div className="font-mono font-extrabold tabular-nums tracking-tight text-g1">
+          <div role="status" className="mt-6 rounded-xl border border-g1/15 bg-g5 p-5 text-center sm:p-5">
+            <div className="font-mono font-bold tabular-nums tracking-tight text-g1">
               <span className="text-[clamp(2.5rem,10vw,5.5rem)] leading-tight">{scoreText[0]}</span>
               <span className="whitespace-nowrap text-xl text-g1/60 sm:text-3xl">/{scoreText[1]}</span>
             </div>
@@ -300,7 +300,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
                 ))}
               </span>
               {result.best && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-g1 px-3 py-1 text-sm font-extrabold text-bg-card">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-g1 px-3 py-1 text-sm font-bold text-bg-card">
                   <Trophy className="h-4 w-4" /> {c.best}
                 </span>
               )}
@@ -311,7 +311,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
         )}
         {MODES.map((mode) => (
           <div key={mode} className="mt-8">
-            <h2 className="text-lg font-extrabold">{c.sheet[mode]}</h2>
+            <h2 className="text-base font-bold">{c.sheet[mode]}</h2>
             <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {BATTLE_PHOTOS[mode].map((src, i) => {
                 const j = sheets?.[mode]?.[i];
@@ -319,17 +319,17 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
                 const MarkIcon = mark ? MARK_ICON[mark] : null;
                 const active = activeMode === mode && i === (sheets?.[mode]?.length ?? 0);
                 return (
-                  <li key={src} className={`relative flex min-w-0 flex-col rounded-2xl border p-2 motion-safe:transition-colors motion-safe:duration-300 sm:p-3 ${active ? "border-g2 bg-g5 ring-2 ring-g2/30" : mark ? MARK_CARD[mark] : "border-brd bg-bg-main"}`}>
-                    {active && <span className="pointer-events-none absolute -inset-px rounded-2xl border-2 border-g2/60 motion-safe:animate-pulse" />}
+                  <li key={src} className={`relative flex min-w-0 flex-col rounded-xl border p-2 motion-safe:transition-colors motion-safe:duration-300 sm:p-3 ${active ? "border-g2 bg-g5 ring-2 ring-g2/30" : mark ? MARK_CARD[mark] : "border-brd bg-bg-main"}`}>
+                    {active && <span className="pointer-events-none absolute -inset-px rounded-xl border-2 border-g2/60 motion-safe:animate-pulse" />}
                     {/* 224px 정적 사진이라 next/image 최적화가 필요 없다 */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={src} alt={c.photoAlt(mode, i + 1)} className={`aspect-square w-full rounded-lg object-cover motion-safe:transition-opacity motion-safe:duration-300 ${j ? "opacity-100" : "opacity-60"}`} />
-                    <p className="mt-3 min-h-[1.5em] text-sm font-medium leading-relaxed text-txt2">
+                    <p className="mt-3 min-h-[1.5em] text-xs font-medium leading-[1.4] text-txt2">
                       {j ? <span className="block motion-safe:animate-[fadeIn_220ms_ease-out]">{judgedText(mode, j, lang)}</span> : " "}
                       {j?.outOfScope && <span className="mt-1 block text-xs text-txt3">{OUT_OF_SCOPE_NOTE[lang]}</span>}
                     </p>
                     {mark && MarkIcon && (
-                      <p className={`mt-2 flex items-center gap-1.5 border-t border-current/15 pt-2 text-base font-extrabold motion-safe:animate-[fadeIn_220ms_ease-out] ${MARK_TONE[mark]}`}>
+                      <p className={`mt-2 flex items-center gap-1.5 border-t border-current/15 pt-2 text-base font-bold motion-safe:animate-[fadeIn_220ms_ease-out] ${MARK_TONE[mark]}`}>
                         <MarkIcon className="h-5 w-5 shrink-0" /> {c.mark[mark]}
                       </p>
                     )}
@@ -341,12 +341,12 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
         ))}
       </section>
 
-      <section className="mt-8 min-w-0 break-keep rounded-3xl bg-bg-card p-5 shadow-sm sm:p-8">
-        <h2 className="mb-4 flex items-center gap-2 text-xl font-extrabold">
+      <section className="mt-8 min-w-0 break-keep rounded-xl bg-surface p-5 sm:p-5">
+        <h2 className="mb-4 flex items-center gap-2 text-base font-bold">
           <Trophy className="h-5 w-5 text-g1" /> {c.ranking}
         </h2>
         {rows.length === 0 ? (
-          <p className="text-sm text-txt2">{board ? c.rankingEmpty : boardFail ? c.rankingFail : c.loading}</p>
+          <p className="font-medium text-xs text-txt2">{board ? c.rankingEmpty : boardFail ? c.rankingFail : c.loading}</p>
         ) : (
           <ol className="grid gap-2">
             {sortBattle(rows).map((r) => {
@@ -355,7 +355,7 @@ function Battle({ room, c, lang }: { room: string; c: C; lang: Lang }) {
               return (
                 <li
                   key={r.room}
-                  className={`grid grid-cols-[max-content_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border px-3 py-3.5 text-sm font-extrabold tabular-nums sm:gap-x-5 sm:px-4 sm:text-base ${me ? "border-g1 bg-g1 text-bg-card" : rank === 1 ? "border-g2/40 bg-g5 text-g1" : "border-transparent bg-bg-main text-txt"}`}
+                  className={`grid grid-cols-[max-content_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border px-3 py-3.5 text-sm font-bold tabular-nums sm:gap-x-5 sm:px-4 sm:text-base ${me ? "border-g1 bg-g1 text-bg-card" : rank === 1 ? "border-g2/40 bg-g5 text-g1" : "border-transparent bg-bg-main text-txt"}`}
                 >
                   <span className="min-w-8 whitespace-nowrap sm:min-w-12">{c.rank(rank)}</span>
                   <span>{c.room(r.room)}</span>
@@ -388,22 +388,22 @@ export default function BattlePage() {
   return (
     <StationShell room={room} state={state}>
       {!mounted || !room ? (
-        <p role="status" className="py-10 text-center text-txt3">{c.loading}</p>
+        <p role="status" className="font-medium py-10 text-center text-txt3">{c.loading}</p>
       ) : locked ? (
-        <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
-          <h1 className="mb-1.5 text-2xl font-extrabold">{c.lockedTitle}</h1>
-          <p className="mb-4 text-sm leading-relaxed text-txt2">{c.lockedBody(done)}</p>
-          <Link href="/control" className="inline-flex items-center rounded-xl bg-g1 px-4 py-2 text-sm font-extrabold text-white">
+        <div className="rounded-xl bg-surface p-5">
+          <h1 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h1>
+          <p className="font-medium mb-4 text-xs leading-[1.4] text-txt2">{c.lockedBody(done)}</p>
+          <Link href="/control" className="min-h-10 inline-flex items-center rounded-lg bg-inverse-bg px-4 py-2 text-sm font-semibold text-lime-80">
             {c.lockedLink}
           </Link>
         </div>
       ) : (
         <>
-          <div className="rounded-3xl bg-bg-card p-7 shadow-sm">
-            <h1 className="mb-1.5 flex items-center gap-2 text-2xl font-extrabold">
+          <div className="rounded-xl bg-surface p-5">
+            <h1 className="mb-1.5 flex items-center gap-2 text-2xl font-bold">
               <Swords className="h-6 w-6 text-g1" /> {c.title}
             </h1>
-            <p className="text-sm leading-relaxed text-txt2">{open ? c.info : room === TEACHER_ROOM && eduConfigured() ? c.teacherRoom : c.noDb}</p>
+            <p className="font-medium text-xs leading-[1.4] text-txt2">{open ? c.info : room === TEACHER_ROOM && eduConfigured() ? c.teacherRoom : c.noDb}</p>
           </div>
           {open && (
             <>

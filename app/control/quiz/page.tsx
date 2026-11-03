@@ -329,9 +329,9 @@ export default function QuizPage() {
         <div className="flex items-center gap-3">
           <Flag className="w-8 h-8 text-g1 shrink-0" />
           <div>
-            <p className="text-xs font-extrabold text-g1">{c.section}</p>
-            <h1 className="text-2xl font-extrabold leading-tight">{c.title}</h1>
-            <p className="text-sm text-txt2 mt-0.5">{c.intro}</p>
+            <p className="text-xs font-bold text-g1">{c.section}</p>
+            <h1 className="text-2xl font-bold leading-[1.4]">{c.title}</h1>
+            <p className="font-medium text-xs text-txt2 mt-0.5">{c.intro}</p>
           </div>
         </div>
         {state.quiz && (!graded || hadRecord) && (
@@ -360,19 +360,19 @@ export default function QuizPage() {
                 ref={scorePanelRef}
                 tabIndex={-1}
                 role="status"
-                className="bg-bg-card border-2 border-g3 rounded-2xl p-6 text-center focus-visible:ring-2 focus-visible:ring-g1 focus-visible:ring-offset-2 rounded-2xl"
+                className="bg-surface border-2 border-primary-readable rounded-xl p-5 text-center focus-visible:ring-2 focus-visible:ring-g1 focus-visible:ring-offset-2"
                 style={{ animation: "simPop 0.5s ease-out" }}
               >
                 <p className="text-xs font-bold text-txt3">{c.thisScore}</p>
-                <p className="text-6xl font-extrabold text-g1 leading-none my-2">
+                <p className="text-6xl font-bold text-g1 leading-none my-2">
                   {score}
                   <span className="text-2xl text-txt3">/{TOTAL}</span>
                 </p>
               </div>
             ) : (
-              <div className="bg-g5 border border-g4 rounded-2xl p-6 text-center">
+              <div className="bg-g5 border border-g4 rounded-xl p-5 text-center">
                 <Flag className="w-12 h-12 text-g1 mx-auto mb-2" />
-                <p className="text-sm font-bold text-txt2 leading-relaxed">{c.notGraded}</p>
+                <p className="text-xs font-bold text-txt2 leading-[1.4]">{c.notGraded}</p>
               </div>
             )}
 
@@ -402,11 +402,11 @@ export default function QuizPage() {
               return (
                 <div
                   key={qi}
-                  className={`bg-bg-card border rounded-2xl p-5 transition ${
+                  className={`bg-surface border rounded-xl p-5 transition ${
                     correct
-                      ? "border-g3 bg-g5"
+                      ? "border-primary-readable bg-g5"
                       : wrong
-                      ? "border-red bg-[#FDECEC]"
+                      ? "border-red bg-error-answer-bg"
                       : "border-brd"
                   }`}
                 >
@@ -426,13 +426,13 @@ export default function QuizPage() {
                       const isAnswer = opt === quiz.answer;
                       // 채점 후 색상: 정답 보기=초록, 내가 고른 오답=빨강
                       let cls =
-                        "border-brd bg-bg-main text-txt2 hover:border-g3 hover:text-g1";
+                        "border-brd bg-bg-main text-txt2 hover:border-primary-readable hover:text-g1";
                       if (graded) {
-                        if (isAnswer) cls = "border-g3 bg-g5 text-g1 font-extrabold";
-                        else if (isPicked) cls = "border-red bg-[#FDECEC] text-red";
+                        if (isAnswer) cls = "border-primary-readable bg-g5 text-g1 font-bold";
+                        else if (isPicked) cls = "border-red bg-error-answer-bg text-red";
                         else cls = "border-brd bg-bg-main text-txt3";
                       } else if (isPicked) {
-                        cls = "border-g1 bg-g5 text-g1 font-extrabold";
+                        cls = "border-g1 bg-g5 text-g1 font-bold";
                       }
                       return (
                         <label
@@ -465,7 +465,7 @@ export default function QuizPage() {
                       className="mt-3 rounded-xl bg-bg-main border border-brd px-4 py-3"
                       style={{ animation: "fadeIn 0.3s ease-out" }}
                     >
-                      <p className={`text-sm font-extrabold flex items-center gap-1.5 ${correct ? "text-g1" : "text-red"}`}>
+                      <p className={`text-sm font-bold flex items-center gap-1.5 ${correct ? "text-g1" : "text-red"}`}>
                         {correct ? (
                           <>
                             {c.correctBanner}
@@ -474,7 +474,7 @@ export default function QuizPage() {
                           c.wrongBanner(quiz.answer)
                         )}
                       </p>
-                      <p className="text-sm text-txt2 leading-relaxed mt-1 flex items-start gap-1.5">
+                      <p className="font-medium text-xs text-txt2 leading-[1.4] mt-1 flex items-start gap-1.5">
                         <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>{quiz.explain}</span>
                       </p>
@@ -493,7 +493,7 @@ export default function QuizPage() {
                 <button
                   onClick={grade}
                   disabled={!answeredAll}
-                  className="inline-flex items-center gap-2 bg-g1 text-white font-extrabold text-sm px-6 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="min-h-10 inline-flex items-center gap-2 bg-inverse-bg text-lime-80 font-semibold text-sm px-6 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" /> {c.grade}
                 </button>
@@ -505,7 +505,7 @@ export default function QuizPage() {
             ) : (
               <button
                 onClick={retry}
-                className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-6 py-3 rounded-xl active:scale-[0.98] transition"
+                className="min-h-10 inline-flex items-center gap-2 bg-surface border border-line text-g1 font-semibold text-sm px-6 py-2 rounded-lg active:scale-[0.98] transition"
               >
                 <RotateCcw className="w-4 h-4 shrink-0" /> {c.retry}
               </button>

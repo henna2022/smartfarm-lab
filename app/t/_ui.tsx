@@ -9,11 +9,11 @@ import { accessToken, signOut, staffFetch, takeSessionFromUrl } from "@/lib/v2/s
 export type Institution = { id: string; code: string; name: string; room_count: number; role: string; tune_minutes?: number };
 export type Me = { email: string; operator: boolean; institutions: Institution[] };
 export const primary =
-  "inline-flex min-h-11 items-center justify-center rounded-xl bg-g3 px-5 py-2.5 font-bold text-g1 transition-colors hover:bg-g4 disabled:cursor-not-allowed disabled:bg-brd disabled:text-txt2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g2";
+  "inline-flex min-h-10 items-center justify-center rounded-lg bg-inverse-bg px-4 py-2.5 text-sm font-semibold text-lime-80 transition-colors hover:bg-label-neutral disabled:cursor-not-allowed disabled:bg-fill-normal disabled:text-label-neutral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable";
 export const secondary =
-  "inline-flex min-h-11 items-center justify-center rounded-xl border border-brd bg-bg-card px-4 py-2 font-semibold text-txt2 transition-colors hover:bg-g5 disabled:cursor-not-allowed disabled:text-txt3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g2";
+  "inline-flex min-h-10 items-center justify-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-label-normal transition-colors hover:bg-fill-normal disabled:cursor-not-allowed disabled:text-label-alternative focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable";
 export const input =
-  "mt-2 block min-h-12 w-full min-w-0 rounded-xl border border-brd bg-bg-card px-3 text-base focus-visible:outline-2 focus-visible:outline-g2";
+  "mt-2 block min-h-10 w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm text-label-normal focus-visible:outline-2 focus-visible:outline-primary-readable";
 export class ApiError extends Error {
   constructor(
     public code: string,
@@ -43,7 +43,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 export const jsonBody = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 export function ErrorNote({ children }: { children: ReactNode }) {
   return children ? (
-    <p role="alert" className="rounded-xl border border-brd bg-bg-card p-4 text-sm font-semibold text-red">
+    <p role="alert" className="rounded-xl border border-line bg-surface p-3 text-sm font-semibold text-red">
       {children}
     </p>
   ) : null;
@@ -66,23 +66,23 @@ export function StaffFrame({ me, institution, children, bare = false }: { me: Me
   const path = usePathname();
   if (bare)
     return (
-      <main lang="ko" className="min-h-svh min-w-0 break-keep bg-bg-main p-4 text-txt sm:px-8">
+      <main lang="ko" className="min-h-svh min-w-0 break-keep bg-bg-alt p-4 text-sm text-label-normal sm:px-8">
         {children}
       </main>
     );
   return (
-    <main lang="ko" className="min-h-svh min-w-0 break-keep bg-bg-main text-txt">
-      <header className="border-b border-brd bg-bg-card print:hidden">
+    <main lang="ko" className="min-h-svh min-w-0 break-keep bg-bg-alt text-sm text-label-normal">
+      <header className="border-b border-line bg-surface print:hidden">
         <div className="mx-auto flex min-h-20 max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3 sm:px-8">
-          <Link href="/t" className="flex min-h-11 min-w-0 items-center text-lg font-extrabold">
+          <Link href="/t" className="flex min-h-11 min-w-0 items-center text-base font-bold">
             {institution?.name ?? (me ? "우리 기관" : "선생님 로그인")}
           </Link>
           {me && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <span className="min-w-0 text-txt2 [overflow-wrap:anywhere]">{me.email}</span>
-              {me.operator && <span className="font-semibold text-txt2">운영자</span>}
+              <span className="min-w-0 text-label-neutral [overflow-wrap:anywhere]">{me.email}</span>
+              {me.operator && <span className="font-semibold text-label-neutral">운영자</span>}
               <button
-                className="min-h-11 font-semibold underline underline-offset-4"
+                className="min-h-11 font-semibold text-primary-readable underline underline-offset-4"
                 onClick={() => {
                   signOut();
                   window.location.replace("/t");
@@ -95,14 +95,14 @@ export function StaffFrame({ me, institution, children, bare = false }: { me: Me
         </div>
       </header>
       {institution && (
-        <nav aria-label="기관 메뉴" className="overflow-x-auto border-b border-brd print:hidden">
+        <nav aria-label="기관 메뉴" className="overflow-x-auto border-b border-line bg-surface print:hidden">
           <div className="mx-auto flex w-full max-w-[1440px] px-2 sm:px-8">
             {menus(institution, !!me?.operator).map((t) => (
               <Link
                 key={t.href}
                 href={`${t.href}?institution=${encodeURIComponent(institution.id)}`}
                 aria-current={path === t.href ? "page" : undefined}
-                className={`flex min-h-14 shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-4 text-sm font-semibold transition-colors sm:px-6 ${path === t.href ? "border-g3 text-g2" : "border-transparent text-txt2 hover:bg-g5"}`}
+                className={`flex min-h-14 shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-4 text-sm font-semibold transition-colors sm:px-6 ${path === t.href ? "border-inverse-bg text-label-strong" : "border-transparent text-label-neutral hover:bg-fill-normal"}`}
               >
                 {t.name}
               </Link>
@@ -168,7 +168,7 @@ export function InstitutionPage({ children, bare = false }: { children: (i: Inst
 export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mb-7 flex flex-wrap items-center justify-between gap-4 print:hidden">
-      <h1 className="text-3xl font-extrabold sm:text-4xl">{title}</h1>
+      <h1 className="text-2xl font-bold text-label-strong">{title}</h1>
       {children}
     </div>
   );

@@ -4,9 +4,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 export const primary =
-  "inline-flex min-h-12 items-center justify-center rounded-xl bg-g3 px-6 py-3 font-bold text-g1 transition-colors hover:bg-g4 disabled:cursor-not-allowed disabled:bg-brd disabled:text-txt2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g2";
+  "inline-flex min-h-12 items-center justify-center rounded-lg bg-inverse-bg px-6 py-3 font-semibold text-lime-80 transition-colors hover:bg-label-neutral disabled:cursor-not-allowed disabled:bg-fill-normal disabled:text-label-neutral focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-readable";
 export const secondary =
-  "inline-flex min-h-11 items-center justify-center rounded-xl border border-brd bg-bg-card px-5 py-2 font-semibold text-txt2 transition-colors hover:bg-g5 focus-visible:outline-2 focus-visible:outline-g2";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface px-5 py-2 font-semibold text-label-normal transition-colors hover:bg-fill-normal focus-visible:outline-2 focus-visible:outline-primary-readable";
 type Institution = { code: string; name: string; roomCount: number };
 
 export function useInstitution(code: string) {
@@ -50,9 +50,9 @@ export function StudentFrame({ children }: { children: ReactNode }) {
     };
   }, []);
   return (
-    <main lang="ko" className="flex min-h-svh flex-col break-keep">
+    <main lang="ko" className="flex min-h-svh min-w-0 flex-col break-keep bg-bg-alt text-label-normal">
       {test && (
-        <div role="status" className="bg-g5 px-4 py-1 text-center text-sm font-bold text-g2">
+        <div role="status" className="bg-lime-95 px-4 py-1 text-center text-sm font-semibold text-label-normal">
           테스트 모드
         </div>
       )}

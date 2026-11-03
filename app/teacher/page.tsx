@@ -456,16 +456,16 @@ function ResetPanel() {
   };
 
   return (
-    <section className="rounded-2xl bg-bg-card p-5 sm:p-6 shadow-sm">
-      <h2 className="text-lg font-extrabold mb-1.5 flex items-center gap-2">
-        <Eraser className="w-5 h-5 text-g1 shrink-0" />
+    <section className="rounded-xl bg-surface p-5 border-r border-b border-line">
+      <h2 className="text-base font-bold mb-1.5 flex items-center gap-2 text-label-strong">
+        <Eraser className="w-5 h-5 text-inverse-bg shrink-0" />
         {c.panelTitle}
       </h2>
-      <p className="text-sm text-txt2 leading-relaxed mb-4">{c.panelDesc}</p>
+      <p className="text-sm text-label-neutral leading-relaxed mb-4">{c.panelDesc}</p>
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="block">
-          <span className="text-xs font-bold text-txt2 mb-1.5 block">{c.pinLabel}</span>
+          <span className="text-xs font-bold text-label-neutral mb-1.5 block">{c.pinLabel}</span>
           <input
             type="password"
             inputMode="numeric"
@@ -481,24 +481,24 @@ function ResetPanel() {
             placeholder={lang === "en" ? "password" : "비밀번호"}
             aria-invalid={message === c.wrongPin || undefined}
             aria-describedby={message ? "reset-pin-message" : undefined}
-            className="w-44 rounded-xl border border-brd bg-bg-main px-3 py-2.5 text-sm font-mono font-bold tracking-widest text-txt2 focus:border-g1 focus:outline-none"
+            className="min-h-10 max-w-full w-44 rounded-lg border border-line bg-bg-alt px-3 py-2.5 text-sm font-mono font-bold tracking-widest text-label-neutral focus:border-inverse-bg focus:outline-none"
           />
         </label>
         <button
           onClick={run}
           disabled={busy || pin.length === 0}
-          className="text-sm font-extrabold rounded-xl px-5 py-2.5 bg-red text-white transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
+          className="min-h-10 text-sm font-semibold rounded-lg px-5 py-2.5 bg-red text-white transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {busy ? c.running : c.runBtn}
         </button>
       </div>
 
-      <label className="mt-3.5 flex items-center gap-2 text-sm text-txt2">
+      <label className="mt-3.5 flex items-center gap-2 text-sm text-label-neutral">
         <input
           type="checkbox"
           checked={alsoLocal}
           onChange={(e) => setAlsoLocal(e.target.checked)}
-          className="accent-g1"
+          className="accent-inverse-bg"
         />
         {c.alsoLocal}
       </label>
@@ -507,7 +507,7 @@ function ResetPanel() {
         <p
           id="reset-pin-message"
           role="alert"
-          className="mt-3 text-sm font-bold text-[#B45309] flex items-start gap-1.5"
+          className="mt-3 text-sm font-bold text-orange flex items-start gap-1.5"
         >
           <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{message}</span>
@@ -519,20 +519,20 @@ function ResetPanel() {
           {results.map((r) => (
             <li
               key={r.target}
-              className={`text-sm font-bold ${r.ok ? "text-g1" : "text-red"}`}
+              className={`text-sm font-bold ${r.ok ? "text-inverse-bg" : "text-red"}`}
             >
               {r.ok ? "✓" : "✕"} {resetTargetLabel(r.target, lang)}. {resetDetail(r, lang)}
             </li>
           ))}
           {localDone && (
-            <li className="text-sm font-bold text-g1">
+            <li className="text-sm font-bold text-inverse-bg">
               ✓ {c.localTarget}{c.localCleared}
             </li>
           )}
         </ul>
       )}
 
-      <p className="mt-4 text-xs text-txt3 leading-relaxed">{c.perPcNote}</p>
+      <p className="mt-4 text-xs text-label-alternative leading-relaxed">{c.perPcNote}</p>
     </section>
   );
 }
@@ -562,18 +562,18 @@ function TestModePanel() {
       : c.testNetFail;
 
   return (
-    <div className="mt-5 pt-4 border-t border-dashed border-brd">
-      <h3 className="text-sm font-extrabold text-txt2 flex items-center gap-1.5">
-        <FlaskConical className="w-4 h-4 text-txt3 shrink-0" />
+    <div className="mt-5 pt-4 border-t border-dashed border-line">
+      <h3 className="text-base font-bold text-label-strong flex items-center gap-1.5">
+        <FlaskConical className="w-4 h-4 text-label-alternative shrink-0" />
         {c.testTitle}
       </h3>
-      <p className="mt-1 text-sm text-txt3 leading-relaxed">{c.testDesc}</p>
-      <a href="/teacher/test" target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-g1 underline underline-offset-4">
+      <p className="mt-1 text-sm text-label-alternative leading-relaxed">{c.testDesc}</p>
+      <a href="/teacher/test" target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-primary-readable underline underline-offset-4">
         {c.testPage}
         <NewTab lang={lang} />
       </a>
       {on ? (
-        <p role="status" className="mt-3 text-sm font-bold text-g1">
+        <p role="status" className="mt-3 text-sm font-bold text-inverse-bg">
           ✓ {c.testOnNow}
         </p>
       ) : (
@@ -590,20 +590,20 @@ function TestModePanel() {
             else setPin("");
           }}
         >
-          <label className="flex flex-col gap-1 text-xs font-bold text-txt2">
+          <label className="flex flex-col gap-1 text-xs font-bold text-label-neutral">
             {c.testPinLabel}
             <input
               type="password"
               autoComplete="off"
               value={pin}
               onChange={(e) => setPin(e.target.value)}
-              className="w-44 border border-brd rounded-xl px-3 py-2 text-sm bg-white"
+              className="min-h-10 max-w-full w-44 border border-line rounded-lg px-3 py-2 text-sm bg-surface"
             />
           </label>
           <button
             type="submit"
             disabled={busy || !pin.trim()}
-            className="text-sm font-bold text-g1 bg-white border-2 border-g1 rounded-xl px-4 py-2 disabled:opacity-40"
+            className="min-h-10 text-sm font-semibold text-lime-80 bg-inverse-bg rounded-lg px-4 py-2 disabled:opacity-40"
           >
             {c.testOnBtn}
           </button>
@@ -669,56 +669,56 @@ function BoardGrid({ scores }: { scores: RoomScoreRow[] | null }) {
   const none = cells.filter((x) => x.tone === "none").map((x) => x.room);
 
   return (
-    <section className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-      <h2 className="text-xl font-extrabold flex items-center gap-2">
-        <Cpu className="w-5 h-5 text-g1 shrink-0" />
+    <section className="bg-surface rounded-xl p-5 border-r border-b border-line">
+      <h2 className="text-base font-bold flex items-center gap-2 text-label-strong">
+        <Cpu className="w-5 h-5 text-inverse-bg shrink-0" />
         {c.boardTitle}
       </h2>
-      <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.boardDesc}</p>
-      <Link href="/teacher/care" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-g1 underline underline-offset-4">{lang === "en" ? "Farm care: soil moisture and watering for all 15 boards" : "스마트팜 관리: 15대 흙 수분과 물 줄 방 보기"}</Link>
+      <p className="mt-1 text-xs font-medium text-label-neutral leading-relaxed">{c.boardDesc}</p>
+      <Link href="/teacher/care" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-primary-readable underline underline-offset-4">{lang === "en" ? "Farm care: soil moisture and watering for all 15 boards" : "스마트팜 관리: 15대 흙 수분과 물 줄 방 보기"}</Link>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <a
           href={`/control?room=${TEACHER_ROOM}`}
           target="_blank"
           rel="noopener"
-          className="inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+          className="inline-flex items-center gap-1.5 min-h-10 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-label-normal hover:border-inverse-bg hover:bg-fill-normal"
         >
           {c.teacherRoom}
           <NewTab lang={lang} />
         </a>
-        <span className="text-xs text-txt3 leading-relaxed">{c.teacherRoomNote}</span>
+        <span className="text-xs text-label-alternative leading-relaxed">{c.teacherRoomNote}</span>
       </div>
-      <p className="mt-2 text-xs text-txt3 leading-relaxed">{c.teacherRoomSwitch}</p>
+      <p className="mt-2 text-xs text-label-alternative leading-relaxed">{c.teacherRoomSwitch}</p>
       {failed && (
-        <p role="status" className="mt-3 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
+        <p role="status" className="mt-3 text-sm font-bold text-orange bg-warning-bg rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5">
           <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{c.boardReadFailed}</span>
         </p>
       )}
-      <p className="mt-3 text-base font-bold text-txt2">{c.boardSummary(cells.length - quiet.length - none.length, quiet, none)}</p>
+      <p className="mt-3 text-base font-bold text-label-neutral">{c.boardSummary(cells.length - quiet.length - none.length, quiet, none)}</p>
       <div className="mt-4 grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-5 gap-3 items-start">
         {cells.map((x) => (
-          <details key={x.room} className="rounded-2xl border border-brd bg-white">
-            <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer p-3 rounded-2xl hover:bg-bg-main">
-              <span className="block text-2xl font-extrabold text-g1 leading-none">{c.roomShort(x.room)}</span>
+          <details key={x.room} className="rounded-xl border border-line bg-surface">
+            <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer p-3 rounded-xl hover:bg-bg-alt">
+              <span className="block text-2xl font-bold text-inverse-bg leading-none">{c.roomShort(x.room)}</span>
               <span
                 className={`mt-2 block text-sm lg:text-lg font-bold whitespace-nowrap ${
-                  x.tone === "ok" ? "text-g1" : x.tone === "quiet" ? "text-[#B45309]" : "text-txt3"
+                  x.tone === "ok" ? "text-inverse-bg" : x.tone === "quiet" ? "text-orange" : "text-label-alternative"
                 }`}
               >
                 {x.tone === "ok" ? "● " + c.boardOk(x.age!) : x.tone === "quiet" ? "! " + c.boardQuiet(x.age!) : "- " + c.boardNone}
               </span>
               {/* 반올림 — 아래 리더보드 표의 소수 한 자리와 겹치지 않게, 투영용으로 짧게 */}
-              <span className="mt-1 block text-base font-bold text-txt2">
+              <span className="mt-1 block text-base font-bold text-label-neutral">
                 {x.score != null ? c.scoreShort(`${Math.round(x.score * 100)}%`) : c.noScore}
               </span>
             </summary>
-            <div className="px-3 pb-3 pt-2 border-t border-brd text-xs text-txt2 leading-relaxed space-y-1">
+            <div className="px-3 pb-3 pt-2 border-t border-line text-xs text-label-neutral leading-relaxed space-y-1">
               {x.last ? (
                 <>
                   <p>{c.lastValues(String(x.last.temp ?? "-"), String(x.last.hum ?? "-"), String(x.last.soil ?? "-"))}</p>
                   {x.last.soil === 0 && (
-                    <p className="font-bold text-[#B45309] flex items-start gap-1">
+                    <p className="font-bold text-orange flex items-start gap-1">
                       <TriangleAlert aria-hidden="true" className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>{c.soilZero}</span>
                     </p>
@@ -763,14 +763,14 @@ const BATTLE_COPY = {
 function BattleLinks() {
   const lang = useLang();
   const c = BATTLE_COPY[lang];
-  const link = "inline-flex items-center gap-1.5 rounded-xl border-2 border-g1 px-4 py-2 text-sm font-extrabold text-g1 hover:bg-g5";
+  const link = "inline-flex items-center gap-1.5 min-h-10 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-label-normal hover:border-inverse-bg hover:bg-fill-normal";
   return (
-    <section className="mt-6 bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-      <h2 className="text-xl font-extrabold flex items-center gap-2">
-        <Swords className="w-5 h-5 text-g1 shrink-0" />
+    <section className="mt-6 bg-surface rounded-xl p-5 border-r border-b border-line">
+      <h2 className="text-base font-bold flex items-center gap-2 text-label-strong">
+        <Swords className="w-5 h-5 text-inverse-bg shrink-0" />
         {c.title}
       </h2>
-      <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.desc}</p>
+      <p className="mt-1 text-xs font-medium text-label-neutral leading-relaxed">{c.desc}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <a href="/teacher/board" target="_blank" rel="noopener" className={link}>
           {c.board}
@@ -805,12 +805,12 @@ function LocalCleanupSection() {
   const [reassignDone, setReassignDone] = useState(false);
 
   return (
-    <section className="rounded-2xl border border-dashed border-brd p-5 sm:p-6">
-      <h2 className="text-lg font-extrabold mb-1.5 flex items-center gap-2 text-txt2">
-        <Laptop className="w-5 h-5 text-txt3 shrink-0" />
+    <section className="rounded-xl border border-dashed border-line bg-surface p-5">
+      <h2 className="text-base font-bold mb-1.5 flex items-center gap-2 text-label-strong">
+        <Laptop className="w-5 h-5 text-label-alternative shrink-0" />
         {c.localTitle}
       </h2>
-      <p className="text-sm text-txt3 leading-relaxed mb-4">{c.localDesc}</p>
+      <p className="text-sm text-label-alternative leading-relaxed mb-4">{c.localDesc}</p>
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => {
@@ -827,7 +827,7 @@ function LocalCleanupSection() {
             }
           }}
           disabled={resetAllBusy}
-          className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red disabled:opacity-50 disabled:hover:text-txt3"
+          className="min-h-10 rounded-lg border border-line bg-surface text-xs font-semibold text-label-neutral px-3 py-2 hover:text-red disabled:opacity-50 disabled:hover:text-label-alternative"
         >
           {resetAllBusy ? c.running : c.resetAllBtn}
         </button>
@@ -839,18 +839,18 @@ function LocalCleanupSection() {
               setReassignDone(true);
             }
           }}
-          className="text-xs font-bold text-txt3 px-3 py-2 hover:text-red"
+          className="min-h-10 rounded-lg border border-line bg-surface text-xs font-semibold text-label-neutral px-3 py-2 hover:text-red"
         >
           {c.reassignBtn}
         </button>
       </div>
       {resetAllDone && (
-        <p role="status" className="mt-3 text-xs font-bold text-g1">
+        <p role="status" className="mt-3 text-xs font-bold text-inverse-bg">
           ✓ {c.resetAllDone}
         </p>
       )}
       {reassignDone && (
-        <p role="status" className="mt-3 text-xs font-bold text-g1">
+        <p role="status" className="mt-3 text-xs font-bold text-inverse-bg">
           ✓ {c.reassignDone}
         </p>
       )}
@@ -916,21 +916,21 @@ export default function TeacherPage() {
 
   return (
     <div className="lab-page min-h-screen">
-      <header className="border-b border-brd bg-white/85 backdrop-blur-md sticky top-0 z-20">
+      <header className="border-b border-line bg-surface sticky top-0 z-20">
         {/* < sm: 이름·배지·토글이 375px 한 줄에 안 들어간다 → LabShell 과 같은 접힘 규칙 */}
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 max-sm:h-auto max-sm:py-2 flex flex-wrap sm:flex-nowrap items-center gap-4 max-sm:gap-x-2.5 max-sm:gap-y-1.5">
-          <span className="flex items-center gap-2 font-extrabold text-g1">
+          <span className="flex items-center gap-2 font-bold text-inverse-bg">
             <Sprout className="w-5 h-5 shrink-0" />
-            <span className="text-[15px] hidden sm:inline">{c.labName}</span>
+            <span className="text-sm hidden sm:inline">{c.labName}</span>
           </span>
-          <span className="text-sm font-bold text-white bg-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap">
+          <span className="text-xs font-semibold text-lime-80 bg-inverse-bg px-3 py-1.5 rounded-lg whitespace-nowrap">
             {c.teacherBadge}
           </span>
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />
             <Link
               href="/control"
-              className="text-sm font-bold text-txt3 hover:text-g1 whitespace-nowrap"
+              className="text-sm font-bold text-primary-readable hover:underline whitespace-nowrap"
             >
               {c.backToLab}
             </Link>
@@ -942,8 +942,8 @@ export default function TeacherPage() {
       <TestModeBanner />
 
       <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 className="text-2xl font-extrabold mb-1.5">{c.pageTitle}</h1>
-        <p className="text-sm text-txt2 leading-relaxed mb-6">{c.pageDesc}</p>
+        <h1 className="text-2xl font-bold mb-1.5 text-label-strong">{c.pageTitle}</h1>
+        <p className="text-xs font-medium text-label-neutral leading-relaxed mb-6">{c.pageDesc}</p>
 
         {/* 보드 현황은 전체 폭 — 칸이 넓어야 프로젝터에서 「응답 10초 전」이 한 줄로 읽힌다.
             그 아래 넓은 화면은 두 단: 왼쪽 STEP 2 기록, 오른쪽 초기화·이 PC 정리.
@@ -951,40 +951,40 @@ export default function TeacherPage() {
         {configured ? (
           <BoardGrid scores={rows} />
         ) : (
-          <div className="bg-bg-card rounded-2xl p-6 shadow-sm">
-            <p className="text-sm text-txt2 leading-relaxed">{c.notConfigured}</p>
+          <div className="bg-surface rounded-xl p-5 border-r border-b border-line">
+            <p className="text-sm text-label-neutral leading-relaxed">{c.notConfigured}</p>
           </div>
         )}
         <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-7 lg:items-start">
           <div className="min-w-0">
             {configured && (
-              <section className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                <h2 className="text-xl font-extrabold flex items-center gap-2">
-                  <Trophy className="w-5 h-5 text-g1 shrink-0" />
+              <section className="bg-surface rounded-xl p-5 border-r border-b border-line">
+                <h2 className="text-base font-bold flex items-center gap-2 text-label-strong">
+                  <Trophy className="w-5 h-5 text-inverse-bg shrink-0" />
                   {c.heading}
                 </h2>
-                <p className="mt-1 text-sm text-txt2 leading-relaxed">{c.heroDesc(POLL_MS / 1000)}</p>
+                <p className="mt-1 text-xs font-medium text-label-neutral leading-relaxed">{c.heroDesc(POLL_MS / 1000)}</p>
                 {/* 교사용 메모 — 표 아래 12px 회색이던 것을 제목 바로 아래로 올렸다 */}
-                <p className="mt-2 text-sm text-txt2 leading-relaxed">{c.heatWarning}</p>
+                <p className="mt-2 text-sm text-label-neutral leading-relaxed">{c.heatWarning}</p>
                 {staleWhileShowing && (
                   <p
                     role="status"
-                    className="mt-4 text-sm font-bold text-[#B45309] bg-[#FFF8E7] rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5"
+                    className="mt-4 text-sm font-bold text-orange bg-warning-bg rounded-xl px-4 py-3 leading-relaxed flex items-start gap-1.5"
                   >
                     <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{c.staleTable}</span>
                   </p>
                 )}
                 {scored.length === 0 ? (
-                  <p className="text-sm text-txt3 py-6 text-center">
+                  <p className="text-sm text-label-alternative py-6 text-center">
                     {!loaded ? (lang === "en" ? "Loading…" : "불러오는 중…") : tableMissing ? c.tableMissing : readFailed ? c.readFailed : c.noScores}
                   </p>
                 ) : (
                   // 띄워 두는 화면이라 투영용 크기 — 방 번호 순, 순위 열·1등 강조 없음
                   <div className="mt-4 overflow-x-auto thin-scroll">
-                    <table className="w-full text-base lg:text-lg">
+                    <table className="w-full text-sm">
                       <thead>
-                        <tr className="text-txt3 bg-[#F7F7F4] text-sm">
+                        <tr className="text-label-alternative bg-fill-normal text-sm">
                           <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thRoom}</th>
                           <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thAcc}</th>
                           <th className="text-left font-bold px-3 py-2.5 whitespace-nowrap">{c.thSamples}</th>
@@ -995,17 +995,17 @@ export default function TeacherPage() {
                       </thead>
                       <tbody>
                         {scored.map((r) => (
-                          <tr key={r.room} className="border-t border-brd">
-                            <td className="px-3 py-2.5 font-extrabold text-txt2 whitespace-nowrap">
+                          <tr key={r.room} className="border-t border-line">
+                            <td className="px-3 py-2.5 font-bold text-label-neutral whitespace-nowrap">
                               {c.roomLabel(r.room)}
                             </td>
-                            <td className="px-3 py-2.5 font-mono font-extrabold text-xl lg:text-2xl text-g1">
+                            <td className="px-3 py-2.5 font-mono font-bold text-base text-primary-readable">
                               {(r.val_acc! * 100).toFixed(1)}%
                             </td>
-                            <td className="px-3 py-2.5 font-mono text-txt2">
+                            <td className="px-3 py-2.5 font-mono text-label-neutral">
                               {r.samples != null ? c.samplesLabel(r.samples) : "-"}
                             </td>
-                            <td className="px-3 py-2.5 font-mono text-txt3 whitespace-nowrap text-sm">
+                            <td className="px-3 py-2.5 font-mono text-label-alternative whitespace-nowrap text-sm">
                               {updatedTime(r.updated_at, lang)}
                             </td>
                           </tr>
@@ -1015,13 +1015,13 @@ export default function TeacherPage() {
                   </div>
                 )}
                 {scored.length > 0 && (
-                  <p className="mt-4 text-sm text-txt3 leading-relaxed">
+                  <p className="mt-4 text-sm text-label-alternative leading-relaxed">
                     {c.roomsPosted(scored.length, ROOMS.length)}
                     {missingRooms.length > 0 && c.roomsMissing(missingRooms.join("·"))}
                   </p>
                 )}
                 {lastAt && (
-                  <p className="mt-2 text-xs text-txt3 inline-flex items-center gap-1.5">
+                  <p className="mt-2 text-xs text-label-alternative inline-flex items-center gap-1.5">
                     <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                     {c.lastUpdated(updatedTime(lastAt, lang))}
                   </p>
@@ -1038,7 +1038,7 @@ export default function TeacherPage() {
             {configured ? (
               <ResetPanel />
             ) : (
-              <p className="text-sm text-txt3 leading-relaxed">{c.notConfiguredReset}</p>
+              <p className="text-sm text-label-alternative leading-relaxed">{c.notConfiguredReset}</p>
             )}
 
             {/* 서버 설정과 무관하게 항상 뜬다 — 이 구역은 서버가 아니라 이 PC 만 지운다 */}

@@ -1,7 +1,7 @@
 "use client"; // 에러 바운더리는 클라이언트 컴포넌트여야 함
 
 import { useEffect } from "react";
-// 이 화면은 루트 레이아웃 자체가 깨졌을 때도 떠야 해서 최소 의존을 유지한다 —
+// 이 화면은 루트 레이아웃 자체가 깨졌을 때도 떠야 해서 최소 의존을 유지한다.
 // useLang 훅(useSyncExternalStore + 마운트 게이트) 대신 getLang() 1회 읽기만 쓴다.
 import { getLang } from "@/lib/lang";
 
@@ -51,8 +51,8 @@ export default function GlobalError({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#FAFAF7",
-          color: "#1A1A1A",
+          background: "#F7F7F8",
+          color: "#171719",
           fontFamily:
             '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif',
           padding: 24,
@@ -63,16 +63,16 @@ export default function GlobalError({
             maxWidth: 420,
             width: "100%",
             background: "#FFFFFF",
-            border: "1px solid #E5E5E5",
+            border: "1px solid #E5E5E8",
             borderRadius: 24,
             padding: 32,
             textAlign: "center",
           }}
         >
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: "#1B5E4B", margin: "0 0 12px" }}>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: "#1B1C1E", margin: "0 0 12px" }}>
             {c.title}
           </h1>
-          <p style={{ fontSize: 14, color: "#555555", lineHeight: 1.7, margin: "0 0 24px" }}>
+          <p style={{ fontSize: 14, color: "#47484B", lineHeight: 1.7, margin: "0 0 24px" }}>
             {c.line1}
             <br />
             {c.line2}
@@ -82,8 +82,8 @@ export default function GlobalError({
             style={{
               display: "block",
               width: "100%",
-              background: "#1B5E4B",
-              color: "#FFFFFF",
+              background: "#1B1C1E",
+              color: "#AEF779",
               fontSize: 16,
               fontWeight: 700,
               border: "none",
@@ -99,11 +99,11 @@ export default function GlobalError({
             href="/control"
             style={{
               display: "block",
-              color: "#1B5E4B",
+              color: "#1B1C1E",
               background: "#FFFFFF",
               fontSize: 16,
               fontWeight: 700,
-              border: "2px solid #1B5E4B",
+              border: "2px solid #1B1C1E",
               borderRadius: 999,
               padding: "10px 24px",
               textDecoration: "none",

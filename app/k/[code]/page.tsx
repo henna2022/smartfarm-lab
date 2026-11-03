@@ -27,11 +27,11 @@ export default function EnterPage() {
   return (
     <StudentFrame>
       <section className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-center px-5 py-16 sm:px-10">
-        <div className="flex min-h-[26rem] w-full flex-col items-center justify-center rounded-3xl border border-brd bg-bg-card px-5 py-14 text-center sm:px-12 sm:py-20">
+        <div className="flex min-h-[26rem] w-full flex-col items-center justify-center rounded-xl border border-line bg-surface px-5 py-14 text-center sm:px-12 sm:py-20">
           {session && inst ? (
             <>
-              <p className="mb-6 text-lg font-semibold text-txt2">{inst.name}</p>
-              <h1 role="status" className="text-6xl font-extrabold sm:text-8xl">
+              <p className="mb-6 text-lg font-semibold text-label-neutral">{inst.name}</p>
+              <h1 role="status" className="text-6xl font-bold sm:text-8xl">
                 {session.room}번 방
               </h1>
               <Link href="/control" className={`${primary} mt-12 w-full max-w-xs text-lg`}>
@@ -49,7 +49,7 @@ export default function EnterPage() {
             </>
           ) : (
             <>
-              <h1 className="max-w-4xl text-3xl font-extrabold leading-snug sm:text-5xl lg:text-6xl">
+              <h1 className="max-w-4xl text-3xl font-bold leading-snug sm:text-5xl lg:text-6xl">
                 {inst?.name ?? (error ? "입장할 수 없습니다" : "불러오는 중")}
               </h1>
               {error && (

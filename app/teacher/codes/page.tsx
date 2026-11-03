@@ -75,24 +75,24 @@ export default function RoomCodesPage() {
 
   return (
     <main className="mx-auto max-w-5xl break-keep px-4 py-8 sm:px-6 print:max-w-none print:p-0">
-      <h1 className="text-2xl font-extrabold">{c.title}</h1>
-      <p className="mt-2 text-sm leading-relaxed text-txt2 print:hidden">{c.desc}</p>
+      <h1 className="text-2xl font-bold text-label-strong">{c.title}</h1>
+      <p className="mt-2 text-xs font-medium leading-relaxed text-label-neutral print:hidden">{c.desc}</p>
 
       <form onSubmit={load} className="mt-5 flex flex-wrap items-end gap-3 print:hidden">
-        <label className="block text-sm font-bold text-txt2">
+        <label className="block text-sm font-bold text-label-neutral">
           {c.pin}
           <input
             type="password"
             autoComplete="off"
             value={pin}
             onChange={(e) => setPin(e.target.value)}
-            className="mt-1 block min-h-11 w-44 max-w-full rounded-xl border border-brd bg-bg-card px-3 py-2 text-sm"
+            className="mt-1 block min-h-11 w-44 max-w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"
           />
         </label>
         <button
           type="submit"
           disabled={busy || !pin.trim()}
-          className="min-h-11 rounded-xl bg-g1 px-5 py-2.5 text-sm font-extrabold text-bg-card disabled:cursor-not-allowed disabled:opacity-40"
+          className="min-h-11 rounded-lg bg-inverse-bg px-5 py-2.5 text-sm font-semibold text-lime-80 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {c.show}
         </button>
@@ -100,7 +100,7 @@ export default function RoomCodesPage() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-g1 px-5 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-5 py-2 text-sm font-semibold text-label-normal hover:border-inverse-bg hover:bg-fill-normal"
           >
             <Printer className="h-4 w-4" /> {c.print}
           </button>
@@ -114,16 +114,16 @@ export default function RoomCodesPage() {
 
       {sheet && (
         <>
-          <p className="mt-6 text-base font-bold text-txt2 print:mt-2">{c.day(sheet.day)}</p>
+          <p className="mt-6 text-base font-bold text-label-neutral print:mt-2">{c.day(sheet.day)}</p>
           <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 print:grid-cols-3 print:gap-0">
             {sheet.codes.map(({ room, code }) => (
               <li
                 key={room}
-                className="flex flex-col items-center rounded-2xl border-2 border-dashed border-brd bg-bg-card px-3 py-5 print:border-[#8A8A8A] print:break-inside-avoid print:rounded-none print:py-6"
+                className="flex flex-col items-center min-w-0 rounded-xl border border-dashed border-line bg-surface p-5 print:border-label-alternative print:break-inside-avoid print:rounded-none print:py-6"
               >
-                <span className="text-lg font-extrabold text-txt">{c.room(room)}</span>
-                <span className="mt-1 font-mono text-5xl font-extrabold tracking-[0.15em] text-g1">{code}</span>
-                <span className="mt-2 text-xs text-txt3">
+                <span className="text-base font-bold text-label-normal">{c.room(room)}</span>
+                <span className="mt-1 font-mono text-3xl sm:text-5xl font-bold tracking-[0.15em] text-inverse-bg">{code}</span>
+                <span className="mt-2 text-xs text-label-alternative">
                   {sheet.day} · {c.only}
                 </span>
               </li>

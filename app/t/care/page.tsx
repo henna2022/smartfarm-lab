@@ -60,7 +60,7 @@ function WaterCell({ institution, room }: { institution: string; room: number })
       >
         물 주기
       </button>
-      <p role={error ? "alert" : "status"} className={`mt-2 min-h-5 text-xs [overflow-wrap:anywhere] ${error ? "text-red" : "text-txt2"}`}>
+      <p role={error ? "alert" : "status"} className={`mt-2 min-h-5 text-xs [overflow-wrap:anywhere] ${error ? "text-red" : "text-label-neutral"}`}>
         {result}
       </p>
     </div>
@@ -70,9 +70,9 @@ type CareState = "need" | "sensor" | "good" | "off" | "none";
 const states: Record<CareState, { label: string; order: number; color: string }> = {
   need: { label: "물 필요", order: 0, color: "text-red" },
   sensor: { label: "센서 확인", order: 1, color: "text-orange" },
-  good: { label: "괜찮음", order: 2, color: "text-g2" },
-  off: { label: "키트 꺼짐", order: 3, color: "text-txt2" },
-  none: { label: "키트 없음", order: 4, color: "text-txt2" },
+  good: { label: "괜찮음", order: 2, color: "text-primary-readable" },
+  off: { label: "키트 꺼짐", order: 3, color: "text-label-neutral" },
+  none: { label: "키트 없음", order: 4, color: "text-label-neutral" },
 };
 function careState(room: Room, now: string, threshold: number): CareState {
   if (room.kit === null) return "none";
@@ -115,7 +115,7 @@ function SoilGraph({
         viewBox="0 0 300 84"
         role="img"
         aria-label={`${roomName(room)} 흙 수분 흐름. 기준 ${threshold}%. 측정 ${count}개, 물 준 구간 ${watering.length}개.`}
-        className="h-24 w-full rounded-lg bg-bg-main"
+        className="h-24 w-full rounded-lg bg-bg-alt"
       >
         <line x1="6" x2="294" y1={y(threshold)} y2={y(threshold)} stroke="currentColor" strokeDasharray="4 3" className="text-orange" />
         {segments.map((points, index) => (
@@ -125,16 +125,16 @@ function SoilGraph({
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
-              className="text-g2"
+              className="text-primary-readable"
             />
-            {points.length === 1 && <circle cx={x(points[0].t)} cy={y(points[0].soil)} r="2.5" fill="currentColor" className="text-g2" />}
+            {points.length === 1 && <circle cx={x(points[0].t)} cy={y(points[0].soil)} r="2.5" fill="currentColor" className="text-primary-readable" />}
           </g>
         ))}
         {watering.map((time, index) => (
-          <circle key={`${time}-${index}`} cx={x(time)} cy="79" r="3" fill="currentColor" className="text-g2" />
+          <circle key={`${time}-${index}`} cx={x(time)} cy="79" r="3" fill="currentColor" className="text-primary-readable" />
         ))}
       </svg>
-      <figcaption className="mt-1 text-xs text-txt2">
+      <figcaption className="mt-1 text-xs text-label-neutral">
         <span className="flex justify-between">
           <span>{range === "24h" ? "24시간 전" : "7일 전"}</span>
           <span>지금</span>
@@ -175,21 +175,21 @@ function Care({ institution }: { institution: Institution }) {
   return (
     <>
       <PageTitle title="흙 수분 관리">
-        <span className="text-sm text-txt2">30초마다 갱신</span>
+        <span className="text-sm text-label-neutral">30초마다 갱신</span>
       </PageTitle>
       <div className="mb-6 space-y-3">
         <ErrorNote>{overview.error ? `${overview.error}${overview.data ? " 마지막으로 받은 측정값입니다." : ""}` : ""}</ErrorNote>
         <ErrorNote>{history.error ? `흐름: ${history.error}${history.data ? " 마지막으로 받은 흐름입니다." : ""}` : ""}</ErrorNote>
       </div>
-      <section aria-label="흙 수분 기준과 요약" className="mb-6 rounded-2xl border border-brd bg-bg-card p-5">
+      <section aria-label="흙 수분 기준과 요약" className="mb-6 rounded-xl border border-line bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
           <ul className="flex flex-wrap gap-2" aria-label="키트 상태 요약">
             {(["need", "sensor", "off", "good"] as const).map((state) => (
-              <li key={state} className={`rounded-lg bg-bg-main px-3 py-2 text-sm font-bold ${states[state].color}`}>
+              <li key={state} className={`rounded-lg bg-bg-alt px-3 py-2 text-sm font-bold ${states[state].color}`}>
                 {states[state].label} {overview.data ? counts[state] : "-"}
               </li>
             ))}
-            {counts.none > 0 && <li className="rounded-lg bg-bg-main px-3 py-2 text-sm font-bold text-txt2">키트 없음 {counts.none}</li>}
+            {counts.none > 0 && <li className="rounded-lg bg-bg-alt px-3 py-2 text-sm font-bold text-label-neutral">키트 없음 {counts.none}</li>}
           </ul>
           <div className="flex w-full min-w-0 flex-wrap items-center gap-x-6 gap-y-3 xl:w-auto xl:flex-1">
             <div className="min-w-0 flex-1 basis-56">
@@ -209,7 +209,7 @@ function Care({ institution }: { institution: Institution }) {
                   setThreshold(value);
                   setStorageNote(safeSet("sfl_care_threshold", String(value)) ? "" : "이 브라우저를 닫기 전까지만 기억합니다.");
                 }}
-                className="block min-h-11 w-full accent-g2"
+                className="block min-h-11 w-full accent-primary-readable"
               />
             </div>
             <div className="flex gap-2" aria-label="흐름 기간">
@@ -219,7 +219,7 @@ function Care({ institution }: { institution: Institution }) {
                   type="button"
                   aria-pressed={range === value}
                   onClick={() => setRange(value)}
-                  className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-4 py-2 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g2 ${range === value ? "border-g2 bg-g5 text-g1" : "border-brd bg-bg-card text-txt2 hover:bg-g5"}`}
+                  className={`inline-flex min-h-10 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable ${range === value ? "border-inverse-bg bg-inverse-bg text-lime-80" : "border-line bg-surface text-label-normal hover:bg-fill-normal"}`}
                 >
                   {value === "24h" ? "24시간" : "7일"}
                 </button>
@@ -228,7 +228,7 @@ function Care({ institution }: { institution: Institution }) {
           </div>
         </div>
         {storageNote && (
-          <p role="status" className="mt-2 text-sm text-txt2">
+          <p role="status" className="mt-2 text-sm text-label-neutral">
             {storageNote}
           </p>
         )}
@@ -240,23 +240,23 @@ function Care({ institution }: { institution: Institution }) {
       )}
       <ul className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
         {rooms.map(({ room, state }) => (
-          <li key={room.room} className="min-w-0 rounded-2xl border border-brd bg-bg-card p-5">
+          <li key={room.room} className="min-w-0 rounded-xl border border-line bg-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">{roomName(room.room)}</h2>
-              <span className={`rounded-lg bg-bg-main px-2 py-1 text-xs font-bold ${states[state].color}`}>{states[state].label}</span>
+              <h2 className="text-base font-bold">{roomName(room.room)}</h2>
+              <span className={`rounded-lg bg-bg-alt px-2 py-1 text-xs font-bold ${states[state].color}`}>{states[state].label}</span>
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
               <div>
-                <p className="text-xs text-txt2">흙 수분{state === "off" ? " (마지막 값)" : ""}</p>
-                <p className={`text-3xl font-extrabold tabular-nums ${states[state].color}`}>{reading(room.latest?.soil, "%")}</p>
+                <p className="text-xs text-label-neutral">흙 수분{state === "off" ? " (마지막 값)" : ""}</p>
+                <p className={`text-3xl font-bold tabular-nums ${states[state].color}`}>{reading(room.latest?.soil, "%")}</p>
               </div>
-              <div className="text-sm text-txt2">
+              <div className="text-sm text-label-neutral">
                 <p>온도 {reading(room.latest?.temp, "°C")}</p>
                 <p className="mt-1">습도 {reading(room.latest?.hum, "%")}</p>
               </div>
             </div>
             {history.error && !history.data ? (
-              <p className="mt-5 flex h-[136px] items-center justify-center rounded-lg bg-bg-main text-sm text-txt2">흐름을 불러오지 못했습니다.</p>
+              <p className="mt-5 flex h-[136px] items-center justify-center rounded-lg bg-bg-alt text-sm text-label-neutral">흐름을 불러오지 못했습니다.</p>
             ) : (
               <SoilGraph history={historyByRoom.get(room.room)} now={overview.data!.now} range={range} threshold={threshold} room={room.room} />
             )}

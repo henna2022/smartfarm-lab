@@ -58,7 +58,7 @@ const T_UI = "text-[min(2.2vh,1.4vw)]";
 
 function Banner({ text }: { text: string }) {
   return (
-    <p role="status" className={`rounded-2xl bg-[#FFF8E7] px-[1.5vw] py-[1.2vh] font-bold text-[#B45309] ${T_UI}`}>
+    <p role="status" className={`rounded-xl bg-warning-bg px-[1.5vw] py-[1.2vh] font-bold text-orange ${T_UI}`}>
       {text}
     </p>
   );
@@ -99,25 +99,25 @@ function BattleView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: str
   return (
     <div className="flex h-full min-h-0 flex-col gap-[1.2vh]">
       {failed && <Banner text={c.failed} />}
-      <div role="table" className="grid min-h-0 flex-1 grid-cols-[14%_14%_28%_22%_22%] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-3xl border border-brd bg-bg-card">
-        <div role="row" className={`contents font-bold text-txt2 ${HEAD_WRAP} ${T_HEAD[lang]}`}>
+      <div role="table" className="grid min-h-0 flex-1 grid-cols-[14%_14%_28%_22%_22%] grid-rows-[auto_repeat(15,minmax(0,1fr))] overflow-hidden rounded-xl border border-line bg-surface">
+        <div role="row" className={`contents font-bold text-label-neutral ${HEAD_WRAP} ${T_HEAD[lang]}`}>
           {heads.map((h, i) => (
-            <span key={h} role="columnheader" className={`bg-bg-main py-[1vh] ${i < 2 ? "px-[1vw] text-left" : "px-[1vw] text-right"}`}>
+            <span key={h} role="columnheader" className={`bg-fill-normal py-[1vh] ${i < 2 ? "px-[1vw] text-left" : "px-[1vw] text-right"}`}>
               {h}
             </span>
           ))}
         </div>
         {list.map(({ room, r }, index) => {
           const first = r && rankOf(rows, r.score) === 1;
-          const cell = `flex items-center whitespace-nowrap border-t-2 border-brd px-[1vw] leading-none ${T_ROW} ${first ? "bg-g5" : index % 2 === 1 ? "bg-bg-main" : ""}`;
-          const num = `${cell} justify-end font-mono font-extrabold tabular-nums`;
+          const cell = `flex items-center whitespace-nowrap border-t border-line px-[1vw] leading-none ${T_ROW} ${first ? "bg-lime-95" : index % 2 === 1 ? "bg-surface" : ""}`;
+          const num = `${cell} justify-end font-mono font-bold tabular-nums`;
           return (
             <div role="row" key={room} className="contents">
-              <span role="cell" className={`${cell} font-extrabold tabular-nums ${first ? "bg-g1! text-bg-card" : "text-txt2"}`}>{r ? c.rankN(rankOf(rows, r.score)) : "-"}</span>
-              <span role="cell" className={`${cell} font-extrabold tabular-nums ${r ? "text-txt" : "text-txt3"}`}>{c.roomCell(room)}</span>
-              <span role="cell" className={`${num} ${r ? "text-g1" : "text-txt3"}`}>{r && max ? `${score100(r.score, max.leaf + max.ripeness)} / 100` : "-"}</span>
-              <span role="cell" className={`${num} ${r?.leaf_score != null ? "text-txt" : "text-txt3"}`}>{r?.leaf_score != null && max ? score100(r.leaf_score, max.leaf) : "-"}</span>
-              <span role="cell" className={`${num} ${r?.ripe_score != null ? "text-txt" : "text-txt3"}`}>{r?.ripe_score != null && max ? score100(r.ripe_score, max.ripeness) : "-"}</span>
+              <span role="cell" className={`${cell} font-bold tabular-nums ${first ? "text-label-strong" : "text-label-neutral"}`}>{r ? c.rankN(rankOf(rows, r.score)) : "-"}</span>
+              <span role="cell" className={`${cell} font-bold tabular-nums ${r ? "text-label-normal" : "text-label-alternative"}`}>{c.roomCell(room)}</span>
+              <span role="cell" className={`${num} ${r ? "text-inverse-bg" : "text-label-alternative"}`}>{r && max ? `${score100(r.score, max.leaf + max.ripeness)} / 100` : "-"}</span>
+              <span role="cell" className={`${num} ${r?.leaf_score != null ? "text-label-normal" : "text-label-alternative"}`}>{r?.leaf_score != null && max ? score100(r.leaf_score, max.leaf) : "-"}</span>
+              <span role="cell" className={`${num} ${r?.ripe_score != null ? "text-label-normal" : "text-label-alternative"}`}>{r?.ripe_score != null && max ? score100(r.ripe_score, max.ripeness) : "-"}</span>
             </div>
           );
         })}
@@ -131,10 +131,10 @@ export default function BoardPage() {
   const c = COPY[lang];
   const [statusLine, setStatusLine] = useState("");
   return (
-    <main className="flex h-screen flex-col overflow-hidden bg-bg-main px-[2.5vw] py-[2.5vh] break-keep">
+    <main className="flex h-screen flex-col overflow-hidden bg-bg-alt px-[2.5vw] py-[2.5vh] break-keep">
       <header className="mb-[2vh] min-w-0">
-        <h1 className="text-[min(4.8vh,3vw)] font-extrabold leading-tight text-g1">{c.battle}</h1>
-        <p className={`mt-[0.5vh] font-bold text-txt2 text-[min(2.8vh,1.575vw)]`}>{statusLine}</p>
+        <h1 className="text-[min(4.8vh,3vw)] font-bold leading-tight text-label-strong">{c.battle}</h1>
+        <p className={`mt-[0.5vh] font-bold text-label-neutral text-[min(2.8vh,1.575vw)]`}>{statusLine}</p>
       </header>
       <section className="min-h-0 flex-1">
         {!eduConfigured() ? <Banner text={c.notConfigured} /> : <BattleView c={c} lang={lang} onStatus={setStatusLine} />}

@@ -85,19 +85,19 @@ export default function TestModePage() {
   return (
     <main className="mx-auto max-w-6xl break-keep px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold">
-          <FlaskConical className="h-6 w-6 shrink-0 text-g1" />
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-label-strong">
+          <FlaskConical className="h-6 w-6 shrink-0 text-inverse-bg" />
           {c.title}
         </h1>
-        <a href="/teacher" className="text-sm font-bold text-g1 underline underline-offset-4">
+        <a href="/teacher" className="text-sm font-bold text-primary-readable underline underline-offset-4">
           {c.back}
         </a>
       </div>
-      <p className="mt-2 text-base leading-relaxed text-txt2">{c.desc}</p>
+      <p className="mt-2 text-xs font-medium leading-relaxed text-label-neutral">{c.desc}</p>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl bg-bg-card p-6 shadow-sm">
-          <p role="status" className={`text-lg font-extrabold ${on ? "text-g1" : "text-txt2"}`}>
+        <section className="rounded-xl bg-surface p-5 border-r border-b border-line">
+          <p role="status" className={`rounded-xl bg-lime-95 p-3 text-base font-bold ${on ? "text-inverse-bg" : "text-label-neutral"}`}>
             {on ? c.on : c.off}
           </p>
           {on ? (
@@ -107,7 +107,7 @@ export default function TestModePage() {
                 setMsg(null);
                 void turnOffTestMode();
               }}
-              className="mt-5 min-h-11 rounded-xl border-2 border-g1 px-5 py-2 text-sm font-extrabold text-g1 hover:bg-g5"
+              className="mt-5 min-h-11 rounded-lg border border-line bg-surface px-5 py-2 text-sm font-semibold text-label-normal hover:border-inverse-bg hover:bg-fill-normal"
             >
               {c.turnOff}
             </button>
@@ -125,7 +125,7 @@ export default function TestModePage() {
                 else setPin("");
               }}
             >
-              <label htmlFor="test-pin" className="block text-sm font-bold text-txt2">
+              <label htmlFor="test-pin" className="block text-sm font-bold text-label-neutral">
                 {c.pin}
                 <input
                   id="test-pin"
@@ -133,13 +133,13 @@ export default function TestModePage() {
                   autoComplete="off"
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
-                  className="mt-1 block min-h-11 w-52 max-w-full rounded-xl border border-brd bg-white px-3 py-2 text-sm"
+                  className="mt-1 block min-h-11 w-52 max-w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"
                 />
               </label>
               <button
                 type="submit"
                 disabled={busy || !pin.trim()}
-                className="min-h-11 rounded-xl bg-g1 px-5 py-2.5 text-sm font-extrabold text-bg-card disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-11 rounded-lg bg-inverse-bg px-5 py-2.5 text-sm font-semibold text-lime-80 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {c.turnOn}
               </button>
@@ -152,14 +152,14 @@ export default function TestModePage() {
           )}
         </section>
 
-        <section className="grid gap-5 rounded-2xl bg-bg-card p-6 shadow-sm">
+        <section className="grid gap-5 rounded-xl bg-surface p-5 border-r border-b border-line">
           {[
             [c.changesTitle, c.changes],
             [c.notesTitle, c.notes],
           ].map(([title, lines]) => (
             <div key={title as string}>
-              <h2 className="text-base font-extrabold">{title as string}</h2>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-txt2">
+              <h2 className="text-base font-bold text-label-strong">{title as string}</h2>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-label-neutral">
                 {(lines as string[]).map((l) => (
                   <li key={l}>{l}</li>
                 ))}

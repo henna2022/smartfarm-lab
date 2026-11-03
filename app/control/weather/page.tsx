@@ -164,13 +164,13 @@ function errorText(err: ErrorInfo, lang: Lang): string {
 
 // ━━━ ① VSCode풍 편집기 — 코드 한 줄 (줄 번호 + 구문 강조) ━━━
 //   ▸ 외부 편집기 라이브러리 없이 마크업/Tailwind로만 구성.
-//   ▸ 다크 배경(#0f172a) 위 텍스트 색은 전부 대비 4.5:1 이상을 쓴다.
+//   ▸ 다크 배경(Inverse/Background) 위 텍스트 색은 전부 대비 4.5:1 이상을 쓴다.
 function EditorLine({ n, children }: { n: number; children?: React.ReactNode }) {
   return (
     <div className="flex items-start min-w-max max-sm:min-w-0">
       <span
         aria-hidden="true"
-        className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8] select-none"
+        className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-code-muted select-none"
       >
         {n}
       </span>
@@ -241,12 +241,12 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
   const allDone = done.length === URL_PARTS.length;
 
   return (
-    <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-      <h3 className="text-base font-extrabold mb-1 flex items-center gap-1.5">
+    <div className="bg-surface rounded-xl p-5">
+      <h3 className="text-base font-bold mb-1 flex items-center gap-1.5">
         <FlaskConical className="w-4 h-4 text-g1 shrink-0" />
         {pick(lang, "한 걸음 더: 요청 URL 해부", "One step further: dissect the request URL")}
       </h3>
-      <p className="text-sm text-txt2 mb-3 leading-relaxed">
+      <p className="font-medium text-xs text-txt2 mb-3 leading-[1.4]">
         {pick(
           lang,
           "코드 뷰의 주소를 네 부위로 나눠 써요.",
@@ -259,7 +259,7 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
           return (
             <li key={p.key} className="rounded-xl border border-brd bg-bg-main px-3.5 py-3">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="text-xs font-extrabold text-txt2 w-full sm:w-52 shrink-0">
+                <span className="text-xs font-bold text-txt2 w-full sm:w-52 shrink-0">
                   {p.label[lang]}
                   <span className="block font-normal text-txt3 mt-0.5">{p.hint[lang]}</span>
                 </span>
@@ -284,11 +284,11 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
                       autoCapitalize="off"
                       autoCorrect="off"
                       spellCheck={false}
-                      className="flex-1 min-w-40 text-sm font-mono bg-bg-card border border-brd rounded-lg px-3 py-2 focus:border-g3 focus:outline-none"
+                      className="flex-1 min-w-40 text-sm font-mono bg-surface border border-brd rounded-lg px-3 py-2 focus:border-primary-readable focus:outline-none"
                     />
                     <button
                       onClick={() => check(p.key)}
-                      className="text-xs font-extrabold rounded-lg px-3.5 py-2 bg-g1 text-white transition active:scale-[0.98] shrink-0"
+                      className="min-h-10 text-sm font-semibold rounded-lg px-3.5 py-2 bg-inverse-bg text-lime-80 transition active:scale-[0.98] shrink-0"
                     >
                       {pick(lang, "확인", "Check")}
                     </button>
@@ -297,7 +297,7 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
               </div>
               {err[p.key] && (
                 <p role="alert" className="text-xs font-bold text-red mt-2">
-                  <ErrorText text={err[p.key] ?? ""} markClass="bg-[#fde2e1] text-[#B42318]" />
+                  <ErrorText text={err[p.key] ?? ""} markClass="bg-error-mark-bg text-error-mark-text" />
                 </p>
               )}
             </li>
@@ -592,7 +592,7 @@ export default function WeatherStationPage() {
         "Get a KMA API key from the Public Data Portal (data.go.kr)"
       ),
       content: (
-        <div className="grid min-w-0 gap-5 break-keep lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="lab-weather-guide grid min-w-0 gap-6 rounded-xl bg-surface p-5 break-keep lg:grid-cols-[minmax(0,1fr)_minmax(0,2.7fr)]">
           <ConceptCard
             emoji={<Landmark className="w-5 h-5 text-g1" />}
             title={pick(lang, "이번엔 진짜 공공데이터예요", "This time it's real public data")}
@@ -629,21 +629,21 @@ export default function WeatherStationPage() {
           </ConceptCard>
 
           {/* 🪪 발급 실제 절차 — 번호 배지 카드 */}
-          <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-            <p className="inline-flex items-center gap-1.5 text-sm font-extrabold text-g1 mb-3">
+          <div className="bg-surface rounded-xl p-5">
+            <p className="inline-flex items-center gap-1.5 text-base font-bold text-g1 mb-4">
               <KeyRound className="w-4 h-4 shrink-0" />
               {pick(lang, "인증키 발급 방법", "How to get an API key")}
             </p>
             <ol className="space-y-3">
               {KEY_STEPS.map((s, i) => (
                 <li key={i} className="flex gap-2.5">
-                  <span className="shrink-0 mt-0.5 w-5 h-5 rounded-full bg-g1 text-white text-[11px] font-extrabold flex items-center justify-center">
+                  <span className="shrink-0 mt-0.5 w-5 h-5 rounded-full bg-g1 text-white text-[11px] font-bold flex items-center justify-center">
                     {i + 1}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[13px] font-bold text-txt leading-snug">{s.title[lang]}</p>
+                    <p className="text-sm font-semibold text-txt leading-[1.4]">{s.title[lang]}</p>
                     {s.desc && (
-                      <p className="text-xs text-txt2 leading-relaxed mt-0.5">{s.desc[lang]}</p>
+                      <p className="font-medium text-xs text-txt2 leading-[1.4] mt-0.5">{s.desc[lang]}</p>
                     )}
                   </div>
                 </li>
@@ -653,7 +653,7 @@ export default function WeatherStationPage() {
               href={DATA_GO_KR_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 mt-4 bg-g1 text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition"
+              className="min-h-10 inline-flex items-center gap-1.5 mt-4 bg-inverse-bg text-lime-80 font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition"
             >
               <Link2 className="w-4 h-4 shrink-0" />
               {pick(lang, "data.go.kr 열기 (새 창)", "Open data.go.kr (new window)")}
@@ -684,11 +684,11 @@ export default function WeatherStationPage() {
         // 가로 스크롤부터 보였다 — 다른 코드 스텝처럼 컨테이너 폭을 그대로 쓴다.
         <div className="space-y-5">
           {/* ── 먼저 읽기: weather.js가 어떤 이름을 찾는지 코드에서 확인한다 ── */}
-          <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+          <div className="bg-surface rounded-xl p-5">
             <StepTitle n={1}>
               {pick(lang, "코드가 찾는 이름 확인하기", "Find the name the code looks for")}
             </StepTitle>
-            <p className="text-sm text-txt2 mb-3">
+            <p className="font-medium text-xs text-txt2 mb-3">
               {pick(
                 lang,
                 <>
@@ -709,29 +709,29 @@ export default function WeatherStationPage() {
                 </>
               )}
             </p>
-            <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
-              <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
-                <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
-                  <span className="w-3 h-3 rounded-full bg-[#f87171]" />
-                  <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
-                  <span className="w-3 h-3 rounded-full bg-[#34d399]" />
+            <div className="rounded-lg overflow-hidden border border-inverse-bg bg-inverse-bg">
+              <div className="flex items-center px-3.5 py-2 bg-inverse-bg border-b border-inverse-bg">
+                <span aria-hidden="true" className="hidden">
+                  <span className="w-3 h-3 rounded-full bg-code-error" />
+                  <span className="w-3 h-3 rounded-full bg-code-warning" />
+                  <span className="w-3 h-3 rounded-full bg-lime-80" />
                 </span>
-                <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
+                <span className="text-code-muted text-xs font-mono font-normal px-0.5 py-1">
                   weather.js
                 </span>
-                <span className="ml-auto text-[11px] font-bold text-[#94a3b8] shrink-0">
+                <span className="ml-auto text-xs font-medium text-inverse-label shrink-0">
                   {pick(lang, "읽기 전용", "read only")}
                 </span>
               </div>
-              <div className="font-mono text-sm max-sm:text-[11px] leading-relaxed py-3 overflow-x-auto thin-scroll">
+              <div className="font-mono text-[13px] leading-[1.5] py-3 overflow-x-auto thin-scroll">
                 <EditorLine n={1}>
-                  <span className="text-[#c792ea]">const</span>
-                  <span className="text-[#e2e8f0]"> serviceKey = process.env.</span>
-                  <span className="text-[#fde68a] font-bold">{ENV_VAR_NAME}</span>
-                  <span className="text-[#e2e8f0]">;</span>
+                  <span className="text-code-keyword">const</span>
+                  <span className="text-inverse-label"> serviceKey = process.env.</span>
+                  <span className="text-code-value font-bold">{ENV_VAR_NAME}</span>
+                  <span className="text-inverse-label">;</span>
                 </EditorLine>
                 <EditorLine n={2}>
-                  <span className="text-[#94a3b8]">
+                  <span className="text-code-muted">
                     {pick(
                       lang,
                       "// 노란 이름을 .env.local에서 찾아 와요",
@@ -741,45 +741,45 @@ export default function WeatherStationPage() {
                 </EditorLine>
                 <EditorLine n={3} />
                 <EditorLine n={4}>
-                  <span className="text-[#c792ea]">const</span>
-                  <span className="text-[#e2e8f0]"> url = </span>
-                  <span className="text-[#7ee2b8]">
+                  <span className="text-code-keyword">const</span>
+                  <span className="text-inverse-label"> url = </span>
+                  <span className="text-lime-80">
                     &quot;https://apis.data.go.kr/1360000&quot;
                   </span>
                 </EditorLine>
                 <EditorLine n={5}>
-                  <span className="text-[#e2e8f0]">{"  + "}</span>
-                  <span className="text-[#7ee2b8]">
+                  <span className="text-inverse-label">{"  + "}</span>
+                  <span className="text-lime-80">
                     &quot;/VilageFcstInfoService_2.0/getUltraSrtNcst&quot;
                   </span>
                 </EditorLine>
                 <EditorLine n={6}>
-                  <span className="text-[#e2e8f0]">{"  + "}</span>
-                  <span className="text-[#7ee2b8]">&quot;?serviceKey=&quot;</span>
-                  <span className="text-[#e2e8f0]"> + serviceKey</span>
+                  <span className="text-inverse-label">{"  + "}</span>
+                  <span className="text-lime-80">&quot;?serviceKey=&quot;</span>
+                  <span className="text-inverse-label"> + serviceKey</span>
                 </EditorLine>
                 <EditorLine n={7}>
-                  <span className="text-[#e2e8f0]">{"  + "}</span>
-                  <span className="text-[#7ee2b8]">
+                  <span className="text-inverse-label">{"  + "}</span>
+                  <span className="text-lime-80">
                     &quot;&amp;dataType=JSON&amp;nx=60&amp;ny=127&quot;
                   </span>
-                  <span className="text-[#e2e8f0]">;</span>
+                  <span className="text-inverse-label">;</span>
                 </EditorLine>
                 <EditorLine n={8} />
                 <EditorLine n={9}>
-                  <span className="text-[#c792ea]">const</span>
-                  <span className="text-[#e2e8f0]"> res = </span>
-                  <span className="text-[#c792ea]">await</span>
-                  <span className="text-[#e2e8f0]"> </span>
-                  <span className="text-[#82aaff]">fetch</span>
-                  <span className="text-[#e2e8f0]">(url); </span>
-                  <span className="text-[#94a3b8]">
+                  <span className="text-code-keyword">const</span>
+                  <span className="text-inverse-label"> res = </span>
+                  <span className="text-code-keyword">await</span>
+                  <span className="text-inverse-label"> </span>
+                  <span className="text-code-param">fetch</span>
+                  <span className="text-inverse-label">(url); </span>
+                  <span className="text-code-muted">
                     {pick(lang, "// 기상청에 요청", "// Request to KMA")}
                   </span>
                 </EditorLine>
               </div>
             </div>
-            <p className="text-xs text-txt3 mt-2.5">
+            <p className="font-medium text-xs text-txt3 mt-2.5">
               {pick(
                 lang,
                 <>
@@ -793,11 +793,11 @@ export default function WeatherStationPage() {
           </div>
 
           {/* ── 따라 쓰기: .env.local 파일에 이름과 값을 직접 타이핑한다 ── */}
-          <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+          <div className="bg-surface rounded-xl p-5">
             <StepTitle n={2}>
               {pick(lang, ".env.local에 직접 쓰기", "Write it in .env.local")}
             </StepTitle>
-            <p className="text-sm text-txt2 mb-3">
+            <p className="font-medium text-xs text-txt2 mb-3">
               {pick(
                 lang,
                 <>
@@ -846,7 +846,7 @@ export default function WeatherStationPage() {
                 <div className="bg-g5 rounded-xl p-3.5 flex items-center gap-2.5">
                   <CircleCheckBig className="w-5 h-5 text-g1 shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] text-txt3">
+                    <p className="font-medium text-[11px] text-txt3">
                       {pick(
                         lang,
                         `.env.local 저장됨 · ${room}번 방`,
@@ -864,7 +864,7 @@ export default function WeatherStationPage() {
                       setKeyDraft(ta?.["weather.envLine"] ?? "");
                       setKeyError(null);
                     }}
-                    className="text-xs font-bold text-txt3 border border-brd rounded-lg px-3 py-1.5 hover:border-g3 shrink-0"
+                    className="bg-surface min-h-10 text-sm font-semibold text-txt3 border border-brd rounded-lg px-3 py-2 hover:border-primary-readable shrink-0"
                   >
                     {pick(lang, "다시 쓰기", "Rewrite")}
                   </button>
@@ -872,27 +872,27 @@ export default function WeatherStationPage() {
               ) : (
                 /* .env.local 파일 편집기 — 학생이 「이름=값」 한 줄을 통째로 타이핑한다 */
                 <>
-                  <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
+                  <div className="lab-weather-editor">
                     {/* 창 타이틀 바 */}
-                    <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
-                      <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
-                        <span className="w-3 h-3 rounded-full bg-[#f87171]" />
-                        <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
-                        <span className="w-3 h-3 rounded-full bg-[#34d399]" />
+                    <div className="lab-weather-editor-heading flex items-center px-3.5 py-2 bg-inverse-bg">
+                      <span aria-hidden="true" className="hidden">
+                        <span className="w-3 h-3 rounded-full bg-code-error" />
+                        <span className="w-3 h-3 rounded-full bg-code-warning" />
+                        <span className="w-3 h-3 rounded-full bg-lime-80" />
                       </span>
-                      <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
+                      <span className="text-code-muted text-xs font-mono font-normal px-0.5 py-1">
                         .env.local
                       </span>
-                      <span className="ml-auto text-[11px] font-bold text-[#fbbf24] shrink-0">
+                      <span className="ml-auto text-xs font-medium text-inverse-label shrink-0">
                         {pick(lang, "새 파일", "new file")}
                       </span>
                     </div>
 
                     {/* 파일 내용 — 1줄 주석 + 학생이 통째로 타이핑하는 2줄 */}
                     {/* < sm: 글자를 한 단계 줄여 가로 스크롤 거리를 줄인다 (컨테이너 안에서만 스크롤) */}
-                    <div className="font-mono text-sm max-sm:text-[11px] leading-relaxed py-3 overflow-x-auto thin-scroll">
+                    <div className="lab-weather-editor-body bg-inverse-bg font-mono text-[13px] leading-[1.5] py-3 overflow-x-auto thin-scroll">
                       <EditorLine n={1}>
-                        <span className="whitespace-nowrap text-[#94a3b8]">
+                        <span className="whitespace-nowrap text-code-muted">
                           {pick(
                             lang,
                             "# 코드와 함께 올리지 않는 파일",
@@ -922,17 +922,17 @@ export default function WeatherStationPage() {
                           spellCheck={false}
                           // 공공데이터 서비스 키가 보통 85자 안팎이라 46ch로는 절반도 안 보였다 —
                           // 데스크톱은 위 overflow-x-auto 컨테이너가 넘침을 받아 준다.
-                          className="w-[88ch] max-sm:w-[26ch] bg-transparent font-mono text-sm max-sm:text-[11px] text-[#fde68a] placeholder:text-[#94a3b8] border-b border-dashed border-[#94a3b8] focus:border-[#7ee2b8] focus:outline-none disabled:opacity-60 px-1"
+                          className="w-[88ch] max-sm:w-[26ch] bg-transparent font-mono text-[13px] text-code-value placeholder:text-code-muted border-b border-dashed border-code-muted focus:border-lime-80 focus:outline-none disabled:opacity-60 px-1"
                         />
                       </EditorLine>
                     </div>
 
                     {/* 실행 바 */}
-                    <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
+                    <div className="lab-weather-editor-actions">
                       <button
                         onClick={saveKey}
                         disabled={!keyDraft.trim() || keyChecking}
-                        className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
+                        className="min-h-10 inline-flex items-center gap-1.5 bg-inverse-bg text-lime-80 font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
                       >
                         <Play className="w-3.5 h-3.5 shrink-0" />
                         {pick(lang, "저장", "Save")}
@@ -946,12 +946,12 @@ export default function WeatherStationPage() {
                             setKeyError(null);
                           }}
                           disabled={keyChecking}
-                          className="text-xs font-bold text-[#94a3b8] border border-[#334155] rounded-lg px-3 py-1.5 hover:text-[#e2e8f0] disabled:opacity-40 shrink-0"
+                          className="bg-surface min-h-10 text-sm font-semibold text-label-neutral border border-line rounded-lg px-3 py-2 hover:text-label-normal disabled:opacity-40 shrink-0"
                         >
                           {pick(lang, "취소", "Cancel")}
                         </button>
                       )}
-                      <span className="text-[11px] font-mono text-[#94a3b8]" role="status">
+                      <span className="text-xs font-medium text-label-alternative" role="status">
                         {keyChecking
                           ? pick(lang, ".env.local을 저장하는 중…", "Saving .env.local…")
                           : pick(
@@ -966,11 +966,11 @@ export default function WeatherStationPage() {
                     // 다른 코드 셀들의 오류 줄과 같이 role="alert" — 검사 결과가 화면 낭독에도 실린다
                     <p
                       role="alert"
-                      className="flex items-start gap-1.5 text-xs font-bold text-[#C0392B] mt-2"
+                      className="flex items-start gap-1.5 text-xs font-bold text-red mt-2"
                     >
                       <TriangleAlert className="w-4 h-4 shrink-0 mt-px" />
                       <span>
-                        <ErrorText text={keyError} markClass="bg-[#fde2e1] text-[#B42318]" />
+                        <ErrorText text={keyError} markClass="bg-error-mark-bg text-error-mark-text" />
                       </span>
                     </p>
                   )}
@@ -992,14 +992,14 @@ export default function WeatherStationPage() {
         "Fetch the current weather for your location from KMA and store it in the database"
       ),
       content: (
-        <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
-          <div className="space-y-5 min-w-0">
+        <div className="lab-weather-live grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-6 items-start">
+          <div className="space-y-6 min-w-0">
             {/* 코드에 키가 들어가는 모습 */}
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <div className="bg-surface rounded-xl p-5">
               <StepTitle n={1}>
                 {pick(lang, "인증키가 요청 주소에 이렇게 들어가요", "This is how the key goes into the request URL")}
               </StepTitle>
-              <p className="text-sm text-txt2 mb-3">
+              <p className="font-medium text-xs text-txt2 mb-3">
                 {pick(
                   lang,
                   `노란 칸은 .env.local의 ${ENV_VAR_NAME} 값이에요. 실제 요청은 수업 서버의 인증키로 보내요.`,
@@ -1038,10 +1038,10 @@ export default function WeatherStationPage() {
 
             {/* 실제 호출 — 인증키를 저장해야 잠금이 풀린다 (새로고침 후 키가 지워진 경우 대비) */}
             <div
-              className={`rounded-2xl p-5 transition-colors ${
+              className={`rounded-xl p-5 transition-colors ${
                 apiKey
-                  ? "bg-bg-card border border-brd"
-                  : "bg-bg-main border border-dashed border-brd"
+                  ? "bg-surface border border-brd"
+                  : "bg-surface border border-line"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -1052,7 +1052,7 @@ export default function WeatherStationPage() {
                   className={`shrink-0 text-[11px] font-bold rounded-full px-2.5 py-1 ${
                     apiKey
                       ? "text-g1 bg-g5 border border-g4"
-                      : "text-txt3 bg-bg-card border border-brd"
+                      : "text-txt3 bg-surface border border-brd"
                   }`}
                 >
                   {apiKey ? (
@@ -1071,11 +1071,11 @@ export default function WeatherStationPage() {
 
               {!apiKey ? (
                 /* 잠금 상태 — 인증키가 없으면 날씨 기능이 명확히 "작동 안 함"으로 보인다 */
-                <div className="text-center py-2">
+                <div className="rounded-lg border border-dashed border-line bg-fill-normal px-3 py-8 text-center">
                   <div className="mb-2 opacity-50 flex justify-center">
                     <Lock className="w-9 h-9" />
                   </div>
-                  <p className="text-sm font-bold text-txt2">
+                  <p className="text-xs font-bold text-txt2">
                     {pick(
                       lang,
                       // 단계 이름은 위저드 라벨(613행)과 같아야 학생이 어디로 돌아갈지 안다.
@@ -1086,7 +1086,7 @@ export default function WeatherStationPage() {
                   </p>
                   <button
                     disabled
-                    className="mt-3 bg-bg-card border border-brd text-txt3 font-extrabold text-sm px-5 py-2.5 rounded-xl opacity-60 cursor-not-allowed"
+                    className="min-h-10 mt-3 bg-surface border border-brd text-txt3 font-semibold text-sm px-5 py-2 rounded-lg opacity-60 cursor-not-allowed"
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <Lock className="w-4 h-4" />
@@ -1097,7 +1097,7 @@ export default function WeatherStationPage() {
               ) : (
                 /* 잠금 해제 — 인증키를 저장하면 실제 호출 버튼이 살아난다 */
                 <>
-                  <p className="text-sm text-txt2 mb-3">
+                  <p className="font-medium text-xs text-txt2 mb-3">
                     {pick(
                       lang,
                       <>
@@ -1121,7 +1121,7 @@ export default function WeatherStationPage() {
                   <button
                     onClick={fetchMyLocation}
                     disabled={busy}
-                    className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
+                    className="min-h-10 bg-inverse-bg text-lime-80 font-semibold text-sm px-5 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40"
                   >
                     {phase === "locating" ? (
                       pick(lang, "내 위치 확인 중…", "Checking my location…")
@@ -1137,7 +1137,7 @@ export default function WeatherStationPage() {
 
                   <button
                     onClick={() => setShowRegions((v) => !v)}
-                    className="block mt-3 text-xs font-bold text-txt3 underline underline-offset-2 hover:text-g1"
+                    className="min-h-10 block mt-3 text-sm font-semibold text-txt3 underline underline-offset-2 hover:text-g1"
                   >
                     {pick(
                       lang,
@@ -1152,10 +1152,10 @@ export default function WeatherStationPage() {
                           key={r.name}
                           onClick={() => fetchByRegion(r)}
                           disabled={busy}
-                          className={`px-4 py-2 rounded-xl text-sm font-bold transition disabled:opacity-40 ${
+                          className={`min-h-10 px-4 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-40 ${
                             selRegion.name === r.name
-                              ? "bg-g1 text-white"
-                              : "bg-bg-main border border-brd text-txt2 hover:border-g3"
+                              ? "bg-inverse-bg text-lime-80"
+                              : "bg-surface border border-line text-txt2 hover:border-primary-readable"
                           }`}
                         >
                           {pick(lang, r.name, REGION_EN[r.name] ?? r.name)}
@@ -1166,15 +1166,15 @@ export default function WeatherStationPage() {
 
                   {/* 네트워크/서버 오류 시에만 체험 모드 안내 (학생 키 검증 에러는 발생하지 않음) */}
                   {errorMsg && (
-                    <div className="mt-4 rounded-xl p-4 bg-[#FEF3F2] border border-[#F5C6C6]">
-                      <p className="flex items-start gap-1.5 text-sm font-bold text-[#C0392B] mb-2.5">
+                    <div className="mt-4 rounded-xl p-4 bg-error-bg border border-error-line">
+                      <p className="flex items-start gap-1.5 text-sm font-bold text-red mb-2.5">
                         <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>{errorText(errorMsg, lang)}</span>
                       </p>
                       <button
                         onClick={runSim}
                         disabled={busy}
-                        className="bg-bg-card border-2 border-brd text-txt2 font-bold text-sm px-4 py-2 rounded-xl hover:border-g3 disabled:opacity-50"
+                        className="min-h-10 bg-surface border border-line text-txt2 font-semibold text-sm px-4 py-2 rounded-lg hover:border-primary-readable disabled:opacity-50"
                       >
                         {phase === "sim" ? (
                           pick(lang, "체험 데이터 만드는 중…", "Generating demo data…")
@@ -1196,15 +1196,15 @@ export default function WeatherStationPage() {
             </div>
           </div>
 
-          <aside className="space-y-4 min-w-0">
+          <aside className="lab-weather-data space-y-6 min-w-0">
             {latest && (
-              <div className="flex items-center gap-3 bg-bg-card rounded-2xl p-4 shadow-sm">
+              <div className="flex items-center gap-3 bg-surface rounded-xl p-5">
                 <SkyIcon sky={latest.sky} className="w-9 h-9 text-g1 shrink-0" />
                 <div>
-                  <p className="text-base font-extrabold">
+                  <p className="text-base font-bold">
                     {pick(lang, latest.region, REGION_EN[latest.region] ?? latest.region)} {latest.temp}°C · {pick(lang, latest.sky, SKY_EN[latest.sky] ?? latest.sky)}
                   </p>
-                  <p className="text-xs text-txt3">
+                  <p className="font-medium text-xs text-txt3">
                     {usedSim
                       ? pick(
                           lang,
@@ -1225,7 +1225,7 @@ export default function WeatherStationPage() {
                   </p>
                   {/* 내 위치로 받은 지역 이름은 OpenStreetMap(Nominatim)에서 온다(/api/geocode): 법적 출처 표기 */}
                   {!REGIONS.some((r) => r.name === latest.region) && latest.region !== "내 위치" && (
-                    <p className="text-xs text-txt3">{pick(lang, "지역 이름 © OpenStreetMap 기여자", "Place name © OpenStreetMap contributors")}</p>
+                    <p className="font-medium text-xs text-txt3">{pick(lang, "지역 이름 © OpenStreetMap 기여자", "Place name © OpenStreetMap contributors")}</p>
                   )}
                 </div>
               </div>
@@ -1233,10 +1233,10 @@ export default function WeatherStationPage() {
 
             {/* F1: 응답 원문 보기 — 화면의 예쁜 숫자가 나온 원천을 학생이 직접 확인 */}
             {STEP1_DEEP_DIVE && lastRawItems && (
-              <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
+              <div className="bg-surface rounded-xl p-5">
                 <button
                   onClick={() => setShowRaw((v) => !v)}
-                  className="flex items-center gap-1.5 text-xs font-bold text-txt3 hover:text-g1"
+                  className="min-h-10 flex items-center gap-1.5 text-sm font-semibold text-txt3 hover:text-g1"
                 >
                   {showRaw ? (
                     <ChevronUp className="w-3.5 h-3.5 shrink-0" />
@@ -1260,7 +1260,7 @@ export default function WeatherStationPage() {
                     <pre className="mt-2 rounded-xl bg-bg-main border border-brd p-3 font-mono text-[11px] leading-relaxed text-txt2 overflow-x-auto thin-scroll">
                       {JSON.stringify(lastRawItems, null, 2)}
                     </pre>
-                    <p className="mt-2 text-xs text-txt3 leading-relaxed">
+                    <p className="font-medium mt-2 text-xs text-txt3 leading-[1.4]">
                       {pick(
                         lang,
                         "T1H = 기온(°C), REH = 상대습도(%RH)",
@@ -1305,7 +1305,7 @@ export default function WeatherStationPage() {
                 <TroubleFold>
                   <button
                     onClick={() => deactivateStation(room, "weather")}
-                    className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
+                    className="bg-surface min-h-10 text-sm font-semibold text-txt3 border border-brd rounded-lg px-4 py-2"
                   >
                     {pick(lang, "연결 해제", "Disconnect")}
                   </button>
@@ -1319,7 +1319,7 @@ export default function WeatherStationPage() {
   ];
 
   return (
-    <StationShell room={room} state={state}>
+    <StationShell room={room} state={state} pageHeader={
       <StationTitle
         step={1}
         emoji={<CloudSun className="w-8 h-8 text-g1" />}
@@ -1331,9 +1331,11 @@ export default function WeatherStationPage() {
         )}
         active={active}
       />
+    }>
+
 
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩, 이전/다음으로 이동 (위치는 방별 저장) */}
-      <div className="mt-5">
+      <div className="lab-weather">
         <StepWizard
           storageKey={wizardKey("weather", room)}
           steps={steps}

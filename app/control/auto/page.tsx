@@ -77,9 +77,9 @@ export default function AutoStationPage() {
   if (mode === "checking") {
     return (
       <LabShell backHref="/control" right={<RoomBadge room={room} />}>
-        <div className="max-w-md mx-auto mt-16 bg-bg-card border border-brd rounded-2xl p-8 text-center break-keep">
+        <div className="max-w-md mx-auto mt-16 bg-surface border border-brd rounded-xl p-8 text-center break-keep">
           <RadioTower className="w-10 h-10 text-g1 mx-auto mb-3" aria-hidden="true" />
-          <p className="text-base font-extrabold">{pick(lang, "실물 보드를 찾는 중…", "Looking for your real board…")}</p>
+          <p className="text-base font-bold">{pick(lang, "실물 보드를 찾는 중…", "Looking for your real board…")}</p>
           <p className="text-sm text-txt3 mt-1 font-mono">{deviceId}</p>
         </div>
       </LabShell>
@@ -335,17 +335,17 @@ function AutoLab({
           sub={pick(lang, "기준값을 정하면 보드가 스스로 판단해요", "Set the thresholds and the board decides by itself")}
           active={done}
         />
-        <p className="rounded-xl border border-brd bg-bg-card p-4 text-xs leading-relaxed text-txt2">
+        <p className="font-medium rounded-xl border border-brd bg-surface p-5 text-xs leading-[1.4] text-txt2">
           {pick(lang,
             "센서 단위: 습도는 공기의 상대습도(%RH)예요. 밝기와 흙 수분의 %는 이 키트 센서의 상대 지수이며, 조도(lux)나 토양의 부피 수분 함량을 직접 측정한 값이 아니에요. 센서와 흙 조건에 맞춰 기준값을 비교해 정해요.",
             "Sensor units: air humidity is relative humidity (%RH). Brightness and soil moisture percentages are relative indices for this kit, not direct measurements of illuminance (lux) or volumetric soil water content. Compare readings under your sensor and soil conditions before choosing thresholds.")}
         </p>
 
         {!real && (
-          <div className="rounded-2xl bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">
-            <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0" aria-hidden="true" />
-            <p className="text-sm text-txt2 flex-1 min-w-0 basis-[220px]">
-              <b className="text-[#B45309]">{pick(lang, "체험 모드", "Practice mode")}</b>
+          <div className="rounded-xl bg-warning-bg p-4 flex flex-wrap items-center gap-3">
+            <FlaskConical className="w-5 h-5 text-orange shrink-0" aria-hidden="true" />
+            <p className="font-medium text-xs text-txt2 flex-1 min-w-0 basis-[220px]">
+              <b className="text-orange">{pick(lang, "체험 모드", "Practice mode")}</b>
               {": "}
               {why === "missing"
                 ? pick(lang, "자동화가 아직 데이터베이스에 없어요. 선생님께 알려 주세요.", "Automation isn't in the database yet. Tell your teacher.")
@@ -359,7 +359,7 @@ function AutoLab({
               <button
                 type="button"
                 onClick={onProbe}
-                className="max-w-full border border-[#B45309]/30 text-[#B45309] font-bold text-xs px-3 py-2.5 rounded-xl hover:border-[#B45309] inline-flex items-center gap-1.5"
+                className="bg-surface min-h-10 max-w-full border border-orange/30 text-orange font-semibold text-sm px-3 py-2 rounded-lg hover:border-orange inline-flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 {pick(lang, "실물 보드 다시 찾기", "Look for the real board again")}
@@ -369,11 +369,11 @@ function AutoLab({
         )}
 
         {stale && (
-          <div role="status" className="rounded-2xl bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">
-            <p className="text-sm font-bold text-[#B45309] flex-1 min-w-0 basis-[220px]">
+          <div role="status" className="rounded-xl bg-warning-bg p-4 flex flex-wrap items-center gap-3">
+            <p className="text-sm font-bold text-orange flex-1 min-w-0 basis-[220px]">
               {pick(lang, "보드에서 측정값이 오지 않아요. 전원과 WiFi를 확인해 주세요.", "No readings from the board. Check its power and WiFi.")}
             </p>
-            <button type="button" onClick={onVirtual} className="max-w-full border border-brd font-extrabold text-xs px-4 py-2 rounded-xl">
+            <button type="button" onClick={onVirtual} className="bg-surface min-h-10 max-w-full border border-brd font-semibold text-sm px-4 py-2 rounded-lg">
               {pick(lang, "체험 모드로 전환", "Switch to practice mode")}
             </button>
           </div>
@@ -382,7 +382,7 @@ function AutoLab({
         {battleOpen && (
           <Link
             href="/control/battle/intro"
-            className="self-start inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
+            className="min-h-10 self-start inline-flex items-center text-sm font-semibold text-lime-80 bg-inverse-bg px-5 py-2 rounded-lg active:scale-[0.98] transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
           >
             {pick(lang, "AI 성능 대결 →", "AI performance battle →")}
           </Link>
@@ -394,10 +394,10 @@ function AutoLab({
             const actName =
               key === "light_th" ? "LED" : key === "hum_th" ? pick(lang, "환기팬", "Fan") : pick(lang, "펌프", "Pump");
             return (
-              <div key={key} className="min-w-0 bg-bg-card border border-brd rounded-2xl p-5 lg:p-6 flex flex-col gap-5">
+              <div key={key} className="min-w-0 bg-surface border border-brd rounded-xl p-5 lg:p-5 flex flex-col gap-5">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-txt2">{senseName(lang, sense)}</p>
-                  <p className="text-4xl leading-none tracking-tight font-extrabold tabular-nums" data-testid={`now-${sense}`}>
+                  <p className="text-xs font-bold text-txt2">{senseName(lang, sense)}</p>
+                  <p className="text-4xl leading-none tracking-tight font-bold tabular-nums" data-testid={`now-${sense}`}>
                     {value(live[sense])}
                   </p>
                 </div>
@@ -424,7 +424,7 @@ function AutoLab({
                   </span>
                 </div>
                 {sense === "light" && oldFw && (
-                  <p className="text-sm font-bold text-[#B45309]">
+                  <p className="text-sm font-bold text-orange">
                     {pick(lang, "이 보드는 예전 펌웨어라 자동화가 돌지 않아요. 선생님께 알려요.", "This board has old firmware, so automation won't run. Tell your teacher.")}
                   </p>
                 )}
@@ -433,19 +433,19 @@ function AutoLab({
           })}
           {/* 펌프 카드 바로 아래 칸(넓은 화면은 셋째 단). 카드 안에 두면 그 카드만 규칙 줄이 위로 밀린다 */}
           {resting && (
-            <p className="md:col-start-3 -mt-1 text-sm text-txt2">
+            <p className="font-medium md:col-start-3 -mt-1 text-xs text-txt2">
               {pick(lang, "물을 준 뒤 3분은 쉬어요(물 넘침 방지).", "After watering, the pump rests for 3 minutes (prevents overflow).")}
             </p>
           )}
         </section>
 
-        <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 rounded-2xl border border-g4 bg-bg-card p-4 sm:flex sm:flex-wrap sm:gap-5 sm:px-6 sm:py-5">
+        <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 rounded-xl border border-g4 bg-surface p-5 sm:flex sm:flex-wrap sm:gap-5 sm:px-6 sm:py-5">
           <button
             type="button"
             role="switch"
             aria-checked={draft.auto_on}
             onClick={() => setDraft((d) => ({ ...d, auto_on: !d.auto_on }))}
-            className="order-1 inline-flex min-h-11 items-center gap-3 justify-self-start rounded-lg font-extrabold text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
+            className="order-1 inline-flex min-h-10 items-center gap-3 justify-self-start rounded-lg font-semibold text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
           >
             <span className={`w-11 h-6 shrink-0 rounded-full p-0.5 transition ${draft.auto_on ? "bg-g1" : "bg-brd"}`}>
               <span className={`block w-5 h-5 rounded-full bg-white transition ${draft.auto_on ? "translate-x-5" : ""}`} />
@@ -456,11 +456,11 @@ function AutoLab({
             type="button"
             onClick={save}
             disabled={!dirty || saving || stale}
-            className="order-2 sm:order-3 sm:ml-auto bg-g1 text-white font-extrabold text-sm px-5 py-3 rounded-xl transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="min-h-10 order-2 sm:order-3 sm:ml-auto bg-inverse-bg text-lime-80 font-semibold text-sm px-5 py-2 rounded-lg transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {saving ? pick(lang, "저장 중…", "Saving…") : pick(lang, "보드에 저장", "Save to board")}
           </button>
-          <span className={`order-3 col-span-2 sm:order-2 text-sm ${oldFw ? "text-[#B45309]" : saved.auto_on ? "text-g1" : "text-txt3"}`}>
+          <span className={`order-3 col-span-2 sm:order-2 text-sm ${oldFw ? "text-orange" : saved.auto_on ? "text-g1" : "text-txt3"}`}>
             {oldFw
               ? pick(lang, "보드: 예전 펌웨어", "Board: old firmware")
               : saved.auto_on
@@ -469,7 +469,7 @@ function AutoLab({
           </span>
         </div>
         {msg && (
-          <p role={msg.ok ? "status" : "alert"} className={`text-sm font-bold ${msg.ok ? "text-g1" : "text-[#C0392B]"}`}>
+          <p role={msg.ok ? "status" : "alert"} className={`text-sm font-bold ${msg.ok ? "text-g1" : "text-red"}`}>
             {msg.text}
           </p>
         )}
