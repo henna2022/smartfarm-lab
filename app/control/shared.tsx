@@ -2,7 +2,7 @@
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 실습실 공용 컴포넌트 (PC/데스크탑 레이아웃)
-//   ▸ LabShell    — 상단 바 + 넓은 중앙 컨테이너 (테스트 모드·저장 제한 알림 띠 포함)
+//   ▸ LabShell: 왼쪽 사이드바와 페이지 머리, 모바일 상단 바, 공용 알림
 //   ▸ LabColumns  — 2단(왼쪽 조작 / 오른쪽 실습용 Supabase 고정)
 //   ▸ ConceptCard / StatusPill / StepTitle / StationTitle / FlowDiagram
 //   ▸ SupabasePanel — 실습용 Supabase 테이블(행 INSERT 연출) ★핵심
@@ -17,7 +17,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useId, useRef, useState } from "react";
-import { Sprout, Database, FlaskConical, Languages, Play, Wifi, WifiOff, CloudOff, AlertTriangle, Check } from "lucide-react";
+import { Monitor, Home, Database, FlaskConical, Languages, Play, RefreshCw, Wifi, WifiOff, CloudOff, AlertTriangle, Check } from "lucide-react";
 import {
   getLockedRoom,
   isStorageLimited,
@@ -61,7 +61,7 @@ export function LangToggle({
       type="button"
       onClick={() => setLang(lang === "en" ? "ko" : "en")}
       aria-label={lang === "en" ? "한국어로 전환" : "Switch to English"}
-      className={`inline-flex items-center gap-1 text-xs font-bold text-txt2 bg-white border border-brd rounded-full px-3 py-1.5 hover:border-g3 whitespace-nowrap shrink-0 ${className}`}
+      className={`inline-flex items-center gap-1 text-xs font-bold text-label-neutral bg-white border border-line rounded-full px-3 py-1.5 hover:border-line whitespace-nowrap shrink-0 ${className}`}
     >
       <Languages className="w-3.5 h-3.5 shrink-0" />
       {/* 누르면 바뀔 언어를 그 언어로 적는다 — 문서 언어와 달라 lang 을 명시해야
@@ -82,14 +82,16 @@ export function LangToggle({
 export function LabShell({
   backHref,
   backLabel,
+  pageHeader,
   right,
   progress,
   children,
 }: {
   backHref?: string;
   backLabel?: string;
+  pageHeader?: React.ReactNode;
   right?: React.ReactNode;
-  /** 방 번호 + 4개 스테이션 진행 배지 (교사가 뒤에서도 보이게, 헤더 바로 아래 고정) */
+  /** 본문 맨 위에 놓는 방 번호와 4개 스테이션 진행 카드 */
   progress?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -106,12 +108,16 @@ export function LabShell({
     if (!page || !bar) return;
 
     const updateBarHeight = () => {
-      page.style.setProperty("--lab-bar-h", `${bar.getBoundingClientRect().height}px`);
+      page.style.setProperty("--lab-bar-h", window.matchMedia("(min-width: 1024px)").matches ? "0px" : `${bar.getBoundingClientRect().height}px`);
     };
     updateBarHeight();
     const observer = new ResizeObserver(updateBarHeight);
     observer.observe(bar);
-    return () => observer.disconnect();
+    window.addEventListener("resize", updateBarHeight);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateBarHeight);
+    };
   }, []);
 
   // 주소의 ?room 이 이 PC에 고른 방과 다르면 바꾸기 전에 묻는다(lib/sim resolveRoomQuery, 하드 로드 때 한 번)
@@ -125,64 +131,57 @@ export function LabShell({
   }, []);
 
   return (
-    <div ref={pageRef} className="lab-page">
-      {/* 헤더와 진행 배지를 한 sticky 래퍼로 묶는다 — 좁은 화면에서 헤더가 두 줄로
-          접혀 높이가 변해도(top-16 고정 오프셋 불가) 진행 배지가 정확히 아래 붙는다 */}
-      <div ref={barRef} className="sticky top-0 z-20">
-        <header className="border-b border-brd bg-white/85 backdrop-blur-md">
-          {/* < sm: 한 줄(뒤로·로고) + 배지 줄로 접어 가로 넘침을 없앤다. sm 이상은 기존 한 줄 그대로 */}
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 max-sm:h-auto max-sm:py-2 flex flex-wrap sm:flex-nowrap items-center gap-4 max-sm:gap-x-2.5 max-sm:gap-y-1.5">
+    <div ref={pageRef} className="lab-page lab-shell">
+      <div ref={barRef} className="lab-sidebar">
+        <header className="lab-sidebar-inner">
+          <Link href="/control" aria-label={pick(lang, "스마트팜 실습실", "Smart Farm Lab")} className="lab-logo">
+            <span className="h-[18px] w-[18px] shrink-0 rounded-full bg-lime-80" />
+            <span>{pick(lang, "스마트팜 실습실", "Smart Farm Lab")}</span>
+          </Link>
+          <div className="lab-sidebar-actions">{right}</div>
+          <div className="lab-sidebar-bottom">
+            <Link href="/" className="lab-sidebar-link"><Home className="h-4 w-4 shrink-0" />{pick(lang, "학습 홈", "Learning home")}</Link>
+            <LangToggle compact className="lab-language" />
             {backHref ? (
               <Link
                 href={backHref}
-                className="flex items-center gap-1.5 text-sm font-bold text-txt2 hover:text-g1 shrink-0"
+                className="lab-sidebar-link"
               >
                 ‹ {backLabel ?? pick(lang, "뒤로", "Back")}
               </Link>
             ) : (
               <span className="w-4" />
             )}
-            <Link href="/control" aria-label={pick(lang, "스마트팜 실습실", "Smart Farm Lab")} className="flex items-center gap-2 font-extrabold text-g1">
-              <Sprout className="w-5 h-5 shrink-0" />
-              <span className="text-[15px] hidden sm:inline">
-                {pick(lang, "스마트팜 실습실", "Smart Farm Lab")}
-              </span>
-            </Link>
-            <div className="ml-auto flex items-center gap-2.5 max-sm:order-4 max-sm:ml-0 max-sm:basis-full max-sm:flex-wrap max-sm:justify-end max-sm:gap-1.5">
-              {right}
-            </div>
-            <Link href="/" className="text-xs font-bold text-g1 whitespace-nowrap max-sm:ml-auto">{pick(lang, "학습 홈", "Learning home")}</Link>
-            <LangToggle compact className="max-sm:order-3" />
           </div>
         </header>
-        {/* 테스트 모드 알림 — 예전에는 켜졌다는 표시가 STEP 1~4 위저드 줄에만 있어서,
-            허브·캡스톤·퀴즈만 보는 자리에서는 켜진 줄도 몰랐다. 자료가 「학생 PC에서는
-            켜지 마세요」라고 경고하는데 정작 알아챌 자리가 없었던 셈이다. */}
-        <TestModeBanner />
-        <StorageLimitedBanner />
-        {/* 이름 있는 section = 랜드마크 — 헤더와 main 사이의 이 줄이 어느 랜드마크에도
-            속하지 않으면 보조기술 사용자가 건너뛸 수 없다 (axe "region") */}
-        {progress && (
-          <section
-            aria-label={pick(lang, "실습 진행 상황", "Activity progress")}
-            className="border-b border-brd bg-g5/95 backdrop-blur-md"
-          >
-            <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5">{progress}</div>
-          </section>
-        )}
       </div>
-      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {room && (
-          <section aria-label={pick(lang, "수업 작물 정보", "Classroom plant information")} className="mb-6 rounded-2xl border border-brd bg-bg-card px-5 py-4">
-            <div className="flex items-center gap-3">
-              <CropIllustration cropId={crop.id} className="h-12 w-12 shrink-0" />
-              <p className="text-sm text-txt2">{pick(lang, "수업 작물", "Classroom plant")} · <b className="text-g1">{crop.name[lang]}</b> · {GROWTH_STAGES[plant.stageId][lang]}</p>
-            </div>
-            {getCropLesson(crop.id).usesExample && <p className="mt-2 text-sm text-txt2 leading-relaxed">{pick(lang, "AI 학습·성능 대결은 딸기 예제로 진행해요. 결과는 수업 작물의 진단이 아니에요.", "AI training and the challenge use strawberry examples. Results do not diagnose the classroom plant.")}</p>}
-          </section>
-        )}
-        {children}
-      </main>
+      <div className="lab-workspace">
+        <main className="lab-main">
+          {pageHeader && <header className="lab-page-header">{pageHeader}</header>}
+          <TestModeBanner />
+          <StorageLimitedBanner />
+          <div className="mb-6 flex flex-col gap-4 rounded-xl bg-surface p-5 empty:hidden lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+            {progress && (
+              <section
+                aria-label={pick(lang, "실습 진행 상황", "Activity progress")}
+                className="min-w-0 lg:flex-1"
+              >
+                {progress}
+              </section>
+            )}
+            {room && (
+              <section aria-label={pick(lang, "수업 작물 정보", "Classroom plant information")} className="min-w-0 lg:max-w-[45%] lg:shrink-0 lg:overflow-x-auto thin-scroll">
+                <div className="flex items-center gap-2">
+                  <CropIllustration cropId={crop.id} className="h-8 w-8 shrink-0" />
+                  <p className="text-sm text-label-neutral lg:whitespace-nowrap">{pick(lang, "수업 작물", "Classroom plant")} · <b className="text-label-normal">{crop.name[lang]}</b> · {GROWTH_STAGES[plant.stageId][lang]}</p>
+                </div>
+                {getCropLesson(crop.id).usesExample && <p className="mt-2 text-sm text-label-neutral leading-[1.4]">{pick(lang, "AI 학습·성능 대결은 딸기 예제로 진행해요. 결과는 수업 작물의 진단이 아니에요.", "AI training and the challenge use strawberry examples. Results do not diagnose the classroom plant.")}</p>}
+              </section>
+            )}
+          </div>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
@@ -221,9 +220,9 @@ export function LabColumns({
   right: React.ReactNode;
 }) {
   return (
-    <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
+    <div className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-6 items-start">
       <div className="space-y-5 min-w-0">{left}</div>
-      <aside className="lg:sticky lg:top-[calc(var(--lab-bar-h,106px)+16px)] space-y-4 min-w-0">{right}</aside>
+      <aside className="lg:sticky lg:top-[calc(var(--lab-bar-h,0px)+16px)] space-y-4 min-w-0">{right}</aside>
     </div>
   );
 }
@@ -234,7 +233,7 @@ function StatusPill({ active }: { active: boolean }) {
   return (
     <span
       className={`text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap shrink-0 ${
-        active ? "bg-g3 text-g1" : "bg-[#F2F2EE] text-txt3"
+        active ? "bg-lime-80 text-label-normal" : "bg-fill-normal text-label-alternative"
       }`}
     >
       {active ? pick(lang, "● 연결됨", "● Connected") : pick(lang, "○ 미연결", "○ Not connected")}
@@ -247,7 +246,9 @@ export function RoomBadge({ room }: { room: string }) {
   const lang = useLang();
   if (!room) return null;
   return (
-    <span className="text-sm font-extrabold text-white bg-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap">
+    <span className="lab-room-badge inline-flex items-center gap-2 rounded-lg bg-bg-alt px-3 py-2.5 text-sm font-semibold text-label-normal">
+      <Monitor className="h-[18px] w-[18px] shrink-0" />
+      <span className="min-w-0">
       {room === TEACHER_ROOM ? pick(lang, "교사용 방", "Teacher room") : pick(lang, `${room}번 방`, `Room ${room}`)}
       {/* 좁은 화면(< md)에서는 보드 번호를 숨겨 헤더가 가로로 넘치지 않게 한다. 교사용 방은 보드가 없다 */}
       {room !== TEACHER_ROOM && (
@@ -255,6 +256,7 @@ export function RoomBadge({ room }: { room: string }) {
           {pick(lang, ` · 보드 esp32-${room.padStart(2, "0")}`, ` · Board esp32-${room.padStart(2, "0")}`)}
         </span>
       )}
+      </span>
     </span>
   );
 }
@@ -305,7 +307,7 @@ function StorageLimitedBanner() {
       role="status"
       className="border-b border-[#fde68a] bg-[#FFF8E7] px-4 sm:px-6 lg:px-8 py-2"
     >
-      <p className="max-w-[1200px] mx-auto text-sm font-extrabold text-[#B45309] flex items-center gap-2">
+      <p className="max-w-[1200px] mx-auto text-sm font-bold text-[#B45309] flex items-center gap-2">
         <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
         {pick(
           lang,
@@ -349,7 +351,7 @@ function TestModeBannerBody() {
       role="status"
       className="border-b border-[#fde68a] bg-[#FFF8E7] px-4 sm:px-6 lg:px-8 py-2"
     >
-      <p className="max-w-[1200px] mx-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm font-extrabold text-[#B45309]">
+      <p className="max-w-[1200px] mx-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm font-bold text-[#B45309]">
         <span className="inline-flex items-center gap-2">
           <FlaskConical className="w-4 h-4 shrink-0" />
           {pick(
@@ -362,7 +364,7 @@ function TestModeBannerBody() {
           type="button"
           disabled={fillBusy}
           onClick={clickFill}
-          className="text-xs font-extrabold text-txt2 bg-white border border-brd rounded-full px-3.5 py-1 hover:border-g3 disabled:opacity-40"
+          className="text-xs font-bold text-label-neutral bg-white border border-line rounded-full px-3.5 py-1 hover:border-line disabled:opacity-40"
         >
           {answers
             ? pick(lang, "채운 정답 지우기", "Clear filled answers")
@@ -376,7 +378,7 @@ function TestModeBannerBody() {
             await turnOffTestMode();
             setBusy(false);
           }}
-          className="text-xs font-extrabold text-txt2 bg-white border border-brd rounded-full px-3.5 py-1 hover:border-g3 disabled:opacity-40"
+          className="text-xs font-bold text-label-neutral bg-white border border-line rounded-full px-3.5 py-1 hover:border-line disabled:opacity-40"
         >
           {pick(lang, "테스트 모드 끄기", "Turn test mode off")}
         </button>
@@ -409,13 +411,13 @@ export function StationTitle({
   active: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 mb-1">
-      <div className="flex items-center gap-3">
+    <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="text-3xl">{emoji}</span>
         <div>
-          <p className="text-xs font-extrabold text-g1">STEP {step}</p>
-          <h1 className="text-2xl font-extrabold leading-tight">{title}</h1>
-          <p className="text-sm text-txt2 mt-0.5">{sub}</p>
+          <p className="text-xs font-bold text-label-normal">STEP {step}</p>
+          <h1 className="text-2xl font-bold leading-[1.4] text-label-strong">{title}</h1>
+          <p className="text-xs font-medium text-label-alternative mt-1">{sub}</p>
         </div>
       </div>
       <StatusPill active={active} />
@@ -441,12 +443,12 @@ export function ConceptCard({
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
-    <div className="bg-g5 rounded-2xl p-5">
+    <div className="bg-lime-95 rounded-xl p-3">
       <div className="flex items-center gap-2 mb-1.5">
         <span className="text-lg">{emoji}</span>
-        <Heading className="text-sm font-extrabold text-g1">{title}</Heading>
+        <Heading className="text-sm font-semibold text-label-normal">{title}</Heading>
       </div>
-      <p className="text-sm text-txt2 leading-relaxed">{children}</p>
+      <p className="text-sm font-medium text-label-neutral leading-[1.4]">{children}</p>
     </div>
   );
 }
@@ -455,10 +457,10 @@ export function ConceptCard({
 export function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 mb-3">
-      <span className="w-6 h-6 rounded-full bg-g1 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+      <span className="w-5 h-5 rounded-full bg-inverse-bg text-inverse-label text-xs font-bold flex items-center justify-center shrink-0">
         {n}
       </span>
-      <h2 className="text-base font-extrabold">{children}</h2>
+      <h2 className="text-sm font-semibold">{children}</h2>
     </div>
   );
 }
@@ -467,11 +469,11 @@ export function StepTitle({ n, children }: { n: number; children: React.ReactNod
 export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey: number }) {
   const lang = useLang();
   return (
-    <div className="relative bg-bg-main rounded-2xl px-5 py-3.5 overflow-hidden">
+    <div className="relative bg-bg-alt rounded-xl px-5 py-3.5 overflow-hidden">
       <div className="flex items-center justify-between gap-2 text-xs font-bold">
-        <span className="text-txt2 whitespace-nowrap">{from}</span>
-        <span className="text-txt3">{pick(lang, "·· 인터넷 ··", "·· internet ··")}</span>
-        <span className="inline-flex items-center gap-1 text-g1 whitespace-nowrap">
+        <span className="text-label-neutral whitespace-nowrap">{from}</span>
+        <span className="text-label-alternative">{pick(lang, "·· 인터넷 ··", "·· internet ··")}</span>
+        <span className="inline-flex items-center gap-1 text-label-normal whitespace-nowrap">
           <Database className="w-3.5 h-3.5 shrink-0" />
           Supabase
         </span>
@@ -479,11 +481,11 @@ export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey:
       {pingKey > 0 && (
         <span
           key={pingKey}
-          className="absolute top-1/2 w-2.5 h-2.5 rounded-full bg-g3"
+          className="absolute top-1/2 w-2.5 h-2.5 rounded-full bg-lime-80"
           style={{ marginTop: -5, animation: "simFlow 0.9s ease-in-out" }}
         />
       )}
-      <p className="mt-2 text-[11px] text-txt3 font-mono">POST /rest/v1</p>
+      <p className="mt-2 text-[11px] text-label-alternative font-mono">POST /rest/v1</p>
     </div>
   );
 }
@@ -495,7 +497,7 @@ type CodePart = string | { slot: string; value: string | null; tone?: "value" | 
 
 export function CodeView({ parts }: { parts: CodePart[] }) {
   return (
-    <pre className="rounded-2xl bg-[#0f172a] text-[#e2e8f0] font-mono text-sm max-sm:text-[11px] leading-relaxed p-4 overflow-x-auto whitespace-pre-wrap thin-scroll">
+    <pre className="rounded-xl bg-inverse-bg text-inverse-label font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] p-4 overflow-x-auto whitespace-pre-wrap thin-scroll">
       {parts.map((p, i) => {
         if (typeof p === "string") return <span key={i}>{p}</span>;
         const isParam = p.tone === "param";
@@ -520,7 +522,7 @@ export function CodeView({ parts }: { parts: CodePart[] }) {
             className={
               isParam
                 ? "inline-block border border-dashed border-[#93c5fd] text-[#93c5fd] rounded px-2 py-0.5 mx-0.5"
-                : "inline-block border border-dashed border-[#94A3B8] text-[#94A3B8] rounded px-2 py-0.5 mx-0.5"
+                : "inline-block border border-dashed border-[#94A3B8] text-code-muted rounded px-2 py-0.5 mx-0.5"
             }
           >
             {p.slot}
@@ -575,6 +577,23 @@ export function ghostRows(value: string, ghost: string | readonly string[]) {
   }));
 }
 
+/** 오류 문장에서 「…」·"…"(학생이 친 틀린 부분)만 칠해, 어디가 틀렸는지 문장을 다 읽지 않아도 보이게 한다(2026-11-03 민재 QA) */
+export function ErrorText({ text, markClass }: { text: string; markClass: string }) {
+  return (
+    <>
+      {text.split(/(「[^」]*」|"[^"]*")/).map((part, i) =>
+        i % 2 ? (
+          <mark key={i} className={`rounded px-1 font-mono font-bold ${markClass}`}>
+            {part}
+          </mark>
+        ) : (
+          part
+        )
+      )}
+    </>
+  );
+}
+
 // ━━━ VSCode풍 다크 코드 입력 셀 — 카메라·전이학습·앱·센서 4개 스테이션 공용 ━━━
 //   ▸ 컨테이너·타이틀 바(점 3개)·오류/안내/성공 콘솔·실행 바 구조는 네 스테이션이 전부
 //     같았고, 스테이션마다 그 부분집합만 복붙해 썼다 — 여기서 하나로 합친다.
@@ -605,6 +624,8 @@ export const CodeCell = memo(function CodeCell({
   success,
   statusText,
   extraButtons,
+  running = false,
+  runProgress = 0,
   ghost,
 }: {
   id: string;
@@ -634,6 +655,10 @@ export const CodeCell = memo(function CodeCell({
   statusText?: string;
   /** 실행 버튼 옆 추가 버튼(예: 구제 버튼·지우기 버튼) */
   extraButtons?: React.ReactNode;
+  /** 기존 실행 상태를 받아 조작을 흐리게 표시한다. 잠금 조건은 호출부가 유지한다. */
+  running?: boolean;
+  /** 현재 epoch / 전체 epoch. 화면 표시만 하며 학습 값을 변경하지 않는다. */
+  runProgress?: number;
   /** 따라 칠 문장(줄은 \n, 학생이 정하는 값은 ___). 주면 입력 칸 뒤에 회색으로 깔고, 줄 번호와
    *  함께 칸 폭에서 줄을 접는다(회색이 칸 밖으로 잘리지 않게). 여럿이면 첫 줄이 맞는 것을 보여 준다. */
   ghost?: string | readonly string[];
@@ -651,17 +676,14 @@ export const CodeCell = memo(function CodeCell({
       }
     : undefined;
   return (
-    <div className="rounded-xl overflow-hidden border border-[#334155] bg-[#0f172a]">
+    // 오류가 나면 셀 테두리도 빨갛게 — 콘솔 줄을 못 보고 지나쳐도 칸 자체가 틀렸다고 알린다
+    <div className={`lab-code-cell ${running ? "lab-code-running" : ""} ${error ? "border-[#f87171]" : "border-inverse-bg"}`}>
       {/* 창 타이틀 바 */}
-      <div className="flex items-center px-3.5 py-2 bg-[#1e293b] border-b border-[#334155]">
-        <span aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
-          <span className="w-3 h-3 rounded-full bg-[#f87171]" />
-          <span className="w-3 h-3 rounded-full bg-[#fbbf24]" />
-          <span className="w-3 h-3 rounded-full bg-[#34d399]" />
-        </span>
-        <span className="ml-3 bg-[#0f172a] text-[#e2e8f0] text-[11px] font-mono font-bold px-3 py-1.5 rounded-md">
+      <div className="lab-code-heading flex items-center px-3.5 py-2 bg-inverse-bg border-b border-inverse-bg">
+        <span className="text-code-muted text-xs font-mono px-0.5 py-1">
           {filename}
         </span>
+        <span className="ml-auto text-xs font-medium text-inverse-label">{pick(lang, "편집 가능", "Editable")}</span>
       </div>
       {/* 입력 영역 — gutterRows 가 있으면 줄 번호 열 + 자유 타이핑(카메라·센서),
           없으면 줄 번호 없이 좌우 패딩 + prefixLines 안내 줄(전이학습·앱).
@@ -669,8 +691,8 @@ export const CodeCell = memo(function CodeCell({
           두 층은 글꼴·크기·여백·줄 접기(GHOST_WRAP)가 같고, 친 글자는 회색 층에서 투명하게 자리만
           차지해 안내 나머지가 학생 글자 바로 뒤에 이어진다. 회색 층은 읽히거나 눌리거나 복사되지 않는다. */}
       {ghost != null ? (
-        <div className="py-3">
-          <div className="relative font-mono text-sm max-sm:text-[11px] leading-relaxed">
+        <div className="lab-code-body bg-inverse-bg py-3">
+          <div className="relative font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5]">
             <div
               aria-hidden="true"
               data-ghost={id}
@@ -682,12 +704,12 @@ export const CodeCell = memo(function CodeCell({
                 while (rows.length < (taRows ?? 1)) rows.push({ typed: "", rest: "" });
                 return rows.map((r, k) => (
                   <div key={k} className="flex">
-                    <span className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8]">
+                    <span className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-code-muted">
                       {k < numbered ? k + 1 : ""}
                     </span>
                     <span className={`flex-1 min-w-0 pr-4 ${GHOST_WRAP}`}>
                       <span className="text-transparent">{r.typed}</span>
-                      <span data-ghost-rest="" className="text-[#738399]">
+                      <span data-ghost-rest="" className="text-code-muted">
                         {r.rest || (r.typed ? "" : " ")}
                       </span>
                     </span>
@@ -710,16 +732,16 @@ export const CodeCell = memo(function CodeCell({
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                className={`block w-full h-full resize-none bg-transparent font-mono text-sm max-sm:text-[11px] leading-relaxed text-[#fde68a] focus:outline-none code-focus disabled:opacity-60 pr-4 overflow-hidden ${GHOST_WRAP}`}
+                className={`block w-full h-full resize-none bg-transparent font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] text-inverse-label focus:outline-none code-focus disabled:opacity-60 pr-4 overflow-hidden ${GHOST_WRAP}`}
               />
             </div>
           </div>
         </div>
       ) : gutterRows != null ? (
-        <div className="flex py-3">
+        <div className="lab-code-body bg-inverse-bg flex py-3">
           <span
             aria-hidden="true"
-            className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-[#94a3b8] select-none font-mono text-sm max-sm:text-[11px] leading-relaxed whitespace-pre"
+            className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-code-muted select-none font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] whitespace-pre"
           >
             {Array.from({ length: gutterRows }, (_, i) => i + 1).join("\n")}
           </span>
@@ -740,15 +762,15 @@ export const CodeCell = memo(function CodeCell({
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="w-full resize-none bg-transparent font-mono text-sm max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
+            className="min-w-0 w-full resize-none bg-transparent font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] text-inverse-label placeholder:text-code-muted focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
           />
         </div>
       ) : (
-        <div className="py-3 px-3.5">
+        <div className="lab-code-body bg-inverse-bg py-3 px-3.5">
           {prefixLines?.map((line, idx) => (
             <p
               key={idx}
-              className="font-mono text-sm max-sm:text-[11px] leading-relaxed text-[#7d97a6] select-none"
+              className="font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] text-code-muted select-none"
             >
               {line}
             </p>
@@ -770,7 +792,7 @@ export const CodeCell = memo(function CodeCell({
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="w-full resize-none bg-transparent font-mono text-sm max-sm:text-[11px] leading-relaxed text-[#fde68a] placeholder:text-[#94a3b8] focus:outline-none code-focus disabled:opacity-60 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
+            className="min-w-0 w-full resize-none bg-transparent font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] text-inverse-label placeholder:text-code-muted focus:outline-none code-focus disabled:opacity-60 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
           />
         </div>
       )}
@@ -780,17 +802,18 @@ export const CodeCell = memo(function CodeCell({
       {error && (
         <div
           role="alert"
-          className="px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] text-sm leading-relaxed text-[#fca5a5]"
+          className="lab-code-message px-3.5 py-2.5 bg-[#2a1215] border-t border-[#7f1d1d] text-sm leading-[1.4] text-[#fca5a5]"
           style={{ animation: "fadeIn 0.2s ease-out" }}
         >
-          <span className="font-mono font-bold">{pick(lang, "오류:", "ERROR:")}</span> {error}
+          <span className="font-mono font-bold">{pick(lang, "오류:", "ERROR:")}</span>{" "}
+          <ErrorText text={error} markClass="bg-[#b91c1c] text-white" />
         </div>
       )}
       {/* 안내 줄 — 오류는 아니지만 값이 조정된 경우(클램프) 등 */}
       {!error && notice && (
         <div
           role="status"
-          className="px-3.5 py-2.5 bg-[#2a2411] border-t border-[#7f6a1d] text-sm leading-relaxed text-[#fde68a]"
+          className="lab-code-message px-3.5 py-2.5 bg-[#2a2411] border-t border-[#7f6a1d] text-sm leading-[1.4] text-[#fde68a]"
           style={{ animation: "fadeIn 0.2s ease-out" }}
         >
           {notice}
@@ -800,26 +823,27 @@ export const CodeCell = memo(function CodeCell({
       {!error && success && (
         <div
           role="status"
-          className="px-3.5 py-2.5 bg-[#0c2818] border-t border-[#14532d] text-sm leading-relaxed text-[#7ee2b8]"
+          className="lab-code-message lab-code-success px-3.5 py-2.5 bg-inverse-bg border-t border-line text-sm leading-[1.4] text-lime-80"
           style={{ animation: "fadeIn 0.2s ease-out" }}
         >
           {success}
         </div>
       )}
       {/* 실행 바 */}
-      <div className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 bg-[#1e293b] border-t border-[#334155]">
+      <div className="lab-code-actions">
         <button
           type="button"
           onClick={onRun}
           disabled={runDisabled}
-          className="inline-flex items-center gap-1.5 bg-g1 text-white font-extrabold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed disabled:active:scale-100 shrink-0"
+          className={`relative inline-flex items-center gap-1.5 font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:text-label-neutral disabled:cursor-not-allowed disabled:active:scale-100 shrink-0 ${running ? "bg-fill-normal text-label-neutral pb-5 pt-3" : "bg-inverse-bg text-lime-80 disabled:bg-brd"}`}
         >
-          <Play className="w-3.5 h-3.5 shrink-0" />
+          {running ? <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <Play className="w-3.5 h-3.5 shrink-0" />}
           {runLabel}
+          {running && <span className="absolute inset-x-3 bottom-2 h-1 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-label-neutral" style={{ width: `${Math.min(100, Math.max(0, runProgress * 100))}%` }} /></span>}
         </button>
         {extraButtons}
         {statusText && (
-          <span className="text-[11px] font-mono text-[#94a3b8]" role="status">
+          <span className="text-xs font-medium text-label-alternative leading-[1.4]" role="status">
             {statusText}
           </span>
         )}
@@ -899,17 +923,17 @@ export function SupabasePanel({
     : null;
 
   return (
-    <div className="min-w-0 rounded-2xl overflow-hidden bg-bg-card shadow-sm">
+    <div className="min-w-0 rounded-xl overflow-hidden bg-surface p-5">
       {/* @container: 허브(272px)·STEP 오른쪽 단(약 526px)처럼 576px 안 되는 패널에서는 「public.」
           접두어를 숨겨 표 이름 자리를 만든다 (긴 라벨·상태 칩과 함께여도 sensor_readings 가 다 보이게) */}
-      <div className="@container flex items-center gap-1.5 px-4 py-3 bg-[#1f2933]">
+      <div className="@container flex flex-wrap items-center gap-2 pb-3">
         {/* 칩 자리를 남기고 표 이름은 통째로 줄바꿈한다 */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-white whitespace-nowrap">
-            <Database className="w-4 h-4 text-white shrink-0" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-label-normal whitespace-nowrap">
+            <Database className="w-4 h-4 text-primary shrink-0" />
             {shownHeaderLabel}
           </span>
-          <span className="shrink-0 text-xs font-mono text-[#9aa5b1] whitespace-nowrap">
+          <span className="shrink-0 text-xs font-mono text-label-neutral whitespace-nowrap">
             <span className="hidden @xl:inline">public.</span>
             {table}
           </span>
@@ -920,7 +944,7 @@ export function SupabasePanel({
           <span
             className={`ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
               status.tone === "ok"
-                ? "bg-g3 text-g1"
+                ? "bg-lime-80 text-label-normal"
                 : status.tone === "warn"
                 ? "bg-[#B45309] text-white"
                 : "bg-red text-white"
@@ -936,7 +960,7 @@ export function SupabasePanel({
             {status.text}
           </span>
         ) : source === "local" ? (
-          <span className="ml-auto shrink-0 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap bg-[#334155] text-[#cbd5e1]">
+          <span className="ml-auto shrink-0 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap bg-fill-normal text-label-neutral">
             {pick(lang, "이 PC", "This PC")}
           </span>
         ) : null}
@@ -956,7 +980,7 @@ export function SupabasePanel({
           tabIndex={0}
           role="region"
           aria-label={pick(lang, `${table} 에 방금 들어간 INSERT 문`, `INSERT statement just added to ${table}`)}
-          className="px-4 py-3 bg-[#0f172a] text-[#7ee2b8] font-mono text-[11.5px] leading-snug overflow-x-auto whitespace-pre-wrap thin-scroll focus-visible:outline-2 focus-visible:outline-[#7ee2b8]"
+          className="px-4 py-3 bg-inverse-bg text-lime-80 font-mono text-[11.5px] leading-[1.4] overflow-x-auto whitespace-pre-wrap thin-scroll focus-visible:outline-2 focus-visible:outline-lime-80"
           style={{ animation: "fadeIn 0.3s ease-out" }}
         >
           {insertSql}
@@ -964,12 +988,12 @@ export function SupabasePanel({
       )}
 
       {rows.length === 0 ? (
-        <p className="px-4 py-10 text-sm text-txt3 text-center">{shownEmptyHint}</p>
+        <p className="flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line px-4 py-10 text-xs font-medium text-label-alternative text-center"><Database aria-hidden="true" className="h-5 w-5" />{shownEmptyHint}</p>
       ) : (
         <div className="overflow-x-auto thin-scroll">
           <table className="w-full table-auto text-xs">
             <thead>
-              <tr className="text-txt3 bg-[#F7F7F4]">
+              <tr className="text-label-alternative bg-fill-normal">
                 {columns.map((c) => (
                   <th
                     key={c.key}
@@ -984,7 +1008,7 @@ export function SupabasePanel({
               {view.map((r, idx) => (
                 <tr
                   key={String(r.id)}
-                  className="border-t border-brd"
+                  className="border-t border-line"
                   style={idx === 0 ? { animation: "simPop 0.5s ease-out" } : undefined}
                 >
                   {columns.map((c) => {
@@ -998,7 +1022,7 @@ export function SupabasePanel({
                         //   문서 언어를 따른다.
                         lang={/[가-힣]/.test(text) ? "ko" : undefined}
                         // 시각·짧은 값은 보존하고 파일 이름만 칸 안에서 나눈다.
-                        className={`px-2 py-2 font-mono text-txt2 ${
+                        className={`px-2 py-2 font-mono text-label-neutral ${
                           c.key === "created_at" || c.key === "id"
                             ? "whitespace-nowrap"
                             : c.key === "file"
@@ -1006,7 +1030,7 @@ export function SupabasePanel({
                             : "whitespace-normal break-keep [overflow-wrap:normal]"
                         }`}
                       >
-                        {c.key === "id" && idx === 0 ? <span className="text-g1 font-bold">{text}</span> : text}
+                        {c.key === "id" && idx === 0 ? <span className="text-label-normal font-bold">{text}</span> : text}
                       </td>
                     );
                   })}
@@ -1017,7 +1041,7 @@ export function SupabasePanel({
         </div>
       )}
 
-      <div className="px-4 py-2 text-[11px] text-txt3 border-t border-brd bg-[#FAFAF7]">
+      <div className="px-4 py-2 text-[11px] text-label-alternative border-t border-line bg-bg-alt">
         {footer ?? (
           <>
             {/* 저장 위치는 머리의 「이 PC」 칩이 이미 말한다 */}
@@ -1048,12 +1072,12 @@ export function DoneBanner({
 }) {
   return (
     <div
-      className={`rounded-2xl p-5 flex flex-wrap items-center gap-x-4 gap-y-3 ${
-        warn ? "bg-[#FFF8E7] border-2 border-[#fde68a] text-[#B45309]" : "bg-g1 text-white"
+      className={`rounded-xl p-5 flex flex-wrap items-center gap-x-4 gap-y-3 ${
+        warn ? "bg-[#FFF8E7] border-2 border-[#fde68a] text-[#B45309]" : "bg-inverse-bg text-white"
       }`}
       style={{ animation: "fadeIn 0.4s" }}
     >
-      <p className="text-sm font-bold leading-relaxed flex-1 min-w-[200px]">
+      <p className="text-sm font-bold leading-[1.4] flex-1 min-w-[200px]">
         {warn ? (
           <AlertTriangle className="inline w-4 h-4 mr-1 align-[-0.15em]" aria-hidden="true" />
         ) : (
@@ -1063,8 +1087,8 @@ export function DoneBanner({
       </p>
       <Link
         href={href}
-        className={`inline-block font-extrabold text-sm px-4 py-2.5 rounded-xl active:scale-[0.98] transition shrink-0 ${
-          warn ? "bg-white text-[#B45309] border border-[#fde68a]" : "bg-white text-g1"
+        className={`inline-block font-bold text-sm px-4 py-2.5 rounded-xl active:scale-[0.98] transition shrink-0 ${
+          warn ? "bg-white text-[#B45309] border border-[#fde68a]" : "bg-white text-label-normal"
         }`}
       >
         {cta}
@@ -1081,7 +1105,7 @@ export function DoneNote({ children }: { children: React.ReactNode }) {
   return (
     <p
       role="status"
-      className="rounded-xl bg-g5 border border-g4 text-g1 text-sm font-bold leading-relaxed px-4 py-3"
+      className="rounded-xl bg-lime-95 border border-line text-label-normal text-sm font-bold leading-[1.4] px-4 py-3"
       style={{ animation: "fadeIn 0.4s" }}
     >
       <Check className="inline w-4 h-4 mr-1 align-[-0.15em]" strokeWidth={3} aria-hidden="true" />
@@ -1096,12 +1120,12 @@ export function DoneNote({ children }: { children: React.ReactNode }) {
 export function TroubleFold({ children }: { children: React.ReactNode }) {
   const lang = useLang();
   return (
-    <details className="text-sm text-txt3">
-      <summary className="cursor-pointer select-none font-bold w-fit hover:text-g1">
+    <details className="text-sm text-label-alternative">
+      <summary className="cursor-pointer select-none font-bold w-fit hover:text-label-normal">
         {pick(lang, "문제가 생겼을 때", "If something went wrong")}
       </summary>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <p className="leading-relaxed">
+        <p className="leading-[1.4]">
           {pick(
             lang,
             "연결을 끊으면 이 STEP이 「미연결」로 돌아가고 AI 성능 대결이 잠겨요. 선생님과 함께 눌러요.",
@@ -1139,21 +1163,21 @@ export function Term({ word, desc }: { word: string; desc: string }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-describedby={tipId}
-        className="underline decoration-dotted underline-offset-2 cursor-help font-bold text-g1"
+        className="underline decoration-dotted underline-offset-2 cursor-help font-bold text-label-normal"
       >
         {word}
       </button>
       <span
         id={tipId}
         role="tooltip"
-        className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 max-w-[calc(100vw-24px)] rounded-xl bg-g1 text-white text-xs leading-relaxed px-3 py-2.5 shadow-lg ${
+        className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 max-w-[calc(100vw-24px)] rounded-xl bg-inverse-bg text-white text-xs leading-[1.4] px-3 py-2.5 shadow-lg ${
           // 닫힘 상태는 display:none — opacity-0으로 남겨두면 화면 밖으로 뻗은
           // 말풍선 폭만큼 좁은 화면에서 가로 스크롤이 생긴다
           open ? "block" : "hidden group-hover:block"
         }`}
       >
         {desc}
-        <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-g1" />
+        <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-inverse-bg" />
       </span>
     </span>
   );

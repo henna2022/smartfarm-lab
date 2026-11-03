@@ -15,16 +15,19 @@ export function StationShell({
   state,
   children,
   extraRight,
+  pageHeader,
 }: {
   room: string;
   /** 방 전체 상태 — TeacherCheckButton("깊이" 요약)·ProgressBadge(스테이션 진행) 모두 여기서 파생 */
   state: RoomState;
   children: React.ReactNode;
   extraRight?: React.ReactNode;
+  pageHeader?: React.ReactNode;
 }) {
   return (
     <LabShell
       backHref="/control"
+      pageHeader={pageHeader}
       right={
         <>
           <RoomBadge room={room} />

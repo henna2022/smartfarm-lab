@@ -45,6 +45,7 @@ import {
   TroubleFold,
   Term,
   useRequireRoom,
+  ErrorText,
 } from "../shared";
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
@@ -296,7 +297,7 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
               </div>
               {err[p.key] && (
                 <p role="alert" className="text-xs font-bold text-red mt-2">
-                  {err[p.key]}
+                  <ErrorText text={err[p.key] ?? ""} markClass="bg-[#fde2e1] text-[#B42318]" />
                 </p>
               )}
             </li>
@@ -968,7 +969,9 @@ export default function WeatherStationPage() {
                       className="flex items-start gap-1.5 text-xs font-bold text-[#C0392B] mt-2"
                     >
                       <TriangleAlert className="w-4 h-4 shrink-0 mt-px" />
-                      <span>{keyError}</span>
+                      <span>
+                        <ErrorText text={keyError} markClass="bg-[#fde2e1] text-[#B42318]" />
+                      </span>
                     </p>
                   )}
                 </>

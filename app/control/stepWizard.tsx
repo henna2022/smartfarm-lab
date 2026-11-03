@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { Check } from "lucide-react";
+import { Check, ArrowUpRight } from "lucide-react";
 import { safeGet, safeSet } from "@/lib/sim";
 import { useTestMode } from "@/lib/testMode";
 import { pick, useLang } from "@/lib/lang";
@@ -90,6 +90,7 @@ export function StepWizard({
   const restored = useRef(false);
   const navigated = useRef(false); // 첫 마운트에 포커스를 훔치지 않기 위한 플래그
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const stepListRef = useRef<HTMLOListElement>(null);
   const headingId = useId();
 
   // 저장된 위치·완료 목록 복원 — SSR 에는 저장소가 없어 마운트 후 1회만 가능
@@ -133,12 +134,24 @@ export function StepWizard({
     if (navigated.current) headingRef.current?.focus();
   }, [nav.i]);
 
+  // 복원하거나 단계를 바꾸면 현재 칸만 가로로 드러낸다. 세로 위치와 포커스는 유지한다.
+  useEffect(() => {
+    const list = stepListRef.current;
+    const item = list?.children[nav.i];
+    if (!list || !(item instanceof HTMLElement)) return;
+    const viewport = list.getBoundingClientRect();
+    const card = item.getBoundingClientRect();
+    if (card.left < viewport.left || card.right > viewport.right) {
+      list.scrollLeft += card.left - viewport.left;
+    }
+  }, [nav.i]);
+
   const cur = steps[Math.min(nav.i, steps.length - 1)];
   // 테스트 모드가 켜져 있으면 단계 잠금을 전부 무시한다 (교사·검수자용, lib/testMode)
   const testMode = useTestMode();
   const ready = testMode || cur.ready !== false;
   const isLast = nav.i >= steps.length - 1;
-  // 칩이 많은 위저드(STEP 2 아홉 칸)는 1280 미만에서 지금 단계 말고는 번호만 보인다
+  // 칩이 많은 위저드도 좁은 화면에서는 이름을 유지하고 가로로 스크롤한다.
   const compact = steps.length > 6;
 
   // 진행 띠에 지금 위치를 알린다 (방이 정해지기 전 렌더의 빈 키는 알리지 않는다)
@@ -163,8 +176,8 @@ export function StepWizard({
       {/* 단계 표시줄 — 완료(✓)·현재(aria-current)·예정 칩.
           테스트 모드 스위치는 학생 길잡이 줄에 두지 않는다 — /teacher 「이 PC 정리」로 옮겼다
           (2026-10-16 화면 점검). 켜진 표시·끄기는 모든 화면 위 TestModeBanner 가 맡는다. */}
-      <nav aria-label={pick(lang, "세부 단계", "Sub-steps")} className="mb-6 flex flex-wrap items-start gap-3">
-        <ol className="flex flex-wrap gap-1.5 sm:gap-2 min-w-0">
+      <nav aria-label={pick(lang, "세부 단계", "Sub-steps")} className="mb-6 rounded-xl bg-surface p-5">
+        <ol ref={stepListRef} className="flex gap-2 min-w-0 overflow-x-auto snap-x snap-mandatory thin-scroll sm:flex-wrap">
           {steps.map((s, i) => {
             const isCur = i === nav.i;
             const isDone = nav.done.has(s.key);
@@ -174,7 +187,7 @@ export function StepWizard({
             // 방금까지 보던 화면으로 칩으로 못 돌아간다 — 「다음」을 두 번 눌러야 했다.
             const clickable = testMode || isDone || i <= nav.i || i <= furthest;
             return (
-              <li key={s.key}>
+              <li key={s.key} className={compact ? "w-[104px] shrink-0 snap-start sm:min-w-[104px] xl:flex-1" : "w-[104px] shrink-0 snap-start"}>
                 <button
                   type="button"
                   disabled={!clickable}
@@ -183,39 +196,19 @@ export function StepWizard({
                   onClick={() => {
                     if (!isCur) go(i);
                   }}
-                  className={`flex items-center gap-1.5 rounded-full border-2 pl-1.5 pr-3 py-1.5 text-sm font-bold transition ${
+                  className={`flex h-[104px] w-full flex-col items-start justify-between gap-3 rounded-xl p-3 text-left text-sm font-semibold transition ${
                     isCur
-                      ? "bg-g1 border-g1 text-white"
+                      ? "bg-inverse-bg text-inverse-label"
                       : isDone
-                      ? "bg-g5 border-g3 text-g1 hover:border-g1"
-                      : "bg-[#F2F2EE] border-brd text-txt3"
+                      ? "bg-blue-95 text-label-normal"
+                      : "bg-fill-normal text-label-neutral"
                   }`}
                 >
-                  <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${
-                      isCur
-                        ? "bg-white text-g1"
-                        : isDone
-                        ? "bg-g1 text-white"
-                        : "bg-white text-txt3"
-                    }`}
-                  >
-                    {/* 끝낸 칩: 넓은 화면은 체크만으로 충분하지만(라벨이 옆에 보인다),
-                        좁은 화면은 라벨이 숨으므로 번호를 남겨야 어느 단계인지 알 수 있다.
-                        안 그러면 끝낸 칩 여덟 개가 서로 완전히 같은 동그라미가 된다. */}
-                    {isDone && !isCur ? (
-                      <>
-                        <Check className={`w-3.5 h-3.5 ${compact ? "max-xl:hidden" : "max-sm:hidden"}`} strokeWidth={3} />
-                        <span className={compact ? "hidden max-xl:inline" : "hidden max-sm:inline"}>{i + 1}</span>
-                      </>
-                    ) : (
-                      i + 1
-                    )}
+                  <span className="flex w-full items-center justify-between gap-3">
+                    <span className={`text-xs font-semibold tracking-normal ${isCur ? "text-lime-80" : isDone ? "text-primary-readable" : "text-label-neutral"}`}>{String(i + 1).padStart(2, "0")}</span>
+                    {isCur ? <ArrowUpRight aria-hidden="true" className="h-6 w-6 rounded-full bg-lime-80 p-1 text-inverse-bg" /> : isDone ? <Check aria-hidden="true" className="h-6 w-6 rounded-full bg-primary p-1 text-white" /> : null}
                   </span>
-                  {/* 좁은 화면에서는 현재 단계만 라벨을 펼친다 (aria-label 로 이름은 유지).
-                      칩이 많은 위저드(STEP 2 아홉 칸)는 1280 미만에서도 그렇게 해 한 줄에 둔다 —
-                      칩 높이·글자를 줄이지 않아 누르는 면은 그대로다 */}
-                  <span className={`whitespace-nowrap ${isCur ? "" : compact ? "max-xl:hidden" : "max-sm:hidden"}`}>
+                  <span className="whitespace-normal">
                     {s.label}
                     {s.optional ? (
                       <span className="font-normal opacity-80"> {pick(lang, "(선택)", "(optional)")}</span>
@@ -230,40 +223,40 @@ export function StepWizard({
 
       {/* 현재 단계 — 큰 제목 + 내용 (제목은 이동 시 포커스를 받는다) */}
       <section aria-labelledby={headingId}>
-        <div className="mb-5">
-          <p className="text-xs font-extrabold text-g1">
+        <div className="lab-wizard-title mb-6 rounded-xl bg-surface p-5">
+          <p className="rounded-lg bg-inverse-bg px-3 py-1.5 text-xs font-semibold text-lime-80">
             {pick(lang, `단계 ${nav.i + 1} / ${steps.length}`, `Step ${nav.i + 1} / ${steps.length}`)}
           </p>
           <h2
             id={headingId}
             ref={headingRef}
             tabIndex={-1}
-            className="text-2xl sm:text-3xl font-extrabold leading-tight outline-none mt-0.5"
+            className="text-base font-bold leading-[1.4] outline-none text-label-strong"
           >
             {cur.title}
           </h2>
-          {cur.sub && <p className="text-sm sm:text-base text-txt2 mt-1.5">{cur.sub}</p>}
+          {cur.sub && <p className="text-xs font-medium text-label-neutral">{cur.sub}</p>}
         </div>
-        <div key={cur.key}>{cur.content}</div>
+        <div key={cur.key} className="lab-wizard-content">{cur.content}</div>
       </section>
 
       {/* 하단 이동 버튼 — 크고 명확하게 */}
-      <div className="mt-8 flex items-center gap-3 flex-wrap">
+      <div className="mt-5 flex items-center justify-center gap-3 flex-wrap">
         <button
           type="button"
           onClick={() => go(nav.i - 1)}
           disabled={nav.i === 0}
-          className="inline-flex items-center gap-1.5 text-base font-extrabold text-txt2 bg-white border-2 border-brd rounded-2xl px-6 py-3.5 hover:border-g3 disabled:opacity-40 active:scale-[0.98] transition"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-label-neutral bg-white border border-line rounded-lg px-4 py-2.5 min-h-10 hover:border-line disabled:opacity-40 active:scale-[0.98] transition"
         >
           {pick(lang, "‹ 이전", "‹ Back")}
         </button>
         {!isLast && (
-          <div className="ml-auto flex items-center gap-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-center gap-3 min-w-0">
             {!ready && cur.readyHint && (
               <p
                 id={`${headingId}-nexthint`}
                 role="status"
-                className="text-xs sm:text-sm font-bold text-txt3 text-right"
+                className="text-xs sm:text-sm font-bold text-label-alternative text-right"
               >
                 {cur.readyHint}
               </p>
@@ -275,19 +268,19 @@ export function StepWizard({
               // 잠긴 이유를 버튼에 붙인다 — disabled 는 탭 순서에서 빠지므로
               //   옆에 <p> 로 두는 것만으로는 키보드·낭독 사용자에게 닿지 않는다.
               aria-describedby={!ready && cur.readyHint ? `${headingId}-nexthint` : undefined}
-              className="inline-flex items-center gap-1.5 text-base font-extrabold text-white bg-g1 rounded-2xl px-8 py-3.5 disabled:opacity-40 active:scale-[0.98] transition shrink-0"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-lime-80 bg-inverse-bg rounded-lg px-4 py-2.5 min-h-10 disabled:opacity-40 active:scale-[0.98] transition shrink-0"
             >
               {cur.nextLabel ?? pick(lang, "다음 ›", "Next ›")}
             </button>
           </div>
         )}
         {isLast && finish && (
-          <div className="ml-auto flex items-center gap-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-center gap-3 min-w-0">
             {!(testMode || finish.ready !== false) && finish.hint && (
               <p
                 id={`${headingId}-finishhint`}
                 role="status"
-                className="text-xs sm:text-sm font-bold text-txt3 text-right"
+                className="text-xs sm:text-sm font-bold text-label-alternative text-right"
               >
                 {finish.hint}
               </p>
@@ -295,7 +288,7 @@ export function StepWizard({
             {testMode || finish.ready !== false ? (
               <Link
                 href={finish.href}
-                className="inline-flex items-center gap-1.5 text-base font-extrabold text-white bg-g1 rounded-2xl px-8 py-3.5 active:scale-[0.98] transition shrink-0"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-lime-80 bg-inverse-bg rounded-lg px-4 py-2.5 min-h-10 active:scale-[0.98] transition shrink-0"
               >
                 {finish.label}
               </Link>
@@ -303,7 +296,7 @@ export function StepWizard({
               <span
                 aria-disabled="true"
                 aria-describedby={finish.hint ? `${headingId}-finishhint` : undefined}
-                className="inline-flex items-center gap-1.5 text-base font-extrabold text-white bg-g1 rounded-2xl px-8 py-3.5 opacity-40 shrink-0 cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-lime-80 bg-inverse-bg rounded-lg px-4 py-2.5 min-h-10 opacity-40 shrink-0 cursor-not-allowed"
               >
                 {finish.label}
               </span>

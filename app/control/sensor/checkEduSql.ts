@@ -82,12 +82,12 @@ export function checkEduSql(
     if (w.toLowerCase() !== "public.devices") {
       if (w.toLowerCase() === "devices")
         return m(
-          `테이블은 public.devices라고 정확히 써요. 지금 입력: 「${w}」`,
-          `Write the table exactly as public.devices. You typed: "${w}"`
+          `테이블은 public.devices라고 정확히 써요. 잘못된 부분: 「${w}」`,
+          `Write the table exactly as public.devices. Wrong part: "${w}"`
         );
       return m(
-        `devices 테이블이 아니에요. 지금 입력: 「${w}」`,
-        `That's not the devices table. You typed: "${w}"`
+        `devices 테이블이 아니에요. 잘못된 부분: 「${w}」`,
+        `That's not the devices table. Wrong part: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -102,8 +102,8 @@ export function checkEduSql(
     const w = word();
     if (w.toLowerCase() !== "set") {
       return m(
-        `public.devices 다음에는 SET이 와야 해요. 지금 입력: 「${w}」`,
-        `SET should come after public.devices. You typed: "${w}"`
+        `public.devices 다음에는 SET이 와야 해요. 잘못된 부분: 「${w}」`,
+        `SET should come after public.devices. Wrong part: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -120,12 +120,12 @@ export function checkEduSql(
       const bare = w.split("=")[0];
       if (bare.toLowerCase() === column && w.length > column.length)
         return m(
-          `표기 약속: 등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
-          `Class style: Put one space on each side of the equals sign (=). You typed: "${w}"`
+          `표기 약속: 등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 잘못된 부분: 「${w}」`,
+          `Class style: Put one space on each side of the equals sign (=). Wrong part: "${w}"`
         );
       return m(
-        `이 실습에서는 ${column}만 바꿀 수 있어요. 지금 입력: 「${bare || w}」`,
-        `In this activity you can only change ${column}. You typed: "${bare || w}"`
+        `이 실습에서는 ${column}만 바꿀 수 있어요. 잘못된 부분: 「${bare || w}」`,
+        `In this activity you can only change ${column}. Wrong part: "${bare || w}"`
       );
     }
     iRef.i += w.length;
@@ -138,8 +138,8 @@ export function checkEduSql(
   // 5) =
   if (s[iRef.i] !== "=")
     return m(
-      `${column} 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
-      `An equals sign (=) should come after ${column}. You typed: "${word()}"`
+      `${column} 다음에는 등호(=)가 와야 해요. 잘못된 부분: 「${word()}」`,
+      `An equals sign (=) should come after ${column}. Wrong part: "${word()}"`
     );
   iRef.i += 1;
   {
@@ -164,13 +164,13 @@ export function checkEduSql(
         // 안내하면, 학생이 그대로 따옴표를 씌워 358행의 "null은 따옴표를 쓰지 않아요"와
         // 서로 반대로 안내하는 무한 루프가 된다. 실제 원인(빈칸 누락)을 짚는다.
         return m(
-          `NULL 다음에는 빈칸을 한 칸 띄우고 써요. 지금 입력: 「${w}」`,
-          `Put a space after NULL. You typed: "${w}"`
+          `NULL 다음에는 빈칸을 한 칸 띄우고 써요. 잘못된 부분: 「${w}」`,
+          `Put a space after NULL. Wrong part: "${w}"`
         );
       } else {
         return m(
-          `이름은 작은따옴표로 감싸요: 'HANA'. 지금 입력: 「${w}」`,
-          `Wrap the name in single quotes: 'HANA'. You typed: "${w}"`
+          `이름은 작은따옴표로 감싸요: 'HANA'. 잘못된 부분: 「${w}」`,
+          `Wrap the name in single quotes: 'HANA'. Wrong part: "${w}"`
         );
       }
     } else {
@@ -195,8 +195,8 @@ export function checkEduSql(
       const bad = /[^A-Za-z0-9 ]/.exec(raw);
       if (bad)
         return m(
-          `이름은 영문·숫자만 쓸 수 있어요. 지금 입력: 「${bad[0]}」`,
-          `Names can only use English letters and numbers. You typed: "${bad[0]}"`
+          `이름은 영문·숫자만 쓸 수 있어요. 잘못된 부분: 「${bad[0]}」`,
+          `Names can only use English letters and numbers. Wrong part: "${bad[0]}"`
         );
       if (raw.length > 16)
         return m(
@@ -221,17 +221,17 @@ export function checkEduSql(
     // 앞쪽이 숫자로 시작하는지 먼저 갈라 실제 원인(빈칸 누락)을 짚는다.
     const numMatch = /^(\d+)([^\d;\s].*)?$/.exec(wNum);
     if (!numMatch)
-      return m(`핀 번호는 숫자로 써요. 지금 입력: 「${w}」`, `Write the pin number as digits. You typed: "${w}"`);
+      return m(`핀 번호는 숫자로 써요. 잘못된 부분: 「${w}」`, `Write the pin number as digits. Wrong part: "${w}"`);
     if (numMatch[2])
       return m(
-        `핀 번호 다음에는 빈칸을 한 칸 띄우고 써요. 지금 입력: 「${w}」`,
-        `Put a space after the pin number. You typed: "${w}"`
+        `핀 번호 다음에는 빈칸을 한 칸 띄우고 써요. 잘못된 부분: 「${w}」`,
+        `Put a space after the pin number. Wrong part: "${w}"`
       );
     const numStr = numMatch[1];
     if (!GPIO_PINS.includes(Number(numStr) as (typeof GPIO_PINS)[number]))
       return m(
-        `이 실습에서는 ${[...GPIO_PINS].join("·")} 핀만 시험할 수 있어요. 지금 입력: 「${numStr}」`,
-        `In this activity you can only try pins ${[...GPIO_PINS].join("·")}. You typed: "${numStr}"`
+        `이 실습에서는 ${[...GPIO_PINS].join("·")} 핀만 시험할 수 있어요. 잘못된 부분: 「${numStr}」`,
+        `In this activity you can only try pins ${[...GPIO_PINS].join("·")}. Wrong part: "${numStr}"`
       );
     value = numStr;
     iRef.i += numStr.length;
@@ -256,8 +256,8 @@ export function checkEduSql(
     const w = word();
     if (w.toLowerCase() !== "where") {
       return m(
-        `값 다음에는 WHERE가 와야 해요. 지금 입력: 「${w}」`,
-        `WHERE should come after the value. You typed: "${w}"`
+        `값 다음에는 WHERE가 와야 해요. 잘못된 부분: 「${w}」`,
+        `WHERE should come after the value. Wrong part: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -274,8 +274,8 @@ export function checkEduSql(
       const bare = w.split("=")[0].toLowerCase();
       if (bare === "id" && w.length > 2)
         return m(
-          `표기 약속: 등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
-          `Class style: Put one space on each side of the equals sign (=). You typed: "${w}"`
+          `표기 약속: 등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 잘못된 부분: 「${w}」`,
+          `Class style: Put one space on each side of the equals sign (=). Wrong part: "${w}"`
         );
       // 학생이 ① 화면에서 처음 본 이름이 device_id 라서 여기서도 그렇게 쓰기 쉽다.
       // 두 표의 칸 이름이 다르다는 것 자체가 이 단계의 배울 거리다 — 교사 멘트(대본 L573)와
@@ -287,8 +287,8 @@ export function checkEduSql(
         );
       const typed = w.split("=")[0] || w;
       return m(
-        `WHERE 다음에는 id가 와야 해요. 지금 입력: 「${typed}」`,
-        `id should come after WHERE. You typed: "${typed}"`
+        `WHERE 다음에는 id가 와야 해요. 잘못된 부분: 「${typed}」`,
+        `id should come after WHERE. Wrong part: "${typed}"`
       );
     }
     iRef.i += w.length;
@@ -301,8 +301,8 @@ export function checkEduSql(
   // 9) =
   if (s[iRef.i] !== "=")
     return m(
-      `id 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
-      `An equals sign (=) should come after id. You typed: "${word()}"`
+      `id 다음에는 등호(=)가 와야 해요. 잘못된 부분: 「${word()}」`,
+      `An equals sign (=) should come after id. Wrong part: "${word()}"`
     );
   iRef.i += 1;
   {
@@ -314,8 +314,8 @@ export function checkEduSql(
   {
     if (s[iRef.i] !== "'")
       return m(
-        `보드 이름은 작은따옴표로 감싸요: '${deviceId}'. 지금 입력: 「${word()}」`,
-        `Wrap the board name in single quotes: '${deviceId}'. You typed: "${word()}"`
+        `보드 이름은 작은따옴표로 감싸요: '${deviceId}'. 잘못된 부분: 「${word()}」`,
+        `Wrap the board name in single quotes: '${deviceId}'. Wrong part: "${word()}"`
       );
     iRef.i += 1;
     const close = s.indexOf("'", iRef.i);
@@ -323,8 +323,8 @@ export function checkEduSql(
     const idv = s.slice(iRef.i, close);
     if (idv !== deviceId)
       return m(
-        `내 보드(${deviceId})만 바꿀 수 있어요. 지금 입력: 「${idv}」`,
-        `You can only change your own board (${deviceId}). You typed: "${idv}"`
+        `내 보드(${deviceId})만 바꿀 수 있어요. 잘못된 부분: 「${idv}」`,
+        `You can only change your own board (${deviceId}). Wrong part: "${idv}"`
       );
     iRef.i = close + 1;
   }
@@ -339,15 +339,15 @@ export function checkEduSql(
         "Class style: Don't add a space before the semicolon (;). Put it right after the quote."
       );
     return m(
-      `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
-      `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`
+      `마지막은 세미콜론(;)이어야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`,
+      `The statement must end with a semicolon (;). Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`
     );
   }
   iRef.i += 1;
   if (iRef.i < s.length)
     return m(
-      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
-      `Don't write anything after the semicolon. You typed: "${s.slice(iRef.i).trim()}"`
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 잘못된 부분: 「${s.slice(iRef.i).trim()}」`,
+      `Don't write anything after the semicolon. Wrong part: "${s.slice(iRef.i).trim()}"`
     );
 
   return { ok: true, value };
@@ -409,8 +409,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       iRef.i += w0.length;
     } else if (w0.toLowerCase().startsWith("count")) {
       return m(
-        `개수를 셀 때는 COUNT(*) 형태로 써요. 지금 입력: 「${w0}」`,
-        `To count rows, write it as COUNT(*). You typed: "${w0}"`
+        `개수를 셀 때는 COUNT(*) 형태로 써요. 잘못된 부분: 「${w0}」`,
+        `To count rows, write it as COUNT(*). Wrong part: "${w0}"`
       );
     } else {
       for (;;) {
@@ -425,8 +425,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         const key = name.toLowerCase(); // 컬럼 이름은 대소문자 무관, 결과 표 키는 소문자
         if (!name)
           return m(
-            `콤마(,) 앞에 컬럼 이름이 있어야 해요. 지금 입력: 「${raw}」`,
-            `There should be a column name before the comma. You typed: "${raw}"`
+            `콤마(,) 앞에 컬럼 이름이 있어야 해요. 잘못된 부분: 「${raw}」`,
+            `There should be a column name before the comma. Wrong part: "${raw}"`
           );
         if (!(SELECT_COLUMNS as readonly string[]).includes(key)) {
           // 콤마 뒤에 공백 없이 다음 컬럼이 바로 붙은 경우(예: temp,soil) — word()가 콤마를
@@ -435,8 +435,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           const mid = key.split(",");
           if (mid.length > 1 && (SELECT_COLUMNS as readonly string[]).includes(mid[0]))
             return m(
-              `표기 약속: 콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${name}」`,
-              `Class style: Add one space after the comma (,). You typed: "${name}"`
+              `표기 약속: 콤마(,) 뒤에 빈칸 한 칸이 필요해요. 잘못된 부분: 「${name}」`,
+              `Class style: Add one space after the comma (,). Wrong part: "${name}"`
             );
           // 마지막 컬럼 뒤에 콤마를 하나 더 붙이면 다음 낱말(from)이 컬럼 자리로 흘러온다 —
           // 그대로 두면 "from 은 쓸 수 없는 컬럼"이라며, 바로 다음 검사가 요구하는 낱말을
@@ -455,8 +455,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
             );
           }
           return m(
-            `조회할 수 있는 컬럼은 temp·hum·soil·created_at뿐이에요. 지금 입력: 「${name}」`,
-            `The only columns you can select are temp, hum, soil, and created_at. You typed: "${name}"`
+            `조회할 수 있는 컬럼은 temp·hum·soil·created_at뿐이에요. 잘못된 부분: 「${name}」`,
+            `The only columns you can select are temp, hum, soil, and created_at. Wrong part: "${name}"`
           );
         }
         if (columns.includes(key))
@@ -502,8 +502,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           `Join columns with a comma (,). The comma after "${columns[columns.length - 1]}" is missing.`
         );
       return m(
-        `${kind === "count" ? "COUNT(*)" : "컬럼"} 다음에는 FROM이 와야 해요. 지금 입력: 「${w}」`,
-        `FROM should come after ${kind === "count" ? "COUNT(*)" : "the columns"}. You typed: "${w}"`
+        `${kind === "count" ? "COUNT(*)" : "컬럼"} 다음에는 FROM이 와야 해요. 잘못된 부분: 「${w}」`,
+        `FROM should come after ${kind === "count" ? "COUNT(*)" : "the columns"}. Wrong part: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -526,12 +526,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     if (w.toLowerCase() !== "public.sensor_readings") {
       if (w.toLowerCase() === "sensor_readings")
         return m(
-          `테이블은 public.sensor_readings라고 정확히 써요. 지금 입력: 「${w}」`,
-          `Write the table exactly as public.sensor_readings. You typed: "${w}"`
+          `테이블은 public.sensor_readings라고 정확히 써요. 잘못된 부분: 「${w}」`,
+          `Write the table exactly as public.sensor_readings. Wrong part: "${w}"`
         );
       return m(
-        `sensor_readings 테이블이 아니에요. 지금 입력: 「${w}」`,
-        `That's not the sensor_readings table. You typed: "${w}"`
+        `sensor_readings 테이블이 아니에요. 잘못된 부분: 「${w}」`,
+        `That's not the sensor_readings table. Wrong part: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -546,8 +546,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const w = word();
     if (w.toLowerCase() !== "where") {
       return m(
-        `public.sensor_readings 다음에는 WHERE가 와야 해요. 지금 입력: 「${w}」`,
-        `WHERE should come after public.sensor_readings. You typed: "${w}"`
+        `public.sensor_readings 다음에는 WHERE가 와야 해요. 잘못된 부분: 「${w}」`,
+        `WHERE should come after public.sensor_readings. Wrong part: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -564,12 +564,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
       const bare = w.split("=")[0];
       if (bare.toLowerCase() === "device_id" && w.length > "device_id".length)
         return m(
-          `표기 약속: 등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`,
-          `Class style: Put one space on each side of the equals sign (=). You typed: "${w}"`
+          `표기 약속: 등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 잘못된 부분: 「${w}」`,
+          `Class style: Put one space on each side of the equals sign (=). Wrong part: "${w}"`
         );
       return m(
-        `WHERE 다음에는 device_id가 와야 해요. 지금 입력: 「${bare || w}」`,
-        `device_id should come after WHERE. You typed: "${bare || w}"`
+        `WHERE 다음에는 device_id가 와야 해요. 잘못된 부분: 「${bare || w}」`,
+        `device_id should come after WHERE. Wrong part: "${bare || w}"`
       );
     }
     iRef.i += w.length;
@@ -582,8 +582,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   // 7) =
   if (s[iRef.i] !== "=")
     return m(
-      `device_id 다음에는 등호(=)가 와야 해요. 지금 입력: 「${word()}」`,
-      `An equals sign (=) should come after device_id. You typed: "${word()}"`
+      `device_id 다음에는 등호(=)가 와야 해요. 잘못된 부분: 「${word()}」`,
+      `An equals sign (=) should come after device_id. Wrong part: "${word()}"`
     );
   iRef.i += 1;
   {
@@ -595,8 +595,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   {
     if (s[iRef.i] !== "'")
       return m(
-        `보드 이름은 작은따옴표로 감싸요: '${deviceId}'. 지금 입력: 「${word()}」`,
-        `Wrap the board name in single quotes: '${deviceId}'. You typed: "${word()}"`
+        `보드 이름은 작은따옴표로 감싸요: '${deviceId}'. 잘못된 부분: 「${word()}」`,
+        `Wrap the board name in single quotes: '${deviceId}'. Wrong part: "${word()}"`
       );
     iRef.i += 1;
     const close = s.indexOf("'", iRef.i);
@@ -604,8 +604,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const idv = s.slice(iRef.i, close);
     if (idv !== deviceId)
       return m(
-        `내 보드(${deviceId})만 조회할 수 있어요. 지금 입력: 「${idv}」`,
-        `You can only query your own board (${deviceId}). You typed: "${idv}"`
+        `내 보드(${deviceId})만 조회할 수 있어요. 잘못된 부분: 「${idv}」`,
+        `You can only query your own board (${deviceId}). Wrong part: "${idv}"`
       );
     iRef.i = close + 1;
   }
@@ -628,8 +628,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         );
       }
       return m(
-        `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
-        `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`
+        `마지막은 세미콜론(;)이어야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`,
+        `The statement must end with a semicolon (;). Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`
       );
     }
     iRef.i += 1;
@@ -643,8 +643,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           "A counting query doesn't take ORDER BY or LIMIT."
         );
       return m(
-        `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
-        `Don't write anything after the semicolon. You typed: "${s.slice(iRef.i).trim()}"`
+        `세미콜론 뒤에는 아무것도 쓰지 않아요. 잘못된 부분: 「${s.slice(iRef.i).trim()}」`,
+        `Don't write anything after the semicolon. Wrong part: "${s.slice(iRef.i).trim()}"`
       );
     }
     return { ok: true, kind: "count" };
@@ -667,8 +667,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const w = word();
     if (w.toLowerCase() !== "order") {
       return m(
-        `'${deviceId}' 다음에는 ORDER BY가 와야 해요. 지금 입력: 「${w}」`,
-        `ORDER BY should come after '${deviceId}'. You typed: "${w}"`
+        `'${deviceId}' 다음에는 ORDER BY가 와야 해요. 잘못된 부분: 「${w}」`,
+        `ORDER BY should come after '${deviceId}'. Wrong part: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -680,7 +680,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   {
     const w = word();
     if (w.toLowerCase() !== "by") {
-      return m(`ORDER 다음에는 BY가 와야 해요. 지금 입력: 「${w}」`, `BY should come after ORDER. You typed: "${w}"`);
+      return m(`ORDER 다음에는 BY가 와야 해요. 잘못된 부분: 「${w}」`, `BY should come after ORDER. Wrong part: "${w}"`);
     }
     iRef.i += w.length;
   }
@@ -692,8 +692,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const w = word();
     if (w.toLowerCase() !== "created_at") {
       return m(
-        `ORDER BY 다음에는 created_at이 와야 해요. 지금 입력: 「${w}」`,
-        `created_at should come after ORDER BY. You typed: "${w}"`
+        `ORDER BY 다음에는 created_at이 와야 해요. 잘못된 부분: 「${w}」`,
+        `created_at should come after ORDER BY. Wrong part: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -713,8 +713,8 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
           "The LIMIT clause is missing. Say how many rows to fetch (1-20)."
         );
       return m(
-        `created_at 다음에는 DESC가 와야 해요 (최신 순). 지금 입력: 「${w}」`,
-        `DESC should come after created_at (newest first). You typed: "${w}"`
+        `created_at 다음에는 DESC가 와야 해요 (최신 순). 잘못된 부분: 「${w}」`,
+        `DESC should come after created_at (newest first). Wrong part: "${w}"`
       );
     }
     iRef.i += w.length;
@@ -726,7 +726,7 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
   {
     const w = word();
     if (w.toLowerCase() !== "limit") {
-      return m(`DESC 다음에는 LIMIT이 와야 해요. 지금 입력: 「${w}」`, `LIMIT should come after DESC. You typed: "${w}"`);
+      return m(`DESC 다음에는 LIMIT이 와야 해요. 잘못된 부분: 「${w}」`, `LIMIT should come after DESC. Wrong part: "${w}"`);
     }
     iRef.i += w.length;
   }
@@ -742,12 +742,12 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
     const raw = word();
     const w = raw.replace(/;+$/, "");
     if (!/^\d+$/.test(w))
-      return m(`LIMIT은 숫자로 써요. 지금 입력: 「${w}」`, `Write LIMIT as digits. You typed: "${w}"`);
+      return m(`LIMIT은 숫자로 써요. 잘못된 부분: 「${w}」`, `Write LIMIT as digits. Wrong part: "${w}"`);
     const n = Number(w);
     if (n < 1 || n > 20)
       return m(
-        `LIMIT은 1~20 사이 숫자로 써요. 지금 입력: 「${w}」`,
-        `Write LIMIT as a number from 1 to 20. You typed: "${w}"`
+        `LIMIT은 1~20 사이 숫자로 써요. 잘못된 부분: 「${w}」`,
+        `Write LIMIT as a number from 1 to 20. Wrong part: "${w}"`
       );
     limit = n;
     iRef.i += w.length;
@@ -763,15 +763,15 @@ export function checkEduSelectSql(input: string, deviceId: string, lang: Lang = 
         "Class style: Don't add a space before the semicolon (;). Put it right after the number."
       );
     return m(
-      `마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`,
-      `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`
+      `마지막은 세미콜론(;)이어야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`,
+      `The statement must end with a semicolon (;). Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`
     );
   }
   iRef.i += 1;
   if (iRef.i < s.length)
     return m(
-      `세미콜론 뒤에는 아무것도 쓰지 않아요. 지금 입력: 「${s.slice(iRef.i).trim()}」`,
-      `Don't write anything after the semicolon. You typed: "${s.slice(iRef.i).trim()}"`
+      `세미콜론 뒤에는 아무것도 쓰지 않아요. 잘못된 부분: 「${s.slice(iRef.i).trim()}」`,
+      `Don't write anything after the semicolon. Wrong part: "${s.slice(iRef.i).trim()}"`
     );
 
   return { ok: true, kind: "select", columns: columns as SelectColumn[], limit };

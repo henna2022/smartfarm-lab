@@ -244,7 +244,7 @@ const SampleThumbGrid = memo(function SampleThumbGrid({
       {list.map((s) => (
         <div
           key={s.id}
-          className={`flex flex-col rounded-sm overflow-hidden border border-brd${isRipeness ? " w-16 shrink-0" : ""}`}
+          className={`flex flex-col rounded-sm overflow-hidden border border-line${isRipeness ? " w-16 shrink-0" : ""}`}
         >
           {/* 임베딩까지 끝난 실제 학습 샘플 썸네일 */}
           {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL 썸네일 */}
@@ -296,7 +296,7 @@ const HoldoutPickerGrid = memo(function HoldoutPickerGrid({
                 : pick(lang, `${name} 샘플: 시험 문제로 숨기기`, `${name} sample: hide as a test question`)
             }
             className={`flex flex-col rounded-sm overflow-hidden border-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g1 ${
-              held ? "border-[#B45309]" : "border-brd"
+              held ? "border-[#B45309]" : "border-line"
             }`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL 썸네일 */}
@@ -359,7 +359,7 @@ const CamPickerGrid = memo(function CamPickerGrid({
                 : pick(lang, `${name} 사진: 이 사진으로 히트맵 만들기`, `${name} photo: build a heatmap from this one`)
             }
             className={`relative rounded-sm overflow-hidden border-2 aspect-square focus-visible:outline focus-visible:outline-2 focus-visible:outline-g1 disabled:opacity-40 disabled:cursor-not-allowed ${
-              selected ? "border-g1" : "border-brd"
+              selected ? "border-inverse-bg" : "border-line"
             }`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL·URL 썸네일 */}
@@ -471,7 +471,7 @@ function HeatmapCanvas({
       ref={canvasRef}
       role="img"
       aria-label={label}
-      className="w-full max-w-[224px] aspect-square rounded-xl border border-brd"
+      className="w-full max-w-[224px] aspect-square rounded-xl border border-line"
     />
   );
 }
@@ -491,12 +491,12 @@ const EvalResultsGrid = memo(function EvalResultsGrid({
       {results.map((r, i) => {
         const ok = CLASS_DEFS.findIndex((c) => c.key === r.truthKey) === r.pred.classIdx;
         return (
-          <div key={i} className="relative flex flex-col rounded-md overflow-hidden border border-brd">
+          <div key={i} className="relative flex flex-col rounded-md overflow-hidden border border-line">
             {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
             <img src={r.sample.thumb} alt="" className="w-full aspect-square object-cover" />
             <span
               className={`absolute top-0.5 left-0.5 rounded-full bg-white/90 p-0.5 ${
-                ok ? "text-g1" : "text-red"
+                ok ? "text-label-normal" : "text-red"
               }`}
             >
               {ok ? (
@@ -526,12 +526,12 @@ const ExpResultsGrid = memo(function ExpResultsGrid({ results }: { results: ExpR
   return (
     <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 mb-2">
       {results.map((r, i) => (
-        <div key={i} className="relative rounded-md overflow-hidden border border-brd aspect-square">
+        <div key={i} className="relative rounded-md overflow-hidden border border-line aspect-square">
           {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
           <img src={r.thumb} alt="" className="w-full h-full object-cover" />
           <span
             className={`absolute top-0.5 left-0.5 rounded-full bg-white/90 p-0.5 ${
-              r.ok ? "text-g1" : "text-red"
+              r.ok ? "text-label-normal" : "text-red"
             }`}
           >
             {r.ok ? (
@@ -571,20 +571,20 @@ function CompareStat({
   return (
     <div className="mt-4">
       <div className="grid grid-cols-2 gap-3 max-w-md">
-        <div className="rounded-xl bg-bg-main p-4">
-          <p className="text-xs font-bold text-txt3">{baseLabel}</p>
-          <p className="text-3xl font-extrabold text-g1 leading-none mt-1.5">{baseAcc}%</p>
+        <div className="rounded-xl bg-bg-alt p-4">
+          <p className="text-xs font-bold text-label-alternative">{baseLabel}</p>
+          <p className="text-3xl font-bold text-label-normal leading-none mt-1.5">{baseAcc}%</p>
         </div>
-        <div className="rounded-xl bg-bg-main p-4">
-          <p className="text-xs font-bold text-txt3">{expLabel}</p>
+        <div className="rounded-xl bg-bg-alt p-4">
+          <p className="text-xs font-bold text-label-alternative">{expLabel}</p>
           {expResults ? (
-            <p className="text-3xl font-extrabold text-txt2 leading-none mt-1.5">{expAcc}%</p>
+            <p className="text-3xl font-bold text-label-neutral leading-none mt-1.5">{expAcc}%</p>
           ) : (
-            <p className="text-xl font-extrabold text-txt3 leading-[30px] mt-1.5">{pick(lang, "학습 중…", "Training…")}</p>
+            <p className="text-xl font-bold text-label-alternative leading-[30px] mt-1.5">{pick(lang, "학습 중…", "Training…")}</p>
           )}
         </div>
       </div>
-      {expResults && <p className="text-xs text-txt3 mt-2">
+      {expResults && <p className="text-xs text-label-alternative mt-2">
         {delta > 0
           ? pick(lang, `검증 정확도가 ${delta}%p 떨어졌어요.`, `Validation accuracy dropped by ${delta} points.`)
           : delta < 0
@@ -608,9 +608,9 @@ function EpochBar({ done, total, lang }: { done: number; total: number; lang: La
       aria-valuemin={0}
       aria-valuemax={total}
       aria-valuenow={done}
-      className="mt-3 h-2 w-full max-w-xl overflow-hidden rounded-full bg-g5"
+      className="mt-3 h-2 w-full max-w-xl overflow-hidden rounded-full bg-lime-95"
     >
-      <div className="h-full rounded-full bg-g3 transition-[width] duration-300" style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }} />
+      <div className="h-full rounded-full bg-lime-80 transition-[width] duration-300" style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }} />
     </div>
   );
 }
@@ -619,7 +619,7 @@ function EpochBar({ done, total, lang }: { done: number; total: number; lang: La
 function TaggedThumbs({ title, thumbs, tag, color }: { title: string; thumbs: readonly string[]; tag: string; color: string }) {
   return (
     <div className="mt-4">
-      <p className="text-xs font-bold text-txt3 mb-1.5">{title}</p>
+      <p className="text-xs font-bold text-label-alternative mb-1.5">{title}</p>
       <div className="flex flex-wrap gap-1.5">
         {thumbs.map((thumb, i) => (
           <div key={i} className="flex w-14 flex-col rounded-md overflow-hidden border-2" style={{ borderColor: color }}>
@@ -2038,8 +2038,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   //   ⑤·⑧·⑨가 "아직 안 했어요"라고 사실과 다르게 말하지 않고, 지금 실제로 할 수 있는 일을 말한다.
   //   ⑤·⑨는 이번 시간에 학습을 시작하면(phase 가 idle 이 아니면) 원래 안내로 돌아간다.
   const savedModelCard = savedMeta && (
-    <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-      <p className="text-sm sm:text-base text-txt2 leading-relaxed">
+    <div className="bg-surface rounded-xl p-5 shadow-none">
+      <p className="text-sm sm:text-base text-label-neutral leading-[1.4]">
         {pick(
           lang,
           <>
@@ -2050,7 +2050,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           </>
         )}
       </p>
-      <p className="text-sm text-txt3 leading-relaxed mt-2.5">
+      <p className="text-sm text-label-alternative leading-[1.4] mt-2.5">
         {pick(
           lang,
           <>
@@ -2068,7 +2068,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
 
   const trainingBlockedReason = (
     !canTrain && phase === "idle" && aiStatus === "ready" && !running && (
-      <p className="text-sm font-bold text-txt2 mt-2 break-keep">
+      <p className="text-sm font-bold text-label-neutral mt-2 break-keep">
         {/* canTrain은 샘플 수·홀드아웃 두 조건을 모두 봐서 막는다(1543행) — 안내도
             실제로 막고 있는 조건을 짚어야 한다. 샘플은 이미 충분한데 홀드아웃만
             비어 있는 상태(예: ③으로 돌아가 시험 문제를 전부 해제한 뒤 ④로 칩
@@ -2192,7 +2192,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       content: (
         <div className="space-y-5">
           <ConceptCard
-            emoji={<Brain className="w-5 h-5 text-g1" />}
+            emoji={<Brain className="w-5 h-5 text-label-normal" />}
             title={pick(lang, "이번엔 진짜 학습이에요: 전이학습", "This time it's real training: transfer learning")}
           >
             {pick(
@@ -2227,7 +2227,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             )}
           </ConceptCard>
 
-          <p className="text-sm text-txt2 leading-relaxed rounded-xl border border-brd bg-bg-card p-4">
+          <p className="text-sm text-label-neutral leading-[1.4] rounded-xl border border-line bg-surface p-4">
             {pick(lang, "이 실습은 사진 한 장을 분류하는 전이학습이에요. MobileNet의 특징 추출기는 고정하고, 선택한 대상의 분류기만 학습해요. 사진 가운데의 잎이나 열매 하나를 대상으로 분류해요.", "This exercise classifies one photo using transfer learning. MobileNet stays fixed while the selected task's classifier learns. Frame one leaf or strawberry in the center for classification.")}
           </p>
           <div className={`grid gap-5 items-start ${isRipeness ? "lg:grid-cols-3" : "sm:grid-cols-2"}`}>
@@ -2239,7 +2239,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               return (
                 <div
                   key={cls.key}
-                  className="bg-bg-card rounded-2xl border-2 p-5 shadow-sm"
+                  className="bg-surface rounded-xl border-2 p-5 shadow-none"
                   style={{ borderColor: cls.color }}
                 >
                   <div className="flex items-center gap-2.5 mb-3">
@@ -2249,8 +2249,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     >
                       {cls.glyph}
                     </span>
-                    <span className="text-base sm:text-lg font-extrabold">{name}</span>
-                    <span className="text-sm font-bold text-txt3 ml-auto">
+                    <span className="text-base sm:text-lg font-bold">{name}</span>
+                    <span className="text-sm font-bold text-label-alternative ml-auto">
                       {pick(lang, `${list.length}장`, String(list.length))}
                     </span>
                     {list.length > 0 && (
@@ -2258,7 +2258,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                         onClick={() => clearClass(cls.key)}
                         disabled={running}
                         aria-label={pick(lang, `${name} 샘플 비우기`, `Clear ${name} samples`)}
-                        className="text-txt3 hover:text-red disabled:opacity-40"
+                        className="text-label-alternative hover:text-red disabled:opacity-40"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -2270,7 +2270,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     disabled={aiStatus !== "ready" || running || bundledState === "done"}
                     aria-label={pick(lang, `${name} 견본 불러오기`, `Load ${name} samples`)}
                     aria-describedby={`bundled-status-${cls.key}`}
-                    className="w-full inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed hover:border-g3 mb-3"
+                    className="w-full inline-flex items-center justify-center gap-2 bg-bg-alt border-2 border-line text-label-neutral font-bold text-sm px-4 py-3 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed hover:border-line mb-3"
                   >
                     <Camera className="w-4 h-4 shrink-0" />
                     {bundledState === "partial" && !loading
@@ -2281,7 +2281,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   <p
                     id={`bundled-status-${cls.key}`}
                     role="status"
-                    className={`-mt-1 mb-3 text-sm font-bold leading-relaxed empty:hidden ${loading || bundledState === "done" ? "text-g1" : "text-txt2"}`}
+                    className={`-mt-1 mb-3 text-sm font-bold leading-[1.4] empty:hidden ${loading || bundledState === "done" ? "text-label-normal" : "text-label-neutral"}`}
                   >
                     {loading
                       ? pick(lang, `사진 특징(임베딩) 뽑는 중… ${loadProgress[0]}/${loadProgress[1]}`, `Extracting embeddings… ${loadProgress[0]}/${loadProgress[1]}`)
@@ -2295,10 +2295,10 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   {/* 내 사진 올리기 — 파일 입력을 label 로 감싸 버튼처럼 보이게 한다
                       (input 자체는 sr-only, 키보드로도 label 을 통해 열린다) */}
                   <label
-                    className={`w-full inline-flex items-center justify-center gap-2 border-2 border-dashed border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl mb-3 transition ${
+                    className={`w-full inline-flex items-center justify-center gap-2 border-2 border-dashed border-line text-label-neutral font-bold text-sm px-4 py-3 rounded-xl mb-3 transition ${
                       aiStatus !== "ready" || running
                         ? "opacity-50 cursor-not-allowed"
-                        : "cursor-pointer hover:border-g3 hover:text-g1"
+                        : "cursor-pointer hover:border-line hover:text-label-normal"
                     }`}
                   >
                     <Upload className="w-4 h-4 shrink-0" />
@@ -2356,12 +2356,12 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         ? pick(lang, "클래스마다 2장씩 직접 찍으면 다음으로 갈 수 있어요.", "Shoot 2 photos per class to move on.")
         : pick(lang, "건강한 잎을 4장 찍으면 다음으로 갈 수 있어요.", "Shoot 4 healthy-leaf photos to move on."),
       content: (
-        <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm grid min-w-0 gap-5 break-keep lg:grid-cols-2 lg:items-start">
+        <div className="bg-surface rounded-xl p-5 shadow-none grid min-w-0 gap-5 break-keep lg:grid-cols-2 lg:items-start">
           <StopWebcamOnLeave stop={stopWebcam} />
           <div className="min-w-0">
             {/* 내가 찍은 장수 진행 표시 — 게이트가 무엇을 세는지 눈으로 보이게 한다 */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3">
-              <span className="inline-flex items-center gap-1.5 text-sm text-txt2">
+              <span className="inline-flex items-center gap-1.5 text-sm text-label-neutral">
                 <Video className="w-4 h-4 shrink-0" />
                 {pick(lang, "내가 찍은 사진:", "Photos I shot:")}
               </span>
@@ -2371,8 +2371,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 return (
                   <span
                     key={cls.key}
-                    className={`text-sm font-extrabold rounded-full px-2.5 py-0.5 ${
-                      ok ? "bg-g5 text-g1" : "bg-bg-main text-txt3 border border-brd"
+                    className={`text-sm font-bold rounded-full px-2.5 py-0.5 ${
+                      ok ? "bg-lime-95 text-label-normal" : "bg-bg-alt text-label-alternative border border-line"
                     }`}
                   >
                     {clsName(cls, lang)} {n}/{camQuota(isRipeness, cls.key)}
@@ -2380,7 +2380,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 );
               })}
             </div>
-            <p className="text-sm text-txt2 mb-3">
+            <p className="text-sm text-label-neutral mb-3">
               {pick(
                 lang,
                 <>
@@ -2407,7 +2407,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               <button
                 onClick={startWebcam}
                 disabled={running}
-                className="inline-flex items-center justify-center bg-g1 text-white text-base font-extrabold rounded-xl px-6 py-3.5 active:scale-[0.98] transition disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed"
+                className="inline-flex items-center justify-center bg-inverse-bg text-lime-80 text-base font-bold rounded-xl px-6 py-3.5 active:scale-[0.98] transition disabled:bg-brd disabled:text-label-neutral disabled:cursor-not-allowed"
               >
                 {pick(lang, "웹캠 켜기", "Turn on webcam")}
               </button>
@@ -2422,14 +2422,14 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 <button
                   onClick={startWebcam}
                   disabled={running}
-                  className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="text-sm font-bold text-label-neutral border-2 border-line rounded-xl px-5 py-3 hover:border-line disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {pick(lang, "웹캠 다시 켜기", "Try the webcam again")}
                 </button>
                 {/* 이 시점에는 camBlocked 가 서서 ② 잠금이 이미 풀려 있다. 그 사실을 알려주지
                     않으면 학생은 멈춘 줄 알고 기다린다 — "옆자리에서 찍고 와요"는 샘플이 이 PC에만
                     쌓이므로 실행할 수 없는 안내였다. */}
-                <p className="text-xs text-txt3">
+                <p className="text-xs text-label-alternative">
                   {pick(
                     lang,
                     "다음 단계는 열려 있어요. 견본 사진으로 이어서 해요.",
@@ -2440,7 +2440,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             )}
             {/* 카메라가 열렸는데 프레임이 안 오는 자리 — 여기서도 잠금이 풀린다(아래 effect) */}
             {webcam === "on" && !camReady && camBlocked && (
-              <p className="text-xs text-txt3 mb-3">
+              <p className="text-sm text-label-alternative mb-3">
                 {pick(
                   lang,
                   "카메라가 켜졌는데 화면이 안 들어와요. 다른 프로그램이 카메라를 쓰고 있을 수 있어요. 다음 단계는 열려 있으니 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
@@ -2450,7 +2450,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             )}
             {webcam === "on" && (
               <>
-                <p className="text-xs text-txt3 mb-3">
+                <p className="text-xs text-label-alternative mb-3">
                   {pick(
                     lang,
                     (isRipeness ? "딸기와 각도를 바꿔 가며 찍어요." : "잎과 각도를 바꿔 가며 찍어요."),
@@ -2463,7 +2463,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       key={cls.key}
                       onClick={() => captureTo(cls.key)}
                       disabled={running || capturing || !camReady}
-                      className="flex-1 text-sm font-extrabold text-white rounded-xl px-3 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex-1 text-sm font-bold text-white rounded-xl px-3 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
                       style={{ background: cls.color }}
                     >
                       {cls.glyph} {pick(lang, `${clsName(cls, lang)}으로 캡처`, `Capture as ${clsName(cls, lang)}`)}
@@ -2472,7 +2472,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   <button
                     onClick={stopWebcam}
                     aria-label={pick(lang, "웹캠 끄기", "Turn off webcam")}
-                    className="text-txt3 border border-brd rounded-xl px-3 py-3 hover:border-g3"
+                    className="text-label-alternative border border-line rounded-xl px-3 py-3 hover:border-line"
                   >
                     <VideoOff className="w-4 h-4" />
                   </button>
@@ -2480,7 +2480,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               </>
             )}
             {camGaveUp ? (
-              <p role="status" className="text-xs text-txt3 mt-3">
+              <p role="status" className="text-xs text-label-alternative mt-3">
                 {pick(
                   lang,
                   "다음 단계는 열려 있어요. 견본 사진으로 이어서 하고, 선생님께 알려 주세요.",
@@ -2506,11 +2506,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 muted
                 onLoadedData={() => setCamReady(true)} // 첫 프레임 도착 → 캡처 버튼 활성화
                 aria-label={pick(lang, "웹캠 미리보기", "Webcam preview")}
-                className="w-full rounded-xl border border-brd bg-txt aspect-video object-cover"
+                className="w-full rounded-xl border border-line bg-txt aspect-video object-cover"
               />
             ) : (
               // 꺼져 있을 때도 STEP 4 미리보기와 같은 모양의 자리를 둔다(좁은 화면에서는 위아래로 빈 칸이 생겨 감춘다)
-              <div className="hidden lg:flex w-full aspect-video rounded-xl bg-[#10241c] flex-col items-center justify-center text-white/60">
+              <div className="hidden lg:flex w-full aspect-video rounded-xl bg-inverse-bg flex-col items-center justify-center text-code-muted">
                 <Video className="w-8 h-8 mb-1" />
                 <p className="text-xs">{pick(lang, "웹캠이 꺼져 있어요", "The webcam is off")}</p>
               </div>
@@ -2531,7 +2531,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       content: (
         <div className="space-y-5">
           <ConceptCard
-            emoji={<Target className="w-5 h-5 text-g1" />}
+            emoji={<Target className="w-5 h-5 text-label-normal" />}
             title={pick(lang, "공부한 문제로 시험 보면 반칙이에요", "Testing on what you studied is cheating")}
           >
             {pick(
@@ -2563,7 +2563,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               return (
                 <div
                   key={cls.key}
-                  className="bg-bg-card rounded-2xl border-2 p-5 shadow-sm"
+                  className="bg-surface rounded-xl border-2 p-5 shadow-none"
                   style={{ borderColor: cls.color }}
                 >
                   <div className="flex items-center gap-2.5 mb-3 flex-wrap">
@@ -2573,8 +2573,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     >
                       {cls.glyph}
                     </span>
-                    <span className="text-base sm:text-lg font-extrabold">{name}</span>
-                    <span className="text-sm font-bold text-txt3 ml-auto">
+                    <span className="text-base sm:text-lg font-bold">{name}</span>
+                    <span className="text-sm font-bold text-label-alternative ml-auto">
                       {pick(
                         lang,
                         `시험 ${heldCount}장 · 학습 ${list.length - heldCount}장`,
@@ -2584,7 +2584,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   </div>
 
                   {list.length === 0 ? (
-                    <p className="text-sm text-txt3">
+                    <p className="text-sm text-label-alternative">
                       {pick(lang, "아직 샘플이 없어요. ① 견본 데이터 단계에서 먼저 모아주세요.", "No samples yet: collect some in step 1 (Samples) first.")}
                     </p>
                   ) : (
@@ -2592,7 +2592,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       <button
                         type="button"
                         onClick={() => rerollHeld(cls.key, list)}
-                        className="text-xs font-bold text-txt3 border border-brd rounded-xl px-3 py-1.5 mb-3 hover:border-g3"
+                        className="text-xs font-bold text-label-alternative border border-line rounded-xl px-3 py-1.5 mb-3 hover:border-line"
                       >
                         {pick(lang, "무작위로 다시 뽑기", "Re-pick randomly")}
                       </button>
@@ -2622,11 +2622,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       ready: phase === "done",
       readyHint: pick(lang, "학습을 마치면 다음으로 갈 수 있어요.", "Finish training to move on."),
       content: (
-        <div className="space-y-5">
-        <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div className="space-y-6">
+        <div className="bg-surface rounded-xl p-5 shadow-none">
           {/* 학습 설정 코드 셀(51자)이 max-w-xl(576px) 캡 안에서 좁은 창일 때 가로 스크롤을
               강요했다 — 카드 폭을 그대로 쓴다. */}
-          <p className="text-sm text-txt3 mb-4">
+          <p className="text-sm text-label-alternative mb-4">
             {pick(
               lang,
               <>
@@ -2641,30 +2641,73 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           </p>
 
           {/* F3 — epochs·learningRate를 코드 셀로 직접 써서 학습을 시작한다 */}
-          <CodeCell
-            id="transfer-config-cell"
-            filename="train_config.js"
-            value={configCode}
-            onChange={setConfigCode}
-            onRun={runConfigCell}
-            inputDisabled={running}
-            runDisabled={!canTrain}
-            error={configError}
-            notice={configNotice}
-            runLabel={
-              phase === "train"
-                ? pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
-                : phase === "done"
-                ? pick(lang, "다시 실행", "Run again")
-                : pick(lang, "실행", "Run")
-            }
-          />
-          {!sliderOpen && trainingBlockedReason}
+          <div className="lab-training-code">
+            <CodeCell
+              id="transfer-config-cell"
+              filename="train_config.js"
+              value={configCode}
+              onChange={setConfigCode}
+              onRun={runConfigCell}
+              inputDisabled={running}
+              running={running}
+              runProgress={curve.length / epochs}
+              runDisabled={!canTrain}
+              error={configError}
+              notice={configNotice}
+              runLabel={
+                phase === "train"
+                  ? pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
+                  : phase === "done"
+                  ? pick(lang, "다시 실행", "Run again")
+                  : pick(lang, "실행", "Run")
+              }
+              gutterRows={configCode.split("\n").length}
+              taRows={3}
+            />
+            <div className="lab-training-code-side">
+              {!sliderOpen && trainingBlockedReason}
+              {/* 코드가 어려운 학생을 위한 접힘 폴백 — 슬라이더로도 같은 학습을 시작할 수 있다 */}
+              <details className={`rounded-lg bg-fill-normal ${running ? "opacity-80" : ""}`} open={sliderOpen} onToggle={(e) => setSliderOpen(e.currentTarget.open)}>
+                <summary className="cursor-pointer select-none text-sm font-bold text-label-neutral px-4 py-3">
+                  {pick(lang, "코드가 어려우면 슬라이더로", "If code is hard, use the slider instead")}
+                </summary>
+                <div className="px-4 pb-4 pt-1">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-sm sm:text-base font-bold">{pick(lang, "반복 횟수 (epoch)", "Repetitions (epochs)")}</span>
+                    <span className="text-xl font-bold text-label-normal">{epochs}</span>
+                  </div>
+                  <input
+                    type="range" min={EPOCHS_MIN} max={EPOCHS_MAX} value={epochs}
+                    disabled={running}
+                    aria-label={pick(lang, `반복 횟수 epoch (${EPOCHS_MIN}~${EPOCHS_MAX}회)`, `Epochs (${EPOCHS_MIN}-${EPOCHS_MAX})`)}
+                    onChange={(e) => setEpochs(+e.target.value)}
+                    className="w-full accent-inverse-bg mb-4"
+                  />
+                  <button
+                    onClick={() => train()}
+                    disabled={!canTrain}
+                    className="w-full inline-flex items-center justify-center gap-2 bg-inverse-bg text-lime-80 font-bold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:bg-brd disabled:text-label-neutral disabled:cursor-not-allowed"
+                  >
+                    {phase === "train" ? (
+                      pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
+                    ) : phase === "done" ? (
+                      pick(lang, "다시 학습", "Train again")
+                    ) : (
+                      <>
+                        <Rocket className="w-4 h-4 shrink-0" /> {pick(lang, "학습 시작", "Start training")}
+                      </>
+                    )}
+                  </button>
+                  {trainingBlockedReason}
+                </div>
+              </details>
+            </div>
+          </div>
 
           {/* 심화 미션 — ⑤ 채점까지 마친 뒤에만 띄운다(대본 19장 순서). 그때 learningRate 를 올리면 임시 학습이라
               채점·저장한 내 모델이 그대로다. ⑤ 전에 띄우면 0.1 로 망가진 판이 진짜 모델이 되고, 비교할 정상 판도 없다. */}
           {evaluated && !isRipeness && (
-          <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
+          <p className="text-sm text-label-neutral mt-4 flex items-start gap-1.5">
             <Target className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               {pick(
@@ -2687,48 +2730,15 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             </span>
           </p>
           )}
-
-          {/* 코드가 어려운 학생을 위한 접힘 폴백 — 슬라이더로도 같은 학습을 시작할 수 있다 */}
-          <details className="mt-5 rounded-xl border border-brd" open={sliderOpen} onToggle={(e) => setSliderOpen(e.currentTarget.open)}>
-            <summary className="cursor-pointer select-none text-sm font-bold text-txt2 px-4 py-3">
-              {pick(lang, "코드가 어려우면 슬라이더로", "If code is hard, use the slider instead")}
-            </summary>
-            <div className="px-4 pb-4 pt-1">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-sm sm:text-base font-bold">{pick(lang, "반복 횟수 (epoch)", "Repetitions (epochs)")}</span>
-                <span className="text-xl font-extrabold text-g1">{epochs}</span>
-              </div>
-              <input
-                type="range" min={EPOCHS_MIN} max={EPOCHS_MAX} value={epochs}
-                disabled={running}
-                aria-label={pick(lang, `반복 횟수 epoch (${EPOCHS_MIN}~${EPOCHS_MAX}회)`, `Epochs (${EPOCHS_MIN}-${EPOCHS_MAX})`)}
-                onChange={(e) => setEpochs(+e.target.value)}
-                className="w-full accent-g1 mb-4"
-              />
-              <button
-                onClick={() => train()}
-                disabled={!canTrain}
-                className="w-full inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:bg-brd disabled:text-txt2 disabled:cursor-not-allowed"
-              >
-                {phase === "train" ? (
-                  pick(lang, `학습 중… epoch ${curve.length}/${epochs}`, `Training… epoch ${curve.length}/${epochs}`)
-                ) : phase === "done" ? (
-                  pick(lang, "다시 학습", "Train again")
-                ) : (
-                  <>
-                    <Rocket className="w-4 h-4 shrink-0" /> {pick(lang, "학습 시작", "Start training")}
-                  </>
-                )}
-              </button>
-              {trainingBlockedReason}
-            </div>
-          </details>
+        </div>
 
           {/* 진행 그래프·로그 — 전부 model.fit() 콜백의 진짜 loss/accuracy */}
           {curve.length > 0 && (
-            <div className="mt-6">
+            <div className="space-y-6">
+              <div className="bg-surface rounded-xl p-5">
+              <h3 className="mb-3 text-base font-bold">{pick(lang, "학습 결과", "Training results")}</h3>
               {trialRun && phase === "done" && (
-                <p role="status" className="text-sm font-bold text-txt2 bg-bg-main rounded-xl px-4 py-3 mb-4">
+                <p role="status" className="text-sm font-bold text-label-neutral bg-bg-alt rounded-xl px-4 py-3 mb-4">
                   {pick(
                     lang,
                     "실험 학습이라 ⑤에서 채점한 내 모델은 그대로예요.",
@@ -2737,23 +2747,23 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 </p>
               )}
               {/* 대표 숫자는 검증 정확도, 훈련 정확도는 참고용으로 작게. 「홀드아웃」이라는 이름은 ⑤에서만 쓴다 */}
-              <div className="flex flex-wrap items-end gap-x-8 gap-y-2 mb-2">
-                <div>
-                  <p className="text-xs font-bold text-txt3">{pick(lang, "검증 정확도", "Validation accuracy")}</p>
-                  <p className="text-4xl sm:text-5xl font-extrabold text-g1 leading-none mt-1">
+              <div className="flex flex-wrap items-center gap-x-8 gap-y-4 mb-4">
+                <div className="rounded-xl bg-lime-95 px-4 py-3">
+                  <p className="text-xs font-semibold text-label-normal">{pick(lang, "검증 정확도", "Validation accuracy")}</p>
+                  <p className="text-[32px] font-bold text-label-normal leading-[1.4] mt-1">
                     {lastValAcc != null ? `${lastValAcc}%` : "-"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-txt3">{pick(lang, "훈련 정확도", "Train accuracy")}</p>
-                  <p className="text-xl font-extrabold text-txt2 leading-none mt-1">{lastAcc}%</p>
+                  <p className="text-xs font-bold text-label-alternative">{pick(lang, "훈련 정확도", "Train accuracy")}</p>
+                  <p className="text-2xl font-bold text-primary leading-[1.4] mt-1">{lastAcc}%</p>
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-txt3">{pick(lang, "손실(loss)", "Loss")}</p>
-                  <p className="text-xl font-extrabold text-red leading-none mt-1">{lastLoss}</p>
+                  <p className="text-xs font-bold text-label-alternative">{pick(lang, "손실(loss)", "Loss")}</p>
+                  <p className="text-2xl font-bold text-primary leading-[1.4] mt-1">{lastLoss}</p>
                 </div>
               </div>
-              <p className="text-xs text-txt3 leading-relaxed mb-4">
+              <p className="text-xs text-label-alternative leading-[1.4] mb-4">
                 {pick(
                   lang,
                   "훈련 정확도는 연습한 사진을 외우기만 해도 100%까지 오를 수 있어요.",
@@ -2761,53 +2771,60 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 )}
               </p>
 
-              <div className="flex items-center justify-between text-[11px] mb-1 px-0.5">
-                <span className="font-bold text-txt2">{pick(lang, "학습 곡선", "Training curves")}</span>
-                <span className="text-txt3">{pick(lang, "실선 훈련 · 점선 검증", "Solid = train · Dashed = validation")}</span>
+              </div>
+
+              <div className="bg-surface rounded-xl p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-4">
+                <span className="font-bold text-label-neutral">{pick(lang, "학습 곡선", "Training curves")}</span>
+                <span className="text-label-alternative">{pick(lang, "실선 훈련 · 점선 검증", "Solid = train · Dashed = validation")}</span>
               </div>
               {/* < sm: 두 차트를 세로로 쌓아 각 곡선이 온전한 폭으로 읽히게 한다 */}
-              <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-3">
+              <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-6">
                 <div>
-                  <p className="text-xs font-bold text-txt3 px-0.5">{pick(lang, "손실(loss) 곡선", "Loss curve")}</p>
+                  <p className="text-xs font-bold text-label-alternative px-0.5">{pick(lang, "손실(loss) 곡선", "Loss curve")}</p>
                   <LossChart curve={curve} lang={lang} />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-txt3 px-0.5">{pick(lang, "정확도(acc) 곡선", "Accuracy curve")}</p>
+                  <p className="text-xs font-bold text-label-alternative px-0.5">{pick(lang, "정확도(acc) 곡선", "Accuracy curve")}</p>
                   <AccChart curve={curve} lang={lang} />
                 </div>
               </div>
+              </div>
               <EpochLogPanel curve={curve} total={curveTotal} lang={lang} />
-              <p className="text-xs text-txt3 mt-1.5">
+            </div>
+          )}
+          <div className="bg-surface rounded-xl p-5 space-y-4 empty:hidden">
+            {curve.length > 0 && (
+              <p className="text-sm text-label-alternative">
                 {pick(
                   lang,
                   "손실은 정답 클래스에 낮은 점수를 줄수록 커지는 교차엔트로피예요. 정확도는 가장 높은 점수의 클래스가 정답인 비율이에요. 손실이 줄어도 정확도가 매번 오르지는 않아요. 훈련은 가중치를 갱신하며 드롭아웃을 적용하고, 검증은 epoch가 끝난 모델로 드롭아웃 없이 계산하므로 두 곡선의 조건도 달라요.",
                   "Cross-entropy loss penalizes low scores for the true class; accuracy counts correct top-class predictions. Lower loss need not increase accuracy at every epoch. Training metrics use changing weights with dropout; validation uses the end-of-epoch model without dropout, so their conditions differ."
                 )}
               </p>
-            </div>
-          )}
-          {phase === "done" && (
-            <p className="text-sm text-g1 font-bold mt-4 flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />{" "}
-              {pick(
-                lang,
-                "학습 완료",
-                "Training done"
-              )}
-            </p>
-          )}
-        </div>
+            )}
+            {phase === "done" && (
+              <p className="text-sm text-label-normal font-bold flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />{" "}
+                {pick(
+                  lang,
+                  "학습 완료",
+                  "Training done"
+                )}
+              </p>
+            )}
+          </div>
 
         {/* 실험 ④ 「loss를 더 낮춰 보기」 — 순수 추가. 실험①(⑥ 데이터 품질)·②(⑦ 판단보류)·
             ③(⑦의 히트맵 카드)과 같은 카드 문법. 슬라이더·프리셋 같은 새 입력 위젯은 만들지
             않는다 — 학생은 위 F3 코드 셀(또는 그 슬라이더 폴백)에 직접 값을 타이핑하고,
             그 결과를 train()이 자동으로 여기 한 행씩 쌓는다(학생이 따로 적지 않는다). */}
         {!isRipeness && lossRuns.length > 0 && (
-          <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            <h3 className="text-base font-extrabold mb-1.5">
+          <div className="bg-surface rounded-xl p-5 shadow-none">
+            <h3 className="text-base font-bold mb-1.5">
               {pick(lang, "실험 ④ · loss를 더 낮춰 보기", "Experiment 4: Push the loss lower")}
             </h3>
-            <p className="text-sm text-txt2 mb-4 flex items-start gap-1.5">
+            <p className="text-sm text-label-neutral mb-4 flex items-start gap-1.5">
               <Target className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 {pick(
@@ -2825,7 +2842,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               </span>
             </p>
 
-            <div className="overflow-x-auto rounded-xl border border-brd">
+            <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full text-sm min-w-[560px]">
                 <caption className="sr-only">
                   {pick(
@@ -2835,7 +2852,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   )}
                 </caption>
                 <thead>
-                  <tr className="text-txt3 bg-[#F7F7F4]">
+                  <tr className="text-label-alternative bg-fill-normal">
                     <th scope="col" className="text-left font-semibold px-3 py-2">
                       {pick(lang, "회차", "Run")}
                     </th>
@@ -2854,27 +2871,27 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 </thead>
                 <tbody>
                   {lossRuns.map((r, i) => (
-                    <tr key={i} className="border-t border-brd">
-                      <td className="px-3 py-2 font-mono text-txt3">{i + 1}</td>
-                      <td className="px-3 py-2 font-mono font-bold text-txt2">{r.epochs}</td>
-                      <td className="px-3 py-2 font-mono font-bold text-txt2">{r.learningRate}</td>
-                      <td className="px-3 py-2 font-mono font-extrabold text-txt2 whitespace-nowrap">
+                    <tr key={i} className="border-t border-line">
+                      <td className="px-3 py-2 font-mono text-label-alternative">{i + 1}</td>
+                      <td className="px-3 py-2 font-mono font-bold text-label-neutral">{r.epochs}</td>
+                      <td className="px-3 py-2 font-mono font-bold text-label-neutral">{r.learningRate}</td>
+                      <td className="px-3 py-2 font-mono font-bold text-label-neutral whitespace-nowrap">
                         {r.trainLoss.toFixed(3)}
                         {i === minLossIdx && (
-                          <span className="ml-1.5 inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-blue text-white align-middle">
+                          <span className="ml-1.5 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-readable text-white align-middle">
                             {pick(lang, "최저", "lowest")}
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2 font-mono font-extrabold text-txt2 whitespace-nowrap">
+                      <td className="px-3 py-2 font-mono font-bold text-label-neutral whitespace-nowrap">
                         {r.valAcc}%
                         {i === maxValAccIdx && (
-                          <span className="ml-1.5 inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-g3 text-g1 align-middle">
+                          <span className="ml-1.5 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-lime-80 text-label-normal align-middle">
                             {pick(lang, "최고", "highest")}
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2 font-mono text-txt2">
+                      <td className="px-3 py-2 font-mono text-label-neutral">
                         {r.holdoutAcc != null ? `${r.holdoutAcc}%` : "-"}
                       </td>
                     </tr>
@@ -2898,7 +2915,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
 
             {/* 반전 발견 문구는 조건부 — 두 배지가 서로 다른 행에 붙을 때만(사실일 때만) 띄운다 */}
             {lossReversalFound ? (
-              <p className="text-sm font-bold text-g1 mt-4 flex items-start gap-1.5">
+              <p className="text-sm font-bold text-label-normal mt-4 flex items-start gap-1.5">
                 <Eye className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   {pick(
@@ -2909,8 +2926,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 </span>
               </p>
             ) : (
-              <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
-                <Eye className="w-4 h-4 shrink-0 mt-0.5 text-txt3" />
+              <p className="text-sm text-label-neutral mt-4 flex items-start gap-1.5">
+                <Eye className="w-4 h-4 shrink-0 mt-0.5 text-label-alternative" />
                 <span>
                   {lossRuns.length < 2
                     ? pick(
@@ -2932,7 +2949,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 if (confirm(pick(lang, "학습 시도 기록을 지울까요? 되돌릴 수 없어요.", "Clear the training attempt log? This can't be undone.")))
                   clearTransferLossRuns(room);
               }}
-              className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
+              className="mt-3 text-xs font-bold text-label-alternative border border-line rounded-xl px-4 py-2 hover:border-line"
             >
               {pick(lang, "기록 지우기", "Clear log")}
             </button>
@@ -2956,8 +2973,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           : pick(lang, "홀드아웃 테스트를 마치면 다음으로 갈 수 있어요.", "Finish the holdout test to move on."),
       content:
         phase !== "done" ? (
-          (phase === "idle" && savedModelCard) || <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            <p className="text-sm sm:text-base text-txt3">
+          (phase === "idle" && savedModelCard) || <div className="bg-surface rounded-xl p-5 shadow-none">
+            <p className="text-sm sm:text-base text-label-alternative">
               {pick(
                 lang,
                 "학습 단계를 마치면 시험을 볼 수 있어요.",
@@ -2967,8 +2984,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-              <p className="text-sm sm:text-base text-txt2 mb-3">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
+              <p className="text-sm sm:text-base text-label-neutral mb-3">
                 {pick(
                   lang,
                   <>
@@ -3055,7 +3072,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               <button
                 onClick={() => evaluate()}
                 disabled={evaluating || holdout.length === 0}
-                className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
+                className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-lime-80 text-label-normal font-bold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed mb-4"
               >
                 <FlaskConical className="w-4 h-4 shrink-0" />
                 {evaluating
@@ -3069,18 +3086,18 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   finalAcc(최종 숫자)와 반드시 같은 계산에서 나오도록 evalResults만 쓴다. */}
               {evalResults.length > 0 && (
                 <div className="mb-4">
-                  <p className="text-2xl sm:text-3xl font-extrabold text-g1 leading-none">
+                  <p className="text-2xl sm:text-3xl font-bold text-label-normal leading-none">
                     {pick(
                       lang,
                       `맞음 ${gradedCorrect}장 ÷ 시험 ${gradedCount}장 = ${gradedPct}%`,
                       `Correct ${gradedCorrect} ÷ Test ${gradedCount} = ${gradedPct}%`
                     )}
                   </p>
-                  <p className="mt-2 text-sm font-bold text-txt2">{pick(lang,
+                  <p className="mt-2 text-sm font-bold text-label-neutral">{pick(lang,
                     `판단보류 ${holdCount}장 · 보류 없이 정답 ${gradedAutomaticCorrect}/${gradedCount}장`,
                     `On hold ${holdCount} · Correct without hold ${gradedAutomaticCorrect}/${gradedCount}`)}</p>
                   {holdCount > 0 && (
-                    <p className="mt-2 text-sm text-txt2 leading-relaxed">
+                    <p className="mt-2 text-sm text-label-neutral leading-[1.4]">
                       {pick(
                         lang,
                         `판단보류 사진도 정확도에서는 AI가 가장 높게 본 칸으로 맞음·틀림을 가려요(판단보류 ${holdCount}장).`,
@@ -3102,11 +3119,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   {finalAcc != null && (
                     <div className="mb-4">
                       {/* 큰 숫자는 위 분수 하나만: 여기는 요약 줄 크기 */}
-                      <p className="text-base font-extrabold text-g1">
+                      <p className="text-base font-bold text-label-normal">
                         {pick(lang, `홀드아웃 정확도 ${finalAcc}%`, `Holdout accuracy ${finalAcc}%`)}
                       </p>
                       {holdout.length > 0 && (
-                        <p className="text-xs text-txt3 mt-1.5">
+                        <p className="text-xs text-label-alternative mt-1.5">
                           {pick(
                             lang,
                             `시험이 ${holdout.length}장뿐이라 한 장 차이가 ${(100 / holdout.length).toFixed(1)}%p예요.`,
@@ -3114,7 +3131,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           )}
                         </p>
                       )}
-                      <p className="text-xs text-txt3 mt-1">{pick(lang,
+                      <p className="text-sm text-label-alternative mt-1">{pick(lang,
                         "이 점수는 학습 중 확인한 검증 사진의 결과예요. 마지막 카메라 단계의 별도 최종 시험(잎 100장·딸기 120장)으로 새 사진에서의 성능을 확인하세요.",
                         "This score uses the validation photos seen during training. Use the separate final exam in the camera step (100 leaf or 120 strawberry photos) to evaluate new photos.")}</p>
                       {modelSaved === false && (
@@ -3128,7 +3145,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       )}
                       {/* 리더보드 upsert 가 실제로 성공했을 때만 보여준다 (연출 없음) */}
                       {scorePosted && (
-                        <p className="text-sm text-g1 font-bold mt-2 flex items-center gap-1.5">
+                        <p className="text-sm text-label-normal font-bold mt-2 flex items-center gap-1.5">
                           <CheckCircle2 className="w-4 h-4 shrink-0" />{" "}
                           {pick(
                             lang,
@@ -3143,7 +3160,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   {/* 익음 모드는 3단계를 「다 익음 대 나머지」 두 칸으로 접어 센다. 덜↔반쯤 오답이
                       표에서는 맞음 칸에 들어가 위 정확도와 어긋나 보이므로 그 사실을 먼저 말한다 */}
                   {isRipeness && (
-                    <p className="text-xs text-txt3 mb-2 max-w-md">
+                    <p className="text-xs text-label-alternative mb-2 max-w-md">
                       {pick(
                         lang,
                         "이 표는 「다 익음」과 「아직」(덜 익음·반쯤 익음) 두 칸으로만 세요. 덜 익음과 반쯤 익음을 헷갈린 사진은 여기선 맞음, 위 정확도에선 틀림이에요.",
@@ -3152,32 +3169,32 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     </p>
                   )}
                   {/* 혼동행렬 — 행=실제, 열=AI 판정 (교안 핵심 개념) */}
-                  <div className="overflow-hidden rounded-xl border border-brd max-w-md">
+                  <div className="overflow-hidden rounded-xl border border-line max-w-md">
                     <table className="w-full text-sm text-center">
                       <thead>
-                        <tr className="text-txt3 bg-[#F7F7F4]">
+                        <tr className="text-label-alternative bg-fill-normal">
                           <th className="px-3 py-2 font-semibold text-left">{pick(lang, "실제 \\ 판정", "Actual \\ Predicted")}</th>
                           <th className="px-3 py-2 font-semibold">{pick(lang, taskDef.negative, isRipeness ? "Not yet" : "Healthy")}</th>
                           <th className="px-3 py-2 font-semibold">{pick(lang, taskDef.positive, isRipeness ? "Ripe" : "Disease")}</th>
                         </tr>
                       </thead>
                       <tbody>
-                        <tr className="border-t border-brd">
-                          <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">{pick(lang, taskDef.negative, isRipeness ? "Not yet" : "Healthy")}</td>
-                          <td className="px-3 py-2 font-mono font-bold text-g1">{TN}</td>
+                        <tr className="border-t border-line">
+                          <td className="px-3 py-2 font-semibold text-label-neutral text-left bg-fill-normal">{pick(lang, taskDef.negative, isRipeness ? "Not yet" : "Healthy")}</td>
+                          <td className="px-3 py-2 font-mono font-bold text-label-normal">{TN}</td>
                           <td className="px-3 py-2 font-mono font-bold text-red">{FP}</td>
                         </tr>
-                        <tr className="border-t border-brd">
-                          <td className="px-3 py-2 font-semibold text-txt2 text-left bg-[#F7F7F4]">{pick(lang, taskDef.positive, isRipeness ? "Ripe" : "Disease")}</td>
-                          <td className="px-3 py-2 font-mono font-bold text-txt2">{FN}</td>
-                          <td className="px-3 py-2 font-mono font-bold text-g1">{TP}</td>
+                        <tr className="border-t border-line">
+                          <td className="px-3 py-2 font-semibold text-label-neutral text-left bg-fill-normal">{pick(lang, taskDef.positive, isRipeness ? "Ripe" : "Disease")}</td>
+                          <td className="px-3 py-2 font-mono font-bold text-label-neutral">{FN}</td>
+                          <td className="px-3 py-2 font-mono font-bold text-label-normal">{TP}</td>
                         </tr>
                       </tbody>
                     </table>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-sm">
                     <span>
-                      {pick(lang, "정밀도", "Precision")} <b className="text-g1">{precision == null ? "-" : `${precision}%`}</b>
+                      {pick(lang, "정밀도", "Precision")} <b className="text-label-normal">{precision == null ? "-" : `${precision}%`}</b>
                     </span>
                     <span>
                       {pick(lang, "오탐(FP)", "False positives (FP)")} <b className="text-red">{FP}</b>
@@ -3192,7 +3209,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   </div>
                   {/* 해설은 이번 성적표에서 실제로 많이 난 실수를 짚는다 — 오탐이 0인데
                       오탐 이야기만 하면 학생이 자기 표와 글을 연결하지 못한다. */}
-                  <p className="text-xs text-txt3 mt-2.5 leading-relaxed">
+                  <p className="text-sm text-label-alternative mt-2.5 leading-[1.4]">
                     {isRipeness ? pick(lang, "오탐은 덜 익은 딸기를 따게 하고, 놓침은 수확 때를 놓치게 해요.", "False positives pick unripe strawberries; false negatives miss the harvest time.") : FN > FP ? (
                       pick(
                         lang,
@@ -3248,16 +3265,16 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             {/* F4(심화 · 전원 공통) — 내 혼동행렬 실측값으로 정밀도·재현율·F1을 코드로 직접 계산.
                 세 셀을 차례로 통과해야 "정밀도만으로는 놓친 병이 안 보인다"가 손에 잡힌다. */}
             {evaluated && (
-              <div className="rounded-2xl bg-g5 p-5 sm:p-6">
-                <h3 className="text-base font-extrabold mb-1 flex items-center gap-1.5">
-                  <Lightbulb className="w-4 h-4 text-g1 shrink-0" />
+              <div className="rounded-xl bg-lime-95 p-5 sm:p-6">
+                <h3 className="text-base font-bold mb-1 flex items-center gap-1.5">
+                  <Lightbulb className="w-4 h-4 text-label-normal shrink-0" />
                   {pick(
                     lang,
                     "한 걸음 더: 성적 지표 코드 셀 3개",
                     "One step further: three score-metric code cells"
                   )}
                 </h3>
-                <p className="text-sm text-txt2 mb-3">
+                <p className="text-sm text-label-neutral mb-3">
                   {pick(
                     lang,
                     <>
@@ -3292,7 +3309,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   runLabel={pick(lang, "실행", "Run")}
                 />
                 {precisionChecked && !precisionError && (
-                  <p className="text-sm font-bold text-g1 mt-3 flex items-center gap-1.5">
+                  <p className="text-sm font-bold text-label-normal mt-3 flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
                     {TP + FP > 0
                       ? pick(
@@ -3334,7 +3351,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       runLabel={pick(lang, "실행", "Run")}
                     />
                     {recallChecked && !recallError && (
-                      <p className="text-sm font-bold text-g1 mt-3 flex items-center gap-1.5">
+                      <p className="text-sm font-bold text-label-normal mt-3 flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4 shrink-0" />
                         {TP + FN > 0
                           ? pick(
@@ -3381,7 +3398,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       runLabel={pick(lang, "실행", "Run")}
                     />
                     {f1Checked && !f1Error && (
-                      <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
+                      <p className="text-sm font-bold text-label-normal mt-3 flex items-start gap-1.5">
                         <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
                           {f1 != null
@@ -3405,14 +3422,14 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
 
             {/* 실험 기록 (전원 심화) — epoch를 바꿔 같은 문제로 정확도를 비교 */}
             {!isRipeness && state.transfer_runs.length > 0 && (
-              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                <h3 className="text-base font-extrabold mb-2">
+              <div className="bg-surface rounded-xl p-5 shadow-none">
+                <h3 className="text-base font-bold mb-2">
                   {pick(lang, "실험 기록: epoch별 정확도 비교", "Experiment log: accuracy by epoch")}
                 </h3>
-                <div className="overflow-hidden rounded-xl border border-brd max-w-md">
+                <div className="overflow-hidden rounded-xl border border-line max-w-md">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-txt3 bg-[#F7F7F4]">
+                      <tr className="text-label-alternative bg-fill-normal">
                         <th className="text-left font-semibold px-3 py-2">#</th>
                         <th className="text-left font-semibold px-3 py-2">{pick(lang, "epoch(반복)", "epoch (repeats)")}</th>
                         <th className="text-left font-semibold px-3 py-2">{pick(lang, "홀드아웃 정확도", "Holdout accuracy")}</th>
@@ -3424,13 +3441,13 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                         return (
                           <tr
                             key={i}
-                            className={`border-t border-brd ${isLast ? "bg-g5" : ""}`}
+                            className={`border-t border-line ${isLast ? "bg-lime-95" : ""}`}
                           >
-                            <td className="px-3 py-2 font-mono text-txt3">{i + 1}</td>
-                            <td className="px-3 py-2 font-mono font-bold text-txt2">{r.epoch}</td>
+                            <td className="px-3 py-2 font-mono text-label-alternative">{i + 1}</td>
+                            <td className="px-3 py-2 font-mono font-bold text-label-neutral">{r.epoch}</td>
                             <td
-                              className={`px-3 py-2 font-mono font-extrabold ${
-                                isLast ? "text-g1" : "text-txt2"
+                              className={`px-3 py-2 font-mono font-bold ${
+                                isLast ? "text-label-normal" : "text-label-neutral"
                               }`}
                             >
                               {r.accuracy}%
@@ -3448,7 +3465,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     if (confirm(pick(lang, "학습 기록을 지울까요? 되돌릴 수 없어요.", "Clear the training log? This can't be undone.")))
                       clearTransferRuns(room);
                   }}
-                  className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
+                  className="mt-3 text-xs font-bold text-label-alternative border border-line rounded-xl px-4 py-2 hover:border-line"
                 >
                   {pick(lang, "기록 지우기", "Clear log")}
                 </button>
@@ -3469,7 +3486,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       content: (
         <div className="space-y-5">
           <ConceptCard
-            emoji={<FlaskConical className="w-5 h-5 text-g1" />}
+            emoji={<FlaskConical className="w-5 h-5 text-label-normal" />}
             title={pick(lang, "모델 실력은 데이터가 정해요", "Data decides the model's skill")}
           >
             {pick(
@@ -3485,8 +3502,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           </ConceptCard>
 
           {!evaluated ? (
-            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-              <p className="text-sm sm:text-base text-txt3">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
+              <p className="text-sm sm:text-base text-label-alternative">
                 {pick(
                   lang,
                   "학습과 홀드아웃 평가를 마치면 비교 실험을 할 수 있어요. 새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요.",
@@ -3498,11 +3515,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             // 넓은 화면에서는 ①-A·①-B 두 카드를 나란히 둔다(오른쪽이 비지 않게)
             <div className="grid gap-5 lg:grid-cols-2">
               {/* 실험 ①-A: 데이터 양 */}
-              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                <h3 className="text-base font-extrabold mb-1.5">
+              <div className="bg-surface rounded-xl p-5 shadow-none">
+                <h3 className="text-base font-bold mb-1.5">
                   {pick(lang, "실험 ①-A · 데이터가 적으면 어떻게 될까?", "Experiment 1-A: what if there's less data?")}
                 </h3>
-                <p className="text-sm text-txt2 mb-3">
+                <p className="text-sm text-label-neutral mb-3">
                   {pick(
                     lang,
                     <>
@@ -3521,7 +3538,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 <button
                   onClick={() => runQualityExp("A")}
                   disabled={running}
-                  className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full max-w-xl inline-flex items-center justify-center gap-2 bg-inverse-bg text-lime-80 font-bold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <FlaskConical className="w-4 h-4 shrink-0" />
                   {expPhase === "A"
@@ -3551,7 +3568,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       lang={lang}
                     />
                     <div className="mt-4">
-                      <p className="text-xs font-bold text-txt3 mb-1.5">
+                      <p className="text-xs font-bold text-label-alternative mb-1.5">
                         {pick(lang, `이번 실험에서 학습에 쓴 사진 (${expA.trainThumbs.length}장)`, `Photos used to train in this experiment (${expA.trainThumbs.length})`)}
                       </p>
                       <div className="flex flex-wrap gap-1.5 mb-3">
@@ -3566,9 +3583,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           </div>
                         ))}
                       </div>
-                      <p className="text-xs font-bold text-txt3 mb-1.5">{pick(lang, "같은 시험 문제로 채점", "Graded on the same test questions")}</p>
+                      <p className="text-xs font-bold text-label-alternative mb-1.5">{pick(lang, "같은 시험 문제로 채점", "Graded on the same test questions")}</p>
                       <ExpResultsGrid results={expA.results} />
-                      <p className="text-lg font-extrabold text-g1">
+                      <p className="text-lg font-bold text-label-normal">
                         {expA.results.filter((r) => r.ok).length} ÷ {expA.results.length} ={" "}
                         {expA.acc}%
                       </p>
@@ -3577,7 +3594,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                         눈금(한 장이 움직이는 %p)을 그 장수에서 계산해 쓴다. 실제로 절반 가까이는 오르거나 같게 나온다.
                         그때도 "데이터가 적으면 부족해요"만 띄우면 화면이 자기 결과와
                         모순되고, 학생은 실험을 믿지 않게 된다. */}
-                    <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
+                    <p className="text-sm font-bold text-label-normal mt-3 flex items-start gap-1.5">
                       <Eye className="w-4 h-4 shrink-0 mt-0.5" />
                       {expA.trainThumbs.length >= trainCount
                         ? // 학습 풀이 이미 목표 장수보다 적어 picked 가 pool 전체를 그대로 반환한 경우
@@ -3604,7 +3621,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           )}
                     </p>
                     {finalAcc - expA.acc < 5 && expA.trainThumbs.length < trainCount && (
-                      <p className="text-sm text-txt2 mt-2 leading-relaxed">
+                      <p className="text-sm text-label-neutral mt-2 leading-[1.4]">
                         {pick(lang,
                           "특징 추출기(MobileNet)는 이미 많은 사진으로 배워 두어 적은 사진으로도 꽤 맞혀요. 이를 전이학습이라고 해요.",
                           "MobileNet has already learned from many photos, so it classifies fairly well with few new ones. This is transfer learning.")}
@@ -3615,11 +3632,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               </div>
 
               {/* 실험 ①-B: 라벨 오염 */}
-              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                <h3 className="text-base font-extrabold mb-1.5">
+              <div className="bg-surface rounded-xl p-5 shadow-none">
+                <h3 className="text-base font-bold mb-1.5">
                   {pick(lang, "실험 ①-B · 라벨이 틀리면 어떻게 될까?", "Experiment 1-B: what if labels are wrong?")}
                 </h3>
-                <p className="text-sm text-txt2 mb-3">
+                <p className="text-sm text-label-neutral mb-3">
                   {pick(
                     lang,
                     <>
@@ -3640,7 +3657,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       key={n}
                       onClick={() => runQualityExp("B", n)}
                       disabled={running}
-                      className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 bg-bg-alt border-2 border-line text-label-neutral font-bold text-sm px-4 py-3 rounded-xl hover:border-line disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {expPhase === "B" && expBN === n
                         ? pick(lang, `비교 학습 중… epoch ${expProgress[0]}/${expProgress[1]}`, `Comparison training… epoch ${expProgress[0]}/${expProgress[1]}`)
@@ -3648,7 +3665,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     </button>
                   ))}
                 </div>
-                {expPhase === "A" && <p role="status" className="text-xs text-txt3 mt-2">{pick(lang, "실험 ①-A가 끝나면 라벨 오염 실험을 시작할 수 있어요.", "Start the label experiment after Experiment 1-A finishes.")}</p>}
+                {expPhase === "A" && <p role="status" className="text-xs text-label-alternative mt-2">{pick(lang, "실험 ①-A가 끝나면 라벨 오염 실험을 시작할 수 있어요.", "Start the label experiment after Experiment 1-A finishes.")}</p>}
                 {expPhase === "B" && <EpochBar done={expProgress[0]} total={expProgress[1]} lang={lang} />}
                 {expPhase === "B" && finalAcc != null ? (
                   <CompareStat
@@ -3676,15 +3693,15 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       lang={lang}
                     />
                     <div className="mt-4">
-                      <p className="text-xs font-bold text-txt3 mb-1.5">{pick(lang, "같은 시험 문제로 채점", "Graded on the same test questions")}</p>
+                      <p className="text-xs font-bold text-label-alternative mb-1.5">{pick(lang, "같은 시험 문제로 채점", "Graded on the same test questions")}</p>
                       <ExpResultsGrid results={expB.results} />
-                      <p className="text-lg font-extrabold text-g1">
+                      <p className="text-lg font-bold text-label-normal">
                         {expB.results.filter((r) => r.ok).length} ÷ {expB.results.length} ={" "}
                         {expB.acc}%
                       </p>
                     </div>
                     {/* 결론은 실험 ①-A처럼 학생이 본 숫자 방향에 맞춘다 — 오른 판에 「헷갈리게 해요」만 붙이면 자기 결과와 모순된다 */}
-                    <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
+                    <p className="text-sm font-bold text-label-normal mt-3 flex items-start gap-1.5">
                       <Eye className="w-4 h-4 shrink-0 mt-0.5" />{" "}
                       {Math.round((finalAcc - expB.acc) * 10) / 10 > 0
                         ? pick(lang, "잘못된 라벨은 모델을 헷갈리게 해요.", "Wrong labels confuse the model.")
@@ -3702,12 +3719,12 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
 
           {/* 실험 기록 — 방별 스토어에 저장돼 새로고침에도 남는다 */}
           {qualityRuns.length > 0 && (
-            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-              <h3 className="text-base font-extrabold mb-2">{pick(lang, "실험 기록: 데이터 품질", "Experiment log: data quality")}</h3>
-              <div className="overflow-hidden rounded-xl border border-brd max-w-xl">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
+              <h3 className="text-base font-bold mb-2">{pick(lang, "실험 기록: 데이터 품질", "Experiment log: data quality")}</h3>
+              <div className="overflow-hidden rounded-xl border border-line max-w-xl">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-txt3 bg-[#F7F7F4]">
+                    <tr className="text-label-alternative bg-fill-normal">
                       <th className="text-left font-semibold px-3 py-2">{pick(lang, "실험", "Experiment")}</th>
                       <th className="text-left font-semibold px-3 py-2">{pick(lang, "조건", "Condition")}</th>
                       <th className="text-left font-semibold px-3 py-2">{pick(lang, "기준 정확도", "Baseline accuracy")}</th>
@@ -3716,15 +3733,15 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   </thead>
                   <tbody>
                     {qualityRuns.map((q, i) => (
-                      <tr key={i} className="border-t border-brd">
-                        <td className="px-3 py-2 font-bold text-txt2">
+                      <tr key={i} className="border-t border-line">
+                        <td className="px-3 py-2 font-bold text-label-neutral">
                           {qualityKindText(q.kind, lang)}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-txt2">{qualityDetailText(q.detail, lang)}</td>
-                        <td className="px-3 py-2 font-mono font-bold text-g1">
+                        <td className="whitespace-nowrap px-3 py-2 text-label-neutral">{qualityDetailText(q.detail, lang)}</td>
+                        <td className="px-3 py-2 font-mono font-bold text-label-normal">
                           {q.baseAcc}%
                         </td>
-                        <td className="px-3 py-2 font-mono font-extrabold text-txt2">
+                        <td className="px-3 py-2 font-mono font-bold text-label-neutral">
                           {q.expAcc}%
                         </td>
                       </tr>
@@ -3737,7 +3754,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   if (confirm(pick(lang, "실험 기록을 지울까요? 되돌릴 수 없어요.", "Clear the experiment log? This can't be undone.")))
                     clearTransferQuality(room);
                 }}
-                className="mt-3 text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 hover:border-g3"
+                className="mt-3 text-xs font-bold text-label-alternative border border-line rounded-xl px-4 py-2 hover:border-line"
               >
                 {pick(lang, "기록 지우기", "Clear log")}
               </button>
@@ -3760,7 +3777,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       content: (
         <div className="space-y-5">
           <ConceptCard
-            emoji={<AlertTriangle className="w-5 h-5 text-g1" />}
+            emoji={<AlertTriangle className="w-5 h-5 text-label-normal" />}
             title={pick(lang, "확신이 낮을 때 판정을 미루는 기준", "The line below which it holds back instead of answering")}
           >
             {pick(
@@ -3777,8 +3794,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           </ConceptCard>
 
           {thresholdStats === null ? (
-            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-              <p className="text-sm sm:text-base text-txt3">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
+              <p className="text-sm sm:text-base text-label-alternative">
                 {pick(
                   lang,
                   "홀드아웃 평가를 마치면 이 실험을 할 수 있어요. 새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요.",
@@ -3788,12 +3805,12 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             </div>
           ) : (
             // threshold 코드 셀이 든 카드만 형제 카드들과 달리 max-w-2xl(672px)로 좁았다 — 카드 폭을 그대로 쓴다.
-            <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
               <div className="grid sm:grid-cols-2 gap-5 items-start mb-4">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-sm sm:text-base font-bold">{pick(lang, "기준 신뢰도", "Threshold confidence")}</span>
-                    <span className="text-xl font-extrabold text-g1 tabular-nums">{threshold.toFixed(1)}%</span>
+                    <span className="text-xl font-bold text-label-normal tabular-nums">{threshold.toFixed(1)}%</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -3801,7 +3818,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       onClick={() => moveThreshold(threshold - 0.1)}
                       disabled={threshold <= THRESH_MIN_PCT}
                       aria-label={pick(lang, "기준 0.1% 내리기", "Lower threshold by 0.1%")}
-                      className="shrink-0 w-11 h-11 text-xl font-extrabold text-txt2 border-2 border-brd rounded-xl hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="shrink-0 w-11 h-11 text-xl font-bold text-label-neutral border-2 border-line rounded-xl hover:border-line disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       −
                     </button>
@@ -3817,21 +3834,21 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                         `Hold judgment threshold confidence (${THRESH_MIN_PCT}-${THRESH_MAX_PCT}%)`
                       )}
                       onChange={(e) => moveThreshold(+e.target.value)}
-                      className="w-full min-w-0 accent-g1"
+                      className="w-full min-w-0 accent-inverse-bg"
                     />
                     <button
                       type="button"
                       onClick={() => moveThreshold(threshold + 0.1)}
                       disabled={threshold >= THRESH_MAX_PCT}
                       aria-label={pick(lang, "기준 0.1% 올리기", "Raise threshold by 0.1%")}
-                      className="shrink-0 w-11 h-11 text-xl font-extrabold text-txt2 border-2 border-brd rounded-xl hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="shrink-0 w-11 h-11 text-xl font-bold text-label-neutral border-2 border-line rounded-xl hover:border-line disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       +
                     </button>
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-txt3 mb-1.5">{pick(lang, "또는 코드로", "Or in code")}</p>
+                  <p className="text-xs font-bold text-label-alternative mb-1.5">{pick(lang, "또는 코드로", "Or in code")}</p>
                   <CodeCell
                     id="transfer-threshold-cell"
                     filename="threshold.js"
@@ -3852,12 +3869,12 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-bg-main p-4">
-                  <p className="text-xs font-bold text-txt3">{pick(lang, "판정한 비율", "Share judged")}</p>
-                  <p className="text-3xl font-extrabold text-g1 leading-none mt-1.5">
+                <div className="rounded-xl bg-bg-alt p-4">
+                  <p className="text-xs font-bold text-label-alternative">{pick(lang, "판정한 비율", "Share judged")}</p>
+                  <p className="text-3xl font-bold text-label-normal leading-none mt-1.5">
                     {thresholdStats.coverage}%
                   </p>
-                  <p className="text-xs text-txt3 mt-1.5">
+                  <p className="text-xs text-label-alternative mt-1.5">
                     {pick(
                       lang,
                       <>
@@ -3871,21 +3888,21 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     )}
                   </p>
                 </div>
-                <div className="rounded-xl bg-bg-main p-4">
-                  <p className="text-xs font-bold text-txt3">{pick(lang, "판정한 것 중 정확도", "Accuracy among the judged")}</p>
-                  <p className="text-3xl font-extrabold text-g1 leading-none mt-1.5">
+                <div className="rounded-xl bg-bg-alt p-4">
+                  <p className="text-xs font-bold text-label-alternative">{pick(lang, "판정한 것 중 정확도", "Accuracy among the judged")}</p>
+                  <p className="text-3xl font-bold text-label-normal leading-none mt-1.5">
                     {thresholdStats.accJudged != null
                       ? `${thresholdStats.accJudged}%`
                       : "-"}
                   </p>
-                  <p className="text-xs text-txt3 mt-1.5">
+                  <p className="text-xs text-label-alternative mt-1.5">
                     {thresholdStats.judged > 0
                       ? pick(lang, "보류한 장은 빼고 매긴 점수예요", "Score excludes the ones held back")
                       : pick(lang, "전부 보류라 매길 점수가 없어요", "Everything was held back, so there's no score")}
                   </p>
                 </div>
               </div>
-              <p className="text-sm text-txt2 mt-4 flex items-start gap-1.5">
+              <p className="text-sm text-label-neutral mt-4 flex items-start gap-1.5">
                 <Eye className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   {pick(
@@ -3901,11 +3918,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           {/* 실험 ③ 「AI는 어디를 봤을까」 — 순수 추가. 실험①(⑥)·②(위)와 같은 카드 문법과
               같은 열림 조건(evaluated)을 쓴다 — 이 카드를 안 열어도 이 단계의 다음 버튼
               조건(thresholdMoved)에는 영향이 없다. */}
-          <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            <h3 className="text-base font-extrabold mb-1.5">
+          <div className="bg-surface rounded-xl p-5 shadow-none">
+            <h3 className="text-base font-bold mb-1.5">
               {pick(lang, "실험 ③ · AI는 어디를 봤을까", "Experiment 3: Where did the AI look?")}
             </h3>
-            <p className="text-sm text-txt2 mb-3">
+            <p className="text-sm text-label-neutral mb-3">
               {pick(
                 lang,
                 <>
@@ -3920,7 +3937,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             </p>
 
             {!evaluated ? (
-              <p className="text-sm sm:text-base text-txt3">
+              <p className="text-sm sm:text-base text-label-alternative">
                 {pick(
                   lang,
                   "학습·평가를 마치면 이 실험도 할 수 있어요. 새로 고침을 했다면 ① 견본 데이터부터 다시 진행해요.",
@@ -3928,7 +3945,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 )}
               </p>
             ) : camPool.length === 0 ? (
-              <p className="text-sm sm:text-base text-txt3">
+              <p className="text-sm sm:text-base text-label-alternative">
                 {pick(
                   lang,
                   "고를 사진이 없어요. ① 견본 데이터부터 다시 진행해요.",
@@ -3949,7 +3966,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   type="button"
                   onClick={runExplain}
                   disabled={camPickId == null || camRunning}
-                  className="mt-3 w-full max-w-xl inline-flex items-center justify-center gap-2 bg-g1 text-white font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="mt-3 w-full max-w-xl inline-flex items-center justify-center gap-2 bg-inverse-bg text-lime-80 font-bold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Eye className="w-4 h-4 shrink-0" />
                   {camRunning
@@ -3990,9 +4007,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       )}
                     />
                     <div className="min-w-0">
-                      <p className="text-sm font-extrabold">
+                      <p className="text-sm font-bold">
                         {camResult.pred.hold && !camResult.pred.range ? (
-                          <span className="inline-flex items-center gap-1 text-txt2">
+                          <span className="inline-flex items-center gap-1 text-label-neutral">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {holdLabelText(lang)}
                           </span>
                         ) : (
@@ -4001,7 +4018,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           </span>
                         )}
                         {camConf != null && (
-                          <span className="text-txt3 font-bold">
+                          <span className="text-label-alternative font-bold">
                             {" "}
                             · {pick(lang, "신뢰도", "Confidence")} {camConf}%
                           </span>
@@ -4009,7 +4026,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       </p>
 
                       <label className="block mt-3">
-                        <span className="text-xs font-bold text-txt3">
+                        <span className="text-xs font-bold text-label-alternative">
                           {pick(lang, "히트맵 진하기", "Heatmap strength")}
                         </span>
                         <input
@@ -4019,11 +4036,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           value={camOpacity}
                           onChange={(e) => setCamOpacity(+e.target.value)}
                           aria-label={pick(lang, "히트맵 오버레이 투명도 (0~100)", "Heatmap overlay opacity (0-100)")}
-                          className="w-full accent-g1 mt-1"
+                          className="w-full accent-inverse-bg mt-1"
                         />
                       </label>
 
-                      <p className="text-sm font-bold text-g1 mt-3 flex items-start gap-1.5">
+                      <p className="text-sm font-bold text-label-normal mt-3 flex items-start gap-1.5">
                         <Eye className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
                           {camResult.method === "occlusion"
@@ -4036,7 +4053,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
 
                         </span>
                       </p>
-                      <p className="text-xs text-txt3 mt-2">
+                      <p className="text-xs text-label-alternative mt-2">
                         {pick(
                           lang,
                           "색은 사진 안의 상대값이며 작은 차이도 강조될 수 있어요. 다른 사진의 색과 직접 비교하지 마세요. 배경 영향이 의심되면 배경을 바꾼 사진 등으로 추가 확인해요.",
@@ -4063,8 +4080,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
             {evaluated ? (
-              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                <p className="text-sm sm:text-base text-txt2 mb-3">
+              <div className="bg-surface rounded-xl p-5 shadow-none">
+                <p className="text-sm sm:text-base text-label-neutral mb-3">
                   {pick(
                     lang,
                     <>
@@ -4079,13 +4096,13 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     </>
                   )}
                 </p>
-                <p className="text-xs leading-relaxed text-txt3 mb-3">{MODEL_SCORE_NOTE[lang]}</p>
+                <p className="text-xs leading-[1.4] text-label-alternative mb-3">{MODEL_SCORE_NOTE[lang]}</p>
                 <StopWebcamOnLeave stop={stopWebcam} />
                 <div className="flex flex-wrap gap-3 items-center">
                   <button
                     onClick={() => diagnose(false)}
                     disabled={judging}
-                    className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-2 bg-lime-80 text-label-normal font-bold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Leaf className="w-4 h-4 shrink-0" />
                     {judging ? pick(lang, "판정 중…", "Judging…") : pick(lang, (isRipeness ? "새 딸기 사진 진단하기" : "새 잎 사진 진단하기"), (isRipeness ? "Diagnose a new strawberry photo" : "Diagnose a new leaf photo"))}
@@ -4097,7 +4114,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       <button
                         onClick={() => diagnose(true)}
                         disabled={judging || !camReady}
-                        className="inline-flex items-center gap-2 border-2 border-g1 bg-g5 text-g1 font-extrabold text-base px-6 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-2 border-2 border-inverse-bg bg-lime-95 text-label-normal font-bold text-base px-6 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Camera className="w-4 h-4 shrink-0" />
                         {pick(lang, "카메라로 진단하기", "Diagnose with the camera")}
@@ -4105,7 +4122,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       <button
                         onClick={stopWebcam}
                         aria-label={pick(lang, "웹캠 끄기", "Turn off webcam")}
-                        className="text-txt3 border border-brd rounded-xl px-3 py-3 hover:border-g3"
+                        className="text-label-alternative border border-line rounded-xl px-3 py-3 hover:border-line"
                       >
                         <VideoOff className="w-4 h-4" />
                       </button>
@@ -4114,7 +4131,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     <button
                       onClick={startWebcam}
                       disabled={judging}
-                      className="inline-flex items-center gap-2 border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl transition hover:border-g3 hover:text-g1 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-2 border-2 border-line text-label-neutral font-bold text-sm px-4 py-3 rounded-xl transition hover:border-line hover:text-label-normal disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Video className="w-4 h-4 shrink-0" />
                       {camBlocked ? pick(lang, "웹캠 다시 켜기", "Try the webcam again") : pick(lang, "웹캠 켜기", "Turn on webcam")}
@@ -4122,7 +4139,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   )}
                 </div>
                 {camBlocked && !camReady && (
-                  <p role="status" className="text-sm text-txt2 mt-2">
+                  <p role="status" className="text-sm text-label-neutral mt-2">
                     {webcam === "on"
                       ? pick(lang, "카메라가 켜졌는데 화면이 안 들어와요. 선생님께 알려 주세요.", "The camera turned on but no picture is coming through. Tell your teacher.")
                       : camDenied
@@ -4138,28 +4155,28 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     muted
                     onLoadedData={() => setCamReady(true)}
                     aria-label={pick(lang, "웹캠 미리보기", "Webcam preview")}
-                    className="mt-4 w-full max-w-md rounded-xl border border-brd bg-txt aspect-video object-cover"
+                    className="mt-4 w-full max-w-md rounded-xl border border-line bg-txt aspect-video object-cover"
                   />
                 )}
 
                 {lastDiag && lastDiagThumb && (
                   <div
-                    className="mt-4 rounded-xl bg-bg-main p-4 flex items-center gap-4"
+                    className="mt-4 rounded-xl bg-bg-alt p-4 flex items-center gap-4"
                     style={{ animation: "fadeIn 0.3s ease-out" }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 썸네일 */}
                     <img
                       src={lastDiagThumb}
                       alt={pick(lang, (isRipeness ? "방금 진단한 딸기 사진" : "방금 진단한 잎 사진"), (isRipeness ? "The strawberry photo just diagnosed" : "The leaf photo just diagnosed"))}
-                      className="w-20 h-20 rounded-lg border border-brd object-cover shrink-0"
+                      className="w-20 h-20 rounded-lg border border-line object-cover shrink-0"
                     />
                     <div className="min-w-0">
                       {lastDiag.label.startsWith(HOLD_LABEL) ? (
                         <>
-                          <span className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-[#F2F2EE] text-txt2 inline-flex items-center gap-1">
+                          <span className="text-[12px] font-bold px-2.5 py-1 rounded-full bg-fill-normal text-label-neutral inline-flex items-center gap-1">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {holdLabelText(lang)}
                           </span>
-                          <p className="text-sm text-txt2 mt-1.5">
+                          <p className="text-sm text-label-neutral mt-1.5">
                             {/* 학습 범위 밖(학습한 사진들과 너무 다른 사진)이면 신뢰도와 상관없이 그 이유를 먼저 말한다 */}
                             {diagOutOfScope || lastDiag.label === OUT_OF_SCOPE_LABEL || (lastDiag.confidence ?? 0) >= HOLD_THRESHOLD
                               ? OUT_OF_SCOPE_NOTE[lang]
@@ -4173,7 +4190,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       ) : (
                         <>
                           <span
-                            className="text-[12px] font-extrabold px-2.5 py-1 rounded-full text-white"
+                            className="text-[12px] font-bold px-2.5 py-1 rounded-full text-white"
                             style={{
                               background:
                                 CLASS_DEFS.find((c) =>
@@ -4183,14 +4200,14 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           >
                             {aiLabelText(lastDiag.label.split(" · 익음 정도 ")[0], lang)}
                           </span>
-                          {!lastDiagRange && <p className="text-sm font-extrabold text-g1 mt-1.5">
+                          {!lastDiagRange && <p className="text-sm font-bold text-label-normal mt-1.5">
                             {pick(lang, `신뢰도 ${lastDiag.confidence}%`, `Confidence ${lastDiag.confidence}%`)}
                           </p>}
                         </>
                       )}
                       {isRipeness && diagPercent !== null && <div className="mt-2">
-                        <p className="text-sm text-txt2">{pick(lang, `익음 분류 지수 ${diagPercent}/100`, `Ripeness index ${diagPercent}/100`)}</p>
-                        <p className="text-xs text-txt3">{RIPENESS_INDEX_NOTE[lang]}</p>
+                        <p className="text-sm text-label-neutral">{pick(lang, `익음 분류 지수 ${diagPercent}/100`, `Ripeness index ${diagPercent}/100`)}</p>
+                        <p className="text-xs text-label-alternative">{RIPENESS_INDEX_NOTE[lang]}</p>
                       </div>}
                     </div>
                   </div>
@@ -4199,8 +4216,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             ) : savedModelCard ? (
               savedModelCard
             ) : (
-              <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                <p className="text-sm sm:text-base text-txt3">
+              <div className="bg-surface rounded-xl p-5 shadow-none">
+                <p className="text-sm sm:text-base text-label-alternative">
                   {pick(
                     lang,
                     <>
@@ -4244,17 +4261,17 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               "Test your model on new photos, find the reason behind the result, fix the data, and train again"
             ),
             content: !evaluated && !biasBefore ? (
-              (phase === "idle" && savedModelCard) || <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm text-sm text-txt2">
+              (phase === "idle" && savedModelCard) || <div className="bg-surface rounded-xl p-5 shadow-none text-sm text-label-neutral">
                 {pick(lang, "⑤ 홀드아웃 평가를 마치면 열려요.", "Opens once step 5 (Evaluation) is done.")}
               </div>
             ) : (
               <div className="space-y-5">
                 {/* 1. 새 사진으로 판정: 시험 점수는 높은데 실제 건강한 잎을 병해라고 한다 */}
-                <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                  <h3 className="text-base font-extrabold mb-1.5">
+                <div className="bg-surface rounded-xl p-5 shadow-none">
+                  <h3 className="text-base font-bold mb-1.5">
                     {pick(lang, "1. 농장 사진 가운데 견본과 구도가 다른(비스듬히·가까이 찍힌) 건강한 잎 10장", "1. 10 healthy leaves from farm photos, framed unlike the samples (tilted or close up)")}
                   </h3>
-                  <p className="text-sm text-txt2 mb-3">
+                  <p className="text-sm text-label-neutral mb-3">
                     {pick(
                       lang,
                       <>
@@ -4270,7 +4287,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     <button
                       onClick={() => runBiasTest("before", finalAcc)}
                       disabled={running}
-                      className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-2 bg-lime-80 text-label-normal font-bold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Leaf className="w-4 h-4 shrink-0" />
                       {biasBusy === "test" ? pick(lang, "판정 중…", "Judging…") : pick(lang, "내 모델로 판정하기", "Judge with my model")}
@@ -4303,11 +4320,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
 
                 {/* 2. 왜 그럴까? 정답 보기 전에 견본 두 상자를 비교하게 한다 */}
                 {biasBefore && (
-                  <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                    <h3 className="text-base font-extrabold mb-1.5">
+                  <div className="bg-surface rounded-xl p-5 shadow-none">
+                    <h3 className="text-base font-bold mb-1.5">
                       {pick(lang, "2. 왜 그럴까요? 생각해 보기", "2. Why? Think it over")}
                     </h3>
-                    <p className="text-sm text-txt2 mb-3">
+                    <p className="text-sm text-label-neutral mb-3">
                       {pick(
                         lang,
                         <>
@@ -4324,7 +4341,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     <div className="grid sm:grid-cols-2 gap-4 mb-4">
                       {CLASS_DEFS.map((cls) => (
                         <div key={cls.key}>
-                          <p className="text-xs font-bold text-txt3 mb-1.5">
+                          <p className="text-xs font-bold text-label-alternative mb-1.5">
                             {pick(lang, `${clsName(cls, lang)} 견본`, `${clsName(cls, lang)} samples`)}
                           </p>
                           <div className="grid grid-cols-6 gap-1.5">
@@ -4334,7 +4351,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                               .filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 12)) === 0)
                               .slice(0, 12)
                               .map((s) => (
-                                <div key={s.id} className="rounded-sm overflow-hidden border border-brd aspect-square">
+                                <div key={s.id} className="rounded-sm overflow-hidden border border-line aspect-square">
                                   {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본 썸네일 */}
                                   <img src={s.thumb} alt="" className="w-full h-full object-cover" />
                                 </div>
@@ -4346,7 +4363,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     {!biasReveal && (
                       <button
                         onClick={() => setBiasReveal(true)}
-                        className="inline-flex items-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3"
+                        className="inline-flex items-center gap-2 bg-bg-alt border-2 border-line text-label-neutral font-bold text-sm px-4 py-3 rounded-xl hover:border-line"
                       >
                         <Lightbulb className="w-4 h-4 shrink-0" />
                         {pick(lang, "생각해 봤으면 정답 보기", "Thought about it? Show the answer")}
@@ -4357,9 +4374,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
 
                 {/* 3. 데이터 편향 설명 + 4. 고쳐서 다시 학습 */}
                 {biasReveal && (
-                  <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-                    <h3 className="text-base font-extrabold mb-1.5">{pick(lang, "3. 데이터 편향", "3. Data bias")}</h3>
-                    <p className="text-sm text-txt2 mb-2">
+                  <div className="bg-surface rounded-xl p-5 shadow-none">
+                    <h3 className="text-base font-bold mb-1.5">{pick(lang, "3. 데이터 편향", "3. Data bias")}</h3>
+                    <p className="text-sm text-label-neutral mb-2">
                       {pick(
                         lang,
                         <>
@@ -4377,7 +4394,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                         </>
                       )}
                     </p>
-                    <p className="text-sm text-txt2 mb-5">
+                    <p className="text-sm text-label-neutral mb-5">
                       {pick(
                         lang,
                         "시험 문제도 같은 견본에서 골라 같은 편향이 들어 있어서, 시험 점수로는 이 문제를 못 잡았어요.",
@@ -4385,10 +4402,10 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       )}
                     </p>
 
-                    <h3 className="text-base font-extrabold mb-1.5">
+                    <h3 className="text-base font-bold mb-1.5">
                       {pick(lang, "4. 편향 줄이고 다시 학습하기", "4. Reduce the bias and train again")}
                     </h3>
-                    <p className="text-sm text-txt2 mb-3">
+                    <p className="text-sm text-label-neutral mb-3">
                       {pick(
                         lang,
                         <>
@@ -4405,7 +4422,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       <button
                         onClick={addBiasFix}
                         disabled={running || biasFixCount > 0}
-                        className="inline-flex items-center gap-2 bg-bg-main border-2 border-brd text-txt2 font-extrabold text-sm px-4 py-3 rounded-xl hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-2 bg-bg-alt border-2 border-line text-label-neutral font-bold text-sm px-4 py-3 rounded-xl hover:border-line disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Upload className="w-4 h-4 shrink-0" />
                         {biasBusy === "fix"
@@ -4419,7 +4436,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       <button
                         onClick={retrainForBias}
                         disabled={running || biasFixCount === 0 || !canTrain}
-                        className="inline-flex items-center gap-2 bg-g3 text-g1 font-extrabold text-sm px-4 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-2 bg-lime-80 text-label-normal font-bold text-sm px-4 py-3 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <RefreshCw className="w-4 h-4 shrink-0" />
                         {phase === "train"
@@ -4443,22 +4460,22 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     {biasBefore && biasAfter && (
                       <div className="mt-5">
                         <div className="grid grid-cols-2 gap-3 max-w-md mb-3">
-                          <div className="rounded-xl bg-bg-main p-4">
-                            <p className="text-xs font-bold text-txt3">{pick(lang, "건강한 잎 새 사진", "New healthy leaves")}</p>
-                            <p className="text-2xl font-extrabold text-g1 leading-none mt-1.5 whitespace-nowrap">
+                          <div className="rounded-xl bg-bg-alt p-4">
+                            <p className="text-xs font-bold text-label-alternative">{pick(lang, "건강한 잎 새 사진", "New healthy leaves")}</p>
+                            <p className="text-2xl font-bold text-label-normal leading-none mt-1.5 whitespace-nowrap">
                               {biasBefore.correct} → {biasAfter.correct}
-                              <span className="text-base text-txt3"> /{biasAfter.results.length}</span>
+                              <span className="text-base text-label-alternative"> /{biasAfter.results.length}</span>
                             </p>
                           </div>
-                          <div className="rounded-xl bg-bg-main p-4">
-                            <p className="text-xs font-bold text-txt3">{pick(lang, "시험 문제 정확도", "Test set accuracy")}</p>
-                            <p className="text-2xl font-extrabold text-txt2 leading-none mt-1.5 whitespace-nowrap">
+                          <div className="rounded-xl bg-bg-alt p-4">
+                            <p className="text-xs font-bold text-label-alternative">{pick(lang, "시험 문제 정확도", "Test set accuracy")}</p>
+                            <p className="text-2xl font-bold text-label-neutral leading-none mt-1.5 whitespace-nowrap">
                               {biasBefore.acc ?? "?"}% → {biasAfter.acc ?? "?"}%
                             </p>
                           </div>
                         </div>
                         <ExpResultsGrid results={biasAfter.results} />
-                        <p className="text-sm text-txt2">
+                        <p className="text-sm text-label-neutral">
                           {biasAfter.correct > biasBefore.correct
                             ? pick(
                                 lang,
@@ -4472,7 +4489,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                               )}
                         </p>
                         {biasBefore.acc != null && biasAfter.acc != null && biasAfter.acc < biasBefore.acc && (
-                          <p className="text-sm text-txt2 mt-2">
+                          <p className="text-sm text-label-neutral mt-2">
                             {pick(
                               lang,
                               "검증 정확도는 내려갔어요. 표본 구성이나 학습의 무작위성 등 여러 원인이 있을 수 있어요. 이 변화만으로 검증 사진의 편향이나 모델의 지름길 학습을 입증할 수는 없어요.",
@@ -4570,16 +4587,17 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   }, [wizRev]);
 
   return (
-    <StationShell room={room} state={state}>
+    <StationShell room={room} state={state} pageHeader={
       <StationTitle
         step={2}
-        emoji={<Search className="w-8 h-8 text-g1" />}
+        emoji={<Search className="w-8 h-8 text-label-normal" />}
         title={pick(lang, "AI 전이학습", "AI transfer learning")}
         sub={pick(lang, "잎 또는 딸기 모델을 골라 학습하고, 그 모델로 카메라 판정을 해요", "Choose a leaf or strawberry model, train it, then judge with that model")}
         active={active}
       />
+    }>
 
-      <div className="space-y-3 mt-4 mb-6">
+      <div className="space-y-3 mb-6 rounded-xl bg-surface p-5">
         <ModelModes
           task={task}
           accuracy={modelAcc}
@@ -4588,12 +4606,12 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           onPick={pickTask}
           disabled={aiStatus !== "ready" || capturing || judging || running}
         />
-        <p className="text-sm text-txt2 leading-relaxed">
+        <p className="text-sm text-label-neutral leading-[1.4]">
           {pick(lang, "잎 모델은 건강·병해를, 딸기 모델은 열매의 익음 3단계를 배워요. 한 모델만 학습해도 카메라 판정과 STEP 2 완료가 가능해요.", "The leaf model learns healthy vs. diseased leaves; the strawberry model learns three ripeness stages. One trained model is enough for the camera check and STEP 2 completion.")}
         </p>
         {modelAcc[task] != null && (
           <button type="button" disabled={aiStatus !== "ready" || capturing || judging || running}
-            className="rounded-xl border border-g1 bg-g5 px-4 py-2 text-sm font-bold text-g1 disabled:opacity-50"
+            className="rounded-xl border border-inverse-bg bg-lime-95 px-4 py-2 text-sm font-bold text-label-normal disabled:opacity-50"
             onClick={() => {
               const k = transferWizardKey(room, task);
               let done: string[] = [];
@@ -4607,7 +4625,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         )}
         {/* AI 엔진 상태 배지 — 어느 단계에서든 보이게 위저드 밖에 둔다 */}
         {aiStatus === "loading" && !aiSlow && (
-          <div className="rounded-xl bg-bg-card shadow-sm px-4 py-3 text-sm font-bold text-txt3">
+          <div className="rounded-xl bg-surface shadow-none px-4 py-3 text-sm font-bold text-label-alternative">
             {pick(lang, "AI 엔진 준비 중…", "Preparing the AI engine…")}
           </div>
         )}
@@ -4627,7 +4645,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             </p>
             <button
               onClick={retryAi}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-txt2 border border-brd bg-bg-card rounded-lg px-3 py-1.5 hover:border-g3"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-label-neutral border border-line bg-surface rounded-lg px-3 py-1.5 hover:border-line"
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" />
               {pick(lang, "AI 엔진 다시 받기", "Fetch the AI engine again")}
@@ -4635,7 +4653,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           </div>
         )}
         {aiStatus === "ready" && (
-          <div className="rounded-xl bg-g5 px-4 py-3 text-sm font-bold text-g1 flex items-center gap-2">
+          <div className="text-xs font-semibold text-primary-readable flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />{" "}
             {pick(lang, "AI 준비 완료", "AI ready")}
           </div>
@@ -4662,7 +4680,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 버튼) — 완전 실패에서도 전체 새로고침 대신 이 자리에서 바로 재시도할 수 있다. */}
             <button
               onClick={retryAi}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-txt2 border border-brd bg-bg-card rounded-lg px-3 py-1.5 hover:border-g3"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-label-neutral border border-line bg-surface rounded-lg px-3 py-1.5 hover:border-line"
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" />
               {pick(lang, "AI 엔진 다시 받기", "Fetch the AI engine again")}

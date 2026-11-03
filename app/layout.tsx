@@ -2,16 +2,15 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
-// 실제 UI에서 사용하는 weight만 로드 (400 본문 기본 / 600 font-semibold / 700 font-bold / 800 font-extrabold)
-// 나머지 TTF는 app/fonts/에 보관만 하고 로드하지 않음 — 폰트 전송량 약 11.3MB → 5.0MB
-const paperlogy = localFont({
+// 본문은 Pretendard 400·500·600·700, 코드 영역은 font-mono를 유지한다.
+const pretendard = localFont({
   src: [
-    { path: "./fonts/Paperlogy-4Regular.ttf", weight: "400", style: "normal" },
-    { path: "./fonts/Paperlogy-6SemiBold.ttf", weight: "600", style: "normal" },
-    { path: "./fonts/Paperlogy-7Bold.ttf", weight: "700", style: "normal" },
-    { path: "./fonts/Paperlogy-8ExtraBold.ttf", weight: "800", style: "normal" },
+    { path: "./fonts/Pretendard-Regular.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/Pretendard-Medium.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/Pretendard-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/Pretendard-Bold.woff2", weight: "700", style: "normal" },
   ],
-  variable: "--font-paperlogy",
+  variable: "--font-pretendard",
   display: "swap",
 });
 
@@ -30,7 +29,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className={paperlogy.variable}>
+    <html lang="ko" className={pretendard.variable}>
       <body>{children}</body>
     </html>
   );

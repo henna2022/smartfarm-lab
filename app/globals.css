@@ -14,6 +14,27 @@
 
 
 @theme {
+  --font-sans: var(--font-pretendard), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  /* 11/1 시안. 반투명 색은 흰 바탕에 합성한 불투명 값으로 보관한다. */
+  --color-label-strong: #000000;
+  --color-label-normal: #171719;
+  --color-label-neutral: #47484B;
+  --color-label-alternative-draft: #858688;
+  /* 보조 글자는 흰색과 bg-alt 모두에서 4.5:1 이상. */
+  --color-label-alternative: #626367;
+  --color-bg-alt: #F7F7F8;
+  --color-surface: #FFFFFF;
+  --color-inverse-bg: #1B1C1E;
+  --color-inverse-label: #F7F7F8;
+  --color-fill-normal: #F4F4F5;
+  --color-primary: #0066FF;
+  --color-primary-readable: #005CE6;
+  --color-blue-95: #EAF2FE;
+  --color-lime-80: #AEF779;
+  --color-lime-95: #E6FFD4;
+  --color-line: #E5E5E8;
+  --color-code-muted: #A4A7AE;
+
   /* 그린 팔레트 */
   /* g1: 접근성(axe color-contrast) — bg-g3(#4ECAA0) 위 12px 굵은 배지 텍스트가
      4.5:1을 넘도록 #1B5E4B → #0F4636 (한 단계 진하게, 대비 5.2:1) */
@@ -63,13 +84,13 @@
 body {
   background: var(--color-bg-main);
   color: var(--color-txt);
-  font-family: var(--font-paperlogy), -apple-system, BlinkMacSystemFont,
+  font-family: var(--font-pretendard), -apple-system, BlinkMacSystemFont,
                "Apple SD Gothic Neo", sans-serif;
   /* 한국어 타이포그래피: 단어(조사 포함)가 중간에 끊기지 않게 + 여유 있는 자간·행간 */
   word-break: keep-all;
   overflow-wrap: break-word;
-  letter-spacing: 0.01em;
-  line-height: 1.7;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
   margin: 0;
   padding: 0;
 }
@@ -77,7 +98,7 @@ body {
 /* 제목은 본문보다 조금 조이되 답답하지 않게. 두 줄로 접힐 때는 줄 길이를 고르게(balance) */
 h1, h2, h3, h4 {
   line-height: 1.4;
-  letter-spacing: 0;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -123,10 +144,8 @@ pre, code, .font-mono {
 /* ━━━ PC(데스크탑) 실습실 레이아웃 ━━━ */
 .lab-page {
   min-height: 100vh;
-  background:
-    radial-gradient(1200px 600px at 80% -10%, #EAF6EF 0%, transparent 60%),
-    radial-gradient(900px 500px at -10% 10%, #F2FBF6 0%, transparent 55%),
-    var(--color-bg-main);
+  background: var(--color-bg-alt);
+  color: var(--color-label-normal);
 }
 
 /* 커스텀 스크롤바 (실습용 DB·코드 셀) */
@@ -140,3 +159,74 @@ pre, code, .font-mono {
   outline-offset: 1px;
   border-radius: 3px;
 }
+
+/* 1단계 실습실 셸: 작은 화면의 상단 바, 넓은 화면의 왼쪽 탐색. */
+.lab-shell { min-width: 0; }
+.lab-sidebar { position: sticky; top: 0; z-index: 20; background: var(--color-surface); border-bottom: 1px solid var(--color-line); }
+.lab-sidebar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; }
+.lab-logo { display: inline-flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--color-inverse-bg); color: var(--color-inverse-label); font-size: 14px; font-weight: 600; }
+.lab-sidebar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lab-sidebar-actions > a, .lab-sidebar-actions > button, .lab-sidebar-link, .lab-language { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--color-surface); color: var(--color-label-neutral); font-size: 14px; font-weight: 500; white-space: normal; text-align: left; }
+.lab-sidebar-actions > a:hover, .lab-sidebar-actions > button:hover, .lab-sidebar-link:hover, .lab-language:hover { background: var(--color-fill-normal); }
+.lab-sidebar-bottom { display: flex; flex-wrap: wrap; gap: 4px; }
+.lab-workspace, .lab-main { min-width: 0; background: var(--color-bg-alt); }
+.lab-page-header { margin: -20px -20px 20px; background: var(--color-surface); padding: 20px; border-bottom: 1px solid var(--color-line); }
+.lab-main { padding: 20px; }
+.lab-room-badge { min-width: 0; }
+.lab-upper-step + .lab-upper-step::before { content: '›'; position: absolute; left: -14px; color: var(--color-label-alternative); font-weight: 400; }
+.lab-upper-step { position: relative; }
+.lab-code-cell { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr auto; column-gap: 16px; }
+/* 가상 요소는 테두리·최소 높이만 담당하고, 글자 배경은 실제 왼쪽 자식에 칠한다. */
+.lab-code-cell::before { content: ''; grid-column: 1; grid-row: 1 / 6; min-width: 0; border: 1px solid; border-color: inherit; border-radius: 8px; }
+.lab-code-heading, .lab-code-body, .lab-code-message { position: relative; grid-column: 1; min-width: 0; margin-inline: 1px; }
+.lab-code-heading { grid-row: 1; margin-top: 1px; border-radius: 7px 7px 0 0; }
+.lab-code-body { grid-row: 2; }
+.lab-code-message { grid-row: 3; }
+.lab-code-success { grid-row: 4; }
+.lab-code-cell > :nth-last-child(1 of .lab-code-body, .lab-code-message) { grid-row-end: 6; border-radius: 0 0 7px 7px; margin-bottom: 1px; }
+.lab-code-running > :not(.lab-code-actions) { opacity: 0.8; }
+.lab-code-actions { grid-column: 1; grid-row: 6; display: flex; min-width: 0; flex-direction: column; align-items: stretch; align-self: start; gap: 8px; margin-top: 16px; }
+.lab-code-actions > button:first-child { justify-content: center; min-height: 40px; font-size: 14px; font-weight: 600; }
+.lab-training-code { display: grid; min-width: 0; gap: 8px 16px; }
+.lab-training-code-side { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
+.lab-wizard-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lab-wizard-title > p:last-child { flex-basis: 100%; }
+.lab-wizard-content { min-width: 0; }
+.lab-wizard-content :where(button, a)[class*='bg-inverse-bg'] { border-radius: 8px; min-height: 40px; font-size: 14px; font-weight: 600; }
+.lab-wizard-content :where(h2, h3) { font-size: 16px; line-height: 1.4; }
+.lab-wizard-content details { background: var(--color-fill-normal); border-color: transparent; border-radius: 8px; }
+.lab-wizard-content details > summary { font-size: 14px; font-weight: 600; }
+.lab-wizard-content :where(.bg-surface) { border-radius: 12px; }
+@media (min-width: 1024px) {
+  .lab-shell { display: grid; grid-template-columns: 242px minmax(0, 1fr); align-items: start; }
+  .lab-sidebar { height: 100dvh; border-bottom: 0; border-right: 1px solid var(--color-line); overflow-y: auto; }
+  .lab-sidebar-inner { min-height: 100%; flex-direction: column; align-items: stretch; gap: 20px; padding: 20px; }
+  .lab-logo { align-self: flex-start; }
+  .lab-sidebar-actions { flex-direction: column; align-items: stretch; gap: 4px; padding-top: 20px; border-top: 1px solid var(--color-line); }
+  .lab-sidebar-actions > a, .lab-sidebar-actions > button { width: 100%; }
+  .lab-sidebar-bottom { flex-direction: column; margin-top: auto; padding-top: 20px; border-top: 1px solid var(--color-line); }
+  .lab-room-badge { gap: 6px; font-size: 14px; }
+  .lab-code-cell, .lab-training-code { grid-template-columns: minmax(0, 2.06fr) minmax(0, 1fr); }
+  .lab-code-actions { grid-column: 2; grid-row: 1 / 6; margin-top: 0; }
+  .lab-training-code { grid-template-rows: auto auto auto auto 1fr; row-gap: 0; }
+  .lab-training-code > .lab-code-cell { grid-column: 1 / -1; grid-row: 1 / 6; grid-template-columns: subgrid; grid-template-rows: subgrid; }
+  .lab-training-code .lab-code-actions { grid-row: 1; }
+  .lab-training-code-side { grid-column: 2; grid-row: 2 / 6; align-self: start; margin-top: 8px; }
+  .lab-page-header { min-height: 95px; }
+}
+@media (max-width: 639px) {
+  .lab-main { padding: 16px; }
+  .lab-page-header { margin: -16px -16px 20px; }
+  .lab-sidebar-inner { gap: 6px; padding: 8px 12px; }
+  .lab-sidebar-actions { order: 3; flex-basis: 100%; gap: 4px; }
+  .lab-sidebar-bottom { margin-left: auto; }
+  .lab-sidebar-link, .lab-language, .lab-sidebar-actions > a, .lab-sidebar-actions > button { font-size: 12px; padding: 6px 8px; }
+  .lab-logo { gap: 8px; padding: 8px; font-size: 12px; }
+}
+
+/* 카드 경계는 시안의 오른쪽·아래 1px 선을 따른다. */
+.lab-main :where(.bg-surface.rounded-xl) { border-right: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
+.lab-code-cell:has(#transfer-config-cell)::before { min-height: 160px; }
+.lab-wizard-content :where(button, a)[class*='bg-lime-80'] { border-radius: 8px; min-height: 40px; font-size: 14px; font-weight: 600; }
+.lab-wizard-content :where(p.text-xs, p.text-sm):not([class*='font-']) { font-weight: 500; }
+

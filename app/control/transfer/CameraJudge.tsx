@@ -190,14 +190,14 @@ export function CameraJudge({
 
   return (
     <div className="grid min-w-0 gap-5 lg:grid-cols-2 lg:items-start">
-      <div className="bg-bg-card rounded-2xl border border-brd p-5 sm:p-6 shadow-sm min-w-0 space-y-4">
-        <p className="text-sm font-bold text-g1">
+      <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 shadow-none min-w-0 space-y-4">
+        <p className="text-sm font-bold text-label-normal">
           {pick(lang, `${MODE_NAME[task][0]} 모델로만 판정해요.`, `Only the ${MODE_NAME[task][1].toLowerCase()} model judges this photo.`)}
         </p>
-        <p className="text-sm text-txt2 leading-relaxed">
+        <p className="text-sm text-label-neutral leading-[1.4]">
           {pick(lang, task === "leaf" ? "잎 한 장이 화면 가운데를 크게 채우게 찍어요. 다른 대상은 이 모델의 판정 대상이 아니에요." : "딸기 열매 하나가 화면 가운데를 크게 채우게 찍어요. 잎은 이 모델의 판정 대상이 아니에요.", task === "leaf" ? "Fill the center with one leaf. Other subjects are outside this model's task." : "Fill the center with one strawberry. Leaves are outside this model's task.")}
         </p>
-        {model === null && <p role="status" className="text-sm text-txt3">{pick(lang, "선택한 모델을 불러오는 중…", "Loading the selected model…")}</p>}
+        {model === null && <p role="status" className="text-sm text-label-alternative">{pick(lang, "선택한 모델을 불러오는 중…", "Loading the selected model…")}</p>}
         {model && !ready && (
           <p role="status" className="text-sm font-bold text-[#B45309]">
             {model === "blocked"
@@ -217,10 +217,10 @@ export function CameraJudge({
               setNoFrame(false);
             }}
             aria-label={pick(lang, "웹캠 미리보기", "Webcam preview")}
-            className="w-full rounded-xl border border-brd bg-bg-main aspect-video object-cover"
+            className="w-full rounded-xl border border-line bg-bg-alt aspect-video object-cover"
           />
         ) : (
-          <div className="w-full aspect-video rounded-xl border border-brd bg-g5 flex flex-col items-center justify-center gap-2 text-txt3">
+          <div className="w-full aspect-video rounded-xl border border-line bg-lime-95 flex flex-col items-center justify-center gap-2 text-label-alternative">
             <Video className="w-8 h-8 mb-1" />
             <p className="text-xs">{pick(lang, "웹캠이 꺼져 있어요", "The webcam is off")}</p>
           </div>
@@ -232,7 +232,7 @@ export function CameraJudge({
               <button
                 onClick={() => judge(false)}
                 disabled={!ready || judging || !camReady}
-                className="min-w-0 flex-1 inline-flex items-center justify-center gap-2 border border-g1 bg-g5 text-g1 text-base font-extrabold rounded-xl px-6 py-3.5 disabled:bg-bg-main disabled:text-txt2 disabled:cursor-not-allowed"
+                className="min-w-0 flex-1 inline-flex items-center justify-center gap-2 border border-inverse-bg bg-lime-95 text-label-normal text-base font-bold rounded-xl px-6 py-3.5 disabled:bg-bg-alt disabled:text-label-neutral disabled:cursor-not-allowed"
               >
                 <Camera className="w-4 h-4 shrink-0" />
                 {judging ? pick(lang, "판정 중…", "Judging…") : pick(lang, "촬영 · 판정", "Shoot · judge")}
@@ -240,7 +240,7 @@ export function CameraJudge({
               <button
                 onClick={stopCam}
                 aria-label={pick(lang, "웹캠 끄기", "Turn off webcam")}
-                className="text-txt3 border border-brd rounded-xl px-3 py-3 hover:border-g3"
+                className="text-label-alternative border border-line rounded-xl px-3 py-3 hover:border-line"
               >
                 <VideoOff className="w-4 h-4" />
               </button>
@@ -249,7 +249,7 @@ export function CameraJudge({
             <button
               onClick={startCam}
               disabled={!ready}
-              className="w-full inline-flex items-center justify-center border border-g1 bg-g5 text-g1 text-base font-extrabold rounded-xl px-6 py-3.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full inline-flex items-center justify-center border border-inverse-bg bg-lime-95 text-label-normal text-base font-bold rounded-xl px-6 py-3.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {cam === "error" ? pick(lang, "웹캠 다시 켜기", "Try the webcam again") : pick(lang, "웹캠 켜기", "Turn on webcam")}
             </button>
@@ -258,14 +258,14 @@ export function CameraJudge({
             <button
               onClick={() => judge(true)}
               disabled={!ready || judging}
-              className="text-sm font-extrabold text-txt2 border-2 border-brd rounded-xl px-5 py-3 hover:border-g3 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="text-sm font-bold text-label-neutral border-2 border-line rounded-xl px-5 py-3 hover:border-line disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {pick(lang, "견본 사진으로 판정", "Judge a sample photo")}
             </button>
           )}
         </div>
         {camBlocked && (
-          <p role="status" className="text-sm text-txt2">
+          <p role="status" className="text-sm text-label-neutral">
             {pick(lang, "웹캠을 쓸 수 없어요. 견본 사진으로 판정하고 선생님께 알려 주세요.", "The webcam isn't available. Judge a sample photo and tell your teacher.")}
           </p>
         )}
@@ -273,12 +273,12 @@ export function CameraJudge({
       </div>
 
       <div className="min-w-0 space-y-4">
-          <div className="bg-bg-card rounded-2xl border border-brd p-5 sm:p-6 shadow-sm flex flex-col gap-5 sm:flex-row sm:items-start">
+          <div className="bg-surface rounded-xl border border-line p-5 sm:p-6 shadow-none flex flex-col gap-5 sm:flex-row sm:items-start">
             {shot ? (
             // eslint-disable-next-line @next/next/no-img-element -- 방금 찍은 dataURL 썸네일
-            <img src={shot.thumb} alt={pick(lang, "방금 판정한 사진", "The photo just judged")} className="w-24 h-24 rounded-xl border border-brd object-cover shrink-0" />
+            <img src={shot.thumb} alt={pick(lang, "방금 판정한 사진", "The photo just judged")} className="w-24 h-24 rounded-xl border border-line object-cover shrink-0" />
             ) : (
-              <div aria-hidden="true" className="w-24 h-24 rounded-xl border border-brd bg-bg-main shrink-0" />
+              <div aria-hidden="true" className="w-24 h-24 rounded-xl border border-line bg-bg-alt shrink-0" />
             )}
             <dl className="grid w-full min-w-0 flex-1 divide-y divide-brd" aria-live="polite">
               {shot ? [task].map((m) => {
@@ -287,11 +287,11 @@ export function CameraJudge({
                 const classNames = TASK_DEFS[m].classes.map((c) => c.name);
                 return (
                   <div key={m} className="min-w-0 space-y-1 py-4 first:pt-0 last:pb-0">
-                    <dt className="text-xs font-medium leading-relaxed text-txt3">{pick(lang, `${MODE_NAME[m][0]} 모델`, `${MODE_NAME[m][1]} model`)}</dt>
-                    <dd className={`text-lg font-extrabold leading-snug text-pretty ${pred.hold && !pred.range ? "text-[#B45309]" : "text-g1"}`}>
+                    <dt className="text-xs font-medium leading-[1.4] text-label-alternative">{pick(lang, `${MODE_NAME[m][0]} 모델`, `${MODE_NAME[m][1]} model`)}</dt>
+                    <dd className={`text-lg font-bold leading-[1.4] text-pretty ${pred.hold && !pred.range ? "text-[#B45309]" : "text-label-normal"}`}>
                       {aiLabelText(judgementLabel(pred, isRipe, classNames), lang)}
                     </dd>
-                    <dd className="min-h-5 text-sm leading-relaxed text-pretty text-txt2">
+                    <dd className="min-h-5 text-sm leading-[1.4] text-pretty text-label-neutral">
                       {pred.outOfScope
                         ? OUT_OF_SCOPE_NOTE[lang]
                         : [
@@ -305,16 +305,16 @@ export function CameraJudge({
                 );
               }) : [task].map((m) => (
                 <div key={m} className="min-w-0 space-y-1 py-4 first:pt-0 last:pb-0">
-                  <dt className="text-xs font-medium leading-relaxed text-txt3">{pick(lang, `${MODE_NAME[m][0]} 모델`, `${MODE_NAME[m][1]} model`)}</dt>
-                  <dd className="text-lg font-extrabold leading-snug text-g1">-</dd>
+                  <dt className="text-xs font-medium leading-[1.4] text-label-alternative">{pick(lang, `${MODE_NAME[m][0]} 모델`, `${MODE_NAME[m][1]} model`)}</dt>
+                  <dd className="text-lg font-bold leading-[1.4] text-label-normal">-</dd>
                   <dd aria-hidden="true" className="min-h-5" />
                 </div>
               ))}
             </dl>
           </div>
-        <p className="text-xs leading-relaxed text-txt3">{MODEL_SCORE_NOTE[lang]}</p>
-        {task === "ripeness" && <p className="text-xs leading-relaxed text-txt3">{RIPENESS_INDEX_NOTE[lang]}</p>}
-        {shot?.fromSample && <p role="status" className="text-xs leading-relaxed text-txt3">{pick(lang, "견본 사진으로 동작을 확인했어요. 학습에 사용한 사진일 수 있으므로 새 사진에 대한 성능 평가로 보지는 않아요.", "This checks operation with a sample photo. It may be training data, so it does not measure performance on new photos.")}</p>}
+        <p className="text-xs leading-[1.4] text-label-alternative">{MODEL_SCORE_NOTE[lang]}</p>
+        {task === "ripeness" && <p className="text-xs leading-[1.4] text-label-alternative">{RIPENESS_INDEX_NOTE[lang]}</p>}
+        {shot?.fromSample && <p role="status" className="text-xs leading-[1.4] text-label-alternative">{pick(lang, "견본 사진으로 동작을 확인했어요. 학습에 사용한 사진일 수 있으므로 새 사진에 대한 성능 평가로 보지는 않아요.", "This checks operation with a sample photo. It may be training data, so it does not measure performance on new photos.")}</p>}
         <SupabasePanel
           table="camera_frames"
           columns={CAM_COLUMNS}

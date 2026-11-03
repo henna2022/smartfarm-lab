@@ -47,11 +47,11 @@ export function makeWord(s: string, iRef: { i: number }) {
   return () => (/^[^\s]+/.exec(s.slice(iRef.i)) ?? [""])[0];
 }
 
-// 문장이 예상보다 일찍 끝나 캡처한 토큰이 빈 문자열이면 "지금 입력: 「」"(빈 따옴표)로
+// 문장이 예상보다 일찍 끝나 캡처한 토큰이 빈 문자열이면 "잘못된 부분: 「」"(빈 따옴표)로
 // 보이는 대신, 뭐가 빠졌는지 알려준다 (실기 검증에서 발견된 오류)
 export function gotClause(w: string): [string, string] {
   return w.length > 0
-    ? [`지금 입력: 「${w}」`, `You typed: "${w}"`]
+    ? [`잘못된 부분: 「${w}」`, `Wrong part: "${w}"`]
     : ["여기에 와야 할 내용이 빠져 있어요.", "There's nothing here: something is missing."];
 }
 

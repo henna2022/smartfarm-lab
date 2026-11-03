@@ -12,21 +12,21 @@ export type Curve = { epoch: number; loss: number; acc: number; valLoss?: number
 
 // Colab 풍 학습 곡선 2종(손실·정확도) — props(curve 참조)가 바뀔 때(=epoch 진행)만 리렌더.
 // tick/margin 은 매 렌더 새 객체가 되지 않도록 모듈 상수로 둔다 (memo 무력화 방지).
-const CHART_TICK = { fontSize: 10 } as const;
+const CHART_TICK = { fontSize: 12, fill: "var(--color-label-alternative)" } as const;
 const CHART_MARGIN = { top: 4, right: 4, bottom: 0, left: 0 } as const;
 const ACC_DOMAIN: [number, number] = [0, 100];
 
 /** 손실 곡선 — 학습(실선)·검증(점선). 색약 대응: 색이 없어도 선 모양으로 구분된다 */
 export const LossChart = memo(function LossChart({ curve, lang }: { curve: Curve[]; lang: Lang }) {
   return (
-    <ResponsiveContainer width="100%" height={168}>
+    <ResponsiveContainer width="100%" height={240}>
       <LineChart data={curve} margin={CHART_MARGIN}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="epoch" tick={CHART_TICK} />
+        <CartesianGrid vertical={false} stroke="var(--color-line)" />
+        <XAxis dataKey="epoch" tick={CHART_TICK} axisLine={{ stroke: "var(--color-line)" }} tickLine={false} />
         <YAxis tick={CHART_TICK} width={32} />
         <Tooltip />
-        <Line type="monotone" dataKey="loss" name={pick(lang, "훈련 loss", "train loss")} stroke="#C0392B" strokeWidth={2} dot={false} isAnimationActive={false} />
-        <Line type="monotone" dataKey="valLoss" name={pick(lang, "검증 loss", "val loss")} stroke="#E08E79" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="loss" name={pick(lang, "훈련 loss", "train loss")} stroke="var(--color-inverse-bg)" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="valLoss" name={pick(lang, "검증 loss", "val loss")} stroke="var(--color-primary)" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -35,14 +35,14 @@ export const LossChart = memo(function LossChart({ curve, lang }: { curve: Curve
 /** 정확도 곡선 — 학습(실선)·검증(점선), 0~100% 고정 축 */
 export const AccChart = memo(function AccChart({ curve, lang }: { curve: Curve[]; lang: Lang }) {
   return (
-    <ResponsiveContainer width="100%" height={168}>
+    <ResponsiveContainer width="100%" height={240}>
       <LineChart data={curve} margin={CHART_MARGIN}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="epoch" tick={CHART_TICK} />
+        <CartesianGrid vertical={false} stroke="var(--color-line)" />
+        <XAxis dataKey="epoch" tick={CHART_TICK} axisLine={{ stroke: "var(--color-line)" }} tickLine={false} />
         <YAxis tick={CHART_TICK} width={32} domain={ACC_DOMAIN} />
         <Tooltip />
-        <Line type="monotone" dataKey="acc" name={pick(lang, "훈련 acc", "train acc")} stroke="#2D7A5F" strokeWidth={2} dot={false} isAnimationActive={false} />
-        <Line type="monotone" dataKey="valAcc" name={pick(lang, "검증 acc", "val acc")} stroke="#4ECAA0" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="acc" name={pick(lang, "훈련 acc", "train acc")} stroke="var(--color-inverse-bg)" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="valAcc" name={pick(lang, "검증 acc", "val acc")} stroke="var(--color-primary)" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -58,17 +58,17 @@ export const EvalAccChart = memo(function EvalAccChart({
   lang: Lang;
 }) {
   return (
-    <ResponsiveContainer width="100%" height={168}>
+    <ResponsiveContainer width="100%" height={240}>
       <LineChart data={curve} margin={CHART_MARGIN}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="n" tick={CHART_TICK} />
+        <CartesianGrid vertical={false} stroke="var(--color-line)" />
+        <XAxis dataKey="n" tick={CHART_TICK} axisLine={{ stroke: "var(--color-line)" }} tickLine={false} />
         <YAxis tick={CHART_TICK} width={32} domain={ACC_DOMAIN} />
         <Tooltip />
         <Line
           type="monotone"
           dataKey="acc"
           name={pick(lang, "누적 정확도", "cumulative accuracy")}
-          stroke="#2D7A5F"
+          stroke="var(--color-inverse-bg)"
           strokeWidth={2}
           dot={false}
           isAnimationActive={false}
@@ -96,21 +96,24 @@ export const EpochLogPanel = memo(function EpochLogPanel({
     if (el) el.scrollTop = el.scrollHeight;
   }, [curve]);
   return (
-    <div
-      ref={boxRef}
-      role="log"
-      aria-label={pick(lang, "epoch별 학습 로그", "per-epoch training log")}
-      tabIndex={0}
-      className="mt-3 rounded-lg bg-[#20272A] text-[#D8E2DB] font-mono text-[11px] leading-[18px] px-3 py-2.5 max-h-[132px] overflow-auto thin-scroll whitespace-pre"
-    >
-      {curve.map((p) => (
-        <div key={p.epoch}>
-          {`Epoch ${p.epoch}/${total} · loss ${p.loss.toFixed(3)} · acc ${p.acc.toFixed(1)}%` +
-            (p.valLoss != null && p.valAcc != null
-              ? ` · val_loss ${p.valLoss.toFixed(3)} · val_acc ${p.valAcc.toFixed(1)}%`
-              : "")}
-        </div>
-      ))}
+    <div className="mt-6 rounded-xl bg-inverse-bg text-inverse-label p-5">
+      <p className="mb-4 font-sans text-base font-bold">{pick(lang, "학습 로그", "Training log")}</p>
+      <div
+        ref={boxRef}
+        role="log"
+        aria-label={pick(lang, "epoch별 학습 로그", "per-epoch training log")}
+        tabIndex={0}
+        className="w-full min-w-0 pr-2 pb-2 font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] max-h-[18em] overflow-auto thin-scroll whitespace-pre"
+      >
+        {curve.map((p) => (
+          <div key={p.epoch} className="last:text-lime-80">
+            {`Epoch ${p.epoch}/${total} · loss ${p.loss.toFixed(3)} · acc ${p.acc.toFixed(1)}%` +
+              (p.valLoss != null && p.valAcc != null
+                ? ` · val_loss ${p.valLoss.toFixed(3)} · val_acc ${p.valAcc.toFixed(1)}%`
+                : "")}
+          </div>
+        ))}
+      </div>
     </div>
   );
 });

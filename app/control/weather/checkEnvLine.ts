@@ -140,21 +140,21 @@ export function checkEnvLine(raw: string): EnvCheck {
     const ko = HANGUL.test(name) ? " 한/영 키를 누르고 다시 써요." : "";
     const en = ko ? " Switch your keyboard to English and type it again." : "";
     return m(
-      `weather.js가 찾는 이름은 ${ENV_VAR_NAME}예요. 이름이 한 글자라도 다르면 값을 못 찾아요. 지금 입력: 「${clip(name)}」${ko}`,
-      `weather.js looks for ${ENV_VAR_NAME}. If even one character differs it can't find the value. You typed: "${clip(name)}"${en}`
+      `weather.js가 찾는 이름은 ${ENV_VAR_NAME}예요. 이름이 한 글자라도 다르면 값을 못 찾아요. 잘못된 부분: 「${clip(name)}」${ko}`,
+      `weather.js looks for ${ENV_VAR_NAME}. If even one character differs it can't find the value. Wrong part: "${clip(name)}"${en}`
     );
   }
 
   if (/[a-z]/.test(name))
     return m(
-      `환경변수 이름은 전부 대문자로 써요. 지금 입력: 「${clip(name)}」`,
-      `Environment variable names are written in all caps. You typed: "${clip(name)}"`
+      `환경변수 이름은 전부 대문자로 써요. 잘못된 부분: 「${clip(name)}」`,
+      `Environment variable names are written in all caps. Wrong part: "${clip(name)}"`
     );
 
   if (name !== ENV_VAR_NAME)
     return m(
-      `weather.js가 찾는 이름은 ${ENV_VAR_NAME}예요. 이름이 한 글자라도 다르면 값을 못 찾아요. 지금 입력: 「${clip(name)}」`,
-      `weather.js looks for ${ENV_VAR_NAME}. If even one character differs it can't find the value. You typed: "${clip(name)}"`
+      `weather.js가 찾는 이름은 ${ENV_VAR_NAME}예요. 이름이 한 글자라도 다르면 값을 못 찾아요. 잘못된 부분: 「${clip(name)}」`,
+      `weather.js looks for ${ENV_VAR_NAME}. If even one character differs it can't find the value. Wrong part: "${clip(name)}"`
     );
 
   // ── 3) 값 ──
@@ -224,13 +224,13 @@ export function checkEnvLine(raw: string): EnvCheck {
       (head.includes("_") || head.toUpperCase() === ENV_VAR_NAME.replace(/_/g, ""));
     if (looksLikeDuplicateName)
       return m(
-        `값 자리에 이름이 한 번 더 들어갔어요. 등호(=) 뒤에는 인증키만 남겨요. 지금 입력: 「${clip(head)}=…」`,
-        `The name appears again in the value. Leave only the key after the equals sign (=). You typed: "${clip(head)}=…"`
+        `값 자리에 이름이 한 번 더 들어갔어요. 등호(=) 뒤에는 인증키만 남겨요. 잘못된 부분: 「${clip(head)}=…」`,
+        `The name appears again in the value. Leave only the key after the equals sign (=). Wrong part: "${clip(head)}=…"`
       );
     const nearPadding = v.length - eqAt <= 4;
     if (nearPadding)
       return m(
-        `인증키 끝에 낯선 글자가 있어요. data.go.kr 인증키는 보통 '=='로 끝나요. 지금 입력 끝부분: 「…${clip(v.slice(Math.max(0, v.length - 12)), 12)}」`,
+        `인증키 끝에 낯선 글자가 있어요. data.go.kr 인증키는 보통 '=='로 끝나요. 잘못된 부분(끝): 「…${clip(v.slice(Math.max(0, v.length - 12)), 12)}」`,
         `There's an unexpected character at the end of the key. Data.go.kr keys usually end in '=='. End of what you typed: "…${clip(v.slice(Math.max(0, v.length - 12)), 12)}"`
       );
     return m(

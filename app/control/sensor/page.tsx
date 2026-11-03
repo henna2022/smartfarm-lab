@@ -202,13 +202,13 @@ const GUESS_OPTIONS: Record<Lang, { value: "" | GuessKey; label: string }[]> = {
 function ExploreLockedNotice() {
   const lang = useLang();
   return (
-    <div className="rounded-2xl bg-[#FFF8E7] p-5 flex items-start gap-3">
+    <div className="rounded-xl bg-[#FFF8E7] p-5 flex items-start gap-3">
       <Lock className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
       <div>
-        <p className="text-sm font-extrabold text-[#B45309]">
+        <p className="text-sm font-bold text-[#B45309]">
           {pick(lang, "이 활동은 선생님 준비 후 열려요", "This activity opens once the teacher sets it up")}
         </p>
-        <p className="text-xs text-txt2 leading-relaxed mt-1">
+        <p className="text-xs text-label-neutral leading-[1.4] mt-1">
           {pick(
             lang,
             "데이터베이스에 이 실습용 항목이 아직 없어요. 선생님용: migration-003 실행 필요",
@@ -278,23 +278,23 @@ function SelectResultTable({
 }) {
   const lang = useLang();
   return (
-    <div className="rounded-2xl overflow-hidden bg-bg-card shadow-sm">
-      <div className="flex items-center gap-2 px-4 py-3 bg-[#1f2933]">
+    <div className="rounded-xl overflow-hidden bg-surface shadow-none">
+      <div className="flex items-center gap-2 px-4 py-3 bg-inverse-bg">
         <Database className="w-4 h-4 text-white shrink-0" />
         <span className="text-[13px] font-bold text-white">{pick(lang, "SELECT 결과", "SELECT result")}</span>
-        <span className="ml-auto text-[11px] font-bold text-g3">
+        <span className="ml-auto text-[11px] font-bold text-lime-80">
           {rows.length} {pick(lang, "행", "row(s)")}
         </span>
       </div>
       {rows.length === 0 ? (
-        <p className="px-4 py-10 text-sm text-txt3 text-center">
+        <p className="px-4 py-10 text-sm text-label-alternative text-center">
           {pick(lang, "조건에 맞는 행이 아직 없어요.", "No rows match yet.")}
         </p>
       ) : (
         <div className="overflow-x-auto thin-scroll">
           <table className="w-full text-xs">
             <thead>
-              <tr className="text-txt3 bg-[#F7F7F4]">
+              <tr className="text-label-alternative bg-fill-normal">
                 {columns.map((c) => (
                   <th key={c} className="text-left font-semibold px-3 py-2 whitespace-nowrap">
                     {c}
@@ -304,9 +304,9 @@ function SelectResultTable({
             </thead>
             <tbody>
               {rows.map((r, idx) => (
-                <tr key={idx} className="border-t border-brd">
+                <tr key={idx} className="border-t border-line">
                   {columns.map((c) => (
-                    <td key={c} className="px-3 py-2 font-mono text-txt2 whitespace-nowrap">
+                    <td key={c} className="px-3 py-2 font-mono text-label-neutral whitespace-nowrap">
                       {c === "created_at" ? fmtTime(String(r[c]), lang) : String(r[c] ?? "-")}
                     </td>
                   ))}
@@ -427,94 +427,97 @@ function SqlSelectStep({
   return (
     // 118자 SELECT 가 max-w-3xl(768px) 안에서는 넓은 화면에서도 항상 칸 폭에 접혀 보였다 —
     // 다른 스테이션 카드처럼 컨테이너(1200px) 폭을 그대로 쓴다.
-    <div className="space-y-5">
-      <ConceptCard
-        emoji={<Database className="w-5 h-5 text-g1" />}
-        title={pick(lang, "이번엔 바꾸지 않고 읽기만 해요", "This time, only read: nothing changes")}
-      >
-        {lang === "en" ? (
-          <>
-            <b>SELECT</b> only <b>reads</b>{" "}rows in the database. Pick columns from{" "}
-            <span className="font-mono text-xs">temp · hum · soil · created_at</span>, join them
-            with a comma and one space, and write <span className="font-mono text-xs">LIMIT</span>{" "}
-            as a number from 1 to 20.
-          </>
-        ) : (
-          <>
-            <b>SELECT</b>는 데이터베이스에 있는 값을 <b>읽기만</b> 해요. 컬럼은{" "}
-            <span className="font-mono text-xs">temp · hum · soil · created_at</span> 중에서 골라
-            콤마 뒤 한 칸으로 잇고, <span className="font-mono text-xs">LIMIT</span>은 1~20 사이
-            숫자로 써요.
-          </>
-        )}
-      </ConceptCard>
-
-      <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-        <StepTitle n={1}>{pick(lang, "SQL 문장을 직접 타이핑하기", "Type the SQL statement yourself")}</StepTitle>
-        {/* 위 단계 소개(sub)가 이미 "입김 불고 10초 뒤"를 말한다 — 같은 문장을 두 번 두지 않고
-            여기서는 이 칸에서 할 일만 짚는다 */}
-        <p className="text-sm text-txt2 mb-3">
-          {pick(
-            lang,
-            "측정값 표(sensor_readings)에서 보드를 가리키는 칸은 device_id예요.",
-            "In the readings table (sensor_readings) the board column is device_id."
+    <div className="space-y-6">
+      <div className="bg-surface rounded-xl p-5 space-y-6">
+        <ConceptCard
+          emoji={<Database className="w-5 h-5 text-label-normal" />}
+          title={pick(lang, "이번엔 바꾸지 않고 읽기만 해요", "This time, only read: nothing changes")}
+        >
+          {lang === "en" ? (
+            <>
+              <b>SELECT</b> only <b>reads</b>{" "}rows in the database. Pick columns from{" "}
+              <span className="font-mono text-xs">temp · hum · soil · created_at</span>, join them
+              with a comma and one space, and write <span className="font-mono text-xs">LIMIT</span>{" "}
+              as a number from 1 to 20.
+            </>
+          ) : (
+            <>
+              <b>SELECT</b>는 데이터베이스에 있는 값을 <b>읽기만</b> 해요. 컬럼은{" "}
+              <span className="font-mono text-xs">temp · hum · soil · created_at</span> 중에서 골라
+              콤마 뒤 한 칸으로 잇고, <span className="font-mono text-xs">LIMIT</span>은 1~20 사이
+              숫자로 써요.
+            </>
           )}
-        </p>
+        </ConceptCard>
 
-        <SqlCell
-          id="select-sql-input"
-          ghost={SELECT_GHOSTS}
-          label={pick(lang, "SELECT 조회 SQL 입력", "SELECT query SQL input")}
-          filename="farm.sql"
-          value={sql}
-          onChange={(v) => {
-            setSql(v);
-            setError(null);
-          }}
-          onRun={run}
-          inputDisabled={pending}
-          runDisabled={pending}
-          error={error}
-          success={okMsg}
-          runLabel={pick(lang, "실행", "Run")}
-          statusText={pending ? pick(lang, "실행 중…", "Running…") : sqlIdleText(lang)}
-        />
-
-        {note && (
-          <p
-            className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
-            style={{ animation: "fadeIn 0.3s ease-out" }}
-          >
-            {note}
+        <div className="min-w-0">
+          <StepTitle n={1}>{pick(lang, "SQL 문장을 직접 타이핑하기", "Type the SQL statement yourself")}</StepTitle>
+          {/* 위 단계 소개(sub)가 이미 "입김 불고 10초 뒤"를 말한다 — 같은 문장을 두 번 두지 않고
+              여기서는 이 칸에서 할 일만 짚는다 */}
+          <p className="text-xs font-medium text-label-neutral mb-3">
+            {pick(
+              lang,
+              "측정값 표(sensor_readings)에서 보드를 가리키는 칸은 device_id예요.",
+              "In the readings table (sensor_readings) the board column is device_id."
+            )}
           </p>
-        )}
+
+          <SqlCell
+            id="select-sql-input"
+            ghost={SELECT_GHOSTS}
+            label={pick(lang, "SELECT 조회 SQL 입력", "SELECT query SQL input")}
+            filename="farm.sql"
+            value={sql}
+            onChange={(v) => {
+              setSql(v);
+              setError(null);
+            }}
+            onRun={run}
+            inputDisabled={pending}
+            runDisabled={pending}
+            error={error}
+            success={okMsg}
+            runLabel={pick(lang, "실행", "Run")}
+            statusText={pending ? pick(lang, "실행 중…", "Running…") : sqlIdleText(lang)}
+          />
+
+          {note && (
+            <p
+              className="mt-2 text-sm font-bold text-label-neutral leading-[1.4]"
+              style={{ animation: "fadeIn 0.3s ease-out" }}
+            >
+              {note}
+            </p>
+          )}
+        </div>
+
       </div>
 
       {result?.kind === "select" && <SelectResultTable columns={result.columns} rows={result.rows} />}
       {result?.kind === "count" && (
-        <div className="bg-g5 rounded-2xl p-5 text-center" style={{ animation: "fadeIn 0.3s ease-out" }}>
-          <p className="text-xs text-txt3">COUNT(*)</p>
-          <p className="text-3xl font-extrabold text-g1">{result.value}</p>
+        <div className="bg-lime-95 rounded-xl p-5 text-center" style={{ animation: "fadeIn 0.3s ease-out" }}>
+          <p className="text-xs text-label-alternative">COUNT(*)</p>
+          <p className="text-3xl font-bold text-label-normal">{result.value}</p>
         </div>
       )}
 
-      <div className="rounded-2xl bg-[#FFF8E7] p-4 flex items-start gap-3">
-        <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
+      <div className="rounded-xl bg-surface p-5 flex items-start gap-3">
+        <FlaskConical className="w-5 h-5 text-label-normal shrink-0 mt-0.5" />
         <div>
-          <h3 className="text-sm font-extrabold text-[#B45309]">
+          <h3 className="text-sm font-bold text-label-normal">
             {pick(lang, "한 걸음 더", "One step further")}
           </h3>
           {/* 체험 모드에는 스스로 보내는 보드가 없다 — 30초를 기다려도 행이 늘지 않으므로
               「30초 뒤 다시 세어 보라」를 그대로 시키면 학생은 아무 변화도 못 보고 실패로 읽는다.
               같은 개념(쌓이는 표)을 학생이 직접 만들 수 있는 방식으로 바꿔 준다. */}
-          <p className="text-xs text-txt2 leading-relaxed mt-1">
+          <p className="text-sm text-label-neutral leading-[1.4] mt-1">
             {lang === "en" ? (
               real ? (
                 <>
                   Type <span className="font-mono">{countExample}</span> in the SQL box above and
                   run it: it counts rows instead of listing them. Run it again in 30 seconds and see how many were added. It is set to every 2
                   seconds, but the board’s program{" "}
-                  <b className="text-txt2">waits for a reply after each send (blocking)</b> and opens a new
+                  <b className="text-label-neutral">waits for a reply after each send (blocking)</b> and opens a new
                   connection to the server every time, so rows pile up more slowly.
                 </>
               ) : (
@@ -529,7 +532,7 @@ function SqlSelectStep({
                 위 SQL 칸에 <span className="font-mono">{countExample}</span> 를 쳐서 실행하면 행 대신
                 개수를 세요. 30초 뒤
                 다시 실행해 몇 개 늘었는지 확인해요. 설정은 2초마다지만, 보드 프로그램이{" "}
-                <b className="text-txt2">데이터를 보낸 뒤 답이 올 때까지 기다리는 방식(블로킹)</b>이고
+                <b className="text-label-neutral">데이터를 보낸 뒤 답이 올 때까지 기다리는 방식(블로킹)</b>이고
                 보낼 때마다 서버와 새로 연결해서 실제로는 더 느리게 쌓여요.
               </>
             ) : (
@@ -537,7 +540,7 @@ function SqlSelectStep({
                 <span className="font-mono">{countExample}</span> 는 행 대신 개수를 세요. 위 SQL 칸에
                 쳐서 실행한 뒤{" "}
                 <b>② 측정 실험</b>에서 몇 번 더 보내고 다시 세어 보세요. 실물 보드는 이걸{" "}
-                <b className="text-txt2">몇 초마다 스스로</b> 해요.
+                <b className="text-label-neutral">몇 초마다 스스로</b> 해요.
               </>
             )}
           </p>
@@ -609,15 +612,15 @@ export default function SensorStationPage() {
     return (
       <LabShell backHref="/control" right={<RoomBadge room={room} />}>
         <div
-          className="max-w-md mx-auto mt-16 bg-bg-card border border-brd rounded-2xl p-8 text-center"
+          className="max-w-md mx-auto mt-16 bg-surface border border-line rounded-xl p-8 text-center"
           style={{ animation: "simPulse 2s ease-in-out infinite" }}
         >
-          <RadioTower className="w-10 h-10 text-g1 mx-auto mb-3" />
-          <p className="text-base font-extrabold">
+          <RadioTower className="w-10 h-10 text-label-normal mx-auto mb-3" />
+          <p className="text-base font-bold">
             {pick(lang, "실물 보드를 찾는 중…", "Looking for your real board…")}
           </p>
-          <p className="text-sm text-txt3 mt-1 font-mono">{deviceId}</p>
-          <p className="text-xs text-txt3 mt-2">
+          <p className="text-sm text-label-alternative mt-1 font-mono">{deviceId}</p>
+          <p className="text-xs text-label-alternative mt-2">
             {pick(
               lang,
               "보드가 응답하지 않으면 체험 모드로 자동 전환돼요.",
@@ -651,9 +654,9 @@ export default function SensorStationPage() {
       // 환경변수는 있는데 보드가 조용할 때만 "체험 모드" 배너 + 다시 찾기 버튼
       banner={
         configured ? (
-          <div className="rounded-2xl bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">
+          <div className="rounded-xl bg-[#FFF8E7] p-4 flex flex-wrap items-center gap-3">
             <FlaskConical className="w-5 h-5 text-[#B45309] shrink-0" />
-            <p className="text-sm text-txt2 leading-relaxed flex-1 min-w-[220px]">
+            <p className="text-sm text-label-neutral leading-[1.4] flex-1 min-w-[220px]">
               {chosenVirtual ? (
                 lang === "en" ? (
                   <>
@@ -700,7 +703,7 @@ export default function SensorStationPage() {
             </p>
             <button
               onClick={probe}
-              className="shrink-0 bg-[#B45309] text-white font-extrabold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
+              className="shrink-0 bg-[#B45309] text-white font-bold text-xs px-4 py-2 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               {pick(lang, "실물 보드 다시 찾기", "Look for the real board again")}
@@ -740,25 +743,25 @@ function SensorStatCards({ last, lang }: { last: SensorSample; lang: Lang }) {
   return (
     /* < sm: 숫자(text-3xl)가 줄바꿈되지 않아 3칸 가로 배치가 넘친다 → 세로로 쌓기 */
     <div className="flex gap-3 max-sm:flex-col">
-      <div className="flex-1 bg-[#FFF3E6] rounded-2xl p-4 text-center">
-        <p className="text-xs text-txt3">{pick(lang, "실시간 온도", "Live temperature")}</p>
-        <p className="text-3xl font-extrabold text-orange">
+      <div className="flex-1 bg-[#FFF3E6] rounded-xl p-4 text-center">
+        <p className="text-xs text-label-alternative">{pick(lang, "실시간 온도", "Live temperature")}</p>
+        <p className="text-3xl font-bold text-orange">
           {last.temp != null ? `${last.temp}°C` : "-"}
         </p>
       </div>
-      <div className="flex-1 bg-[#E9F2FC] rounded-2xl p-4 text-center">
-        <p className="text-xs text-txt3">{pick(lang, "실시간 습도", "Live humidity")}</p>
-        <p className="text-3xl font-extrabold text-blue">
+      <div className="flex-1 bg-blue-95 rounded-xl p-4 text-center">
+        <p className="text-xs text-label-alternative">{pick(lang, "실시간 습도", "Live humidity")}</p>
+        <p className="text-3xl font-bold text-primary-readable">
           {last.hum != null ? `${last.hum}%` : "-"}
         </p>
-        <p className="mt-2 text-[11px] leading-relaxed text-txt3">{pick(lang, "공기의 상대습도(%RH)", "Air relative humidity (%RH)")}</p>
+        <p className="mt-2 text-[11px] leading-[1.4] text-label-alternative">{pick(lang, "공기의 상대습도(%RH)", "Air relative humidity (%RH)")}</p>
       </div>
-      <div className="flex-1 bg-g5 rounded-2xl p-4 text-center">
-        <p className="text-xs text-txt3">{pick(lang, "실시간 토양수분", "Live soil moisture")}</p>
-        <p className="text-3xl font-extrabold text-g1">
+      <div className="flex-1 bg-lime-95 rounded-xl p-4 text-center">
+        <p className="text-xs text-label-alternative">{pick(lang, "실시간 토양수분", "Live soil moisture")}</p>
+        <p className="text-3xl font-bold text-label-normal">
           {last.soil != null ? `${last.soil}%` : "-"}
         </p>
-        <p className="mt-2 text-[11px] leading-relaxed text-txt3">{pick(lang, "키트 센서의 상대 지수예요. 토양의 부피 수분 함량(%)과는 달라요.", "A relative index for this kit sensor, not volumetric soil water content (%).")}</p>
+        <p className="mt-2 text-[11px] leading-[1.4] text-label-alternative">{pick(lang, "키트 센서의 상대 지수예요. 토양의 부피 수분 함량(%)과는 달라요.", "A relative index for this kit sensor, not volumetric soil water content (%).")}</p>
       </div>
     </div>
   );
@@ -780,11 +783,11 @@ function SensorTrendChart({
 }) {
   if (chart.length === 0) return null;
   return (
-    <div className="bg-bg-card rounded-2xl p-4 shadow-sm">
-      <p className="text-xs font-bold text-txt2 mb-1">{title}</p>
-      <p className="text-[11px] text-txt3 mb-1">
+    <div className="bg-surface rounded-xl p-4 shadow-none">
+      <p className="text-xs font-bold text-label-neutral mb-1">{title}</p>
+      <p className="text-[11px] text-label-alternative mb-1">
         <span className="text-orange font-bold">{pick(lang, "온도(실선)", "Temp (solid)")}</span> ·{" "}
-        <span className="text-blue font-bold">{pick(lang, "습도(실선)", "Humidity (solid)")}</span> ·{" "}
+        <span className="text-primary-readable font-bold">{pick(lang, "습도(실선)", "Humidity (solid)")}</span> ·{" "}
         <span className="font-bold" style={{ color: "#8B5A2B" }}>
           {pick(lang, "토양수분(점선)", "Soil moisture (dashed)")}
         </span>
@@ -1483,7 +1486,7 @@ function RealSensorLab({
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
             <ConceptCard
-              emoji={<RadioTower className="w-5 h-5 text-g1" />}
+              emoji={<RadioTower className="w-5 h-5 text-label-normal" />}
               title={pick(lang, "지금 보는 값은 진짜예요", "What you're seeing right now is real")}
             >
               {lang === "en" ? (
@@ -1531,30 +1534,30 @@ function RealSensorLab({
           </div>
 
           <aside className="space-y-4 min-w-0">
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
               <div
                 className={`rounded-xl p-4 border-2 transition ${
-                  stale ? "border-[#F0C36D] bg-[#FFF8E7]" : "border-g3 bg-g5"
+                  stale ? "border-[#F0C36D] bg-[#FFF8E7]" : "border-line bg-lime-95"
                 }`}
                 style={!stale ? { animation: "simPulse 2s ease-in-out infinite" } : undefined}
               >
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-3">
-                    <Cpu className={`w-6 h-6 shrink-0 ${stale ? "text-[#B45309]" : "text-g1"}`} />
+                    <Cpu className={`w-6 h-6 shrink-0 ${stale ? "text-[#B45309]" : "text-label-normal"}`} />
                     <div>
-                      <p className="text-sm font-extrabold">
+                      <p className="text-sm font-bold">
                         {pick(lang, "간이 스마트팜 보드 (실물)", "Simple smart farm board (real)")}{" "}
-                        <span className="text-[10px] font-extrabold text-white bg-g1 rounded-full px-2 py-0.5 align-middle">
+                        <span className="text-[10px] font-bold text-lime-80 bg-inverse-bg rounded-full px-2 py-0.5 align-middle">
                           {pick(lang, "실물 모드", "Real mode")}
                         </span>
                       </p>
-                      <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
+                      <p className="text-xs font-mono text-label-alternative">device_id: {deviceId}</p>
                     </div>
                   </div>
                   {/* 신선도 배지 */}
                   <span
-                    className={`inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                      stale ? "bg-[#B45309] text-white" : "bg-g3 text-g1"
+                    className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full ${
+                      stale ? "bg-[#B45309] text-white" : "bg-lime-80 text-label-normal"
                     }`}
                   >
                     {stale ? (
@@ -1568,7 +1571,7 @@ function RealSensorLab({
                   </span>
                 </div>
                 {stale && (
-                  <p className="mt-2 text-sm text-[#B45309] font-bold leading-relaxed">
+                  <p className="mt-2 text-sm text-[#B45309] font-bold leading-[1.4]">
                     {pick(
                       lang,
                       `${STALE_SEC}초 넘게 새 값이 없어요. 보드의 전원과 화면(LCD)을 확인해 보세요.`,
@@ -1577,7 +1580,7 @@ function RealSensorLab({
                   </p>
                 )}
                 {troubled && (
-                  <p className="mt-2 text-sm text-red font-bold leading-relaxed">
+                  <p className="mt-2 text-sm text-red font-bold leading-[1.4]">
                     {lang === "en" ? (
                       <>
                         The database connection keeps failing. Check your internet, or use
@@ -1603,7 +1606,7 @@ function RealSensorLab({
                   pingKey={ping}
                 />
               </div>
-              <p className="mt-2 text-[11px] text-txt3 leading-relaxed">
+              <p className="mt-2 text-[11px] text-label-alternative leading-[1.4]">
                 {lang === "en" ? (
                   <>
                     Each green dot is <b>one real reading arriving</b>.
@@ -1639,9 +1642,9 @@ function RealSensorLab({
           {!exploreSupported ? (
             <ExploreLockedNotice />
           ) : (
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
               <StepTitle n={1}>{pick(lang, "SQL 문장을 직접 타이핑하기", "Type the SQL statement yourself")}</StepTitle>
-              <p className="text-sm text-txt2 mb-3">
+              <p className="text-sm text-label-neutral mb-3">
                 {lang === "en" ? (
                   <>
                     Change <span className="font-mono text-xs">devices.lcd_name</span> and your board{" "}
@@ -1677,7 +1680,7 @@ function RealSensorLab({
                   <button
                     onClick={clearLcd}
                     disabled={lcdPending}
-                    className="text-xs font-bold text-[#94a3b8] border border-[#334155] rounded-lg px-3 py-1.5 hover:text-[#e2e8f0] disabled:opacity-40 shrink-0"
+                    className="text-sm font-semibold text-label-neutral border border-line rounded-lg px-3 py-2.5 min-h-10 hover:text-label-normal hover:bg-fill-normal disabled:opacity-40 shrink-0"
                   >
                     {pick(lang, "이름 지우기 (버튼)", "Clear the name (button)")}
                   </button>
@@ -1686,15 +1689,15 @@ function RealSensorLab({
 
               {lcdMsg && (
                 <p
-                  className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
+                  className="mt-2 text-sm font-bold text-label-neutral leading-[1.4]"
                   style={{ animation: "fadeIn 0.3s ease-out" }}
                 >
                   {lcdMsg}
                 </p>
               )}
-              <p className="mt-3 text-xs text-txt2">
+              <p className="mt-3 text-xs text-label-neutral">
                 {pick(lang, "지금 데이터베이스에 저장된 값:", "Value currently stored in the database:")}{" "}
-                <span className="font-mono font-bold text-g1">
+                <span className="font-mono font-bold text-label-normal">
                   {device?.lcd_name ? `'${device.lcd_name}'` : pick(lang, "NULL (기본 화면)", "NULL (default screen)")}
                 </span>
               </p>
@@ -1719,7 +1722,7 @@ function RealSensorLab({
             <ExploreLockedNotice />
           ) : (
             <>
-              <ConceptCard emoji={<Zap className="w-5 h-5 text-g1" />} title={pick(lang, "핀 번호의 비밀", "The secret of pin numbers")}>
+              <ConceptCard emoji={<Zap className="w-5 h-5 text-label-normal" />} title={pick(lang, "핀 번호의 비밀", "The secret of pin numbers")}>
                 {lang === "en" ? (
                   <>
                     The ESP32 has several{" "}
@@ -1743,9 +1746,9 @@ function RealSensorLab({
                 )}
               </ConceptCard>
 
-              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+              <div className="bg-surface rounded-xl p-5 shadow-none">
                 <StepTitle n={1}>{pick(lang, "핀 번호를 넣은 SQL을 직접 타이핑하기", "Type the SQL with a pin number yourself")}</StepTitle>
-                <p className="text-sm text-txt2 mb-2">
+                <p className="text-sm text-label-neutral mb-2">
                   {lang === "en" ? (
                     <>
                       Try the five pins below one by one. Put a pin number in the SQL and run it,
@@ -1761,14 +1764,14 @@ function RealSensorLab({
                 </p>
                 {/* 후보 핀 목록 (방마다 순서만 다르게 섞임) — 역할은 비밀, 시험한 핀만 ✓ */}
                 <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <span className="text-xs font-bold text-txt3">{pick(lang, "시험할 수 있는 핀:", "Pins you can try:")}</span>
+                  <span className="text-xs font-bold text-label-alternative">{pick(lang, "시험할 수 있는 핀:", "Pins you can try:")}</span>
                   {pinOrder.map((p) => (
                     <span
                       key={p}
-                      className={`px-3.5 py-1.5 rounded-full text-sm font-extrabold border-2 inline-flex items-center gap-1 ${
+                      className={`px-3.5 py-1.5 rounded-full text-sm font-bold border-2 inline-flex items-center gap-1 ${
                         triedPins.has(p)
-                          ? "bg-g5 border-g3 text-g1"
-                          : "bg-bg-main border-brd text-txt2"
+                          ? "bg-lime-95 border-line text-label-normal"
+                          : "bg-bg-alt border-line text-label-neutral"
                       }`}
                     >
                       {triedPins.has(p) && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
@@ -1808,7 +1811,7 @@ function RealSensorLab({
                     펄스가 생략되어 "무반응"으로 보이므로, 오답 기록을 막는 안내. 채점 전이라 어떤 기기인지 밝히지 않는다. */}
                 <div className="mt-3 rounded-xl bg-[#FFF8E7] px-4 py-3 flex items-start gap-2.5">
                   <Clock className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
-                  <p className="text-sm text-txt2 leading-relaxed">
+                  <p className="text-sm text-label-neutral leading-[1.4]">
                     {pick(
                       lang,
                       "어떤 핀은 한 번 움직이고 나면 1분 35초쯤 쉬어요. 화면이 알려주는 초만큼 기다렸다 다시 시험해요.",
@@ -1818,7 +1821,7 @@ function RealSensorLab({
                 </div>
                 {probeMsg && (
                   <p
-                    className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
+                    className="mt-2 text-sm font-bold text-label-neutral leading-[1.4]"
                     style={{ animation: "fadeIn 0.3s ease-out" }}
                   >
                     {probeMsg}
@@ -1827,9 +1830,9 @@ function RealSensorLab({
               </div>
 
               {/* 관찰 기록 — 핀마다 무슨 일이 있었는지 추측을 남긴다 */}
-              <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+              <div className="bg-surface rounded-xl p-5 shadow-none">
                 <StepTitle n={2}>{pick(lang, "관찰한 것 기록하기", "Record what you observed")}</StepTitle>
-                <p className="text-sm text-txt2 mb-3">
+                <p className="text-sm text-label-neutral mb-3">
                   {pick(
                     lang,
                     "핀마다 보드에서 무슨 일이 생겼는지 골라요. 다섯 핀을 모두 고르면 채점할 수 있어요.",
@@ -1846,12 +1849,12 @@ function RealSensorLab({
                         className={`flex items-center gap-3 flex-wrap rounded-xl border-2 px-4 py-2.5 ${
                           graded
                             ? correct
-                              ? "border-g3 bg-g5"
+                              ? "border-line bg-lime-95"
                               : "border-[#F5C6C6] bg-[#FEF3F2]"
-                            : "border-brd bg-bg-main"
+                            : "border-line bg-bg-alt"
                         }`}
                       >
-                        <span className="font-mono text-sm font-extrabold text-txt2 w-[72px]">
+                        <span className="font-mono text-sm font-bold text-label-neutral w-[72px]">
                           GPIO {p}
                         </span>
                         <select
@@ -1859,7 +1862,7 @@ function RealSensorLab({
                           value={g}
                           disabled={graded}
                           onChange={(e) => setGpioGuess(room, p, e.target.value)}
-                          className="rounded-lg border border-brd bg-bg-card px-3 py-1.5 text-sm font-bold text-txt2 focus:border-g1 focus:outline-none disabled:opacity-70"
+                          className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-bold text-label-neutral focus:border-inverse-bg focus:outline-none disabled:opacity-70"
                         >
                           {GUESS_OPTIONS[lang].map((o) => (
                             <option key={o.value} value={o.value}>
@@ -1869,8 +1872,8 @@ function RealSensorLab({
                         </select>
                         {graded && (
                           <span
-                            className={`inline-flex items-center gap-1 text-xs font-extrabold ${
-                              correct ? "text-g1" : "text-red"
+                            className={`inline-flex items-center gap-1 text-xs font-bold ${
+                              correct ? "text-label-normal" : "text-red"
                             }`}
                           >
                             {correct ? (
@@ -1895,16 +1898,16 @@ function RealSensorLab({
                       setGraded(true);
                     }}
                     disabled={!allGuessed}
-                    className="mt-4 bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
+                    className="mt-4 bg-inverse-bg text-lime-80 font-bold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40"
                   >
                     {pick(lang, "채점하기", "Grade it")}
                   </button>
                 ) : (
                   <div className="mt-4 space-y-3" style={{ animation: "fadeIn 0.3s ease-out" }}>
-                    <p className="text-base font-extrabold text-g1">
+                    <p className="text-base font-bold text-label-normal">
                       {pick(lang, `${score} / ${GPIO_PINS.length} 맞혔어요`, `You got ${score} / ${GPIO_PINS.length} correct`)}
                     </p>
-                    <p className="text-sm text-txt2 leading-relaxed">
+                    <p className="text-sm text-label-neutral leading-[1.4]">
                       {lang === "en" ? (
                         <>
                           What a pin does is decided by <b>what is connected to it (the wiring)</b> and{" "}
@@ -1927,7 +1930,7 @@ function RealSensorLab({
                         safeRemove(gradedKey);
                         setGraded(false);
                       }}
-                      className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-g3"
+                      className="text-xs font-bold text-label-alternative border border-line rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-line"
                     >
                       <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                       {pick(lang, "기록 지우고 다시 하기", "Clear and try again")}
@@ -1954,7 +1957,7 @@ function RealSensorLab({
       content: (
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
               <StepTitle n={1}>{pick(lang, "값을 직접 움직여 보기", "Move the values yourself")}</StepTitle>
               <div className="mb-3">
                 <FlowDiagram
@@ -1967,7 +1970,7 @@ function RealSensorLab({
                   pingKey={ping}
                 />
               </div>
-              <ul className="text-sm text-txt2 space-y-1.5">
+              <ul className="text-sm text-label-neutral space-y-1.5">
                 <li className="flex items-start gap-1.5">
                   <Wind className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{pick(lang, "온습도 센서에 입김을 2~3초 불어요 → 습도 곡선이 올라가요.", "Breathe on the temp/humidity sensor for 2–3 seconds → the humidity curve rises.")}</span>
@@ -2005,9 +2008,9 @@ function RealSensorLab({
       content: (
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
               <StepTitle n={1}>{pick(lang, "원격 제어 3종", "Three remote controls")}</StepTitle>
-              <p className="text-sm text-txt2 leading-relaxed mb-3">
+              <p className="text-sm text-label-neutral leading-[1.4] mb-3">
                 {lang === "en" ? (
                   <>
                     Each button changes{" "}
@@ -2028,8 +2031,8 @@ function RealSensorLab({
                 <button
                   onClick={toggleLed}
                   disabled={ledPending}
-                  className={`font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 ${
-                    device?.led_on ? "bg-bg-main border-2 border-brd text-txt2" : "bg-g1 text-white"
+                  className={`font-bold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 ${
+                    device?.led_on ? "bg-bg-alt border-2 border-line text-label-neutral" : "bg-inverse-bg text-lime-80"
                   }`}
                 >
                   {device?.led_on ? (
@@ -2045,8 +2048,8 @@ function RealSensorLab({
                   )}
                 </button>
                 <span
-                  className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                    device?.led_on ? "bg-[#FFF3C4] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
+                  className={`text-xs font-bold px-3 py-1.5 rounded-full ${
+                    device?.led_on ? "bg-[#FFF3C4] text-[#B45309]" : "bg-fill-normal text-label-alternative"
                   }`}
                 >
                   {ledPending
@@ -2058,7 +2061,7 @@ function RealSensorLab({
               </div>
               {ledMsg && (
                 <p
-                  className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
+                  className="mt-2 text-sm font-bold text-label-neutral leading-[1.4]"
                   style={{ animation: "fadeIn 0.3s ease-out" }}
                 >
                   {ledMsg}
@@ -2066,12 +2069,12 @@ function RealSensorLab({
               )}
 
               {/* 환기팬 토글 */}
-              <div className="mt-4 pt-4 border-t border-brd flex items-center gap-3 flex-wrap">
+              <div className="mt-4 pt-4 border-t border-line flex items-center gap-3 flex-wrap">
                 <button
                   onClick={toggleFan}
                   disabled={fanPending}
-                  className={`font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 ${
-                    device?.fan_on ? "bg-bg-main border-2 border-brd text-txt2" : "bg-g1 text-white"
+                  className={`font-bold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 ${
+                    device?.fan_on ? "bg-bg-alt border-2 border-line text-label-neutral" : "bg-inverse-bg text-lime-80"
                   }`}
                 >
                   <Fan
@@ -2081,8 +2084,8 @@ function RealSensorLab({
                   {device?.fan_on ? pick(lang, "환기팬 끄기", "Turn fan off") : pick(lang, "환기팬 켜기", "Turn fan on")}
                 </button>
                 <span
-                  className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                    device?.fan_on ? "bg-[#E9F2FC] text-[#2B6CB0]" : "bg-[#F2F2EE] text-txt3"
+                  className={`text-xs font-bold px-3 py-1.5 rounded-full ${
+                    device?.fan_on ? "bg-blue-95 text-primary-readable" : "bg-fill-normal text-label-alternative"
                   }`}
                 >
                   {fanPending
@@ -2094,7 +2097,7 @@ function RealSensorLab({
               </div>
               {fanMsg && (
                 <p
-                  className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
+                  className="mt-2 text-sm font-bold text-label-neutral leading-[1.4]"
                   style={{ animation: "fadeIn 0.3s ease-out" }}
                 >
                   {fanMsg}
@@ -2102,11 +2105,11 @@ function RealSensorLab({
               )}
 
               {/* 워터펌프 — 1회 급수 (pumpSec 초 후 보드가 스스로 멈춤) */}
-              <div className="mt-4 pt-4 border-t border-brd flex items-center gap-3 flex-wrap">
+              <div className="mt-4 pt-4 border-t border-line flex items-center gap-3 flex-wrap">
                 <button
                   onClick={runPump}
                   disabled={pumpPending || pumpOn || pumpChecking || !pumpSupported}
-                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+                  className="bg-inverse-bg text-lime-80 font-bold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <Droplets className="w-4 h-4 shrink-0" />
                   {pumpOn && pumpNoResponse
@@ -2116,8 +2119,8 @@ function RealSensorLab({
                       : pick(lang, `물 주기 (펌프 ${pumpSec}초)`, `Water (pump ${pumpSec}s)`)}
                 </button>
                 <span
-                  className={`text-xs font-extrabold px-3 py-1.5 rounded-full ${
-                    pumpOn && !pumpNoResponse ? "bg-[#E9F2FC] text-[#2B6CB0]" : pumpOn ? "bg-[#FFF8E7] text-[#B45309]" : "bg-[#F2F2EE] text-txt3"
+                  className={`text-xs font-bold px-3 py-1.5 rounded-full ${
+                    pumpOn && !pumpNoResponse ? "bg-blue-95 text-primary-readable" : pumpOn ? "bg-[#FFF8E7] text-[#B45309]" : "bg-fill-normal text-label-alternative"
                   }`}
                 >
                   {pumpPending
@@ -2134,14 +2137,14 @@ function RealSensorLab({
               {pumpMsg && (
                 <p
                   role="status"
-                  className="mt-2 text-sm font-bold text-txt2 leading-relaxed"
+                  className="mt-2 text-sm font-bold text-label-neutral leading-[1.4]"
                   style={{ animation: "fadeIn 0.3s ease-out" }}
                 >
                   {pumpMsg}
                 </p>
               )}
               {!pumpSupported && (
-                <p className="mt-2 text-sm font-bold text-[#B45309] leading-relaxed">
+                <p className="mt-2 text-sm font-bold text-[#B45309] leading-[1.4]">
                   {pick(
                     lang,
                     "펌프는 데이터베이스 준비(migration-002) 후에 쓸 수 있어요. 선생님께 알려주세요.",
@@ -2150,7 +2153,7 @@ function RealSensorLab({
                 </p>
               )}
 
-              <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
+              <p className="mt-3 text-[11px] text-label-alternative leading-[1.4]">
                 {lang === "en" ? (
                   <>
                     The pump waters for <b>only {pumpSec} seconds at a time</b> and stops on its own. The
@@ -2213,14 +2216,15 @@ function RealSensorLab({
   ];
 
   return (
-    <StationShell room={room} state={state}>
+    <StationShell room={room} state={state} pageHeader={
       <StationTitle
         step={3}
-        emoji={<Thermometer className="w-8 h-8 text-g1" />}
+        emoji={<Thermometer className="w-8 h-8 text-label-normal" />}
         title={pick(lang, "IoT 센서 연결: 실물 보드", "Connect an IoT sensor: real board")}
         sub={pick(lang, "내 자리의 진짜 스마트팜 보드가 보내는 값이에요", "Readings sent by the real smart farm board at your seat")}
         active={active}
       />
+    }>
 
       {/* 세부 단계 위저드 — 한 화면에 한 단계씩 (위치는 방별 저장, 폴링은 계속 돈다)
           ⑥ SQL 조회를 건너뛰지 않게 출구는 마지막 단계의 끝 버튼 하나뿐이다 */}
@@ -2241,7 +2245,7 @@ function RealSensorLab({
       <div className="mt-8">
         <button
           onClick={onSwitchVirtual}
-          className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-g3"
+          className="text-xs font-bold text-label-alternative border border-line rounded-xl px-4 py-2 inline-flex items-center gap-1.5 hover:border-line"
         >
           <FlaskConical className="w-3.5 h-3.5 shrink-0" />
           {pick(lang, "체험 모드로 전환 (시뮬레이션 실습)", "Switch to practice mode (simulation practice)")}
@@ -2428,8 +2432,8 @@ function VirtualSensorLab({
 
   // 전원이 꺼진 채 뒤 단계에 오면(새로고침·연결 해제 뒤) 보여줄 빈 상태 안내
   const powerGuard = (
-    <div className="bg-bg-card rounded-2xl p-5 sm:p-6 shadow-sm">
-      <p className="text-sm sm:text-base text-txt3">
+    <div className="bg-surface rounded-xl p-5 sm:p-6 shadow-none">
+      <p className="text-sm sm:text-base text-label-alternative">
         {pick(lang, "먼저 이전 단계에서 센서 보드 전원을 켜야 해요.", "First, turn on the sensor board's power in the previous step.")}
       </p>
     </div>
@@ -2450,7 +2454,7 @@ function VirtualSensorLab({
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
             <ConceptCard
-              emoji={<RadioTower className="w-5 h-5 text-g1" />}
+              emoji={<RadioTower className="w-5 h-5 text-label-normal" />}
               title={pick(lang, "센서 값은 어떻게 앱까지 올까요?", "How does a sensor reading reach the app?")}
             >
               {lang === "en" ? (
@@ -2505,29 +2509,29 @@ function VirtualSensorLab({
           </div>
 
           <aside className="space-y-4 min-w-0">
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
               <div
                 className={`rounded-xl p-4 border-2 transition ${
-                  power ? "border-g3 bg-g5" : "border-brd bg-bg-main"
+                  power ? "border-line bg-lime-95" : "border-line bg-bg-alt"
                 }`}
                 style={power ? { animation: "simPulse 2s ease-in-out infinite" } : undefined}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     {power ? (
-                      <Power className="w-6 h-6 text-g1 shrink-0" />
+                      <Power className="w-6 h-6 text-label-normal shrink-0" />
                     ) : (
-                      <PowerOff className="w-6 h-6 text-txt3 shrink-0" />
+                      <PowerOff className="w-6 h-6 text-label-alternative shrink-0" />
                     )}
                     <div>
-                      <p className="text-sm font-extrabold">{pick(lang, "ESP32 보드", "ESP32 board")}</p>
-                      <p className="text-xs font-mono text-txt3">device_id: {deviceId}</p>
+                      <p className="text-sm font-bold">{pick(lang, "ESP32 보드", "ESP32 board")}</p>
+                      <p className="text-xs font-mono text-label-alternative">device_id: {deviceId}</p>
                     </div>
                   </div>
                   <button
                     onClick={() => powerOn(!power)}
-                    className={`px-4 py-2 rounded-xl text-sm font-extrabold transition ${
-                      power ? "bg-bg-card border border-brd text-txt2" : "bg-g1 text-white"
+                    className={`px-4 py-2 rounded-xl text-sm font-bold transition ${
+                      power ? "bg-surface border border-line text-label-neutral" : "bg-inverse-bg text-lime-80"
                     }`}
                   >
                     {power ? pick(lang, "전원 끄기", "Turn power off") : pick(lang, "전원 켜기", "Turn power on")}
@@ -2537,9 +2541,9 @@ function VirtualSensorLab({
             </div>
 
             {/* 실물 전용 활동 안내 — 체험 모드에서는 잠겨 있다 */}
-            <div className="rounded-2xl bg-bg-main border border-dashed border-brd p-4 flex items-start gap-2.5">
-              <Lock className="w-4 h-4 text-txt3 shrink-0 mt-0.5" />
-              <p className="text-xs text-txt2 leading-relaxed">
+            <div className="rounded-xl bg-bg-alt border border-dashed border-line p-4 flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-label-alternative shrink-0 mt-0.5" />
+              <p className="text-xs text-label-neutral leading-[1.4]">
                 {didRealWork ? (
                   lang === "en" ? (
                     <>
@@ -2574,7 +2578,7 @@ function VirtualSensorLab({
                     setAuto(false);
                     resetDetective();
                   }}
-                  className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2"
+                  className="text-xs font-bold text-label-alternative border border-line rounded-xl px-4 py-2"
                 >
                   {pick(lang, "연결 해제", "Disconnect")}
                 </button>
@@ -2603,7 +2607,7 @@ function VirtualSensorLab({
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
             {/* 슬라이더 */}
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
               <StepTitle n={1}>{pick(lang, "센서가 재는 값 (직접 조절)", "What the sensor measures (adjust it yourself)")}</StepTitle>
               <div className="space-y-4">
                 <div>
@@ -2624,10 +2628,10 @@ function VirtualSensorLab({
                 <div>
                   <div className="flex justify-between text-sm font-bold mb-1">
                     <span className="inline-flex items-center gap-1">
-                      <Droplet className="w-4 h-4 text-blue shrink-0" />
+                      <Droplet className="w-4 h-4 text-primary-readable shrink-0" />
                       {pick(lang, "습도", "Humidity")}
                     </span>
-                    <span className="text-blue">{hum}%</span>
+                    <span className="text-primary-readable">{hum}%</span>
                   </div>
                   <input
                     type="range" min={0} max={100} step={1} value={hum}
@@ -2639,20 +2643,20 @@ function VirtualSensorLab({
                 <div>
                   <div className="flex justify-between text-sm font-bold mb-1">
                     <span className="inline-flex items-center gap-1">
-                      <Droplets className="w-4 h-4 text-g1 shrink-0" />
+                      <Droplets className="w-4 h-4 text-label-normal shrink-0" />
                       {pick(lang, "토양수분", "Soil moisture")}
                     </span>
-                    <span className="text-g1">{soil}%</span>
+                    <span className="text-label-normal">{soil}%</span>
                   </div>
                   <input
                     type="range" min={0} max={100} step={1} value={soil}
                     aria-label={pick(lang, "토양수분 (0~100퍼센트)", "Soil moisture (0-100 percent)")}
                     onChange={(e) => setSoil(+e.target.value)}
-                    className="w-full accent-g1"
+                    className="w-full accent-inverse-bg"
                   />
                 </div>
               </div>
-              <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
+              <p className="mt-3 text-[11px] text-label-alternative leading-[1.4]">
                 {lang === "en" ? (
                   <>
                     Soil moisture measures how wet the soil is (not the air) and is the{" "}
@@ -2668,7 +2672,7 @@ function VirtualSensorLab({
             </div>
 
             {/* 전송 */}
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
               <StepTitle n={2}>{pick(lang, "측정값 전송하기", "Send the reading")}</StepTitle>
               <div className="mb-3">
                 <FlowDiagram
@@ -2685,7 +2689,7 @@ function VirtualSensorLab({
                 <button
                   onClick={() => send()}
                   disabled={detBusy}
-                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+                  className="bg-inverse-bg text-lime-80 font-bold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <Send className="w-4 h-4 shrink-0" />
                   {pick(lang, "측정값 1회 전송", "Send one reading")}
@@ -2693,8 +2697,8 @@ function VirtualSensorLab({
                 <button
                   onClick={() => setAuto((a) => !a)}
                   disabled={detBusy}
-                  className={`font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                    auto ? "bg-red text-white" : "bg-g3 text-g1"
+                  className={`font-bold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                    auto ? "bg-red text-white" : "bg-lime-80 text-label-normal"
                   }`}
                 >
                   {auto ? (
@@ -2712,14 +2716,14 @@ function VirtualSensorLab({
                 <button
                   onClick={() => send(true)}
                   disabled={detBusy}
-                  className="bg-bg-main border-2 border-brd text-txt2 font-bold text-sm px-5 py-2.5 rounded-xl hover:border-g3 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+                  className="bg-bg-alt border-2 border-line text-label-neutral font-bold text-sm px-5 py-2.5 rounded-xl hover:border-line disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <Droplets className="w-4 h-4 shrink-0" />
                   {pick(lang, "물 주기 (토양수분 ↑)", "Water it (soil moisture ↑)")}
                 </button>
               </div>
               {detBusy && (
-                <p className="mt-2 text-[11px] text-txt3">
+                <p className="mt-2 text-[11px] text-label-alternative">
                   {pick(lang, "탐정 게임이 끝나면 다시 쓸 수 있어요.", "Usable again once the detective game ends.")}
                 </p>
               )}
@@ -2772,8 +2776,8 @@ function VirtualSensorLab({
       ) : (
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
-            <div className="bg-bg-card rounded-2xl p-5 shadow-sm">
-              <p className="text-sm text-txt2 leading-relaxed mb-3">
+            <div className="bg-surface rounded-xl p-5 shadow-none">
+              <p className="text-sm text-label-neutral leading-[1.4] mb-3">
                 {lang === "en" ? (
                   <>
                     The app sends several readings automatically. Find on the graph on the right
@@ -2790,7 +2794,7 @@ function VirtualSensorLab({
               {detPhase === "idle" && (
                 <button
                   onClick={startDetective}
-                  className="bg-g1 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
+                  className="bg-inverse-bg text-lime-80 font-bold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
                 >
                   <Search className="w-4 h-4 shrink-0" />
                   {pick(lang, "탐정 시작", "Start detective")}
@@ -2798,8 +2802,8 @@ function VirtualSensorLab({
               )}
 
               {detPhase === "running" && (
-                <div className="rounded-xl border-2 border-g3 bg-g5 p-4">
-                  <p className="text-sm font-bold text-g1">
+                <div className="rounded-xl border-2 border-line bg-lime-95 p-4">
+                  <p className="text-sm font-bold text-label-normal">
                     {pick(lang, `측정값을 보내는 중… (${detSamples.length}/${DET_TOTAL})`, `Sending readings… (${detSamples.length}/${DET_TOTAL})`)}
                   </p>
                 </div>
@@ -2820,7 +2824,7 @@ function VirtualSensorLab({
                         key={s.seq}
                         onClick={() => pickGuess(s.seq)}
                         title={s.time}
-                        className="py-2 rounded-lg text-sm font-extrabold bg-bg-main border-2 border-brd text-txt2 hover:border-g3 hover:text-g1 transition active:scale-[0.97]"
+                        className="py-2 rounded-lg text-sm font-bold bg-bg-alt border-2 border-line text-label-neutral hover:border-line hover:text-label-normal transition active:scale-[0.97]"
                       >
                         {s.seq}
                       </button>
@@ -2834,12 +2838,12 @@ function VirtualSensorLab({
                   <div
                     className={`rounded-xl p-4 border-2 ${
                       detCorrect
-                        ? "border-g3 bg-g5 text-g1"
+                        ? "border-line bg-lime-95 text-label-normal"
                         : "border-red bg-[#FDECEC] text-red"
                     }`}
                     style={{ animation: "fadeIn 0.3s ease-out" }}
                   >
-                    <p className="text-sm font-extrabold flex items-center gap-1.5">
+                    <p className="text-sm font-bold flex items-center gap-1.5">
                       {detExact ? (
                         pick(lang, `정답: ${spikeSeq}번째에서 습도가 확 튀었어요`, `Correct: humidity spiked on reading #${spikeSeq}`)
                       ) : detCorrect ? (
@@ -2852,13 +2856,13 @@ function VirtualSensorLab({
                         pick(lang, `오답: 실제로 튄 건 ${spikeSeq}번째예요`, `Wrong: it actually spiked on #${spikeSeq}`)
                       )}
                     </p>
-                    <p className="text-xs mt-1 text-txt2">
+                    <p className="text-xs mt-1 text-label-neutral">
                       {pick(lang, `내가 고른 순번: ${guess}번째`, `Your pick: #${guess}`)}
                     </p>
                   </div>
                   <button
                     onClick={startDetective}
-                    className="mt-3 bg-g3 text-g1 font-extrabold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
+                    className="mt-3 bg-lime-80 text-label-normal font-bold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition inline-flex items-center gap-1.5"
                   >
                     <RotateCcw className="w-4 h-4 shrink-0" />
                     {pick(lang, "다시 하기", "Try again")}
@@ -2866,7 +2870,7 @@ function VirtualSensorLab({
                 </>
               )}
 
-              <p className="mt-3 text-[11px] text-txt3 leading-relaxed">
+              <p className="mt-3 text-[11px] text-label-alternative leading-[1.4]">
                 {pick(
                   lang,
                   "실제 농장에서 이상치는 고장·이상의 신호예요.",
@@ -2925,14 +2929,15 @@ function VirtualSensorLab({
   ];
 
   return (
-    <StationShell room={room} state={state}>
+    <StationShell room={room} state={state} pageHeader={
       <StationTitle
         step={3}
-        emoji={<Thermometer className="w-8 h-8 text-g1" />}
+        emoji={<Thermometer className="w-8 h-8 text-label-normal" />}
         title={pick(lang, "IoT 센서 연결", "Connect an IoT sensor")}
         sub={pick(lang, "온도·습도·토양수분 센서 값을 실시간으로 전송해요", "Send temperature, humidity, and soil moisture readings in real time")}
         active={active}
       />
+    }>
 
       {banner && <div className="mt-4 mb-1">{banner}</div>}
 

@@ -8,8 +8,10 @@ import { resetRoomFully } from "@/lib/resetLocal";
 import { diagCellText, noteDisplay, REGION_EN, SKY_EN } from "./displayMaps";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
 import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
-import { getLang, useLang, fmtTime } from "@/lib/lang";
+import { getLang, useLang, fmtTime, pick } from "@/lib/lang";
 import {
+  Check,
+  ArrowUpRight,
   CloudSun,
   Search,
   Thermometer,
@@ -73,7 +75,7 @@ const COPY = {
     roomAria: (r: string) => `${r}번 방`,
     hubTitle: "스마트팜 실습실",
     hubDesc: (
-      <>4단계를 연결해 보드가 스스로 판단하게 만들고, <b className="text-g1">AI 성능 대결</b>에서 내 AI를 겨뤄요.</>
+      <>4단계를 연결해 보드가 스스로 판단하게 만들고, <b className="text-label-normal">AI 성능 대결</b>에서 내 AI를 겨뤄요.</>
     ),
     credit: "본 교육 프로그램 제작 · 이주원",
     completion: "AI 성능 대결까지",
@@ -107,7 +109,7 @@ const COPY = {
     roomAria: (r: string) => `Room ${r}`,
     hubTitle: "Smart Farm Lab",
     hubDesc: (
-      <>Connect the 4 steps so the board decides for itself, then test your AI in the <b className="text-g1">AI performance battle</b>.</>
+      <>Connect the 4 steps so the board decides for itself, then test your AI in the <b className="text-label-normal">AI performance battle</b>.</>
     ),
     credit: "Program created by Lee Juwon",
     completion: "To the AI battle",
@@ -142,28 +144,28 @@ function RoomEntryScreen({ onSelect }: { onSelect: (room: string) => void }) {
         <LangToggle />
       </div>
       <div className="w-full max-w-2xl text-center">
-        <div className="flex items-center justify-center gap-2 font-extrabold text-g1 mb-6">
+        <div className="flex items-center justify-center gap-2 font-bold text-label-normal mb-6">
           <Sprout className="w-6 h-6 shrink-0" />
           <span className="text-base">{c.labName}</span>
         </div>
-        <h1 className="text-3xl font-extrabold mb-2">
+        <h1 className="text-3xl font-bold mb-2">
           {/* 좁은 화면에서 두 줄로 접힐 때 아랫줄이 더 길게 끊기도록 뒷부분을 묶는다 */}
           {c.entryHeading}
         </h1>
-        <p className="text-sm text-txt2 mb-8">{c.entrySub}</p>
+        <p className="text-sm text-label-neutral mb-8">{c.entrySub}</p>
         <div className="grid grid-cols-5 gap-3 max-w-md mx-auto">
           {ROOMS.map((r) => (
             <button
               key={r}
               onClick={() => onSelect(r)}
               aria-label={c.roomAria(r)}
-              className="h-16 rounded-2xl text-xl font-extrabold bg-bg-card border border-brd text-txt2 hover:border-g3 hover:text-g1 active:scale-[0.97] transition"
+              className="h-16 rounded-xl text-xl font-bold bg-surface border border-line text-label-neutral hover:border-line hover:text-label-normal active:scale-[0.97] transition"
             >
               {r}
             </button>
           ))}
         </div>
-        <p className="mt-8 text-xs text-txt3">{c.entryFoot}</p>
+        <p className="mt-8 text-xs text-label-alternative">{c.entryFoot}</p>
       </div>
     </main>
   );
@@ -208,13 +210,14 @@ export default function ControlHubPage() {
     );
   return (
     <LabShell
+      pageHeader={<p className="text-2xl font-bold text-label-strong">{pick(lang, "대시보드", "Dashboard")}</p>}
       right={
         <>
           <RoomBadge room={room} />
           <TeacherCheckButton room={room} state={state} />
           <Link
             href="/control/quiz"
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-g1 bg-white border-2 border-g1 px-3.5 py-1.5 rounded-full whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-label-normal bg-white border-2 border-inverse-bg px-3.5 py-1.5 rounded-full whitespace-nowrap"
           >
             <Flag className="w-4 h-4" /> {c.quiz}
           </Link>
@@ -227,31 +230,32 @@ export default function ControlHubPage() {
           다른 화면에는 안 뜨는 사각지대가 있었다. */}
 
       {/* 상단: 방 선택 + 진행도 */}
-      <section className="bg-bg-card rounded-3xl p-6 lg:p-7 mb-7 shadow-sm">
+      <div className="grid items-stretch gap-3 xl:grid-cols-[minmax(260px,0.8fr)_minmax(0,2fr)]">
+      <section className="flex min-w-0 flex-col rounded-xl bg-lime-80 p-5 xl:min-h-[640px]">
         {/* 두 단: 왼쪽 글은 남는 폭을 다 쓰고, 오른쪽 280px 은 진행률·주 버튼.
             예전에는 글을 max-w-[560px] 로 묶어 첫 문단(592px)이 넓은 화면에서도 「스스로 /
             판단하게」로 꺾였고 가운데 약 300px 가 비었다 (2026-10-16 화면 점검). 이제 쓸 수 있는
             폭은 1024 에서 604px, 1280 이상 780px 이라 한 줄에 든다. lg 미만은 한 단으로 쌓는다. */}
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+        <div className="flex flex-1 flex-col justify-between gap-12">
           <div className="min-w-0">
             <h1
               ref={hubHeadingRef}
               tabIndex={-1}
-              className="text-2xl font-extrabold mb-1.5 focus:outline-none"
+              className="text-2xl font-bold mb-1.5 focus:outline-none"
             >
               {c.hubTitle}
             </h1>
-            <p className="text-sm text-txt2 leading-relaxed">{c.hubDesc}</p>
-            <p className="mt-2.5 text-xs font-bold text-txt3">{c.credit}</p>
+            <p className="text-sm font-medium text-label-neutral leading-[1.4]">{c.hubDesc}</p>
+            <p className="mt-2.5 text-xs font-medium text-label-neutral">{c.credit}</p>
           </div>
           <div className="min-w-0">
             <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-              <span className="text-g1">{c.completion}</span>
-              <span className="text-txt2">{done} / 4</span>
+              <span className="text-label-normal">{c.completion}</span>
+              <span className="text-xl font-bold text-label-normal">{done} / 4</span>
             </div>
-            <div className="h-2.5 rounded-full bg-g5 overflow-hidden">
+            <div className="h-2 rounded-full bg-surface overflow-hidden">
               <div
-                className="h-full bg-g3 transition-all duration-500"
+                className="h-full rounded-full bg-inverse-bg transition-all duration-500"
                 style={{ width: `${(done / 4) * 100}%` }}
               />
             </div>
@@ -262,7 +266,7 @@ export default function ControlHubPage() {
             {next && (
               <Link
                 href={next.href}
-                className="mt-3 inline-flex items-center text-base font-extrabold text-white bg-g1 px-5 py-2.5 rounded-xl active:scale-[0.98] transition"
+                className="mt-3 flex min-h-[52px] items-center justify-center rounded-lg bg-inverse-bg px-5 py-3 text-xl font-semibold text-lime-80 active:scale-[0.98] transition"
               >
                 {c.startStep(next.n)}
               </Link>
@@ -272,19 +276,22 @@ export default function ControlHubPage() {
 
         {/* 배정된 방 — 고정 표시 (학생용 변경 버튼 없음) */}
         <div className="mt-6 pt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="text-base font-extrabold text-g1">{c.roomLine(room)}</span>
+          <span className="text-base font-bold text-label-normal">{c.roomLine(room)}</span>
           {/* 교사용 방(0번)은 보드가 없다 */}
           {room !== TEACHER_ROOM && (
             <>
-              <span className="text-txt3">·</span>
-              <span className="text-sm font-mono font-bold text-txt2">{c.boardLine(room)}</span>
+              <span className="text-label-alternative">·</span>
+              <span className="text-sm font-mono font-bold text-label-neutral">{c.boardLine(room)}</span>
             </>
           )}
         </div>
       </section>
 
       {/* 4개 스테이션 */}
-      <section className="grid sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
+      <div className="min-w-0 space-y-3">
+      <section className="rounded-xl bg-surface p-5">
+        <h2 className="mb-3 text-base font-bold text-label-strong">{pick(lang, "실습 현황", "Activity overview")}</h2>
+        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 xl:grid-cols-4 gap-3">
         {STATIONS.map((s) => {
           const on = state.stations[s.key].active;
           // 다음에 할 STEP 은 테두리와 「다음」 배지만 — 채운 버튼은 위 주 버튼 하나뿐이다
@@ -293,38 +300,37 @@ export default function ControlHubPage() {
             <Link
               key={s.key}
               href={s.href}
-              className={`group bg-bg-card rounded-3xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition ${
-                isNext ? "ring-2 ring-g3" : ""
+              className={`group min-w-0 min-h-[157px] rounded-xl p-5 transition hover:-translate-y-0.5 ${
+                on ? "bg-blue-95 text-label-normal" : isNext ? "bg-inverse-bg text-inverse-label" : "bg-fill-normal text-label-neutral"
               }`}
             >
               <div className="flex items-center justify-between mb-3">
-                <s.Icon className="w-9 h-9 text-g1" />
+                <span className={`text-xs font-semibold tracking-normal ${isNext ? "text-lime-80" : on ? "text-primary-readable" : "text-label-neutral"}`}>STEP {s.n}</span>
+                {on ? <Check aria-hidden="true" className="h-8 w-8 shrink-0 rounded-full bg-primary p-1.5 text-white" /> : isNext ? <ArrowUpRight aria-hidden="true" className="h-8 w-8 shrink-0 rounded-full bg-lime-80 p-1.5 text-inverse-bg" /> : <s.Icon className="h-8 w-8 shrink-0 rounded-full bg-surface p-1.5 text-label-alternative" />}
                 <span
-                  className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 ${
-                    on ? "bg-g3 text-g1" : isNext ? "bg-g1 text-white" : "bg-[#F2F2EE] text-txt3"
-                  }`}
+                  className="sr-only"
                 >
                   {on ? c.connected : isNext ? c.nextBadge : c.notConnected}
                 </span>
               </div>
-              <p className="text-xs font-extrabold text-g1 mb-1">STEP {s.n}</p>
-              <h2 className="text-lg font-extrabold mb-1.5">{s.title[lang]}</h2>
-              <p className="text-sm text-txt3 whitespace-nowrap max-sm:whitespace-normal">{s.desc[lang]}</p>
-              <span className="inline-block mt-4 text-sm font-bold text-g1 group-hover:translate-x-0.5 transition-transform">
+              <h2 className="mt-6 text-base font-bold mb-1.5">{s.title[lang]}</h2>
+              <p className={`text-xs ${isNext ? "text-inverse-label" : "text-label-neutral"}`}>{s.desc[lang]}</p>
+              <span className={`inline-block mt-3 text-xs font-semibold group-hover:translate-x-0.5 transition-transform ${isNext ? "text-lime-80" : on ? "text-primary-readable" : "text-label-neutral"}`}>
                 {c.open}
               </span>
             </Link>
           );
         })}
+        </div>
       </section>
 
       {/* 실습용 데이터베이스 개요 */}
-      <section>
-        <div className="flex items-center gap-2 mb-3">
-          <Database className="w-5 h-5 text-g1 shrink-0" />
-          <h2 className="text-lg font-extrabold">{c.dbTitle}</h2>
+      <section className="min-w-0">
+        <div className="flex items-center gap-2 px-5 pt-3 mb-3">
+          <Database className="w-5 h-5 text-label-normal shrink-0" />
+          <h2 className="text-lg font-bold">{c.dbTitle}</h2>
         </div>
-        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid sm:grid-cols-2 gap-3">
           <SupabasePanel
             table="weather_cache"
             headerLabel="STEP 1"
@@ -403,7 +409,7 @@ export default function ControlHubPage() {
                 clearRoom();
               }
             }}
-            className="text-xs font-bold text-txt3 border border-brd rounded-xl px-4 py-2.5 hover:border-g3"
+            className="text-xs font-bold text-label-alternative border border-line rounded-xl px-4 py-2.5 hover:border-line"
           >
             {c.resetRoomBtn}
           </button>
@@ -414,12 +420,14 @@ export default function ControlHubPage() {
               (표는 학생 화면에 그리지 않는다). */}
           <Link
             href="/teacher"
-            className="text-xs font-bold text-txt3 px-3 py-2 hover:text-g1 underline underline-offset-2"
+            className="text-xs font-bold text-label-alternative px-3 py-2 hover:text-label-normal underline underline-offset-2"
           >
             {c.leaderboardLink}
           </Link>
         </div>
       </section>
+      </div>
+      </div>
     </LabShell>
   );
 }

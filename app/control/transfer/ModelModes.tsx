@@ -29,7 +29,7 @@ export function ModelModes({
   lang: Lang;
 }) {
   return (
-    <div role="group" aria-label={pick(lang, "학습 모드", "Training mode")} className="grid min-w-0 gap-2 sm:grid-cols-2">
+    <div role="group" aria-label={pick(lang, "학습 모드", "Training mode")} className="grid min-w-0 gap-1 rounded-lg bg-fill-normal p-1 sm:grid-cols-2 sm:max-w-[580px]">
       {MODES.map((m) => {
         const on = task === m.key;
         const acc = accuracy[m.key];
@@ -43,14 +43,14 @@ export function ModelModes({
             aria-describedby={`model-status-${m.key}`}
             disabled={disabled}
             onClick={() => onPick(m.key)}
-            className={`flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border-2 px-4 py-3 text-left disabled:cursor-not-allowed ${
-              on ? "border-g1 bg-g5 shadow-sm" : "border-brd bg-bg-card hover:border-g3"
+            className={`flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-left disabled:cursor-not-allowed ${
+              on ? "border-line bg-surface" : "border-transparent bg-fill-normal hover:bg-surface"
             }`}
           >
-            <span className={`min-w-0 text-base leading-snug text-pretty ${on ? "font-extrabold text-g1 underline decoration-2 underline-offset-4" : "font-bold text-txt2"}`}>{pick(lang, m.ko, m.en)}</span>
+            <span className={`min-w-0 text-xs leading-[1.4] text-pretty ${on ? "font-semibold text-label-normal" : "font-medium text-label-neutral"}`}>{pick(lang, m.ko, m.en)}</span>
             <span
               id={`model-status-${m.key}`}
-              className="text-xs font-medium leading-relaxed tabular-nums text-txt3"
+              className="text-xs font-medium leading-[1.4] tabular-nums text-label-alternative"
             >
               {exam ? pick(lang, `최종 ${exam.correct}/${exam.total}장 · 보류 ${exam.held}장`, `Final ${exam.correct}/${exam.total} · Hold ${exam.held}`) : acc != null ? pick(lang, `검증 ${acc}% · 최종 시험 전`, `Validation ${acc}% · Final exam pending`) : pick(lang, "모델 없음", "No model")}
             </span>

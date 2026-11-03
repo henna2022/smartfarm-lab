@@ -59,7 +59,7 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
     if (w !== "config") {
       const bare = w.split("=")[0];
       if (bare === "config" && w.length > bare.length)
-        return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`, `Put one space on each side of the equals sign (=). You typed: "${w}"`);
+        return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 잘못된 부분: 「${w}」`, `Put one space on each side of the equals sign (=). Wrong part: "${w}"`);
       const [tk, te] = gotClause(w);
       return m(`변수 이름은 config예요. ${tk}`, `The variable name is config. ${te}`);
     }
@@ -95,8 +95,8 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
         if (w === bare)
           return m("epochs 다음에는 콜론(:)을 붙여 써요(빈칸 없이): epochs:", "Put a colon (:) right after epochs, no space before it: epochs:");
         return m(
-          `콜론(:) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${w}」`,
-          `Add one space after the colon (:). You typed: "${w}"`
+          `콜론(:) 뒤에 빈칸 한 칸이 필요해요. 잘못된 부분: 「${w}」`,
+          `Add one space after the colon (:). Wrong part: "${w}"`
         );
       }
       const [tk, te] = gotClause(w);
@@ -127,8 +127,8 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
     const midComma = epochsTok.split(",");
     if (midComma.length > 1 && /^-?\d+$/.test(midComma[0]))
       return m(
-        `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${epochsWord}」`,
-        `Add one space after the comma (,). You typed: "${epochsWord}"`
+        `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 잘못된 부분: 「${epochsWord}」`,
+        `Add one space after the comma (,). Wrong part: "${epochsWord}"`
       );
     const [tk, te] = gotClause(epochsTok);
     return m(`epochs는 정수로 써요 (예: 15). ${tk}`, `Write epochs as a whole number (e.g. 15). ${te}`);
@@ -161,8 +161,8 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
         if (w === bare)
           return m("learningRate 다음에는 콜론(:)을 붙여 써요(빈칸 없이): learningRate:", "Put a colon (:) right after learningRate, no space before it: learningRate:");
         return m(
-          `콜론(:) 뒤에 빈칸 한 칸이 필요해요. 지금 입력: 「${w}」`,
-          `Add one space after the colon (:). You typed: "${w}"`
+          `콜론(:) 뒤에 빈칸 한 칸이 필요해요. 잘못된 부분: 「${w}」`,
+          `Add one space after the colon (:). Wrong part: "${w}"`
         );
       }
       const [tk, te] = gotClause(w);
@@ -180,13 +180,13 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
     // 끝 콤마(0.001,) — 값은 맞으므로 "숫자로 써요"가 아니라 콤마를 짚어준다
     if (/^-?\d*\.?\d+,$/.test(lrTok))
       return m(
-        `learningRate 값 뒤에는 콤마(,) 없이 빈칸 한 칸과 닫는 중괄호(})가 와요. 지금 입력: 「${lrTok}」`,
-        `No comma after the learningRate value: a space and the closing brace (}) come next. You typed: "${lrTok}"`
+        `learningRate 값 뒤에는 콤마(,) 없이 빈칸 한 칸과 닫는 중괄호(})가 와요. 잘못된 부분: 「${lrTok}」`,
+        `No comma after the learningRate value: a space and the closing brace (}) come next. Wrong part: "${lrTok}"`
       );
     if (/^-?\d*\.?\d+\}/.test(lrTok))
       return m(
-        `닫는 중괄호(}) 앞에 빈칸 한 칸이 필요해요. 지금 입력: 「${lrTok}」`,
-        `Add one space before the closing brace (}). You typed: "${lrTok}"`
+        `닫는 중괄호(}) 앞에 빈칸 한 칸이 필요해요. 잘못된 부분: 「${lrTok}」`,
+        `Add one space before the closing brace (}). Wrong part: "${lrTok}"`
       );
     const [tk, te] = gotClause(lrTok);
     return m(`learningRate는 숫자로 써요 (예: 0.001). ${tk}`, `Write learningRate as a number (e.g. 0.001). ${te}`);
@@ -208,7 +208,7 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
   if (s[iRef.i] !== ";") {
     if (s[iRef.i] === " ")
       return m("세미콜론(;)은 띄지 않고 중괄호 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;): put it right after the brace.");
-    return m(`마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`);
+    return m(`마지막은 세미콜론(;)이어야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`);
   }
   iRef.i += 1;
   if (iRef.i < s.length)
@@ -351,8 +351,8 @@ export function parseMetricCell(
         const w = word();
         if (prev === varName && w.startsWith("="))
           return m(
-            `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${varName}${w}」`,
-            `Put one space on each side of the equals sign (=). You typed: "${varName}${w}"`
+            `등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 잘못된 부분: 「${varName}${w}」`,
+            `Put one space on each side of the equals sign (=). Wrong part: "${varName}${w}"`
           );
         return m(
           `「${prev}」 뒤에 빈칸 한 칸이 필요해요.`,
@@ -450,7 +450,7 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
     if (w !== "threshold") {
       const bare = w.split("=")[0];
       if (bare === "threshold" && w.length > bare.length)
-        return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 지금 입력: 「${w}」`, `Put one space on each side of the equals sign (=). You typed: "${w}"`);
+        return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 잘못된 부분: 「${w}」`, `Put one space on each side of the equals sign (=). Wrong part: "${w}"`);
       const [tk, te] = gotClause(w);
       return m(`변수 이름은 threshold예요. ${tk}`, `The variable name is threshold. ${te}`);
     }
@@ -495,7 +495,7 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   if (s[iRef.i] !== ";") {
     if (s[iRef.i] === " ")
       return m("세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;): put it right after the number.");
-    return m(`마지막은 세미콜론(;)이어야 해요. 지금 입력: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). You typed: "${s.slice(iRef.i, iRef.i + 8)}"`);
+    return m(`마지막은 세미콜론(;)이어야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`);
   }
   iRef.i += 1;
   if (iRef.i < s.length)
