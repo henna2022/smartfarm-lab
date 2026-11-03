@@ -586,7 +586,7 @@
 <span class="flow-chip">STEP 1 날씨</span><span class="flow-arrow">›</span>
 <span class="flow-chip">STEP 2 잎 모델</span><span class="flow-arrow">›</span>
 <span class="flow-chip rest">휴식</span><span class="flow-arrow">›</span>
-<span class="flow-chip">딸기 모델 · 카메라 판정</span><span class="flow-arrow">›</span>
+<span class="flow-chip">딸기 모델(선택) · 카메라 판정</span><span class="flow-arrow">›</span>
 <span class="flow-chip">STEP 3 센서 · 보드</span><span class="flow-arrow">›</span>
 <span class="flow-chip">STEP 4 자동화</span><span class="flow-arrow">›</span>
 <span class="flow-chip goal">AI 성능 대결</span><span class="flow-arrow">›</span>
@@ -595,7 +595,7 @@
 <table class="doc-table step-table">
 <tr><th>STEP</th><th>학생이 하는 일</th><th>진행도가 오르는 때</th></tr>
 <tr><td><b>1</b> 공공데이터 날씨</td><td><span class="chip-code">.env.local</span> 한 줄을 쳐서 기상청 날씨를 받습니다</td><td>날씨 카드를 받으면</td></tr>
-<tr><td><b>2</b> AI 비전 학습</td><td>잎 질병 AI와 딸기 익음 AI를 학습시키고, 모드마다 그 AI로 웹캠 사진 한 장을 판정합니다</td><td>잎이나 딸기 카메라 판정을 한 모드라도 마치면</td></tr>
+<tr><td><b>2</b> AI 비전 학습</td><td>잎 질병 AI를 학습시키고 그 AI로 웹캠 사진 한 장을 판정합니다(딸기 익음 AI는 부가 활동, 선택)</td><td>잎이나 딸기 카메라 판정을 한 모드라도 마치면</td></tr>
 <tr><td><b>3</b> IoT 센서</td><td>실물 보드의 측정값을 받고, SQL로 LCD·핀을 바꾸고 측정값을 읽습니다</td><td>첫 측정값을 받으면</td></tr>
 <tr><td><b>4</b> 미니 캡스톤 자동화</td><td>기준값 세 개를 정하면 보드가 스스로 LED·환기팬·펌프를 움직입니다</td><td>자동화를 켜고 기준값을 바꿔 저장하면</td></tr>
 </table>
@@ -882,7 +882,7 @@
 <span class="step-label">STEP 2 · AI 비전 학습 (잎 질병 · 딸기 익음)</span>
 <ul class="dot-list">
 <li><b>잎 질병 10단계</b>:<div class="stage-grid"><div class="stage-cell">① 견본 데이터</div><div class="stage-cell">② 내 사진 찍기</div><div class="stage-cell">③ 시험 문제</div><div class="stage-cell">④ 학습</div><div class="stage-cell">⑤ 시험 평가</div><div class="stage-cell">⑥ 데이터 실험</div><div class="stage-cell">⑦ 판단보류 실험</div><div class="stage-cell">⑧ 진단</div><div class="stage-cell">⑨ 편향 찾기</div><div class="stage-cell">⑩ 카메라 판정</div></div></li>
-<li><b>딸기 익음 6단계</b>: ①~⑤는 잎과 같고 ⑥이 카메라 판정입니다. 데이터 실험 · 판단보류 실험 · 진단 · 편향 찾기는 잎에만 있습니다.</li>
+<li><b>딸기 익음 6단계(부가 활동, 선택)</b>: ①~⑤는 잎과 같고 ⑥이 카메라 판정입니다. 데이터 실험 · 판단보류 실험 · 진단 · 편향 찾기는 잎에만 있습니다.</li>
 </ul>
 </div>
 </div>
@@ -908,7 +908,7 @@
 </div>
 <ul class="dot-list">
 <li><b>① 견본</b>: 잎은 건강한 잎 · 병해 잎 각 100장(모두 200장), 딸기는 덜 익음 · 반쯤 익음 · 다 익음 각 100장(모두 300장). 불러오기는 보통 PC 잎 약 30초 · 딸기 약 1분</li>
-<li><b>② 내 사진(선택)</b>: 잎은 내 모종 4장까지, 딸기는 진짜 열매 단계마다 2장까지 더하고, 찍지 않아도 다음이 열립니다. 화면을 채우게 가까이 찍고, 5번 연속 막히면 견본으로 계속합니다.</li>
+<li><b>② 내 사진(선택)</b>: 잎은 모종 잎을 보고 건강한 잎 · 병해 잎을 골라 클래스마다 4장까지, 딸기는 진짜 열매 단계마다 2장까지 더하고, 찍지 않아도 다음이 열립니다. 화면을 채우게 가까이 찍고, 5번 연속 막히면 견본으로 계속합니다.</li>
 <li><b>③ 세 묶음</b>: 클래스마다 견본 100장을 학습 60 · 검증 15 · 시험 25장으로 나눕니다(찍은 ② 내 사진은 학습 쪽). 「학습 사진으로 공부하고, 검증 사진으로 설정을 고르고, 시험 사진은 마지막에 한 번만 봐요.」</li>
 <li><b>다음 버튼 잠금(잎)</b>: ① 5장 ③ 시험 1 · 검증 1 · 학습 3장 ④ 학습 끝 ⑤ 채점 끝 ⑥ 실험 ①-A 1회 ⑦ 기준 한 번 바꾸기(슬라이더 또는 −·+, 0.1% 단위)</li>
 <li><b>⑤ 참고 수치</b>: 90번 학습 평균 시험 정확도 잎 93%(84~100%) · 딸기 92%(82.7~100%), 아래 줄에 「…이 범위 안이에요.」 등</li>
@@ -929,7 +929,7 @@
 <span class="step-label">③ 세 묶음 · 13장</span>
 <div class="capture-card cap-auto">
 <img alt="③ 세 묶음 띠. 학습 124장, 검증 30장, 시험 50장과 안내 한 줄" src="../guide-img/cap/cap-yolo-split.png"/>
-<p class="capture-caption">화면 예시 · 내 사진 4장을 찍은 잎 화면(학습 120 + 내 사진 4 · 검증 30 · 시험 50). 딸기는 학습 180(내 사진을 찍으면 6장 더) · 검증 45 · 시험 75</p>
+<p class="capture-caption">화면 예시 · 건강한 잎 4장을 찍은 잎 화면(학습 120 + 내 사진 4 · 검증 30 · 시험 50). 딸기는 학습 180(내 사진을 찍으면 클래스마다 2장까지 더) · 검증 45 · 시험 75</p>
 </div>
 <span class="step-label">⑤ 시험 평가 · 잎 · 18장</span>
 <div class="capture-card cap-auto">
@@ -976,7 +976,7 @@
 <li>그 모드의 모델만 판정합니다(잎 ⑩은 잎 모델, 딸기 ⑥은 딸기 모델). 모델이 없으면 「잎 질병 모델을 ⑤ 평가까지 마치면 판정할 수 있어요.」처럼 알려 줍니다</li>
 <li>모델을 저장하면 앞 단계(잎 ⑨ · 딸기 ⑤) 아래 버튼이 <span class="chip-btn">카메라 판정하기 ›</span>로 바뀌어 바로 옵니다</li>
 <li><span class="chip-btn">웹캠 켜기</span> → <span class="chip-btn">촬영 · 판정</span>, camera_frames 표에 판정마다 한 줄씩 쌓입니다(지금 모드의 줄만 보임)</li>
-<li>한 모드만 마쳐도 「잎 질병 모드를 마쳤어요. STEP 2를 마쳤어요.」와 진행도 2/4(모드 버튼에 「· 마침」). 다른 모드가 아직이면 <span class="chip-btn">딸기 익음 모드로 가기</span>가 함께 뜹니다(하고 싶을 때만)</li>
+<li>한 모드만 마쳐도 「잎 질병 모드를 마쳤어요. STEP 2를 마쳤어요.」와 진행도 2/4(모드 버튼에 「· 마침」). 다른 모드가 아직이면 <span class="chip-btn">딸기 익음 모드도 해 보기(선택)</span>(딸기를 먼저 마쳤다면 <span class="chip-btn">잎 질병 모드로 가기</span>)가 함께 뜹니다. 끝 단추 <span class="chip-btn">STEP 2 끝 · STEP 3로 ›</span>는 STEP 3 화면으로 바로 갑니다</li>
 </ol>
 <div class="capture-card cap-auto">
 <img alt="딸기 모드 카메라 판정 결과. 딸기 익음 모델의 단계, 신뢰도와 익음 점수, 아래 camera_frames 표" src="../guide-img/cap/cap-yolo-camera.png"/>
@@ -1191,7 +1191,7 @@
 <span class="flow-chip goal">③ 대결 시작하기</span><span class="flow-arrow">›</span>
 <span class="flow-chip">점수 · 순위</span>
 </div>
-<div class="capture-card cap-auto" data-max-width="140">
+<div class="capture-card cap-auto" data-max-width="136">
 <img alt="AI 성능 대결 규칙 화면. ① 시험지, 채점, 판단보류 기준, 순위 네 줄과 내 AI 성능 검토하기 안내, 아래 ② 내 AI 성능 검토하기 버튼 ③ 대결 시작하기 버튼" src="../guide-img/cap/cap-battle-intro.png"/>
 <p class="capture-caption">① 규칙(시험지 · 채점 · 판단보류 기준 · 순위)<br/>② 「내 AI 성능 검토하기」: 검토 화면 ③ 「대결 시작하기」: 대결 화면</p>
 </div>
@@ -1210,7 +1210,7 @@
 <div class="page-inner">
 <div class="chapter-head"><span class="chapter-chip">4.</span><span class="chapter-title">화면 구성: 내 AI 성능 검토하기</span></div>
 <div class="hairline"></div>
-<div class="capture-card cap-auto" data-max-width="144">
+<div class="capture-card cap-auto" data-max-width="134">
 <img alt="내 AI 성능 검토하기 화면. 위 ① 남은 시간과 대결 시작하기, ② 잎 모델 딸기 모델 탭, 왼쪽 설정(판단보류 기준, 반복 횟수, 학습률, 예비 사진, 카메라로 더 찍기)과 ③ 다시 학습하고 평가하기 · 기준만 바꿔 다시 평가하기 버튼, 오른쪽 ④ 대결에 쓰는 모델 점수, 평가 사진 판정, ⑤ 검토 기록 1회차 STEP 2 모델" src="../guide-img/cap/cap-tune.png"/>
 <p class="capture-caption">화면 예시 · <span class="chip-code">/control/battle/tune</span>(34-a장), 들어온 직후 1회차 채점 뒤 잎 모델 탭<br/>① 남은 시간 ② 잎 · 딸기 탭 ③ 학습 · 평가 버튼 두 개<br/>④ 대결에 쓰는 모델 점수 ⑤ 검토 기록(1회차 「STEP 2 모델」)</p>
 </div>
@@ -1232,7 +1232,7 @@
 <li>④ 「대결에 쓰는 모델」의 「n점 / 100점」을 봅니다. 두 번째 평가부터 「이번 평가」 칸에 「맞힘 a · 판단보류 b · 틀림 c」가 나옵니다</li>
 </ol>
 <ul class="dot-list">
-<li><b>평가 사진</b>: 잎 20장(건강 10 · 병해 10) · 딸기 15장(단계마다 5). 학습 견본과 대결 시험지에 없는 사진으로, STEP 2의 검증 사진과 같은 역할입니다(⑤ 시험 평가와 다름). 채점은 대결과 같습니다. 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림</li>
+<li><b>평가 사진</b>: 잎 21장(건강 10 · 병해 10 · 잎·딸기가 아닌 사진 1) · 딸기 16장(단계마다 5 · 잎·딸기가 아닌 사진 1). 학습 견본과 대결 시험지에 없는 사진으로, STEP 2의 검증 사진과 같은 역할입니다(⑤ 시험 평가와 다름). 채점은 대결과 같습니다. 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림</li>
 <li><b>저장</b>: 최고 점수를 넘을 때만 「최고 점수를 넘어 대결에 쓰는 모델로 저장했어요.」 모델이 STEP 2와 같은 자리에 판단보류 기준과 함께 저장되고, 대결은 그 기준으로 판정합니다. 넘지 못하면 「최고 점수를 넘지 못해 대결에 쓰는 모델은 그대로예요.」</li>
 <li><b>⑤ 검토 기록</b>(회차 · 모델 · 기준 · 점수): 「대결 모델」 표시가 붙은 줄이 대결에 쓰는 모델입니다</li>
 <li><b>① 남은 시간 m:ss</b>: 선생님이 정한 시간(3~15분, 6장)을 그 PC가 처음 연 때부터 셉니다. 새로고침해도 이어지고, 날이 바뀌면 새로 시작합니다</li>
@@ -1274,15 +1274,15 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <div class="hairline"></div>
 <span class="step-label">대결 화면 · /control/battle · 34장</span>
 <ul class="dot-list">
-<li><b>시험지</b>: 학습에 쓰지 않은 잎 10장 · 딸기 9장. 모든 방이 같은 사진입니다.</li>
-<li><b>점수</b>: 맞힘 10 · 판단보류 7 · 틀림 0, 190점 만점을 100점 만점으로 환산해 소수 둘째 자리까지 보입니다. 방마다 최고 점수가 순위표에 남습니다.</li>
+<li><b>시험지</b>: 학습에 쓰지 않은 잎 11장 · 딸기 10장. 모든 방이 같은 사진이고, 시험지마다 잎·딸기가 아닌 사진이 1장 섞여 있습니다.</li>
+<li><b>점수</b>: 맞힘 10 · 판단보류 7 · 틀림 0, 210점을 100점 만점으로 환산해 소수 둘째 자리까지 보입니다. 잎·딸기가 아닌 사진은 판단보류해야 7점이라 최고 97.14점이고 100점은 나오지 않습니다. 방마다 최고 점수가 순위표에 남습니다.</li>
 <li><b>들어오는 길</b>: 규칙 화면 ③ 또는 검토 화면 위쪽의 「대결 시작하기」</li>
 </ul>
 <ol class="steps mt-4">
 <li>자리 코드 4자리 → <span class="chip-btn">코드 확인</span>. 「7번 방으로 확인됐어요.」가 뜨면 그날 그 PC에서는 다시 넣지 않습니다</li>
-<li><span class="chip-btn">대결 시작</span>: 내 잎 모델과 딸기 모델이 19장을 한 장씩 판정합니다(「판정 중 n / 19」)</li>
+<li><span class="chip-btn">대결 시작</span>: 내 잎 모델과 딸기 모델이 21장을 한 장씩 판정합니다(「판정 중 n / 21」)</li>
 <li>점수와 사진마다 ○ 맞힘 · △ 판단보류 · × 틀림. 정답 낱말은 나오지 않습니다</li>
-<li>모델을 바꿨으면 <span class="chip-btn">다시 도전</span>(선택). 제한 시간 안에 내 AI 성능 검토하기에서 모델이 바뀐 뒤에 합니다. STEP 2로 돌아가 다시 학습하지 않습니다. 같은 모델로 다시 누르면 같은 점수입니다. 시험지가 19장이라 한두 장 차이는 운이 섞이고, 여러 번 도전한 최고 점수에는 시험지에 맞춘 점수도 섞입니다</li>
+<li>모델을 바꿨으면 <span class="chip-btn">다시 도전</span>(선택). 제한 시간 안에 내 AI 성능 검토하기에서 모델이 바뀐 뒤에 합니다. STEP 2로 돌아가 다시 학습하지 않습니다. 같은 모델로 다시 누르면 같은 점수입니다. 시험지가 21장이라 한두 장 차이는 운이 섞이고, 여러 번 도전한 최고 점수에는 시험지에 맞춘 점수도 섞입니다</li>
 </ol>
 <div class="capture-card cap-auto">
 <img alt="AI 성능 대결 위 자리 코드 칸. 7번 방 코드 입력 칸과 코드 확인 버튼" src="../guide-img/cap/cap-room-code.png"/>
@@ -1335,7 +1335,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <div class="share-row"><span class="share-name">도입 · 접속</span><span class="share-ch">01~05장</span><span class="share-track"><span class="share-bar" style="width:16.7%"></span></span><span class="share-pct">약 5%</span></div>
 <div class="share-row"><span class="share-name">STEP 1 공공데이터 날씨</span><span class="share-ch">06~10장</span><span class="share-track"><span class="share-bar" style="width:16.7%"></span></span><span class="share-pct">약 5%</span></div>
 <div class="share-row core"><span class="share-name">STEP 2 잎 모델</span><span class="share-ch">11~22장</span><span class="share-track"><span class="share-bar" style="width:100.0%"></span></span><span class="share-pct">약 30%</span></div>
-<div class="share-row"><span class="share-name">STEP 2 딸기 모델 · 카메라 판정</span><span class="share-ch">23~25장</span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
+<div class="share-row"><span class="share-name">STEP 2 딸기 모델(선택) · 카메라 판정</span><span class="share-ch">23~25장</span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
 <div class="share-row"><span class="share-name">STEP 3 실물 보드</span><span class="share-ch">26~30장</span><span class="share-track"><span class="share-bar" style="width:66.7%"></span></span><span class="share-pct">약 20%</span></div>
 <div class="share-row"><span class="share-name">STEP 4 자동화</span><span class="share-ch">31~33장</span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
 <div class="share-row"><span class="share-name">AI 성능 대결 · 검토</span><span class="share-ch">34·34-a장</span><span class="share-track"><span class="share-bar" style="width:33.3%"></span></span><span class="share-pct">약 10%</span></div>
@@ -1371,7 +1371,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <ol class="steps">
 <li>먼저 여유를 쓰고, 그래도 모자라면 위 표의 1번부터 차례로 자릅니다. 그 자리에서 줄이고, 다음 구간에서 만회하지 않습니다</li>
 <li>점검은 네 번(괄호는 수업 시간 대비 누적 비중, 이때 수업 시간이 이 비중보다 많이 지났으면 밀린 것): 16장 실험 ④를 시작할 때(수업 시간의 약 27%) · 잎 모델을 마치고 쉬기 전(약 40%) · STEP 3를 시작할 때(약 55%) · STEP 4를 마칠 때(약 85%)</li>
-<li>자르지 않는 것: 설명 블록, 「한 걸음 더」(21 · 30 · 33장), 22장 편향 찾기, 23장 진짜 딸기 촬영, 24장 카메라 판정</li>
+<li>자르지 않는 것: 설명 블록, 「한 걸음 더」(21 · 30 · 33장), 22장 편향 찾기, 24장 카메라 판정(23장 딸기 모델은 선택)</li>
 <li>수업이 짧게 잡힌 날은 별도 판을 만들지 않고 이 순서로 줄입니다. 길게 잡힌 날은 남는 시간을 여유로 씁니다</li>
 </ol>
 </div>
@@ -1623,7 +1623,7 @@ STEP 2 ⑤는 검토와 같은 자리에 저장하므로 검토한 모델이 바
 <tr><td><b>날씨가 체험 모드로만</b></td><td>서버 키 · 네트워크 문제(학생 잘못 아님). 그대로 진행.</td></tr>
 <tr><td class="table-section" colspan="2" style="background:var(--g5); color:var(--g1); font-weight:700;">STEP 2 · AI 비전</td></tr>
 <tr><td><b>「AI 엔진 준비 중…」이 오래 감</b></td><td>20초 뒤 뜨는 <span class="nowrap">「AI 엔진 다시 받기」</span>. F5는 다운로드를 처음부터 다시 함.</td></tr>
-<tr><td><b>② 사진 없이 다음이 열림</b></td><td>정상. 내 사진은 선택(잎 4장까지, 딸기 단계마다 2장까지). 「…화면을 채우게 다시 찍어요.」면 가까이 다시. 5번 연속 막히면 견본으로 이어 가라는 안내가 뜸.</td></tr>
+<tr><td><b>② 사진 없이 다음이 열림</b></td><td>정상. 내 사진은 선택(잎 클래스마다 4장까지, 딸기 단계마다 2장까지). 「…화면을 채우게 다시 찍어요.」면 가까이 다시. 5번 연속 막히면 견본으로 이어 가라는 안내가 뜸.</td></tr>
 <tr><td><b>진단이 판단보류</b></td><td>정상. 신뢰도 75% 미만이거나 학습 범위 밖이면 답하지 않음. 잎(열매)이 화면을 채우게, 밝게 다시.</td></tr>
 <tr><td><b>결과가 지워지고 「다시 학습해요」</b></td><td>정상. ③에서 시험 사진을 바꾸면 이전 학습 · 평가가 무효. 같은 사진으로 비교하려면 ③을 그대로 둠.</td></tr>
 <tr><td><b>견본 불러오기가 오래 걸림</b></td><td>기기 시간이라 기다림. 보통 PC 잎 약 30초 · 딸기 약 1분, 느린 PC 잎 약 2분 · 딸기 약 4분.</td></tr>
