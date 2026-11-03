@@ -8,7 +8,8 @@ import { getRoomSession } from "@/lib/v2/roomSession";
 // ━━━ 입장 화면의 「학교·기관 수업인가요?」 → 수업 코드 → /k/코드 (reference/FIRST_PAGE.md) ━━━
 //   ▸ 학교 API 를 부르지 않는다. 형식만 보고 /k/코드 로 이동하면, 기관이 없을 때의
 //     안내는 /k 화면이 이미 보여 준다(e2e/personal-connection.spec.ts 가 개인 화면의 학교 API 호출을 막는다).
-//   ▸ 기관 코드는 supabase/v2/schema.sql institutions.code 와 같은 형식. 키트 코드(SF+32자)는 길이로 겹치지 않는다.
+//   ▸ 기관 코드는 supabase/v2/schema.sql institutions.code 와 같은 형식. 키트 코드는 하이픈 4-4(AB2C-DE34)로 적혀 있어
+//     하이픈이 있으면 키트 칸으로 안내한다. 하이픈 없이 넣은 8자는 수업 코드 형식과 겹쳐 /k 로 간다.
 const INST_CODE = /^[a-z0-9]{3,12}$/;
 
 /** 오늘 이 브라우저에 들어간 기관·방(브라우저 저장소만 읽는다) */
@@ -53,7 +54,7 @@ export function ClassCodeEntry({ open, onToggle }: { open: boolean; onToggle: ()
           const raw = value.trim();
           const code = raw.toLowerCase();
           if (INST_CODE.test(code)) router.push(`/k/${code}`);
-          else setError(/^sf/i.test(raw) ? "kit" : "format");
+          else setError(/^[a-z0-9]{4}-[a-z0-9]{4}$/i.test(raw) ? "kit" : "format");
         }}
       >
         <label htmlFor={`${panelId}-code`}>수업 코드</label>

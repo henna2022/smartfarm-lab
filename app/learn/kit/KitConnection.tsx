@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowRight, Cable, Check, KeyRound, LoaderCircle, Radio, ShieldCheck, Wifi } from "lucide-react";
 import { KitSerial, supportsSerial, validateWifi } from "@/lib/personal/serial";
-import { KIT_CODE_PATTERN, kitIsOnline, normalizeKitCode, type KitSession } from "@/lib/personal/types";
+import { formatKitCode, KIT_CODE_PATTERN, kitIsOnline, normalizeKitCode, type KitSession } from "@/lib/personal/types";
 import styles from "./connection.module.css";
 
 export async function api(method = "GET", body?: object) {
@@ -55,9 +55,9 @@ export function KitConnection() {
   const step = !device ? 0 : online && !usbReady ? 3 : usbReady ? 2 : 1;
   async function enterCode(event: React.FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
-    if (!KIT_CODE_PATTERN.test(normalizeKitCode(code))) { setError("SF로 시작하는 키트 연결코드 전체를 입력해 주세요."); return; }
+    if (!KIT_CODE_PATTERN.test(normalizeKitCode(code))) { setError("키트 연결코드 8자리 전체를 입력해 주세요."); return; }
     setBusy("키트 확인 중");
-    try { await api("POST", { code }); setCode(""); await refresh(); }
+    try { await api("POST", { code: normalizeKitCode(code) }); setCode(""); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "연결을 다시 시도해 주세요."); }
     finally { setBusy(""); }
   }
@@ -139,8 +139,8 @@ export function KitConnection() {
       {session?.configured === false && <p className={styles.info} role="status">개인 키트 연결 서비스를 준비 중이에요. 키트 준비와 학습 미션은 지금도 이용할 수 있어요.</p>}
       {!device && <form onSubmit={enterCode} className={styles.form}>
         <label className="field-label" htmlFor="kit-code">키트 연결코드</label>
-        <p id="kit-code-help" className={styles.hint}>키트에 동봉된 카드의 코드를 입력하세요. 학교용 방 번호와는 달라요.</p>
-        <input id="kit-code" className="learn-input" type="password" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={50} placeholder="SF-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" value={code} onChange={e => setCode(e.target.value)} aria-describedby="kit-code-help" disabled={!!busy}/>
+        <p id="kit-code-help" className={styles.hint}>키트에 동봉된 카드의 8자리 코드를 입력하세요. 학교용 방 번호와는 달라요.</p>
+        <input id="kit-code" className="learn-input" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} placeholder="XXXX-XXXX" value={code} onChange={e => setCode(formatKitCode(e.target.value))} aria-describedby="kit-code-help" disabled={!!busy}/>
         <button className="learn-primary" disabled={!!busy || !session?.configured} type="submit">내 키트 확인<ArrowRight size={17}/></button>
       </form>}
       {device && <>

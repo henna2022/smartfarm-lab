@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const deviceId = "348e09bd-528b-4651-895a-b78d4c008bb0";
-const code = `SF${"A".repeat(32)}`;
+const code = "AB2CDE34";
 const forbidden = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page }) => {
@@ -26,8 +26,10 @@ test("개인 세션 API는 다른 출처와 잘못된 입력을 DB 호출 전에
     const response = await request.fetch("/api/personal/session", { method, headers: { origin: "https://other.example" }, data: { code } });
     expect(response.status()).toBe(403);
   }
-  const malformed = await request.post("/api/personal/session", { headers, data: { code: "SF123" } });
-  expect(malformed.status()).toBe(400);
+  for (const bad of ["AB2C", "AB0CDE1O", `SF${"A".repeat(32)}`]) { // 짧음, 카드에 없는 글자, 옛 SF 형식
+    const malformed = await request.post("/api/personal/session", { headers, data: { code: bad } });
+    expect(malformed.status()).toBe(400);
+  }
   const array = await request.post("/api/personal/session", { headers, data: [] });
   expect(array.status()).toBe(400);
   const invalidJSON = await request.post("/api/personal/session", { headers: { ...headers, "content-type": "application/json" }, data: "{" });
@@ -119,6 +121,19 @@ test("코드만 입력해 개인 키트를 확인하고 브라우저 연결을 �
   expect(JSON.parse(writes[0])).toEqual({ code });
   await expect(page.getByText("키트 신호를 기다리고 있어요", { exact: true })).toBeVisible();
   await expect(page.locator('input[type="email"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "이 브라우저에서 연결 해제" }).click();
+  await expect(page.getByLabel("키트 연결코드", { exact: true })).toBeVisible();
+});
+
+test("시험용 키트 코드(PERSONAL_TEST_KIT_CODE)는 개인 DB 없이 개인 화면을 열고 해제한다", async ({ page }) => {
+  const kitCode = process.env.PERSONAL_TEST_KIT_CODE;
+  test.skip(!kitCode, "dev 서버에 PERSONAL_TEST_KIT_CODE 가 있어야 한다");
+  await page.goto("/");
+  await page.getByLabel("키트 연결코드", { exact: true }).fill(kitCode!.toLowerCase().replace("-", ""));
+  await page.getByRole("button", { name: "내 키트 확인" }).click();
+  await expect(page.getByRole("heading", { name: "오늘은 어떤 발견을 해볼까요?" })).toBeVisible();
+  await page.goto("/learn/kit");
+  await expect(page.getByRole("heading", { name: "시험용 키트" })).toBeVisible();
   await page.getByRole("button", { name: "이 브라우저에서 연결 해제" }).click();
   await expect(page.getByLabel("키트 연결코드", { exact: true })).toBeVisible();
 });

@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 // ━━━ 입장 화면: 개인은 키트 연결코드 → 개인 화면, 학교·기관은 수업 코드 → /k/코드 (reference/FIRST_PAGE.md) ━━━
 //   입장 화면은 학교 API 를 부르지 않는다. 이동한 뒤 /k 화면이 부르는 기관 조회만 목으로 받는다.
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-const KIT = "SF0123456789ABCDEF0123456789ABCDEF";
+const KIT = "AB2C-DE34"; // 카드에 적힌 그대로(4-4). 서버로는 하이픈 없이 간다
 
 async function watchSchoolApi(page: Page) {
   const calls: string[] = [];
@@ -43,8 +43,28 @@ test("키트 연결코드가 맞아야 개인 화면이 열린다", async ({ pag
   await page.getByLabel("키트 연결코드", { exact: true }).fill(KIT);
   await page.getByRole("button", { name: "내 키트 확인" }).click();
   await expect(page.getByRole("heading", { name: "어떤 식물을 키우고 있나요?" })).toBeVisible();
-  expect(JSON.parse(posts[0])).toEqual({ code: KIT });
+  expect(JSON.parse(posts[0])).toEqual({ code: "AB2CDE34" });
   expect(calls).toEqual([]); // 입장 화면·개인 화면은 학교 API 를 부르지 않는다
+});
+
+test("키트 연결코드는 소문자·하이픈 없음·공백도 4-4로 맞추고, 0·O·1·I·L이 든 코드는 보내지 않는다", async ({ page }) => {
+  const posts = await kitSession(page, false);
+  await page.goto("/");
+  const input = page.getByLabel("키트 연결코드", { exact: true });
+  await input.fill(" ab2c de34 ");
+  await expect(input).toHaveValue("AB2C-DE34");
+  await input.fill("ab2cde34xyz"); // 8자 넘게 붙여 넣어도 8자에서 자른다
+  await expect(input).toHaveValue("AB2C-DE34");
+
+  await input.fill("AB0C-DE1O"); // 카드에 없는 글자(0·1·O)
+  await page.getByRole("button", { name: "내 키트 확인" }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("8자리 전체를 입력");
+  expect(posts).toEqual([]);
+
+  await input.fill("ab2cde34");
+  await page.getByRole("button", { name: "내 키트 확인" }).click();
+  await expect(page.getByRole("heading", { name: "어떤 식물을 키우고 있나요?" })).toBeVisible();
+  expect(posts.map((p) => JSON.parse(p))).toEqual([{ code: "AB2CDE34" }]);
 });
 
 test("학교·기관은 수업 코드로 /k/코드에 가고, 키트 코드·잘못된 형식은 그 자리에서 안내한다", async ({ page }) => {

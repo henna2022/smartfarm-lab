@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Manufacture one personal kit. Never prints codes/tokens; files are private by default.
-import { randomBytes, randomUUID, createHash, X509Certificate } from "node:crypto";
+import { randomBytes, randomInt, randomUUID, createHash, X509Certificate } from "node:crypto";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import nextEnv from "@next/env";
@@ -24,8 +24,10 @@ try {
   const name = option("--name") || "나의 스마트팜";
   if (name.length > 40 || !name.trim()) throw new Error("Kit name must be 1–40 characters.");
   const id = randomUUID(); const token = randomBytes(32).toString("hex");
-  const code = `SF${randomBytes(16).toString("hex").toUpperCase()}`;
-  const displayed = `SF-${code.slice(2).match(/.{8}/g).join("-")}`;
+  // 8자리, 0·O·1·I·L 제외 31글자(lib/personal/types.ts KIT_CODE_PATTERN). 카드에는 4-4로 적는다.
+  const alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+  const code = Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join("");
+  const displayed = `${code.slice(0, 4)}-${code.slice(4)}`;
   const row = { id, name, code_hash: hash(code), token_hash: hash(token) };
   const directory = resolve("personal/secrets", id);
   await mkdir(directory, { recursive: true, mode: 0o700 });
