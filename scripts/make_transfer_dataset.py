@@ -93,7 +93,8 @@ def check():
         assert key not in seen, f'Duplicate source: {key}'
         seen.add(key)
     manifest=json.loads((ROOT/'public/train-samples/manifest.json').read_text())
-    assert all(len(manifest[c])==100 and len(set(manifest[c]))==100 for c in CLASSES)
+    # 딸기 익음은 2026-11-04부터 원래 견본 100장 + 검수 사진(scripts/make_sample_embeddings.mjs 참고)
+    assert all(len(set(manifest[c]))==len(manifest[c]) and (len(manifest[c])==100 or c in FRUITS and len(manifest[c])>100) for c in CLASSES)
     exam=json.loads((ROOT/'public/final-exam/manifest.json').read_text())
     assert exam['version']==json.loads(SELECTION.read_text())['version']
     for mode,n in [('leaf',100),('ripeness',120)]:
