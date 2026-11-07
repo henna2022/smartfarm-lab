@@ -89,6 +89,16 @@
   .slide { animation: none; }
 }
 
+@media (min-width: 641px) and (min-height: 600px) {
+  .image {
+    /* Reserve 32px outside + 48px padding + 52px topbar + 148.8px copy + 68px actions. */
+    max-height: calc(100dvh - 349px);
+    width: auto;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+}
+
 @media (max-width: 640px) {
   .panel { padding: 12px 16px 20px; }
   .copy { margin-top: 20px; }
