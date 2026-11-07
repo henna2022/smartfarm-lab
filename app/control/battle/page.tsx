@@ -391,7 +391,7 @@ export default function BattlePage() {
         <p role="status" className="font-medium py-10 text-center text-txt3">{c.loading}</p>
       ) : locked ? (
         <div className="rounded-xl bg-surface p-5">
-          <h1 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h1>
+          <h2 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h2>
           <p className="font-medium mb-4 text-xs leading-[1.4] text-txt2">{c.lockedBody(done)}</p>
           <Link href="/control" className="min-h-10 inline-flex items-center rounded-lg bg-primary-normal px-4 py-2 text-sm font-semibold text-label-on-primary">
             {c.lockedLink}
@@ -400,9 +400,9 @@ export default function BattlePage() {
       ) : (
         <>
           <div className="rounded-xl bg-surface p-5">
-            <h1 className="mb-1.5 flex items-center gap-2 text-2xl font-bold">
+            <h2 className="mb-1.5 flex items-center gap-2 text-2xl font-bold">
               <Swords className="h-6 w-6 text-g1" /> {c.title}
-            </h1>
+            </h2>
             <p className="font-medium text-xs leading-[1.4] text-txt2">{open ? c.info : room === TEACHER_ROOM && eduConfigured() ? c.teacherRoom : c.noDb}</p>
           </div>
           {open && (

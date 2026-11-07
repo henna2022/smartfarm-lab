@@ -712,9 +712,9 @@ function Tune({ room, c, lang, testMode }: { room: string; c: C; lang: Lang; tes
       <div className="min-w-0 break-keep rounded-xl bg-surface p-5 sm:p-5">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 break-keep">
-            <h1 className="mb-3 flex items-center gap-2 text-balance text-2xl font-bold">
+            <h2 className="mb-3 flex items-center gap-2 text-balance text-2xl font-bold">
               <FlaskConical className="h-6 w-6 shrink-0 text-g1" /> {c.title}
-            </h1>
+            </h2>
             {counts && <p className="font-medium break-keep text-pretty text-xs leading-[1.4] text-txt2">{c.desc(counts.leaf, counts.ripeness)}</p>}
           </div>
           <div className="order-first flex shrink-0 flex-wrap items-center gap-2 sm:order-none sm:flex-col sm:items-end">
@@ -780,7 +780,7 @@ export default function BattleTunePage() {
         <p role="status" className="font-medium py-10 text-center text-txt3">{c.loading}</p>
       ) : locked ? (
         <div className="rounded-xl bg-surface p-5">
-          <h1 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h1>
+          <h2 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h2>
           <p className="font-medium mb-4 break-keep text-pretty text-xs leading-[1.4] text-txt2">{c.lockedBody(done)}</p>
           <Link href="/control" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-lg bg-primary-normal px-4 py-2 text-sm font-semibold text-label-on-primary">
             {c.lockedLink}
@@ -788,7 +788,7 @@ export default function BattleTunePage() {
         </div>
       ) : teacherClosed ? (
         <div className="rounded-xl bg-surface p-5">
-          <h1 className="mb-1.5 text-2xl font-bold">{c.title}</h1>
+          <h2 className="mb-1.5 text-2xl font-bold">{c.title}</h2>
           <p className="font-medium break-keep text-pretty text-xs leading-[1.4] text-txt2">{c.teacherRoom}</p>
         </div>
       ) : (

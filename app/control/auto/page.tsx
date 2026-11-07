@@ -329,6 +329,7 @@ function AutoLab({
     <StationShell room={room} state={state}>
       <div className="max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex min-w-0 flex-col gap-5 sm:gap-6 break-keep">
         <StationTitle
+          as="h2"
           step={4}
           emoji={<Bot className="w-8 h-8 text-g1" aria-hidden="true" />}
           title={pick(lang, "미니 캡스톤 자동화", "Mini capstone: automation")}

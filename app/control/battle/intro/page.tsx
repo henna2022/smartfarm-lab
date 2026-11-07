@@ -86,7 +86,7 @@ export default function BattleIntroPage() {
         <p role="status" className="font-medium py-10 text-center text-txt3">{c.loading}</p>
       ) : locked ? (
         <div className="rounded-xl bg-surface p-5">
-          <h1 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h1>
+          <h2 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h2>
           <p className="font-medium mb-4 text-xs leading-[1.4] text-txt2">{c.lockedBody(done)}</p>
           <Link href="/control" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-lg bg-primary-normal px-4 py-2 text-sm font-semibold text-label-on-primary">
             {c.lockedLink}
@@ -94,14 +94,14 @@ export default function BattleIntroPage() {
         </div>
       ) : room === TEACHER_ROOM && !testMode ? (
         <div className="rounded-xl bg-surface p-5">
-          <h1 className="mb-1.5 text-2xl font-bold">{c.title}</h1>
+          <h2 className="mb-1.5 text-2xl font-bold">{c.title}</h2>
           <p className="font-medium text-xs leading-[1.4] text-txt2">{c.teacherRoom}</p>
         </div>
       ) : (
         <div className="min-w-0 break-keep rounded-xl bg-surface p-5 sm:p-5">
-          <h1 className="mb-3 flex items-center gap-3 text-balance text-2xl font-bold">
+          <h2 className="mb-3 flex items-center gap-3 text-balance text-2xl font-bold">
             <Swords className="h-6 w-6 shrink-0 text-g1" /> {c.title}
-          </h1>
+          </h2>
           <p className="font-medium max-w-3xl text-pretty text-xs leading-[1.4] text-txt2">{c.lead}</p>
           <dl className="mt-7 grid gap-3">
             {c.rules.map(([k, v]) => (

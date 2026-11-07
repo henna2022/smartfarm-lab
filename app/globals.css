@@ -288,6 +288,8 @@ pre, code, .font-mono, :is(pre, code, .font-mono) :where(*) {
 .lab-code-cell :is(pre, textarea, .font-mono), .lab-code-view pre, .lab-main pre.font-mono { font-family: var(--font-mono), monospace; font-size: 13px; line-height: 1.5; }
 .lab-code-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--color-dark-bg-elevated); padding: 12px 16px; }
 .lab-code-actions > button:first-child { min-height: 28px; padding: 4px 12px; border-radius: 8px; font-size: 14px; line-height: 20px; }
+.lab-code-actions > button:not(:first-child) { color: var(--color-dark-label); border-color: var(--color-dark-label-assistive); }
+.lab-code-actions > button:not(:first-child):hover { background: var(--color-dark-bg-inset); }
 .lab-code-actions > [role=status] { color: var(--color-dark-accent-light); }
 .lab-code-running .lab-code-body { opacity: .8; }
 .lab-training-code { display: grid; gap: 16px; min-width: 0; }
@@ -337,6 +339,7 @@ pre, code, .font-mono, :is(pre, code, .font-mono) :where(*) {
 .lab-data-frame { flex: 1; min-height: 260px; min-width: 0; border: 1px dashed var(--color-sub-muted); border-radius: 8px; overflow: auto; }
 .lab-data-empty { height: 100%; min-height: 260px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: var(--color-label-subtitle); font-size: 14px; font-weight: 500; }
 .lab-data-empty svg { color: var(--color-icon-muted); }
+.lab-data-empty > [data-label]::after { content: attr(data-label); }
 .lab-data-frame > .bg-surface { padding: 0; }
 .lab-data-frame > .bg-surface > :first-child { display: none; }
 @media (min-width: 1024px) {

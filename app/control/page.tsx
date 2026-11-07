@@ -261,7 +261,7 @@ export default function ControlHubPage() {
               <div className="lab-data-heading"><h2>{pick(lang, "만들어지는 데이터", "Data being created")}</h2><span className="lab-storage-chip">{pick(lang, "저장 위치 : 이 PC", "Saved on this PC")}</span></div>
               <p className="lab-data-folder"><FolderIcon />{table}</p>
               <div className="lab-data-frame thin-scroll">
-                {state[table].length === 0 ? <div className="lab-data-empty"><InboxIcon aria-hidden="true" className="text-sub-muted" /><p aria-hidden="true" className="text-sub-muted text-sm font-semibold">{pick(lang, "아직 비어 있어요", "Nothing here yet")}</p><span className="sr-only">{pick(lang, "아직 비어 있어요", "Nothing here yet")}</span></div> :
+                {state[table].length === 0 ? <div className="lab-data-empty"><InboxIcon aria-hidden="true" className="text-sub-muted" /><p aria-hidden="true" data-label={pick(lang, "아직 비어 있어요", "Nothing here yet")} className="text-sub-muted text-sm font-semibold" /><span className="sr-only">{pick(lang, "아직 비어 있어요", "Nothing here yet")}</span></div> :
                   <SupabasePanel table={table} columns={columns[table]} rows={state[table]} maxRows={5} showInsert={false} format={(key, value, row) => {
                     if (table === "diagnoses") return diagCellText(key, value, lang, row);
                     if (key === "created_at") return fmtTime(value, lang);

@@ -410,12 +410,14 @@ function TestModeBannerBody() {
 
 // ━━━ 스테이션 헤더(제목 + 상태) ━━━
 export function StationTitle({
+  as: Heading = "h1",
   step,
   emoji,
   title,
   sub,
   active,
 }: {
+  as?: "h1" | "h2";
   step: number;
   emoji: React.ReactNode;
   title: string;
@@ -431,7 +433,7 @@ export function StationTitle({
         <span className="text-3xl">{emoji}</span>
         <div>
           <p className="text-xs font-bold text-label-normal">STEP {step}</p>
-          <h1 className="text-2xl font-bold leading-[1.4] text-label-strong">{shownTitle}</h1>
+          <Heading className="text-2xl font-bold leading-[1.4] text-label-strong">{shownTitle}</Heading>
           <p className="text-xs font-medium text-label-alternative mt-1">{sub}</p>
         </div>
       </div>

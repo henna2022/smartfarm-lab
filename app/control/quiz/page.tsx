@@ -330,7 +330,7 @@ export default function QuizPage() {
           <Flag className="w-8 h-8 text-g1 shrink-0" />
           <div>
             <p className="text-xs font-bold text-g1">{c.section}</p>
-            <h1 className="text-2xl font-bold leading-[1.4]">{c.title}</h1>
+            <h2 className="text-2xl font-bold leading-[1.4]">{c.title}</h2>
             <p className="font-medium text-xs text-txt2 mt-0.5">{c.intro}</p>
           </div>
         </div>

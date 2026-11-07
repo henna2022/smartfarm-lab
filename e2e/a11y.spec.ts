@@ -278,7 +278,7 @@ test.describe("axe-core 접근성 감사", () => {
     await page.route("**/rest/v1/sensor_readings**", (route) => route.fulfill({ json: [] }));
     await page.route("**/rest/v1/devices**", (route) => route.fulfill({ json: [] }));
     await page.goto("/control/auto");
-    await expect(page.getByRole("heading", { name: "미니 캡스톤 자동화" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "캡스톤 자동화", level: 2 })).toBeVisible();
     await expect(page.getByText("체험 모드", { exact: true })).toBeVisible();
     await scan(page, "08-auto-virtual");
   });
@@ -295,7 +295,7 @@ test.describe("axe-core 접근성 감사", () => {
       route.fulfill({ json: { rows: [{ room: 5, score: 120, leaf_score: 70, ripe_score: 50, correct: 12, held: 0, wrong: 7, updated_at: new Date().toISOString() }], max: { leaf: 100, ripeness: 90 } } })
     );
     await page.goto("/control/battle");
-    await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "AI 성능 대결", level: 2 })).toBeVisible();
     await scan(page, "09-battle-seeded");
   });
 
@@ -336,7 +336,7 @@ test.describe("axe-core 접근성 감사", () => {
 
     await page.route("**/api/battle", (route) => route.fulfill({ json: { rows: [], max: { leaf: 100, ripeness: 90 } } }));
     await page.goto("/control/battle");
-    await expect(page.getByRole("heading", { name: "AI performance battle" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "AI performance battle", level: 2 })).toBeVisible();
     await scan(page, "12-en-battle");
 
     await page.goto("/control/quiz");
