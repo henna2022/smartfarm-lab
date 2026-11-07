@@ -124,7 +124,7 @@ test.describe("axe-core 접근성 감사", () => {
     await lockRoom(page);
     // 평가 후 리더보드 upsert는 파일 상단 beforeEach 가 /api/score 에서 막는다
     await page.goto("/control/transfer");
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
     });
     const nextBtn = page.getByRole("button", { name: "다음" });

@@ -18,7 +18,7 @@
   color: var(--color-label-title);
   font-family: var(--font-sans);
   text-align: left;
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
 }
 
@@ -31,9 +31,9 @@
   overflow: hidden;
 }
 
-.panel { padding: 16px 32px 32px; }
-.topbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-.slide { animation: appear 140ms ease-out; }
+.panel { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); padding: 16px 32px 32px; }
+.topbar { flex-shrink: 0; display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.slide { min-height: 0; overflow-y: auto; overscroll-behavior: contain; animation: appear 140ms ease-out; }
 
 .image {
   display: block;
@@ -50,8 +50,8 @@
 .counter { margin: 0 0 12px; color: var(--color-primary-deep); font-size: 12px; font-weight: 600; line-height: 1.4; }
 .title { margin: 0; color: var(--color-label-title); font-size: 24px; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; }
 .description { margin: 12px 0 0; color: var(--color-label-subtitle); font-size: 14px; font-weight: 500; line-height: 1.8; }
-.description span { display: block; }
-.actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 28px; }
+.description span { display: block; text-wrap-style: balance; }
+.actions { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 28px; }
 .forward { display: flex; align-items: center; gap: 8px; }
 
 .button {

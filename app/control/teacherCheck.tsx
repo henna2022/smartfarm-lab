@@ -52,7 +52,7 @@ export function ProgressBadge({
           {index > 0 && <ChevronRightIcon className="lab-step-chevron" />}
           <span aria-current={here ? "location" : undefined} aria-disabled={!on && !here ? true : undefined} className={`lab-upper-step ${here ? "is-current" : on ? "is-done" : "is-todo"}`}>
             {on && !here && <span className="lab-state-mark"><CheckIcon /></span>}
-            <span className="tracking-normal">{index === 4 ? "FINAL" : `STEP ${index + 1}`}</span>{pick(lang, labels[index][0], labels[index][1])}
+            <span className="lab-upper-step-number">{index === 4 ? "FINAL" : `STEP ${index + 1}`}</span><span className="lab-upper-step-name">{pick(lang, labels[index][0], labels[index][1])}</span>
             <span className="sr-only">{on ? pick(lang, " 완료", " done") : pick(lang, " 미완료", " not yet")}</span>
           </span>
         </div>;

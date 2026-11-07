@@ -141,10 +141,14 @@ h1, h2, h3, h4 {
    @layer base 안에 두어야 whitespace-nowrap·truncate 같은 유틸리티가 이긴다 */
 @layer base {
   p, li, dd { text-wrap: pretty; }
+  /* Resolve em against each element’s own font size, not body’s 16px. */
+  :where(body *) { letter-spacing: -0.02em; }
+  /* Override preflight’s explicit inheritance on form controls in the same layer. */
+  button, input, select, optgroup, textarea, ::file-selector-button { letter-spacing: -0.02em; }
 }
 
 /* 코드·표 등 고정폭 영역은 자간 보정 제외 */
-pre, code, .font-mono {
+pre, code, .font-mono, :is(pre, code, .font-mono) :where(*) {
   letter-spacing: 0;
 }
 
@@ -226,18 +230,21 @@ pre, code, .font-mono {
 .lab-room-badge svg { color: var(--color-icon-active); }
 .lab-workspace, .lab-main { min-width: 0; background: var(--color-bg-page); }
 .lab-main { padding: 20px; }
-.lab-page-header { background: var(--color-surface); border-bottom: 1px solid var(--color-sub-normal); height: 95px; }
+.lab-page-header { background: var(--color-surface); height: 95px; }
 .lab-header-inner { padding: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 95px; }
 .lab-header-copy { min-width: 0; }
 .lab-header-copy h1, .lab-header-copy > p:first-child { margin: 0; font-size: 24px; font-weight: 700; line-height: 34px; color: var(--color-label-title); }
-.lab-header-subtitle { margin-top: 4px; font-size: 12px; line-height: 17px; font-weight: 500; color: var(--color-label-subtitle); }
+.lab-header-subtitle { margin-top: 4px; font-size: 12px; line-height: 17px; font-weight: 600; color: var(--color-label-subtitle); }
 .lab-header-inner > img { flex-shrink: 0; width: 122px; height: 45px; }
 .lab-header-copy .lab-station-title > :last-child, .lab-header-copy .lab-station-title > div > span, .lab-header-copy .lab-station-title p { display: none; }
 .lab-progress-panel { padding: 20px; border-radius: 12px; background: var(--color-surface); margin-bottom: 20px; }
 .lab-upper-steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lab-upper-step { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 29px; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.lab-upper-step, .lab-upper-step > span { letter-spacing: 0; }
+.lab-upper-step-number { font-weight: 600; }
 .lab-upper-step.is-done { padding-left: 8px; }
-.lab-upper-step.is-current::after { content: ''; position: absolute; top: calc(100% + 27px); left: calc(50% - 12px); border-left: 12px solid transparent; border-right: 12px solid transparent; border-bottom: 14px solid var(--color-surface); }
+.lab-upper-step.is-done .lab-upper-step-name { color: var(--color-label-strong); }
+.lab-upper-step.is-current::after { content: ''; position: absolute; top: calc(100% + 27px); left: 0; border-left: 14.7px solid transparent; border-right: 14.7px solid transparent; border-bottom: 19.8px solid var(--color-surface); }
 .lab-step-chevron { color: var(--color-sub-muted); flex-shrink: 0; }
 .is-done { background: var(--color-sub-normal); color: var(--color-label-strong); }
 .is-current { background: var(--color-primary-normal); color: var(--color-label-on-primary); }
@@ -246,19 +253,22 @@ pre, code, .font-mono {
 .is-current .lab-state-mark { background: var(--color-surface); color: var(--color-icon-brand); }
 .is-done .lab-state-mark { background: var(--color-primary-deep); color: var(--color-icon-on-primary); }
 .lab-upper-step .lab-state-mark { width: 16px; height: 16px; }
-.lab-upper-step .lab-state-mark svg { width: 16px; height: 16px; }
+.lab-upper-step .lab-state-mark svg { width: 12px; height: 12px; }
+.lab-wizard-card.is-done .lab-state-mark > svg { width: 18px; height: 18px; }
 .lab-wizard-nav { margin-bottom: 20px; padding: 20px; border-radius: 12px; background: var(--color-surface); }
 .lab-wizard-list { display: flex; gap: 8px; overflow-x: auto; }
 .lab-wizard-item { width: 111px; flex-shrink: 0; }
 .lab-wizard-list.is-compact .lab-wizard-item { width: 104.5px; }
 .lab-wizard-card { width: 100%; height: 104px; display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 8px; border-radius: 12px; padding: 12px; text-align: left; font-size: 16px; font-weight: 600; }
-.lab-wizard-card > span:first-child { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.lab-wizard-card > span:first-child { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 500; }
 .lab-wizard-card .lab-state-mark { width: 24px; height: 24px; }
 .lab-wizard-card.is-done > span:first-child, .lab-upper-step.is-done { color: var(--color-primary-strong); }
-.lab-wizard-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 20px; border-radius: 12px; background: var(--color-surface); margin-bottom: 16px; }
+.lab-wizard-title { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 20px; border-radius: 12px 12px 0 0; background: var(--color-surface); margin-bottom: 0; }
+.lab-wizard-title::after { content: ""; position: absolute; bottom: 0; left: 20px; right: 20px; height: 1px; background: var(--color-sub-normal); }
 .lab-wizard-title > p:last-child:not(:first-child) { flex-basis: 100%; }
 .lab-step-badge { display: inline-flex; align-items: center; justify-content: center; height: 25px; padding: 4px 12px; border-radius: 8px; background: var(--color-primary-deep); color: var(--color-label-on-primary); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.lab-wizard-content { min-width: 0; }
+/* Move the former 16px title margin inside the surface; retain each step’s existing content padding. */
+.lab-wizard-content { min-width: 0; padding: 16px 0 0; border-radius: 0 0 12px 12px; background: var(--color-surface); }
 .lab-wizard-content :where(h2, h3) { font-size: 16px; line-height: 1.4; }
 .lab-wizard-content details { border: 0; border-radius: 8px; background: var(--color-sub-normal); }
 .lab-wizard-content details > summary { font-size: 14px; font-weight: 600; color: var(--color-primary-strong); }
@@ -268,12 +278,12 @@ pre, code, .font-mono {
 .lab-next { min-height: 36px; background: var(--color-primary-normal); color: var(--color-label-on-primary); }
 .lab-prev:disabled, .lab-next:disabled, .lab-next[aria-disabled] { opacity: .4; cursor: not-allowed; }
 .lab-code-cell, .lab-code-view { min-width: 0; overflow: hidden; border-radius: 12px; background: var(--color-dark-bg); color: var(--color-dark-label); }
-.lab-code-heading { display: flex; align-items: center; gap: 12px; padding: 10px 16px; height: 46px; background: var(--color-dark-bg-elevated); }
+.lab-code-heading { display: flex; align-items: center; gap: 14px; padding: 10px 16px; height: 46px; background: var(--color-dark-bg-elevated); }
 .lab-traffic { display: flex; gap: 6px; flex-shrink: 0; }
 .lab-traffic i { width: 12px; height: 12px; border-radius: 50%; background: var(--color-traffic-red); }
 .lab-traffic i:nth-child(2) { background: var(--color-traffic-yellow); }
 .lab-traffic i:nth-child(3) { background: var(--color-traffic-green); }
-.lab-file-tab { padding: 4px 10px; border-radius: 6px; background: var(--color-dark-bg-inset); color: var(--color-dark-accent-light); font-family: var(--font-mono), monospace; font-size: 12px; font-weight: 500; line-height: 18px; }
+.lab-file-tab { letter-spacing: 0; padding: 4px 10px; border-radius: 6px; background: var(--color-dark-bg-inset); color: var(--color-dark-accent-light); font-family: var(--font-mono), monospace; font-size: 12px; font-weight: 500; line-height: 18px; }
 .lab-code-body { padding-top: 14px; padding-bottom: 16px; }
 .lab-code-cell :is(pre, textarea, .font-mono), .lab-code-view pre, .lab-main pre.font-mono { font-family: var(--font-mono), monospace; font-size: 13px; line-height: 1.5; }
 .lab-code-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--color-dark-bg-elevated); padding: 12px 16px; }
@@ -384,6 +394,11 @@ pre, code, .font-mono {
 @media (min-width: 1024px) {
   /* Figma lines have zero layout height; strokes must not consume the 20px gap. */
   .lab-sidebar-actions, .lab-sidebar-bottom { position: relative; border-top: 0; }
-  .lab-sidebar-actions::before, .lab-sidebar-bottom::before { content: ''; position: absolute; top: -0.5px; left: 0; width: calc(100% + 1px); height: 1px; background: var(--color-sub-normal); }
+  .lab-sidebar-actions::before, .lab-sidebar-bottom::before { content: ''; position: absolute; top: -1px; left: 0; width: calc(100% + 1px); height: 1px; background: var(--color-sub-normal); }
   .lab-collapsed .lab-sidebar-actions::before, .lab-collapsed .lab-sidebar-bottom::before { width: 100%; }
 }
+
+.lab-code-editor { position: relative; min-width: 0; }
+.lab-code-highlight { position: absolute; inset: 0; margin: 0; padding: 0; overflow: hidden; white-space: pre; pointer-events: none; color: var(--color-dark-label); }
+.lab-code-editor.is-highlighted textarea { color: transparent; caret-color: var(--color-dark-label); }
+.lab-code-editor.is-highlighted:has(textarea:disabled) .lab-code-highlight { opacity: .6; }

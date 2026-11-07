@@ -47,7 +47,7 @@ export function ModelModes({
               on ? "border-fill-normal bg-surface" : "border-transparent hover:bg-surface"
             }`}
           >
-            <span className={`min-w-0 text-xs leading-[1.4] text-pretty ${on ? "font-semibold text-label-normal" : "font-medium text-label-neutral"}`}>{pick(lang, m.ko, m.en)}</span>
+            <span className={`min-w-0 text-xs leading-[1.4] text-pretty ${on ? "font-semibold text-label-normal" : "font-semibold text-label-subtitle"}`}>{pick(lang, m.ko, m.en)}</span>
             <span
               id={`model-status-${m.key}`}
               className="sr-only"

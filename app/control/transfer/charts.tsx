@@ -13,18 +13,30 @@ export type Curve = { epoch: number; loss: number; acc: number; valLoss?: number
 
 // Colab 풍 학습 곡선 2종(손실·정확도) — props(curve 참조)가 바뀔 때(=epoch 진행)만 리렌더.
 // tick/margin 은 매 렌더 새 객체가 되지 않도록 모듈 상수로 둔다 (memo 무력화 방지).
-const CHART_TICK = { fontSize: 12, fill: "var(--color-label-alternative)" } as const;
+const CHART_TICK = { fontSize: 12, fontWeight: 500, fill: "var(--color-label-alternative)" } as const;
 const CHART_MARGIN = { top: 8, right: 14.5, bottom: 0, left: 0 } as const;
 const ACC_DOMAIN: [number, number] = [0, 100];
 
+/** Even 1/2/5 steps with one interval of headroom above an exact maximum. */
+export function lossAxis(curve: Curve[]) {
+  const maximum = curve.reduce((max, point) => Math.max(max, Number.isFinite(point.loss) ? point.loss : 0, Number.isFinite(point.valLoss) ? point.valLoss! : 0), 0);
+  const roughStep = Math.max(maximum, 0.1) / 3;
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const step = [1, 2, 5, 10].find((factor) => factor * magnitude >= roughStep)! * magnitude;
+  const intervals = Math.floor(Number((maximum / step).toPrecision(12))) + 1;
+  const ticks = Array.from({ length: intervals + 1 }, (_, i) => Number((i * step).toPrecision(12)));
+  return { domain: [0, ticks[ticks.length - 1]] as [number, number], ticks };
+}
+
 /** 손실 곡선 — 학습(실선)·검증(점선). 색약 대응: 색이 없어도 선 모양으로 구분된다 */
 export const LossChart = memo(function LossChart({ curve, lang }: { curve: Curve[]; lang: Lang }) {
+  const axis = lossAxis(curve);
   return (
     <div className="transfer-training-chart"><ResponsiveContainer width="100%" height={240}>
       <LineChart data={curve} margin={CHART_MARGIN}>
         <CartesianGrid vertical={false} stroke="var(--color-sub-normal)" />
-        <XAxis dataKey="epoch" tick={CHART_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" height={26} />
-        <YAxis tick={CHART_TICK} width={44} axisLine={false} tickLine={false} domain={[0, "auto"]} tickCount={5} />
+        <XAxis dataKey="epoch" tick={CHART_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" height={26} tickMargin={4.5} />
+        <YAxis tick={CHART_TICK} width={44} axisLine={false} tickLine={false} domain={axis.domain} ticks={axis.ticks} />
         <Tooltip />
         <Line type="linear" dataKey="loss" name={pick(lang, "훈련 loss", "train loss")} stroke="var(--color-primary-deep)" strokeWidth={2} dot={(props) => { const { cx, cy, index } = props; return index === curve.length - 1 ? <circle key={index} cx={cx} cy={cy} r={3.25} fill={props.stroke} stroke="var(--color-surface)" strokeWidth={1.5} /> : <g key={index} />; }} isAnimationActive={false} />
         <Line type="linear" dataKey="valLoss" name={pick(lang, "검증 loss", "val loss")} stroke="var(--color-primary-normal)" strokeWidth={2} strokeDasharray="5 4" dot={(props) => { const { cx, cy, index } = props; return index === curve.length - 1 ? <circle key={index} cx={cx} cy={cy} r={3.25} fill={props.stroke} stroke="var(--color-surface)" strokeWidth={1.5} /> : <g key={index} />; }} isAnimationActive={false} />
@@ -39,7 +51,7 @@ export const AccChart = memo(function AccChart({ curve, lang }: { curve: Curve[]
     <div className="transfer-training-chart"><ResponsiveContainer width="100%" height={240}>
       <LineChart data={curve} margin={CHART_MARGIN}>
         <CartesianGrid vertical={false} stroke="var(--color-sub-normal)" />
-        <XAxis dataKey="epoch" tick={CHART_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" height={26} />
+        <XAxis dataKey="epoch" tick={CHART_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" height={26} tickMargin={4.5} />
         <YAxis tick={CHART_TICK} width={44} domain={ACC_DOMAIN} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v}%`} axisLine={false} tickLine={false} />
         <Tooltip />
         <Line type="linear" dataKey="acc" name={pick(lang, "훈련 acc", "train acc")} stroke="var(--color-primary-deep)" strokeWidth={2} dot={(props) => { const { cx, cy, index } = props; return index === curve.length - 1 ? <circle key={index} cx={cx} cy={cy} r={3.25} fill={props.stroke} stroke="var(--color-surface)" strokeWidth={1.5} /> : <g key={index} />; }} isAnimationActive={false} />

@@ -330,7 +330,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // ⑤ 에서 새로고침한 것처럼: ①~④ ✓ 가 남아 있어도 사진이 없으니 ① 로, ✓ 는 풀리고 ②~ 칩은 잠긴다
     await seedWizard({ i: 4, done: ["samples", "webcam", "holdout", "train"] }, false);
     await page.reload();
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     await expect(page.getByRole("heading", { name: "견본 데이터 불러오기" })).toBeVisible();
     await expect(page.getByRole("button", { name: "2단계 내 사진 찍기" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "4단계 학습" })).toBeDisabled();
@@ -380,7 +380,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.goto("/control"); // 허브 링크로 들어온다(같은 문서 안 이동이라 「뒤로」는 beforeunload 가 아니라 popstate)
     await page.locator('a[href="/control/transfer"]').first().click();
     await expect(page).toHaveURL(/\/control\/transfer$/);
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     await page.locator('input[type="file"]').first().setInputFiles("public/train-samples/healthy/healthy_01.jpg");
     await expect(page.getByText("1장", { exact: true })).toBeVisible({ timeout: 120_000 });
 
@@ -404,7 +404,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.reload();
     expect(await nextDialog()).toMatch(/^beforeunload\|/);
     // 새로고침으로 사진이 사라져 저장할 것이 없으니 이제는 묻지 않고 나간다
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     await page.getByRole("link", { name: "‹ 뒤로" }).click();
     await expect(page).toHaveURL(/\/control$/);
     expect(dialogs).toEqual([]);
@@ -412,7 +412,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 「뒤로」에서 확인하면 나간다. beforeunload 로 또 묻지 않는다
     await page.locator('a[href="/control/transfer"]').first().click();
     await expect(page).toHaveURL(/\/control\/transfer$/);
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     await page.locator('input[type="file"]').first().setInputFiles("public/train-samples/healthy/healthy_01.jpg");
     await expect(page.getByText("1장", { exact: true })).toBeVisible({ timeout: 120_000 });
     await page.goBack();
@@ -690,7 +690,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       return route.fulfill({ json: { posted: true } });
     });
     await page.goto("/control/transfer");
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 90_000 });
     await page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true }).click();
     for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
@@ -767,7 +767,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.goto("/control/transfer");
 
     // 셀프호스팅 MobileNet 특징 추출기 로드 완료
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
     });
 
@@ -1338,7 +1338,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // (실험④는 canTrain=샘플 수 조건만 보므로, 시험 문제는 자동 선택된 기본값으로 충분하다)
     await enableTestMode(page, TEST_PIN);
     await page.goto("/control/transfer");
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
     await expect(page.getByText("이 PC는 테스트 모드예요", { exact: false })).toBeVisible();
@@ -2278,7 +2278,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     test.setTimeout(180_000);
     await lockRoom(page);
     await page.goto("/control/transfer");
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
 
@@ -2359,7 +2359,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     test.setTimeout(180_000);
     await lockRoom(page);
     await page.goto("/control/transfer");
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
     const healthyCard = page.locator("div").filter({ hasText: /^\u25cf건강한 잎/ }).first();
     await page
       .locator('input[type="file"]')
@@ -2381,7 +2381,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 견본 없이 ④ 에서 연다(④ 는 앞 단계를 마쳐야 열려 테스트 모드 칩으로 간다). 막힘 이유는 「1단계 견본 데이터에서…」
     await enableTestMode(page, TEST_PIN);
     await page.goto("/control/transfer");
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 90_000 });
     await page.getByRole("button", { name: "4단계 학습" }).click();
     const reason = page.getByText("1단계 견본 데이터에서 클래스마다", { exact: false });
     await expect(reason.filter({ visible: true })).toHaveCount(1); // 닫힌 칸 안 문장은 DOM 에 있어도 안 보인다
@@ -2416,7 +2416,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       });
     });
     await page.goto("/control/transfer");
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
 
@@ -2455,7 +2455,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 로컬 production 서버의 Secure 쿠키·PIN 설정에 의존하지 않는다.
     await page.route("**/api/test-mode", route => route.fulfill({ json: { on: true } }));
     await page.goto("/control/transfer");
-    await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
+    await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({
       timeout: 120_000,
     });
     await expect(page.getByText("이 PC는 테스트 모드예요", { exact: false })).toBeVisible();

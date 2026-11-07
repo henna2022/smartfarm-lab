@@ -61,6 +61,7 @@ import {
 import { type WizardSubStep } from "../stepWizard";
 import { TransferWizard } from "./TransferWizard";
 import { ChevronDownIcon, CircleInfoIcon, TuneIcon } from "../icons";
+import { ConfigSyntax } from "./ConfigSyntax";
 import "./transfer.css";
 import { StationShell } from "../stationShell";
 import { aiLabelText, diagCellText } from "../displayMaps";
@@ -2657,6 +2658,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               id="transfer-config-cell"
               filename="train_config.js"
               value={configCode}
+              highlight={<ConfigSyntax text={configCode} />}
               onChange={setConfigCode}
               onRun={runConfigCell}
               inputDisabled={running}
@@ -2679,7 +2681,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               taRows={1}
             />
             <div className="lab-training-code-side">
-              <p className="text-xs leading-[17px] text-label-subtitle">{pick(lang, "설정을 바꾼 뒤 다시 실행하면 실험 기록에 회차가 자동으로 추가돼요", "Change the settings and run again to add an attempt to the experiment log")}</p>
+              <p className="text-xs font-medium leading-[17px] text-label-subtitle">{pick(lang, "설정을 바꾼 뒤 다시 실행하면 실험 기록에 회차가 자동으로 추가돼요", "Change the settings and run again to add an attempt to the experiment log")}</p>
               {!sliderOpen && trainingBlockedReason}
               {/* 코드가 어려운 학생을 위한 접힘 폴백 — 슬라이더로도 같은 학습을 시작할 수 있다 */}
               <details className={`lab-accordion ${running ? "opacity-80" : ""}`} open={sliderOpen} onToggle={(e) => setSliderOpen(e.currentTarget.open)}>
@@ -2924,8 +2926,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               {trialRun && phase === "done" && <p role="status" className="text-sm font-bold text-label-neutral bg-sub-normal rounded-xl px-4 py-3 mb-4">{pick(lang, "실험 학습이라 ⑤에서 채점한 내 모델은 그대로예요.", "This was a trial run: the model you graded in step 5 is unchanged.")}</p>}
               <div className="transfer-metrics">
                 <div className="transfer-validation"><div><p>{pick(lang, "검증 정확도", "Validation accuracy")}</p><small>{pick(lang, "학습에 쓰지 않은 검증 사진 기준", "Based on held-out validation photos")}</small></div><strong>{lastValAcc != null ? `${lastValAcc}%` : "—"}</strong></div>
+                <span className="transfer-metrics-divider" aria-hidden="true" />
+                <div className="transfer-training-metrics">
                 <div className="transfer-metric">{pick(lang, "훈련 정확도", "Train accuracy")}<strong>{lastAcc}%</strong></div>
                 <div className="transfer-metric">{pick(lang, "훈련 손실 (loss)", "Train loss")}<strong>{lastLoss}</strong></div>
+                </div>
               </div>
             </div>
             <div className="transfer-card">

@@ -661,6 +661,7 @@ export const CodeCell = memo(function CodeCell({
   running = false,
   runProgress = 0,
   ghost,
+  highlight,
 }: {
   id: string;
   /** sr-only 접근성 이름 — 생략하면 filename 을 그대로 쓴다 */
@@ -696,9 +697,12 @@ export const CodeCell = memo(function CodeCell({
   /** 따라 칠 문장(줄은 \n, 학생이 정하는 값은 ___). 주면 입력 칸 뒤에 회색으로 깔고, 줄 번호와
    *  함께 칸 폭에서 줄을 접는다(회색이 칸 밖으로 잘리지 않게). 여럿이면 첫 줄이 맞는 것을 보여 준다. */
   ghost?: string | readonly string[];
+  /** Optional syntax layer for the plain editor; typing/validation stay on the textarea. */
+  highlight?: React.ReactNode;
 }) {
   const lang = useLang();
   const taRef = useAutoGrowTextarea(value);
+  const highlightRef = useRef<HTMLPreElement>(null);
   const srLabel = label ?? filename;
   const onKeyDown = enterRuns
     ? (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -802,7 +806,7 @@ export const CodeCell = memo(function CodeCell({
           {prefixLines?.map((line, idx) => (
             <p
               key={idx}
-              className="font-mono text-[13px] font-normal leading-[1.5] text-code-muted select-none"
+              className="font-mono text-[13px] font-medium leading-[1.5] text-code-muted select-none"
             >
               {line}
             </p>
@@ -810,22 +814,31 @@ export const CodeCell = memo(function CodeCell({
           <label htmlFor={id} className="sr-only">
             {srLabel}
           </label>
-          <textarea
-            ref={taRef}
-            id={id}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={onKeyDown}
-            disabled={inputDisabled}
-            rows={taRows ?? 1}
-            placeholder={placeholder}
-            wrap="off"
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            className="min-w-0 w-full resize-none bg-transparent font-mono text-[13px] font-normal leading-[1.5] text-inverse-label placeholder:text-code-muted focus:outline-none code-focus disabled:opacity-60 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
-          />
+          <div className={`lab-code-editor ${highlight != null ? "is-highlighted" : ""}`}>
+            {highlight != null && <pre ref={highlightRef} aria-hidden="true" className="lab-code-highlight font-mono">{highlight}{"\n"}</pre>}
+            <textarea
+              ref={taRef}
+              id={id}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              onKeyDown={onKeyDown}
+              onScroll={(e) => {
+                if (highlightRef.current) {
+                  highlightRef.current.scrollLeft = e.currentTarget.scrollLeft;
+                  highlightRef.current.scrollTop = e.currentTarget.scrollTop;
+                }
+              }}
+              disabled={inputDisabled}
+              rows={taRows ?? 1}
+              placeholder={placeholder}
+              wrap="off"
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              className="min-w-0 w-full resize-none bg-transparent font-mono text-[13px] font-normal leading-[1.5] text-inverse-label placeholder:text-code-muted focus:outline-none code-focus disabled:opacity-60 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
+            />
+          </div>
         </div>
       )}
       {/* 오류 콘솔 — 처음 어긋난 지점을 짚어 스스로 고치게 한다.
@@ -867,6 +880,7 @@ export const CodeCell = memo(function CodeCell({
           type="button"
           onClick={onRun}
           disabled={runDisabled}
+          data-rerun={!running && runLabel === pick(lang, "다시 실행", "Run again") ? "true" : undefined}
           className={`relative inline-flex items-center gap-1.5 font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:text-label-neutral disabled:cursor-not-allowed disabled:active:scale-100 shrink-0 ${running ? "bg-fill-normal text-label-neutral pb-5 pt-3" : "bg-primary-normal text-label-on-primary disabled:bg-brd"}`}
         >
           {running ? <RefreshIcon className="shrink-0 animate-spin" /> : runLabel === pick(lang, "다시 실행", "Run again") ? <RefreshIcon className="shrink-0" /> : <PlayIcon className="shrink-0" />}

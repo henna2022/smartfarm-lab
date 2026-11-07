@@ -233,7 +233,7 @@ export function StepWizard({
           >
             {cur.title}
           </h2>
-          {cur.sub && <p className="text-xs font-medium text-label-neutral">{cur.sub}</p>}
+          {cur.sub && <p className="text-xs font-medium text-label-strong">{cur.sub}</p>}
         </div>
         <div key={cur.key} className="lab-wizard-content">{cur.content}</div>
       </section>
