@@ -1,0 +1,110 @@
+/* iot-sensor 108:7741–7779: 20px card padding/gaps, 16px task gaps.
+   Scope the joined step surface here; shared wizard behavior stays unchanged. */
+.wizard :global(.lab-wizard-title) {
+  position: relative;
+  margin-bottom: 0;
+  padding-bottom: 16px;
+  border-radius: 12px 12px 0 0;
+}
+
+.wizard :global(.lab-wizard-title)::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 20px;
+  right: 20px;
+  border-bottom: 1px solid var(--color-sub-normal);
+}
+
+.wizard :global(.lab-wizard-title) h2 { color: var(--color-label-title); }
+.wizard :global(.lab-wizard-title) > p:last-child:not(:first-child) {
+  color: var(--color-label-strong);
+  line-height: 17px;
+}
+
+.wizard :global(.lab-wizard-content) {
+  padding: 16px 20px 20px;
+  border-radius: 0 0 12px 12px;
+  background: var(--color-surface);
+}
+.wizard :global(.lab-wizard-content) button { border-radius: 8px; }
+
+/* SELECT's Tip is a separate shared card, outside the joined task surface. */
+.wizard :global(.lab-wizard-content):has(> .selectStep) {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.selectStep { display: grid; gap: 20px; min-width: 0; }
+.sqlTask {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px 20px 20px;
+  background: var(--color-surface);
+  border-radius: 0 0 12px 12px;
+}
+
+.wizard .taskTitle {
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--color-label-title);
+}
+.taskDescription {
+  margin-bottom: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+  color: var(--color-label-strong);
+}
+.selectCallout { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.selectCallout > svg { flex-shrink: 0; }
+.selectCallout p { line-height: 17px; }
+.selectStep :global(.lab-tip) { min-height: 107px; }
+
+/* Shared CodeCell provides chrome, editable textarea, ghost sizing and messages.
+   The inert overlay adds SQL syntax without changing the value or its handlers. */
+.sqlCell { position: relative; min-width: 0; }
+.sqlCell :global(.lab-code-heading) { gap: 14px; }
+.sqlCell :global(.lab-code-body) { min-height: 90px; }
+.sqlCell :global([data-ghost]) > div > span:first-child { width: calc(16px + 3ch); padding-right: 2ch; }
+.sqlCell :global(.lab-code-body) > div > :global(.absolute) { left: calc(16px + 3ch); }
+.sqlCell :global(.lab-code-actions) > button:first-child { gap: 8px; padding-right: 16px; }
+.sqlCell[data-idle] :global(.lab-code-actions) > [role="status"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.highlighted :global([data-ghost]) { visibility: hidden; }
+.highlighted textarea { color: transparent; caret-color: var(--color-dark-label); }
+.sqlHighlight {
+  position: absolute;
+  top: 46px;
+  left: 0;
+  right: 0;
+  padding-top: 14px;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--color-dark-label);
+}
+.sqlLine { display: flex; }
+.sqlGutter { width: calc(16px + 3ch); flex-shrink: 0; padding-right: 2ch; text-align: right; color: var(--color-dark-label-assistive); }
+.sqlText { flex: 1; min-width: 0; padding-right: 16px; white-space: pre-wrap; overflow-wrap: break-word; line-break: anywhere; }
+.sqlKeyword { color: var(--color-dark-accent); }
+.sqlComment { color: var(--color-dark-label-assistive); }
+@media (forced-colors: active) {
+  .sqlHighlight { display: none; }
+  .highlighted :global([data-ghost]) { visibility: visible; }
+  .highlighted textarea { color: CanvasText; caret-color: auto; }
+}

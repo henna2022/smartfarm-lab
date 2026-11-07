@@ -91,12 +91,12 @@ export function FinalExam({ room, task, lang, onBusy, onResult }: {
       "These photos are separate from training, validation and extra training. Finalize your settings first. If you retrain after seeing this result, later scores are repeated-test scores.")}</p>
     {!ready ? <p>{pick(lang, "저장 모델 확인 중…", "Checking the saved model…")}</p> : !model ? <p>{pick(lang, "선택한 모델을 학습하고 검증 평가를 마쳐 주세요.", "Train the selected model and finish validation first.")}</p> : !model.meta.trainingFingerprints?.length ? <p>{pick(lang, "기존 모델에는 학습 사진 정보가 없어요. 중복을 확인할 수 있도록 새 견본으로 다시 학습해 주세요.", "This older model has no training-photo record. Retrain with the new samples so overlap can be checked.")}</p> : null}
     <button type="button" onClick={runExam} disabled={!ready || !model?.meta.trainingFingerprints?.length || busy}
-      className="rounded-xl bg-inverse-bg text-lime-80 px-5 py-3 font-bold disabled:opacity-50">
+      className="rounded-xl bg-primary-normal text-label-on-primary px-5 py-3 font-bold disabled:opacity-50">
       {busy ? pick(lang, `최종 시험 중 ${progress}/${expected}장`, `Testing ${progress}/${expected}`) : result ? pick(lang, "같은 최종 시험 다시 보기", "Repeat the same final exam") : pick(lang, "최종 시험 시작", "Start final exam")}
     </button>
     {busy && <p role="status" className="text-sm">{pick(lang, "사진을 불러와 판정하고 있어요. 모든 사진이 끝나야 점수가 저장돼요.", "Loading and judging photos. The score is saved only after every photo finishes.")}</p>}
     {error && <p role="alert" className="text-sm text-red">{error}</p>}
-    {result && <div aria-label={pick(lang, "최종 시험 결과", "Final exam result")} className="rounded-xl bg-lime-95 p-4 space-y-2">
+    {result && <div aria-label={pick(lang, "최종 시험 결과", "Final exam result")} className="rounded-xl bg-sub-normal p-4 space-y-2">
       <p className="text-lg font-bold text-label-normal">{pick(lang, `정답 ${result.correct}/${result.total}장 · 분류 정확도 ${result.accuracy}%`, `Correct ${result.correct}/${result.total} · Classification accuracy ${result.accuracy}%`)}</p>
       <p className="font-bold">{pick(lang, `판단보류 ${result.held}장 · 보류 없이 정답 ${result.automaticCorrect}/${result.total}장`, `On hold ${result.held} · Correct without hold ${result.automaticCorrect}/${result.total}`)}</p>
       <p className="text-sm">{pick(lang, "분류 정확도는 보류 사진도 가장 높은 점수의 분류로 채점해요. 정답 장수와 판단보류 장수는 겹칠 수 있어요. 이 사진 묶음의 결과이며 실제 농장의 성능을 보장하지 않아요.", "Classification accuracy scores the top class even on held photos, so correct and held counts may overlap. This is a result on this photo set, not a guarantee of farm performance.")}</p>

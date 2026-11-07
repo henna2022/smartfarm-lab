@@ -220,7 +220,7 @@ export function CameraJudge({
             className="w-full rounded-xl border border-line bg-bg-alt aspect-video object-cover"
           />
         ) : (
-          <div className="w-full aspect-video rounded-xl border border-line bg-lime-95 flex flex-col items-center justify-center gap-2 text-label-alternative">
+          <div className="w-full aspect-video rounded-xl border border-line bg-sub-normal flex flex-col items-center justify-center gap-2 text-label-alternative">
             <Video className="w-8 h-8 mb-1" />
             <p className="text-xs">{pick(lang, "웹캠이 꺼져 있어요", "The webcam is off")}</p>
           </div>
@@ -232,7 +232,7 @@ export function CameraJudge({
               <button
                 onClick={() => judge(false)}
                 disabled={!ready || judging || !camReady}
-                className="min-w-0 flex-1 inline-flex items-center justify-center gap-2 border border-inverse-bg bg-lime-95 text-label-normal text-base font-bold rounded-xl px-6 py-3.5 disabled:bg-bg-alt disabled:text-label-neutral disabled:cursor-not-allowed"
+                className="min-w-0 flex-1 inline-flex items-center justify-center gap-2 border border-inverse-bg bg-sub-normal text-label-normal text-base font-bold rounded-xl px-6 py-3.5 disabled:bg-bg-alt disabled:text-label-neutral disabled:cursor-not-allowed"
               >
                 <Camera className="w-4 h-4 shrink-0" />
                 {judging ? pick(lang, "판정 중…", "Judging…") : pick(lang, "촬영 · 판정", "Shoot · judge")}
@@ -249,7 +249,7 @@ export function CameraJudge({
             <button
               onClick={startCam}
               disabled={!ready}
-              className="w-full inline-flex items-center justify-center border border-inverse-bg bg-lime-95 text-label-normal text-base font-bold rounded-xl px-6 py-3.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full inline-flex items-center justify-center border border-inverse-bg bg-sub-normal text-label-normal text-base font-bold rounded-xl px-6 py-3.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {cam === "error" ? pick(lang, "웹캠 다시 켜기", "Try the webcam again") : pick(lang, "웹캠 켜기", "Turn on webcam")}
             </button>

@@ -8,8 +8,8 @@ import { FINAL_EXAM_VERSION, type FinalExamResult } from "@/lib/finalExam";
 import type { TaskKey } from "@/lib/leafModelConstants";
 
 const MODES: { key: TaskKey; ko: string; en: string }[] = [
-  { key: "leaf", ko: "잎 질병 (2가지)", en: "Leaf disease (2 classes)" },
-  { key: "ripeness", ko: "딸기 익음 (3단계)", en: "Strawberry ripeness (3 stages)" },
+  { key: "leaf", ko: "잎 질병 · 2가지 분류", en: "Leaf disease · 2 classes" },
+  { key: "ripeness", ko: "딸기 익음 · 3단계 분류", en: "Strawberry ripeness · 3 stages" },
 ];
 
 export function ModelModes({
@@ -29,7 +29,7 @@ export function ModelModes({
   lang: Lang;
 }) {
   return (
-    <div role="group" aria-label={pick(lang, "학습 모드", "Training mode")} className="grid min-w-0 gap-1 rounded-lg bg-fill-normal p-1 sm:grid-cols-2 sm:max-w-[580px]">
+    <div role="group" aria-label={pick(lang, "학습 모드", "Training mode")} className="grid h-8 w-[320px] max-w-full min-w-0 grid-cols-2 rounded-lg bg-fill-normal p-0.5">
       {MODES.map((m) => {
         const on = task === m.key;
         const acc = accuracy[m.key];
@@ -43,14 +43,14 @@ export function ModelModes({
             aria-describedby={`model-status-${m.key}`}
             disabled={disabled}
             onClick={() => onPick(m.key)}
-            className={`flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-left disabled:cursor-not-allowed ${
-              on ? "border-line bg-surface" : "border-transparent bg-fill-normal hover:bg-surface"
+            className={`flex min-w-0 items-center justify-center rounded-[6px] border px-2 py-1 text-center disabled:cursor-not-allowed ${
+              on ? "border-fill-normal bg-surface" : "border-transparent hover:bg-surface"
             }`}
           >
             <span className={`min-w-0 text-xs leading-[1.4] text-pretty ${on ? "font-semibold text-label-normal" : "font-medium text-label-neutral"}`}>{pick(lang, m.ko, m.en)}</span>
             <span
               id={`model-status-${m.key}`}
-              className="text-xs font-medium leading-[1.4] tabular-nums text-label-alternative"
+              className="sr-only"
             >
               {exam ? pick(lang, `최종 ${exam.correct}/${exam.total}장 · 보류 ${exam.held}장`, `Final ${exam.correct}/${exam.total} · Hold ${exam.held}`) : acc != null ? pick(lang, `검증 ${acc}% · 최종 시험 전`, `Validation ${acc}% · Final exam pending`) : pick(lang, "모델 없음", "No model")}
             </span>

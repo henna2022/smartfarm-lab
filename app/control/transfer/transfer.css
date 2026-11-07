@@ -1,0 +1,70 @@
+/* ai-vision JSON: 1157-wide cards, 20 padding/outer gap, 16 inner gap. */
+.transfer-page .transfer-mode-panel { padding: 20px 20px 0; background: var(--color-surface); border-radius: 12px 12px 0 0; }
+.transfer-mode-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-bottom: 16px; position: relative; }
+.transfer-mode-row::after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 1px; background: var(--color-sub-normal); }
+.transfer-mode-panel > :not(:first-child) { margin-top: 12px; }
+.transfer-page .lab-wizard-nav { border-radius: 0 0 12px 12px; padding-top: 16px; }
+.transfer-page .lab-wizard-title { margin: 0; padding-bottom: 16px; border-radius: 12px 12px 0 0; }
+.transfer-page .lab-wizard-title h2 { color: var(--color-label-title); }
+.transfer-page .lab-wizard-title > p:last-child:not(:first-child) { line-height: 17px; }
+.transfer-page .lab-wizard-content { background: var(--color-surface); padding: 0 20px 20px; border-radius: 0 0 12px 12px; }
+.transfer-page .lab-wizard-content:has(.transfer-training) { padding: 0; background: transparent; }
+.transfer-training { display: flex; flex-direction: column; gap: 20px; }
+.transfer-training-setup { padding: 0 20px 20px; background: var(--color-surface); border-radius: 0 0 12px 12px; }
+.transfer-page .lab-training-code { gap: 16px; }
+.transfer-page .lab-accordion > summary { min-height: 40px; line-height: 20px; color: var(--color-label-title); }
+.transfer-page .lab-accordion > summary > span { display: inline-flex; align-items: center; gap: 8px; }
+.transfer-page .lab-accordion[open] > summary > span svg { transform: none; }
+.transfer-label-slot { font-size: 0; line-height: 0; }
+.transfer-label { display: block; font-size: 16px; line-height: 22px; white-space: pre-line; }
+.transfer-mark { display: inline-flex; }
+.lab-wizard-card:is(.is-current,.is-done) .transfer-mark { display: none; }
+.lab-wizard-card:not(.is-current):not(.is-done) .transfer-mark-slot > svg { display: none; }
+.transfer-card { padding: 20px; border-radius: 12px; background: var(--color-surface); }
+.transfer-card-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.transfer-card-heading h3 { font-size: 16px; font-weight: 700; line-height: 22px; color: var(--color-label-title); }
+.transfer-result-status { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.transfer-result-status > span { color: var(--color-primary-normal); font-size: 12px; font-weight: 600; }
+.transfer-result-note { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 17px; }
+.transfer-result-note svg { flex-shrink: 0; color: var(--color-icon-default); }
+.transfer-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 32px; }
+.transfer-validation { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 12px; background: var(--color-sub-normal); }
+.transfer-validation p { font-size: 14px; font-weight: 600; line-height: 20px; }
+.transfer-validation small { display: block; margin-top: 2px; font-size: 12px; line-height: 17px; color: var(--color-label-subtitle); }
+.transfer-validation strong { font-size: 30px; line-height: 42px; color: var(--color-primary-normal); }
+.transfer-metric { display: flex; align-items: center; gap: 12px; padding: 12px; font-size: 14px; font-weight: 600; }
+.transfer-metric strong { font-size: 24px; line-height: 34px; color: var(--color-primary-normal); }
+.transfer-metrics > .transfer-metric + .transfer-metric { margin-left: -32px; }
+.transfer-legend { display: flex; gap: 16px; font-size: 12px; line-height: 17px; }
+.transfer-legend > span { display: flex; align-items: center; gap: 6px; }
+.transfer-legend i { width: 24px; border-top: 2px solid var(--color-primary-deep); }
+.transfer-legend > span:last-child i { border-top: 2px dashed var(--color-primary-normal); }
+.transfer-charts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.transfer-chart-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; line-height: 17px; margin-bottom: 8px; }
+.transfer-chart-heading small { color: var(--color-label-subtitle); font-size: inherit; }
+.transfer-chart-heading > span:last-child { margin-left: auto; }
+.transfer-page .transfer-log { padding: 20px; border-radius: 12px; background: var(--color-dark-bg); color: var(--color-dark-label); }
+.transfer-page .transfer-log > summary { display: flex; justify-content: space-between; align-items: center; list-style: none; font-size: 16px; line-height: 22px; font-weight: 700; color: var(--color-dark-label); cursor: pointer; }
+.transfer-log > summary::-webkit-details-marker { display: none; }
+.transfer-log[open] > summary { margin-bottom: 12px; }
+.transfer-log[open] > summary svg { transform: rotate(180deg); }
+.transfer-log-table { overflow-x: auto; font-family: var(--font-mono), monospace; font-size: 13px; line-height: 20px; }
+.transfer-log-header, .transfer-log-row { display: grid; grid-template-columns: repeat(5, 93.5px); min-width: 467.5px; }
+.transfer-log-header { color: var(--color-dark-label-assistive); margin-bottom: 10px; font-weight: 500; }
+.transfer-log-scroll { height: 156px; overflow-y: auto; }
+.transfer-log-row:last-child { color: var(--color-dark-accent); }
+.transfer-page .transfer-training .lab-code-body:has(#transfer-config-cell) { padding: 14px 16px 16px; }
+.transfer-page .lab-code-body:has(#transfer-config-cell) > p { font-family: inherit; font-size: 12px; line-height: 17px; margin-bottom: 6px; }
+@media (max-width: 639px) {
+  .transfer-charts { grid-template-columns: minmax(0,1fr); }
+  .transfer-metrics { gap: 12px; }
+  .transfer-metrics > .transfer-metric + .transfer-metric { margin-left: 0; }
+}
+
+/* Other steps retain their existing layout and use the common button dimensions. */
+.transfer-page .lab-wizard-content button.bg-primary-normal { min-height: 40px; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; line-height: 20px; }
+.transfer-page .lab-code-actions > button.bg-primary-normal { min-height: 28px; padding: 4px 12px; }
+
+.transfer-training-chart { position: relative; min-width: 0; }
+.transfer-epoch-label { position: absolute; bottom: 0; left: 0; font-size: 12px; line-height: 17px; color: var(--color-label-subtitle); pointer-events: none; }
+.transfer-log-table { letter-spacing: 0; }
