@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { blockWrites, lockRoom, passWebcamStep, seedModels, seededState, STATE_KEY } from "./helpers";
 import { summarizeExam, FINAL_EXAM_COUNTS, FINAL_EXAM_VERSION } from "../lib/finalExam";
@@ -14,7 +15,16 @@ test("최종 시험: 100% 정답이어도 보류를 따로 세고 검증 크기�
   const train = JSON.parse(readFileSync("public/train-samples/manifest.json", "utf8"));
   const exam = JSON.parse(readFileSync("public/final-exam/manifest.json", "utf8"));
   expect(exam.version).toBe(FINAL_EXAM_VERSION);
-  for (const cls of ["healthy", "diseased", "unripe", "half", "ripe"]) expect(train[cls]).toHaveLength(100);
+  // 잎 100장씩, 딸기 익음은 원래 견본 100장 + 검수 사진(2026-11-04): 덜 269·반쯤 314·다 203장
+  const counts: Record<string, number> = { healthy: 100, diseased: 100, unripe: 269, half: 314, ripe: 203 };
+  for (const [cls, n] of Object.entries(counts)) { expect(train[cls]).toHaveLength(n); expect(new Set(train[cls]).size).toBe(n); }
+  // 미리 뽑은 견본 특징(lib/bundledEmbeddings): 견본 목록·파일 크기·특징 추출기가 맞아야 앱이 그 특징을 쓴다
+  const emb = JSON.parse(readFileSync("public/train-samples/embeddings.json", "utf8"));
+  expect(emb.modelWeightsSha256).toBe(createHash("sha256").update(readFileSync("public/models/mobilenet_v2_050_224/group1-shard1of1.bin")).digest("hex"));
+  for (const [cls, c] of Object.entries(emb.classes as Record<string, { file: string; files: string[] }>)) {
+    expect(c.files).toEqual(train[cls]);
+    expect(statSync(join("public/train-samples", c.file)).size).toBe(c.files.length * emb.dim * 4);
+  }
   for (const mode of ["leaf", "ripeness"] as const) {
     const items: { sourceId: string; file: string; label: string }[] = exam.tasks[mode];
     expect(items).toHaveLength(FINAL_EXAM_COUNTS[mode]);
@@ -52,7 +62,7 @@ for (const mode of ["leaf", "ripeness"] as const) {
     for (const name of mode === "leaf" ? ["건강한 잎", "병해 잎"] : ["덜 익음", "반쯤 익음", "다 익음"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 120_000 }); await load.click();
-      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 180_000 });
+      await expect(load).toHaveAccessibleDescription(/^견본 불러오기 완료/, { timeout: 180_000 }); // 익음은 「…미리 뽑아 둔 것을 썼어요」가 붙는다
     }
     const next = page.getByRole("button", { name: "다음" });
     await next.click(); await passWebcamStep(page); await next.click(); await next.click();
@@ -62,8 +72,8 @@ for (const mode of ["leaf", "ripeness"] as const) {
     await next.click(); await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({ timeout: 60_000 });
     const metaBefore = await page.evaluate(mode => JSON.parse(localStorage.getItem(`dg_model_meta_${mode}:1`)! ), mode);
-    expect(metaBefore.samples).toBe(mode === "leaf" ? 176 : 264);
-    expect(metaBefore.trainingFingerprints).toHaveLength(mode === "leaf" ? 200 : 300);
+    expect(metaBefore.samples).toBe(mode === "leaf" ? 176 : 750); // 견본 − 검증 12장씩
+    expect(metaBefore.trainingFingerprints).toHaveLength(mode === "leaf" ? 200 : 786);
     expect(metaBefore.finalExam).toBeUndefined();
     expect(finalRequests).toHaveLength(0); // Final corpus must never enter training or validation.
     await page.getByRole("button", { name: mode === "leaf" ? "잎 모델로 카메라 판정하기" : "딸기 모델로 카메라 판정하기", exact: true }).click();

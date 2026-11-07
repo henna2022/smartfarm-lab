@@ -69,6 +69,7 @@ import { ModelModes } from "./ModelModes";
 import { FinalExam } from "./FinalExam";
 import { type FinalExamResult } from "@/lib/finalExam";
 import { binaryF1 } from "@/lib/classificationMetrics";
+import { bundledEmbedding } from "@/lib/bundledEmbeddings";
 import {
   MIN_PER_CLASS,
   EPOCHS_MIN,
@@ -252,7 +253,7 @@ const SampleThumbGrid = memo(function SampleThumbGrid({
         >
           {/* 임베딩까지 끝난 실제 학습 샘플 썸네일 */}
           {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL 썸네일 */}
-          <img src={s.thumb} alt="" className="w-full aspect-square object-cover" />
+          <img src={s.thumb} alt="" loading="lazy" decoding="async" className="w-full aspect-square object-cover" />
           {/* 출처 배지는 사진 아래 줄: 사진 위에 두면 좁은 칸에서 사진을 절반 가까이 덮었다 */}
           {sourceBadgeText(s.source, lang) && (
             <span className="bg-txt2 text-white text-xs font-bold leading-4 text-center truncate">
@@ -304,7 +305,7 @@ const HoldoutPickerGrid = memo(function HoldoutPickerGrid({
             }`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 견본/웹캠/업로드 dataURL 썸네일 */}
-            <img src={s.thumb} alt="" className="w-full aspect-square object-cover" />
+            <img src={s.thumb} alt="" loading="lazy" decoding="async" className="w-full aspect-square object-cover" />
             {/* 띠는 사진 아래 줄에: 사진 위 7px 글자는 읽을 수 없었다 */}
             {held && (
               <span className="bg-[#B45309] text-white text-xs font-bold text-center leading-4 py-0.5">
@@ -716,6 +717,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   // 견본 로드 상태 — 네트워크 순단으로 일부만 로드되면 "partial"로 두고 이어받기 허용.
   // manifest 장수를 전부 채웠을 때만 "done"(버튼 잠금) 판정한다.
   const [bundled, setBundled] = useState<Record<ClassKey, "none" | "partial" | "done">>(Object.fromEntries(CLASS_DEFS.map((c) => [c.key, "none" as const])));
+  // 미리 뽑아 둔 특징으로 견본을 넣은 클래스(lib/bundledEmbeddings) — 완료 줄에 그렇다고 알린다
+  const [preEmbedded, setPreEmbedded] = useState<Partial<Record<ClassKey, boolean>>>({});
   // 학습·캡처·판정 실패를 침묵시키지 않기 위한 한 줄 오류 배너
   const [opError, setOpError] = useState<string | null>(null);
   const idSeq = useRef(0);
@@ -1045,6 +1048,19 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       const files = manifest[CLASS_DEFS.find((c) => c.key === key)!.sampleKey] ?? [];
       total = files.length;
       setLoadProgress([loaded, total]);
+      // 미리 뽑아 둔 특징이 있는 견본은 한 번에 넣는다(딸기 익음 786장). 없는 사진만 아래에서 한 장씩 뽑는다
+      const pre = await Promise.all(files.map((file) => bundledEmbedding(`/train-samples/${key}/${file}`)));
+      const quick: Sample[] = files.flatMap((file, i) => {
+        const url = `/train-samples/${key}/${file}`, emb = pre[i];
+        return emb && !already.has(url) ? [{ id: ++idSeq.current, thumb: url, emb, source: "견본" as const }] : [];
+      });
+      setPreEmbedded((p) => ({ ...p, [key]: quick.length > 0 }));
+      if (quick.length) {
+        setSamples((s) => ({ ...s, [key]: [...s[key], ...quick] }));
+        quick.forEach((s) => already.add(s.thumb));
+        loaded += quick.length;
+        setLoadProgress([loaded, total]);
+      }
       for (const file of files) {
         const url = `/train-samples/${key}/${file}`;
         if (already.has(url)) continue; // 이미 로드됨 — 스킵
@@ -2216,7 +2232,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   word="epoch"
                   desc="1 epoch는 학습 데이터 전체를 한 번 사용하는 과정이에요. epochs는 이를 몇 번 반복할지 정하는 값이에요."
                 />
-                 만큼 반복 학습시켜요. 견본 {isRipeness ? "단계마다 100장, 모두 300장" : "200장"} 중 검증용을 뺀 사진으로 학습해요. 적은 데이터로 실습할 수 있지만 높은 성능이 보장되지는 않아요.
+                 만큼 반복 학습시켜요. 견본 {isRipeness ? "단계마다 200~300장, 모두 786장" : "200장"} 중 검증용을 뺀 사진으로 학습해요. 적은 데이터로 실습할 수 있지만 높은 성능이 보장되지는 않아요.
               </>,
               <>
                 <b>MobileNet</b>, pretrained on ImageNet, turns each photo&apos;s
@@ -2230,7 +2246,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   word="epochs"
                   desc="One epoch is one pass through all training data. Epochs specifies how many passes to make."
                 />
-                . We train on the {isRipeness ? "100 samples per stage, 300 in all" : "200 samples"} after setting aside validation photos. Small-data training is possible, but high accuracy is not guaranteed.
+                . We train on the {isRipeness ? "200 to 300 samples per stage, 786 in all" : "200 samples"} after setting aside validation photos. Small-data training is possible, but high accuracy is not guaranteed.
               </>
             )}
           </ConceptCard>
@@ -2295,6 +2311,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       ? pick(lang, `사진 특징(임베딩) 뽑는 중… ${loadProgress[0]}/${loadProgress[1]}`, `Extracting embeddings… ${loadProgress[0]}/${loadProgress[1]}`)
                       : loadingCls !== null && bundledState !== "done"
                       ? pick(lang, "다른 클래스의 견본을 불러오는 중이에요", "Loading another class’s samples")
+                      : bundledState === "done" && preEmbedded[cls.key]
+                      ? pick(lang, "견본 불러오기 완료: 사진 특징은 같은 AI로 미리 뽑아 둔 것을 썼어요", "Samples loaded: their features were extracted ahead of time by the same AI")
                       : bundledState === "done"
                       ? pick(lang, "견본 불러오기 완료", "Samples loaded")
                       : ""}

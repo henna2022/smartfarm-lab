@@ -24,6 +24,7 @@ import { HOLD_THRESHOLD, TASK_DEFS } from "@/lib/leafModelConstants";
 import { EXAM_POINTS, score100, scoreExam, type ExamMark, type ExamMode } from "@/lib/examScore";
 import { EPOCHS_MAX, EPOCHS_MIN, THRESH_MAX_PCT, THRESH_MIN_PCT } from "../../transfer/parseCells";
 import { DEFAULT_TUNE_MINUTES, fetchTuneMinutes, fmtLeft, restartTune, tuneStart, useTuneLeft } from "../tuneLimit";
+import { bundledEmbedding } from "@/lib/bundledEmbeddings";
 import { Camera, Circle, FlaskConical, Play, RefreshCw, RotateCcw, Swords, Timer, Trash2, Triangle, Trophy, X } from "lucide-react";
 
 type Trainer = typeof import("@/lib/trainer");
@@ -172,12 +173,12 @@ const embCache = new Map<string, Float32Array>();
 async function embedUrls(t: Trainer, urls: string[], onProgress: (done: number, total: number) => void) {
   const out: Float32Array[] = [];
   for (const url of urls) {
-    let e = embCache.get(url);
+    let e = embCache.get(url) ?? (await bundledEmbedding(url)) ?? undefined; // 딸기 익음 견본은 미리 뽑아 둔 특징
     if (!e) {
       e = await t.embedImage(await t.loadImageEl(url));
-      embCache.set(url, e);
       await t.nextFrame(); // 진행 표시가 그려지게(CPU 백엔드 PC)
     }
+    embCache.set(url, e);
     out.push(e);
     onProgress(out.length, urls.length);
   }

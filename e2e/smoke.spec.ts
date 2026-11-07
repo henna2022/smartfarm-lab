@@ -457,7 +457,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
         await expect(load).toBeEnabled({ timeout: 90_000 });
         await load.click();
-        await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
+        await expect(load).toHaveAccessibleDescription(/^견본 불러오기 완료/, { timeout: 120_000 });
       }
       await next.click();
     };
@@ -696,7 +696,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled();
       await load.click();
-      await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 120_000 });
+      await expect(load).toHaveAccessibleDescription(/^견본 불러오기 완료/, { timeout: 120_000 });
     }
     const next = page.getByRole("button", { name: "다음" });
     await next.click();
