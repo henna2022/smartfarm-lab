@@ -186,7 +186,7 @@ export function LabShell({
           <div className="lab-header-inner">
             <div className="lab-header-copy">
               {pageHeader ?? <h1>{pick(lang, title[0], title[1])}</h1>}
-              <p className="lab-header-subtitle">{pick(lang, "오늘도 한 단계 성장해봐요 뉴뉴님!", "Let’s grow one step further today, Nyunyu!")}</p>
+              <p className="lab-header-subtitle">{pick(lang, "오늘도 한 단계 성장해봐요!", "Let’s grow one step further today!")}</p>
             </div>
             <Image src="/lab/makenew-wordmark.svg" alt="MAKENEW" width={122} height={45} unoptimized />
           </div>
