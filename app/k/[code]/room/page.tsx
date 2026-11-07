@@ -74,7 +74,7 @@ export default function RoomPage() {
                       setRoom(n);
                       setErr("");
                     }}
-                    className={`min-h-14 rounded-lg border-2 text-xl font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable sm:min-h-16 sm:text-2xl ${room === n ? "border-inverse-bg bg-inverse-bg text-lime-80" : "border-line bg-surface hover:bg-fill-normal"}`}
+                    className={`min-h-14 rounded-lg border-2 text-xl font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable sm:min-h-16 sm:text-2xl ${room === n ? "border-primary-normal bg-primary-normal text-label-on-primary" : "border-line bg-surface hover:bg-fill-normal"}`}
                   >
                     {n}
                   </button>

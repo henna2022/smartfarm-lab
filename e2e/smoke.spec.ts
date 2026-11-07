@@ -515,7 +515,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(next).toHaveCount(0);
     page.once("dialog", (d) => d.accept()); // 새로고침 확인(불러온 사진이 지워져요)
     await page.reload();
-    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("heading", { name: "시험 평가" })).toBeVisible({ timeout: 60_000 });
     await expect(toCamera).toBeEnabled({ timeout: 90_000 });
     await toCamera.click();
     await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
@@ -848,7 +848,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 위저드 5단계(홀드아웃 평가) → 혼동행렬 표시
     await nextBtn.click();
     await expect(
-      page.getByRole("heading", { name: "홀드아웃 평가" })
+      page.getByRole("heading", { name: "시험 평가" })
     ).toBeVisible();
     await expect(nextBtn).toBeDisabled(); // 채점 전에는 잠김
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
@@ -1124,7 +1124,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 견본·학습 상태는 사라져도 저장된 모델은 남아 있다 — ⑨·⑤가 「아직 안 했어요」라고 하지 않는다
     await expect(page.getByText("에서 그대로 쓸 수 있어요", { exact: false })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("⑤ 홀드아웃 평가를 마치면 열려요.")).toHaveCount(0);
-    await page.getByRole("button", { name: "5단계 홀드아웃 평가" }).click();
+    await page.getByRole("button", { name: "5단계 시험 평가" }).click();
     await expect(page.getByText("에서 그대로 쓸 수 있어요", { exact: false })).toBeVisible();
     await expect(page.getByText("학습 단계를 마치면 시험을 볼 수 있어요.")).toHaveCount(0);
     // 완료한 단계는 상단 칩으로 되돌아갈 수 있다
@@ -1426,8 +1426,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     }
 
     // ⑤ 홀드아웃 평가를 마치면 방금 학습(2회차) 행의 홀드아웃 정확도가 뒤늦게 채워진다
-    await page.getByRole("button", { name: "5단계 홀드아웃 평가" }).click();
-    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
+    await page.getByRole("button", { name: "5단계 시험 평가" }).click();
+    await expect(page.getByRole("heading", { name: "시험 평가" })).toBeVisible();
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
       timeout: 60_000,
@@ -1440,7 +1440,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 새로고침해도 남는다(방별 저장) — 위저드 위치는 마지막으로 보던 단계(⑤)에서 이어진다
     await page.reload();
-    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "시험 평가" })).toBeVisible();
     // 기록표 자체는 ④ 학습 단계 카드라 거기로 돌아가 확인한다 — 데이터(저장)는 이미 남아 있다
     await page.getByRole("button", { name: "4단계 학습" }).click();
     await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
@@ -2504,7 +2504,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     });
 
     await nextBtn.click(); // ④ → ⑤(평가)
-    await expect(page.getByRole("heading", { name: "홀드아웃 평가" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "시험 평가" })).toBeVisible();
     await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
     await expect(page.getByRole("button", { name: "다시 채점하기" })).toBeVisible({
       timeout: 60_000,

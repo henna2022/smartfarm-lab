@@ -5,6 +5,7 @@ import { ArrowRight, Sprout } from "lucide-react";
 import { formatKitCode, KIT_CODE_PATTERN, normalizeKitCode } from "@/lib/personal/types";
 import { api } from "./kit/KitConnection";
 import { ClassCodeEntry } from "./ClassCodeEntry";
+import { TourDialog } from "./TourDialog";
 
 // ━━━ 입장 화면 (reference/FIRST_PAGE.md, 2026-11-03 본인 결정) ━━━
 //   ▸ 개인: 키트 연결코드를 확인해야 개인 학습 화면이 열린다. 확인 결과는 /api/personal/session 의
@@ -53,6 +54,7 @@ export function EntryGate({ onEntered }: { onEntered: () => void }) {
         </form>
         <ClassCodeEntry open={classOpen} onToggle={() => setClassOpen((o) => !o)} />
         <p className="entry-gate-teacher"><Link href="/t">선생님 로그인 ›</Link></p>
+        <TourDialog />
       </main>
     </div>
   );

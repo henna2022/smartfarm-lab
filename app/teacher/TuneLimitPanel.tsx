@@ -90,11 +90,11 @@ export function TuneLimitPanel() {
   };
 
   return (
-    <div className="mt-5 min-w-0 break-keep rounded-xl bg-lime-95 p-3">
+    <div className="mt-5 min-w-0 break-keep rounded-xl bg-sub-normal p-3">
       <h3 className="flex flex-wrap items-center gap-2 text-balance text-base font-bold text-label-strong">
         <Timer className="h-4 w-4 shrink-0 text-label-alternative" />
         {c.title}
-        {current != null && <span className="ml-1 rounded-lg bg-inverse-bg px-2.5 py-1 text-xs font-semibold text-lime-80">{c.now(current)}</span>}
+        {current != null && <span className="ml-1 rounded-lg bg-primary-normal px-2.5 py-1 text-xs font-semibold text-label-on-primary">{c.now(current)}</span>}
       </h3>
       <p className="mt-2 max-w-2xl text-pretty text-sm leading-relaxed text-label-neutral">{c.desc}</p>
       {missing && <p className="mt-1 text-sm font-bold text-orange">{c.missing}</p>}
@@ -130,7 +130,7 @@ export function TuneLimitPanel() {
             className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse-bg w-36 max-w-full rounded-lg border border-line bg-surface px-3 py-2 text-base"
           />
         </label>
-        <button type="submit" disabled={busy || !pin.trim()} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse-bg rounded-lg bg-inverse-bg px-5 py-2 text-sm font-semibold text-lime-80 hover:bg-label-neutral disabled:cursor-not-allowed disabled:opacity-40">
+        <button type="submit" disabled={busy || !pin.trim()} className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse-bg rounded-lg bg-primary-normal px-5 py-2 text-sm font-semibold text-label-on-primary hover:bg-primary-strong disabled:cursor-not-allowed disabled:opacity-40">
           {busy ? c.saving : c.save}
         </button>
       </form>

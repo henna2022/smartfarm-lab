@@ -92,7 +92,7 @@ export default function RoomCodesPage() {
         <button
           type="submit"
           disabled={busy || !pin.trim()}
-          className="min-h-11 rounded-lg bg-inverse-bg px-5 py-2.5 text-sm font-semibold text-lime-80 disabled:cursor-not-allowed disabled:opacity-40"
+          className="min-h-11 rounded-lg bg-primary-normal px-5 py-2.5 text-sm font-semibold text-label-on-primary disabled:cursor-not-allowed disabled:opacity-40"
         >
           {c.show}
         </button>

@@ -219,7 +219,7 @@ function Care({ institution }: { institution: Institution }) {
                   type="button"
                   aria-pressed={range === value}
                   onClick={() => setRange(value)}
-                  className={`inline-flex min-h-10 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable ${range === value ? "border-inverse-bg bg-inverse-bg text-lime-80" : "border-line bg-surface text-label-normal hover:bg-fill-normal"}`}
+                  className={`inline-flex min-h-10 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable ${range === value ? "border-primary-normal bg-primary-normal text-label-on-primary" : "border-line bg-surface text-label-normal hover:bg-fill-normal"}`}
                 >
                   {value === "24h" ? "24시간" : "7일"}
                 </button>

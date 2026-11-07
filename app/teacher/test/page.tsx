@@ -97,7 +97,7 @@ export default function TestModePage() {
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <section className="rounded-xl bg-surface p-5 border-r border-b border-line">
-          <p role="status" className={`rounded-xl bg-lime-95 p-3 text-base font-bold ${on ? "text-inverse-bg" : "text-label-neutral"}`}>
+          <p role="status" className={`rounded-xl bg-sub-normal p-3 text-base font-bold ${on ? "text-inverse-bg" : "text-label-neutral"}`}>
             {on ? c.on : c.off}
           </p>
           {on ? (
@@ -139,7 +139,7 @@ export default function TestModePage() {
               <button
                 type="submit"
                 disabled={busy || !pin.trim()}
-                className="min-h-11 rounded-lg bg-inverse-bg px-5 py-2.5 text-sm font-semibold text-lime-80 disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-11 rounded-lg bg-primary-normal px-5 py-2.5 text-sm font-semibold text-label-on-primary disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {c.turnOn}
               </button>

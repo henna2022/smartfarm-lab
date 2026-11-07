@@ -133,7 +133,7 @@ export function KitConnection() {
   }
   return <section className={styles.panel} aria-labelledby="kit-connection-title">
     <div className={styles.top}><span className={styles.icon}><Cable size={25}/></span><div><span className="eyebrow">CONNECT YOUR FARM</span><h2 id="kit-connection-title">내 키트 연결하기</h2><p>이메일 없이, 키트 연결코드 하나로 시작해요.</p></div><span className={styles.badge}>ESP32 개인 키트</span></div>
-    <ol className={styles.steps} aria-label="키트 연결 단계">{["연결코드", "USB 확인", "Wi-Fi 설정", "연결 완료"].map((label, i) => <li key={label} aria-current={i === step ? "step" : undefined} className={i <= step ? styles.current : ""}><span>{i < step ? <Check size={15}/> : i + 1}</span>{label}</li>)}</ol>
+    <ol className={styles.steps} aria-label="키트 연결 단계">{["연결코드", "USB 확인", "Wi-Fi 설정", "연결 완료"].map((label, i) => <li key={label} aria-current={i === step ? "step" : undefined} aria-disabled={i > step ? true : undefined} className={i < step ? styles.done : i === step ? styles.current : styles.upcoming}><span>{i < step ? <Check size={15}/> : i + 1}</span>{label}</li>)}</ol>
     <div className={styles.columns}><div>
       {!session && !pollError && <p role="status">키트 연결 상태를 확인하고 있어요.</p>}
       {session?.configured === false && <p className={styles.info} role="status">개인 키트 연결 서비스를 준비 중이에요. 키트 준비와 학습 미션은 지금도 이용할 수 있어요.</p>}

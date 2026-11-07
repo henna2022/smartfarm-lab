@@ -116,7 +116,7 @@ export function RoomCodeGate({ room }: { room: string }) {
         <button
           type="submit"
           disabled={busy || code.length !== 4}
-          className="inline-flex min-h-10 items-center rounded-lg bg-inverse-bg px-5 py-2 text-sm font-semibold text-lime-80 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-10 items-center rounded-lg bg-primary-normal px-5 py-2 text-sm font-semibold text-label-on-primary transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
         >
           {c.submit}
         </button>

@@ -560,7 +560,7 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
               <video ref={videoRef} autoPlay playsInline muted className="mt-3 aspect-[4/3] w-full rounded-xl bg-black object-cover" />
               <div className="mt-3 flex flex-wrap gap-2">
                 {classes.map((cls, i) => (
-                  <button key={cls.key} type="button" onClick={() => capture(i)} disabled={off || capturing} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-lg bg-inverse-bg px-3 py-2 text-sm font-semibold text-lime-80 hover:bg-g2 disabled:cursor-not-allowed disabled:opacity-50">
+                  <button key={cls.key} type="button" onClick={() => capture(i)} disabled={off || capturing} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-lg bg-primary-normal px-3 py-2 text-sm font-semibold text-label-on-primary hover:bg-g2 disabled:cursor-not-allowed disabled:opacity-50">
                     {c.shoot(lang === "en" ? cls.nameEn : cls.name)} · {shotCount(i)}
                   </button>
                 ))}
@@ -589,7 +589,7 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
         </div>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-          <button type="button" onClick={train} disabled={off} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-inverse-bg px-4 py-2 text-sm font-semibold text-lime-80 hover:bg-g2 disabled:cursor-not-allowed disabled:opacity-40">
+          <button type="button" onClick={train} disabled={off} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-primary-normal px-4 py-2 text-sm font-semibold text-label-on-primary hover:bg-g2 disabled:cursor-not-allowed disabled:opacity-40">
             <Play className="h-4 w-4 shrink-0" /> {c.train}
           </button>
           <button type="button" onClick={rejudge} disabled={off || lastThreshold == null || threshold === lastThreshold} className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-surface border border-line px-4 py-2 text-sm font-semibold text-g1 hover:bg-g5 disabled:cursor-not-allowed disabled:opacity-40">
@@ -733,7 +733,7 @@ function Tune({ room, c, lang, testMode }: { room: string; c: C; lang: Lang; tes
             {c.timeUp}
           </p>
         )}
-        <Link href="/control/battle" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 mt-5 inline-flex w-full items-center justify-center gap-2 sm:w-auto rounded-lg bg-inverse-bg px-6 py-2 text-sm font-semibold text-lime-80 hover:bg-g2">
+        <Link href="/control/battle" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 mt-5 inline-flex w-full items-center justify-center gap-2 sm:w-auto rounded-lg bg-primary-normal px-6 py-2 text-sm font-semibold text-label-on-primary hover:bg-g2">
           <Swords className="h-4 w-4 shrink-0" /> {c.battle}
         </Link>
       </div>
@@ -746,7 +746,7 @@ function Tune({ room, c, lang, testMode }: { room: string; c: C; lang: Lang; tes
             role="tab"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={`min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-lg px-5 py-2 text-sm font-semibold ${mode === m ? "bg-inverse-bg text-lime-80" : "text-txt2 hover:text-g1"}`}
+            className={`min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 rounded-lg px-5 py-2 text-sm font-semibold ${mode === m ? "bg-primary-normal text-label-on-primary" : "text-txt2 hover:text-g1"}`}
           >
             {c.model[m]}
           </button>
@@ -781,7 +781,7 @@ export default function BattleTunePage() {
         <div className="rounded-xl bg-surface p-5">
           <h1 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h1>
           <p className="font-medium mb-4 break-keep text-pretty text-xs leading-[1.4] text-txt2">{c.lockedBody(done)}</p>
-          <Link href="/control" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-lg bg-inverse-bg px-4 py-2 text-sm font-semibold text-lime-80">
+          <Link href="/control" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-lg bg-primary-normal px-4 py-2 text-sm font-semibold text-label-on-primary">
             {c.lockedLink}
           </Link>
         </div>

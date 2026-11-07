@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Code2, Download, Play, RotateCcw, Square } from "lucide-react";
+import { Code2, Download, Square } from "lucide-react";
 import { STARTER_PYTHON, createNotebook, type PythonDataset, type PythonResult, type Evaluation, type PhotoBatch, type Prediction } from "@/lib/personal/python-curriculum";
 import { prepareDataset, extractPhotos, isComplete } from "./dataset";
 import { EMPTY_GROUPS, readPhotos, disposePhotos, type Photo, type PhotoGroups } from "./photos";
@@ -12,6 +12,8 @@ import { readSavedModel, writeSavedModel, deleteSavedModel } from "./model-stora
 import { MODEL_FEATURES, MODEL_RUNTIME, type SavedPythonModel, type SerializedPredictor } from "@/lib/personal/python-model";
 import PhotoDataset from "./PhotoDataset";
 import styles from "./python.module.css";
+import { CodeTrafficLights } from "../../control/shared";
+import { PlayIcon, RefreshIcon } from "../../control/icons";
 
 type CompletedRun = { result: PythonResult; code: string; dataset: PythonDataset | null; trainIds: string[]; valIds: string[]; restored?: boolean };
 type TestedRun = { result: Evaluation; batch: PhotoBatch; reused: boolean };
@@ -297,9 +299,10 @@ export default function PythonExperiment({ onResult }: { onResult: (result: stri
     <details className={styles.guide} open><summary>정확도 100%는 어떻게 해석하나요?</summary><p>정확도는 <strong>맞힌 사진 수 ÷ 평가한 사진 수 × 100</strong>이에요. 100장을 모두 맞히면 100%가 맞아요. 점수를 임의로 낮추지 않아요. 다만 배경이 비슷하거나 구분이 쉬운 사진만 있다면 새 환경의 성능을 과대평가할 수 있어요.</p><p>학습 정확도는 이미 배운 사진의 점수, 검증 정확도는 설정 비교용, 시험 정확도는 별도 사진의 점수예요. 100장에서는 한 장 차이가 1%p예요. 시험 결과를 보고 개선했다면 다음 최종 평가에는 새 사진을 준비하세요.</p></details>
     <details className={styles.guide}><summary>처음 쓰는 Python, 여기부터</summary><p><code>epochs</code>는 가중치를 고치는 횟수, <code>learning_rate</code>는 한 번에 고치는 크기예요. <code>#</code> 뒤는 설명이며 <code>for</code>·<code>def</code> 안의 들여쓰기를 맞춰 주세요.</p><p>먼저 60회로 실행한 뒤 20회로 바꿔 검증 결과를 비교하세요. 설정을 결정한 뒤 새 사진 시험을 진행해요. MobileNet의 사진 특징 추출은 JavaScript, 분류기 학습·평가는 실제 Python + NumPy예요.</p></details>
     <div className={styles.editorHeader}><label htmlFor="python-code">나의 Python 코드</label><span>train → predict, history</span></div>
-    <textarea id="python-code" className={styles.editor} value={code} onChange={event => changeCode(event.target.value)} disabled={locked} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-describedby="python-editor-help" maxLength={20000}/>
+    <div className="lab-code-view"><div className="lab-code-heading"><CodeTrafficLights /><span className="lab-file-tab">train.py</span></div>
+    <textarea id="python-code" className={styles.editor} value={code} onChange={event => changeCode(event.target.value)} disabled={locked} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-describedby="python-editor-help" maxLength={20000}/></div>
     <p id="python-editor-help" className="lesson-note">Python 원문을 실행해요. train은 predict 함수와 손실 목록을 반환해야 해요. 사진은 페이지를 나가면 초기화돼요. 모델 저장을 누르면 학습된 분류기와 코드·학습 기록을 다음 접속에 불러올 수 있어요.</p>
-    <div className="button-row"><button className="learn-primary" onClick={() => run("train")} disabled={locked || !code.trim() || !isComplete(groups.train) || !isComplete(groups.validation)}><Play size={15}/>파이썬 학습 실행</button>{busy && <button className="learn-secondary" onClick={cancel}><Square size={14}/>실행 중지</button>}<button className="learn-secondary" onClick={() => changeCode(STARTER_PYTHON)} disabled={locked}><RotateCcw size={14}/>기본 코드 복원</button></div>
+    <div className="button-row lab-code-actions rounded-xl"><button className="learn-primary" onClick={() => run("train")} disabled={locked || !code.trim() || !isComplete(groups.train) || !isComplete(groups.validation)}><PlayIcon/>파이썬 학습 실행</button>{busy && <button className="learn-secondary" onClick={cancel}><Square size={14}/>실행 중지</button>}<button className="learn-secondary" onClick={() => changeCode(STARTER_PYTHON)} disabled={locked}><RefreshIcon/>기본 코드 복원</button></div>
     {(!isComplete(groups.train) || !isComplete(groups.validation)) && <p className="lesson-note">학습과 검증에 각각 건강 50장·병해 50장을 채우면 학습할 수 있어요.</p>}
     <p role="status" className={styles.status}>{status}</p>
     {error && <div role="alert" className={styles.error}><strong>코드 또는 연결 상태를 확인해 주세요</strong><pre>{error}</pre><p>SyntaxError는 문법·들여쓰기, NameError는 변수 이름을 확인하세요. 실행 오류 후에는 다시 학습해 주세요.</p></div>}

@@ -9,7 +9,7 @@ import { accessToken, signOut, staffFetch, takeSessionFromUrl } from "@/lib/v2/s
 export type Institution = { id: string; code: string; name: string; room_count: number; role: string; tune_minutes?: number };
 export type Me = { email: string; operator: boolean; institutions: Institution[] };
 export const primary =
-  "inline-flex min-h-10 items-center justify-center rounded-lg bg-inverse-bg px-4 py-2.5 text-sm font-semibold text-lime-80 transition-colors hover:bg-label-neutral disabled:cursor-not-allowed disabled:bg-fill-normal disabled:text-label-neutral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable";
+  "inline-flex min-h-10 items-center justify-center rounded-lg bg-primary-normal px-4 py-2.5 text-sm font-semibold text-label-on-primary transition-colors hover:bg-primary-strong disabled:cursor-not-allowed disabled:bg-fill-normal disabled:text-label-neutral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable";
 export const secondary =
   "inline-flex min-h-10 items-center justify-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-label-normal transition-colors hover:bg-fill-normal disabled:cursor-not-allowed disabled:text-label-alternative focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable";
 export const input =

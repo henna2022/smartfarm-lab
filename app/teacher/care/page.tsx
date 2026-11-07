@@ -181,7 +181,7 @@ const TONE: Record<CareStatus, { chip: string; text: string; mark: string }> = {
   water: { chip: "bg-error-bg text-red", text: "text-red", mark: "!" },
   sensor: { chip: "bg-warning-bg text-orange", text: "text-orange", mark: "?" },
   off: { chip: "bg-bg-alt text-label-alternative", text: "text-label-alternative", mark: "-" },
-  ok: { chip: "bg-lime-95 text-inverse-bg", text: "text-inverse-bg", mark: "●" },
+  ok: { chip: "bg-sub-normal text-inverse-bg", text: "text-inverse-bg", mark: "●" },
 };
 
 function readThreshold(): number {
@@ -357,7 +357,7 @@ export default function CarePage() {
             <Sprout className="w-5 h-5 shrink-0" />
             <span className="text-sm hidden sm:inline">{c.labName}</span>
           </span>
-          <span className="text-xs font-semibold text-lime-80 bg-inverse-bg px-3 py-1.5 rounded-lg whitespace-nowrap">{c.badge}</span>
+          <span className="text-xs font-semibold text-label-on-primary bg-primary-normal px-3 py-1.5 rounded-lg whitespace-nowrap">{c.badge}</span>
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />
             <Link href="/teacher" className="text-sm font-bold text-primary-readable hover:underline whitespace-nowrap">
@@ -410,7 +410,7 @@ export default function CarePage() {
                     aria-pressed={range === k}
                     onClick={() => setRange(k)}
                     className={`min-h-10 rounded-lg px-3.5 py-2 text-sm font-semibold whitespace-nowrap border ${
-                      range === k ? "border-inverse-bg bg-inverse-bg text-lime-80" : "border-line bg-surface text-label-neutral"
+                      range === k ? "border-primary-normal bg-primary-normal text-label-on-primary" : "border-line bg-surface text-label-neutral"
                     }`}
                   >
                     {c.rangeName[k]}
@@ -503,7 +503,7 @@ export default function CarePage() {
                             type="button"
                             disabled={note?.busy || waiting}
                             onClick={() => water(x.room, x.deviceId)}
-                            className={`w-full rounded-lg border border-inverse-bg px-4 text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center gap-2 ${x.status === "water" ? "min-h-11 bg-inverse-bg py-2 text-lime-80" : "min-h-11 bg-surface py-2 text-inverse-bg"} disabled:border-line disabled:bg-bg-alt disabled:text-label-alternative disabled:cursor-not-allowed`}
+                            className={`w-full rounded-lg border border-inverse-bg px-4 text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center gap-2 ${x.status === "water" ? "min-h-11 bg-primary-normal py-2 text-label-on-primary" : "min-h-11 bg-surface py-2 text-inverse-bg"} disabled:border-line disabled:bg-bg-alt disabled:text-label-alternative disabled:cursor-not-allowed`}
                           >
                             <Droplets aria-hidden="true" className="w-4 h-4 shrink-0" />
                             {note?.busy ? note.text : waiting ? c.pumpWaiting : c.pumpButton(x.room)}

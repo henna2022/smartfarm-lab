@@ -35,14 +35,14 @@ export default function NotFound() {
   return (
     <main className="min-h-screen min-w-0 break-keep bg-bg-alt flex items-center justify-center p-6">
       <div className="w-full max-w-md bg-surface border border-line rounded-xl p-5 text-center">
-        <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-inverse-bg border border-inverse-bg flex items-center justify-center">
-          <Sprout className="w-8 h-8 text-lime-80" />
+        <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-primary-deep border border-primary-deep flex items-center justify-center">
+          <Sprout className="w-8 h-8 text-dark-accent-light" />
         </div>
         <h1 className="text-2xl font-bold text-label-strong mb-3">{c.title}</h1>
         <p className="text-sm text-label-neutral leading-relaxed mb-6">{c.desc}</p>
         <Link
           href="/control"
-          className="inline-flex items-center justify-center gap-2 min-h-10 bg-inverse-bg text-lime-80 text-sm font-semibold rounded-lg px-4 py-2.5 hover:bg-label-neutral transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable"
+          className="inline-flex items-center justify-center gap-2 min-h-10 bg-primary-normal text-label-on-primary text-sm font-semibold rounded-lg px-4 py-2.5 hover:bg-primary-strong transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable"
         >
           {c.back}
         </Link>

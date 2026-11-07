@@ -493,7 +493,7 @@ export default function QuizPage() {
                 <button
                   onClick={grade}
                   disabled={!answeredAll}
-                  className="min-h-10 inline-flex items-center gap-2 bg-inverse-bg text-lime-80 font-semibold text-sm px-6 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="min-h-10 inline-flex items-center gap-2 bg-primary-normal text-label-on-primary font-semibold text-sm px-6 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" /> {c.grade}
                 </button>

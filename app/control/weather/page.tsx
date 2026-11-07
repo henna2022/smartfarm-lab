@@ -20,7 +20,6 @@ import {
   LockOpen,
   MapPin,
   FlaskConical,
-  Play,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -40,6 +39,7 @@ import {
   ConceptCard,
   StepTitle,
   CodeView,
+  CodeTrafficLights,
   SupabasePanel,
   DoneNote,
   TroubleFold,
@@ -47,6 +47,7 @@ import {
   useRequireRoom,
   ErrorText,
 } from "../shared";
+import { PlayIcon } from "../icons";
 import { StepWizard, type WizardSubStep } from "../stepWizard";
 import { StationShell } from "../stationShell";
 import { REGION_EN, SKY_EN, SkyIcon } from "../displayMaps";
@@ -288,7 +289,7 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
                     />
                     <button
                       onClick={() => check(p.key)}
-                      className="min-h-10 text-sm font-semibold rounded-lg px-3.5 py-2 bg-inverse-bg text-lime-80 transition active:scale-[0.98] shrink-0"
+                      className="min-h-10 text-sm font-semibold rounded-lg px-3.5 py-2 bg-primary-normal text-label-on-primary transition active:scale-[0.98] shrink-0"
                     >
                       {pick(lang, "확인", "Check")}
                     </button>
@@ -653,7 +654,7 @@ export default function WeatherStationPage() {
               href={DATA_GO_KR_URL}
               target="_blank"
               rel="noreferrer"
-              className="min-h-10 inline-flex items-center gap-1.5 mt-4 bg-inverse-bg text-lime-80 font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition"
+              className="min-h-10 inline-flex items-center gap-1.5 mt-4 bg-primary-normal text-label-on-primary font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition"
             >
               <Link2 className="w-4 h-4 shrink-0" />
               {pick(lang, "data.go.kr 열기 (새 창)", "Open data.go.kr (new window)")}
@@ -709,14 +710,10 @@ export default function WeatherStationPage() {
                 </>
               )}
             </p>
-            <div className="rounded-lg overflow-hidden border border-inverse-bg bg-inverse-bg">
-              <div className="flex items-center px-3.5 py-2 bg-inverse-bg border-b border-inverse-bg">
-                <span aria-hidden="true" className="hidden">
-                  <span className="w-3 h-3 rounded-full bg-code-error" />
-                  <span className="w-3 h-3 rounded-full bg-code-warning" />
-                  <span className="w-3 h-3 rounded-full bg-lime-80" />
-                </span>
-                <span className="text-code-muted text-xs font-mono font-normal px-0.5 py-1">
+            <div className="lab-code-view">
+              <div className="lab-code-heading">
+                <CodeTrafficLights />
+                <span className="lab-file-tab">
                   weather.js
                 </span>
                 <span className="ml-auto text-xs font-medium text-inverse-label shrink-0">
@@ -743,24 +740,24 @@ export default function WeatherStationPage() {
                 <EditorLine n={4}>
                   <span className="text-code-keyword">const</span>
                   <span className="text-inverse-label"> url = </span>
-                  <span className="text-lime-80">
+                  <span className="text-dark-accent">
                     &quot;https://apis.data.go.kr/1360000&quot;
                   </span>
                 </EditorLine>
                 <EditorLine n={5}>
                   <span className="text-inverse-label">{"  + "}</span>
-                  <span className="text-lime-80">
+                  <span className="text-dark-accent">
                     &quot;/VilageFcstInfoService_2.0/getUltraSrtNcst&quot;
                   </span>
                 </EditorLine>
                 <EditorLine n={6}>
                   <span className="text-inverse-label">{"  + "}</span>
-                  <span className="text-lime-80">&quot;?serviceKey=&quot;</span>
+                  <span className="text-dark-accent">&quot;?serviceKey=&quot;</span>
                   <span className="text-inverse-label"> + serviceKey</span>
                 </EditorLine>
                 <EditorLine n={7}>
                   <span className="text-inverse-label">{"  + "}</span>
-                  <span className="text-lime-80">
+                  <span className="text-dark-accent">
                     &quot;&amp;dataType=JSON&amp;nx=60&amp;ny=127&quot;
                   </span>
                   <span className="text-inverse-label">;</span>
@@ -874,13 +871,9 @@ export default function WeatherStationPage() {
                 <>
                   <div className="lab-weather-editor">
                     {/* 창 타이틀 바 */}
-                    <div className="lab-weather-editor-heading flex items-center px-3.5 py-2 bg-inverse-bg">
-                      <span aria-hidden="true" className="hidden">
-                        <span className="w-3 h-3 rounded-full bg-code-error" />
-                        <span className="w-3 h-3 rounded-full bg-code-warning" />
-                        <span className="w-3 h-3 rounded-full bg-lime-80" />
-                      </span>
-                      <span className="text-code-muted text-xs font-mono font-normal px-0.5 py-1">
+                    <div className="lab-weather-editor-heading lab-code-heading" style={{ borderRadius: "12px 12px 0 0" }}>
+                      <CodeTrafficLights />
+                      <span className="lab-file-tab">
                         .env.local
                       </span>
                       <span className="ml-auto text-xs font-medium text-inverse-label shrink-0">
@@ -890,7 +883,7 @@ export default function WeatherStationPage() {
 
                     {/* 파일 내용 — 1줄 주석 + 학생이 통째로 타이핑하는 2줄 */}
                     {/* < sm: 글자를 한 단계 줄여 가로 스크롤 거리를 줄인다 (컨테이너 안에서만 스크롤) */}
-                    <div className="lab-weather-editor-body bg-inverse-bg font-mono text-[13px] leading-[1.5] py-3 overflow-x-auto thin-scroll">
+                    <div className="lab-weather-editor-body bg-dark-bg font-mono text-[13px] leading-[1.5] py-3 overflow-x-auto thin-scroll" style={{ borderRadius: "0 0 12px 12px" }}>
                       <EditorLine n={1}>
                         <span className="whitespace-nowrap text-code-muted">
                           {pick(
@@ -922,19 +915,19 @@ export default function WeatherStationPage() {
                           spellCheck={false}
                           // 공공데이터 서비스 키가 보통 85자 안팎이라 46ch로는 절반도 안 보였다 —
                           // 데스크톱은 위 overflow-x-auto 컨테이너가 넘침을 받아 준다.
-                          className="w-[88ch] max-sm:w-[26ch] bg-transparent font-mono text-[13px] text-code-value placeholder:text-code-muted border-b border-dashed border-code-muted focus:border-lime-80 focus:outline-none disabled:opacity-60 px-1"
+                          className="w-[88ch] max-sm:w-[26ch] bg-transparent font-mono text-[13px] text-code-value placeholder:text-code-muted border-b border-dashed border-code-muted focus:border-dark-accent focus:outline-none disabled:opacity-60 px-1"
                         />
                       </EditorLine>
                     </div>
 
                     {/* 실행 바 */}
-                    <div className="lab-weather-editor-actions">
+                    <div className="lab-weather-editor-actions rounded-xl bg-dark-bg-elevated px-4 py-3">
                       <button
                         onClick={saveKey}
                         disabled={!keyDraft.trim() || keyChecking}
-                        className="min-h-10 inline-flex items-center gap-1.5 bg-inverse-bg text-lime-80 font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
+                        className="min-h-10 inline-flex items-center gap-1.5 bg-primary-normal text-label-on-primary font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40 shrink-0"
                       >
-                        <Play className="w-3.5 h-3.5 shrink-0" />
+                        <PlayIcon className="shrink-0" />
                         {pick(lang, "저장", "Save")}
                       </button>
                       {apiKey && editingKey && (
@@ -951,7 +944,7 @@ export default function WeatherStationPage() {
                           {pick(lang, "취소", "Cancel")}
                         </button>
                       )}
-                      <span className="text-xs font-medium text-label-alternative" role="status">
+                      <span className="text-xs font-medium text-dark-accent-light" role="status">
                         {keyChecking
                           ? pick(lang, ".env.local을 저장하는 중…", "Saving .env.local…")
                           : pick(
@@ -1121,7 +1114,7 @@ export default function WeatherStationPage() {
                   <button
                     onClick={fetchMyLocation}
                     disabled={busy}
-                    className="min-h-10 bg-inverse-bg text-lime-80 font-semibold text-sm px-5 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40"
+                    className="min-h-10 bg-primary-normal text-label-on-primary font-semibold text-sm px-5 py-2 rounded-lg active:scale-[0.98] transition disabled:opacity-40"
                   >
                     {phase === "locating" ? (
                       pick(lang, "내 위치 확인 중…", "Checking my location…")
@@ -1154,7 +1147,7 @@ export default function WeatherStationPage() {
                           disabled={busy}
                           className={`min-h-10 px-4 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-40 ${
                             selRegion.name === r.name
-                              ? "bg-inverse-bg text-lime-80"
+                              ? "bg-primary-normal text-label-on-primary"
                               : "bg-surface border border-line text-txt2 hover:border-primary-readable"
                           }`}
                         >
@@ -1257,9 +1250,7 @@ export default function WeatherStationPage() {
                         {pick(lang, "응답 상태 번호", "Response status")}: {lastStatus}
                       </p>
                     )}
-                    <pre className="mt-2 rounded-xl bg-bg-main border border-brd p-3 font-mono text-[11px] leading-relaxed text-txt2 overflow-x-auto thin-scroll">
-                      {JSON.stringify(lastRawItems, null, 2)}
-                    </pre>
+                    <div className="mt-2"><CodeView filename="response.json" parts={[JSON.stringify(lastRawItems, null, 2)]} /></div>
                     <p className="font-medium mt-2 text-xs text-txt3 leading-[1.4]">
                       {pick(
                         lang,

@@ -135,7 +135,7 @@ export function BattleTable({
         </thead>
         <tbody>
           {rows.map(({ room: r, rank }) => (
-            <tr key={r.room} style={row} className={`border-t border-line ${rank === 1 ? "bg-lime-95" : ""} ${!r.battle ? "text-label-neutral" : ""}`}>
+            <tr key={r.room} style={row} className={`border-t border-line ${rank === 1 ? "bg-sub-normal" : ""} ${!r.battle ? "text-label-neutral" : ""}`}>
               <td className={`${cell} text-left`}>{rank ? `${rank}위` : "-"}</td>
               <th scope="row" className={`${cell} text-left font-bold`}>
                 {r.room}번

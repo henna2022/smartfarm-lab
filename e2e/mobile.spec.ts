@@ -155,7 +155,7 @@ test.describe("모바일 375px — 가로 오버플로 없음", () => {
       ["2단계 내 사진 찍기", "transfer-webcam"],
       ["3단계 시험 문제", "transfer-holdout"],
       ["4단계 학습", "transfer-train"],
-      ["5단계 홀드아웃 평가", "transfer-eval"],
+      ["5단계 시험 평가", "transfer-eval"],
       ["6단계 데이터 실험", "transfer-quality"],
       ["7단계 판단보류 실험", "transfer-threshold"],
       ["8단계 진단", "transfer-diagnose"],

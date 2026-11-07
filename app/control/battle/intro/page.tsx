@@ -88,7 +88,7 @@ export default function BattleIntroPage() {
         <div className="rounded-xl bg-surface p-5">
           <h1 className="mb-1.5 text-2xl font-bold">{c.lockedTitle}</h1>
           <p className="font-medium mb-4 text-xs leading-[1.4] text-txt2">{c.lockedBody(done)}</p>
-          <Link href="/control" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-lg bg-inverse-bg px-4 py-2 text-sm font-semibold text-lime-80">
+          <Link href="/control" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center rounded-lg bg-primary-normal px-4 py-2 text-sm font-semibold text-label-on-primary">
             {c.lockedLink}
           </Link>
         </div>
@@ -121,7 +121,7 @@ export default function BattleIntroPage() {
             <Link href="/control/battle/tune" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-surface border border-line px-6 py-2 text-sm font-semibold text-g1 hover:bg-g5">
               <FlaskConical className="h-5 w-5 shrink-0" /> {c.tuneBtn}
             </Link>
-            <Link href="/control/battle" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-inverse-bg px-6 py-2 text-sm font-semibold text-lime-80 hover:bg-g2">
+            <Link href="/control/battle" className="min-h-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 inline-flex items-center justify-center gap-2 rounded-lg bg-primary-normal px-6 py-2 text-sm font-semibold text-label-on-primary hover:bg-g2">
               <Swords className="h-5 w-5 shrink-0" /> {c.battleBtn}
             </Link>
           </div>

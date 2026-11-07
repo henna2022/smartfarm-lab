@@ -83,7 +83,7 @@ export default function StaffHome() {
       {!authConfigured() && <ErrorNote>서버에 로그인 설정이 없습니다.</ErrorNote>}
       <ErrorNote>{err}</ErrorNote>
       {status && (
-        <p role="status" className="mb-6 rounded-xl bg-lime-95 p-3 font-semibold text-label-normal">
+        <p role="status" className="mb-6 rounded-xl bg-sub-normal p-3 font-semibold text-label-normal">
           {status}
         </p>
       )}

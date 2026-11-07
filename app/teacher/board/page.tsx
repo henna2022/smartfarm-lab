@@ -109,7 +109,7 @@ function BattleView({ c, lang, onStatus }: { c: C; lang: Lang; onStatus: (s: str
         </div>
         {list.map(({ room, r }, index) => {
           const first = r && rankOf(rows, r.score) === 1;
-          const cell = `flex items-center whitespace-nowrap border-t border-line px-[1vw] leading-none ${T_ROW} ${first ? "bg-lime-95" : index % 2 === 1 ? "bg-surface" : ""}`;
+          const cell = `flex items-center whitespace-nowrap border-t border-line px-[1vw] leading-none ${T_ROW} ${first ? "bg-sub-normal" : index % 2 === 1 ? "bg-surface" : ""}`;
           const num = `${cell} justify-end font-mono font-bold tabular-nums`;
           return (
             <div role="row" key={room} className="contents">

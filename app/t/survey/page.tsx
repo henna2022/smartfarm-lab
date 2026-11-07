@@ -85,7 +85,7 @@ function Survey({ institution }: { institution: Institution }) {
               {choices.map((choice, index) => (
                 <label
                   key={choice}
-                  className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3 font-semibold ${intent === index + 1 ? "border-inverse-bg bg-lime-95 text-label-normal" : "border-line text-label-neutral"}`}
+                  className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3 font-semibold ${intent === index + 1 ? "border-inverse-bg bg-sub-normal text-label-normal" : "border-line text-label-neutral"}`}
                 >
                   <input
                     type="radio"

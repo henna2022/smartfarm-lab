@@ -382,7 +382,7 @@ function AutoLab({
         {battleOpen && (
           <Link
             href="/control/battle/intro"
-            className="min-h-10 self-start inline-flex items-center text-sm font-semibold text-lime-80 bg-inverse-bg px-5 py-2 rounded-lg active:scale-[0.98] transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
+            className="min-h-10 self-start inline-flex items-center text-sm font-semibold text-label-on-primary bg-primary-normal px-5 py-2 rounded-lg active:scale-[0.98] transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1"
           >
             {pick(lang, "AI 성능 대결 →", "AI performance battle →")}
           </Link>
@@ -456,7 +456,7 @@ function AutoLab({
             type="button"
             onClick={save}
             disabled={!dirty || saving || stale}
-            className="min-h-10 order-2 sm:order-3 sm:ml-auto bg-inverse-bg text-lime-80 font-semibold text-sm px-5 py-2 rounded-lg transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="min-h-10 order-2 sm:order-3 sm:ml-auto bg-primary-normal text-label-on-primary font-semibold text-sm px-5 py-2 rounded-lg transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-g1 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {saving ? pick(lang, "저장 중…", "Saving…") : pick(lang, "보드에 저장", "Save to board")}
           </button>

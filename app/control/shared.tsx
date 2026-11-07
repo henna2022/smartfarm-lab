@@ -265,9 +265,9 @@ export function RoomBadge({ room }: { room: string }) {
   const lang = useLang();
   if (!room) return null;
   return (
-    <Link href="/control" className="lab-room-badge" title={room === TEACHER_ROOM ? pick(lang, "교사용 방", "Teacher room") : pick(lang, `${room}번방 · 보드 ESP32-${room.padStart(2, "0")}`, `Room ${room} · Board ESP32-${room.padStart(2, "0")}`)}>
+    <Link href="/control" className="lab-room-badge" title={room === TEACHER_ROOM ? pick(lang, "교사용 방", "Teacher room") : pick(lang, `${room}번방 • 보드 ESP32-${room.padStart(2, "0")}`, `Room ${room} • Board ESP32-${room.padStart(2, "0")}`)}>
       <DesktopIcon /><span className="lab-menu-label">
-        {room === TEACHER_ROOM ? pick(lang, "교사용 방", "Teacher room") : pick(lang, `${room}번방 · 보드 ESP32-${room.padStart(2, "0")}`, `Room ${room} · Board ESP32-${room.padStart(2, "0")}`)}
+        {room === TEACHER_ROOM ? pick(lang, "교사용 방", "Teacher room") : pick(lang, `${room}번방 • 보드 ESP32-${room.padStart(2, "0")}`, `Room ${room} • Board ESP32-${room.padStart(2, "0")}`)}
       </span>
     </Link>
   );

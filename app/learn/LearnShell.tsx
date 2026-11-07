@@ -67,22 +67,22 @@ export function LearnShell({ children, title = "나의 학습" }: { children: Re
 
 export function FarmIllustration({ light = true }: { light?: boolean }) {
   return <svg className="farm-art" viewBox="0 0 520 330" role="img" aria-label="센서와 LED를 갖춘 작은 스마트팜 키트 일러스트">
-    <defs><linearGradient id="farmGlass" x2="0" y2="1"><stop stopColor="#fff" stopOpacity=".75"/><stop offset="1" stopColor="#cfe6ce" stopOpacity=".25"/></linearGradient><linearGradient id="farmLeaf"><stop stopColor="#6eaa57"/><stop offset="1" stopColor="#255b39"/></linearGradient></defs>
-    <ellipse cx="271" cy="285" rx="191" ry="25" fill="#183e29" opacity=".07"/>
-    <path d="M103 130 264 44 427 126v135L266 318 103 260Z" fill="#dcebd9" opacity=".65"/>
-    <path d="M110 129 266 52 420 128 266 207Z" fill="#f6faf2" stroke="#aec6ab" strokeWidth="3"/>
-    <path d="m110 129 156 78v93l-156-56Z" fill="url(#farmGlass)" stroke="#aec6ab" strokeWidth="3"/>
-    <path d="m266 207 154-79v117l-154 55Z" fill="url(#farmGlass)" stroke="#aec6ab" strokeWidth="3"/>
-    <path d="M110 244 266 300 420 245v20l-154 56-156-57Z" fill="#b6c4a7"/>
-    <path d="m125 239 141 51 139-47-143-58Z" fill="#846550"/><path d="m133 236 133 46 130-40-133-51Z" fill="#5a4639"/>
-    <g stroke="#69905d" strokeWidth="5" fill="none"><path d="M143 141v102M266 57v135M390 143v100"/><path d="m144 138 122-61 125 61"/></g>
-    <path d="m174 131 88-45 94 46-91 46Z" fill="#e6ece0" stroke="#9cad94" strokeWidth="2"/><path d="m185 137 78 35 79-40" stroke={light ? "#ebd466" : "#afb8a2"} strokeWidth="7" fill="none"/>
-    {light && <path d="m187 144 75 31 78-34 29 90-106 43-98-38Z" fill="#fff2a9" opacity=".13"/>}
-    {[{x:196,y:237,s:1},{x:261,y:253,s:1.2},{x:324,y:232,s:0.9}].map(({x,y,s},i)=><g key={i} transform={`translate(${x} ${y}) scale(${s})`}><path d="M0 0Q-6-28 2-56" stroke="#376b3d" strokeWidth="4" fill="none"/><path d="M-1-21C-38-14-47-47-39-53-12-59 0-36-1-21M0-31C24-57 41-46 41-36 41-16 16-13 0-21M1-48C-17-61-10-83 0-88 20-76 19-60 1-48" fill="url(#farmLeaf)"/><path d="m-2-24-31-23M2-24l30-13" stroke="#a4c478" strokeWidth="1.5" fill="none"/></g>)}
-    <path d="m329 246 31-10v-38l-31 11Z" fill="#234735"/><path d="m335 212 18-6v10l-18 6Z" fill="#a6dc9a"/><circle cx="340" cy="230" r="3" fill="#e0bf69"/>
-    <path d="M351 249q27 32 49 17v-35" stroke="#688591" strokeWidth="4" fill="none"/>
-    <rect x="394" y="208" width="16" height="22" rx="4" fill="#e2e9de" stroke="#8eab90"/>
-    <g fill="#52755a" fontFamily="sans-serif" fontSize="10" letterSpacing="2"><text x="132" y="281" transform="rotate(20 132 281)">SMARTFARM / 01</text></g>
-    <g fill="#fff" stroke="#d2dfcb"><rect x="351" y="63" width="106" height="33" rx="9"/><rect x="51" y="173" width="111" height="33" rx="9"/></g><g fill="#345c41" fontSize="11" fontFamily="sans-serif"><text x="364" y="84">● 센서로 관찰</text><text x="63" y="194">✦ 규칙으로 제어</text></g>
+    <defs><linearGradient id="farmGlass" x2="0" y2="1"><stop stopColor="var(--color-surface)" stopOpacity=".75"/><stop offset="1" stopColor="var(--color-sub-normal)" stopOpacity=".25"/></linearGradient><linearGradient id="farmLeaf"><stop stopColor="var(--color-primary-normal)"/><stop offset="1" stopColor="var(--color-primary-strong)"/></linearGradient></defs>
+    <ellipse cx="271" cy="285" rx="191" ry="25" fill="var(--color-primary-deep)" opacity=".07"/>
+    <path d="M103 130 264 44 427 126v135L266 318 103 260Z" fill="var(--color-sub-normal)" opacity=".65"/>
+    <path d="M110 129 266 52 420 128 266 207Z" fill="var(--color-surface)" stroke="var(--color-sub-muted)" strokeWidth="3"/>
+    <path d="m110 129 156 78v93l-156-56Z" fill="url(#farmGlass)" stroke="var(--color-sub-muted)" strokeWidth="3"/>
+    <path d="m266 207 154-79v117l-154 55Z" fill="url(#farmGlass)" stroke="var(--color-sub-muted)" strokeWidth="3"/>
+    <path d="M110 244 266 300 420 245v20l-154 56-156-57Z" fill="var(--color-sub-muted)"/>
+    <path d="m125 239 141 51 139-47-143-58Z" fill="var(--color-label-subtitle)"/><path d="m133 236 133 46 130-40-133-51Z" fill="var(--color-dark-bg)"/>
+    <g stroke="var(--color-primary-normal)" strokeWidth="5" fill="none"><path d="M143 141v102M266 57v135M390 143v100"/><path d="m144 138 122-61 125 61"/></g>
+    <path d="m174 131 88-45 94 46-91 46Z" fill="var(--color-sub-normal)" stroke="var(--color-sub-muted)" strokeWidth="2"/><path d="m185 137 78 35 79-40" stroke={light ? "var(--color-code-value)" : "var(--color-sub-muted)"} strokeWidth="7" fill="none"/>
+    {light && <path d="m187 144 75 31 78-34 29 90-106 43-98-38Z" fill="var(--color-code-value)" opacity=".13"/>}
+    {[{x:196,y:237,s:1},{x:261,y:253,s:1.2},{x:324,y:232,s:0.9}].map(({x,y,s},i)=><g key={i} transform={`translate(${x} ${y}) scale(${s})`}><path d="M0 0Q-6-28 2-56" stroke="var(--color-primary-normal)" strokeWidth="4" fill="none"/><path d="M-1-21C-38-14-47-47-39-53-12-59 0-36-1-21M0-31C24-57 41-46 41-36 41-16 16-13 0-21M1-48C-17-61-10-83 0-88 20-76 19-60 1-48" fill="url(#farmLeaf)"/><path d="m-2-24-31-23M2-24l30-13" stroke="var(--color-dark-accent-light)" strokeWidth="1.5" fill="none"/></g>)}
+    <path d="m329 246 31-10v-38l-31 11Z" fill="var(--color-primary-strong)"/><path d="m335 212 18-6v10l-18 6Z" fill="var(--color-dark-accent-light)"/><circle cx="340" cy="230" r="3" fill="var(--color-code-value)"/>
+    <path d="M351 249q27 32 49 17v-35" stroke="var(--color-label-subtitle)" strokeWidth="4" fill="none"/>
+    <rect x="394" y="208" width="16" height="22" rx="4" fill="var(--color-sub-normal)" stroke="var(--color-dark-accent)"/>
+    <g fill="var(--color-primary-strong)" fontFamily="var(--font-pretendard), sans-serif" fontSize="10" letterSpacing="2"><text x="132" y="281" transform="rotate(20 132 281)">SMARTFARM / 01</text></g>
+    <g fill="var(--color-surface)" stroke="var(--color-sub-muted)"><rect x="351" y="63" width="106" height="33" rx="9"/><rect x="51" y="173" width="111" height="33" rx="9"/></g><g fill="var(--color-primary-strong)" fontSize="11" fontFamily="var(--font-pretendard), sans-serif"><text x="364" y="84">● 센서로 관찰</text><text x="63" y="194">✦ 규칙으로 제어</text></g>
   </svg>;
 }

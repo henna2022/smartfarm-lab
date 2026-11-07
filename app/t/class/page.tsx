@@ -286,7 +286,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
                         <span
                           key={s.key}
                           aria-hidden="true"
-                          className={`rounded py-1 text-center text-xs font-semibold ${r.progress?.[s.key] ? "bg-blue-95 text-primary-readable" : "bg-fill-normal text-label-neutral"}`}
+                          className={`rounded py-1 text-center text-xs font-semibold ${r.progress?.[s.key] ? "bg-sub-normal text-primary-readable" : "bg-fill-normal text-label-neutral"}`}
                         >
                           {s.name}
                         </span>
