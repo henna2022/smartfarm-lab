@@ -14,13 +14,22 @@ const pretendard = localFont({
   display: "swap",
 });
 
+const jetbrains = localFont({
+  src: [
+    { path: "./fonts/JetBrainsMono-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/JetBrainsMono-500.woff2", weight: "500", style: "normal" },
+  ],
+  variable: "--font-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "스마트팜 실습실",
   description: "AI 비전·IoT 센서·공공데이터를 직접 연결해 스마트팜 앱을 완성하는 교육용 실습실",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1B1C1E", // 시안 Inverse/Background. 브라우저 UI도 실습실의 진한 바탕색을 사용한다.
+  themeColor: "#0C3A45", // Primary / Deep
 };
 
 export default function RootLayout({
@@ -29,7 +38,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className={pretendard.variable}>
+    <html lang="ko" className={`${pretendard.variable} ${jetbrains.variable}`}>
       <body>{children}</body>
     </html>
   );

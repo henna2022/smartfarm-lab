@@ -86,14 +86,14 @@ test.describe("axe-core 접근성 감사", () => {
   test("허브 — 선생님 확인 오버레이", async ({ page }) => {
     await lockRoom(page);
     await page.goto("/control");
-    await page.getByRole("button", { name: "선생님 확인" }).click();
+    await page.getByRole("button", { name: "선생님 확인 받기" }).click();
     await scan(page, "02-hub-teacher-overlay");
   });
 
   test("STEP 1 /control/weather — 위저드 단계별(발급 절차·편집기·실황) 스캔", async ({ page }) => {
     await lockRoom(page);
     await page.goto("/control/weather");
-    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    const nextBtn = page.getByRole("button", { name: "다음" });
 
     // 1단계 — 발급 절차
     await expect(page.getByRole("heading", { name: "인증키 발급받기" })).toBeVisible();
@@ -127,7 +127,7 @@ test.describe("axe-core 접근성 감사", () => {
     await expect(page.getByText("AI 준비 완료", { exact: false })).toBeVisible({
       timeout: 90_000,
     });
-    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    const nextBtn = page.getByRole("button", { name: "다음" });
 
     // 1단계 — 견본 데이터 불러오기
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
@@ -202,7 +202,7 @@ test.describe("axe-core 접근성 감사", () => {
   test("STEP 3 /control/sensor — 체험 모드 위저드 단계별(전원·측정·탐정) 스캔", async ({ page }) => {
     // 실물 보드가 live인 환경이면 실물 모드로 진입하므로 체험 모드로 맞춘 뒤 진행
     await openVirtualSensorLab(page);
-    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    const nextBtn = page.getByRole("button", { name: "다음" });
 
     // 1단계 — 전원 켠 상태
     await page.getByRole("button", { name: "전원 켜기" }).click();
@@ -244,7 +244,7 @@ test.describe("axe-core 접근성 감사", () => {
       test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
     }
 
-    const nextBtn = page.getByRole("button", { name: "다음 ›" });
+    const nextBtn = page.getByRole("button", { name: "다음" });
     await scan(page, "07d-sensor-real-board");
 
     // LCD SQL 콘솔 — 오류 콘솔까지 띄운 상태로 스캔 (빨간 패널 대비 검증)

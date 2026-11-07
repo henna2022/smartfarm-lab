@@ -199,7 +199,7 @@ test.describe("브라우저 — 실물 보드 차단", () => {
     await expect(page.getByRole("button", { name: "채운 정답 지우기" })).toBeVisible();
 
     // page.goto가 아니라 허브 카드의 Link를 눌러 들어간다 — 정답이 첫 렌더부터 있는 경로
-    await page.getByRole("link", { name: /공공데이터 날씨 연결/ }).click();
+    await page.getByRole("link", { name: /공공데이터 연결/ }).click();
 
     await page.getByRole("button", { name: "2단계 .env 만들기" }).click();
     await expect(page.locator("#kma-key-input")).toHaveValue(
@@ -254,7 +254,7 @@ test.describe("브라우저 — 실물 보드 차단", () => {
     await expect(page.getByText("이 PC는 테스트 모드예요", { exact: false })).toBeVisible();
 
     page.once("dialog", (d) => d.accept());
-    await page.getByRole("button", { name: /이 방 초기화/ }).click();
+    await page.getByRole("button", { name: /데이터 초기화/ }).click();
 
     await expect
       .poll(

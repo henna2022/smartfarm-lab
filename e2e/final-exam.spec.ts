@@ -54,7 +54,7 @@ for (const mode of ["leaf", "ripeness"] as const) {
       await expect(load).toBeEnabled({ timeout: 120_000 }); await load.click();
       await expect(load).toHaveAccessibleDescription("견본 불러오기 완료", { timeout: 180_000 });
     }
-    const next = page.getByRole("button", { name: "다음 ›" });
+    const next = page.getByRole("button", { name: "다음" });
     await next.click(); await passWebcamStep(page); await next.click(); await next.click();
     await page.locator("#transfer-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
     await page.getByRole("button", { name: "실행", exact: true }).click();

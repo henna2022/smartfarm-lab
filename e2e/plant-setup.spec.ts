@@ -75,7 +75,7 @@ test("새 수업 방과 초기화한 수업 방에 작물 선택을 표시하지
   await expect(page.getByRole("region", { name: "수업 작물 정보" })).toContainText("딸기");
   await expect(page.getByRole("heading", { name: "어떤 식물을 키우고 있나요?" })).toHaveCount(0);
   page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "↺ 이 방 초기화 (처음부터 다시)", exact: true }).click();
+  await page.getByRole("button", { name: "데이터 초기화", exact: true }).click();
   await page.getByRole("button", { name: "2번 방", exact: true }).click();
   await expect(page.getByRole("region", { name: "수업 작물 정보" })).toContainText("딸기");
   await expect(page.getByRole("radio")).toHaveCount(0);

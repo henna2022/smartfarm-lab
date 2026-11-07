@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CheckIcon, ChevronRightIcon, SquareCheckIcon } from "./icons";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { Check, Circle, ClipboardCheck, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { RoomState, Station, StationState, TEACHER_ROOM } from "@/lib/sim";
 import { Lang, pick, useLang } from "@/lib/lang";
 import { TestModeBanner } from "./shared";
@@ -36,51 +38,25 @@ export function ProgressBadge({
 }) {
   const lang = useLang();
   const pos = useWizardPos();
-  if (!room) return null; // 방이 아직 선택되지 않았으면 표시하지 않음
+  const pathname = usePathname();
+  if (!room) return null;
+  const labels = [["날씨 연결", "Weather connection"], ["AI 비전 학습", "AI vision training"], ["IoT 센서 연결", "IoT sensor connection"], ["자동화", "Automation"], ["최종 성능 대결", "Final AI battle"]];
+  const items = [...PROGRESS_STATIONS.map(s => ({ key: s.key, on: stations[s.key].active })), { key: "battle", on: false }];
+  const signal = `${progressCode(room, stations)}${pos ? ` · ${pos.i + 1}/${pos.n}` : ""}${stations.sensor.payload?.mode === "real" ? pick(lang, " · 실물", " · Real") : ""}`;
   return (
-    <div className="flex items-center gap-4 flex-wrap text-xs leading-[1.4] lg:flex-nowrap lg:overflow-x-auto thin-scroll">
-      <span className="font-semibold text-label-neutral whitespace-nowrap">
-        {room === TEACHER_ROOM ? pick(lang, "교사용", "Teacher") : `${pick(lang, "방", "Room")} ${room.padStart(2, "0")}`}
-      </span>
-      {/* 영어 모바일은 방 번호 아래에 목록을 놓는다. */}
-      <span className={`text-label-alternative ${lang === "en" ? "hidden sm:inline" : ""}`}>·</span>
-      <div className={`flex items-center gap-x-6 gap-y-3 flex-wrap lg:flex-nowrap lg:shrink-0 ${lang === "en" ? "w-full sm:w-auto" : ""}`}>
-        {PROGRESS_STATIONS.map(({ key, label }, index) => {
-          const on = stations[key].active;
-          // ✓ 는 지금처럼 「연결됨」 기준(AI 성능 대결 4/4 와 같은 뜻)이고, 지금 열린 STEP 에만
-          //   세부 위치(「AI 5/9」)를 덧붙인다 — 늦은 자리는 위치로 찾는다 (2026-10-16 점검)
-          const here = pos && pos.key.startsWith(`dg_wizard:${key}:`) ? pos : null;
-          const real = key === "sensor" && on && stations.sensor.payload?.mode === "real";
-          return (
-            <span
-              key={key}
-              aria-current={here ? "location" : undefined}
-              className={`lab-upper-step inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold ${here ? "bg-inverse-bg text-lime-80" : on ? "bg-blue-95 text-primary-readable" : "bg-fill-normal text-label-neutral"}`}
-            >
-              <span className="tracking-normal">STEP {index + 1}</span>
-              {label[lang]}
-              {on ? (
-                <Check aria-hidden="true" className="order-first h-4 w-4 shrink-0 rounded-full bg-primary p-0.5 text-white" strokeWidth={3} />
-              ) : (
-                <Circle aria-hidden="true" className="ml-1 h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
-              )}
-              <span className="sr-only">
-                {on ? pick(lang, " 완료", " done") : pick(lang, " 미완료", " not yet")}
-              </span>
-              {here && (
-                <span className="ml-1 text-xs tabular-nums">
-                  {here.i + 1}/{here.n}
-                </span>
-              )}
-              {real && (
-                <span className="ml-1.5 inline-block align-middle text-xs font-bold text-lime-80 bg-inverse-bg rounded-full px-2 py-0.5">
-                  {pick(lang, "실물", "Real")}
-                </span>
-              )}
-            </span>
-          );
-        })}
-      </div>
+    <div className="lab-upper-steps" title={signal}>
+      <span className="sr-only">{room === TEACHER_ROOM ? pick(lang, "교사용", "Teacher") : `${pick(lang, "방", "Room")} ${room.padStart(2, "0")}`} · {signal}</span>
+      {items.map(({ key, on }, index) => {
+        const here = pathname.startsWith(`/control/${key}`);
+        return <div key={key} className="contents">
+          {index > 0 && <ChevronRightIcon className="lab-step-chevron" />}
+          <span aria-current={here ? "location" : undefined} aria-disabled={!on && !here ? true : undefined} className={`lab-upper-step ${here ? "is-current" : on ? "is-done" : "is-todo"}`}>
+            {on && !here && <span className="lab-state-mark"><CheckIcon /></span>}
+            <span className="tracking-normal">{index === 4 ? "FINAL" : `STEP ${index + 1}`}</span>{pick(lang, labels[index][0], labels[index][1])}
+            <span className="sr-only">{on ? pick(lang, " 완료", " done") : pick(lang, " 미완료", " not yet")}</span>
+          </span>
+        </div>;
+      })}
     </div>
   );
 }
@@ -90,7 +66,7 @@ function DepthBadge({ label, value, on }: { label: string; value: string; on: bo
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-base font-bold ${
-        on ? "bg-lime-95 border-line text-label-normal" : "bg-fill-normal border-line text-label-alternative"
+        on ? "bg-sub-normal border-line text-label-normal" : "bg-fill-normal border-line text-label-alternative"
       }`}
     >
       <span>{label}</span>
@@ -201,7 +177,7 @@ export function TeacherCheckButton({
               <div
                 key={key}
                 className={`flex flex-col items-center gap-1 rounded-xl px-6 py-5 border-2 min-w-[110px] ${
-                  on ? "bg-lime-95 border-line text-label-normal" : "bg-fill-normal border-line text-label-alternative"
+                  on ? "bg-sub-normal border-line text-label-normal" : "bg-fill-normal border-line text-label-alternative"
                 }`}
               >
                 {on ? (
@@ -238,10 +214,7 @@ export function TeacherCheckButton({
         onClick={() => setOpen(true)}
         className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-label-neutral"
       >
-        <span className="inline-flex items-center gap-1.5">
-          <ClipboardCheck className="w-4 h-4" />
-          {pick(lang, "선생님 확인", "Teacher check")}
-        </span>
+        <SquareCheckIcon /><span className="lab-menu-label">{pick(lang, "선생님 확인 받기", "Ask for teacher check")}</span>
       </button>
       {open && mounted && createPortal(overlay, document.body)}
     </>

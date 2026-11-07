@@ -15,11 +15,13 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useId, useRef, useState } from "react";
-import { Monitor, Home, Database, FlaskConical, Languages, Play, RefreshCw, Wifi, WifiOff, CloudOff, AlertTriangle, Check } from "lucide-react";
+import { Database, FlaskConical, Wifi, WifiOff, CloudOff, AlertTriangle, Check } from "lucide-react";
 import {
   getLockedRoom,
+  safeGet, safeSet, clearRoom,
   isStorageLimited,
   NO_ROOM,
   resolveRoomQuery,
@@ -32,7 +34,9 @@ import {
 import { clearTestAnswers, fillTestAnswers, turnOffTestMode, useTestAnswers, useTestMode } from "@/lib/testMode";
 import { getLang, pick, setLang, useLang } from "@/lib/lang";
 import { getCrop, getCropLesson, GROWTH_STAGES } from "@/lib/crops";
-import { CropIllustration } from "@/app/components/CropIllustration";
+import { resetRoomFully } from "@/lib/resetLocal";
+import { getLabCode } from "@/lib/v2/labMode";
+import { LeftSideIcon, DesktopIcon, ResetIcon, TuneIcon, WholeWordIcon, MedalIcon, PlayIcon, RefreshIcon, CircleInfoIcon, ChevronDownIcon } from "./icons";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
@@ -50,10 +54,12 @@ export const CAM_FIRST_FRAME_MS = 8000;
 export function LangToggle({
   className = "",
   compact = false,
+  sidebar = false,
 }: {
   className?: string;
   /** 좁은 헤더용 — lg 미만에서 글자를 숨기고 아이콘만 남긴다 (aria-label 은 항상 유지) */
   compact?: boolean;
+  sidebar?: boolean;
 }) {
   const lang = useLang();
   return (
@@ -63,16 +69,16 @@ export function LangToggle({
       aria-label={lang === "en" ? "한국어로 전환" : "Switch to English"}
       className={`inline-flex items-center gap-1 text-xs font-bold text-label-neutral bg-white border border-line rounded-full px-3 py-1.5 hover:border-line whitespace-nowrap shrink-0 ${className}`}
     >
-      <Languages className="w-3.5 h-3.5 shrink-0" />
+      <WholeWordIcon className="shrink-0" />
       {/* 누르면 바뀔 언어를 그 언어로 적는다 — 문서 언어와 달라 lang 을 명시해야
           낭독기가 「한국어」를 영어 음성으로 읽지 않는다 (WCAG 3.1.2) */}
       {/* compact 는 sm~lg 구간에서만 아이콘만 남긴다 — 375px 에서까지 글자를 숨기면
           40×28 아이콘 하나가 되어 무슨 버튼인지 알 수 없다(aria-label 만 남는다) */}
       <span
-        lang={lang === "en" ? "ko" : "en"}
-        className={compact ? "max-sm:inline hidden lg:inline" : undefined}
+        lang={sidebar ? lang : lang === "en" ? "ko" : "en"}
+        className={sidebar ? "lab-menu-label" : compact ? "max-sm:inline hidden lg:inline" : undefined}
       >
-        {lang === "en" ? "한국어" : "English"}
+        {sidebar ? pick(lang, "언어 전환", "Switch language") : lang === "en" ? "한국어" : "English"}
       </span>
     </button>
   );
@@ -80,8 +86,6 @@ export function LangToggle({
 
 // ━━━ 상단 바 + 넓은 컨테이너 ━━━
 export function LabShell({
-  backHref,
-  backLabel,
   pageHeader,
   right,
   progress,
@@ -101,6 +105,30 @@ export function LabShell({
   const [room] = useRoom();
   const { plant } = useRoomState(room);
   const crop = getCrop(plant.cropId);
+  const pathname = usePathname();
+  const router = useRouter();
+  const [collapsed, setCollapsed] = useState(false);
+  const [teacherHref, setTeacherHref] = useState("/teacher");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Restore PC preferences after hydration.
+    setCollapsed(safeGet("sfl:sidebar:collapsed") === "1");
+    setTeacherHref(getLabCode() ? "/t" : "/teacher");
+  }, []);
+  const titles: Record<string, [string, string]> = {
+    weather: ["공공데이터 연결", "Open-data connection"], transfer: ["AI 비전 학습", "AI vision training"],
+    sensor: ["IoT 센서 연결", "IoT sensor connection"], auto: ["캡스톤 자동화", "Capstone automation"],
+    battle: ["AI 성능 대결", "AI performance battle"], quiz: ["마무리 퀴즈", "Final quiz"],
+  };
+  const title = titles[pathname.split("/")[2]] ?? ["대시보드", "Dashboard"];
+  const reset = () => {
+    const l = getLang();
+    if (!room || !window.confirm(pick(l,
+      `${room}번 방을 처음부터 다시 시작할까요?\n\n지웁니다. 4개 STEP 연결 상태와 표의 모든 행, STEP 1 인증키, STEP 2에서 학습한 잎·딸기 모델, STEP 3 SQL·GPIO 기록, 위저드 진행 위치.\n\n되돌릴 수 없어요. 지운 뒤에는 방 선택 화면으로 돌아가요. 이 PC의 테스트 모드도 꺼져요.`,
+      `Start room ${room} over from the beginning?\n\nThis deletes: all four STEP connections and every table row, the STEP 1 API key, the leaf and strawberry models trained in STEP 2, STEP 3 SQL/GPIO records, and your wizard position.\n\nIt can't be undone. Afterwards you return to the room selection screen, and test mode on this PC turns off.`))) return;
+    void resetRoomFully(room);
+    clearRoom();
+    router.push("/control");
+  };
 
   useEffect(() => {
     const page = pageRef.current;
@@ -131,54 +159,45 @@ export function LabShell({
   }, []);
 
   return (
-    <div ref={pageRef} className="lab-page lab-shell">
+    <div ref={pageRef} className={`lab-page lab-shell ${collapsed ? "lab-collapsed" : ""}`}>
       <div ref={barRef} className="lab-sidebar">
         <header className="lab-sidebar-inner">
-          <Link href="/control" aria-label={pick(lang, "스마트팜 실습실", "Smart Farm Lab")} className="lab-logo">
-            <span className="h-[18px] w-[18px] shrink-0 rounded-full bg-lime-80" />
-            <span>{pick(lang, "스마트팜 실습실", "Smart Farm Lab")}</span>
-          </Link>
-          <div className="lab-sidebar-actions">{right}</div>
+          <div className="lab-brand-row">
+            <Link href="/control" aria-label={pick(lang, "스마트팜 실습실", "Smart Farm Lab")} className="lab-logo">
+              <span className="lab-logo-dot" /><span>{pick(lang, "스마트팜 실습실", "Smart Farm Lab")}</span>
+            </Link>
+            <button type="button" className="lab-collapse" aria-label={pick(lang, collapsed ? "사이드바 펼치기" : "사이드바 접기", collapsed ? "Expand sidebar" : "Collapse sidebar")} aria-expanded={!collapsed} onClick={() => {
+              setCollapsed(!collapsed); safeSet("sfl:sidebar:collapsed", collapsed ? "0" : "1");
+            }}><LeftSideIcon /></button>
+          </div>
+          <div className="lab-sidebar-actions">
+            {right}
+            <Link href="/control/quiz" className="lab-sidebar-link" title={pick(lang, "마무리 퀴즈 도전하기", "Take the final quiz")}><MedalIcon /><span className="lab-menu-label">{pick(lang, "마무리 퀴즈 도전하기", "Take the final quiz")}</span></Link>
+          </div>
           <div className="lab-sidebar-bottom">
-            <Link href="/" className="lab-sidebar-link"><Home className="h-4 w-4 shrink-0" />{pick(lang, "학습 홈", "Learning home")}</Link>
-            <LangToggle compact className="lab-language" />
-            {backHref ? (
-              <Link
-                href={backHref}
-                className="lab-sidebar-link"
-              >
-                ‹ {backLabel ?? pick(lang, "뒤로", "Back")}
-              </Link>
-            ) : (
-              <span className="w-4" />
-            )}
+            <button type="button" className="lab-sidebar-link" onClick={reset} disabled={!room} title={pick(lang, "데이터 초기화", "Reset data")}><ResetIcon /><span className="lab-menu-label">{pick(lang, "데이터 초기화", "Reset data")}</span></button>
+            <Link href={teacherHref} className="lab-sidebar-link" title={pick(lang, "선생님 모드 전환", "Switch to teacher mode")}><TuneIcon /><span className="lab-menu-label">{pick(lang, "선생님 모드 전환", "Switch to teacher mode")}</span></Link>
+            <LangToggle sidebar className="lab-language" />
           </div>
         </header>
       </div>
       <div className="lab-workspace">
-        <main className="lab-main">
-          {pageHeader && <header className="lab-page-header">{pageHeader}</header>}
-          <TestModeBanner />
-          <StorageLimitedBanner />
-          <div className="mb-6 flex flex-col gap-4 rounded-xl bg-surface p-5 empty:hidden lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-            {progress && (
-              <section
-                aria-label={pick(lang, "실습 진행 상황", "Activity progress")}
-                className="min-w-0 lg:flex-1"
-              >
-                {progress}
-              </section>
-            )}
-            {room && (
-              <section aria-label={pick(lang, "수업 작물 정보", "Classroom plant information")} className="min-w-0 lg:max-w-[45%] lg:shrink-0 lg:overflow-x-auto thin-scroll">
-                <div className="flex items-center gap-2">
-                  <CropIllustration cropId={crop.id} className="h-8 w-8 shrink-0" />
-                  <p className="text-sm text-label-neutral lg:whitespace-nowrap">{pick(lang, "수업 작물", "Classroom plant")} · <b className="text-label-normal">{crop.name[lang]}</b> · {GROWTH_STAGES[plant.stageId][lang]}</p>
-                </div>
-                {getCropLesson(crop.id).usesExample && <p className="mt-2 text-sm text-label-neutral leading-[1.4]">{pick(lang, "AI 학습·성능 대결은 딸기 예제로 진행해요. 결과는 수업 작물의 진단이 아니에요.", "AI training and the challenge use strawberry examples. Results do not diagnose the classroom plant.")}</p>}
-              </section>
-            )}
+        <header className="lab-page-header">
+          <div className="lab-header-inner">
+            <div className="lab-header-copy">
+              {pageHeader ?? <h1>{pick(lang, title[0], title[1])}</h1>}
+              <p className="lab-header-subtitle">{pick(lang, "오늘도 한 단계 성장해봐요 뉴뉴님!", "Let’s grow one step further today, Nyunyu!")}</p>
+            </div>
+            <Image src="/lab/makenew-wordmark.svg" alt="MAKENEW" width={122} height={45} unoptimized />
           </div>
+        </header>
+        <main className="lab-main">
+          <TestModeBanner /><StorageLimitedBanner />
+          {room && <section className="sr-only" aria-label={pick(lang, "수업 작물 정보", "Classroom plant information")}>
+            <p>{pick(lang, "수업 작물", "Classroom plant")} · {crop.name[lang]} · {GROWTH_STAGES[plant.stageId][lang]}</p>
+            {getCropLesson(crop.id).usesExample && <p>{pick(lang, "AI 학습·성능 대결은 딸기 예제로 진행해요. 결과는 수업 작물의 진단이 아니에요.", "AI training and the challenge use strawberry examples. Results do not diagnose the classroom plant.")}</p>}
+          </section>}
+          {progress && <section className="lab-progress-panel" aria-label={pick(lang, "실습 진행 상황", "Activity progress")}>{progress}</section>}
           {children}
         </main>
       </div>
@@ -233,7 +252,7 @@ function StatusPill({ active }: { active: boolean }) {
   return (
     <span
       className={`text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap shrink-0 ${
-        active ? "bg-lime-80 text-label-normal" : "bg-fill-normal text-label-alternative"
+        active ? "bg-sub-normal text-label-normal" : "bg-fill-normal text-label-alternative"
       }`}
     >
       {active ? pick(lang, "● 연결됨", "● Connected") : pick(lang, "○ 미연결", "○ Not connected")}
@@ -246,18 +265,11 @@ export function RoomBadge({ room }: { room: string }) {
   const lang = useLang();
   if (!room) return null;
   return (
-    <span className="lab-room-badge inline-flex items-center gap-2 rounded-lg bg-bg-alt px-3 py-2.5 text-sm font-semibold text-label-normal">
-      <Monitor className="h-[18px] w-[18px] shrink-0" />
-      <span className="min-w-0">
-      {room === TEACHER_ROOM ? pick(lang, "교사용 방", "Teacher room") : pick(lang, `${room}번 방`, `Room ${room}`)}
-      {/* 좁은 화면(< md)에서는 보드 번호를 숨겨 헤더가 가로로 넘치지 않게 한다. 교사용 방은 보드가 없다 */}
-      {room !== TEACHER_ROOM && (
-        <span className="hidden md:inline">
-          {pick(lang, ` · 보드 esp32-${room.padStart(2, "0")}`, ` · Board esp32-${room.padStart(2, "0")}`)}
-        </span>
-      )}
+    <Link href="/control" className="lab-room-badge" title={room === TEACHER_ROOM ? pick(lang, "교사용 방", "Teacher room") : pick(lang, `${room}번방 · 보드 ESP32-${room.padStart(2, "0")}`, `Room ${room} · Board ESP32-${room.padStart(2, "0")}`)}>
+      <DesktopIcon /><span className="lab-menu-label">
+        {room === TEACHER_ROOM ? pick(lang, "교사용 방", "Teacher room") : pick(lang, `${room}번방 · 보드 ESP32-${room.padStart(2, "0")}`, `Room ${room} · Board ESP32-${room.padStart(2, "0")}`)}
       </span>
-    </span>
+    </Link>
   );
 }
 
@@ -410,13 +422,16 @@ export function StationTitle({
   sub: string;
   active: boolean;
 }) {
+  const lang = useLang();
+  const designTitles: Record<number, [string, string]> = { 1: ["공공데이터 연결", "Open-data connection"], 2: ["AI 비전 학습", "AI vision training"], 3: ["IoT 센서 연결", "IoT sensor connection"], 4: ["캡스톤 자동화", "Capstone automation"] };
+  const shownTitle = designTitles[step] ? pick(lang, ...designTitles[step]) : title;
   return (
-    <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+    <div className="lab-station-title flex min-w-0 flex-wrap items-start justify-between gap-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="text-3xl">{emoji}</span>
         <div>
           <p className="text-xs font-bold text-label-normal">STEP {step}</p>
-          <h1 className="text-2xl font-bold leading-[1.4] text-label-strong">{title}</h1>
+          <h1 className="text-2xl font-bold leading-[1.4] text-label-strong">{shownTitle}</h1>
           <p className="text-xs font-medium text-label-alternative mt-1">{sub}</p>
         </div>
       </div>
@@ -443,14 +458,29 @@ export function ConceptCard({
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
-    <div className="bg-lime-95 rounded-xl p-3">
+    <div className="lab-callout">
       <div className="flex items-center gap-2 mb-1.5">
-        <span className="text-lg">{emoji}</span>
+        <CircleInfoIcon /><span className="sr-only">{emoji}</span>
         <Heading className="text-sm font-semibold text-label-normal">{title}</Heading>
       </div>
       <p className="text-sm font-medium text-label-neutral leading-[1.4]">{children}</p>
     </div>
   );
+}
+
+// Reusable surfaces for the remaining station passes; content and actions stay with callers.
+export function TipCard({ children }: { children: React.ReactNode }) {
+  const lang = useLang();
+  return <aside className="lab-tip">
+    <div className="flex items-center gap-3 mb-2"><span className="lab-tip-label">Tip</span><h3 className="text-base font-bold text-primary-deep">{pick(lang, "한 걸음 더", "One step further")}</h3></div>
+    <div className="text-xs font-medium leading-[1.4] text-label-strong">{children}</div>
+  </aside>;
+}
+
+export function LabAccordion({ title, children, ...props }: React.ComponentProps<"details"> & { title: string }) {
+  return <details {...props} className={`lab-accordion ${props.className ?? ""}`}>
+    <summary><span>{title}</span><ChevronDownIcon /></summary>{children}
+  </details>;
 }
 
 // ━━━ 섹션 소제목 ━━━
@@ -481,7 +511,7 @@ export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey:
       {pingKey > 0 && (
         <span
           key={pingKey}
-          className="absolute top-1/2 w-2.5 h-2.5 rounded-full bg-lime-80"
+          className="absolute top-1/2 w-2.5 h-2.5 rounded-full bg-sub-normal"
           style={{ marginTop: -5, animation: "simFlow 0.9s ease-in-out" }}
         />
       )}
@@ -495,9 +525,13 @@ export function FlowDiagram({ from, pingKey }: { from: React.ReactNode; pingKey:
 //     다른 색으로 구분해 강조할 때만 지정한다. 생략하면 기존 황색 그대로(하위 호환).
 type CodePart = string | { slot: string; value: string | null; tone?: "value" | "param" };
 
-export function CodeView({ parts }: { parts: CodePart[] }) {
+export function CodeTrafficLights() {
+  return <span className="lab-traffic" aria-hidden="true"><i /><i /><i /></span>;
+}
+
+export function CodeView({ parts, filename = "code" }: { parts: CodePart[]; filename?: string }) {
   return (
-    <pre className="rounded-xl bg-inverse-bg text-inverse-label font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] p-4 overflow-x-auto whitespace-pre-wrap thin-scroll">
+    <div className="lab-code-view"><div className="lab-code-heading"><CodeTrafficLights /><span className="lab-file-tab">{filename}</span></div><pre className="rounded-xl bg-inverse-bg text-inverse-label font-mono text-[13px] font-normal leading-[1.5] p-4 overflow-x-auto whitespace-pre-wrap thin-scroll">
       {parts.map((p, i) => {
         if (typeof p === "string") return <span key={i}>{p}</span>;
         const isParam = p.tone === "param";
@@ -507,8 +541,8 @@ export function CodeView({ parts }: { parts: CodePart[] }) {
               key={i}
               className={
                 isParam
-                  ? "inline-block bg-[#93c5fd] text-[#1e3a8a] font-bold rounded px-1.5 py-0.5 mx-0.5"
-                  : "inline-block bg-[#fde68a] text-[#1e293b] font-bold rounded px-1.5 py-0.5 mx-0.5"
+                  ? "inline-block bg-dark-accent-light text-dark-bg-inset font-bold rounded px-1.5 py-0.5 mx-0.5"
+                  : "inline-block bg-code-value text-dark-bg-inset font-bold rounded px-1.5 py-0.5 mx-0.5"
               }
               style={{ animation: "simPop 0.4s ease-out" }}
             >
@@ -521,15 +555,15 @@ export function CodeView({ parts }: { parts: CodePart[] }) {
             key={i}
             className={
               isParam
-                ? "inline-block border border-dashed border-[#93c5fd] text-[#93c5fd] rounded px-2 py-0.5 mx-0.5"
-                : "inline-block border border-dashed border-[#94A3B8] text-code-muted rounded px-2 py-0.5 mx-0.5"
+                ? "inline-block border border-dashed border-dark-accent-light text-dark-accent-light rounded px-2 py-0.5 mx-0.5"
+                : "inline-block border border-dashed border-dark-label-assistive text-code-muted rounded px-2 py-0.5 mx-0.5"
             }
           >
             {p.slot}
           </span>
         );
       })}
-    </pre>
+    </pre></div>
   );
 }
 
@@ -679,11 +713,9 @@ export const CodeCell = memo(function CodeCell({
     // 오류가 나면 셀 테두리도 빨갛게 — 콘솔 줄을 못 보고 지나쳐도 칸 자체가 틀렸다고 알린다
     <div className={`lab-code-cell ${running ? "lab-code-running" : ""} ${error ? "border-[#f87171]" : "border-inverse-bg"}`}>
       {/* 창 타이틀 바 */}
-      <div className="lab-code-heading flex items-center px-3.5 py-2 bg-inverse-bg border-b border-inverse-bg">
-        <span className="text-code-muted text-xs font-mono px-0.5 py-1">
-          {filename}
-        </span>
-        <span className="ml-auto text-xs font-medium text-inverse-label">{pick(lang, "편집 가능", "Editable")}</span>
+      <div className="lab-code-heading">
+        <CodeTrafficLights /><span className="lab-file-tab">{filename}</span>
+        <span className="sr-only">{pick(lang, "편집 가능", "Editable")}</span>
       </div>
       {/* 입력 영역 — gutterRows 가 있으면 줄 번호 열 + 자유 타이핑(카메라·센서),
           없으면 줄 번호 없이 좌우 패딩 + prefixLines 안내 줄(전이학습·앱).
@@ -692,7 +724,7 @@ export const CodeCell = memo(function CodeCell({
           차지해 안내 나머지가 학생 글자 바로 뒤에 이어진다. 회색 층은 읽히거나 눌리거나 복사되지 않는다. */}
       {ghost != null ? (
         <div className="lab-code-body bg-inverse-bg py-3">
-          <div className="relative font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5]">
+          <div className="relative font-mono text-[13px] font-normal leading-[1.5]">
             <div
               aria-hidden="true"
               data-ghost={id}
@@ -732,7 +764,7 @@ export const CodeCell = memo(function CodeCell({
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                className={`block w-full h-full resize-none bg-transparent font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] text-inverse-label focus:outline-none code-focus disabled:opacity-60 pr-4 overflow-hidden ${GHOST_WRAP}`}
+                className={`block w-full h-full resize-none bg-transparent font-mono text-[13px] font-normal leading-[1.5] text-inverse-label focus:outline-none code-focus disabled:opacity-60 pr-4 overflow-hidden ${GHOST_WRAP}`}
               />
             </div>
           </div>
@@ -741,7 +773,7 @@ export const CodeCell = memo(function CodeCell({
         <div className="lab-code-body bg-inverse-bg flex py-3">
           <span
             aria-hidden="true"
-            className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-code-muted select-none font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] whitespace-pre"
+            className="w-10 max-sm:w-7 shrink-0 pr-3 max-sm:pr-2 text-right text-code-muted select-none font-mono text-[13px] font-normal leading-[1.5] whitespace-pre"
           >
             {Array.from({ length: gutterRows }, (_, i) => i + 1).join("\n")}
           </span>
@@ -762,7 +794,7 @@ export const CodeCell = memo(function CodeCell({
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="min-w-0 w-full resize-none bg-transparent font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] text-inverse-label placeholder:text-code-muted focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
+            className="min-w-0 w-full resize-none bg-transparent font-mono text-[13px] font-normal leading-[1.5] text-inverse-label placeholder:text-code-muted focus:outline-none code-focus disabled:opacity-60 pr-4 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
           />
         </div>
       ) : (
@@ -770,7 +802,7 @@ export const CodeCell = memo(function CodeCell({
           {prefixLines?.map((line, idx) => (
             <p
               key={idx}
-              className="font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] text-code-muted select-none"
+              className="font-mono text-[13px] font-normal leading-[1.5] text-code-muted select-none"
             >
               {line}
             </p>
@@ -792,7 +824,7 @@ export const CodeCell = memo(function CodeCell({
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="min-w-0 w-full resize-none bg-transparent font-mono text-[13px] max-sm:text-[11px] font-normal leading-[1.5] text-inverse-label placeholder:text-code-muted focus:outline-none code-focus disabled:opacity-60 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
+            className="min-w-0 w-full resize-none bg-transparent font-mono text-[13px] font-normal leading-[1.5] text-inverse-label placeholder:text-code-muted focus:outline-none code-focus disabled:opacity-60 thin-scroll whitespace-pre overflow-x-auto overflow-y-hidden"
           />
         </div>
       )}
@@ -823,7 +855,7 @@ export const CodeCell = memo(function CodeCell({
       {!error && success && (
         <div
           role="status"
-          className="lab-code-message lab-code-success px-3.5 py-2.5 bg-inverse-bg border-t border-line text-sm leading-[1.4] text-lime-80"
+          className="lab-code-message lab-code-success px-3.5 py-2.5 bg-inverse-bg border-t border-line text-sm leading-[1.4] text-dark-accent-light"
           style={{ animation: "fadeIn 0.2s ease-out" }}
         >
           {success}
@@ -835,9 +867,9 @@ export const CodeCell = memo(function CodeCell({
           type="button"
           onClick={onRun}
           disabled={runDisabled}
-          className={`relative inline-flex items-center gap-1.5 font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:text-label-neutral disabled:cursor-not-allowed disabled:active:scale-100 shrink-0 ${running ? "bg-fill-normal text-label-neutral pb-5 pt-3" : "bg-inverse-bg text-lime-80 disabled:bg-brd"}`}
+          className={`relative inline-flex items-center gap-1.5 font-semibold text-sm px-4 py-2 rounded-lg active:scale-[0.98] transition disabled:text-label-neutral disabled:cursor-not-allowed disabled:active:scale-100 shrink-0 ${running ? "bg-fill-normal text-label-neutral pb-5 pt-3" : "bg-primary-normal text-label-on-primary disabled:bg-brd"}`}
         >
-          {running ? <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <Play className="w-3.5 h-3.5 shrink-0" />}
+          {running ? <RefreshIcon className="shrink-0 animate-spin" /> : runLabel === pick(lang, "다시 실행", "Run again") ? <RefreshIcon className="shrink-0" /> : <PlayIcon className="shrink-0" />}
           {runLabel}
           {running && <span className="absolute inset-x-3 bottom-2 h-1 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-label-neutral" style={{ width: `${Math.min(100, Math.max(0, runProgress * 100))}%` }} /></span>}
         </button>
@@ -944,7 +976,7 @@ export function SupabasePanel({
           <span
             className={`ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
               status.tone === "ok"
-                ? "bg-lime-80 text-label-normal"
+                ? "bg-sub-normal text-label-normal"
                 : status.tone === "warn"
                 ? "bg-[#B45309] text-white"
                 : "bg-red text-white"
@@ -980,7 +1012,7 @@ export function SupabasePanel({
           tabIndex={0}
           role="region"
           aria-label={pick(lang, `${table} 에 방금 들어간 INSERT 문`, `INSERT statement just added to ${table}`)}
-          className="px-4 py-3 bg-inverse-bg text-lime-80 font-mono text-[11.5px] leading-[1.4] overflow-x-auto whitespace-pre-wrap thin-scroll focus-visible:outline-2 focus-visible:outline-lime-80"
+          className="px-4 py-3 bg-inverse-bg text-dark-accent-light font-mono text-[11.5px] leading-[1.4] overflow-x-auto whitespace-pre-wrap thin-scroll focus-visible:outline-2 focus-visible:outline-dark-accent-light"
           style={{ animation: "fadeIn 0.3s ease-out" }}
         >
           {insertSql}
@@ -1105,7 +1137,7 @@ export function DoneNote({ children }: { children: React.ReactNode }) {
   return (
     <p
       role="status"
-      className="rounded-xl bg-lime-95 border border-line text-label-normal text-sm font-bold leading-[1.4] px-4 py-3"
+      className="rounded-xl bg-sub-normal border border-line text-label-normal text-sm font-bold leading-[1.4] px-4 py-3"
       style={{ animation: "fadeIn 0.4s" }}
     >
       <Check className="inline w-4 h-4 mr-1 align-[-0.15em]" strokeWidth={3} aria-hidden="true" />

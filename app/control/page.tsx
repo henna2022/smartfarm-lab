@@ -2,25 +2,22 @@
 
 // ━━━ 실습실 허브 (PC 레이아웃) ━━━
 import Link from "next/link";
-import { useEffect, useState, useRef } from "react";
-import { ROOMS, Station, TEACHER_ROOM, useRoom, useRoomState, completedCount, clearRoom } from "@/lib/sim";
-import { resetRoomFully } from "@/lib/resetLocal";
-import { diagCellText, noteDisplay, REGION_EN, SKY_EN } from "./displayMaps";
+import { useEffect, useState, useRef, useSyncExternalStore } from "react";
+import { ROOMS, Station, TEACHER_ROOM, useRoom, useRoomState, completedCount, safeGet, wizardKey } from "@/lib/sim";
+import { diagCellText, noteDisplay, REGION_EN, SKY_EN, WIZARD_LABELS, wizardLabel } from "./displayMaps";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
-import { ProgressBadge, TeacherCheckButton } from "./teacherCheck";
-import { getLang, useLang, fmtTime, pick } from "@/lib/lang";
+import { TeacherCheckButton } from "./teacherCheck";
+import { useLang, fmtTime, pick } from "@/lib/lang";
 import {
-  Check,
-  ArrowUpRight,
   CloudSun,
   Search,
   Thermometer,
   Bot,
-  Database,
-  Flag,
   Sprout,
   type LucideIcon,
 } from "lucide-react";
+
+import { CheckIcon, ArrowUpRightIcon, RefreshIcon, AiReviewIcon, FolderIcon, InboxIcon } from "./icons";
 
 const STATIONS: {
   key: Station;
@@ -35,15 +32,15 @@ const STATIONS: {
     href: "/control/weather",
     n: 1,
     Icon: CloudSun,
-    title: { ko: "공공데이터 날씨 연결", en: "Connect open-data weather" },
-    desc: { ko: "기상청 API로 날씨를 받아와요", en: "Fetch live weather from a public API" },
+    title: { ko: "공공데이터 연결", en: "Open-data connection" },
+    desc: { ko: "기상청 API로 날씨를 받아와요. 받아온 날씨는 weather_cache 테이블에 채워지고, 이후 단계에서 보드가 판단하는 재료가 돼요.", en: "Fetch weather from the public API into weather_cache. The board uses it to make decisions in later steps." },
   },
   {
     key: "transfer",
     href: "/control/transfer",
     n: 2,
     Icon: Search,
-    title: { ko: "AI 전이학습", en: "Train with transfer learning" },
+    title: { ko: "AI 비전 학습", en: "AI vision training" },
     desc: { ko: "잎 또는 딸기 AI를 골라 학습해요", en: "Choose a leaf or strawberry AI to train" },
   },
   {
@@ -59,7 +56,7 @@ const STATIONS: {
     href: "/control/auto",
     n: 4,
     Icon: Bot,
-    title: { ko: "미니 캡스톤 자동화", en: "Mini capstone: automation" },
+    title: { ko: "캡스톤 자동화", en: "Capstone automation" },
     desc: { ko: "기준값대로 보드가 스스로 움직여요", en: "The board acts on thresholds" },
   },
 ];
@@ -208,226 +205,105 @@ export default function ControlHubPage() {
         }}
       />
     );
+  const current = next ?? STATIONS[3];
+  const table = current.key === "weather" ? "weather_cache" : current.key === "transfer" ? "diagnoses" : "sensor_readings";
+  const columns = {
+    weather_cache: [{ key: "id", label: "id" }, { key: "region", label: "region" }, { key: "temp", label: "temp" }, { key: "sky", label: "sky" }],
+    diagnoses: [{ key: "id", label: "id" }, { key: "crop", label: "crop" }, { key: "label", label: "label" }, { key: "confidence", label: "conf" }],
+    sensor_readings: [{ key: "id", label: "id" }, { key: "device_id", label: "device" }, { key: "temp", label: "temp" }, { key: "hum", label: "hum" }, { key: "soil", label: "soil" }],
+    camera_frames: [{ key: "id", label: "id" }, { key: "file", label: "file" }, { key: "note", label: "note" }],
+  };
   return (
     <LabShell
-      pageHeader={<p className="text-2xl font-bold text-label-strong">{pick(lang, "대시보드", "Dashboard")}</p>}
-      right={
-        <>
-          <RoomBadge room={room} />
-          <TeacherCheckButton room={room} state={state} />
-          <Link
-            href="/control/quiz"
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-label-normal bg-white border-2 border-inverse-bg px-3.5 py-1.5 rounded-full whitespace-nowrap"
-          >
-            <Flag className="w-4 h-4" /> {c.quiz}
-          </Link>
-        </>
-      }
-      progress={<ProgressBadge room={room} stations={state.stations} />}
+      pageHeader={<p>{pick(lang, "대시보드", "Dashboard")}</p>}
+      right={<><RoomBadge room={room} /><TeacherCheckButton room={room} state={state} /></>}
     >
-      {/* 학교 PC 저장 제한 안내는 LabShell의 StorageLimitedBanner가 모든 화면에서 보여준다 —
-          이 화면(허브)만 마운트 시 1회 프로브하던 예전 방식은 세션 도중 저장이 막혀도
-          다른 화면에는 안 뜨는 사각지대가 있었다. */}
-
-      {/* 상단: 방 선택 + 진행도 */}
-      <div className="grid items-stretch gap-3 xl:grid-cols-[minmax(260px,0.8fr)_minmax(0,2fr)]">
-      <section className="flex min-w-0 flex-col rounded-xl bg-lime-80 p-5 xl:min-h-[640px]">
-        {/* 두 단: 왼쪽 글은 남는 폭을 다 쓰고, 오른쪽 280px 은 진행률·주 버튼.
-            예전에는 글을 max-w-[560px] 로 묶어 첫 문단(592px)이 넓은 화면에서도 「스스로 /
-            판단하게」로 꺾였고 가운데 약 300px 가 비었다 (2026-10-16 화면 점검). 이제 쓸 수 있는
-            폭은 1024 에서 604px, 1280 이상 780px 이라 한 줄에 든다. lg 미만은 한 단으로 쌓는다. */}
-        <div className="flex flex-1 flex-col justify-between gap-12">
-          <div className="min-w-0">
-            <h1
-              ref={hubHeadingRef}
-              tabIndex={-1}
-              className="text-2xl font-bold mb-1.5 focus:outline-none"
-            >
-              {c.hubTitle}
-            </h1>
-            <p className="text-sm font-medium text-label-neutral leading-[1.4]">{c.hubDesc}</p>
-            <p className="mt-2.5 text-xs font-medium text-label-neutral">{c.credit}</p>
+      <div className="lab-dashboard">
+        <section className="lab-hero">
+          <div>
+            <h1 ref={hubHeadingRef} tabIndex={-1} className="outline-none">{c.labName}</h1>
+            <h2>{pick(lang, <>4단계 데이터 연결로<br />보드가 스스로 판단하게</>, <>Connect data in 4 steps<br />Let your board decide</>)}</h2>
+            <p className="lab-hero-description">{pick(lang, <>데이터를 연결해 보드가 스스로 판단하게 만들어요.<br />AI 성능 대결에서 내 AI의 완성도를 겨룰 수 있어요.</>, <>Connect data so your board can decide for itself.<br />Put your AI to the test in the performance battle.</>)}</p>
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-              <span className="text-label-normal">{c.completion}</span>
-              <span className="text-xl font-bold text-label-normal">{done} / 4</span>
+          <div className="lab-hero-bottom">
+            <p>{pick(lang, "성능 대결까지", "To the AI battle")}</p>
+            <div className="lab-hero-progress" aria-label={pick(lang, `${done}/4 완료`, `${done}/4 completed`)}>
+              <span className="lab-progress-dots" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} className={`${i < done ? "filled" : ""} ${i === Math.max(0, done - 1) ? "active" : ""}`} />)}</span>
+              <strong>{done} / 4</strong>
             </div>
-            <div className="h-2 rounded-full bg-surface overflow-hidden">
-              <div
-                className="h-full rounded-full bg-inverse-bg transition-all duration-500"
-                style={{ width: `${(done / 4) * 100}%` }}
-              />
-            </div>
-            {/* 허브의 주 버튼은 이 자리 하나 — 상태가 바뀌어도 자리가 같아 매번 찾지 않는다.
-                예전에는 0~3/4 에 채운 버튼이 하나도 없어, 빈 허브에서 학생이 처음 보는 버튼이
-                「테스트 모드」였다 (2026-10-16 화면 점검). AI 성능 대결 입구는 허브에 두지 않고
-                STEP 4 화면에 생긴다(2026-10-22 운영자, app/control/auto). */}
-            {next && (
-              <Link
-                href={next.href}
-                className="mt-3 flex min-h-[52px] items-center justify-center rounded-lg bg-inverse-bg px-5 py-3 text-xl font-semibold text-lime-80 active:scale-[0.98] transition"
-              >
-                {c.startStep(next.n)}
+            <Link href={next?.href ?? "/control/battle/intro"} className="lab-hero-cta">{next ? pick(lang, `STEP ${next.n} 시작하기`, `Start STEP ${next.n}`) : pick(lang, "FINAL 시작하기", "Start FINAL")}</Link>
+          </div>
+        </section>
+        <div className="lab-dashboard-right">
+          <section className="lab-overview">
+            <h2>{pick(lang, "실습 현황", "Activity overview")}</h2>
+            <div className="lab-station-cards">
+              {STATIONS.map(station => {
+                const on = state.stations[station.key].active;
+                const here = next?.key === station.key;
+                return <Link key={station.key} href={station.href} className={`lab-station-card ${on ? "is-done" : here ? "is-current" : "is-todo"}`}>
+                  <div aria-disabled={!on && !here ? true : undefined}><small>STEP {station.n}</small><span className="lab-state-mark">{on ? <CheckIcon /> : here ? <ArrowUpRightIcon /> : station.key === "auto" ? <RefreshIcon /> : <station.Icon size={24} aria-hidden="true" />}</span></div>
+                  <h3 aria-disabled={!on && !here ? true : undefined}>{station.title[lang]}</h3><span className="sr-only">{on ? c.connected : here ? c.nextBadge : c.notConnected}</span>
+                </Link>;
+              })}
+              <Link href="/control/battle/intro" className={`lab-station-card ${done === 4 ? "is-current" : "is-todo"}`}>
+                <div aria-disabled={done < 4 ? true : undefined}><small>FINAL</small><span className="lab-state-mark">{done === 4 ? <ArrowUpRightIcon /> : <AiReviewIcon />}</span></div><h3 aria-disabled={done < 4 ? true : undefined}>{pick(lang, "AI 성능 대결", "AI performance battle")}</h3>
               </Link>
-            )}
+            </div>
+          </section>
+          <div className="lab-dashboard-bottom">
+            <section className="lab-current-step thin-scroll">
+              <div className="lab-current-heading"><span className="lab-step-badge">{next ? `STEP ${next.n}` : "FINAL"}</span><h2>{next ? next.title[lang] : pick(lang, "AI 성능 대결", "AI performance battle")}</h2></div>
+              <p className="lab-current-description">{next ? next.desc[lang] : pick(lang, "네 STEP을 연결했어요. AI 성능 대결에서 내 AI의 완성도를 겨뤄 보세요.", "All four steps are connected. Put your AI to the test in the performance battle.")}</p>
+              {next ? <HubSubSteps room={room} station={next.key} sensorMode={state.stations.sensor.payload?.mode === "real" ? "real" : "virtual"} /> : <Link className="lab-hero-cta" href="/control/battle/intro">{pick(lang, "FINAL 시작하기", "Start FINAL")}</Link>}
+            </section>
+            <section className="lab-dashboard-data">
+              <div className="lab-data-heading"><h2>{pick(lang, "만들어지는 데이터", "Data being created")}</h2><span className="lab-storage-chip">{pick(lang, "저장 위치 : 이 PC", "Saved on this PC")}</span></div>
+              <p className="lab-data-folder"><FolderIcon />{table}</p>
+              <div className="lab-data-frame thin-scroll">
+                {state[table].length === 0 ? <div className="lab-data-empty"><InboxIcon /><p>{pick(lang, "아직 비어 있어요", "Nothing here yet")}</p></div> :
+                  <SupabasePanel table={table} columns={columns[table]} rows={state[table]} maxRows={5} showInsert={false} format={(key, value, row) => {
+                    if (table === "diagnoses") return diagCellText(key, value, lang, row);
+                    if (key === "created_at") return fmtTime(value, lang);
+                    if (key === "note") return noteDisplay(lang, String(value ?? "-"));
+                    if (lang === "en" && typeof value === "string" && (key === "sky" || key === "region")) return (key === "sky" ? SKY_EN : REGION_EN)[value] ?? value;
+                    return String(value ?? "-");
+                  }} />}
+              </div>
+            </section>
           </div>
         </div>
-
-        {/* 배정된 방 — 고정 표시 (학생용 변경 버튼 없음) */}
-        <div className="mt-6 pt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="text-base font-bold text-label-normal">{c.roomLine(room)}</span>
-          {/* 교사용 방(0번)은 보드가 없다 */}
-          {room !== TEACHER_ROOM && (
-            <>
-              <span className="text-label-alternative">·</span>
-              <span className="text-sm font-mono font-bold text-label-neutral">{c.boardLine(room)}</span>
-            </>
-          )}
-        </div>
-      </section>
-
-      {/* 4개 스테이션 */}
-      <div className="min-w-0 space-y-3">
-      <section className="rounded-xl bg-surface p-5">
-        <h2 className="mb-3 text-base font-bold text-label-strong">{pick(lang, "실습 현황", "Activity overview")}</h2>
-        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 xl:grid-cols-4 gap-3">
-        {STATIONS.map((s) => {
-          const on = state.stations[s.key].active;
-          // 다음에 할 STEP 은 테두리와 「다음」 배지만 — 채운 버튼은 위 주 버튼 하나뿐이다
-          const isNext = next?.key === s.key;
-          return (
-            <Link
-              key={s.key}
-              href={s.href}
-              className={`group min-w-0 min-h-[157px] rounded-xl p-5 transition hover:-translate-y-0.5 ${
-                on ? "bg-blue-95 text-label-normal" : isNext ? "bg-inverse-bg text-inverse-label" : "bg-fill-normal text-label-neutral"
-              }`}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <span className={`text-xs font-semibold tracking-normal ${isNext ? "text-lime-80" : on ? "text-primary-readable" : "text-label-neutral"}`}>STEP {s.n}</span>
-                {on ? <Check aria-hidden="true" className="h-8 w-8 shrink-0 rounded-full bg-primary p-1.5 text-white" /> : isNext ? <ArrowUpRight aria-hidden="true" className="h-8 w-8 shrink-0 rounded-full bg-lime-80 p-1.5 text-inverse-bg" /> : <s.Icon className="h-8 w-8 shrink-0 rounded-full bg-surface p-1.5 text-label-alternative" />}
-                <span
-                  className="sr-only"
-                >
-                  {on ? c.connected : isNext ? c.nextBadge : c.notConnected}
-                </span>
-              </div>
-              <h2 className="mt-6 text-base font-bold mb-1.5">{s.title[lang]}</h2>
-              <p className={`text-xs ${isNext ? "text-inverse-label" : "text-label-neutral"}`}>{s.desc[lang]}</p>
-              <span className={`inline-block mt-3 text-xs font-semibold group-hover:translate-x-0.5 transition-transform ${isNext ? "text-lime-80" : on ? "text-primary-readable" : "text-label-neutral"}`}>
-                {c.open}
-              </span>
-            </Link>
-          );
-        })}
-        </div>
-      </section>
-
-      {/* 실습용 데이터베이스 개요 */}
-      <section className="min-w-0">
-        <div className="flex items-center gap-2 px-5 pt-3 mb-3">
-          <Database className="w-5 h-5 text-label-normal shrink-0" />
-          <h2 className="text-lg font-bold">{c.dbTitle}</h2>
-        </div>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <SupabasePanel
-            table="weather_cache"
-            headerLabel="STEP 1"
-            columns={[
-              { key: "id", label: "id" },
-              { key: "region", label: "region" },
-              { key: "temp", label: "temp" },
-              { key: "sky", label: "sky" },
-            ]}
-            rows={state.weather_cache}
-            emptyHint={c.emptyWeather}
-            maxRows={5}
-            format={(k, v) =>
-              k === "created_at"
-                ? fmtTime(v, lang)
-                : lang === "en" && (k === "sky" || k === "region") && typeof v === "string"
-                ? ((k === "sky" ? SKY_EN : REGION_EN)[v] ?? v)
-                : String(v ?? "-")
-            }
-          />
-          <SupabasePanel
-            table="diagnoses"
-            headerLabel="STEP 2"
-            columns={[
-              { key: "id", label: "id" },
-              { key: "crop", label: "crop" },
-              { key: "label", label: "label" },
-              { key: "confidence", label: "conf" },
-            ]}
-            rows={state.diagnoses}
-            emptyHint={c.emptyDiag}
-            maxRows={5}
-            format={(k, v, r) => diagCellText(k, v, lang, r)}
-          />
-          <SupabasePanel
-            table="camera_frames"
-            headerLabel="STEP 2"
-            columns={[
-              { key: "id", label: "id" },
-              { key: "file", label: "file" },
-              { key: "note", label: "note" },
-            ]}
-            rows={state.camera_frames}
-            emptyHint={c.emptyCamera}
-            maxRows={5}
-            format={(k, v) => (k === "note" ? noteDisplay(lang, String(v ?? "-")) : String(v ?? "-"))}
-          />
-          <SupabasePanel
-            table="sensor_readings"
-            headerLabel="STEP 3"
-            columns={[
-              { key: "id", label: "id" },
-              { key: "device_id", label: "device" },
-              { key: "temp", label: "temp" },
-              { key: "hum", label: "hum" },
-              { key: "soil", label: "soil" },
-            ]}
-            rows={state.sensor_readings}
-            emptyHint={c.emptySensor}
-            maxRows={5}
-            format={(k, v) => (k === "created_at" ? fmtTime(v, lang) : String(v ?? "-"))}
-          />
-        </div>
-
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          {/* 학습 모델은 IndexedDB 에 따로 있다 — resetRoom 만으로는 남아서
-              STEP 2·대결이 옛 모델을 집어 든다. resetRoomFully 가 둘 다 지운다. */}
-          <button
-            onClick={() => {
-              const cc = COPY[getLang()];
-              if (confirm(cc.resetRoomConfirm(room))) {
-                // 데이터를 지운 뒤 방 잠금도 푼다: 다음 반이 앉는 PC는 방 선택 화면부터
-                //   다시 시작해야 하는데, 잠금이 남으면 지난 반의 방 번호로 곧장 허브가 떴다.
-                //   (resetRoom 의 localStorage 정리는 첫 await 앞이라 clearRoom 보다 먼저 끝난다)
-                void resetRoomFully(room);
-                clearRoom();
-              }
-            }}
-            className="text-xs font-bold text-label-alternative border border-line rounded-xl px-4 py-2.5 hover:border-line"
-          >
-            {c.resetRoomBtn}
-          </button>
-          {/* 「모든 방 초기화」·「방 배정 다시 하기」(선생님용)는 /teacher 로 옮겼다 —
-              둘 다 서버가 아니라 이 PC의 localStorage 만 건드리는데, 학생 허브에 있으면
-              서버 초기화(/teacher 의 「실습 데이터 초기화」)와 성격이 다르다는 게 한눈에 안 들어왔다.
-              방별 리더보드도 같은 이유로 여기서는 찾아갈 수 있는 조용한 링크만 남긴다
-              (표는 학생 화면에 그리지 않는다). */}
-          <Link
-            href="/teacher"
-            className="text-xs font-bold text-label-alternative px-3 py-2 hover:text-label-normal underline underline-offset-2"
-          >
-            {c.leaderboardLink}
-          </Link>
-        </div>
-      </section>
-      </div>
       </div>
     </LabShell>
   );
+}
+
+function subscribeHubProgress(check: () => void) {
+  window.addEventListener("storage", check);
+  window.addEventListener("focus", check);
+  const timer = window.setInterval(check, 1000);
+  return () => { window.removeEventListener("storage", check); window.removeEventListener("focus", check); window.clearInterval(timer); };
+}
+
+function HubSubSteps({ room, station, sensorMode }: { room: string; station: Station; sensorMode: "real" | "virtual" }) {
+  const lang = useLang();
+  const snapshot = useSyncExternalStore(subscribeHubProgress, () => {
+    const variant = station === "sensor" ? (safeGet(`dg_sensormode:${room}`) === "virtual" ? "virtual" : sensorMode) : undefined;
+    const ripeness = station === "transfer" && safeGet(`dg_transfer_task:${room}`) === "ripeness";
+    const key = wizardKey(station, room, variant) + (ripeness ? ":ripeness" : "");
+    return JSON.stringify({ key, variant, ripeness, raw: safeGet(key), sqlDone: safeGet(`dg_sqldone:${room}:${variant}`) === "1" });
+  }, () => "{}");
+  const saved = JSON.parse(snapshot) as { key?: string; variant?: string; ripeness?: boolean; raw?: string; sqlDone?: boolean };
+  let position: { i?: number; done?: string[] } = {};
+  try { position = JSON.parse(saved.raw ?? "{}") ?? {}; } catch { /* Corrupt saved progress starts at step one, just like StepWizard. */ }
+  if (station === "auto") return <div className="lab-substep-list"><Link href="/control/auto" className="lab-substep-name is-current">{pick(lang, "자동화 규칙 · 밝기 · 습도 · 흙 수분", "Automation rules · Light · Humidity · Soil moisture")}</Link></div>;
+  const keys = station === "sensor" ? saved.variant === "real" ? ["board", "lcd", "gpio", "measure", "control", "sql"] : ["power", "measure", "detective", "sql"] : Object.keys(WIZARD_LABELS[station]).filter(key => !saved.ripeness || !["quality", "threshold", "diagnose", "bias"].includes(key));
+  const i = typeof position.i === "number" && Number.isFinite(position.i) ? Math.min(Math.max(0, Math.floor(position.i)), keys.length - 1) : 0;
+  const doneKeys = Array.isArray(position.done) ? position.done : [];
+  return <ol className="lab-substep-list">{keys.map((key, index) => {
+    const status = index === i ? "is-current" : doneKeys.includes(key) ? "is-done" : "is-todo";
+    return <li key={key} className="lab-substep-row" aria-current={index === i ? "step" : undefined} aria-disabled={status === "is-todo" ? true : undefined}>
+      <span className={`lab-substep-number ${status}`}>{index + 1}</span><span className={`lab-substep-name ${status}`}>{wizardLabel(saved.key ?? wizardKey(station, room), key, lang)}{key === "sql" && saved.sqlDone ? " ✓" : ""}</span>
+    </li>;
+  })}</ol>;
 }

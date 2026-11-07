@@ -151,7 +151,7 @@ test("교사용 방 — 테스트 모드가 없어 보드 명령이 거절되면
   await expect(realBadge.or(page.getByRole("button", { name: /전원 (켜|끄)기/ })).first()).toBeVisible({ timeout: 30_000 });
   test.skip(!(await realBadge.isVisible()), "교육용 DB 미설정 빌드");
 
-  await page.getByRole("button", { name: "다음 ›" }).click();
+  await page.getByRole("button", { name: "다음" }).click();
   await page.getByLabel("LCD 이름 변경 SQL 입력").fill("UPDATE public.devices SET lcd_name = 'HANA' WHERE id = 'esp32-00';");
   await page.getByRole("button", { name: "실행" }).click();
   await expect(

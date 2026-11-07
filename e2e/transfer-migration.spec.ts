@@ -40,7 +40,7 @@ test("예전 북마크·모드·진행 기록으로 새 전이학습 화면과 �
   }, STATE_KEY);
   await page.goto("/control/yolo");
   await expect(page).toHaveURL(/\/control\/transfer$/);
-  await expect(page.getByRole("heading", { name: "AI 전이학습", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI 비전 학습", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
   await expect(page.getByRole("button", { name: "웹캠 켜기" })).toBeEnabled({ timeout: 90_000 });
   await expect(page.locator("#model-status-ripeness")).toHaveText("검증 90% · 최종 시험 전");
