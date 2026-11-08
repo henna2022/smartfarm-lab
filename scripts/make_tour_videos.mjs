@@ -108,6 +108,8 @@ async function open(browser, { ls = {}, routes } = {}) {
     for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v);
   }, ls);
   const page = lastPage = await ctx.newPage();
+  page.on("pageerror", (e) => console.error("[pageerror]", String(e).slice(0, 300)));
+  page.on("console", (m) => m.type() === "error" && console.error("[console]", m.text().slice(0, 300)));
   await page.route("**/*", async (route) => {
     const req = route.request();
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method())) return route.abort();
@@ -199,14 +201,15 @@ const scenes = {
     await ctx.close();
   },
 
-  // 3쪽 AI 학습: 견본·웹캠 사진으로 ④까지 간 뒤(녹화 밖), 「다시 실행」을 누르면 학습 곡선이 epoch 마다 그려진다
+  // 3쪽 AI 학습: 견본·웹캠 사진으로 ④까지 간 뒤(녹화 밖), 「다시 실행」을 누르면 학습 곡선이 epoch 마다 그려진다.
+  //   딸기 익음(3단계, 견본 786장)으로 찍는다: 잎(2가지)은 검증이 24장뿐이라 열에 일곱 번은 100%가 나와 시연이 과장돼 보인다
   async 3(browser) {
-    const { ctx, page } = await open(browser, { ls: simLs(simState({ stations: { weather: simState().stations.weather } })) });
+    const { ctx, page } = await open(browser, { ls: simLs(simState({ stations: { weather: simState().stations.weather } }), { [`dg_transfer_task:${ROOM}`]: "ripeness" }) });
     page.setDefaultTimeout(120_000);
     await page.goto(`${BASE}/control/transfer`, { waitUntil: "networkidle" });
     await page.getByText("준비 완료", { exact: true }).waitFor({ timeout: 240_000 });
     const next = page.getByRole("button", { name: "다음" });
-    for (const name of ["건강한 잎", "병해 잎"]) {
+    for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) {
       await page.getByRole("button", { name: `${name} 견본 불러오기`, exact: true }).click();
       await page.waitForFunction((n) => {
         const b = [...document.querySelectorAll("button")].find((x) => x.getAttribute("aria-label") === `${n} 견본 불러오기`);
@@ -329,12 +332,13 @@ const scenes = {
 };
 
 const only = process.argv.slice(2);
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+// 실제 GPU(Metal)로 그린다: 기본 SwiftShader 는 화면 프레임을 받는 동안 TF.js 학습이 멈춘다(딸기 익음 다시 학습이 0 epoch 에서 1분 넘게 멈춤)
+const browser = await chromium.launch({ args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 for (const [n, scene] of Object.entries(scenes)) {
   if (only.length && !only.includes(n)) continue;
   await scene(browser).catch(async (e) => {
     process.exitCode = 1;
-    console.error(`${n}쪽 실패:`, e.message.split("\n").slice(0, 2).join(" "));
+    console.error(`${n}쪽 실패:`, e.message.split("\n").slice(0, 3).join(" "));
     await lastPage?.screenshot({ path: path.join(OUT, `fail-${n}.png`) }).catch(() => {});
   });
 }
