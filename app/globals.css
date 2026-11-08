@@ -214,7 +214,7 @@ pre, code, .font-mono, :is(pre, code, .font-mono) :where(*) {
   .lab-weather-data > .bg-surface > p.border-dashed { min-height: 380px; }
 }
 
-/* 11/7: measured from sfl3-nodes.json, desktop geometry stays fixed. */
+/* 11/7: sfl3-nodes.json geometry is the 1440px desktop reference. */
 .lab-shell { min-width: 0; }
 .lab-sidebar { position: sticky; top: 0; z-index: 20; background: var(--color-surface); border-bottom: 1px solid var(--color-sub-normal); }
 .lab-sidebar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; }
@@ -350,17 +350,39 @@ pre, code, .font-mono, :is(pre, code, .font-mono) :where(*) {
   .lab-collapse { display: flex; justify-content: center; align-items: center; width: 24px; height: 40px; }
   .lab-sidebar-actions { flex-direction: column; align-items: stretch; padding-top: 20px; border-top: 1px solid var(--color-sub-normal); }
   .lab-sidebar-bottom { flex-direction: column; margin-top: auto; padding-top: 20px; border-top: 1px solid var(--color-sub-normal); }
-  .lab-main, .lab-header-inner { width: 1197px; }
+  .lab-workspace { container: lab-workspace / inline-size; }
+  .lab-main, .lab-header-inner { width: 100%; }
   .lab-collapsed .lab-logo { display: none; }
   .lab-collapsed .lab-collapse { width: 40px; }
   .lab-collapsed .lab-collapse svg { transform: scaleX(-1); }
   .lab-collapsed .lab-menu-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .lab-collapsed .lab-sidebar-actions > a, .lab-collapsed .lab-sidebar-actions > button, .lab-collapsed .lab-sidebar-link, .lab-collapsed .lab-language { width: 40px; padding: 10px; justify-content: center; }
-  .lab-dashboard { grid-template-columns: 323px 822px; height: 765px; }
-  .lab-hero { height: 765px; }
+  /* At 1440 × 900: 1197px workspace, 1157px content, 765px dashboard. */
+  .lab-dashboard { grid-template-columns: minmax(0, 323fr) minmax(0, 822fr); height: 765px; }
+  .lab-hero { min-width: 0; height: 765px; }
   .lab-dashboard-right { grid-template-rows: 231px 522px; }
-  .lab-dashboard-bottom { grid-template-columns: 475px 335px; }
-  .lab-training-code { grid-template-columns: 741px 360px; }
+  .lab-dashboard-bottom { grid-template-columns: minmax(0, 475fr) minmax(0, 335fr); }
+  .lab-training-code { grid-template-columns: minmax(0, 741fr) minmax(0, 360fr); }
+  .lab-data-heading { flex-wrap: wrap; }
+
+  /* Use available workspace width so the 243px / 81px sidebar behaves alike.
+     Stack the hero before either reference column becomes too narrow. */
+  @container lab-workspace (width < 1197px) {
+    .lab-dashboard { grid-template-columns: minmax(0, 1fr); height: auto; }
+    .lab-hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; height: auto; min-height: 360px; }
+    .lab-hero-bottom { align-self: end; color: var(--color-label-on-dark); }
+    .lab-dashboard-right { grid-template-rows: auto auto; }
+    .lab-dashboard-bottom { min-height: 522px; }
+    .lab-station-cards { display: flex; flex-wrap: wrap; }
+    .lab-station-card { flex: 1 1 150px; min-width: 0; }
+    .lab-training-code, .lab-weather-guide, .lab-weather-live { grid-template-columns: minmax(0, 1fr); }
+    .lab-weather-data { position: static; }
+    .lab-weather-editor { grid-template-columns: minmax(0, 1fr); }
+    .lab-weather-editor-actions { grid-column: 1; grid-row: 3; margin-top: 16px; }
+  }
+  @container lab-workspace (width < 1035px) {
+    .lab-dashboard-bottom { grid-template-columns: minmax(0, 1fr); }
+  }
 }
 @media (max-width: 1023px) {
   .lab-station-cards { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
