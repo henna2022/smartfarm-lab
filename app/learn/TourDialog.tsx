@@ -39,6 +39,7 @@ function subscribeLocation(onChange: () => void) {
 function isTourEnabled() {
   return window.location.hostname === "smartfarm-lab.com"
     || window.location.hostname === "www.smartfarm-lab.com"
+    || window.location.hostname === "test.smartfarm-lab.com"
     || new URLSearchParams(window.location.search).get("tour") === "1";
 }
 
