@@ -278,7 +278,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
                   >
                     <h3 className="text-base font-bold">{r.room}번 방</h3>
                     <div
-                      className="my-2 grid grid-cols-4 gap-1"
+                      className="my-2 grid grid-cols-2 gap-1"
                       role="img"
                       aria-label={steps.map((s) => `${s.name} ${r.progress?.[s.key] ? "완료" : "미완료"}`).join(", ")}
                     >
@@ -286,7 +286,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
                         <span
                           key={s.key}
                           aria-hidden="true"
-                          className={`rounded py-1 text-center text-xs font-semibold ${r.progress?.[s.key] ? "bg-sub-normal text-primary-readable" : "bg-fill-normal text-label-neutral"}`}
+                          className={`whitespace-nowrap rounded py-1 text-center text-xs font-semibold ${r.progress?.[s.key] ? "bg-sub-normal text-primary-readable" : "bg-fill-normal text-label-neutral"}`}
                         >
                           {s.name}
                         </span>
