@@ -86,6 +86,8 @@ await check("서버가 켠 펌프에 명령 시각, 키트가 끄면 꺼짐", as
 });
 await check("키트: LED·자동화 칸은 못 씀", () =>
   rejects(as("anon", null, `update public.devices set led_on = true where id='hana-01'`), /permission/));
+await check("키트: 창문 칸은 못 씀", () =>
+  rejects(as("anon", null, `update public.devices set window_open = true where id='hana-01'`), /permission/));
 
 await check("A 선생님은 A 키트만 봄", async () => {
   const { rows } = await as("authenticated", UA, `select id from public.devices order by id`);
@@ -158,10 +160,13 @@ await check("남은 펌프 명령은 탐구 명령이 와도 2분 뒤 정리", a
   assert.equal(rows[0].n, 1);
 });
 await check("키트 교체: 새 방 자리의 키트는 예비로, 둘 다 자동화·명령 꺼짐", async () => {
-  await db.exec(`update public.devices set auto_on = true, led_on = true where id in ('hana-01','hana-26')`);
+  await db.exec(`update public.devices set auto_on = true, led_on = true, window_open = true where id in ('hana-01','hana-26')`);
   await db.query(`select public.assign_kit('hana-26', 1)`);
-  const { rows } = await db.query(`select id, room, auto_on, led_on from public.devices where id in ('hana-01','hana-26') order by id`);
-  assert.deepEqual(rows, [{ id: "hana-01", room: null, auto_on: false, led_on: false }, { id: "hana-26", room: 1, auto_on: false, led_on: false }]);
+  const { rows } = await db.query(`select id, room, auto_on, led_on, window_open from public.devices where id in ('hana-01','hana-26') order by id`);
+  assert.deepEqual(rows, [
+    { id: "hana-01", room: null, auto_on: false, led_on: false, window_open: false },
+    { id: "hana-26", room: 1, auto_on: false, led_on: false, window_open: false },
+  ]);
   await db.query(`select public.assign_kit('hana-01', 1)`); // 되돌려 두기
   await rejects(as("authenticated", UA, `select public.assign_kit('hana-01', 2)`), /permission/);
 });
