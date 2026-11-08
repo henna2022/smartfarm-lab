@@ -293,7 +293,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       [STATE_KEY, seededState()] as const
     );
     await page.goto("/control/transfer");
-    const ripe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
+    const ripe = page.getByRole("button", { name: "딸기 익음 · 3단계 분류", exact: true });
     await expect(ripe).toBeEnabled({ timeout: 90_000 });
     let asked = false;
     page.once("dialog", (d) => {
@@ -340,10 +340,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await seedWizard({ i: 9, done: ["samples", "webcam", "holdout", "train", "eval", "quality", "threshold", "diagnose", "bias"] }, true);
     await page.reload();
     await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole("button", { name: "2단계 내 사진 찍기" }).locator("svg")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "2단계 내 사진 찍기" })).not.toHaveClass(/\bis-done\b/);
     await expect(page.getByText("저장된 모델을 불러오지 못했어요.", { exact: false })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("button", { name: "웹캠 켜기" })).toBeDisabled();
-    const goRipe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
+    const goRipe = page.getByRole("button", { name: "딸기 익음 · 3단계 분류", exact: true });
     await expect(page.getByRole("button", { name: "잎 모델 학습하러 가기" })).toHaveCount(0); // 지금 모드(잎)는 단추가 없다
     let asked = false;
     page.once("dialog", (d) => {
@@ -351,7 +351,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       return d.dismiss();
     });
     await goRipe.click();
-    await expect(page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "딸기 익음 · 3단계 분류", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("heading", { name: "견본 데이터 불러오기" })).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     expect(asked).toBe(false); // 저장할 작업이 없으면 묻지 않는다
@@ -384,12 +384,12 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.locator('input[type="file"]').first().setInputFiles("public/train-samples/healthy/healthy_01.jpg");
     await expect(page.getByText("1장", { exact: true })).toBeVisible({ timeout: 120_000 });
 
-    const ripe = page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true });
+    const ripe = page.getByRole("button", { name: "딸기 익음 · 3단계 분류", exact: true });
     await ripe.click();
     expect(await nextDialog()).toBe("confirm|잎 모델은 저장돼 있어요.\n모드를 바꾸면 불러온 사진과 학습 화면이 지워져요. 바꿀까요?");
     await expect(ripe).toHaveAttribute("aria-pressed", "false");
 
-    await page.getByRole("link", { name: "‹ 뒤로" }).click();
+    await page.getByRole("link", { name: "스마트팜 실습실" }).click();
     expect(await nextDialog()).toBe("confirm|페이지를 나가면 불러온 사진과 학습 화면이 지워져요. 저장된 모델은 남아요. 나갈까요?");
     await expect(page).toHaveURL(/\/control\/transfer$/);
     await expect(page.getByText("1장", { exact: true })).toBeVisible();
@@ -405,7 +405,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(await nextDialog()).toMatch(/^beforeunload\|/);
     // 새로고침으로 사진이 사라져 저장할 것이 없으니 이제는 묻지 않고 나간다
     await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 120_000 });
-    await page.getByRole("link", { name: "‹ 뒤로" }).click();
+    await page.getByRole("link", { name: "스마트팜 실습실" }).click();
     await expect(page).toHaveURL(/\/control$/);
     expect(dialogs).toEqual([]);
 
@@ -473,7 +473,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     };
 
     // 잎: 견본 → 내 모종 4장(진짜 잎이라 학습에 들어간다) → ③ → ④ → ⑤. ⑤ 만으로는 STEP 2 완료가 아니다
-    const toCamera = page.getByRole("button", { name: "카메라 판정하기" });
+    const toCamera = page.getByRole("button", { name: "카메라 판정하기", exact: true });
     await loadAll(["건강한 잎", "병해 잎"]);
     await page.getByRole("button", { name: "웹캠 켜기" }).click();
     const shootLeaf = page.getByRole("button", { name: /건강한 잎으로 캡처$/ });
@@ -501,7 +501,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       asked = d.message();
       return d.accept();
     });
-    await page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true }).click();
+    await page.getByRole("button", { name: "딸기 익음 · 3단계 분류", exact: true }).click();
     await expect(page.getByRole("heading", { name: "견본 데이터 불러오기" })).toBeVisible();
     expect(asked).toBe("");
     await expect(page.locator("#model-status-leaf")).toHaveText(/^검증 [\d.]+% · 최종 시험 전$/, { timeout: 90_000 });
@@ -590,8 +590,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 다음으로는 가지만 ② 칩에 ✓ 는 붙지 않는다 — 내가 찍은 사진이 0/4 라서(태윤 L3). ① 은 ✓
     await next.click();
     await expect(page.getByRole("heading", { name: "시험 문제 고르기" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "2단계 내 사진 찍기" }).locator("svg")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "1단계 견본 데이터" }).locator("svg")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "2단계 내 사진 찍기" })).not.toHaveClass(/\bis-done\b/);
+    await expect(page.getByRole("button", { name: "1단계 견본 데이터" })).toHaveClass(/\bis-done\b/);
   });
 
   test("② 견본과 닮은 사진(견본에 없는 딸기 잎)은 학습 데이터에 들어간다", async ({ page }) => {
@@ -691,7 +691,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     });
     await page.goto("/control/transfer");
     await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 90_000 });
-    await page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true }).click();
+    await page.getByRole("button", { name: "딸기 익음 · 3단계 분류", exact: true }).click();
     for (const name of ["덜 익음", "반쯤 익음", "다 익음"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled();
@@ -729,7 +729,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(state.transfer_runs).toEqual([]);
     expect(state.transfer_loss_runs).toEqual([]);
     // 잎 모델 없이 딸기만으로 카메라 판정·완료할 수 있다.
-    await page.getByRole("button", { name: "카메라 판정하기" }).click();
+    await page.getByRole("button", { name: "카메라 판정하기", exact: true }).click();
     await expect(page.getByRole("heading", { name: "카메라로 판정하기" })).toBeVisible();
     expect((await readState(page)).stations.transfer.active).toBe(false);
     await page.getByRole("button", { name: "웹캠 켜기" }).click();
@@ -741,7 +741,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     expect(judged.stations.transfer.payload.accuracy).toBeUndefined();
     expect(judged.stations.transfer.payload.ripenessAccuracy).toBe(meta.accuracy);
     if (leaderboardConfigured) expect(scoreRequests).toHaveLength(0);
-    await page.getByRole("button", { name: "잎 질병 (2가지)", exact: true }).click();
+    await page.getByRole("button", { name: "잎 질병 · 2가지 분류", exact: true }).click();
     await expect(page.getByRole("heading", { name: "견본 데이터 불러오기" })).toBeVisible();
   });
 
@@ -807,7 +807,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await nextBtn.click();
 
     // 위저드 4단계(학습) — F3: epoch·learningRate 코드 셀이 빈칸(___) 게이트로 뜬다
-    await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "학습 사진으로 AI를 학습시켜요" })).toBeVisible();
     const configCell = page.locator("#transfer-config-cell");
     await expect(configCell).toHaveValue(
       "const config = { epochs: ___, learningRate: 0.001 };"
@@ -837,13 +837,15 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     const epochLog = page.getByRole("log", { name: "epoch별 학습 로그" });
     await expect(epochLog).toBeVisible();
     await expect(epochLog).toContainText("Epoch 15/15");
-    await expect(epochLog).toContainText("val_acc");
+    // 머리글(val_acc 등)은 로그 밖·aria-hidden 이라, 마지막 줄의 접근성 이름에 val 값이 찍혔는지 본다
+    await expect(epochLog.getByRole("group", { name: /^Epoch 15\/15, .*val_acc [\d.]+%$/ })).toHaveCount(1);
     // 학습률 과대 미션(learningRate 0.1)은 ⑤ 채점 전에는 안 보인다 — 이때 0.1 로 학습하면 그게 진짜 모델이 된다
     await expect(page.getByText("미션: learningRate를 0.1로", { exact: false })).toHaveCount(0);
 
     // 대표 숫자는 검증 정확도: 훈련 정확도는 보조 표기(「홀드아웃」은 ⑤에서만)
-    await expect(page.getByText("검증 정확도", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("훈련 정확도", { exact: true })).toBeVisible();
+    // 실험 ④ 표 머리글(닫힌 「학습 코드 보기」 칸 안)에도 「검증 정확도」가 있어 보이는 것만 짚는다
+    await expect(page.getByText("검증 정확도", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText(/^훈련 정확도\s*[\d.]+%$/)).toBeVisible(); // 「훈련 정확도」 칸 안에 숫자가 함께 있다
 
     // 위저드 5단계(홀드아웃 평가) → 혼동행렬 표시
     await nextBtn.click();
@@ -899,8 +901,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     //   셀이 셋(정밀도→재현율→F1)이라 "실행" 버튼도 셋이다 — 셀 안으로 범위를 좁혀서 누른다
     const runIn = (cellId: string) =>
       page
-        .locator(`#${cellId}`)
-        .locator("xpath=ancestor::div[1]/parent::div")
+        .locator(".lab-code-cell", { has: page.locator(`#${cellId}`) })
         .getByRole("button", { name: "실행", exact: true });
     const precisionCell = page.locator("#transfer-precision-cell");
     await precisionCell.fill("const precision = tp / (tp + fp);");
@@ -1354,14 +1355,16 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     });
 
     await page.getByRole("button", { name: "4단계 학습" }).click();
-    await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "학습 사진으로 AI를 학습시켜요" })).toBeVisible();
 
     // 학습 전에는 아직 기록표 카드 자체가 없다 (순수 추가 — lossRuns.length > 0 게이트)
     await expect(page.getByRole("table", { name: /학습 시도 기록/ })).toHaveCount(0);
 
     const configCell = page.locator("#transfer-config-cell");
     // 실행/다시 실행 — 라벨이 바뀌어도 같은 셀(root) 안의 버튼은 하나뿐이라 그대로 짚을 수 있다
-    const runCellBtn = configCell.locator("xpath=ancestor::div[2]").getByRole("button");
+    const runCellBtn = page.locator(".lab-code-cell", { has: configCell }).getByRole("button");
+    // 개편 뒤 실험 ④ 기록표는 닫힌 「학습 코드 보기 · train.js」 칸 안에 있다 — ④ 에 새로 들어올 때마다 연다
+    const openLossLog = () => page.getByText("학습 코드 보기 · train.js", { exact: true }).click();
 
     // 1회차 — epochs 15, learningRate 0.001
     await configCell.fill("const config = { epochs: 15, learningRate: 0.001 };");
@@ -1369,6 +1372,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
       timeout: 120_000,
     });
+    await openLossLog();
 
     // 학습을 실행하자마자(평가 전에도) 기록표에 1행이 자동으로 쌓인다 — 학생이 따로 안 적어도 된다
     const lossTable = page.getByRole("table", { name: /학습 시도 기록/ });
@@ -1443,7 +1447,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("heading", { name: "시험 평가" })).toBeVisible();
     // 기록표 자체는 ④ 학습 단계 카드라 거기로 돌아가 확인한다 — 데이터(저장)는 이미 남아 있다
     await page.getByRole("button", { name: "4단계 학습" }).click();
-    await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "학습 사진으로 AI를 학습시켜요" })).toBeVisible();
+    await openLossLog();
     await expect(page.getByRole("table", { name: /학습 시도 기록/ }).locator("tbody tr")).toHaveCount(2);
 
     // 「이 방 초기화」 후에는 사라진다 (초기화는 방 선택 화면으로 돌아간다)
@@ -1472,7 +1477,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.goto("/control/transfer");
     const table = page.getByRole("table", { name: /학습 시도 기록/ });
     const reversal = page.getByText("훈련 loss가 가장 낮은 판이 검증 정확도도 가장 높지는 않았어요", { exact: false });
+    // 개편 뒤 실험 ④ 기록표는 닫힌 「학습 코드 보기 · train.js」 칸 안에 있다
+    const openLossLog = () => page.getByText("학습 코드 보기 · train.js", { exact: true }).click();
     await page.getByRole("button", { name: "4단계 학습" }).click();
+    await openLossLog();
     // STEP 3 SQL 칸의 따라 치기 안내(ghost)는 이 코드 칸에 없다 — 입력 칸은 그대로(가로 스크롤)
     await expect(page.locator("#transfer-config-cell")).toHaveAttribute("wrap", "off");
     await expect(page.locator("[data-ghost]")).toHaveCount(0);
@@ -1487,6 +1495,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     }, [STATE_KEY, runs(96, 92)] as const);
     await page.reload();
     await page.getByRole("button", { name: "4단계 학습" }).click();
+    await openLossLog();
     await expect(reversal).toBeVisible();
     await expect(table.locator("tbody tr").nth(0).getByText("최고", { exact: true })).toBeVisible();
   });
@@ -2116,6 +2125,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   // 영어 화면 diagnoses 표는 저장값(한국어)을 표시만 바꾼다
   test("6f. 허브 — 영어 diagnoses 표의 crop·label 표시, STEP 2 카드는 독립 모델 선택 안내", async ({ page }) => {
     await lockRoom(page);
+    const seeded = seededState();
     await page.addInitScript(
       ([key, state]) => {
         localStorage.setItem(key as string, JSON.stringify(state));
@@ -2123,7 +2133,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       [
         STATE_KEY,
         {
-          ...seededState(),
+          ...seeded,
+          // 개편 뒤 허브는 다음 STEP 의 설명·데이터 표만 보인다 — STEP 2 를 다음 단계로 둔다
+          stations: { ...seeded.stations, transfer: { ...seeded.stations.transfer, active: false } },
           diagnoses: [
             { id: 1, created_at: new Date().toISOString(), crop: "딸기", label: "병해 의심", confidence: 91 },
             { id: 2, created_at: new Date().toISOString(), crop: "딸기", label: "다 익음 · 익음 정도 87%", confidence: 80 },
@@ -2375,7 +2387,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   // "열리기는 했는데 프레임이 안 오는" 자리(다른 앱이 카메라를 잡고 있는 PC, 가상 카메라 장치)는
   // 성공 경로로 들어와 놓고 첫 프레임이 없어 캡처 버튼이 끝내 안 열린다 — 학생이 영구히 멈춘다.
   // 첫 프레임 대기 시간을 넘기면 잠금이 풀리는지 실제로 확인한다.
-  // ④ 「코드가 어려우면 슬라이더로」를 연 채 ③에 다녀와도 막힘 이유가 한 곳에 보여야 한다(A075 회귀)
+  // ④ 「슬라이더로 설정」을 연 채 ③에 다녀와도 막힘 이유가 한 곳에 보여야 한다(A075 회귀)
   test("13f. STEP 2 ④: 슬라이더 칸을 연 채 ③에 다녀와도 막힘 이유가 한 번 보인다", async ({ page }) => {
     await lockRoom(page, "12");
     // 견본 없이 ④ 에서 연다(④ 는 앞 단계를 마쳐야 열려 테스트 모드 칩으로 간다). 막힘 이유는 「1단계 견본 데이터에서…」
@@ -2385,7 +2397,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "4단계 학습" }).click();
     const reason = page.getByText("1단계 견본 데이터에서 클래스마다", { exact: false });
     await expect(reason.filter({ visible: true })).toHaveCount(1); // 닫힌 칸 안 문장은 DOM 에 있어도 안 보인다
-    await page.getByText("코드가 어려우면 슬라이더로").click();
+    await page.getByText("슬라이더로 설정").click();
     await expect(reason.filter({ visible: true })).toHaveCount(1); // 닫힌 칸 안 문장은 DOM 에 있어도 안 보인다
     await page.getByRole("button", { name: "3단계 시험 문제" }).click();
     await page.getByRole("button", { name: "4단계 학습" }).click();
@@ -2493,7 +2505,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await nextBtn.click(); // ② → ③(시험 문제, 기본 자동 선택 그대로)
     await expect(page.getByRole("heading", { name: "시험 문제 고르기" })).toBeVisible();
     await nextBtn.click(); // ③ → ④(학습)
-    await expect(page.getByRole("heading", { name: "학습", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "학습 사진으로 AI를 학습시켜요" })).toBeVisible();
 
     // epoch 최소값(5)으로 빠르게 — 값은 실측치, 실험③은 이 진짜 모델로 판정한다
     const configCell = page.locator("#transfer-config-cell");

@@ -19,6 +19,8 @@
 .transfer-label-slot { font-size: 0; line-height: 0; }
 .transfer-label { display: block; font-size: 16px; line-height: 22px; white-space: pre-line; }
 .transfer-mark { display: inline-flex; }
+/* portal 로 넣은 칸은 React 이벤트가 칩 단추 onClick 까지 안 올라가서, 클릭이 단추에 떨어지게 비켜 둔다 */
+.transfer-mark, .transfer-label { pointer-events: none; }
 .lab-wizard-card:is(.is-current,.is-done) .transfer-mark { display: none; }
 .lab-wizard-card:not(.is-current):not(.is-done) .transfer-mark-slot > svg { display: none; }
 .transfer-card { padding: 20px; border-radius: 12px; background: var(--color-surface); }
