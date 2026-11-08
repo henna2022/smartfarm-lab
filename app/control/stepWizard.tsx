@@ -37,6 +37,12 @@ export interface WizardSubStep {
   content: React.ReactNode;
 }
 
+const NEXT_STEP: Record<string, { n: number; href: string } | undefined> = {
+  weather: { n: 2, href: "/control/transfer" },
+  transfer: { n: 3, href: "/control/sensor" },
+  sensor: { n: 4, href: "/control/auto" },
+};
+
 // ━━━ 지금 열린 위저드의 위치 — 진행 띠(ProgressBadge)가 「AI 5/9」를 그리게 알린다 ━━━
 //   교사가 교실 뒤에서 보는 유일한 원격 신호가 진행 띠인데, ✓ 만으로는 STEP 안에서 누가
 //   어디쯤인지 알 수 없었다 (2026-10-16 화면 점검 S4). key 는 wizardKey(dg_wizard:<station>:…).
@@ -153,6 +159,8 @@ export function StepWizard({
   const testMode = useTestMode();
   const ready = testMode || cur.ready !== false;
   const isLast = nav.i >= steps.length - 1;
+  // STEP 을 마치면 대시보드를 거치지 않고 다음 STEP 으로 바로 간다(「종료」는 대시보드로). key = dg_wizard:<station>:…
+  const nextStep = NEXT_STEP[storageKey.split(":")[1]];
   // 칩이 많은 위저드도 좁은 화면에서는 이름을 유지하고 가로로 스크롤한다.
   const compact = steps.length > 6;
 
@@ -283,12 +291,17 @@ export function StepWizard({
                 {finish.hint}
               </p>
             )}
+            {nextStep && (
+              <Link href={finish.href} className="lab-prev">
+                {pick(lang, "종료", "Finish")}
+              </Link>
+            )}
             {testMode || finish.ready !== false ? (
               <Link
-                href={finish.href}
+                href={nextStep?.href ?? finish.href}
                 className="lab-next"
               >
-                {pick(lang, "종료", "Finish")}
+                {nextStep ? pick(lang, `STEP ${nextStep.n} 시작하기`, `Start STEP ${nextStep.n}`) : pick(lang, "종료", "Finish")}
               </Link>
             ) : (
               <span
@@ -296,7 +309,7 @@ export function StepWizard({
                 aria-describedby={finish.hint ? `${headingId}-finishhint` : undefined}
                 className="lab-next"
               >
-                {pick(lang, "종료", "Finish")}
+                {nextStep ? pick(lang, `STEP ${nextStep.n} 시작하기`, `Start STEP ${nextStep.n}`) : pick(lang, "종료", "Finish")}
               </span>
             )}
           </div>
