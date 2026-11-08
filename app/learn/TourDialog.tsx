@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 import { useLang } from "@/lib/lang";
@@ -45,11 +44,27 @@ function isTourEnabled() {
 
 function serverSnapshot() { return false; }
 
+function subscribeReducedMotion(onChange: () => void) {
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function motionServerSnapshot() { return true; }
+
 export function TourDialog() {
   const enabled = useSyncExternalStore(subscribeLocation, isTourEnabled, serverSnapshot);
+  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, motionServerSnapshot);
   const lang = useLang();
   const copy = COPY[lang];
   const [page, setPage] = useState(0);
+  const [isOpen, setIsOpen] = useState(false);
+  const [playingPage, setPlayingPage] = useState<number | null>(null);
+  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const backdropPress = useRef(false);
@@ -62,8 +77,32 @@ export function TourDialog() {
     try {
       if (localStorage.getItem(SEEN_KEY) === "1") return;
     } catch { /* Storage restrictions must not prevent the tour from opening. */ }
-    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+    const frame = requestAnimationFrame(() => {
+      if (!dialogRef.current?.open) dialogRef.current?.showModal();
+      setIsOpen(true);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [enabled]);
+
+  useEffect(() => {
+    const videos = videoRefs.current.filter((video) => video !== null);
+    videos.forEach((video) => video.pause());
+    const video = videoRefs.current[page];
+    if (!enabled || !isOpen || reducedMotion || !video) return;
+
+    let cancelled = false;
+    video.currentTime = 0;
+    video.play().then(() => {
+      if (!cancelled) setPlayingPage(page);
+    }).catch(() => {
+      // Keep the still image visible if playback is blocked or the MP4 is missing.
+      if (!cancelled) setPlayingPage(null);
+    });
+    return () => {
+      cancelled = true;
+      videos.forEach((item) => item.pause());
+    };
+  }, [enabled, isOpen, page, reducedMotion]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -75,21 +114,35 @@ export function TourDialog() {
   function openTour() {
     setPage(0);
     dialogRef.current?.showModal();
+    setIsOpen(true);
   }
 
   function closeTour() {
+    videoRefs.current.forEach((video) => video?.pause());
+    setPlayingPage(null);
+    setIsOpen(false);
     dialogRef.current?.close();
   }
 
   function handleClose() {
+    videoRefs.current.forEach((video) => video?.pause());
+    setPlayingPage(null);
+    setIsOpen(false);
     try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* The tour still closes without storage. */ }
     triggerRef.current?.focus({ preventScroll: true });
+  }
+
+  function changePage(direction: number) {
+    const nextPage = Math.max(0, Math.min(copy.slides.length - 1, page + direction));
+    if (nextPage === page) return;
+    setPlayingPage(null);
+    setPage(nextPage);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
-      setPage((current) => Math.max(0, Math.min(copy.slides.length - 1, current + (event.key === "ArrowRight" ? 1 : -1))));
+      changePage(event.key === "ArrowRight" ? 1 : -1);
     }
     if (event.key === "Tab") {
       const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]");
@@ -123,19 +176,35 @@ export function TourDialog() {
           <div className={styles.topbar}>
             <button type="button" className={`${styles.button} ${styles.close}`} onClick={closeTour} aria-label={copy.close}><X size={20} aria-hidden="true" /></button>
           </div>
-          <div key={page} className={styles.slide}>
-            <Image className={styles.image} src={`/tour/${page + 1}.webp`} width={1440} height={900} sizes="(max-width: 640px) calc(100vw - 64px), (max-width: 992px) calc(100vw - 96px), 896px" alt={`${slide.title}${lang === "ko" ? " 화면" : " screen"}`} />
-            <div className={styles.copy} aria-live="polite" aria-atomic="true">
+          <div className={styles.slide}>
+            <div className={styles.image}>
+              {isOpen && !reducedMotion && copy.slides.map((item, index) => (
+                <video key={index} ref={(video) => { videoRefs.current[index] = video; }}
+                  className={styles.media} data-visible={!reducedMotion && page === index && playingPage === index}
+                  muted playsInline loop preload="auto" poster={`/tour/${index + 1}.webp`} src={`/tour/${index + 1}.mp4`}
+                  width={1440} height={900} aria-label={`${item.title}${lang === "ko" ? " 화면" : " screen"}`}
+                  aria-hidden={reducedMotion || page !== index || playingPage !== index}
+                  onPause={() => setPlayingPage((current) => current === index ? null : current)}
+                  onError={() => { if (page === index) setPlayingPage(null); }} />
+              ))}
+              {/* Use the original still directly, including when playback is unavailable. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.media} data-visible={reducedMotion || playingPage !== page || !isOpen}
+                src={`/tour/${page + 1}.webp`} width={1440} height={900}
+                alt={`${slide.title}${lang === "ko" ? " 화면" : " screen"}`}
+                aria-hidden={!reducedMotion && playingPage === page && isOpen} />
+            </div>
+            <div key={page} className={styles.copy} aria-live="polite" aria-atomic="true">
               <p className={styles.counter}>{page + 1} / {copy.slides.length}</p>
               <h2 id={`${id}-title`} className={styles.title}>{slide.title}</h2>
               <p id={`${id}-description`} className={styles.description}>{slide.lines.map((line) => <span key={line}>{line}</span>)}</p>
             </div>
           </div>
           <div className={styles.actions}>
-            <button type="button" className={styles.button} disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>{copy.previous}</button>
+            <button type="button" className={styles.button} disabled={page === 0} onClick={() => changePage(-1)}>{copy.previous}</button>
             <div className={styles.forward}>
               {last && <a className={`${styles.button} ${styles.primary}`} href="https://makenew.kr" target="_blank" rel="noopener noreferrer">{copy.contact}</a>}
-              <button type="button" className={`${styles.button}${last ? "" : ` ${styles.primary}`}`} onClick={last ? closeTour : () => setPage((current) => Math.min(copy.slides.length - 1, current + 1))}>{last ? copy.close : copy.next}</button>
+              <button type="button" className={`${styles.button}${last ? "" : ` ${styles.primary}`}`} onClick={last ? closeTour : () => changePage(1)}>{last ? copy.close : copy.next}</button>
             </div>
           </div>
         </div>
