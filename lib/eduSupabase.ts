@@ -41,6 +41,8 @@ export interface EduDevice {
   // 워터펌프 1회 급수: true로 PATCH 하면 보드가 pumpRunMs(방) 만큼(4초, 1·6·9·14번은 10초) 급수 후 스스로 false로 되돌린다.
   // migration-002 이전 DB에는 컬럼이 없을 수 있음 → 읽기 폴백 시 false로 채운다.
   pump_on: boolean;
+  // 창문 서보(자체 키트 GPIO 26) 열기 토글. 신버전 측정값 API(/api/v2/readings)만 실어 준다 → 아래 hasWindow
+  window_open?: boolean;
   // LCD 1행 표시 텍스트: 앱이 넣으면 보드가 1602 LCD에 표시(ASCII 16자 제한은 보드가 정제).
   // null/빈 값이면 기본 타이틀. migration-003 이전 DB에는 컬럼이 없다 → 읽기 폴백 시 null.
   lcd_name: string | null;
@@ -52,6 +54,10 @@ export interface EduDevice {
   // migration-010 전 DB 에는 칸이 없어 undefined 다
   cmd_at?: string | null;
 }
+
+/** 창문 키트인가 — 신버전 키트 행에 window_open 이 있을 때만. 구버전 경로는 과학관 키트라 서보가 없고 폴링도 그 칸을 읽지 않는다
+ *  (migration-014 를 넣은 구버전 DB 면 PATCH 응답에만 칸이 실려 버튼이 깜빡이므로 신버전으로 묶는다) */
+export const hasWindow = (d: EduDevice | null): boolean => !!getLabCode() && typeof d?.window_open === "boolean";
 
 // DB에서 막 내려온 행 — 구 스키마면 pump_on(migration-002)·lcd_name·probe_pin(migration-003)이 없다
 type RawDevice = Omit<EduDevice, "pump_on" | "lcd_name" | "probe_pin"> & {
@@ -360,7 +366,7 @@ export const refusedBeforeSend = (e: unknown) => e instanceof DeviceApiError && 
 
 async function patchDevice(
   deviceId: string,
-  body: Partial<Pick<EduDevice, "led_on" | "fan_on" | "pump_on" | "lcd_name" | "probe_pin">>
+  body: Partial<Pick<EduDevice, "led_on" | "fan_on" | "pump_on" | "window_open" | "lcd_name" | "probe_pin">>
 ): Promise<EduDevice | null> {
   // 서버는 펌프 명령 때 측정값 확인(2초)과 PATCH(5초)를 차례로 한다. 브라우저가 먼저 끊으면 실제로는 나간 명령을
   // 「전송 실패」로 보이므로 둘을 합친 것보다 길게 기다린다
@@ -401,6 +407,11 @@ export function setDeviceLed(deviceId: string, on: boolean): Promise<EduDevice |
 /** 실물 환기팬 켜기/끄기 — devices.fan_on PATCH */
 export function setDeviceFan(deviceId: string, on: boolean): Promise<EduDevice | null> {
   return patchDevice(deviceId, { fan_on: on });
+}
+
+/** 실물 창문 열기/닫기 — devices.window_open PATCH (창문 키트만, hasWindow) */
+export function setDeviceWindow(deviceId: string, open: boolean): Promise<EduDevice | null> {
+  return patchDevice(deviceId, { window_open: open });
 }
 
 /**

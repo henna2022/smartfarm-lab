@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 const AUTH = /^Kit ([a-z0-9]{3,12}-[0-9]{2})\.([A-Za-z0-9_-]+)$/;
 const CMD_TTL_MS = 120_000; // expire_device_commands 와 같은 2분
-const STATE = "led_on,fan_on,pump_on,lcd_name,probe_pin,auto_on,light_th,hum_th,soil_th,pump_run_ms,soil_dry_raw,soil_wet_raw,cmd_at";
+const STATE = "led_on,fan_on,pump_on,window_open,lcd_name,probe_pin,auto_on,light_th,hum_th,soil_th,pump_run_ms,soil_dry_raw,soil_wet_raw,cmd_at";
 
 type Kit = { device_id: string; key_hash: string };
 

@@ -41,6 +41,8 @@ import {
   fetchDeviceReadingCount,
   setDeviceLed,
   setDeviceFan,
+  setDeviceWindow,
+  hasWindow,
   startDevicePump,
   setDeviceLcdName,
   sendProbePin,
@@ -96,6 +98,8 @@ import {
   Lightbulb,
   LightbulbOff,
   Fan,
+  PanelTopOpen,
+  PanelTopClose,
   Wifi,
   WifiOff,
   Database,
@@ -836,6 +840,8 @@ function RealSensorLab({
   const [ledMsg, setLedMsg] = useState<string | null>(null);
   const [fanPending, setFanPending] = useState(false);
   const [fanMsg, setFanMsg] = useState<string | null>(null);
+  const [windowPending, setWindowPending] = useState(false);
+  const [windowMsg, setWindowMsg] = useState<string | null>(null);
   const [pumpPending, setPumpPending] = useState(false); // PATCH 전송 중 (연타 방지 1차)
   const [pumpMsg, setPumpMsg] = useState<string | null>(null);
   // pump_on 이 PUMP_MAX_LOCK_MS 를 넘도록 true 인 채(보드가 아직 명령을 가져가지 않았다) — 아래 pumpOn 감시 효과가 관리한다.
@@ -1038,6 +1044,37 @@ function RealSensorLab({
       );
     } finally {
       setFanPending(false);
+    }
+  };
+
+  // 창문 토글(창문 키트만) → devices.window_open PATCH → 보드가 폴링으로 읽어 서보를 열기·닫기 각도로 돌린다
+  const win = hasWindow(device);
+  const toggleWindow = async () => {
+    if (windowPending) return;
+    const want = !(device?.window_open ?? false);
+    setWindowPending(true);
+    setWindowMsg(null);
+    try {
+      const updated = await setDeviceWindow(deviceId, want);
+      if (updated) {
+        applyPatched(updated);
+        setWindowMsg(
+          want
+            ? withStaleNote(
+                "명령을 보냈어요. 보통 10초쯤 뒤에 실제 보드의 창문이 열려요",
+                "Command sent. The real board's window opens in about 10 seconds"
+              )
+            : withStaleNote("명령을 보냈어요. 실제 보드의 창문이 닫혀요", "Command sent. The real board's window closes")
+        );
+      } else {
+        setWindowMsg(pick(lang, "보드 정보를 찾지 못했어요. 선생님께 알려주세요.", "Couldn't find the board's info. Please tell your teacher."));
+      }
+    } catch (e) {
+      setWindowMsg(
+        teacherOnlyText(e, lang) ?? pumpRefusalText(e, lang) ?? pick(lang, "명령 전송에 실패했어요. 인터넷을 확인하고 다시 눌러보세요.", "Failed to send the command. Check your internet and try again.")
+      );
+    } finally {
+      setWindowPending(false);
     }
   };
 
@@ -2005,26 +2042,30 @@ function RealSensorLab({
       title: pick(lang, "실물 기계 움직여보기", "Move the real machines"),
       sub: pick(
         lang,
-        "데이터베이스 값을 바꾸면 실제 LED·환기팬·워터펌프가 움직여요",
-        "Change a database value and the real LED, vent fan, and water pump move"
+        win ? "데이터베이스 값을 바꾸면 실제 LED·환기팬·창문·워터펌프가 움직여요" : "데이터베이스 값을 바꾸면 실제 LED·환기팬·워터펌프가 움직여요",
+        win
+          ? "Change a database value and the real LED, vent fan, window, and water pump move"
+          : "Change a database value and the real LED, vent fan, and water pump move"
       ),
       content: (
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
             <div className="bg-surface rounded-xl p-5 shadow-none">
-              <StepTitle n={1}>{pick(lang, "원격 제어 3종", "Three remote controls")}</StepTitle>
+              <StepTitle n={1}>
+                {win ? pick(lang, "원격 제어 4종", "Four remote controls") : pick(lang, "원격 제어 3종", "Three remote controls")}
+              </StepTitle>
               <p className="text-sm text-label-neutral leading-[1.4] mb-3">
                 {lang === "en" ? (
                   <>
                     Each button changes{" "}
-                    <span className="font-mono text-xs">led_on·fan_on·pump_on</span>, and the board
-                    reads it and moves the real LED, vent fan, and water pump.
+                    <span className="font-mono text-xs">led_on·fan_on·{win && "window_open·"}pump_on</span>, and the board
+                    reads it and moves the real LED, vent fan, {win && "window, "}and water pump.
                   </>
                 ) : (
                   <>
                     버튼을 누르면{" "}
-                    <span className="font-mono text-xs">led_on·fan_on·pump_on</span> 값이 바뀌고,
-                    보드가 그 값을 읽어 실제 LED·환기팬·워터펌프를 움직여요.
+                    <span className="font-mono text-xs">led_on·fan_on·{win && "window_open·"}pump_on</span> 값이 바뀌고,
+                    보드가 그 값을 읽어 실제 LED·환기팬·{win && "창문·"}워터펌프를 움직여요.
                   </>
                 )}
               </p>
@@ -2105,6 +2146,52 @@ function RealSensorLab({
                 >
                   {fanMsg}
                 </p>
+              )}
+
+              {/* 창문 토글 — 창문 키트만(서보 GPIO 26). 자동화를 켜 두면 키트가 환기팬과 함께 정한다 */}
+              {win && (
+                <>
+                  <div className="mt-4 pt-4 border-t border-line flex items-center gap-3 flex-wrap">
+                    <button
+                      onClick={toggleWindow}
+                      disabled={windowPending}
+                      className={`font-bold text-sm px-5 py-2.5 rounded-xl active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 ${
+                        device?.window_open ? "bg-bg-alt border-2 border-line text-label-neutral" : "bg-primary-normal text-label-on-primary"
+                      }`}
+                    >
+                      {device?.window_open ? (
+                        <>
+                          <PanelTopClose className="w-4 h-4 shrink-0" />
+                          {pick(lang, "창문 닫기", "Close window")}
+                        </>
+                      ) : (
+                        <>
+                          <PanelTopOpen className="w-4 h-4 shrink-0" />
+                          {pick(lang, "창문 열기", "Open window")}
+                        </>
+                      )}
+                    </button>
+                    <span
+                      className={`text-xs font-bold px-3 py-1.5 rounded-full ${
+                        device?.window_open ? "bg-sub-normal text-primary-readable" : "bg-fill-normal text-label-alternative"
+                      }`}
+                    >
+                      {windowPending
+                        ? pick(lang, "전송 중…", "Sending…")
+                        : device?.window_open
+                          ? pick(lang, "● 창문 열림", "● Window open")
+                          : pick(lang, "○ 창문 닫힘", "○ Window closed")}
+                    </span>
+                  </div>
+                  {windowMsg && (
+                    <p
+                      className="mt-2 text-sm font-bold text-label-neutral leading-[1.4]"
+                      style={{ animation: "fadeIn 0.3s ease-out" }}
+                    >
+                      {windowMsg}
+                    </p>
+                  )}
+                </>
               )}
 
               {/* 워터펌프 — 1회 급수 (pumpSec 초 후 보드가 스스로 멈춤) */}

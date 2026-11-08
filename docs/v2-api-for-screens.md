@@ -82,7 +82,7 @@ R1 화면(`app/k/**`, `app/t/**`, A-01·T-05·T-06)이 부를 서버 API. 이번
 
 | 메서드 | 요청 | 응답 | 오류 |
 |---|---|---|---|
-| `GET /api/v2/kit` | | `200 { led_on, fan_on, pump_on, lcd_name, probe_pin, auto_on, light_th, hum_th, soil_th, pump_run_ms, soil_dry_raw, soil_wet_raw, cmd, cmdExpiresAt }` (2분 지난 명령은 `pump_on:false, probe_pin:null`) | `404 NO_KIT` |
+| `GET /api/v2/kit` | | `200 { led_on, fan_on, pump_on, window_open, lcd_name, probe_pin, auto_on, light_th, hum_th, soil_th, pump_run_ms, soil_dry_raw, soil_wet_raw, cmd, cmdExpiresAt }` (2분 지난 명령은 `pump_on:false, probe_pin:null`) | `404 NO_KIT` |
 | `POST /api/v2/kit` | `{ temp?, hum?, soil?, light?, led_on?, fan_on?, pump_ran? }` | `201 { ok: true }` | `400 BAD_READING` |
 | `PATCH /api/v2/kit` | `{ cmd, pump_on?: false, probe_pin?: null }` | `200 { acked: true | false }` (false = 그 사이 새 명령, 다시 읽기) | `400 BAD_CMD`, `400 BAD_ACK` |
 
