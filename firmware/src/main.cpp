@@ -40,6 +40,27 @@ static bool g_pumpRan = false;
 #error "LIGHT_PIN 은 ADC1 핀(32·33·35·36·39)이어야 합니다. WiFi 중에는 ADC2 를 analogRead 할 수 없습니다."
 #endif
 
+// 창문 서보 (MG90S, 신호 WINDOW_PIN·전원 5V, config_edu.h). -1 = 없음 → window_open 을 읽지 않는다(서보 없는 키트는 예전 그대로)
+#ifndef WINDOW_PIN
+#define WINDOW_PIN -1
+#endif
+#if WINDOW_PIN >= 34
+#error "WINDOW_PIN 은 출력 핀이어야 합니다(34~39 는 입력 전용)."
+#endif
+// 닫힘·열림 각도(0~180). 케이스 경첩에 달고 실물로 맞춘다
+#ifndef WINDOW_CLOSED_DEG
+#define WINDOW_CLOSED_DEG 0
+#endif
+#ifndef WINDOW_OPEN_DEG
+#define WINDOW_OPEN_DEG 90
+#endif
+// 각도 신호를 주는 시간. 다 돌면 신호를 끊어 멈춰 있는 동안 떨림·소음·전류를 없앤다
+// ponytail: 신호를 끊으면 서보가 힘을 빼서, 창이 무거워 처지면 신호를 계속 주게 바꿔야 한다(docs/window-servo-checklist.md 4번)
+#ifndef WINDOW_MOVE_MS
+#define WINDOW_MOVE_MS 600
+#endif
+static const uint8_t WINDOW_LEDC_CH = 0;  // 서보 PWM 채널. 네오픽셀은 RMT 를 써서 LEDC 를 쓰는 곳은 여기뿐이다
+
 // ── WiFi 연결 ──────────────────────────────
 //   기본망(WIFI_SSID)에 더해 예비망(WIFI_SSID2 — 리허설용 핫스팟 등)을 등록해 두면
 //   보이는 쪽에 자동 접속한다. 덕분에 집 테스트 → 과학관 수업을 재플래시 없이 오간다.
@@ -136,6 +157,19 @@ void setLed(bool on) {
 static void setFan(bool on) {
   digitalWrite(FAN_PIN, on ? HIGH : LOW);
   g_fanOn = on;
+}
+
+// ── 창문 서보 열기/닫기 (WINDOW_PIN, MG90S) ──
+// 50Hz(한 주기 20ms) 펄스 폭 0.5~2.4ms 가 0~180°. WINDOW_MOVE_MS 동안 막혀서 돌고 신호를 끊는다. 서보가 없으면 상태만 바꾼다
+static bool g_windowOpen = false;
+static void setWindow(bool open) {
+#if WINDOW_PIN >= 0
+  const uint32_t pulseUs = 500 + (uint32_t)(open ? WINDOW_OPEN_DEG : WINDOW_CLOSED_DEG) * 1900 / 180;
+  ledcWrite(WINDOW_LEDC_CH, pulseUs * 65535 / 20000);  // 16비트 듀티: 20000us 중 pulseUs
+  delay(WINDOW_MOVE_MS);
+  ledcWrite(WINDOW_LEDC_CH, 0);
+#endif
+  g_windowOpen = open;
 }
 
 // ── LCD 1번째 줄: 기본 타이틀 또는 학생 이름(devices.lcd_name) ──
@@ -371,6 +405,9 @@ void handleProbe(int pin) {
   for (const ProbePin &p : PROBE_WHITELIST) {
     if ((int)p.pin == pin) { hit = &p; break; }
   }
+  // 창문 키트는 서보 신호선(WINDOW_PIN, 보통 26 데코이 자리)에 펄스를 주지 않는다. 서보는 HIGH 한 덩이를 각도로 읽지 못하고
+  // pinMode 가 서보 PWM 연결을 끊는다. 데코이처럼 「반응 없음」이라 탐구 화면 정답은 그대로다
+  if (hit && (int)hit->pin == WINDOW_PIN) hit = nullptr;
   if (!hit) {
     Serial.printf("[PROBE] GPIO %d — 화이트리스트 밖, 핀 미조작 · 플래그만 리셋\n", pin);
     g_probeClearPending = !clearProbePin();
@@ -436,6 +473,11 @@ static void autoStep(float hum, int soil, int light) {
   } else if (hum <= fanOffAt) {
     if (g_fanOn)  { setFan(false); Serial.printf("[AUTO] 습도 %.0f%% → FAN OFF\n", hum); }
   }
+  // 창문은 환기팬과 함께 여닫는다(같은 습도 기준·히스테리시스). 화면도 자동화 중 창문을 팬 상태로 보여 준다(lib/automation)
+  if (WINDOW_PIN >= 0 && g_windowOpen != g_fanOn) {
+    setWindow(g_fanOn);
+    Serial.printf("[AUTO] 습도 %.0f%% → WINDOW %s\n", hum, g_fanOn ? "OPEN" : "CLOSE");
+  }
   if (soil >= soilWetAt) g_autoPumpRuns = 0;
   if (soil < g_soilTh && g_autoPumpRuns < AUTO_PUMP_MAX_RUNS) {
     unsigned long since = millis() - g_pumpLastStartMs;  // 오버플로 안전 (unsigned 뺄셈)
@@ -470,6 +512,7 @@ void pollControl() {
   HTTPClient http;
 #ifdef EDU_BUILD
   // 컬럼 마이그레이션 전 호환 (기존 pump_on 폴백 패턴의 일반화):
+  //   (창문 키트만) … + window_open                      (migration-014 창문 서보)
   //   tier 0: … + auto_on,light_th,hum_th,soil_th       (migration-011 STEP 4 자동화)
   //   tier 1: led_on,fan_on,pump_on,lcd_name,probe_pin  (migration-003 이후)
   //   tier 2: led_on,fan_on,pump_on                     (migration-002 까지 적용된 DB)
@@ -478,17 +521,21 @@ void pollControl() {
   // 이후 20회 폴링(약 1분)마다 tier 0 부터 다시 시도해 마이그레이션이 끝나면
   // 재부팅 없이 자동 복귀한다. (평시 요청 수는 폴링당 1회 그대로)
   static const char *SEL_TIERS[] = {
+#if WINDOW_PIN >= 0
+    "led_on,fan_on,pump_on,lcd_name,probe_pin,auto_on,light_th,hum_th,soil_th,window_open",
+#endif
     "led_on,fan_on,pump_on,lcd_name,probe_pin,auto_on,light_th,hum_th,soil_th",
     "led_on,fan_on,pump_on,lcd_name,probe_pin",
     "led_on,fan_on,pump_on",
     "led_on,fan_on",
   };
+  static const uint8_t LAST_TIER = sizeof(SEL_TIERS) / sizeof(SEL_TIERS[0]) - 1;
   static uint8_t selTier = 0;
   static uint16_t pollCount = 0;
   if (selTier > 0 && (++pollCount % 20 == 0)) selTier = 0;
 
   int code = getDeviceState(http, SEL_TIERS[selTier]);
-  while (code == 400 && selTier < 3) {
+  while (code == 400 && selTier < LAST_TIER) {
     selTier++;
     Serial.printf("[CTRL] select 실패(컬럼 없음?) → 폴백 tier %u: %s\n",
                   selTier, SEL_TIERS[selTier]);
@@ -530,6 +577,14 @@ void pollControl() {
         setFan(wantFan);
         Serial.printf("[CTRL] FAN → %s\n", wantFan ? "ON" : "OFF");
       }
+#if WINDOW_PIN >= 0
+      // 창문 서보: 팬처럼 자동화 중에는 보드가 정한다. 폴백 tier 에선 키가 없어 false(닫힘)
+      bool wantWindow = doc[0]["window_open"] | false;
+      if (!g_autoOn && wantWindow != g_windowOpen) {
+        setWindow(wantWindow);
+        Serial.printf("[CTRL] WINDOW → %s\n", wantWindow ? "OPEN" : "CLOSE");
+      }
+#endif
       // 워터펌프(PUMP_PIN=GPIO23): pump_on=true 감지 시 1회 급수 후 스스로 리셋.
       // 쿨다운 중이면 급수는 건너뛰되 플래그는 즉시 리셋 (플래그가 true 로
       // 남아 UI/브리지가 완료를 기다리며 매달리는 것 방지).
@@ -572,6 +627,11 @@ void setup() {
   pinMode(FAN_PIN,  OUTPUT);  digitalWrite(FAN_PIN,  LOW);
   pinMode(PUMP_PIN, OUTPUT);  digitalWrite(PUMP_PIN, LOW);
   if (LIGHT_PIN >= 0) pinMode(LIGHT_PIN, INPUT);
+#if WINDOW_PIN >= 0
+  ledcSetup(WINDOW_LEDC_CH, 50, 16);
+  ledcAttachPin(WINDOW_PIN, WINDOW_LEDC_CH);
+  setWindow(false);  // 부팅하면 닫는다(전원이 나갔다 와도 아는 상태에서 시작)
+#endif
 #endif
 
   // LCD 초기화
