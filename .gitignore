@@ -71,3 +71,8 @@ public/deck
 # 로컬 백업 사본·작업 표시 파일(커밋하지 않음)
 /docs/backup/
 .done
+
+# 세션 임시 산출물·Supabase CLI 캐시(커밋하지 않음)
+/tmp/
+/output/
+/supabase/.temp/
