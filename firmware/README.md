@@ -30,6 +30,18 @@ pio run -e edu01 -t upload
 - 상세 프로비저닝 절차·체크리스트: [`docs/edu-provisioning.md`](docs/edu-provisioning.md)
 - 배선: [`docs/wiring.md`](docs/wiring.md)
 
+## 시험용 겸용 키트(combo)
+
+한 보드로 기관 v2 제어와 개인 센서 전송을 함께 시험합니다. 수업용 16대에는 쓰지 않습니다.
+
+1. 저장소 루트에서 `node scripts/personal/create-kit.mjs --origin https://test.smartfarm-lab.com --ca <ISRG Root X1 PEM> --name '시험 키트'`로 발급합니다(`--ca`에는 PEM 파일 경로). 생성된 `personal/secrets/<uuid>/config_personal.h`를 `firmware/include/`로 복사합니다.
+2. `firmware/`에서 `cp include/config_combo.example.h include/config_combo.h` 후 Wi-Fi·v2 URL·공개 키·키트 이름을 채웁니다.
+3. 같은 폴더에서 `pio run -e combo -t upload`로 굽습니다.
+4. 부팅 시 LCD 1행의 키트 이름, 시리얼의 `[OK]`(기관)·`[PERSONAL]`(개인) 전송 결과를 확인합니다.
+
+- 서버 쪽: 기관 키트가 v2 `devices`에 있고 키트 키가 없어야 합니다(O-02).
+- 개인 키트가 개인 DB에 등록되고 시험 사이트에 `PERSONAL_SUPABASE_URL`·`PERSONAL_SUPABASE_SERVICE_KEY`가 있어야 합니다.
+
 ## 핀맵 (간이 스마트팜 키트, 실측 2026-07-23)
 
 | 기능 | GPIO | 비고 |

@@ -6,7 +6,18 @@
 #include <Adafruit_NeoPixel.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
+#ifdef PERSONAL_LINK
+#include "config_combo.h"     // 시험용 겸용 키트(개인+기관): platformio.ini combo 환경
+#include "personal_link.h"
+#else
 #include "config_edu.h"     // 수업용 16+1대: platformio.ini edu00~edu16 환경 (DEVICE_NUM → "esp32-NN")
+// 수업용 빌드에는 개인 연결이 없다
+static inline void personalLinkBegin() {}
+static inline bool personalLinkBusy() { return false; }
+static inline bool personalLinkWifi() { return false; }
+static inline bool personalLinkSavedWifi(String &, String &) { return false; }
+static inline void personalLinkSend(float, float, int, int) {}
+#endif
 
 DHT dht(DHT_PIN, DHT_TYPE);                                       // DHT11 DATA (DHT_PIN=25 실측)
 Adafruit_NeoPixel led(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);  // 네오픽셀 스트립 (LED_PIN=4)
@@ -59,9 +70,12 @@ static WiFiMulti wifiMulti;
 #endif
 
 void connectWifi() {
+  if (personalLinkBusy()) return;
   static bool registered = false; // 재접속 때 addAP 가 중복 누적되지 않게 1회만 등록
   static unsigned long downSinceMs = 0;  // 연속 연결 실패가 시작된 시각(0=현재 정상)
   if (!registered) {
+    String s, p;
+    if (personalLinkSavedWifi(s, p)) wifiMulti.addAP(s.c_str(), p.c_str());
     wifiMulti.addAP(WIFI_SSID, WIFI_PASSWORD);
 #if defined(WIFI_SSID2)
     if (WIFI_SSID2[0] != '\0') wifiMulti.addAP(WIFI_SSID2, WIFI_PASSWORD2);
@@ -229,6 +243,7 @@ static int postReadingBody(const String &body) {
 }
 
 void postReading(float temp, float hum, int soil, int light) {
+  if (personalLinkBusy()) return;
   if (WiFi.status() != WL_CONNECTED) { connectWifi(); }
 
   // migration-011 전 DB 는 없는 칸이 섞인 POST 를 400 으로 거절한다 → 예전 네 칸으로 곧바로 다시 보내고
@@ -465,7 +480,7 @@ static int getDeviceState(HTTPClient &http, const char *cols) {
 
 // ── 제어 상태 폴링: devices.led_on/fan_on/pump_on 읽어 액추에이터 반영 ──
 void pollControl() {
-  if (WiFi.status() != WL_CONNECTED) return;
+  if (personalLinkBusy() || WiFi.status() != WL_CONNECTED) return;
 
   HTTPClient http;
 #ifdef EDU_BUILD
@@ -573,6 +588,7 @@ void setup() {
   pinMode(PUMP_PIN, OUTPUT);  digitalWrite(PUMP_PIN, LOW);
   if (LIGHT_PIN >= 0) pinMode(LIGHT_PIN, INPUT);
 #endif
+  personalLinkBegin();  // 핀을 묶은 뒤, 아래 긴 대기들보다 먼저 (USB 응답을 바로 받게)
 
   // LCD 초기화
   Wire.begin(LCD_SDA, LCD_SCL);
@@ -610,6 +626,11 @@ unsigned long lastSend = 0;
 unsigned long lastPoll = 0;
 
 void loop() {
+  if (personalLinkWifi()) {             // USB 로 받은 새 망을 저장했으면 재접속 목록에도 넣는다
+    String s, p;
+    // ponytail: 같은 SSID 의 비밀번호만 바꾸면 재부팅 전까지 옛 항목이 먼저 쓰인다(부팅 때는 저장 망을 먼저 등록하므로 재부팅하면 풀린다)
+    if (personalLinkSavedWifi(s, p)) wifiMulti.addAP(s.c_str(), p.c_str());
+  }
   unsigned long now = millis();
 
   if (now - lastPoll >= CONTROL_POLL_MS) {
@@ -631,6 +652,7 @@ void loop() {
       if (g_autoOn) autoStep(hum, soil, light);  // 판단은 보드가 — 급수면 4초 막힌 뒤 그 결과를 이번 측정값에 실어 보낸다
 #endif
       postReading(temp, hum, soil, light);
+      personalLinkSend(temp, hum, soil, light);
     }
   }
 }
