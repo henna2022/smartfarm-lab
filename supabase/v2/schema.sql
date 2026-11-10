@@ -22,6 +22,8 @@ create table if not exists public.institutions (
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now()
 );
+-- 2026-11 R4: 사전·사후 문항 회차. 「실습 데이터 초기화」 때 1 늘려 같은 날 두 반이 같은 방 번호를 써도 섞이지 않게
+alter table public.institutions add column if not exists assess_run int not null default 1 check (assess_run >= 1);
 
 create table if not exists public.operators (
   user_id uuid primary key references auth.users (id) on delete cascade
@@ -373,6 +375,7 @@ create trigger room_progress_guard before insert or update on public.room_progre
   for each row execute function public.room_progress_guard();
 
 -- ━━━ 5) 지표(R4) — 학생 이름·기기 정보는 저장하지 않는다 ━━━
+--   사전·사후 문항: 고른 보기 번호(0~3, 4 = 모르겠어요)와 서버가 채점한 맞힌 수만. 회차(run)마다 방·날짜·단계 첫 응답만 남는다
 create table if not exists public.assessments (
   id             bigint generated always as identity primary key,
   institution_id uuid not null references public.institutions (id) on delete cascade,
@@ -382,9 +385,16 @@ create table if not exists public.assessments (
   answers        jsonb not null,
   correct        int not null check (correct >= 0),
   total          int not null check (total > 0 and correct <= total),
-  created_at     timestamptz not null default now(),
-  unique (institution_id, room, session_date, phase)
+  created_at     timestamptz not null default now()
 );
+-- 2026-11 R4 구현: 그 전에 만든 DB 는 위 create table 이 건너뛰므로 여기서 칸·고유 키를 바꾼다(다시 Run 해도 됨)
+alter table public.assessments add column if not exists run int not null default 1 check (run >= 1);
+alter table public.assessments add column if not exists item_set text not null default 'r4-v1' check (item_set ~ '^[a-z0-9-]{1,20}$');
+alter table public.assessments drop constraint if exists assessments_institution_id_room_session_date_phase_key;
+create unique index if not exists assessments_once_idx on public.assessments (institution_id, room, session_date, run, phase);
+alter table public.assessments drop constraint if exists assessments_answers_len;
+alter table public.assessments add constraint assessments_answers_len
+  check (jsonb_typeof(answers) = 'array' and jsonb_array_length(answers) = total);
 
 create table if not exists public.prep_logs (
   institution_id uuid not null references public.institutions (id) on delete cascade,
@@ -395,6 +405,8 @@ create table if not exists public.prep_logs (
   updated_at     timestamptz not null default now(),
   primary key (institution_id, user_id, log_date)
 );
+-- 2026-11 R4: 준비시간 항목별 분(교안 읽기·연수·키트·리허설·기타). minutes 는 항목 합(서버가 맞춘다)
+alter table public.prep_logs add column if not exists parts jsonb check (parts is null or jsonb_typeof(parts) = 'object');
 
 create table if not exists public.support_logs (
   id             bigint generated always as identity primary key,
@@ -487,6 +499,23 @@ begin
    where id = p_kit;
 end $$;
 
+-- 「실습 데이터 초기화」가 부른다. 사전·사후 응답은 지우지 않고 다음 반을 위해 회차만 넘긴다
+create or replace function public.bump_assess_run(p_institution uuid) returns int
+language sql security definer set search_path = public as $$
+  update public.institutions set assess_run = assess_run + 1 where id = p_institution returning assess_run;
+$$;
+
+-- 학생 사전·사후 응답 보관: 수집한 학년도(3월~이듬해 2월)가 끝나고 1년. 예: 2027학년도 응답은 2029-03-01 에 지운다
+create or replace function public.prune_assessments(p_today date default (now() at time zone 'Asia/Seoul')::date) returns integer
+language sql as $$
+  with gone as (
+    delete from public.assessments
+     where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
+    returning 1
+  )
+  select count(*)::integer from gone;
+$$;
+
 create or replace function public.prune_rate_limits() returns integer
 language sql as $$
   with gone as (delete from public.rate_limits where window_start < now() - interval '1 day' returning 1)
@@ -499,6 +528,7 @@ begin
   perform cron.schedule('sfl-expire-device-commands', '* * * * *', 'select public.expire_device_commands()');
   perform cron.schedule('sfl-prune-sensor-readings', '30 18-21 * * *', 'select public.prune_sensor_readings()');  -- 03:30~06:30 KST
   perform cron.schedule('sfl-prune-rate-limits', '50 18 * * *', 'select public.prune_rate_limits()');
+  perform cron.schedule('sfl-prune-assessments', '10 19 * * *', 'select public.prune_assessments()');  -- 04:10 KST
   perform cron.schedule('sfl-prune-cron-log', '40 18 * * *',
                         $c$delete from cron.job_run_details where end_time < now() - interval '2 days'$c$);
 exception when others then
@@ -524,6 +554,9 @@ revoke all on function public.expire_device_commands() from public, anon, authen
 revoke all on function public.prune_sensor_readings() from public, anon, authenticated;
 revoke all on function public.prune_rate_limits() from public, anon, authenticated;
 revoke all on function public.assign_kit(text, int) from public, anon, authenticated;
+revoke all on function public.bump_assess_run(uuid) from public, anon, authenticated;
+revoke all on function public.prune_assessments(date) from public, anon, authenticated;
+grant execute on function public.bump_assess_run(uuid) to service_role;
 revoke all on function public.institution_members(uuid) from public, anon, authenticated;
 revoke all on function public.accept_invitation(text, uuid, text) from public, anon, authenticated;
 revoke all on function public.latest_readings(uuid) from public, anon, authenticated;
@@ -540,7 +573,7 @@ grant update (pump_on, probe_pin) on public.devices to anon;
 grant select on public.institutions, public.memberships, public.operators, public.devices, public.sensor_readings,
                 public.room_scores, public.battle_scores, public.room_progress, public.assessments, public.prep_logs, public.renewal_surveys
   to authenticated;
-grant insert (institution_id, user_id, log_date, minutes, note), update (minutes, note) on public.prep_logs to authenticated;
+grant insert (institution_id, user_id, log_date, minutes, note, parts), update (minutes, note, parts) on public.prep_logs to authenticated;
 grant insert (institution_id, user_id, role, intent, reason) on public.renewal_surveys to authenticated;
 grant select on public.support_logs to authenticated;
 

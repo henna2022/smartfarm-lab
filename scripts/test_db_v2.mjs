@@ -9,7 +9,7 @@ const db = new PGlite();
 const schema = readFileSync(new URL("../supabase/v2/schema.sql", import.meta.url), "utf8");
 
 // Supabase 가 미리 만들어 두는 것들(역할, auth.users, auth.uid())
-await db.exec(`
+const SUPABASE = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key, email text);
@@ -17,7 +17,8 @@ await db.exec(`
     $$ select nullif(current_setting('request.jwt.claims', true)::json ->> 'sub', '')::uuid $$;
   grant usage on schema public, auth to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated;
-`);
+`;
+await db.exec(SUPABASE);
 await db.exec(schema);
 
 const A = "00000000-0000-0000-0000-00000000000a", B = "00000000-0000-0000-0000-00000000000b";
@@ -360,6 +361,73 @@ await check("측정값 솎기: 3시간 지난 값은 30분마다 하나만 남�
   const { rows } = await db.query(`select soil from public.sensor_readings where device_id = 'hana-01' order by created_at`);
   assert.deepEqual(rows.map((r) => r.soil), [41, 42]);
 });
+// ━━━ R4 사전·사후 문항 ━━━
+const ans = (n) => JSON.stringify(Array.from({ length: n }, () => 0));
+const addAssess = (inst, room, phase, run = 1, day = "2027-04-10") =>
+  db.exec(`insert into public.assessments (institution_id, room, session_date, run, phase, answers, correct, total)
+           values ('${inst}', ${room}, '${day}', ${run}, '${phase}', '${ans(8)}', 3, 8)`);
+await check("문항: 같은 회차 같은 방·날짜·단계는 한 번만, 회차가 다르면 또 받음", async () => {
+  await addAssess(A, 1, "pre");
+  await rejects(addAssess(A, 1, "pre"), /duplicate|unique/);
+  await addAssess(A, 1, "post");
+  await addAssess(A, 1, "pre", 2);
+});
+await check("문항: 답 칸 수는 문항 수와 같아야 함", () =>
+  rejects(db.exec(`insert into public.assessments (institution_id, room, session_date, phase, answers, correct, total)
+                   values ('${A}', 2, '2027-04-10', 'pre', '${ans(7)}', 3, 8)`), /assessments_answers_len/));
+await check("문항: B 선생님은 A 응답을 못 보고, 학생 키(anon)로는 읽기·쓰기 모두 막힘", async () => {
+  assert.equal((await as("authenticated", UB, `select * from public.assessments`)).rows.length, 0);
+  assert.ok((await as("authenticated", UA, `select * from public.assessments`)).rows.length >= 3);
+  await rejects(as("anon", null, `select * from public.assessments`), /permission/);
+  await rejects(as("anon", null, `insert into public.assessments (institution_id, room, session_date, phase, answers, correct, total)
+                                  values ('${A}', 3, '2027-04-10', 'pre', '${ans(8)}', 8, 8)`), /permission/);
+  await rejects(as("authenticated", UA, `insert into public.assessments (institution_id, room, session_date, phase, answers, correct, total)
+                                         values ('${A}', 3, '2027-04-10', 'pre', '${ans(8)}', 8, 8)`), /permission/);
+});
+await check("문항 회차: bump_assess_run 이 1 늘림, 서버 전용", async () => {
+  const before = (await db.query(`select assess_run from public.institutions where id = '${A}'`)).rows[0].assess_run;
+  const { rows } = await as("service_role", null, `select public.bump_assess_run('${A}') v`);
+  assert.equal(rows[0].v, before + 1);
+  assert.equal((await db.query(`select assess_run from public.institutions where id = '${B}'`)).rows[0].assess_run, 1);
+  for (const role of ["anon", "authenticated"]) await rejects(as(role, UA, `select public.bump_assess_run('${A}')`), /permission/);
+});
+await check("문항 보관: 수집 학년도가 끝나고 1년 지난 응답만 지움(2027학년도 → 2029-03-01)", async () => {
+  await db.exec(`delete from public.assessments`);
+  await addAssess(A, 1, "pre", 1, "2027-03-02");   // 2027학년도 첫날 무렵
+  await addAssess(A, 2, "pre", 1, "2028-02-28");   // 2027학년도 끝
+  await addAssess(A, 3, "pre", 1, "2028-03-02");   // 2028학년도
+  const left = async () => (await db.query(`select room from public.assessments order by room`)).rows.map((r) => r.room);
+  assert.equal((await db.query(`select public.prune_assessments('2029-02-28') n`)).rows[0].n, 0);
+  assert.deepEqual(await left(), [1, 2, 3]);
+  assert.equal((await db.query(`select public.prune_assessments('2029-03-01') n`)).rows[0].n, 2);
+  assert.deepEqual(await left(), [3]);
+  await rejects(as("authenticated", UA, `select public.prune_assessments()`), /permission/);
+});
+await check("준비시간 항목: parts 는 객체만", async () => {
+  await db.exec(`update public.prep_logs set parts = '{"read":20,"kit":10}' where user_id = '${UA}'`);
+  await rejects(db.exec(`update public.prep_logs set parts = '[1,2]' where user_id = '${UA}'`), /check/);
+});
+await check("옛 DB(R4 칸 없는 assessments)에 다시 Run 하면 회차·문항 세트 칸과 새 고유 키가 생김", async () => {
+  const old = new PGlite();
+  await old.exec(SUPABASE);
+  await old.exec(`
+    create table public.institutions (id uuid primary key, code text not null unique, name text not null, crop_id text not null default 'strawberry',
+      room_count int not null default 25, tune_minutes int not null default 5, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+    insert into public.institutions (id, code, name) values ('${A}', 'hana', '하나중');
+    create table public.assessments (id bigint generated always as identity primary key, institution_id uuid not null references public.institutions (id) on delete cascade,
+      room int not null check (room between 1 and 40), session_date date not null, phase text not null check (phase in ('pre', 'post')),
+      answers jsonb not null, correct int not null check (correct >= 0), total int not null check (total > 0 and correct <= total),
+      created_at timestamptz not null default now(), unique (institution_id, room, session_date, phase));
+    insert into public.assessments (institution_id, room, session_date, phase, answers, correct, total) values ('${A}', 1, '2027-04-10', 'pre', '${ans(8)}', 2, 8);
+  `);
+  await old.exec(schema);
+  const { rows } = await old.query(`select run, item_set from public.assessments`);
+  assert.deepEqual(rows, [{ run: 1, item_set: "r4-v1" }]);
+  assert.equal((await old.query(`select assess_run from public.institutions`)).rows[0].assess_run, 1);
+  await old.exec(`insert into public.assessments (institution_id, room, session_date, run, phase, answers, correct, total) values ('${A}', 1, '2027-04-10', 2, 'pre', '${ans(8)}', 2, 8)`);
+  await rejects(old.exec(`insert into public.assessments (institution_id, room, session_date, run, phase, answers, correct, total) values ('${A}', 1, '2027-04-10', 2, 'pre', '${ans(8)}', 2, 8)`), /duplicate|unique/);
+});
+
 await check("스키마를 두 번 실행해도 됨", () => db.exec(schema));
 
 console.log(failed ? `\n${failed}개 실패` : "\n모두 통과");
