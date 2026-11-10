@@ -2,9 +2,10 @@
 
 // ━━━ /control 공통: /k 로 들어온 PC(신버전 모드)면 그날 방 토큰을 확인하고 진행을 보고한다(POST /api/v2/progress → T-02) ━━━
 //   신버전 모드가 아니면 children 을 그대로 그린다(구버전 배포 동작 그대로).
-import { useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { safeGet, safeRemove, safeSet, useRoomState } from "@/lib/sim";
+import { completedCount, safeGet, safeRemove, safeSet, useRoomState } from "@/lib/sim";
+import { fetchStatus, flushPending, needs } from "@/lib/v2/assessment";
 import { expireLab, getLabCode, labFetch, LAB_EVENT } from "@/lib/v2/labMode";
 import { getRoomSession } from "@/lib/v2/roomSession";
 import { getSensorTrial, type Trial } from "@/lib/v2/labReadings";
@@ -65,6 +66,30 @@ function Progress({ room, token, trial }: { room: string; token: string; trial: 
   return null;
 }
 
+/** R4 사전 문항 관문: 이 방이 이번 회차에 사전을 안 냈고 이 PC 에서 마친 STEP 이 없으면 허브 대신 /control/pre.
+ *  토큰마다 한 번만 묻는다(5초 안에 답이 없으면 이 PC 기록으로). STEP 을 하나라도 마쳤으면 묻지 않는다 */
+function PreGate({ room, token, children }: { room: string; token: string; children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const started = completedCount(useRoomState(room)) > 0;
+  const skip = started || pathname === "/control/pre" || pathname.startsWith("/control/quiz");
+  const [checked, setChecked] = useState("");
+  useEffect(() => {
+    if (checked === token) return;
+    let active = true;
+    void (async () => {
+      await flushPending();
+      if (!skip && needs("pre", await fetchStatus())) router.replace("/control/pre");
+      if (active) setChecked(token);
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 토큰(그날 그 방)마다 한 번. 경로가 바뀔 때마다 다시 묻지 않는다
+  }, [token]);
+  return skip || checked === token ? <>{children}</> : null;
+}
+
 export default function ControlLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -98,6 +123,6 @@ export default function ControlLayout({ children }: { children: ReactNode }) {
   if (!value || (access && !access.token)) return null;
   return <>
     {access?.token && <Progress room={String(access.room)} token={access.token} trial={access.trial ?? null} />}
-    {children}
+    {access?.token ? <PreGate room={String(access.room)} token={access.token}>{children}</PreGate> : children}
   </>;
 }

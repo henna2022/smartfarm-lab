@@ -57,8 +57,22 @@ function overview(roomCount = 25) {
               },
         valAcc: room && room <= 8 ? 0.6 + room / 40 : null,
         battle: [1, 3, 5].includes(room) ? { score: 100 - room * 7, leaf: 50, ripe: 50 - room * 7 } : null,
+        assess: room === 0 ? null : { pre: room <= 12, post: room <= 5 },
       };
     }),
+  };
+}
+
+/** R4 요약: 1회차 짝 5(평균이 보임) */
+function assessSummary() {
+  const concepts = ["인증키", "epoch", "오탐", "판단보류", "데이터 편향", "UPDATE", "GPIO", "기준값"];
+  return {
+    date: today(),
+    minPairs: 5,
+    runs: [{
+      run: 1, pre: 12, post: 5, paired: 5, preOnly: 7, postOnly: 0, preAvg: 35, postAvg: 80, gainPp: 45, improved: 100, unknownPre: 20, unknownPost: 2.5,
+      items: concepts.map((concept, i) => ({ concept, pre: 20 + i * 4, post: 60 + i * 4 })),
+    }],
   };
 }
 
@@ -119,6 +133,8 @@ function defaults(c: Call): Reply {
       return [200, care(c.query ?? "24h")];
     case "GET /api/v2/teacher/prep":
       return [200, { log: null }];
+    case "GET /api/v2/teacher/assessment":
+      return [200, assessSummary()];
     case "GET /api/v2/teacher/survey":
       return [200, { term: "2026-2", survey: null }];
     default:
@@ -285,12 +301,21 @@ test("T-02 수업 현황: 급한 일을 맨 위에, 초기화는 확인 두 번 
   await expect(urgent).toContainText("4번 방");
   await expect(urgent).toContainText("6번 방");
   await expect(urgent).not.toContainText("5번 방");
+  await expect(page.getByRole("img", { name: "사전 냄, 사후 안 냄" }).first()).toBeVisible(); // 6~12번 방
+  const assess = page.locator("section[aria-labelledby=assess-title]");
+  await expect(assess).toContainText("35% → 80%");
+  await expect(assess).toContainText("+45%p");
+  await expect(assess).toContainText("사전만 7");
+  await expect(page.getByRole("link", { name: "기록하기" })).toBeVisible(); // 준비시간 기록이 없으면 맨 위에 요청
   await checkLayout(page, "T-02-수업현황");
+  await assess.getByRole("button", { name: "CSV 내려받기" }).click();
+  await expect.poll(() => calls.some((c) => c.path === "/api/v2/teacher/assessment/csv")).toBe(true);
 
   await page
     .getByRole("button", { name: /초기화/ })
     .first()
     .click();
+  await expect(page.getByRole("dialog")).toContainText("사전·사후 문항 응답은 지우지 않고 다음 회차로 넘어갑니다.");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /계속|확인|다음/ })
@@ -324,18 +349,23 @@ test("T-03 전자칠판: 방 40개도 1280×720 에서 두 열로 스크롤 없�
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "T-03-전자칠판-40방-1280.png") });
 });
 
-test("T-07 준비시간: 저장하면 수업 현황으로 간다", async ({ page }) => {
+test("T-07 준비시간: 항목별로 적으면 합계가 보이고, 저장하면 수업 현황으로 간다", async ({ page }) => {
   await signIn(page);
   const calls = await fakeApi(page, (c) =>
-    c.method === "POST" && c.path === "/api/v2/teacher/prep" ? [200, { log: { logDate: today(), minutes: 45, note: "키트 점검" } }] : undefined,
+    c.method === "POST" && c.path === "/api/v2/teacher/prep" ? [200, { log: { logDate: today(), minutes: 110, note: "키트 점검", parts: null } }] : undefined,
   );
   await page.goto(`/t/prep?institution=${A}`);
-  await page.getByLabel(/분/).fill("45");
+  await page.getByLabel("교안·설명서 읽기").fill("40");
+  await page.getByLabel("연수").fill("60");
+  await page.getByLabel("키트 설치·점검").fill("10");
+  await expect(page.getByText("110분")).toBeVisible();
   await page.getByLabel(/메모/).fill("키트 점검");
   await checkLayout(page, "T-07-준비시간");
   await page.getByRole("button", { name: "저장" }).click();
   await expect(page).toHaveURL(/\/t\/class\?institution=/, { timeout: 60_000 });
-  expect(calls.find((c) => c.method === "POST" && c.path === "/api/v2/teacher/prep")?.body).toEqual({ institution: A, minutes: 45, note: "키트 점검" });
+  expect(calls.find((c) => c.method === "POST" && c.path === "/api/v2/teacher/prep")?.body).toEqual({
+    institution: A, parts: { read: 40, training: 60, kit: 10, rehearsal: 0, other: 0 }, note: "키트 점검",
+  });
 });
 
 test("A-02 학기 말 설문: 의향을 골라야 제출된다", async ({ page }) => {

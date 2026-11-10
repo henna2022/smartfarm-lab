@@ -5,11 +5,15 @@
 //   ▸ 답을 고르고 "채점하기"를 누르면 자동 채점 + 해설이 공개돼요.
 //   ▸ 점수는 방(room)별 실습 상태에 최고 점수로 저장되어 교사확인 화면 배지에도 보여요(다시 풀어 낮게 나와도 남는다).
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   useRoom,
   useRoomState,
   setQuizResult,
+  completedCount,
 } from "@/lib/sim";
+import { fetchStatus, inLab, needs } from "@/lib/v2/assessment";
+import { AssessmentForm } from "../AssessmentForm";
 import {
   ConceptCard,
   StepTitle,
@@ -257,7 +261,41 @@ const QUIZ_PAGE_COPY = {
   },
 } as const;
 
+/** R4 사후 문항(S-12): 기관 수업이면 골든벨 앞에 먼저. 네 STEP 전이면 확인창(FRD S-04), 취소하면 허브로 */
 export default function QuizPage() {
+  const router = useRouter();
+  const [room] = useRoom();
+  const state = useRoomState(room);
+  const [gate, setGate] = useState<"checking" | "post" | "bell">("checking");
+  useEffect(() => {
+    if (!inLab()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 기관 수업 여부는 브라우저 저장소로만 안다
+      setGate("bell");
+      return;
+    }
+    let active = true;
+    void fetchStatus().then((status) => {
+      if (!active) return;
+      if (!needs("post", status)) return setGate("bell");
+      if (completedCount(state) < 4 && !window.confirm("아직 끝나지 않은 STEP이 있어요. 마무리할까요?")) return router.replace("/control");
+      setGate("post");
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면에 들어올 때 한 번
+  }, []);
+  if (gate === "checking") return null;
+  if (gate === "post")
+    return (
+      <StationShell room={room} state={state}>
+        <AssessmentForm phase="post" onDone={() => setGate("bell")} />
+      </StationShell>
+    );
+  return <GoldenBell />;
+}
+
+function GoldenBell() {
   const lang = useLang();
   const c = QUIZ_PAGE_COPY[lang];
   const quizzes = QUIZZES[lang];

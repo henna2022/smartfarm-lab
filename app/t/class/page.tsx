@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ErrorNote, errorMessage, input, InstitutionPage, jsonBody, PageTitle, primary, request, secondary, type Institution } from "../_ui";
 import { BattleTable, elapsed, overviewUrl, rankedRooms, teacherUrl, useTeacherPoll, type Overview, type Room } from "../_overview";
+import { AssessmentCard, PrepReminder } from "../_assessment";
 
 const steps = [
   { key: "weather", name: "날씨" },
@@ -126,6 +127,7 @@ function Management({ institution, onReset }: { institution: Institution; onRese
         <h2 id="reset-first-title" className="text-base font-bold">
           이 기관의 점수·대결·측정값을 모두 지울까요?
         </h2>
+        <p className="mt-3 text-sm text-label-neutral">사전·사후 문항 응답은 지우지 않고 다음 회차로 넘어갑니다.</p>
         <div className="mt-7 flex justify-end gap-3">
           <button autoFocus type="button" className={secondary} onClick={() => firstDialog.current?.close()}>
             취소
@@ -228,6 +230,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
       <PageTitle title="수업 현황">
         <span className="text-sm text-label-neutral">10초마다 갱신</span>
       </PageTitle>
+      {!operator && <PrepReminder institution={institution} />}
       <ErrorNote>{error ? `${error}${data ? " 마지막으로 받은 현황입니다." : ""}` : ""}</ErrorNote>
       {!data ? (
         <p role="status" className="py-5">
@@ -292,6 +295,19 @@ function Classroom({ institution, operator }: { institution: Institution; operat
                         </span>
                       ))}
                     </div>
+                    {r.assess && (
+                      <div className="mb-2 grid grid-cols-2 gap-1" role="img" aria-label={`사전 ${r.assess.pre ? "냄" : "안 냄"}, 사후 ${r.assess.post ? "냄" : "안 냄"}`}>
+                        {(["pre", "post"] as const).map((k) => (
+                          <span
+                            key={k}
+                            aria-hidden="true"
+                            className={`whitespace-nowrap rounded py-1 text-center text-xs font-semibold ${r.assess![k] ? "bg-sub-normal text-primary-readable" : "bg-fill-normal text-label-neutral"}`}
+                          >
+                            {k === "pre" ? "사전" : "사후"}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <p className={`text-xs font-semibold ${status === "끊김" || status === "체험" ? "text-orange" : "text-label-neutral"}`}>키트 · {status}</p>
                     <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-1 text-xs text-label-neutral">
                       <span>STEP 2 정확도</span>
@@ -313,6 +329,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
             </div>
             <BattleTable rows={rankedRooms(rooms)} />
           </section>
+          <AssessmentCard institution={institution} />
         </>
       )}
       {!operator && <Management institution={institution} onReset={refresh} />}

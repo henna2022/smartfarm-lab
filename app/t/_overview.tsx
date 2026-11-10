@@ -21,6 +21,7 @@ export type Room = {
   } | null;
   valAcc: number | null;
   battle: { score: number; leaf: number | null; ripe: number | null } | null;
+  assess: { pre: boolean; post: boolean } | null; // R4: 오늘 · 이번 회차에 사전 · 사후를 냈는지(0번 방은 null)
 };
 export type Overview = { now: string; rooms: Room[] };
 export type CareHistory = {

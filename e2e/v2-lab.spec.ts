@@ -4,12 +4,15 @@ const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seo
 const tokenFor = (room: number) => `v2.hana.${room}.${today()}.sig`;
 type Call = { path: string; method: string; token?: string; body: unknown };
 type Progress = { steps: { weather: boolean; ai: boolean; sensor: boolean; auto: boolean }; at: string; trial: string | null };
-type Fake = { calls: Call[]; blocked: string[]; kit: boolean; offline: boolean; progressStatus: number; device: Record<string, unknown> };
+type Fake = {
+  calls: Call[]; blocked: string[]; kit: boolean; offline: boolean; progressStatus: number; device: Record<string, unknown>;
+  assess: { pre: boolean; post: boolean }; assessOffline: boolean; // R4: 이번 회차에 냈는지, 제출이 끊기는지
+};
 const fixtures = new WeakMap<Page, Fake>();
 
 async function fakeApi(page: Page): Promise<Fake> {
   const fake: Fake = {
-    calls: [], blocked: [], kit: true, offline: false, progressStatus: 200,
+    calls: [], blocked: [], kit: true, offline: false, progressStatus: 200, assess: { pre: true, post: true }, assessOffline: false,
     device: { id: "hana-27", led_on: false, fan_on: false, pump_on: false, window_open: false, lcd_name: null, probe_pin: null,
       auto_on: false, light_th: 40, hum_th: 70, soil_th: 40, updated_at: new Date().toISOString() },
   };
@@ -49,6 +52,13 @@ async function fakeApi(page: Page): Promise<Fake> {
         break;
       }
       case "/api/v2/device": Object.assign(fake.device, (call.body as { patch: object }).patch); body = [fake.device]; break;
+      case "/api/v2/assessment": {
+        if (call.method === "GET") { body = { set: "r4-v1", ...fake.assess }; break; }
+        if (fake.assessOffline) return route.abort("internetdisconnected");
+        fake.assess[(call.body as { phase: "pre" | "post" }).phase] = true;
+        status = 201; body = { saved: true };
+        break;
+      }
       default: fake.blocked.push(`UNMOCKED ${path}`); status = 404; body = { error: "NOT_FAKED" };
     }
     await route.fulfill({ status, json: body });
@@ -56,16 +66,16 @@ async function fakeApi(page: Page): Promise<Fake> {
   return fake;
 }
 
-async function seed(page: Page, room = 27, token: string | null = tokenFor(room)) {
-  await page.addInitScript(({ room, token }) => {
+async function seed(page: Page, room = 27, token: string | null = tokenFor(room), done = true) {
+  await page.addInitScript(({ room, token, done }) => {
     localStorage.setItem("sfl:lab:code", "hana");
     if (token) localStorage.setItem("sfl:hana:room", JSON.stringify({ room, token }));
     localStorage.setItem("dg_sim_room", "2"); // 구버전 잠금·URL보다 방 토큰이 우선한다.
     localStorage.setItem(`dg_sim_state:${room}`, JSON.stringify({ stations: {
-      weather: { active: true, payload: {} }, transfer: { active: true, payload: {} },
+      weather: { active: done, payload: {} }, transfer: { active: done, payload: {} },
       sensor: { active: false, payload: {} }, auto: { active: false, payload: {} },
     } }));
-  }, { room, token });
+  }, { room, token, done });
 }
 
 const reports = (fake: Fake) => fake.calls.filter((call) => call.path === "/api/v2/progress");
@@ -165,4 +175,87 @@ test("다른 방 고르기는 실습 기관 표시와 방 잠금을 모두 해�
   await page.getByRole("button", { name: "다른 방 고르기" }).click();
   await expect(page).toHaveURL(/\/k\/hana\/room$/);
   expect(await page.evaluate(() => [localStorage.getItem("sfl:lab:code"), localStorage.getItem("dg_sim_room"), localStorage.getItem("sfl:hana:room")])).toEqual([null, null, "null"]);
+});
+
+// ━━━ R4 사전·사후 문항 ━━━
+const assessPosts = (fake: Fake) => fake.calls.filter((c) => c.path === "/api/v2/assessment" && c.method === "POST");
+/** 보기를 마우스로 골라 8문항을 끝까지(마지막은 제출) */
+async function answerAll(page: Page, pick = 0) {
+  for (let i = 1; i <= 8; i++) {
+    await expect(page.getByText(`${i} / 8`)).toBeVisible();
+    await page.getByRole("radio").nth(pick).click();
+  }
+  await page.getByRole("button", { name: "제출", exact: true }).click();
+}
+
+test("사전 문항: 처음 들어오면 허브 대신 사전, 제출하면 허브, 다시 들어와도 안 뜸", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  fake.assess = { pre: false, post: false };
+  await seed(page, 27, tokenFor(27), false);
+  await page.goto("/control");
+  await expect(page).toHaveURL(/\/control\/pre$/);
+  await expect(page.getByRole("heading", { name: "사전 문항" })).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(5); // 4지선다 + 모르겠어요
+  await expect(page.getByText("모르겠어요")).toBeVisible();
+  await page.getByRole("radio").nth(1).click();
+  await page.reload(); // 고른 답은 이 PC 에 남아 다음 문항부터
+  await expect(page.getByText("2 / 8")).toBeVisible();
+  for (let i = 2; i <= 8; i++) {
+    await expect(page.getByText(`${i} / 8`)).toBeVisible();
+    await page.getByRole("radio").nth(4).click();
+  }
+  await page.getByRole("button", { name: "제출", exact: true }).click();
+  await expect(page).toHaveURL(/\/control$/);
+  expect(assessPosts(fake).map((c) => [c.token, c.body])).toEqual([[tokenFor(27), { phase: "pre", set: "r4-v1", answers: [1, 4, 4, 4, 4, 4, 4, 4] }]]);
+  await page.goto("/control");
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(/\/control$/);
+});
+
+test("사전 문항: 이 PC 에서 STEP 을 마쳤으면 서버가 안 냈다고 해도 묻지 않음", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  fake.assess = { pre: false, post: false };
+  await seed(page);
+  await page.goto("/control");
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(/\/control$/);
+});
+
+test("사후 문항: 마무리 퀴즈 앞에 먼저, 네 STEP 전이면 확인창, 제출하면 골든벨", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  fake.assess = { pre: true, post: false };
+  await seed(page);
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => { dialogs.push(d.message()); void d.accept(); });
+  await page.goto("/control/quiz");
+  await expect(page.getByRole("heading", { name: "사후 문항" })).toBeVisible();
+  expect(dialogs).toEqual(["아직 끝나지 않은 STEP이 있어요. 마무리할까요?"]);
+  await answerAll(page);
+  await expect(page.getByRole("heading", { name: "마무리 골든벨" })).toBeVisible();
+  expect(assessPosts(fake).map((c) => (c.body as { phase: string }).phase)).toEqual(["post"]);
+});
+
+test("사후 문항: 이미 냈으면 바로 골든벨, 확인창도 없음", async ({ page }) => {
+  await seed(page);
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => { dialogs.push(d.message()); void d.dismiss(); });
+  await page.goto("/control/quiz");
+  await expect(page.getByRole("heading", { name: "마무리 골든벨" })).toBeVisible();
+  expect(dialogs).toEqual([]);
+});
+
+test("문항 제출이 끊기면 수업은 이어지고, 다음에 화면을 열 때 다시 보냄", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  fake.assess = { pre: false, post: false };
+  fake.assessOffline = true;
+  await seed(page, 27, tokenFor(27), false);
+  await page.goto("/control/pre");
+  await answerAll(page, 2);
+  await expect(page).toHaveURL(/\/control$/);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith(":pre:pending")).length)).toBe(1);
+  fake.assessOffline = false;
+  await page.reload();
+  await expect.poll(() => fake.assess.pre).toBe(true);
+  await expect(page).toHaveURL(/\/control$/);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith(":pre:pending")).length)).toBe(0);
 });

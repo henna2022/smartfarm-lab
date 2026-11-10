@@ -1,0 +1,96 @@
+"use client";
+
+// ━━━ R4 사전·사후 문항(학생 PC): 서버 상태 묻기, 제출, 끊겼을 때 다시 보내기, 이어 풀기 ━━━
+//   서버(이번 회차에 냈는지)가 기준이다. 이 PC 기록은 서버가 답하지 못할 때와 테스트 모드(저장 안 함)에만 쓴다.
+//   키에 기관·방·오늘 날짜가 들어가 다음 날이나 다른 방과 섞이지 않는다. 제출이 실패해도 수업은 멈추지 않는다.
+import { safeGet, safeRemove, safeSet } from "../sim";
+import { ITEMS, ITEM_SET, type Phase } from "../r4";
+import { getLabCode, labFetch } from "./labMode";
+import { getRoomSession } from "./roomSession";
+
+export type Status = { pre: boolean; post: boolean; test?: boolean };
+
+const todayKst = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+
+/** 기관 수업(방 토큰)으로 들어온 PC 면 키 앞머리, 아니면 null(개인 학습 · 구버전) */
+function prefix(): string | null {
+  const code = getLabCode();
+  const session = code ? getRoomSession(code) : null;
+  return code && session ? `sfl:${code}:assess:${session.room}:${todayKst()}` : null;
+}
+const key = (phase: Phase, kind: "draft" | "done" | "pending") => {
+  const p = prefix();
+  return p ? `${p}:${phase}:${kind}` : null;
+};
+
+export const inLab = () => prefix() !== null;
+
+/** 서버가 답하지 못하면 null */
+export async function fetchStatus(): Promise<Status | null> {
+  try {
+    const r = await labFetch("/api/assessment", { signal: AbortSignal.timeout(5_000) });
+    return r.ok ? ((await r.json()) as Status) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 이 단계를 띄워야 하나. 보내지 못한 답이 있으면 낸 것으로 본다 */
+export function needs(phase: Phase, status: Status | null): boolean {
+  const pending = key(phase, "pending");
+  const done = key(phase, "done");
+  if (!pending || !done) return false;
+  if (safeGet(pending)) return false;
+  if (status && !status.test) return !status[phase];
+  return safeGet(done) !== "1";
+}
+
+export function loadDraft(phase: Phase): (number | null)[] {
+  const k = key(phase, "draft");
+  try {
+    const v = JSON.parse((k && safeGet(k)) || "null");
+    if (Array.isArray(v) && v.length === ITEMS.length) return v.map((a) => (Number.isInteger(a) ? a : null));
+  } catch {
+    /* 깨진 초안은 버린다 */
+  }
+  return ITEMS.map(() => null);
+}
+
+export function saveDraft(phase: Phase, answers: (number | null)[]) {
+  const k = key(phase, "draft");
+  if (k) safeSet(k, JSON.stringify(answers));
+}
+
+const post = (body: string) => labFetch("/api/assessment", { method: "POST", body, signal: AbortSignal.timeout(8_000) });
+// 201 저장, 409 이미 냄, 400 은 다시 보내도 같다 → 더 보내지 않는다
+const settled = (status: number) => status === 201 || status === 200 || status === 409 || status === 400;
+
+/** 제출. 실패하면 이 PC 에 두고 다음에 화면을 열 때 flushPending 이 다시 보낸다 */
+export async function submit(phase: Phase, answers: number[]): Promise<void> {
+  const done = key(phase, "done");
+  const pending = key(phase, "pending");
+  const draft = key(phase, "draft");
+  if (!done || !pending || !draft) return;
+  const body = JSON.stringify({ phase, set: ITEM_SET, answers });
+  safeSet(done, "1");
+  safeRemove(draft);
+  try {
+    if (settled((await post(body)).status)) return;
+  } catch {
+    /* 아래에서 보관 */
+  }
+  safeSet(pending, body);
+}
+
+export async function flushPending(): Promise<void> {
+  for (const phase of ["pre", "post"] as const) {
+    const k = key(phase, "pending");
+    const body = k && safeGet(k);
+    if (!k || !body) continue;
+    try {
+      if (settled((await post(body)).status)) safeRemove(k);
+    } catch {
+      /* 다음 기회에 */
+    }
+  }
+}
