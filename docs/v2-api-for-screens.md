@@ -118,7 +118,8 @@ R1 화면(`app/k/**`, `app/t/**`, A-01·T-05·T-06)이 부를 서버 API. 이번
     at: string, atSince: ISO, trial: string | null, updatedAt: ISO
   } | null,
   valAcc: number | null,
-  battle: { score: number, leaf: number | null, ripe: number | null } | null
+  battle: { score: number, leaf: number | null, ripe: number | null } | null,
+  assess: { pre: boolean, post: boolean } | null   // R4: 오늘 · 이번 회차에 사전 · 사후를 냈는지. 0번 방은 null
 }
 ```
 
@@ -145,10 +146,10 @@ R1 화면(`app/k/**`, `app/t/**`, A-01·T-05·T-06)이 부를 서버 API. 이번
 
 ### `POST /api/v2/teacher/prep`
 
-- 요청 `{ institution, minutes: 0~600 정수, note?: string }`. 메모는 500자까지.
-- 응답 `200 { log: { logDate: "YYYY-MM-DD", minutes: number, note: string | null } }`.
+- 요청 `{ institution, minutes: 0~600 정수, note?: string }` 또는 R4 항목별 `{ institution, parts: { read?, training?, kit?, rehearsal?, other? }, note? }`(각 0~600 정수, 빠진 항목은 0). parts 를 보내면 minutes 는 그 합(600 이하)으로 정한다. 메모는 500자까지.
+- 응답 `200 { log: { logDate: "YYYY-MM-DD", minutes: number, note: string | null, parts: { read, training, kit, rehearsal, other } | null } }`. GET 도 같은 모양.
 - 기존 기록이 있으면 그 날짜(`log_date`)의 행을 고치고, 없으면 오늘 KST 날짜로 만든다. 생략한 메모는 null이다.
-- 오류 `400 BAD_MINUTES`, `400 BAD_NOTE`, `401 NOT_SIGNED_IN`, `403 FORBIDDEN`, `429 RATE_LIMITED`.
+- 오류 `400 BAD_MINUTES`, `400 BAD_PARTS`(모르는 항목·범위 밖·합 600 초과), `400 BAD_NOTE`, `401 NOT_SIGNED_IN`, `403 FORBIDDEN`, `429 RATE_LIMITED`.
 - GET·POST 합쳐 사용자·기관마다 분당 20회. 운영자는 그 기관 소속이 있어도 GET·POST 모두 거절한다.
 
 ## A-02 학기 말 설문(FR-R4, 그 기관 선생님·담당자만, 운영자 ×)
@@ -167,3 +168,35 @@ R1 화면(`app/k/**`, `app/t/**`, A-01·T-05·T-06)이 부를 서버 API. 이번
 - intent: 1 이어서 쓰겠음, 2 아마 쓰겠음, 3 잘 모르겠음, 4 쓰지 않겠음.
 - 오류 `400 BAD_INTENT`, `400 BAD_REASON`, `401 NOT_SIGNED_IN`, `403 FORBIDDEN`, `429 RATE_LIMITED`.
 - GET·POST 합쳐 사용자·기관마다 분당 20회. 운영자는 그 기관 소속이 있어도 GET·POST 모두 거절한다.
+
+## R4 사전·사후 문항(S-03·S-12, FR-R4-01~03·07, 2026-11 구현)
+
+설계: `Desktop/MAKENEW/스마트팜/개발/설계/R4_사전사후문항(2026.11)` 설계안. 문항 문장은 `lib/r4.ts`(정답 없음), 정답·채점·요약은 `lib/server/v2/assessment.ts`(서버 전용).
+회차(run)는 기관마다 하나(`institutions.assess_run`)이고 「실습 데이터 초기화」(`POST /api/v2/teacher/reset`)가 1 늘린다. 응답은 지우지 않는다.
+
+### `GET /api/v2/assessment` (학생, 방 토큰)
+
+- 응답 `200 { set: "r4-v1", pre: boolean, post: boolean }` — 토큰의 기관 · 방 · 오늘 KST · 기관의 지금 회차에 냈는지. 테스트 모드 PC 는 `{ set, pre: false, post: false, test: true }`.
+- 오류 `401 BAD_TOKEN`, `429 RATE_LIMITED`(GET·POST 합쳐 방마다 분당 20회), `503 NOT_CONFIGURED`.
+
+### `POST /api/v2/assessment` (학생, 방 토큰)
+
+- 요청 `{ phase: "pre" | "post", set: "r4-v1", answers: number[8] }`. 답은 0~3(보기), 4(모르겠어요). 기관 · 방 · 날짜 · 회차는 서버가 정한다(몸통 값은 무시).
+- 응답 `201 { saved: true }`. 같은 회차 같은 단계 두 번째는 `409 ALREADY_SUBMITTED`(화면은 저장된 것으로 본다). 테스트 모드 PC 는 `200 { saved: false, test: true }`, 저장 안 함.
+- 오류 `400 BAD_PHASE`, `400 BAD_SET`, `400 BAD_ANSWERS`, `401 BAD_TOKEN`, `429 RATE_LIMITED`.
+- 화면(`app/control/AssessmentForm.tsx`, `lib/v2/assessment.ts`): 사전은 `/control` 관문(`PreGate`)이 이번 회차 미응답 + 이 PC 완료 STEP 0개일 때 `/control/pre` 로, 사후는 `/control/quiz` 앞. 제출이 끊기면 이 PC 에 두고 다음 화면에서 다시 보낸다.
+
+### `GET /api/v2/teacher/assessment?institution=<ID>&date=YYYY-MM-DD` (선생님 · 담당자 · 운영자)
+
+- `date` 를 빼면 오늘 KST. 응답 `200 { date, minPairs: 5, runs: Run[] }`, 회차 오름차순.
+- `Run` = `{ run, pre, post, paired, preOnly, postOnly, preAvg, postAvg, gainPp, improved, unknownPre, unknownPost, items: [{ concept, pre, post }] }`. 비율은 0~100(소수 한 자리).
+  평균 · 비율 · 문항별 값은 사전 · 사후를 모두 낸 방(짝)만 모아 계산하고, 짝이 `minPairs` 미만이면 null. 방 번호별 점수는 돌려주지 않는다.
+- 오류 `400 BAD_INSTITUTION`, `400 BAD_DATE`, `401`, `403 FORBIDDEN`, `429 RATE_LIMITED`(기관마다 분당 30회).
+
+### `GET /api/v2/teacher/assessment/csv?institution=<ID>&from=&to=` (선생님 · 담당자 · 운영자)
+
+- 기간을 빼면 이번 학년도 3월 1일 ~ 오늘 KST, 최대 1년. `text/csv`(UTF-8 BOM), 파일 이름 `assessment-<기관코드>-<from>-<to>.csv`.
+- 머리줄 `날짜,회차,짝번호,단계,문항세트,문1~문8,맞힌수,문항수,제출시각`. 문항 칸은 1 맞음 · 0 틀림 · ? 모르겠어요. 짝번호는 기관 · 날짜 · 회차 · 방을 `SFL_ROOM_SECRET` 으로 섞은 8자리(방 번호 없음).
+- 오류 `400 BAD_RANGE`, `401`, `403`, `429`(분당 10회), `503 NO_SECRET`.
+
+보관: `prune_assessments()`(pg_cron 매일 04:10 KST)가 수집 학년도가 끝나고 1년 지난 응답을 지운다(2027학년도 → 2029-03-01).
