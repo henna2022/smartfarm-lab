@@ -2916,8 +2916,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           )}
         </div>
 
-          {/* Every metric, final value and log row comes from the same real fit() curve. */}
-          {curve.length > 0 && <>
+          {/* Every metric, final value and log row comes from the same real fit() curve.
+              다시 학습할 때 curve 가 비어도 칸을 그대로 둔다(첫 epoch 전 빈 축), 사라졌다 나타나며 스크롤이 튀지 않게 */}
+          {(curve.length > 0 || phase === "train") && <>
             <div className="transfer-card">
               <div className="transfer-card-heading">
                 <div className="transfer-result-status"><h3>{pick(lang, "학습 결과", "Training results")}</h3><span>{pick(lang, phase === "done" ? "학습 완료" : "학습 중", phase === "done" ? "Training complete" : "Training")} · {curve.length} / {curveTotal} epoch</span></div>
@@ -2928,8 +2929,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                 <div className="transfer-validation"><div><p>{pick(lang, "검증 정확도", "Validation accuracy")}</p><small>{pick(lang, "학습에 쓰지 않은 검증 사진 기준", "Based on held-out validation photos")}</small></div><strong>{lastValAcc != null ? `${lastValAcc}%` : "—"}</strong></div>
                 <span className="transfer-metrics-divider" aria-hidden="true" />
                 <div className="transfer-training-metrics">
-                <div className="transfer-metric">{pick(lang, "훈련 정확도", "Train accuracy")}<strong>{lastAcc}%</strong></div>
-                <div className="transfer-metric">{pick(lang, "훈련 손실 (loss)", "Train loss")}<strong>{lastLoss}</strong></div>
+                <div className="transfer-metric">{pick(lang, "훈련 정확도", "Train accuracy")}<strong>{curve.length ? `${lastAcc}%` : "—"}</strong></div>
+                <div className="transfer-metric">{pick(lang, "훈련 손실 (loss)", "Train loss")}<strong>{curve.length ? lastLoss : "—"}</strong></div>
                 </div>
               </div>
             </div>
@@ -2937,11 +2938,11 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               <div className="transfer-card-heading"><h3>{pick(lang, "학습 곡선", "Training curves")}</h3><div className="transfer-legend"><span><i />{pick(lang, "훈련 · 실선", "Train · solid")}</span><span><i />{pick(lang, "검증 · 점선", "Validation · dashed")}</span></div></div>
               <div className="transfer-charts">
                 <div>
-                  <div className="transfer-chart-heading"><span>{pick(lang, "손실 · Loss", "Loss")}</span><small>{pick(lang, "낮을수록 좋음", "Lower is better")}</small><span>{pick(lang, "최종", "Latest")} {pick(lang, "훈련", "Train")} {lastLoss} · {pick(lang, "검증", "Val")} {curve.at(-1)?.valLoss?.toFixed(3) ?? "—"}</span></div>
+                  <div className="transfer-chart-heading"><span>{pick(lang, "손실 · Loss", "Loss")}</span><small>{pick(lang, "낮을수록 좋음", "Lower is better")}</small><span>{pick(lang, "최종", "Latest")} {pick(lang, "훈련", "Train")} {curve.length ? lastLoss : "—"} · {pick(lang, "검증", "Val")} {curve.at(-1)?.valLoss?.toFixed(3) ?? "—"}</span></div>
                   <LossChart curve={curve} lang={lang} />
                 </div>
                 <div>
-                  <div className="transfer-chart-heading"><span>{pick(lang, "정확도 · Accuracy", "Accuracy")}</span><small>{pick(lang, "높을수록 좋음", "Higher is better")}</small><span>{pick(lang, "최종", "Latest")} {pick(lang, "훈련", "Train")} {lastAcc}% · {pick(lang, "검증", "Val")} {lastValAcc != null ? `${lastValAcc}%` : "—"}</span></div>
+                  <div className="transfer-chart-heading"><span>{pick(lang, "정확도 · Accuracy", "Accuracy")}</span><small>{pick(lang, "높을수록 좋음", "Higher is better")}</small><span>{pick(lang, "최종", "Latest")} {pick(lang, "훈련", "Train")} {curve.length ? `${lastAcc}%` : "—"} · {pick(lang, "검증", "Val")} {lastValAcc != null ? `${lastValAcc}%` : "—"}</span></div>
                   <AccChart curve={curve} lang={lang} />
                 </div>
               </div>
