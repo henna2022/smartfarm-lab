@@ -26,3 +26,7 @@
 #define DEVICE_ID "makenew-01"
 #undef LCD_TITLE
 #define LCD_TITLE "SMARTFARM LAB"
+
+// 창문 서보(MG90S, GPIO 26)가 없는 키트는 아래 두 줄의 주석을 푼다. 그대로 두면 26번에 서보 신호를 내고 26번 탐구 펄스를 건너뛴다
+// #undef WINDOW_PIN
+// #define WINDOW_PIN -1

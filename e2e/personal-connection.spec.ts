@@ -75,7 +75,8 @@ async function mockSession(page: Page, state: { configured: boolean; device: nul
 async function mockSerial(page: Page, firmware = "personal-1", boardId = deviceId, wifi = "connected") {
   await page.addInitScript(({ deviceId, firmware, wifi }) => {
     const requests: Record<string, unknown>[] = [];
-    Object.assign(window, { __serialRequests: requests });
+    const signals: Record<string, boolean>[] = [];
+    Object.assign(window, { __serialRequests: requests, __serialSignals: signals });
     let controller: ReadableStreamDefaultController<Uint8Array>;
     let buffer = "";
     const port = {
@@ -92,6 +93,7 @@ async function mockSerial(page: Page, firmware = "personal-1", boardId = deviceI
         }
       } }),
       async open() {}, async close() {},
+      async setSignals(value: Record<string, boolean>) { signals.push(value); },
       getInfo() { return { usbVendorId: 0x303a, usbProductId: 0x1001 }; },
     };
     Object.defineProperty(navigator, "serial", { configurable: true, value: {
@@ -166,6 +168,8 @@ test("USB Wi-Fi 설정은 비밀번호를 보드에만 보내고 새 심박 뒤�
   await expect(page.getByText("연결을 마쳤어요!", { exact: false })).toBeVisible();
   const serialRequests = await page.evaluate(() => (window as unknown as { __serialRequests: Record<string, unknown>[] }).__serialRequests);
   expect(serialRequests.find(request => request.op === "wifi.set")).toMatchObject({ v: 1, ssid: "My 2.4GHz Farm", password: "farm-secret-unique-123" });
+  // 포트를 연 뒤 DTR → RTS 순서로 내려 보드를 리셋에서 풀어 준다(순서가 바뀌면 다운로드 모드로 뜰 수 있다)
+  expect(await page.evaluate(() => (window as unknown as { __serialSignals: unknown[] }).__serialSignals)).toEqual([{ dataTerminalReady: false }, { requestToSend: false }]);
   expect(networkPayloads.join("\n")).not.toContain("farm-secret-unique-123");
   const stored = await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }));
   expect(stored).not.toContain("farm-secret-unique-123");

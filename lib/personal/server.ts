@@ -42,7 +42,7 @@ export function sameOrigin(request: NextRequest) {
   const host = request.headers.get("host") || "";
   const local = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host) ? `http://${host}` : null;
   const expected = process.env.PERSONAL_APP_ORIGIN || local;
-  if (origin !== expected || request.headers.get("sec-fetch-site") === "cross-site") throw new PersonalError(403, "이 화면에서 다시 연결해 주세요.");
+  if (!expected || origin !== expected || request.headers.get("sec-fetch-site") === "cross-site") throw new PersonalError(403, "이 화면에서 다시 연결해 주세요.");
 }
 export async function readBody(request: NextRequest): Promise<Record<string, unknown>> {
   if (!request.headers.get("content-type")?.startsWith("application/json")) throw new PersonalError(415, "요청 형식을 확인해 주세요.");

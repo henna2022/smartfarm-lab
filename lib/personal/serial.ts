@@ -3,6 +3,7 @@ type Port = {
   readable: ReadableStream<Uint8Array> | null;
   writable: WritableStream<Uint8Array> | null;
   open(options: { baudRate: number }): Promise<void>;
+  setSignals?(signals: { dataTerminalReady?: boolean; requestToSend?: boolean }): Promise<void>;
   close(): Promise<void>;
 };
 type Serial = { requestPort(): Promise<Port> };
@@ -22,6 +23,13 @@ export class KitSerial {
     if (!api || !window.isSecureContext) throw new Error("PC의 Chrome 또는 Edge에서 이 화면을 열어 주세요.");
     const port = await api.requestPort();
     await port.open({ baudRate: 115200 });
+    // 포트를 열면 OS 가 DTR·RTS 를 올리고, 이 키트 보드는 그 상태에서 리셋에 붙잡힌다(firmware/README 「시리얼 판독 팁」).
+    // DTR(IO0)을 먼저 내리고 RTS(EN)를 나중에 내려야 다운로드 모드가 아니라 평소 부팅으로 올라온다.
+    try {
+      await port.setSignals?.({ dataTerminalReady: false });
+      await new Promise(resolve => setTimeout(resolve, 100));
+      await port.setSignals?.({ requestToSend: false });
+    } catch { /* 신호선을 못 바꾸는 포트는 그대로 둔다. 보드가 붙잡혀 있으면 아래 hello 가 응답 없음으로 알린다. */ }
     const connection = new KitSerial(port);
     connection.reading = connection.read();
     // Opening USB serial may reset ESP32; allow its boot messages to finish.
