@@ -47,6 +47,10 @@ export function readRoomToken(token: unknown, day = today()): RoomClaim | null {
   return got.length === want.length && timingSafeEqual(got, want) ? { institutionId: inst, room } : null;
 }
 
+/** R4 CSV 짝 번호: 같은 기관·날짜·회차·방의 사전·사후만 잇는다. 비밀값으로 섞어 방 번호 40개를 대입해도 거꾸로 못 푼다 */
+export const pairId = (institutionId: string, day: string, run: number, room: number) =>
+  mac(`pair|${institutionId}|${day}|${run}|${room}`).toString("hex").slice(0, 8);
+
 /** 학생 요청의 방 토큰: x-room-token 머리글 */
 export const roomFromRequest = (req: Request) => readRoomToken(req.headers.get("x-room-token"));
 

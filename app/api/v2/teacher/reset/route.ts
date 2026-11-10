@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server";
-import { overLimit, rows } from "../../../../../lib/server/v2/db";
+import { overLimit, rows, rpc } from "../../../../../lib/server/v2/db";
 import { fail, guarded, json, precheck, readBody, staff, UUID } from "../../../../../lib/server/v2/http";
 import { canAct } from "../../../../../lib/server/v2/teacher";
 
 // TC_06 실습 데이터 초기화(FR-R3-09): { institution, confirm: "RESET" } → 그 기관의 점수·대결·측정값을 지우고
 //   키트 명령·자동화를 끈다. 다른 기관 행은 건드리지 않는다. 확인창 두 번은 화면 몫이고, 서버는 confirm 낱말로 실수 요청을 거른다.
-//   그 기관 선생님·담당자만(운영자 ×, 부록 2-2).
+//   사전·사후 문항 응답(R4)은 지우지 않고 기관의 문항 회차만 1 늘린다. 그 기관 선생님·담당자만(운영자 ×, 부록 2-2).
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +31,8 @@ export async function POST(req: NextRequest) {
         auto_on: false, light_th: 40, hum_th: 70, soil_th: 40 }),
     });
     await Promise.all([del("room_scores"), del("battle_scores"), del("sensor_readings")]);
+    // 사전·사후 문항 응답(R4)은 지우지 않고 회차만 넘긴다. 같은 날 다음 반이 같은 방 번호로 처음부터 받게
+    await rpc("bump_assess_run", { p_institution: id });
     return json({ ok: true });
   });
 }

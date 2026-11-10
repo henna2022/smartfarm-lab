@@ -84,6 +84,9 @@ const routes = async () => ({
   care: await import("../app/api/v2/teacher/care/route"),
   prep: await import("../app/api/v2/teacher/prep/route"),
   survey: await import("../app/api/v2/teacher/survey/route"),
+  assessment: await import("../app/api/v2/assessment/route"),
+  assessSum: await import("../app/api/v2/teacher/assessment/route"),
+  assessCsv: await import("../app/api/v2/teacher/assessment/csv/route"),
 });
 
 // 로그인 흉내: 토큰 → 사용자, 사용자 → 소속. 운영자는 UO
@@ -652,6 +655,7 @@ test("overview: 0~방 수가 빠짐없이 나오고 오늘 진행·최신값·�
     if (url.pathname === "/rest/v1/room_progress") return [{ room: 0, ...p }, { room: 3, ...p }, { room: 4, ...p, session_date: "2000-01-01" }, { room: 26, ...p }];
     if (url.pathname === "/rest/v1/room_scores") return [{ room: 0, val_acc: 1 }, { room: 3, val_acc: 0.85 }, { room: 26, val_acc: 1 }];
     if (url.pathname === "/rest/v1/battle_scores") return [0, 3, 26].map((room) => ({ room, score: 50, leaf_score: 20, ripe_score: 30 }));
+    if (url.pathname === "/rest/v1/assessments") return [{ room: 3, phase: "pre" }];
   }));
   try {
     const r = await overview.GET(req(`/api/v2/teacher/overview?institution=${A}`, { headers: bearerOf("operator-token-xxxxxxxxxxxxx") }));
@@ -659,13 +663,14 @@ test("overview: 0~방 수가 빠짐없이 나오고 오늘 진행·최신값·�
     const out = await r.json();
     expect(Number.isFinite(Date.parse(out.now))).toBe(true);
     expect(out.rooms.map((r: { room: number }) => r.room)).toEqual(Array.from({ length: 26 }, (_, i) => i));
-    expect(out.rooms[0]).toEqual({ room: 0, kit: "hana-00", lastAt: null, latest: null, progress: null, valAcc: null, battle: null });
+    expect(out.rooms[0]).toEqual({ room: 0, kit: "hana-00", lastAt: null, latest: null, progress: null, valAcc: null, battle: null, assess: null });
     expect(out.rooms[3]).toEqual({
       room: 3, kit: "hana-03", lastAt: stamp, latest: { temp: 21.5, hum: 50, soil: null, light: 40 },
       progress: { ...PROGRESS.steps, at: "weather", atSince: stamp, trial: "kit", updatedAt: stamp },
-      valAcc: 0.85, battle: { score: 50, leaf: 20, ripe: 30 },
+      valAcc: 0.85, battle: { score: 50, leaf: 20, ripe: 30 }, assess: { pre: true, post: false },
     });
-    expect(out.rooms[4]).toEqual({ room: 4, kit: null, lastAt: null, latest: null, progress: null, valAcc: null, battle: null });
+    expect(out.rooms[4]).toEqual({ room: 4, kit: null, lastAt: null, latest: null, progress: null, valAcc: null, battle: null, assess: { pre: false, post: false } });
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/assessments"))?.path).toContain(`session_date=eq.${auth.today()}&run=eq.1`);
     expect(db.calls.find((c) => c.path.startsWith("/rest/v1/room_progress"))?.path).toContain(`session_date=eq.${auth.today()}`);
     expect(db.calls.find((c) => c.path.endsWith("latest_readings"))?.body).toEqual({ p_institution: A });
     expect(db.calls.find((c) => c.path.endsWith("rate_limit"))?.body).toEqual({ p_key: `overview:${A}`, p_window_seconds: 60, p_max: 60 });
@@ -740,13 +745,13 @@ test("prep: 기록이 있으면 내 가장 최근 날짜를 그대로 PATCH", as
   const log = { log_date: "2026-09-03", minutes: 40, note: "준비" };
   const db = fakeDb(staffDb((c, url) => url.pathname === "/rest/v1/prep_logs" ? [{ ...log, ...(c.body as object ?? {}) }] : undefined));
   try {
-    expect(await (await prep.GET(req(`/api/v2/teacher/prep?institution=${A}`, { headers: TEACHER }))).json()).toEqual({ log: { logDate: log.log_date, minutes: 40, note: "준비" } });
+    expect(await (await prep.GET(req(`/api/v2/teacher/prep?institution=${A}`, { headers: TEACHER }))).json()).toEqual({ log: { logDate: log.log_date, minutes: 40, note: "준비", parts: null } });
     const r = await prep.POST(req("/api/v2/teacher/prep", { method: "POST", headers: TEACHER, body: { institution: A, minutes: 25, note: "수정", user_id: UB, log_date: "2000-01-01" } }));
-    expect(await r.json()).toEqual({ log: { logDate: log.log_date, minutes: 25, note: "수정" } });
+    expect(await r.json()).toEqual({ log: { logDate: log.log_date, minutes: 25, note: "수정", parts: null } });
     const patch = db.calls.find((c) => c.method === "PATCH")!;
     expect(patch.path).toContain(`institution_id=eq.${A}&user_id=eq.${UA}`);
     expect(patch.path).toContain("log_date=eq.2026-09-03");
-    expect(patch.body).toEqual({ minutes: 25, note: "수정", updated_at: expect.any(String) });
+    expect(patch.body).toEqual({ minutes: 25, note: "수정", parts: null, updated_at: expect.any(String) });
     expect(db.calls.find((c) => c.path.startsWith("/rest/v1/prep_logs"))?.path).toContain("order=log_date.desc&limit=1");
   } finally { db.restore(); }
 });
@@ -756,7 +761,7 @@ test("prep: 내 기록이 없으면 null, 첫 기록은 KST 오늘 날짜", asyn
   const db = fakeDb(staffDb((c, url) => url.pathname === "/rest/v1/prep_logs" ? (c.method === "GET" ? [] : [c.body]) : undefined));
   try {
     expect(await (await prep.GET(req(`/api/v2/teacher/prep?institution=${A}`, { headers: TEACHER }))).json()).toEqual({ log: null });
-    expect(await (await prep.POST(req("/api/v2/teacher/prep", { method: "POST", headers: TEACHER, body: { institution: A, minutes: 0 } }))).json()).toEqual({ log: { logDate: auth.today(), minutes: 0, note: null } });
+    expect(await (await prep.POST(req("/api/v2/teacher/prep", { method: "POST", headers: TEACHER, body: { institution: A, minutes: 0 } }))).json()).toEqual({ log: { logDate: auth.today(), minutes: 0, note: null, parts: null } });
     expect(db.calls.find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/prep_logs"))?.body).toMatchObject({ institution_id: A, user_id: UA, log_date: auth.today() });
   } finally { db.restore(); }
 });
@@ -836,8 +841,12 @@ test("survey: KST 학기 계산, 1·2월은 전년도 2학기, 3·9월 경계", 
 
 /** 새 API 공통 오류 시험에도 실제 라우트와 같은 요청을 보낸다 */
 async function screenRequests() {
-  const { auth, progress, overview, care, prep, survey } = await routes();
+  const { auth, progress, overview, care, prep, survey, assessment, assessSum, assessCsv } = await routes();
   return [
+    () => assessment.GET(req("/api/v2/assessment", { headers: { "x-room-token": auth.signRoomToken(A, 3) } })),
+    () => assessment.POST(req("/api/v2/assessment", { method: "POST", headers: { "x-room-token": auth.signRoomToken(A, 3) }, body: { phase: "pre", set: "r4-v1", answers: ANSWERS } })),
+    () => assessSum.GET(req(`/api/v2/teacher/assessment?institution=${A}`, { headers: TEACHER })),
+    () => assessCsv.GET(req(`/api/v2/teacher/assessment/csv?institution=${A}`, { headers: TEACHER })),
     () => progress.POST(req("/api/v2/progress", { method: "POST", headers: { "x-room-token": auth.signRoomToken(A, 3) }, body: PROGRESS })),
     () => overview.GET(req(`/api/v2/teacher/overview?institution=${A}`, { headers: TEACHER })),
     () => care.GET(req(`/api/v2/teacher/care?institution=${A}&range=24h`, { headers: TEACHER })),
@@ -857,7 +866,7 @@ test("새 API: 요청 제한 초과는 RATE_LIMITED 429, 데이터 쓰기 없음
       expect(r.status).toBe(429);
       expect(await r.json()).toEqual({ error: "RATE_LIMITED" });
     }
-    expect(db.calls.some((c) => /room_progress|prep_logs|renewal_surveys/.test(c.path))).toBe(false);
+    expect(db.calls.some((c) => /room_progress|prep_logs|renewal_surveys|assessments/.test(c.path))).toBe(false);
   } finally { db.restore(); }
 });
 
@@ -909,14 +918,162 @@ for (const network of [false, true]) {
 }
 
 test("새 API 쓰기: 다른 출처는 BAD_ORIGIN 403", async () => {
-  const { progress, prep, survey } = await routes();
+  const { progress, prep, survey, assessment } = await routes();
   const db = fakeDb();
   try {
-    for (const [route, path] of [[progress, "progress"], [prep, "teacher/prep"], [survey, "teacher/survey"]] as const) {
+    for (const [route, path] of [[progress, "progress"], [prep, "teacher/prep"], [survey, "teacher/survey"], [assessment, "assessment"]] as const) {
       const r = await route.POST(req(`/api/v2/${path}`, { method: "POST", headers: { origin: "http://evil.test" }, body: {} }));
       expect(r.status).toBe(403);
       expect(await r.json()).toEqual({ error: "BAD_ORIGIN" });
     }
     expect(db.calls).toHaveLength(0);
+  } finally { db.restore(); }
+});
+
+// ━━━ R4 사전·사후 문항 ━━━
+const ANSWERS = [2, 0, 1, 3, 2, 1, 3, 0]; // 모두 정답(서버 KEY 와 같음)
+const assessDb = (opts: { run?: number; done?: { phase: string }[]; insert?: unknown[] } = {}) =>
+  (c: Call, url: URL) => {
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: opts.run ?? 1 }];
+    if (url.pathname === "/rest/v1/assessments") return c.method === "GET" ? opts.done ?? [] : opts.insert ?? [{ id: 1 }];
+  };
+
+test("assessment: 토큰 없으면 401, 단계·세트·답이 틀리면 400 이고 쓰기 없음", async () => {
+  const { assessment, auth } = await routes();
+  const db = fakeDb(assessDb());
+  try {
+    expect((await assessment.GET(req("/api/v2/assessment"))).status).toBe(401);
+    const headers = { "x-room-token": auth.signRoomToken(A, 3) };
+    const post = (body: unknown) => assessment.POST(req("/api/v2/assessment", { method: "POST", headers, body }));
+    expect(await (await post({ phase: "mid", set: "r4-v1", answers: ANSWERS })).json()).toEqual({ error: "BAD_PHASE" });
+    expect(await (await post({ phase: "pre", set: "r4-v0", answers: ANSWERS })).json()).toEqual({ error: "BAD_SET" });
+    for (const answers of [ANSWERS.slice(1), [...ANSWERS.slice(1), 5], [...ANSWERS.slice(1), 1.5], [...ANSWERS.slice(1), "1"], null]) {
+      expect(await (await post({ phase: "pre", set: "r4-v1", answers })).json()).toEqual({ error: "BAD_ANSWERS" });
+    }
+    expect(db.calls.some((c) => c.method === "POST" && c.path.startsWith("/rest/v1/assessments"))).toBe(false);
+  } finally { db.restore(); }
+});
+
+test("assessment: 토큰의 기관·방·오늘·기관의 지금 회차로 저장, 채점은 서버가, 같은 회차 두 번째는 409", async () => {
+  const { assessment, auth } = await routes();
+  let insert: unknown[] = [{ id: 1 }];
+  const db = fakeDb((c, url) => assessDb({ run: 3, insert, done: [{ phase: "pre" }] })(c, url));
+  try {
+    const headers = { "x-room-token": auth.signRoomToken(A, 3) };
+    expect(await (await assessment.GET(req("/api/v2/assessment", { headers }))).json()).toEqual({ set: "r4-v1", pre: true, post: false });
+    expect(db.calls.find((c) => c.method === "GET" && c.path.startsWith("/rest/v1/assessments"))?.path)
+      .toContain(`institution_id=eq.${A}&room=eq.3&session_date=eq.${auth.today()}&run=eq.3`);
+    const answers = [...ANSWERS.slice(0, 6), 4, 1]; // 6개 맞고 모르겠어요 하나, 틀림 하나
+    const r = await assessment.POST(req("/api/v2/assessment", { method: "POST", headers, body: { phase: "post", set: "r4-v1", answers, room: 9, institution_id: B, correct: 8 } }));
+    expect(r.status).toBe(201);
+    expect(await r.json()).toEqual({ saved: true });
+    const w = db.calls.find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/assessments"))!;
+    expect(w.path).toContain("on_conflict=institution_id,room,session_date,run,phase");
+    expect(w.body).toEqual({ institution_id: A, room: 3, session_date: auth.today(), run: 3, phase: "post", item_set: "r4-v1", answers, correct: 6, total: 8 });
+    insert = [];
+    const again = await assessment.POST(req("/api/v2/assessment", { method: "POST", headers, body: { phase: "post", set: "r4-v1", answers } }));
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: "ALREADY_SUBMITTED" });
+  } finally { db.restore(); }
+});
+
+test("assessment: 테스트 모드 PC 는 검사만 하고 저장하지 않음", async () => {
+  const { assessment, auth } = await routes();
+  const db = fakeDb(staffDb(assessDb()));
+  try {
+    const headers = { cookie: `${auth.TEST_COOKIE}=${auth.signTestMode(A, UA)}` };
+    expect(await (await assessment.GET(req("/api/v2/assessment", { headers }))).json()).toEqual({ set: "r4-v1", pre: false, post: false, test: true });
+    expect(await (await assessment.POST(req("/api/v2/assessment", { method: "POST", headers, body: { phase: "pre", set: "r4-v1", answers: ANSWERS } }))).json()).toEqual({ saved: false, test: true });
+    expect(db.calls.some((c) => c.path.startsWith("/rest/v1/assessments"))).toBe(false);
+  } finally { db.restore(); }
+});
+
+/** 방 n 개의 사전·사후 응답(사전은 앞 k 문항만 맞힘, 사후는 모두 맞힘) */
+const assessRows = (rooms: number[], run = 1) => rooms.flatMap((room) => [
+  { room, run, phase: "pre", answers: ANSWERS.map((a, i) => (i < 2 ? a : i === 7 ? 4 : (a + 1) % 4)), correct: 2, total: 8, item_set: "r4-v1" },
+  { room, run, phase: "post", answers: ANSWERS, correct: 8, total: 8, item_set: "r4-v1" },
+]);
+
+test("teacher/assessment: 남의 기관 403, 짝 5 미만이면 평균·문항별을 비우고, 5 이상이면 짝만 모아 계산, 방 번호는 안 돌려줌", async () => {
+  const { assessSum, auth } = await routes();
+  let list: unknown[] = [];
+  const db = fakeDb(staffDb((c, url) => (url.pathname === "/rest/v1/assessments" ? list : undefined)));
+  try {
+    expect((await assessSum.GET(req(`/api/v2/teacher/assessment?institution=${B}`, { headers: TEACHER }))).status).toBe(403);
+    expect(await (await assessSum.GET(req(`/api/v2/teacher/assessment?institution=${A}&date=11-10`, { headers: TEACHER }))).json()).toEqual({ error: "BAD_DATE" });
+
+    list = [...assessRows([1, 2, 3, 4]), { room: 9, run: 1, phase: "post", answers: ANSWERS, correct: 8, total: 8 }];
+    let out = await (await assessSum.GET(req(`/api/v2/teacher/assessment?institution=${A}`, { headers: TEACHER }))).json();
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/assessments"))?.path).toContain(`session_date=eq.${auth.today()}`);
+    expect(out.runs[0]).toMatchObject({ run: 1, pre: 4, post: 5, paired: 4, preOnly: 0, postOnly: 1, preAvg: null, postAvg: null, gainPp: null, improved: null });
+    expect(out.runs[0].items[0]).toEqual({ concept: "인증키", pre: null, post: null });
+
+    list = [...assessRows([1, 2, 3, 4, 5]), ...assessRows([1], 2).slice(0, 1)];
+    out = await (await assessSum.GET(req(`/api/v2/teacher/assessment?institution=${A}&date=2027-04-10`, { headers: bearerOf("operator-token-xxxxxxxxxxxxx") }))).json();
+    expect(out.date).toBe("2027-04-10");
+    expect(out.runs.map((r: { run: number }) => r.run)).toEqual([1, 2]);
+    expect(out.runs[0]).toMatchObject({ pre: 5, post: 5, paired: 5, preAvg: 25, postAvg: 100, gainPp: 75, improved: 100, unknownPre: 12.5, unknownPost: 0 });
+    expect(out.runs[0].items.map((i: { pre: number }) => i.pre)).toEqual([100, 100, 0, 0, 0, 0, 0, 0]);
+    expect(out.runs[1]).toMatchObject({ pre: 1, post: 0, paired: 0, preOnly: 1 });
+    expect(JSON.stringify(out)).not.toContain('"room"');
+  } finally { db.restore(); }
+});
+
+test("teacher/assessment/csv: BOM·머리줄, 방 번호 대신 짝 번호, 1·0·?, 1000행 넘으면 나눠 읽음, 기간 검사, 비밀값 없으면 503", async () => {
+  const { assessCsv, auth } = await routes();
+  const day = "2027-04-10";
+  const stamp = "2027-04-10T00:12:00Z"; // KST 09:12
+  const page = (n: number, from: number) => Array.from({ length: n }, (_, i) => ({ ...assessRows([((from + i) % 40) + 1])[0], session_date: day, created_at: stamp }));
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname !== "/rest/v1/assessments") return undefined;
+    return url.searchParams.get("offset") === "0" ? page(1000, 0) : page(1, 1000);
+  }));
+  try {
+    const get = (q: string) => assessCsv.GET(req(`/api/v2/teacher/assessment/csv?institution=${A}${q}`, { headers: TEACHER }));
+    expect(await (await get("&from=2027-04-10&to=2027-03-01")).json()).toEqual({ error: "BAD_RANGE" });
+    expect(await (await get("&from=2025-01-01&to=2027-04-10")).json()).toEqual({ error: "BAD_RANGE" });
+    const r = await get(`&from=${day}&to=${day}`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toContain("text/csv");
+    expect(r.headers.get("content-disposition")).toContain(`assessment-hana-${day}-${day}.csv`);
+    const bytes = Buffer.from(await r.arrayBuffer()); // text() 는 BOM 을 벗겨 버린다
+    expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const text = bytes.toString("utf8");
+    expect(text.startsWith("\uFEFF날짜,회차,짝번호,단계,문항세트,문1,문2,문3,문4,문5,문6,문7,문8,맞힌수,문항수,제출시각\r\n")).toBe(true);
+    const lines = text.trim().split("\r\n");
+    expect(lines).toHaveLength(1 + 1001);
+    expect(lines[1]).toBe(`${day},1,${auth.pairId(A, day, 1, 1)},사전,r4-v1,1,1,0,0,0,0,0,?,2,8,09:12`);
+    expect(lines[1].split(",")[2]).not.toBe(lines[2].split(",")[2]); // 방이 다르면 짝 번호도 다름
+    const reads = db.calls.filter((c) => c.path.startsWith("/rest/v1/assessments"));
+    expect(reads.map((c) => new URL(`http://x${c.path}`).searchParams.get("offset"))).toEqual(["0", "1000"]);
+    expect(reads[0].path).toContain(`session_date=gte.${day}&session_date=lte.${day}`);
+    const keep = process.env.SFL_ROOM_SECRET;
+    delete process.env.SFL_ROOM_SECRET;
+    try { expect(await (await get("")).json()).toEqual({ error: "NO_SECRET" }); } finally { process.env.SFL_ROOM_SECRET = keep; }
+  } finally { db.restore(); }
+});
+
+test("초기화: 지운 뒤 문항 회차만 넘기고 사전·사후 응답은 지우지 않음", async () => {
+  const { reset } = await routes();
+  const db = fakeDb(staffDb());
+  try {
+    expect((await reset.POST(req("/api/v2/teacher/reset", { method: "POST", headers: TEACHER, body: { institution: A, confirm: "RESET" } }))).status).toBe(200);
+    const i = db.calls.findIndex((c) => c.path === "/rest/v1/rpc/bump_assess_run");
+    expect(db.calls[i].body).toEqual({ p_institution: A });
+    expect(db.calls.map((c) => c.method).lastIndexOf("DELETE")).toBeLessThan(i);
+    expect(db.calls.some((c) => c.path.startsWith("/rest/v1/assessments"))).toBe(false);
+  } finally { db.restore(); }
+});
+
+test("prep 항목: parts 를 보내면 minutes 는 그 합, 모르는 항목·범위 밖·합 600 초과는 BAD_PARTS", async () => {
+  const { prep } = await routes();
+  const db = fakeDb(staffDb((c, url) => url.pathname === "/rest/v1/prep_logs" ? (c.method === "GET" ? [] : [c.body]) : undefined));
+  try {
+    const post = (body: object) => prep.POST(req("/api/v2/teacher/prep", { method: "POST", headers: TEACHER, body: { institution: A, ...body } }));
+    const out = await (await post({ minutes: 999, parts: { read: 40, training: 60, kit: 30, rehearsal: 20 } })).json();
+    expect(out.log).toMatchObject({ minutes: 150, parts: { read: 40, training: 60, kit: 30, rehearsal: 20, other: 0 } });
+    for (const parts of [{ lunch: 10 }, { read: -1 }, { read: 1.5 }, { read: "30" }, [30], { read: 600, kit: 1 }, null]) {
+      expect(await (await post({ parts })).json()).toEqual({ error: "BAD_PARTS" });
+    }
   } finally { db.restore(); }
 });
