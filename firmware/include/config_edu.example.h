@@ -95,7 +95,7 @@
 #define LCD_ADDR 0x27
 #define LCD_SDA  21
 #define LCD_SCL  22
-#define LCD_TITLE "RAIM Smart Farm"
+#define LCD_TITLE "MAKENEW Farm Lab"   // 1행 16칸(2행은 온습도)
 
 // ── 전송 주기 (밀리초) ─────────────────────────
 #define SEND_INTERVAL_MS 2000
