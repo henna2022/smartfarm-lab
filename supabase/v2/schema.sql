@@ -562,10 +562,23 @@ create policy member_select on public.memberships for select to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['devices','sensor_readings','room_scores','battle_scores','room_progress','assessments','prep_logs','renewal_surveys']
+  foreach t in array array['devices','sensor_readings','room_scores','battle_scores','room_progress','assessments']
   loop
     execute format('drop policy if exists member_select on public.%I', t);
     execute format('create policy member_select on public.%I for select to authenticated using (public.is_member(institution_id) or public.is_operator())', t);
+  end loop;
+end $$;
+
+-- 준비 메모·학기 말 설문은 본인과 운영자만 읽는다(2026-11-11). 같은 기관 동료의 메모·갱신 의향은 보이지 않는다.
+--   그 전에 만든 DB 에는 기관 전체 읽기(member_select)가 남아 있어 먼저 지운다. 서버 API 는 서비스 키로 본인 행만 읽는다
+do $$
+declare t text;
+begin
+  foreach t in array array['prep_logs','renewal_surveys']
+  loop
+    execute format('drop policy if exists member_select on public.%I', t);
+    execute format('drop policy if exists self_select on public.%I', t);
+    execute format('create policy self_select on public.%I for select to authenticated using ((user_id = auth.uid() and public.is_member(institution_id)) or public.is_operator())', t);
   end loop;
 end $$;
 

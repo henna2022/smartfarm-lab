@@ -133,6 +133,27 @@ await check("준비시간: 내 기관에만 기록", async () => {
 });
 await check("설문: 내 역할로만", () =>
   rejects(as("authenticated", UA, `insert into public.renewal_surveys (institution_id, user_id, role, intent) values ('${A}','${UA}','admin',4)`), /row-level security/));
+await check("준비 메모·설문: 본인과 운영자만 읽음, 같은 기관 동료는 못 읽음(예전 DB 를 다시 Run 해도)", async () => {
+  const UC = "10000000-0000-0000-0000-0000000000c1"; // A 기관의 다른 선생님
+  await db.exec(`insert into auth.users values ('${UC}','c@x.kr');
+                 insert into public.memberships (user_id, institution_id, role) values ('${UC}','${A}','teacher')`);
+  await as("authenticated", UA, `insert into public.renewal_surveys (institution_id, user_id, role, intent) values ('${A}','${UA}','teacher',3)`);
+  // 2026-11-11 전에 만든 DB 에는 기관 전체 읽기 정책이 남아 있다. 스키마를 다시 Run 하면 지워져야 한다
+  for (const t of ["prep_logs", "renewal_surveys"]) {
+    await db.exec(`create policy member_select on public.${t} for select to authenticated using (public.is_member(institution_id) or public.is_operator())`);
+  }
+  await db.exec(schema);
+  const seen = async (user, t) => (await as("authenticated", user, `select user_id from public.${t}`)).rows.length;
+  for (const t of ["prep_logs", "renewal_surveys"]) {
+    assert.deepEqual([await seen(UA, t), await seen(UC, t), await seen(UB, t), await seen(UO, t)], [1, 0, 0, 1], t);
+  }
+  // 읽기를 좁혀도 본인 메모 고치기는 그대로 된다
+  await as("authenticated", UA, `update public.prep_logs set minutes = 45 where user_id = '${UA}'`);
+  await as("authenticated", UC, `update public.prep_logs set minutes = 1`); // 동료 행은 보이지 않아 0행
+  const { rows } = await db.query(`select minutes from public.prep_logs where user_id = '${UA}'`);
+  assert.equal(rows[0].minutes, 45);
+  await db.exec(`delete from public.memberships where user_id='${UC}'; delete from auth.users where id='${UC}'`);
+});
 
 await check("요청 제한: 상한 2, 세 번째에 걸림, 다른 키는 따로", async () => {
   const hit = async (k) => (await db.query(`select public.rate_limit($1, 60, 2) v`, [k])).rows[0].v;
