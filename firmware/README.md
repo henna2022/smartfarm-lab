@@ -40,6 +40,7 @@ pio run -e edu01 -t upload
 | 추가 LED 조명 | 18 | 네오픽셀과 별개, digitalWrite HIGH-active |
 | 환기팬 | 19 | 연속 동작, `fan_on` 토글 |
 | 워터펌프 | 23 | 1회 급수 시퀀스 전용, 1회 4000ms (`PUMP_RUN_MS`) |
+| 창문 서보 MG90S (자체 키트) | 26 | `window_open` 토글, 자동화 중엔 환기팬과 함께. 서보 없는 키트는 `WINDOW_PIN` 을 빼면 예전 그대로 |
 | 1602 LCD (I2C) | SDA=21, SCL=22 | 주소 0x27 |
 
 ## 진단 도구

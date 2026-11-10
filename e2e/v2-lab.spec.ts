@@ -4,11 +4,15 @@ const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seo
 const tokenFor = (room: number) => `v2.hana.${room}.${today()}.sig`;
 type Call = { path: string; method: string; token?: string; body: unknown };
 type Progress = { steps: { weather: boolean; ai: boolean; sensor: boolean; auto: boolean }; at: string; trial: string | null };
-type Fake = { calls: Call[]; blocked: string[]; kit: boolean; offline: boolean; progressStatus: number };
+type Fake = { calls: Call[]; blocked: string[]; kit: boolean; offline: boolean; progressStatus: number; device: Record<string, unknown> };
 const fixtures = new WeakMap<Page, Fake>();
 
 async function fakeApi(page: Page): Promise<Fake> {
-  const fake: Fake = { calls: [], blocked: [], kit: true, offline: false, progressStatus: 200 };
+  const fake: Fake = {
+    calls: [], blocked: [], kit: true, offline: false, progressStatus: 200,
+    device: { id: "hana-27", led_on: false, fan_on: false, pump_on: false, window_open: false, lcd_name: null, probe_pin: null,
+      auto_on: false, light_th: 40, hum_th: 70, soil_th: 40, updated_at: new Date().toISOString() },
+  };
   // 로컬 페이지·정적 자산 외에는 허용하지 않는다. 운영 주소, 직접 DB, 구버전 API는 모두 실패.
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -38,12 +42,13 @@ async function fakeApi(page: Page): Promise<Fake> {
       case "/api/v2/readings": {
         if (fake.offline) return route.abort("internetdisconnected");
         body = fake.kit ? {
-          device: { id: "hana-27", led_on: false, fan_on: false, pump_on: false, lcd_name: null, probe_pin: null, updated_at: new Date().toISOString() },
+          device: fake.device,
           readings: Array.from({ length: 60 }, (_, i) => ({ id: 100 - i, temp: 24, hum: 60, soil: 55, light: 40, created_at: new Date(Date.now() - i * 2000).toISOString() })),
           live: true,
         } : { device: null, readings: [], live: false };
         break;
       }
+      case "/api/v2/device": Object.assign(fake.device, (call.body as { patch: object }).patch); body = [fake.device]; break;
       default: fake.blocked.push(`UNMOCKED ${path}`); status = 404; body = { error: "NOT_FAKED" };
     }
     await route.fulfill({ status, json: body });
@@ -96,6 +101,23 @@ test("STEP 3는 방 토큰으로 readings를 읽고 완료 변경을 보고한�
   expect(reports(fake).at(-1)?.body).toEqual({ steps: { weather: true, ai: true, sensor: true, auto: false }, at: "sensor", trial: null });
   // 진입 프로브 뒤 병렬 측정값·키트 읽기도 첫 응답을 공유한다.
   expect(fake.calls.filter((call) => call.path === "/api/v2/readings").length).toBe(1);
+});
+
+test("창문 키트: STEP 3 창문 버튼이 window_open 을 보내고, STEP 4 습도 규칙에 창문이 함께 보인다", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  await seed(page);
+  await page.addInitScript(() => localStorage.setItem("dg_wizard:sensor:27:real", JSON.stringify({ i: 4 }))); // ⑤ 원격 제어
+  await page.goto("/control/sensor");
+  await expect(page.getByRole("heading", { name: "실물 기계 움직여보기" })).toBeVisible();
+  await expect(page.getByText("원격 제어 4종")).toBeVisible();
+  await page.getByRole("button", { name: "창문 열기" }).click();
+  await expect(page.getByRole("button", { name: "창문 닫기" })).toBeVisible();
+  await expect(page.getByText("● 창문 열림")).toBeVisible();
+  expect(fake.calls.filter((c) => c.path === "/api/v2/device").map((c) => [c.body, c.token])).toEqual([[{ patch: { window_open: true } }, tokenFor(27)]]);
+
+  await page.goto("/control/auto");
+  await expect(page.getByText("습도가 70%보다 높으면 환기팬을 돌리고 창문을 열어요")).toBeVisible();
+  await expect(page.getByTestId("act-window")).toHaveText("창문 열림"); // 자동화 꺼짐 → 명령값
 });
 
 test("키트 없음 → 체험 사유 보고, 60초 반복, 주소 변경, 보고 실패 무시", async ({ page }) => {

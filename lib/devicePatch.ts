@@ -11,6 +11,7 @@ export type Patch = Partial<{
   led_on: boolean;
   fan_on: boolean;
   pump_on: boolean;
+  window_open: boolean; // 창문 서보(자체 키트, migration-014·v2 schema). 켜는 쪽(true)은 아래 turnsOn 이 잠금 대상으로 센다
   lcd_name: string | null;
   probe_pin: number;
   auto_on: boolean;
@@ -33,6 +34,7 @@ export function validatePatch(raw: unknown): { ok: true; patch: Patch } | { ok: 
       case "led_on":
       case "fan_on":
       case "pump_on":
+      case "window_open":
       case "auto_on":
         if (typeof value !== "boolean") return { ok: false, why: `${key} 는 true/false 여야 해요.` };
         patch[key] = value;

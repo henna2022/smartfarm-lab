@@ -146,6 +146,7 @@ create table if not exists public.devices (
   light_th       smallint not null default 40 check (light_th between 0 and 100),
   hum_th         smallint not null default 70 check (hum_th   between 0 and 100),
   soil_th        smallint not null default 40 check (soil_th  between 0 and 100),
+  window_open    boolean  not null default false,              -- 창문 서보(자체 키트 GPIO 26) 열기 명령. 자동화 중엔 키트가 팬과 함께 정한다
   pump_run_ms    int not null default 4000 check (pump_run_ms between 1000 and 20000),
   soil_dry_raw   int not null default 2530 check (soil_dry_raw between 0 and 4095),
   soil_wet_raw   int not null default 950  check (soil_wet_raw between 0 and 4095),
@@ -153,6 +154,8 @@ create table if not exists public.devices (
   unique (institution_id, room)
 );
 create index if not exists devices_institution_idx on public.devices (institution_id);
+-- 2026-11-08 창문: 그 전에 만든 DB 는 위 create table 이 건너뛰므로 다시 Run 하면 여기서 칸이 생긴다
+alter table public.devices add column if not exists window_open boolean not null default false;
 
 -- 한 함수에서 차례대로: ① 이름·방 검사 ② 공개 키는 끄기만 ③ 명령 시각 ④ updated_at
 --   (트리거를 여럿 두면 이름 순서로 돌아 읽기 어렵다 — 구버전 migration-005·010·011 을 하나로 합침)
@@ -165,7 +168,7 @@ begin
     -- 키트는 자기 명령을 스스로 끄는 것만(펌프 true→false, 탐구 핀 → null). 나머지 칸은 되돌린다.
     --   이름·기관·방이 그대로라 아래 검사는 필요 없다(anon 은 기관 표를 읽지도 못한다)
     new.id := old.id; new.institution_id := old.institution_id; new.room := old.room;
-    new.led_on := old.led_on; new.fan_on := old.fan_on; new.lcd_name := old.lcd_name;
+    new.led_on := old.led_on; new.fan_on := old.fan_on; new.lcd_name := old.lcd_name; new.window_open := old.window_open;
     new.auto_on := old.auto_on; new.light_th := old.light_th; new.hum_th := old.hum_th; new.soil_th := old.soil_th;
     new.pump_run_ms := old.pump_run_ms; new.soil_dry_raw := old.soil_dry_raw; new.soil_wet_raw := old.soil_wet_raw;
     new.cmd_at := old.cmd_at; new.pump_at := old.pump_at;
@@ -477,10 +480,10 @@ begin
     raise exception 'unknown kit' using errcode = 'P0002';
   end if;
   update public.devices
-     set room = null, auto_on = false, pump_on = false, probe_pin = null, led_on = false, fan_on = false, cmd_at = null
+     set room = null, auto_on = false, pump_on = false, probe_pin = null, led_on = false, fan_on = false, window_open = false, cmd_at = null
    where institution_id = inst and room = p_room and id <> p_kit;
   update public.devices
-     set room = p_room, auto_on = false, pump_on = false, probe_pin = null, led_on = false, fan_on = false, cmd_at = null
+     set room = p_room, auto_on = false, pump_on = false, probe_pin = null, led_on = false, fan_on = false, window_open = false, cmd_at = null
    where id = p_kit;
 end $$;
 

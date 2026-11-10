@@ -106,11 +106,11 @@ test("펌프 잠금: EDU_PUMP_LOCK=1 이면 쿠키 없는 펌프 명령은 상�
   expect(ok.methods).toEqual(["GET", "PATCH"]);
 
   // 잠금은 켜는 쪽 명령 전부(LED·팬·LCD 글자·다른 탐구 핀)에 걸린다. 끄는 명령은 측정값도 묻지 않고 그대로 보낸다
-  for (const patch of [{ led_on: true }, { fan_on: true }, { lcd_name: "HI" }, { probe_pin: 18 }]) {
+  for (const patch of [{ led_on: true }, { fan_on: true }, { window_open: true }, { lcd_name: "HI" }, { probe_pin: 18 }]) {
     const on = await send("esp32-08", patch);
     expect([patch, on.status, on.error, on.calls.length]).toEqual([patch, 403, "PUMP_LOCKED", 0]);
   }
-  for (const patch of [{ led_on: false }, { fan_on: false }, { lcd_name: null }, { pump_on: false }]) {
+  for (const patch of [{ led_on: false }, { fan_on: false }, { window_open: false }, { lcd_name: null }, { pump_on: false }]) {
     const off = await send("esp32-08", patch);
     expect([patch, off.status, off.methods]).toEqual([patch, 200, ["PATCH"]]);
   }

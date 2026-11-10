@@ -70,6 +70,7 @@
 | 추가 LED 조명 | **GPIO 18** | `LED2_PIN` | `devices.led_on` — 네오픽셀 스트립(GPIO4)과 **동시에** on/off |
 | 환기팬 | **GPIO 19** | `FAN_PIN` | `devices.fan_on` — 연속 동작 토글 |
 | 워터펌프 | **GPIO 23** | `PUMP_PIN` | `devices.pump_on` — **1회 급수 시퀀스** (아래 참고) |
+| 창문 서보 MG90S (자체 키트) | **GPIO 26** | `WINDOW_PIN` | `devices.window_open` — 열기·닫기 각도(`WINDOW_OPEN_DEG`·`WINDOW_CLOSED_DEG`). 빨강 5V·갈색 GND·주황 신호 |
 
 > **펌프 1회 급수 방식:** `pump_on=true`를 폴링에서 감지하면 펌프를
 > `PUMP_RUN_MS`(기본 4초) 동안 켰다 끄고, 보드가 **스스로 Supabase에

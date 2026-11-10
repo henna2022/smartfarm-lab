@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     if (await overLimit(`readings:${ctx.institution.id}:${ctx.room}`, 60, 40)) return fail("RATE_LIMITED", 429);
     const [device] = await rows<{ id: string }>(
       `devices?institution_id=eq.${ctx.institution.id}&room=eq.${ctx.room}` +
-        `&select=id,led_on,fan_on,pump_on,lcd_name,probe_pin,auto_on,light_th,hum_th,soil_th,updated_at`,
+        `&select=id,led_on,fan_on,pump_on,window_open,lcd_name,probe_pin,auto_on,light_th,hum_th,soil_th,updated_at`,
     );
     if (!device) return json({ device: null, readings: [], live: false });
     const readings = await rows<{ created_at: string }>(

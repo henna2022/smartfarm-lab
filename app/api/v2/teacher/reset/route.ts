@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     await rows(`devices?${where}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ led_on: false, fan_on: false, pump_on: false, lcd_name: null, probe_pin: null, cmd_at: null,
+      body: JSON.stringify({ led_on: false, fan_on: false, pump_on: false, window_open: false, lcd_name: null, probe_pin: null, cmd_at: null,
         // 자동화 기준값도 기본값으로(구버전 초기화와 같음). 키트별 보정값(pump_run_ms·soil_*_raw)은 그대로
         auto_on: false, light_th: 40, hum_th: 70, soil_th: 40 }),
     });

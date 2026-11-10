@@ -86,6 +86,11 @@
 #else
 #define PUMP_RUN_MS 4000
 #endif
+// 창문 서보 (MG90S, 자체 키트) — 신호 GPIO 26, 빨강 5V·갈색 GND(ESP32 GND 와 공통). 서보가 없는 키트는 이 세 줄을 지운다.
+// 26번은 GPIO 탐구의 「반응 없는 핀」 자리다. 창문 키트는 펌웨어가 26번 탐구 펄스를 건너뛰어 탐구 정답(반응 없음)은 그대로다
+#define WINDOW_PIN        26
+#define WINDOW_CLOSED_DEG 0    // 닫힘 각도 — 케이스 경첩에 달고 실물로 맞춘다
+#define WINDOW_OPEN_DEG   90   // 열림 각도
 // (선택) 급수 후 쿨다운(ms) — 미정의 시 main.cpp 기본값 55000(55초) 사용.
 // 쿨다운 중 pump_on=true 는 급수 없이 플래그만 리셋됨(물넘침 방지).
 // 앱측 클라이언트 쿨다운(60초)보다 짧게 유지할 것 — 근거는 main.cpp 주석 참고.

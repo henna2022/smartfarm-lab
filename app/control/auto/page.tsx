@@ -3,6 +3,7 @@
 // ━━━ STEP 4 — 미니 캡스톤 자동화 ━━━
 //   ▸ 학생은 기준값 세 개와 자동화 스위치만 바꿔 저장한다. 판단은 보드가 직접 한다
 //     (firmware/src/main.cpp autoStep: 밝기 < 기준 → LED, 습도 > 기준 → 환기팬, 흙 수분 < 기준 → 펌프 4초(1·6·9·14번은 10초, lib/automation pumpRunMs) 후 180초 쉼).
+//     창문 키트(신버전 키트 행에 window_open 이 있을 때)는 창문이 환기팬과 함께 여닫혀, 습도 규칙 카드에 창문도 보인다.
 //   ▸ 실물 모드: 내 방 보드(esp32-NN)의 최근 측정값이 120초 안에 있으면. 2초마다 측정값(밝기·습도·흙 수분과
 //     보드가 실제로 한 일)을 읽는다(lib/automation fetchAutoState).
 //   ▸ 체험 모드: 보드가 조용하거나 DB 에 닿지 못하면. 가짜 값과 lib/automation decide()(펌웨어와 같은 규칙)로 흐름을 보여 준다.
@@ -13,7 +14,7 @@
 //     교실 불을 꺼도 밝기가 기준 아래로 떨어질지 몰라, LED 같은 실물 반응을 조건으로 쓰지 않는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Lightbulb, Fan, Droplets, RadioTower, FlaskConical, RotateCcw, Bot } from "lucide-react";
+import { Lightbulb, Fan, Droplets, RadioTower, FlaskConical, RotateCcw, Bot, PanelTopOpen } from "lucide-react";
 import { useRoom, useRoomState, safeGet, safeSet, safeRemove } from "@/lib/sim";
 import { eduConfigured, DeviceApiError, teacherOnlyText, pumpRefusalText } from "@/lib/eduSupabase";
 import {
@@ -118,6 +119,7 @@ interface Live {
   soil: number | null;
   led: boolean;
   fan: boolean;
+  window: boolean | null; // 창문 열림(창문 키트가 아니면 null)
   lastPumpAt: number | null; // 마지막으로 펌프가 돈 시각(ms)
   ageSec: number | null; // 실물 측정값이 몇 초 전 것인가
 }
@@ -128,12 +130,14 @@ const RULES = [
   { key: "soil_th", sense: "soil", Icon: Droplets },
 ] as const;
 
-function ruleText(lang: Lang, key: keyof Thresholds, n: number, pumpSec: number) {
+function ruleText(lang: Lang, key: keyof Thresholds, n: number, pumpSec: number, win: boolean) {
   switch (key) {
     case "light_th":
       return pick(lang, `밝기가 ${n}%보다 어두우면 LED를 켜요`, `If brightness is below ${n}%, turn the LED on`);
     case "hum_th":
-      return pick(lang, `습도가 ${n}%보다 높으면 환기팬을 돌려요`, `If humidity is above ${n}%, run the fan`);
+      return win
+        ? pick(lang, `습도가 ${n}%보다 높으면 환기팬을 돌리고 창문을 열어요`, `If humidity is above ${n}%, run the fan and open the window`)
+        : pick(lang, `습도가 ${n}%보다 높으면 환기팬을 돌려요`, `If humidity is above ${n}%, run the fan`);
     case "soil_th":
       return pick(lang, `흙 수분이 ${n}%보다 낮으면 물을 ${pumpSec}초 줘요`, `If soil moisture is below ${n}%, water for ${pumpSec} s`);
   }
@@ -182,7 +186,7 @@ function AutoLab({
   const [saved, setSaved] = useState<AutoSettings>({ auto_on: false, ...AUTO_DEFAULTS });
   const [draft, setDraft] = useState<AutoSettings>({ auto_on: false, ...AUTO_DEFAULTS });
   const loaded = useRef(!real); // 실물은 보드 행을 처음 읽었을 때 draft 를 맞춘다
-  const [live, setLive] = useState<Live>({ light: null, hum: null, soil: null, led: false, fan: false, lastPumpAt: null, ageSec: null });
+  const [live, setLive] = useState<Live>({ light: null, hum: null, soil: null, led: false, fan: false, window: null, lastPumpAt: null, ageSec: null });
   const [pollFails, setPollFails] = useState(0);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -213,13 +217,16 @@ function AutoLab({
           let lastPumpAt = prev.lastPumpAt;
           for (const x of readings) if (x.pump_ran) lastPumpAt = Math.max(lastPumpAt ?? 0, Date.parse(x.created_at));
           if (!r) return { ...prev, lastPumpAt, ageSec: null };
+          // 예전 펌웨어 행은 실제 상태 칸이 비어 있다 → 명령값으로
+          const fan = r.fan_on ?? device?.fan_on ?? false;
           return {
             light: r.light,
             hum: r.hum,
             soil: r.soil,
-            // 예전 펌웨어 행은 실제 상태 칸이 비어 있다 → 명령값으로
             led: r.led_on ?? device?.led_on ?? false,
-            fan: r.fan_on ?? device?.fan_on ?? false,
+            fan,
+            // 창문은 측정값에 칸이 없다. 자동화 중에는 키트가 환기팬과 함께 여닫으니 팬 상태, 아니면 명령값
+            window: typeof device?.window_open === "boolean" ? (device.auto_on ? fan : device.window_open) : null,
             lastPumpAt,
             ageSec: readingAgeSec(r.created_at),
           };
@@ -258,7 +265,7 @@ function AutoLab({
         s.act = { ...s.act, led: false, fan: false };
       }
       setNow(t);
-      setLive({ light, hum: SIM_HUM, soil: Math.round(s.soil), led: s.act.led, fan: s.act.fan, lastPumpAt: s.act.lastPumpAt, ageSec: 0 });
+      setLive({ light, hum: SIM_HUM, soil: Math.round(s.soil), led: s.act.led, fan: s.act.fan, window: null, lastPumpAt: s.act.lastPumpAt, ageSec: 0 });
     };
     step();
     const t = setInterval(step, 2000);
@@ -403,7 +410,7 @@ function AutoLab({
                   </p>
                 </div>
                 <label className="flex flex-1 flex-col justify-end gap-2 border-t border-brd pt-5">
-                  <span className="text-sm leading-relaxed font-bold md:min-h-12">{ruleText(lang, key, draft[key], pumpRunMs(room) / 1000)}</span>
+                  <span className="text-sm leading-relaxed font-bold md:min-h-12">{ruleText(lang, key, draft[key], pumpRunMs(room) / 1000, live.window != null)}</span>
                   <input
                     type="range"
                     min={0}
@@ -420,8 +427,16 @@ function AutoLab({
                     <Icon className={`w-4 h-4 ${actOn || (actOn == null && (justWatered || resting)) ? "text-g1" : "text-txt3"}`} aria-hidden="true" />
                     {actName}
                   </span>
-                  <span className={`rounded-lg px-2.5 py-1.5 text-sm font-bold tabular-nums ${actOn || (actOn == null && (justWatered || resting)) ? "bg-g5 text-g1" : "text-txt3"}`} data-testid={`act-${sense}`}>
-                    {actOn == null ? pumpText : onOff(actOn)}
+                  <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                    <span className={`rounded-lg px-2.5 py-1.5 text-sm font-bold tabular-nums ${actOn || (actOn == null && (justWatered || resting)) ? "bg-g5 text-g1" : "text-txt3"}`} data-testid={`act-${sense}`}>
+                      {actOn == null ? pumpText : onOff(actOn)}
+                    </span>
+                    {key === "hum_th" && live.window != null && (
+                      <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-bold ${live.window ? "bg-g5 text-g1" : "text-txt3"}`} data-testid="act-window">
+                        <PanelTopOpen className="w-4 h-4" aria-hidden="true" />
+                        {live.window ? pick(lang, "창문 열림", "Window open") : pick(lang, "창문 닫힘", "Window closed")}
+                      </span>
+                    )}
                   </span>
                 </div>
                 {sense === "light" && oldFw && (
