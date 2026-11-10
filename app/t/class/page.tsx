@@ -124,7 +124,7 @@ function Management({ institution, onReset }: { institution: Institution; onRese
       </p>
       <dialog ref={firstDialog} aria-labelledby="reset-first-title" className={dialogClass}>
         <h2 id="reset-first-title" className="text-base font-bold">
-          오늘 점수·대결·측정값을 지울까요?
+          이 기관의 점수·대결·측정값을 모두 지울까요?
         </h2>
         <div className="mt-7 flex justify-end gap-3">
           <button autoFocus type="button" className={secondary} onClick={() => firstDialog.current?.close()}>

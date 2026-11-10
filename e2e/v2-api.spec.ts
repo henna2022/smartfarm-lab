@@ -274,6 +274,7 @@ test("v2 선생님: 로그인 없으면 401, 다른 기관 자리 코드·초기
     expect((await post({ institution: A, confirm: "RESET" })).status).toBe(200);
     const writes = db.calls.slice(n).filter((c) => c.method === "DELETE" || c.method === "PATCH");
     expect(writes).toHaveLength(4);
+    expect(writes[0].method).toBe("PATCH"); // 키트 정지가 지우기보다 먼저
     for (const w of writes) expect(w.path).toContain(`institution_id=eq.${A}`);
     expect(writes.find((w) => w.method === "PATCH")!.body).toMatchObject({ auto_on: false, light_th: 40, hum_th: 70, soil_th: 40 });
 
@@ -563,6 +564,11 @@ test("H5 구버전 /api/device·/api/score: 신버전 DB 가 설정된 배포에
     expect(body.indexOf("legacyWritesOff()")).toBeGreaterThan(0);
     expect(body.indexOf("legacyWritesOff()")).toBeLessThan(body.indexOf("sameOrigin(req)"));
     expect(body).toContain('"MOVED_TO_V2" }, { status: 410 }');
+  }
+  // 구버전 DB 에 쓰는 나머지 셋(대결·초기화·검토 시간)도 POST 첫 줄에서 꺼진다. 신버전 배포에 EDU_* 가 잘못 들어가도 기본 비밀번호(4300)로 열리지 않게
+  for (const f of ["app/api/battle/route.ts", "app/api/reset/route.ts", "app/api/tune-limit/route.ts"]) {
+    const post = readFileSync(f, "utf-8").split("export async function POST")[1];
+    expect(post.split("\n")[1]).toContain("if (legacyWritesOff()) return");
   }
 });
 

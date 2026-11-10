@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, createRateLimiter, pinFromEnv } from "@/lib/rateLimit";
+import { clientIp, createRateLimiter, legacyWritesOff, pinFromEnv } from "@/lib/rateLimit";
 import { AUTO_DEFAULTS } from "@/lib/automation";
 import type { ResetTarget, ResetCode } from "./types";
 
@@ -118,6 +118,7 @@ async function countDirtyDevices(): Promise<number> {
 }
 
 export async function POST(req: NextRequest) {
+  if (legacyWritesOff()) return NextResponse.json({ error: "MOVED_TO_V2" }, { status: 410 }); // 신버전 배포에서는 꺼진다(lib/rateLimit legacyWritesOff)
   if (!EDU_URL || !ANON_KEY) {
     return NextResponse.json({ error: "NOT_CONFIGURED" }, { status: 503 });
   }

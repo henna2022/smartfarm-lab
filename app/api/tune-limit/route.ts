@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 // 상대 경로로 부른다: e2e(Node, battle.spec)가 이 라우트를 직접 부르는데 「@/」 별칭을 풀지 못한다(battle/route.ts 와 같다)
-import { clientIp, createRateLimiter, pinFromEnv, sameOrigin } from "../../../lib/rateLimit";
+import { clientIp, createRateLimiter, legacyWritesOff, pinFromEnv, sameOrigin } from "../../../lib/rateLimit";
 import { readBody } from "../../../lib/tokenHash";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -57,6 +57,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (legacyWritesOff()) return json({ error: "MOVED_TO_V2" }, 410); // 신버전 배포에서는 꺼진다(lib/rateLimit legacyWritesOff)
   if (!sameOrigin(req)) return json({ error: "BAD_ORIGIN" }, 403);
   if (!EDU_URL) return json({ error: "NOT_CONFIGURED" }, 503);
   const body = await readBody(req);

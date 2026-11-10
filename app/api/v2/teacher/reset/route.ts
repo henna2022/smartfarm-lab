@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     if (await overLimit(`reset:${id}`, 60, 3)) return fail("RATE_LIMITED", 429);
     const where = `institution_id=eq.${id}`;
     const del = (t: string) => rows(`${t}?${where}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-    await Promise.all([del("room_scores"), del("battle_scores"), del("sensor_readings")]);
+    // 키트를 먼저 멈춘다. 지우기가 도중에 실패해도 자동화·펌프 명령이 켜진 채 남지 않게
     await rows(`devices?${where}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
         // 자동화 기준값도 기본값으로(구버전 초기화와 같음). 키트별 보정값(pump_run_ms·soil_*_raw)은 그대로
         auto_on: false, light_th: 40, hum_th: 70, soil_th: 40 }),
     });
+    await Promise.all([del("room_scores"), del("battle_scores"), del("sensor_readings")]);
     return json({ ok: true });
   });
 }

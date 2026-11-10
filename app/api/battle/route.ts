@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 // 상대 경로로 부른다: e2e(Node, battle.spec)가 이 라우트를 직접 부르는데 「@/」 별칭을 풀지 못한다(room-code/route.ts 와 같다)
-import { clientIp, createRateLimiter, sameOrigin } from "../../../lib/rateLimit";
+import { clientIp, createRateLimiter, legacyWritesOff, sameOrigin } from "../../../lib/rateLimit";
 import { readBody } from "../../../lib/tokenHash";
 import { TEST_COOKIE, validTestCookie } from "../../../lib/testModeCookie";
 import { BATTLE_MAX, checkBattle } from "./check";
@@ -76,6 +76,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (legacyWritesOff()) return json({ error: "MOVED_TO_V2" }, 410); // 신버전 배포에서는 꺼진다(lib/rateLimit legacyWritesOff)
   if (!sameOrigin(req)) return json({ error: "BAD_ORIGIN" }, 403);
   const bad = guard(req);
   if (bad) return bad;
