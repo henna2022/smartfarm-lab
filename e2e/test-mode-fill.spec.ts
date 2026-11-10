@@ -49,6 +49,14 @@ const EXPECTED_KEYS = [
   "sensor.selectSql",
 ].sort();
 
+test("A-0. 견본 키 smartfarmlab 은 16자 미만이어도 통과, 다른 짧은 값은 막힌다", async () => {
+  const { checkEnvLine } = await import("../app/control/weather/checkEnvLine");
+  expect(checkEnvLine("KMA_SERVICE_KEY=smartfarmlab")).toEqual({ ok: true, value: "smartfarmlab" });
+  expect(checkEnvLine("KMA_SERVICE_KEY=SMARTFARMLAB").ok).toBe(true);
+  expect(checkEnvLine("KMA_SERVICE_KEY=smartfarm").ok).toBe(false);
+  expect(checkEnvLine("kma_service_key=smartfarmlab").ok).toBe(false); // 이름 규칙은 그대로
+});
+
 test("A. 정답표 검사기 통과 — TEST_ANSWERS 전 항목이 실제 검사기를 통과한다", async () => {
   const { TEST_ANSWERS } = await import("../app/api/test-mode/answers");
   const sub = (s: string) => s.replace("{device}", DEVICE);
