@@ -117,11 +117,11 @@ for (const room of [7, 40]) {
     await expect(page.getByRole("status").filter({ hasText: `${room}번 방` })).toBeVisible();
     await page.getByRole("link", { name: "실습 시작", exact: true }).click();
     await expect(page).toHaveURL(/\/control$/);
-    await expect(page.getByText(`${room}번 방 · 보드 esp32-${String(room).padStart(2, "0")}`).first()).toBeVisible();
+    await expect(page.getByText(`${room}번방 • 보드 ESP32-${String(room).padStart(2, "0")}`).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "1번 방", exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => [localStorage.getItem("sfl:lab:code"), localStorage.getItem("dg_sim_room")])).toEqual(["hana", String(room)]);
     await page.goto("/control?room=1");
-    await expect(page.getByText(`${room}번 방 · 보드 esp32-${String(room).padStart(2, "0")}`).first()).toBeVisible();
+    await expect(page.getByText(`${room}번방 • 보드 ESP32-${String(room).padStart(2, "0")}`).first()).toBeVisible();
   });
 }
 

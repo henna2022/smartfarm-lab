@@ -170,7 +170,7 @@ test("AI 성능 대결: 내 두 모델이 시험지를 한 장씩 풀고, 판정
   });
   await seedModels(page, { leaf: [10, 0], ripeness: [0, 0, 10] });
   await page.goto("/control/battle");
-  await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI 성능 대결", level: 2 })).toBeVisible();
   await skipIfNoDb(page);
   await expect(page.getByText("잎 모델 · 준비됨")).toBeVisible();
   await expect(page.getByText("딸기 모델 · 준비됨")).toBeVisible();
@@ -279,7 +279,7 @@ test("AI 성능 대결: STEP 4 전에는 잠김 · 자리 코드 전·모델이 
     if (res.request().resourceType() === "script") scripts.push(await res.text().catch(() => ""));
   });
   await page2.goto("/control/battle");
-  await expect(page2.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+  await expect(page2.getByRole("heading", { name: "AI 성능 대결", level: 2 })).toBeVisible();
   await skipIfNoDb(page2);
   await expect(page2.getByText("딸기 모델 · 없음")).toBeVisible();
   await expect(page2.getByRole("button", { name: "대결 시작" })).toBeDisabled();
@@ -436,7 +436,7 @@ test("AI 성능 대결 설명: 규칙·판단보류 기준이 점수에 주는 �
   await openBattlePage(page);
   await page.route("**/api/tune-limit", (route) => route.fulfill({ json: { minutes: 10 } }));
   await page.goto("/control/battle/intro");
-  await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI 성능 대결", level: 2 })).toBeVisible();
   await expect(page.getByText("잎 사진 10장과 딸기 사진 9장이에요. 학습 견본에 없는 사진이에요.")).toBeVisible();
   await expect(page.getByText("190점을 100점 만점으로 환산해 소수 둘째 자리까지 보여요.", { exact: false })).toBeVisible();
   await expect(page.getByText("틀릴 사진이 보류되면 0점 대신 7점, 맞힐 사진이 보류되면 10점 대신 7점이에요.", { exact: false })).toBeVisible();
