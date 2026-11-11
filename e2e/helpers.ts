@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { ExamMode } from "../lib/examScore";
 
@@ -35,6 +35,33 @@ export async function enableTestMode(page: Page, pin: string) {
   await page.getByRole("button", { name: "테스트 모드 켜기" }).click();
   await expect(page.getByText("이 PC는 테스트 모드가 켜져 있습니다.")).toBeVisible();
   if (back.startsWith("http")) await page.goto(back);
+}
+
+/** 테스트 모드를 켜려면 서버에 서명 비밀(EDU_TEST_SECRET)이 있어야 한다. 없으면 켜기가 503(NO_SECRET)이라 
+ *  켜기가 필요한 시험은 건너뛴다. 올바른 비밀번호로 켜 보니 틀린 시도 한도에는 걸리지 않고, 바로 끄므로 이 시험의 브라우저에 켜진 상태를 남기지 않는다. */
+export async function skipWithoutTestSecret(page: Page, pin: string) {
+  const res = await page.request.post("/api/test-mode", { data: { pin } });
+  await page.request.post("/api/test-mode", { data: { off: true } }); // 켜진 채 두면 /teacher 에 비밀번호 칸이 없어 enableTestMode 가 막힌다
+  test.skip(res.status() === 503, "서버에 EDU_TEST_SECRET 이 없어 테스트 모드를 켤 수 없는 빌드");
+}
+
+/** 이 빌드에 교육용 Supabase 주소·키가 들어 있는가. 빌드에 박혀서 실행기의 환경변수로는 알 수 없다(E2E_BASE_URL 로 다른 서버를 볼 수도 있다).
+ *  /teacher 는 설정된 빌드면 방 점수 표를 읽고, 아니면 「설정되지 않은 빌드」 안내를 띄운다. 읽기만 한다. */
+export async function eduBuildConfigured(page: Page): Promise<boolean> {
+  const probe = await page.context().newPage();
+  let requested = false;
+  await probe.route("**/rest/v1/room_scores**", (route) => {
+    requested = true;
+    return route.fulfill({ json: [] });
+  });
+  try {
+    await probe.goto("/teacher");
+    const unconfigured = probe.getByText("교육용 데이터베이스가 설정되지 않은 빌드예요", { exact: false });
+    await expect.poll(async () => requested || await unconfigured.isVisible()).toBe(true);
+    return requested;
+  } finally {
+    await probe.close();
+  }
 }
 
 // ━━━ STEP 3 공용 헬퍼 — 어떤 환경에서든 "체험 모드 · 전원 꺼짐" 상태로 진입 ━━━
@@ -151,6 +178,11 @@ export async function passWebcamStep(page: Page) {
   }
   await expect(unlocked).toBeVisible();
 }
+
+/** 위쪽 진행 띠(ProgressBadge)에서 그 STEP 이 완료로 표시됐는가. 띠에는 「STEP 3」「IoT 센서 연결」과 낭독용 「완료」/「미완료」가 따로 적힌다.
+ *  name: 띠에 적힌 이름(날씨 연결·AI 비전 학습·IoT 센서 연결·자동화).「미완료」는 걸리지 않는다. */
+export const stationDone = (page: Page, name: string) =>
+  page.locator(".lab-upper-step").filter({ hasText: new RegExp(`${name}\\s*완료`) });
 
 export const WRITE_PATHS = ["**/api/score", "**/api/battle", "**/api/device", "**/api/reset", "**/api/tune-limit"];
 

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { blockWrites, lockRoom, seedModels } from "./helpers";
+import { blockWrites, enterPersonal, lockRoom, seedModels } from "./helpers";
 
 const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
@@ -24,7 +24,7 @@ test("배포 교육자료: 학교 카메라의 지수·신뢰도 설명과 최�
   // Deliberately seeded weights test UI wording, not model quality.
   await seedModels(page, { ripeness: [0, 0, 10] });
   await page.goto("/control/transfer");
-  await page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true }).click();
+  await page.getByRole("button", { name: "딸기 익음 · 3단계 분류", exact: true }).click();
   await page.getByRole("button", { name: "딸기 모델로 카메라 판정하기", exact: true }).click();
   await expect(page.getByText("딸기 익음 모델로만 판정해요.", { exact: true })).toBeVisible();
   await expect(page.getByText(/신뢰도는 모델이 낸 분류 점수/)).toBeVisible();
@@ -35,6 +35,7 @@ test("배포 교육자료: 학교 카메라의 지수·신뢰도 설명과 최�
 
 test("배포 교육자료: 개인 AI·Python의 학습 범위와 점수 해석", async ({ page }) => {
   await blockWrites(page);
+  await enterPersonal(page); // 개인 학습 화면은 키트 연결코드로 연 세션이 있어야 열린다
   await page.addInitScript(() => localStorage.setItem("smartfarm_personal_v1", JSON.stringify({ plant: { cropId: "strawberry", stageId: "unknown" } })));
   await page.goto("/learn/confidence");
   await expect(page.getByText(/실제로 맞을 확률이 90%라고 보장하지 않아요/)).toBeVisible();

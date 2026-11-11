@@ -14,7 +14,8 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # shard 2 는 STEP 2 학습 시험(smoke)이 몰려 설치·빌드 7분 뒤 시험 69개 중 57개째에서 30분이 다 찼다(2026-11-10 run 42814943991, 취소됨)
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

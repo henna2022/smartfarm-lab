@@ -58,7 +58,7 @@ for (const mode of ["leaf", "ripeness"] as const) {
     const finalRequests: string[] = [];
     page.on("request", r => { if (/\/final-exam\/.*\.jpg/.test(r.url())) finalRequests.push(r.url()); });
     await page.goto("/control/transfer");
-    if (mode === "ripeness") await page.getByRole("button", { name: "딸기 익음 (3단계)", exact: true }).click();
+    if (mode === "ripeness") await page.getByRole("button", { name: "딸기 익음 · 3단계 분류", exact: true }).click();
     for (const name of mode === "leaf" ? ["건강한 잎", "병해 잎"] : ["덜 익음", "반쯤 익음", "다 익음"]) {
       const load = page.getByRole("button", { name: name + " 견본 불러오기", exact: true });
       await expect(load).toBeEnabled({ timeout: 120_000 }); await load.click();
