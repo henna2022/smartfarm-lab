@@ -2275,7 +2275,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   });
 
   test("13. STEP 2 ① — 학생이 올린 사진이 학습 데이터로 들어간다", async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000); // 느린 CI 러너에서 사진 임베딩이 한 번 60초를 넘겼다(run 42938757740)
     await lockRoom(page);
     await page.goto("/control/transfer");
     await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({
@@ -2294,7 +2294,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       "public/train-samples/healthy/healthy_02.jpg",
       "public/train-samples/healthy/healthy_03.jpg",
     ]);
-    await expect(healthyCard.getByText("3장")).toBeVisible({ timeout: 60_000 });
+    await expect(healthyCard.getByText("3장")).toBeVisible({ timeout: 120_000 });
     // 출처 배지로 "내가 넣은 것"이 구분된다
     await expect(page.getByText("내", { exact: true })).toHaveCount(3);
 
@@ -2313,8 +2313,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await fileInputs
       .first()
       .setInputFiles(["public/train-samples/healthy/healthy_04.jpg"]);
-    await expect(healthyCard.getByText("4장", { exact: true })).toBeVisible({ timeout: 60_000 });
-    await expect(fileInputs.nth(1)).toBeEnabled({ timeout: 60_000 });
+    await expect(healthyCard.getByText("4장", { exact: true })).toBeVisible({ timeout: 120_000 });
+    await expect(fileInputs.nth(1)).toBeEnabled({ timeout: 120_000 });
     await fileInputs.nth(1).setInputFiles([
       "public/train-samples/diseased/blight_01.jpg",
       "public/train-samples/diseased/blight_02.jpg",
@@ -2322,7 +2322,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       "public/train-samples/diseased/wilt_01.jpg",
     ]);
     await expect(page.getByRole("button", { name: "다음" })).toBeEnabled({
-      timeout: 60_000,
+      timeout: 120_000,
     });
   });
 
