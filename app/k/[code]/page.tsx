@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { getRoomSession, type RoomSession } from "@/lib/v2/roomSession";
 import { startLab, leaveLab, expireLab, getLabCode } from "@/lib/v2/labMode";
+import { refreshClassHours } from "@/lib/v2/classHours";
 import { primary, secondary, StudentFrame, useInstitution } from "../_ui";
 
 export default function EnterPage() {
@@ -16,8 +17,10 @@ export default function EnterPage() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const current = getRoomSession(code);
-    if (current) startLab(code);
-    else if (getLabCode() === code) expireLab(code);
+    if (current) {
+      startLab(code);
+      void refreshClassHours(); // STEP 화면을 처음 열 때부터 수업 판에 맞는 단계로
+    } else if (getLabCode() === code) expireLab(code);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 오늘 방 토큰은 하이드레이션 뒤 브라우저 저장소에서 읽는다
     setSession(current);
     // 저장소 확인 전에는 시작 동작을 막는다.

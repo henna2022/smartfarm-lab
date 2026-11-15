@@ -7,6 +7,7 @@ import { ROOMS, Station, TEACHER_ROOM, useRoom, useRoomState, completedCount, sa
 import { diagCellText, noteDisplay, REGION_EN, SKY_EN, WIZARD_LABELS, wizardLabel } from "./displayMaps";
 import { LabShell, SupabasePanel, RoomBadge, LangToggle } from "./shared";
 import { TeacherCheckButton } from "./teacherCheck";
+import { useClassHours, useShortClass } from "@/lib/v2/classHours";
 import { useLang, fmtTime, pick } from "@/lib/lang";
 import {
   CloudSun,
@@ -287,6 +288,8 @@ function subscribeHubProgress(check: () => void) {
 
 function HubSubSteps({ room, station, sensorMode }: { room: string; station: Station; sensorMode: "real" | "virtual" }) {
   const lang = useLang();
+  const hours = useClassHours();
+  const short = useShortClass(); // transfer/page.tsx 위저드와 같은 답
   const snapshot = useSyncExternalStore(subscribeHubProgress, () => {
     const variant = station === "sensor" ? (safeGet(`dg_sensormode:${room}`) === "virtual" ? "virtual" : sensorMode) : undefined;
     const ripeness = station === "transfer" && safeGet(`dg_transfer_task:${room}`) === "ripeness";
@@ -297,7 +300,8 @@ function HubSubSteps({ room, station, sensorMode }: { room: string; station: Sta
   let position: { i?: number; done?: string[] } = {};
   try { position = JSON.parse(saved.raw ?? "{}") ?? {}; } catch { /* Corrupt saved progress starts at step one, just like StepWizard. */ }
   if (station === "auto") return <div className="lab-substep-list"><Link href="/control/auto" className="lab-substep-name is-current">{pick(lang, "자동화 규칙 · 밝기 · 습도 · 흙 수분", "Automation rules · Light · Humidity · Soil moisture")}</Link></div>;
-  const keys = station === "sensor" ? saved.variant === "real" ? ["board", "lcd", "gpio", "measure", "control", "sql"] : ["power", "measure", "detective", "sql"] : Object.keys(WIZARD_LABELS[station]).filter(key => !saved.ripeness || !["quality", "threshold", "diagnose", "bias"].includes(key));
+  // STEP 2 목록은 transfer/page.tsx 위저드와 같은 규칙: 딸기·2시간판은 실험 단계 빼기, 파이썬은 4시간판 잎 모드만
+  const keys = station === "sensor" ? saved.variant === "real" ? ["board", "lcd", "gpio", "measure", "control", "sql"] : ["power", "measure", "detective", "sql"] : Object.keys(WIZARD_LABELS[station]).filter(key => !((saved.ripeness || short) && ["quality", "threshold", "diagnose", "bias"].includes(key)) && (key !== "python" || (hours === 4 && !saved.ripeness)));
   const i = typeof position.i === "number" && Number.isFinite(position.i) ? Math.min(Math.max(0, Math.floor(position.i)), keys.length - 1) : 0;
   const doneKeys = Array.isArray(position.done) ? position.done : [];
   return <ol className="lab-substep-list">{keys.map((key, index) => {

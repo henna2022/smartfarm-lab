@@ -25,6 +25,8 @@
 //   ▸ ⑤ 평가 후 방의 최고 검증 정확도를 room_scores 에 upsert — 테이블이 없는 DB는
 //     조용히 건너뛴다 (lib/eduSupabase.ts 의 기능 감지 패턴).
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useClassHours, useShortClass } from "@/lib/v2/classHours";
 import {
   useRoom,
   useRoomState,
@@ -130,8 +132,11 @@ const transferWizardKey = (room: string, task: TaskKey) => {
   const k = wizardKey("transfer", room);
   return k && task === "ripeness" ? `${k}:ripeness` : k;
 };
-// 데이터 실험 단계 — 시간상 잎 모드에서만 한다(딸기는 ①~⑤ 뒤 바로 카메라 판정)
+// 데이터 실험 단계 — 시간상 잎 모드에서만 한다(딸기는 ①~⑤ 뒤 바로 카메라 판정).
+// 2시간판(lib/v2/classHours useShortClass)은 잎 모드에서도 빼고 ⑤ 시험 평가 뒤 바로 카메라 판정. 내용은 강사 시연으로
 const LEAF_ONLY_STEPS = new Set(["quality", "threshold", "diagnose", "bias"]);
+// 4시간판 「파이썬」 단계. Pyodide·예제 사진은 이 단계를 열 때만 받는다
+const PythonStep = dynamic(() => import("./PythonStep"), { ssr: false });
 
 const HOLD_LABEL_EN = "Hold judgment";
 /** 화면에 보여줄 판단보류 문구만 lang 을 따른다 (저장 값은 항상 HOLD_LABEL) */
@@ -682,6 +687,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   const CLASS_DEFS = taskDef.classes;
   const classNames = useMemo(() => CLASS_DEFS.map((c) => c.name), [CLASS_DEFS]);
   const isRipeness = task === "ripeness";
+  const hours = useClassHours();
+  const testMode = useTestMode();
+  const short = useShortClass(); // 2시간판. 테스트 모드 띠 「빠진 단계 보기」를 켠 강사 PC만 줄이지 않는다
   const [diagPercent, setDiagPercent] = useState<number | null>(null);
   // 마지막 진단이 학습 범위 밖이라 보류됐는지(보류 이유 문구를 고른다)
   const [diagOutOfScope, setDiagOutOfScope] = useState(false);
@@ -2749,7 +2757,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             ③(⑦의 히트맵 카드)과 같은 카드 문법. 슬라이더·프리셋 같은 새 입력 위젯은 만들지
             않는다 — 학생은 위 F3 코드 셀(또는 그 슬라이더 폴백)에 직접 값을 타이핑하고,
             그 결과를 train()이 자동으로 여기 한 행씩 쌓는다(학생이 따로 적지 않는다). */}
-        {!isRipeness && lossRuns.length > 0 && (
+        {!isRipeness && !short && lossRuns.length > 0 && (
           <div className="space-y-4">
             <h3 className="font-bold">{pick(lang, "실험 ④ · loss를 더 낮춰 보기", "Experiment 4: Push the loss lower")}</h3>
             <p className="text-sm text-label-neutral mb-4 flex items-start gap-1.5">
@@ -3258,7 +3266,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
 
             {/* F4(심화 · 전원 공통) — 내 혼동행렬 실측값으로 정밀도·재현율·F1을 코드로 직접 계산.
                 세 셀을 차례로 통과해야 "정밀도만으로는 놓친 병이 안 보인다"가 손에 잡힌다. */}
-            {evaluated && (
+            {evaluated && !short && (
               <div className="rounded-xl bg-sub-normal p-5 sm:p-6">
                 <h3 className="text-base font-bold mb-1 flex items-center gap-1.5">
                   <Lightbulb className="w-4 h-4 text-label-normal shrink-0" />
@@ -4500,6 +4508,23 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
           },
         ]),
 
+    // ── 4시간판: 파이썬으로 다시 학습 (잎 모드만, 「다음」 조건 없음) ──
+    ...(hours === 4 && !isRipeness
+      ? [
+          {
+            key: "python",
+            label: pick(lang, "파이썬", "Python"),
+            title: pick(lang, "파이썬으로 다시 학습하기", "Train again in Python"),
+            sub: pick(
+              lang,
+              "같은 잎 분류를 파이썬 코드로 학습하고, 학습하지 않은 사진 100장으로 시험해요",
+              "Train the same leaf classifier in Python, then test it on 100 photos it never saw"
+            ),
+            content: <PythonStep />,
+          },
+        ]
+      : []),
+
     // ── 마지막: 카메라 판정 — 선택한 모델만 판정 (잎·딸기 독립) ──
     {
       key: "camera",
@@ -4521,7 +4546,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         </div>
       ),
     },
-  ].filter((s) => !isRipeness || !LEAF_ONLY_STEPS.has(s.key));
+  ].filter((s) => !((isRipeness || short) && LEAF_ONLY_STEPS.has(s.key)));
   // 선택한 모델만 저장돼 있어도 새로고침 뒤 카메라 판정으로 이어 간다.
   if (modelAcc[task] != null)
     Object.assign(steps[steps.length - 2], { ready: true, nextLabel: pick(lang, "카메라 판정하기 ›", "Camera check ›") });
@@ -4533,7 +4558,6 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   //   ▸ ✓: 그 단계를 마친 데이터가 지금 있다. ② 는 내가 찍은 사진 수로 센다(거르기·카메라 고장으로 넘어가면 열리기만 한다).
   //   ▸ 위치: 처음 막힌 단계까지. 이 모드의 모델이 저장돼 있으면 ⑤부터의 단계는 그대로 둔다(저장 모델 안내·카메라 판정이 할 일을 말한다).
   //   ▸ 테스트 모드는 잠금을 다 푸니 손대지 않는다.
-  const testMode = useTestMode();
   const [wizRev, setWizRev] = useState(0);
   const [navTick, setNavTick] = useState(0);
   const wizBox = useRef<HTMLDivElement>(null);

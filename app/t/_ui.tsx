@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { accessToken, signOut, staffFetch, takeSessionFromUrl } from "@/lib/v2/staffSession";
 
-export type Institution = { id: string; code: string; name: string; room_count: number; role: string; tune_minutes?: number };
+export type Institution = { id: string; code: string; name: string; room_count: number; role: string; tune_minutes?: number; class_hours?: number };
 export type Me = { email: string; operator: boolean; institutions: Institution[] };
 export const primary =
   "inline-flex min-h-10 items-center justify-center rounded-lg bg-primary-normal px-4 py-2.5 text-sm font-semibold text-label-on-primary transition-colors hover:bg-primary-strong disabled:cursor-not-allowed disabled:bg-fill-normal disabled:text-label-neutral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-readable";

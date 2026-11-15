@@ -24,6 +24,8 @@ create table if not exists public.institutions (
 );
 -- 2026-11 R4: 사전·사후 문항 회차. 「실습 데이터 초기화」 때 1 늘려 같은 날 두 반이 같은 방 번호를 써도 섞이지 않게
 alter table public.institutions add column if not exists assess_run int not null default 1 check (assess_run >= 1);
+-- 2026-11 수업 판: 선생님이 「수업 현황」에서 고른다. 2 = 2시간판(STEP 2 실험 단계는 강사 시연), 3 = 기본, 4 = 4시간판(심화 단계)
+alter table public.institutions add column if not exists class_hours int not null default 3 check (class_hours in (2, 3, 4));
 
 create table if not exists public.operators (
   user_id uuid primary key references auth.users (id) on delete cascade

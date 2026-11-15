@@ -28,6 +28,7 @@ const disconnected = (room: Room, now: string) => room.kit !== null && elapsed(n
 
 function Management({ institution, onReset }: { institution: Institution; onReset: () => void }) {
   const [minutes, setMinutes] = useState(String(institution.tune_minutes ?? 5));
+  const [hours, setHours] = useState(String(institution.class_hours ?? 3));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -51,6 +52,23 @@ function Management({ institution, onReset }: { institution: Institution; onRese
       setStatus("검토 제한 시간을 저장했습니다.");
     } catch (e) {
       setError(errorMessage(e, { BAD_MINUTES: "3~15분을 입력해 주세요." }));
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+  async function saveHours(e: FormEvent) {
+    e.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      await request("/api/v2/teacher/class-hours", jsonBody("POST", { institution: institution.id, hours: Number(hours) }));
+      setStatus("수업 판을 저장했습니다. 학생 화면은 STEP을 새로 열 때 바뀝니다.");
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -83,6 +101,38 @@ function Management({ institution, onReset }: { institution: Institution; onRese
         관리
       </h2>
       <div className="grid items-end gap-6 md:grid-cols-2">
+        <form onSubmit={saveHours} className="max-w-sm md:col-span-2">
+          <label htmlFor="class-hours" className="text-sm font-semibold">
+            수업 판
+          </label>
+          <div className="flex items-end gap-3">
+            <select
+              id="class-hours"
+              value={hours}
+              disabled={busy}
+              aria-describedby="class-hours-help"
+              onChange={(e) => {
+                setHours(e.target.value);
+                setStatus("");
+              }}
+              className={input}
+            >
+              <option value="2">2시간판</option>
+              <option value="3">3시간판</option>
+              <option value="4">4시간판</option>
+            </select>
+            <button type="submit" disabled={busy} aria-busy={busy} className={`${primary} shrink-0`}>
+              저장
+            </button>
+          </div>
+          <p id="class-hours-help" className="mt-2 text-sm text-label-neutral">
+            {hours === "2"
+              ? "STEP 2 잎 모델의 데이터 실험 · 판단보류 실험 · 진단 · 편향 찾기를 학생 화면에서 뺍니다. 시연할 PC는 테스트 모드를 켜고 노란 띠의 「빠진 단계 보기」를 누릅니다."
+              : hours === "4"
+              ? "STEP 1 요청 주소 해부와 STEP 2 파이썬 학습 단계가 더해집니다."
+              : "모든 단계를 학생이 직접 합니다."}
+          </p>
+        </form>
         <form onSubmit={save} className="max-w-sm">
           <label htmlFor="tune-minutes" className="text-sm font-semibold">
             검토 제한 시간 (3~15분)

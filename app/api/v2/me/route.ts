@@ -16,7 +16,16 @@ export async function GET(req: NextRequest) {
     const list = ids.length
       ? await rows<{ id: string }>(`institutions?id=in.(${ids.join(",")})&select=id,code,name,crop_id,room_count,tune_minutes&order=name.asc`)
       : [];
+    // 수업 판은 따로 읽는다. schema.sql 의 class_hours 칸이 아직 없는 DB 에서도 로그인은 그대로 되게(그때는 3)
+    const hours = ids.length
+      ? await rows<{ id: string; class_hours: number }>(`institutions?id=in.(${ids.join(",")})&select=id,class_hours`).catch(() => [])
+      : [];
+    const hoursOf = new Map(hours.map((h) => [h.id, h.class_hours]));
     const role = new Map(s.memberships.map((m) => [m.institution_id, m.role]));
-    return json({ email: s.email, operator: s.operator, institutions: list.map((i) => ({ ...i, role: role.get(i.id) })) });
+    return json({
+      email: s.email,
+      operator: s.operator,
+      institutions: list.map((i) => ({ ...i, class_hours: hoursOf.get(i.id) ?? 3, role: role.get(i.id) })),
+    });
   });
 }

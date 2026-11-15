@@ -36,6 +36,7 @@ import { getLang, pick, setLang, useLang } from "@/lib/lang";
 import { getCrop, getCropLesson, GROWTH_STAGES } from "@/lib/crops";
 import { resetRoomFully } from "@/lib/resetLocal";
 import { getLabCode } from "@/lib/v2/labMode";
+import { setShowAllSteps, useClassHours, useShowAllSteps } from "@/lib/v2/classHours";
 import { LeftSideIcon, DesktopIcon, ResetIcon, TuneIcon, WholeWordIcon, MedalIcon, PlayIcon, RefreshIcon, CircleInfoIcon, ChevronDownIcon } from "./icons";
 
 const cell = (row: SimRow, key: string): unknown =>
@@ -342,6 +343,8 @@ export function TestModeBanner() {
 function TestModeBannerBody() {
   const lang = useLang();
   const answers = useTestAnswers();
+  const hours = useClassHours();
+  const showAll = useShowAllSteps();
   const [busy, setBusy] = useState(false);
   const [fillBusy, setFillBusy] = useState(false);
   const [fillFailed, setFillFailed] = useState(false);
@@ -394,6 +397,17 @@ function TestModeBannerBody() {
         >
           {pick(lang, "테스트 모드 끄기", "Turn test mode off")}
         </button>
+        {/* 2시간판에서 빠진 STEP 2 단계를 강사가 시연할 때만 켠다(lib/v2/classHours). 끄면 학생 화면과 같다 */}
+        {hours === 2 && (
+          <button
+            type="button"
+            aria-pressed={showAll}
+            onClick={() => setShowAllSteps(!showAll)}
+            className="text-xs font-bold text-label-neutral bg-white border border-line rounded-full px-3.5 py-1 hover:border-line"
+          >
+            {showAll ? pick(lang, "학생 화면처럼 보기", "View as students see it") : pick(lang, "빠진 단계 보기", "Show skipped steps")}
+          </button>
+        )}
       </p>
       {fillFailed && (
         <p className="max-w-[1200px] mx-auto mt-1 text-xs font-bold text-[#C0392B]">

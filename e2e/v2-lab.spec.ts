@@ -7,12 +7,13 @@ type Progress = { steps: { weather: boolean; ai: boolean; sensor: boolean; auto:
 type Fake = {
   calls: Call[]; blocked: string[]; kit: boolean; offline: boolean; progressStatus: number; device: Record<string, unknown>;
   assess: { pre: boolean; post: boolean }; assessOffline: boolean; // R4: 이번 회차에 냈는지, 제출이 끊기는지
+  hours: number; testMode: boolean; // 수업 판(institutions.class_hours), 이 PC 테스트 모드
 };
 const fixtures = new WeakMap<Page, Fake>();
 
 async function fakeApi(page: Page): Promise<Fake> {
   const fake: Fake = {
-    calls: [], blocked: [], kit: true, offline: false, progressStatus: 200, assess: { pre: true, post: true }, assessOffline: false,
+    calls: [], blocked: [], kit: true, offline: false, progressStatus: 200, assess: { pre: true, post: true }, assessOffline: false, hours: 3, testMode: false,
     device: { id: "hana-27", led_on: false, fan_on: false, pump_on: false, window_open: false, lcd_name: null, probe_pin: null,
       auto_on: false, light_th: 40, hum_th: 70, soil_th: 40, updated_at: new Date().toISOString() },
   };
@@ -40,7 +41,8 @@ async function fakeApi(page: Page): Promise<Fake> {
     switch (path) {
       case "/api/v2/institution": body = { code: "hana", name: "하나중학교", roomCount: 40 }; break;
       case "/api/v2/enter": body = { token: tokenFor((call.body as { room: number }).room) }; break;
-      case "/api/v2/teacher/test-mode": body = { on: false }; break;
+      case "/api/v2/teacher/test-mode": body = { on: fake.testMode }; break;
+      case "/api/v2/class-hours": body = { hours: fake.hours }; break;
       case "/api/v2/progress": status = fake.progressStatus; body = status === 200 ? { ok: true } : { error: "UPSTREAM_ERROR" }; break;
       case "/api/v2/readings": {
         if (fake.offline) return route.abort("internetdisconnected");
@@ -82,6 +84,28 @@ const reports = (fake: Fake) => fake.calls.filter((call) => call.path === "/api/
 
 test.beforeEach(async ({ page }) => { fixtures.set(page, await fakeApi(page)); });
 test.afterEach(async ({ page }) => { expect(fixtures.get(page)!.blocked, "구버전 DB·API·운영 주소 요청").toEqual([]); });
+
+// 수업 판: 2시간판은 잎 모드 06~09 를 빼고, 4시간판은 09 뒤에 파이썬 단계를 더한다(lib/v2/classHours)
+for (const [hours, chips] of [[2, 6], [3, 10], [4, 11]] as const) {
+  test(`수업 판 ${hours}시간: STEP 2 잎 모드 단계 ${chips}개`, async ({ page }) => {
+    fixtures.get(page)!.hours = hours;
+    await seed(page);
+    await page.goto("/control/transfer");
+    await expect(page.locator("nav.lab-wizard-nav li")).toHaveCount(chips);
+  });
+}
+
+test("수업 판 2시간: 테스트 모드 PC도 판을 따르고, 띠 「빠진 단계 보기」를 누른 PC만 06~09 가 다시 보인다", async ({ page }) => {
+  Object.assign(fixtures.get(page)!, { hours: 2, testMode: true });
+  await seed(page);
+  await page.goto("/control/transfer");
+  const chips = page.locator("nav.lab-wizard-nav li");
+  await expect(chips).toHaveCount(6);
+  await page.getByRole("button", { name: "빠진 단계 보기" }).click();
+  await expect(chips).toHaveCount(10);
+  await page.getByRole("button", { name: "학생 화면처럼 보기" }).click();
+  await expect(chips).toHaveCount(6);
+});
 
 for (const room of [7, 40]) {
   test(`/k 입장 → 실습 시작 → ${room}번 방 허브`, async ({ page }) => {

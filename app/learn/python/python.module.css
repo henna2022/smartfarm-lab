@@ -6,8 +6,11 @@
 .lab .editor{border:0;border-radius:0 0 12px 12px;background:var(--color-dark-bg);color:var(--color-dark-label)}
 .guide{background:var(--color-sub-normal)}
 .guide summary{color:var(--color-primary-strong);font-size:14px;font-weight:600}
-.output{background:var(--color-dark-bg);color:var(--color-dark-label)}
-.output summary{color:var(--color-dark-accent-light)}
+.lab .output{background:var(--color-dark-bg);color:var(--color-dark-label)}
+.lab .output summary{color:var(--color-dark-accent-light)}
+/* 코드 아래 버튼 줄(전역 .lab-code-actions 는 둘째 버튼부터 흰 글자): 보조 버튼은 바탕을 비워 어두운 줄 위에서 보이게.
+   .lab 을 앞에 붙인 건 STEP 2 위저드(.lab-wizard-content details)·전역 버튼 규칙보다 앞서게 하려는 것 */
+.lab :global(.lab-code-actions) > :global(.learn-secondary){background:transparent}
 .output pre,.error pre{font:13px/1.5 var(--font-mono),monospace}
 .status,.banner{background:var(--color-surface);border:1px solid var(--color-sub-normal);color:var(--color-label-subtitle)}
 .confirm{border-radius:12px}

@@ -8,6 +8,7 @@
 // ⚠ 학생 화면 문구 원칙: '연습이라' 류의 김 빼는 표현은 쓰지 않는다. 다만 ③ 카드는 학생 키로 연 것처럼
 //    말하지 않는다 — 노란 칸은 키가 주소에 들어가는 모습이고, 실제 요청은 수업 서버의 키로 간다(2026-10-22).
 import { useEffect, useRef, useState } from "react";
+import { useClassHours } from "@/lib/v2/classHours";
 import {
   CloudSun,
   Landmark,
@@ -321,8 +322,6 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
   );
 }
 
-// 2026-10-21 수업 길이로 끔. true 로 바꾸면 요청 URL 해부 셀과 응답 원문 보기가 다시 나온다
-const STEP1_DEEP_DIVE = false;
 
 type Phase = "idle" | "locating" | "fetching" | "sim";
 
@@ -331,6 +330,8 @@ const KMA_CLIENT_TIMEOUT_MS = 20_000;
 
 export default function WeatherStationPage() {
   const lang = useLang();
+  // 요청 URL 해부 셀과 응답 원문 보기는 4시간판에서만(2026-10-21 수업 길이로 껐던 것을 판별로 되살림, lib/v2/classHours)
+  const deepDive = useClassHours() === 4;
   const [room] = useRoom();
   useRequireRoom(); // 방 미배정이면 진입 화면(/control)으로
   const state = useRoomState(room);
@@ -1225,7 +1226,7 @@ export default function WeatherStationPage() {
             )}
 
             {/* F1: 응답 원문 보기 — 화면의 예쁜 숫자가 나온 원천을 학생이 직접 확인 */}
-            {STEP1_DEEP_DIVE && lastRawItems && (
+            {deepDive && lastRawItems && (
               <div className="bg-surface rounded-xl p-5">
                 <button
                   onClick={() => setShowRaw((v) => !v)}
@@ -1265,8 +1266,8 @@ export default function WeatherStationPage() {
 
             {/* F2(심화 · E-1 ②) — 요청 URL 해부: 위 코드 뷰의 진짜 주소를 네 부위로 잘라 직접 친다.
                 호출 성공 여부와 무관하게 연다 — 주소는 코드 뷰에 이미 떠 있고, 기상청이
-                잠시 응답하지 않는 날에도 이 실습만은 끊기지 않아야 한다. 지금은 STEP1_DEEP_DIVE 로 꺼 둠. */}
-            {STEP1_DEEP_DIVE && <UrlAnatomyCell room={room} lang={lang} />}
+                잠시 응답하지 않는 날에도 이 실습만은 끊기지 않아야 한다. 4시간판에서만 보인다. */}
+            {deepDive && <UrlAnatomyCell room={room} lang={lang} />}
 
             <SupabasePanel
               table="weather_cache"
