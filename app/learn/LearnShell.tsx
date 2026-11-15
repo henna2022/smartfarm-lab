@@ -42,13 +42,14 @@ export function LearnShell({ children, title = "나의 학습" }: { children: Re
   }, [choosing]);
   useEffect(() => { isStorageLimited(); }, []);
   if (entry !== "in") return entry === "gate" && !today ? <EntryGate onEntered={() => setEntry("in")} /> : <div className="learn-app" lang="ko" aria-busy="true" />;
-  const links = [{ href: "/", name: "나의 학습", Icon: LayoutDashboard }, { href: "/learn/kit", name: "내 키트 준비", Icon: Package }, { href: "/learn/journal", name: "학습 기록", Icon: NotebookPen }];
+  // 「나의 학습」은 /learn(= /). test·첫 화면 주소에서는 「/」가 다른 화면이라 /learn 으로 건다(lib/site.ts)
+  const links = [{ href: "/learn", name: "나의 학습", Icon: LayoutDashboard }, { href: "/learn/kit", name: "내 키트 준비", Icon: Package }, { href: "/learn/journal", name: "학습 기록", Icon: NotebookPen }];
   return <div className="learn-app" lang="ko">
     <a className="learn-skip" href="#learning-content">본문으로 바로가기</a>
     <aside className="learn-sidebar">
-      <Link href="/" className="learn-brand"><span className="brand-icon"><Sprout size={24} /></span><span>스마트팜 실습실<small>SMARTFARM LAB</small></span></Link>
+      <Link href="/learn" className="learn-brand"><span className="brand-icon"><Sprout size={24} /></span><span>스마트팜 실습실<small>SMARTFARM LAB</small></span></Link>
       <div className="workspace-label">나만의 작은 연구실</div>
-      <nav aria-label="개인 학습 메뉴">{links.map(({href,name,Icon}) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className={path === href ? "active" : ""}><Icon size={19}/>{name}{path === href && <ChevronRight size={15}/>}</Link>)}</nav>
+      <nav aria-label="개인 학습 메뉴">{links.map(({href,name,Icon}) => { const on = path === href || (href === "/learn" && path === "/"); return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={on ? "active" : ""}><Icon size={19}/>{name}{on && <ChevronRight size={15}/>}</Link>; })}</nav>
       <div className="sidebar-course"><span className="eyebrow">MY JOURNEY</span><Sprout size={25}/><strong>작은 실험이<br/>큰 가능성으로.</strong><p>나만의 속도로 한 단계씩<br/>스마트팜을 완성해 보세요.</p><div className="learn-progress"><span style={{width:`${progress.completed.length/LESSONS.length*100}%`}}/></div><small>{progress.completed.length} / {LESSONS.length} 미션 완료</small></div>
       <div className="sidebar-bottom"><button type="button" onClick={leave}><LogOut size={19}/><span>나가기<small>다른 코드로 들어가기</small></span><ChevronRight size={15}/></button><span>관찰하고, 연결하고, 성장하기.</span></div>
     </aside>

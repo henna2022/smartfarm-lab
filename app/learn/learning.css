@@ -107,62 +107,15 @@
 .entry-gate :is(input,button,a):focus-visible{outline:2px solid var(--color-primary-readable);outline-offset:3px}
 .entry-gate .class-entry-hint{margin:10px 0 0;color:var(--color-label-neutral);font-size:12px;line-height:1.6}
 .entry-gate .class-entry-error{margin:6px 0 0;color:var(--color-error-mark-text);font-size:13px;line-height:1.6}
-.entry-gate .class-entry{width:100%;margin:24px 0 0}
-.entry-gate-teacher{margin:24px 0 0;text-align:right;font-size:13px}
-.entry-gate-teacher a{display:inline-flex;align-items:center;min-height:32px;color:var(--color-label-neutral);text-decoration:none}
-.entry-gate-teacher a:hover{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:480px){
   .entry-gate{padding-block:24px}
   .entry-gate-main{padding:24px}
   .entry-gate-form .class-entry-row{flex-direction:column;align-items:stretch}
   .entry-gate-form .class-entry-row .learn-input{flex:0 0 auto}
   .entry-gate-form .class-entry-row>button{width:100%}
-  .entry-gate .class-entry-form{padding:16px}
-  .entry-gate .class-entry-form .learn-input{flex-basis:120px}
 }
 
-/* 첫 화면 수업 코드 안내와 펼침 칸. */
-.class-entry{
-  margin:0 0 24px;
-  word-break:keep-all;
-}
-.class-entry:has(+ .plant-setup){max-width:56rem;margin-inline:auto}
-.class-entry-line{
-  appearance:none;
-  display:grid;
-  grid-template-columns:18px minmax(0,1fr) auto 16px;
-  align-items:center;
-  gap:10px;
-  width:100%;
-  min-height:48px;
-  padding:12px 16px;
-  border:1px solid var(--color-line);
-  border-radius:12px;
-  background:var(--color-sub-normal);
-  color:var(--color-label-normal);
-  font:inherit;
-  font-size:14px;
-  font-weight:600;
-  line-height:1.5;
-  text-align:left;
-  word-break:keep-all;
-}
-.class-entry-line>span{min-width:0}
-.class-entry-line>b{font-weight:600}
-.class-entry-line>svg:last-child{grid-column:-2}
-a.class-entry-line>span{grid-column:2 / -2}
-.class-entry-line:hover{border-color:var(--color-primary-readable)}
-.class-entry-line[aria-expanded="true"]{border-radius:12px 12px 0 0}
-.class-entry-line[aria-expanded="true"]>svg:last-child{transform:rotate(90deg)}
-.class-entry-form{
-  padding:20px;
-  border:1px solid var(--color-line);
-  border-top:0;
-  border-radius:0 0 12px 12px;
-  background:var(--color-surface);
-  color:var(--color-label-normal);
-}
-.class-entry-form>label{display:block;margin-bottom:8px;font-size:13px;font-weight:600}
+/* 입장 화면 입력 줄(개인 키트 연결코드). */
 .class-entry-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .class-entry-row .learn-input{
   flex:1 1 160px;
@@ -225,13 +178,6 @@ a.class-entry-line>span{grid-column:2 / -2}
 
 @media(max-width:700px){
   .mobile-classroom{font-weight:600;color:var(--color-primary-readable)}
-}
-@media(max-width:480px){
-  .class-entry-line{grid-template-columns:18px minmax(0,1fr) 16px;gap:4px 8px;padding:12px}
-  button.class-entry-line>span{grid-column:2 / -1}
-  .class-entry-line>b{grid-column:2;grid-row:2;justify-self:end}
-  button.class-entry-line>svg:last-child{grid-row:2}
-  .class-entry-form{padding:20px}
 }
 /* Completed missions use the same completed status palette as the classroom. */
 .done-label{background:var(--color-sub-normal);color:var(--color-primary-readable)}

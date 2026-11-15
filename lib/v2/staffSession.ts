@@ -61,6 +61,13 @@ export async function signInWithPassword(email: string, password: string): Promi
   return !!s;
 }
 
+/** 서버가 대신 로그인해 받은 토큰을 이 브라우저 세션으로 둔다(test 주소 자동 입장, app/api/test-pass) */
+export function saveTokens(t: { access_token?: string; refresh_token?: string; expires_in?: number }): boolean {
+  const s = fromTokenResponse(t);
+  save(s);
+  return !!s;
+}
+
 /** 이메일 링크로 돌아온 주소(# 뒤)에 토큰이 있으면 저장하고 주소에서 지운다 */
 export function takeSessionFromUrl(): boolean {
   const h = new URLSearchParams(window.location.hash.slice(1));

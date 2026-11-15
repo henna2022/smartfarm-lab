@@ -94,3 +94,10 @@ export async function flushPending(): Promise<void> {
     }
   }
 }
+
+/** 이 PC 에서 이 단계를 낸 것으로 둔다. test 주소 자동 입장(app/test/page.tsx)이 화면 목록에서 허브·STEP 을 바로 열게 쓴다.
+ *  테스트 모드 PC 는 서버 대신 이 기록으로 관문을 정하고(needs), 사전 문항 화면(/control/pre)은 목록에서 따로 연다 */
+export function markDone(phase: Phase) {
+  const k = key(phase, "done");
+  if (k) safeSet(k, "1");
+}

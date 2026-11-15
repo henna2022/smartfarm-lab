@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { KIT_CODE_PATTERN, normalizeKitCode } from "./types";
 
 export const COOKIE = "personal_kit_session";
 export const hashSecret = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -29,6 +30,14 @@ export async function database<T>(path: string, body?: unknown, method = "POST")
   if (response.status === 204) return undefined as T;
   return response.json();
 }
+// 팀 시험용 키트(2026-11-03 본인 결정): 환경변수 PERSONAL_TEST_KIT_CODE 의 8자리 코드 하나만 개인 DB 없이
+// 「시험용 키트」로 연다. 쿠키는 그 코드에서 만든 값이라 환경변수를 바꾸거나 지우면 바로 끊긴다. 실제 키트 신호는 없다.
+// test 주소 자동 입장(app/api/test-pass)도 이 쿠키를 굽는다.
+export const testKitCode = () => { const c = normalizeKitCode(process.env.PERSONAL_TEST_KIT_CODE ?? ""); return KIT_CODE_PATTERN.test(c) ? c : null; };
+export const testKitToken = (code: string) => hashSecret(`test-kit|${code}`);
+export const kitCookie = (request: NextRequest, token: string, maxAge = 60 * 60 * 24 * 30) =>
+  [COOKIE, token, { httpOnly: true, secure: request.nextUrl.protocol === "https:", sameSite: "strict", path: "/api/personal", maxAge }] as const;
+
 export function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store, private", "Vary": "Cookie", "Referrer-Policy": "no-referrer" } });
 }
@@ -41,8 +50,10 @@ export function sameOrigin(request: NextRequest) {
   // request Host only for loopback development; public deployments must set origin.
   const host = request.headers.get("host") || "";
   const local = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host) ? `http://${host}` : null;
-  const expected = process.env.PERSONAL_APP_ORIGIN || local;
-  if (!expected || origin !== expected || request.headers.get("sec-fetch-site") === "cross-site") throw new PersonalError(403, "이 화면에서 다시 연결해 주세요.");
+  // 쉼표로 여러 출처(2026-11-15 personal·test 주소). 하나도 없으면 로컬만
+  const expected = process.env.PERSONAL_APP_ORIGIN?.split(",").map((o) => o.trim()).filter(Boolean) ?? [];
+  if (!expected.length && local) expected.push(local);
+  if (!origin || !expected.includes(origin) || request.headers.get("sec-fetch-site") === "cross-site") throw new PersonalError(403, "이 화면에서 다시 연결해 주세요.");
 }
 export async function readBody(request: NextRequest): Promise<Record<string, unknown>> {
   if (!request.headers.get("content-type")?.startsWith("application/json")) throw new PersonalError(415, "요청 형식을 확인해 주세요.");

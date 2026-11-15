@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-// ━━━ 입장 화면: 개인은 키트 연결코드 → 개인 화면, 학교·기관은 수업 코드 → /k/코드 (reference/FIRST_PAGE.md) ━━━
-//   입장 화면은 학교 API 를 부르지 않는다. 이동한 뒤 /k 화면이 부르는 기관 조회만 목으로 받는다.
+// ━━━ 입장 화면: 개인은 키트 연결코드 → 개인 화면, 학생은 student 주소 첫 화면(/k)의 수업 코드 → /k/코드 ━━━
+//   (reference/FIRST_PAGE.md, 2026-11-15 주소별 갈래로 나눔) 입장 화면은 학교 API 를 부르지 않는다. 이동한 뒤 /k 화면이 부르는 기관 조회만 목으로 받는다.
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 const KIT = "AB2C-DE34"; // 카드에 적힌 그대로(4-4). 서버로는 하이픈 없이 간다
 
@@ -33,7 +33,8 @@ test("키트 연결코드가 맞아야 개인 화면이 열린다", async ({ pag
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "스마트팜 실습실에 들어가기" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "어떤 식물을 키우고 있나요?" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "선생님 로그인 ›" })).toHaveAttribute("href", "/t");
+  await expect(page.getByText("학교·기관 수업인가요?")).toHaveCount(0); // 수업 코드·선생님은 각자 주소로 나눴다
+  await expect(page.getByRole("link", { name: /선생님 로그인/ })).toHaveCount(0);
 
   await page.getByLabel("키트 연결코드", { exact: true }).fill("잘못된 코드");
   await page.getByRole("button", { name: "내 키트 확인" }).click();
@@ -67,14 +68,10 @@ test("키트 연결코드는 소문자·하이픈 없음·공백도 4-4로 맞�
   expect(posts.map((p) => JSON.parse(p))).toEqual([{ code: "AB2CDE34" }]);
 });
 
-test("학교·기관은 수업 코드로 /k/코드에 가고, 키트 코드·잘못된 형식은 그 자리에서 안내한다", async ({ page }) => {
+test("학생 첫 화면(/k)은 수업 코드로 /k/코드에 가고, 키트 코드·잘못된 형식은 그 자리에서 안내한다", async ({ page }) => {
   const calls = await watchSchoolApi(page);
-  await kitSession(page, false);
-  await page.goto("/");
-  const line = page.getByRole("button", { name: /학교·기관 수업인가요\?/ });
-  await expect(line).toHaveAttribute("aria-expanded", "false");
-  await line.click();
-  await expect(line).toHaveAttribute("aria-expanded", "true");
+  await page.route("**/api/v2/teacher/test-mode", (route) => route.fulfill({ json: { on: false } })); // StudentFrame 의 테스트 모드 띠
+  await page.goto("/k");
   const code = page.getByLabel("수업 코드");
 
   await code.fill(KIT);
@@ -85,7 +82,7 @@ test("학교·기관은 수업 코드로 /k/코드에 가고, 키트 코드·잘
   await page.getByRole("button", { name: "입장하기" }).click();
   await expect(page.locator(".class-entry-error")).toHaveText("수업 코드를 다시 확인해 주세요. 선생님이 알려 준 코드예요.");
   await expect(code).toHaveAttribute("aria-invalid", "true");
-  expect(calls).toEqual([]);
+  expect(calls.filter((c) => c !== "/api/v2/teacher/test-mode")).toEqual([]); // 수업 코드 칸은 기관 API 를 부르지 않는다
 
   await code.fill("  HANA1 ");
   await page.getByRole("button", { name: "입장하기" }).click();
@@ -113,13 +110,14 @@ test("오늘 들어간 학교 방이 있으면 그 기관 입장으로 바로 �
   await expect(page).toHaveURL(/\/k\/hana1$/, { timeout: 60_000 }); // 개발 서버는 /k 를 처음 열 때 컴파일한다
 });
 
-test("입장 화면은 375·1440에서 넘치지 않고 심각한 접근성 위반이 없다", async ({ page }) => {
+test("입장 화면(개인 /, 학생 /k)은 375·1440에서 넘치지 않고 심각한 접근성 위반이 없다", async ({ page }) => {
   await kitSession(page, false);
+  await page.route("**/api/v2/teacher/test-mode", (route) => route.fulfill({ json: { on: false } }));
+  for (const [path, label] of [["/", "키트 연결코드"], ["/k", "수업 코드"]] as const)
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
-    await page.getByRole("button", { name: /학교·기관 수업인가요\?/ }).click();
-    await expect(page.getByLabel("수업 코드")).toBeVisible();
+    await page.goto(path);
+    await expect(page.getByLabel(label, { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);

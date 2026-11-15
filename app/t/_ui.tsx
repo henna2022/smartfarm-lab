@@ -1,10 +1,11 @@
 "use client";
 
 // ━━━ T·A 공통: 로그인 확인, 기관 머리, 권한별 메뉴와 API 오류 ━━━
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { accessToken, signOut, staffFetch, takeSessionFromUrl } from "@/lib/v2/staffSession";
+import { areaOf } from "@/lib/site";
 
 export type Institution = { id: string; code: string; name: string; room_count: number; role: string; tune_minutes?: number; class_hours?: number };
 export type Me = { email: string; operator: boolean; institutions: Institution[] };
@@ -49,8 +50,14 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   ) : null;
 }
 
-/** 기관 메뉴: 수업 도구와 역할별 기록·관리 */
-export const menus = (i: Institution, operator: boolean) =>
+/** 이 주소의 갈래(lib/site.ts). 하이드레이션 중에는 null(모든 메뉴) */
+export const useArea = () => useSyncExternalStore(() => () => {}, () => areaOf(window.location.host), () => null);
+
+/** org(기관 관리자) 주소에 두는 메뉴. teacher 주소에서는 선생님 관리만 뺀다(2026-11-15 본인 「기관 관리자 화면」) */
+const ORG_MENUS = ["/t/members", "/t/codes"];
+
+/** 기관 메뉴: 수업 도구와 역할별 기록·관리. area 가 org·teacher 면 그 주소 몫만 */
+export const menus = (i: Institution, operator: boolean, area: ReturnType<typeof areaOf> = null) =>
   [
     { href: "/t/class", name: "수업 현황", show: true },
     { href: "/t/care", name: "흙 수분 관리", show: !operator },
@@ -60,10 +67,11 @@ export const menus = (i: Institution, operator: boolean) =>
     { href: "/t/prep", name: "준비시간", show: !operator },
     { href: "/t/members", name: "선생님 관리", show: operator || i.role === "admin" },
     { href: "/t/survey", name: "학기 말 설문", show: !operator },
-  ].filter((m) => m.show);
+  ].filter((m) => m.show && (area === "org" ? ORG_MENUS.includes(m.href) : area !== "teacher" || m.href !== "/t/members"));
 
 export function StaffFrame({ me, institution, children, bare = false }: { me: Me | null; institution?: Institution; children: ReactNode; bare?: boolean }) {
   const path = usePathname();
+  const area = useArea();
   if (bare)
     return (
       <main lang="ko" className="min-h-svh min-w-0 break-keep bg-bg-alt p-4 text-sm text-label-normal sm:px-8">
@@ -75,7 +83,7 @@ export function StaffFrame({ me, institution, children, bare = false }: { me: Me
       <header className="border-b border-line bg-surface print:hidden">
         <div className="mx-auto flex min-h-20 max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3 sm:px-8">
           <Link href="/t" className="flex min-h-11 min-w-0 items-center text-base font-bold">
-            {institution?.name ?? (me ? "우리 기관" : "선생님 로그인")}
+            {institution?.name ?? (me ? "우리 기관" : area === "org" ? "기관 관리자 로그인" : "선생님 로그인")}
           </Link>
           {me && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -97,7 +105,7 @@ export function StaffFrame({ me, institution, children, bare = false }: { me: Me
       {institution && (
         <nav aria-label="기관 메뉴" className="overflow-x-auto border-b border-line bg-surface print:hidden">
           <div className="mx-auto flex w-full max-w-[1440px] px-2 sm:px-8">
-            {menus(institution, !!me?.operator).map((t) => (
+            {menus(institution, !!me?.operator, area).map((t) => (
               <Link
                 key={t.href}
                 href={`${t.href}?institution=${encodeURIComponent(institution.id)}`}

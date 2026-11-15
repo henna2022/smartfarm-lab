@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { TestNav } from "./test/TestNav";
 
 // 본문은 Pretendard 400·500·600·700, 코드 영역은 font-mono를 유지한다.
 const pretendard = localFont({
@@ -39,7 +40,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko" className={`${pretendard.variable} ${jetbrains.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <TestNav />
+      </body>
     </html>
   );
 }

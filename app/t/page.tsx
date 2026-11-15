@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { accessToken, authConfigured, sendLoginLink, signInWithPassword, takeSessionFromUrl } from "@/lib/v2/staffSession";
-import { ApiError, ErrorNote, input, jsonBody, menus, PageTitle, primary, request, errorMessage, StaffFrame, type Me } from "./_ui";
+import { studentHost } from "@/lib/site";
+import { ApiError, ErrorNote, input, jsonBody, menus, PageTitle, primary, request, errorMessage, StaffFrame, useArea, type Me } from "./_ui";
 
 export default function StaffHome() {
   const [me, setMe] = useState<Me | null>(null);
@@ -18,6 +19,7 @@ export default function StaffHome() {
   const [status, setStatus] = useState("");
   const [host, setHost] = useState("");
   const accepting = useRef(false);
+  const area = useArea();
   const loadMe = useCallback(async () => {
     try {
       if (!(await accessToken())) {
@@ -119,11 +121,11 @@ export default function StaffHome() {
                     </h2>
                     <p className="mt-4 text-sm text-label-neutral">학생 입장 주소</p>
                     <p className="mt-1 font-semibold [overflow-wrap:anywhere]">
-                      {host}/k/{i.code}
+                      {studentHost(host)}/k/{i.code}
                     </p>
                   </div>
                   <nav aria-label={`${i.name} 메뉴`} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {menus(i, me.operator).map((m) => (
+                    {menus(i, me.operator, area).map((m) => (
                       <Link
                         key={m.href}
                         href={`${m.href}?institution=${encodeURIComponent(i.id)}`}
@@ -137,12 +139,16 @@ export default function StaffHome() {
               ))}
             </ul>
           )}
+          {area === "org" && <p className="mt-6 text-label-neutral">수업 도구는 선생님 주소(teacher.smartfarm-lab.com)에 있어요.</p>}
+          {area === "teacher" && me.institutions.some((i) => i.role === "admin") && (
+            <p className="mt-6 text-label-neutral">선생님 관리는 기관 관리자 주소(org.smartfarm-lab.com)에 있어요.</p>
+          )}
         </>
       ) : (
         <div className="grid min-h-[65svh] items-center gap-10 py-8 md:grid-cols-2 lg:gap-20">
           <div>
             <h1 className="text-2xl font-bold text-label-strong">
-              우리 기관에
+              {area === "org" ? "기관 관리자" : "우리 기관에"}
               <br />
               로그인
             </h1>

@@ -1,21 +1,17 @@
 "use client";
-import Link from "next/link";
 import { useId, useState } from "react";
 import { ArrowRight, Sprout } from "lucide-react";
 import { formatKitCode, KIT_CODE_PATTERN, normalizeKitCode } from "@/lib/personal/types";
 import { api } from "./kit/KitConnection";
-import { ClassCodeEntry } from "./ClassCodeEntry";
-import { TourDialog } from "./TourDialog";
 
-// ━━━ 입장 화면 (reference/FIRST_PAGE.md, 2026-11-03 본인 결정) ━━━
-//   ▸ 개인: 키트 연결코드를 확인해야 개인 학습 화면이 열린다. 확인 결과는 /api/personal/session 의
-//     30일 쿠키라 이 브라우저가 기억한다. 칸 이름·버튼·오류 문구는 /learn/kit 의 키트 연결과 같다.
-//   ▸ 학교·기관: 「학교·기관 수업인가요?」 → 수업 코드 → /k/코드 (학교 API 는 /k 가 부른다)
+// ━━━ 개인 입장 화면 (reference/FIRST_PAGE.md 2026-11-03, 2026-11-15 주소별 갈래로 개인만 남김) ━━━
+//   키트 연결코드를 확인해야 개인 학습 화면이 열린다. 확인 결과는 /api/personal/session 의
+//   30일 쿠키라 이 브라우저가 기억한다. 칸 이름·버튼·오류 문구는 /learn/kit 의 키트 연결과 같다.
+//   학교·기관 수업 코드는 student 주소(app/k/page.tsx), 선생님은 teacher 주소(/t)로 나눴다(lib/site.ts).
 export function EntryGate({ onEntered }: { onEntered: () => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [classOpen, setClassOpen] = useState(false);
   const id = useId();
 
   async function enter(event: React.FormEvent) {
@@ -52,9 +48,6 @@ export function EntryGate({ onEntered }: { onEntered: () => void }) {
           <p id={`${id}-help`} className="class-entry-hint">키트 상자에 들어 있는 8자리 코드예요. 한 번 확인하면 이 브라우저가 30일 동안 기억해요.</p>
           {error && <p id={`${id}-error`} role="alert" className="class-entry-error">{error}</p>}
         </form>
-        <ClassCodeEntry open={classOpen} onToggle={() => setClassOpen((o) => !o)} />
-        <p className="entry-gate-teacher"><Link href="/t">선생님 로그인 ›</Link></p>
-        <TourDialog />
       </main>
     </div>
   );
