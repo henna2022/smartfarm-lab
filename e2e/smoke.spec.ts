@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
   openVirtualSensorLab, lockRoom, ROOM, STATE_KEY, seededState, passWebcamStep,
-  REAL_DEVICE_ID, deviceRow, freshReadings, enableTestMode, blockWrites,
+  REAL_DEVICE_ID, deviceRow, freshReadings, enableTestMode, blockWrites, stationDone, skipWithoutTestSecret, eduBuildConfigured,
 } from "./helpers";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -17,24 +17,6 @@ const KMA_KEY = `dg_kma_key:${ROOM}`;
 // STEP 2 실제 학습 모델의 진단 라벨 (2클래스 + 판단보류)
 const DIAG_LABELS = ["건강한 잎", "병해 의심", "판단보류", "판단보류 · 학습 범위 밖"];
 const HOLD_THRESHOLD = 75;
-
-// 실제 브라우저 빌드의 DB 설정을 확인한다. 테스트 실행기의 환경변수와 다를 수 있다.
-async function hasLeaderboardDatabase(page: Page): Promise<boolean> {
-  const probe = await page.context().newPage();
-  let requested = false;
-  await probe.route("**/rest/v1/room_scores**", (route) => {
-    requested = true;
-    return route.fulfill({ json: [] });
-  });
-  try {
-    await probe.goto("/teacher");
-    const unconfigured = probe.getByText("교육용 데이터베이스가 설정되지 않은 빌드예요", { exact: false });
-    await expect.poll(async () => requested || await unconfigured.isVisible()).toBe(true);
-    return requested;
-  } finally {
-    await probe.close();
-  }
-}
 
 // PIN은 서버(.env.local의 EDU_TEST_PIN)와 같은 값이어야 한다 — 미등록 환경에서만 코드 기본값 0526
 const TEST_PIN = process.env.EDU_TEST_PIN?.trim() || "0526";
@@ -77,7 +59,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.getByRole("button", { name: "3번 방", exact: true }).click();
     await expect(page.getByText("0 / 4")).toBeVisible();
     // 방은 고정 배지로 표시 (변경 버튼 없음)
-    await expect(page.getByText("3번 방 · 보드 esp32-03").first()).toBeVisible();
+    await expect(page.getByText("3번방 • 보드 ESP32-03").first()).toBeVisible();
     // 상단 버튼/링크
     await expect(page.getByRole("link", { name: "마무리 퀴즈" })).toBeVisible();
     await expect(page.getByRole("button", { name: "선생님 확인 받기" })).toBeVisible();
@@ -103,7 +85,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     page.once("dialog", (d) => d.accept()); // 고른 방과 다르면 묻는다(teacher-room.spec)
     await page.goto("/control?room=5");
     await expect(page.getByText("0 / 4")).toBeVisible();
-    await expect(page.getByText("5번 방 · 보드 esp32-05").first()).toBeVisible();
+    await expect(page.getByText("5번방 • 보드 ESP32-05").first()).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("5");
 
     // ?room 덮어쓰기는 1회용 — 소비 후 주소에서 사라진다 (새로고침이 재배정을 안 되돌림)
@@ -119,9 +101,9 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
     ).toBeVisible();
     await page.getByRole("button", { name: "3번 방", exact: true }).click();
-    await expect(page.getByText("3번 방 · 보드 esp32-03").first()).toBeVisible();
+    await expect(page.getByText("3번방 • 보드 ESP32-03").first()).toBeVisible();
     await page.reload();
-    await expect(page.getByText("3번 방 · 보드 esp32-03").first()).toBeVisible();
+    await expect(page.getByText("3번방 • 보드 ESP32-03").first()).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("3");
   });
 
@@ -260,6 +242,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
             "dg_sim_state:12",
             JSON.stringify({
               ...(state as object),
+              // 허브는 지금 할 단계(처음 안 끝난 STEP)의 표 하나만 보인다 — STEP 2 가 아직이어야 진단 표가 뜬다
+              stations: { ...(state as { stations: object }).stations, transfer: { active: false, payload: {} } },
               weather_cache: [{ id: 1, created_at: now, region: r, temp: 21, sky: "맑음" }],
               diagnoses: [{ id: 2, created_at: now, crop: "딸기", label: "반쯤 익음~다 익음 사이 · 익음 정도 72%", confidence: 61 }],
             })
@@ -682,7 +666,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("딸기 익음 모드: 3단계 학습·평가, 데이터 실험 없이 카메라 판정으로", async ({ page }) => {
     test.setTimeout(300_000);
     await lockRoom(page);
-    const leaderboardConfigured = await hasLeaderboardDatabase(page);
+    const leaderboardConfigured = await eduBuildConfigured(page);
     if (!leaderboardConfigured) test.info().annotations.push({ type: "skip assertion", description: "DB 미설정: 익음 리더보드 요청 0건 검증 생략. 잎 경로도 요청하지 않는 환경이에요." });
     const scoreRequests: string[] = [];
     await page.route(/\/api\/score|\/rest\/v1\/room_scores/, (route) => {
@@ -753,7 +737,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await lockRoom(page);
     // 리더보드 쓰기는 서버(/api/score)를 거친다 — 라우트 목으로 결정적으로 검증하고,
     // 실측 점수가 라이브 리더보드에 올라가는 것도 막는다(서버가 아예 돌지 않는다).
-    const leaderboardConfigured = await hasLeaderboardDatabase(page);
+    const leaderboardConfigured = await eduBuildConfigured(page);
     const rsPosts: Record<string, unknown>[] = [];
     await page.route("**/api/score", (route) => {
       rsPosts.push(route.request().postDataJSON() as Record<string, unknown>);
@@ -1151,7 +1135,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     );
     // 교사 PC 에는 방 배정이 없다 — 방 잠금 없이 바로 열려야 한다
     await page.goto("/teacher");
-    await expect(page.getByRole("heading", { name: "방별 리더보드" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "방별 리더보드" }).or(page.getByText("교육용 데이터베이스가 설정되지 않은"))).toBeVisible(); // 미설정 빌드는 아래에서 건너뛴다
     await expect(
       page.getByText("선생님이 알려준 내 방 번호를 눌러 시작해요")
     ).toHaveCount(0);
@@ -1189,7 +1173,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("91.7%")).toHaveCount(0);
     // 찾아갈 수 있는 조용한 링크만 남는다
     await expect(
-      page.getByRole("link", { name: /방별 리더보드 \(선생님용\)/ })
+      page.getByRole("link", { name: /선생님 모드 전환/ })
     ).toHaveAttribute("href", "/teacher");
   });
 
@@ -1214,7 +1198,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
           })
     );
     await page.goto("/teacher");
-    await expect(page.getByRole("heading", { name: "방별 리더보드" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "방별 리더보드" }).or(page.getByText("교육용 데이터베이스가 설정되지 않은"))).toBeVisible(); // 미설정 빌드는 아래에서 건너뛴다
     if (await page.getByText("교육용 데이터베이스가 설정되지 않은").isVisible()) {
       test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
     }
@@ -1250,7 +1234,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       })
     );
     await page.goto("/teacher");
-    await expect(page.getByRole("heading", { name: "방별 리더보드" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "방별 리더보드" }).or(page.getByText("교육용 데이터베이스가 설정되지 않은"))).toBeVisible(); // 미설정 빌드는 아래에서 건너뛴다
 
     if (await page.getByText("교육용 데이터베이스가 설정되지 않은").isVisible()) {
       test.skip(true, "교육용 Supabase 환경변수 미설정 빌드 — env 설정 시 검증");
@@ -1315,7 +1299,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("이 PC의 15개 방 기록과 학습 모델, 테스트 모드를 지웠어요", { exact: false })).toBeVisible();
     await page.getByRole("link", { name: "실습실로 ›" }).click();
     await expect(page.getByText("0 / 4")).toBeVisible(); // 방 잠금(4번)은 유지, 진행만 초기화
-    await expect(page.getByText("4번 방 · 보드 esp32-04").first()).toBeVisible();
+    await expect(page.getByText("4번방 • 보드 ESP32-04").first()).toBeVisible();
 
     // "방 배정 다시 하기" — 방 잠금이 풀려 진입 화면으로 돌아간다
     await page.goto("/teacher");
@@ -1337,6 +1321,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await lockRoom(page);
     // 테스트 모드 — 웹캠·홀드아웃은 기본값 그대로 두고 학습 단계로 바로 간다
     // (실험④는 canTrain=샘플 수 조건만 보므로, 시험 문제는 자동 선택된 기본값으로 충분하다)
+    await skipWithoutTestSecret(page, TEST_PIN);
     await enableTestMode(page, TEST_PIN);
     await page.goto("/control/transfer");
     await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({
@@ -1468,6 +1453,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       { epochs: 15, learningRate: 0.001, trainLoss: 0.2, valAcc: a },
       { epochs: 30, learningRate: 0.001, trainLoss: 0.1, valAcc: b },
     ];
+    await skipWithoutTestSecret(page, TEST_PIN);
     await enableTestMode(page, TEST_PIN);
     // Seed after the room helper has initialized storage; keep later reload edits.
     await page.evaluate(
@@ -1530,8 +1516,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("button", { name: "환기팬 켜기" })).toHaveCount(0);
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
 
-    // 진행 배지 '센서' 완료 (ProgressBadge: 아이콘 + 낭독용 「완료」)
-    await expect(page.getByText("센서 완료")).toBeVisible();
+    // 진행 띠 「IoT 센서 연결」 완료 (ProgressBadge: 아이콘 + 낭독용 「완료」)
+    await expect(stationDone(page, "IoT 센서 연결")).toBeVisible();
 
     let state = await readState(page);
     expect(state.stations.sensor.active).toBe(true);
@@ -1963,6 +1949,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
         navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("e2e", name as string));
       }, err);
       // ② 는 견본을 불러와야 열린다 — 테스트 모드 칩으로 바로 간다(「웹캠 켜기」는 견본과 상관없이 눌린다)
+      await skipWithoutTestSecret(page, TEST_PIN);
       await enableTestMode(page, TEST_PIN);
       const deniedLine = page.getByText("카메라 권한이 막혀 웹캠을 열 수 없어요. 선생님께 알려 주세요.");
       await page.goto("/control/transfer");
@@ -2201,7 +2188,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       await page.goto(path);
       await page.getByRole("button", { name: "선생님 확인 받기" }).click();
       await expect(page.getByRole("dialog", { name: "선생님 확인 화면" })).toBeVisible();
-      await expect(page.getByText("R01-", { exact: false })).toBeVisible();
+      await expect(page.getByText(/^R01-/)).toBeVisible();
       await page.getByRole("button", { name: "닫기" }).click();
     }
     // 대결 화면에도 방·스테이션 진행 배지가 붙었다
@@ -2222,6 +2209,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     // 학생 화면에는 테스트 모드 스위치가 없다 — /teacher 「이 PC 정리」로 옮겼다
     await expect(page.getByRole("button", { name: "테스트 모드", exact: true })).toHaveCount(0);
 
+    await skipWithoutTestSecret(page, TEST_PIN); // 서버에 서명 비밀이 없으면 틀린 비밀번호 문구가 다르다
     // 테스트 모드 — 비밀번호는 서버(/api/test-mode)가 검사한다
     await page.goto("/teacher");
     const pinBox = page.getByLabel("테스트 모드 비밀번호");
@@ -2241,7 +2229,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0);
     await page.goto("/control/auto");
     await page.getByRole("link", { name: "AI 성능 대결 →" }).click();
-    await expect(page.getByRole("heading", { name: "AI 성능 대결", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "AI 성능 대결", exact: true, level: 2 })).toBeVisible();
     await page.goto("/control/sensor");
 
     // 끄면 잠금이 그대로 돌아온다 — 끄기는 모든 화면 위 노란 띠에 있다
@@ -2283,11 +2271,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(page.getByText("4 / 4")).toBeVisible();
     await expect(page.getByRole("link", { name: "AI 성능 대결 →" })).toHaveCount(0);
     await page.goto("/control/battle");
-    await expect(page.getByRole("heading", { name: "AI 성능 대결", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "AI 성능 대결", exact: true, level: 2 })).toBeVisible();
   });
 
   test("13. STEP 2 ① — 학생이 올린 사진이 학습 데이터로 들어간다", async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000); // 느린 CI 러너에서 사진 임베딩이 한 번 60초를 넘겼다(run 42938757740)
     await lockRoom(page);
     await page.goto("/control/transfer");
     await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({
@@ -2306,7 +2294,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       "public/train-samples/healthy/healthy_02.jpg",
       "public/train-samples/healthy/healthy_03.jpg",
     ]);
-    await expect(healthyCard.getByText("3장")).toBeVisible({ timeout: 60_000 });
+    await expect(healthyCard.getByText("3장")).toBeVisible({ timeout: 120_000 });
     // 출처 배지로 "내가 넣은 것"이 구분된다
     await expect(page.getByText("내", { exact: true })).toHaveCount(3);
 
@@ -2325,8 +2313,8 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await fileInputs
       .first()
       .setInputFiles(["public/train-samples/healthy/healthy_04.jpg"]);
-    await expect(healthyCard.getByText("4장", { exact: true })).toBeVisible({ timeout: 60_000 });
-    await expect(fileInputs.nth(1)).toBeEnabled({ timeout: 60_000 });
+    await expect(healthyCard.getByText("4장", { exact: true })).toBeVisible({ timeout: 120_000 });
+    await expect(fileInputs.nth(1)).toBeEnabled({ timeout: 120_000 });
     await fileInputs.nth(1).setInputFiles([
       "public/train-samples/diseased/blight_01.jpg",
       "public/train-samples/diseased/blight_02.jpg",
@@ -2334,7 +2322,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
       "public/train-samples/diseased/wilt_01.jpg",
     ]);
     await expect(page.getByRole("button", { name: "다음" })).toBeEnabled({
-      timeout: 60_000,
+      timeout: 120_000,
     });
   });
 
@@ -2391,6 +2379,7 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
   test("13f. STEP 2 ④: 슬라이더 칸을 연 채 ③에 다녀와도 막힘 이유가 한 번 보인다", async ({ page }) => {
     await lockRoom(page, "12");
     // 견본 없이 ④ 에서 연다(④ 는 앞 단계를 마쳐야 열려 테스트 모드 칩으로 간다). 막힘 이유는 「1단계 견본 데이터에서…」
+    await skipWithoutTestSecret(page, TEST_PIN);
     await enableTestMode(page, TEST_PIN);
     await page.goto("/control/transfer");
     await expect(page.getByText("준비 완료", { exact: false })).toBeVisible({ timeout: 90_000 });

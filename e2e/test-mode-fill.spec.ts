@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import Module from "node:module";
-import { blockWrites, enableTestMode, lockRoom } from "./helpers";
+import { blockWrites, enableTestMode, lockRoom, skipWithoutTestSecret } from "./helpers";
 
 // ━━━ '@/…' 별칭을 Node 쪽에서도 풀어 준다 ━━━
 //   테스트 A는 검사기 파일을 상대 경로로 직접 import한다(위 안내대로). 그런데 그
@@ -162,6 +162,7 @@ test("C. API — GET 에는 정답이 없고, POST fill 은 쿠키가 유효할 
 
   // 테스트 모드를 켠다
   const unlock = await request.post("/api/test-mode", { data: { pin: TEST_PIN } });
+  test.skip(unlock.status() === 503, "서버에 EDU_TEST_SECRET 이 없어 테스트 모드를 켤 수 없는 빌드");
   expect(unlock.ok()).toBeTruthy();
   expect(await unlock.json()).not.toHaveProperty("answers");
 
@@ -199,6 +200,7 @@ test.describe("브라우저 — 실물 보드 차단", () => {
     page,
   }) => {
     await lockRoom(page);
+    await skipWithoutTestSecret(page, TEST_PIN);
     await enableTestMode(page, TEST_PIN); // 스위치는 /teacher 「이 PC 정리」에 있다
     await page.goto("/control");
 
@@ -223,6 +225,7 @@ test.describe("브라우저 — 실물 보드 차단", () => {
 
   test("E. 정답 지우기 — 지우면 빈칸, 다시 채우면 다시 채워지고, 끄면 빈칸", async ({ page }) => {
     await lockRoom(page);
+    await skipWithoutTestSecret(page, TEST_PIN);
     await enableTestMode(page, TEST_PIN);
     await page.goto("/control/weather");
 
@@ -257,6 +260,7 @@ test.describe("브라우저 — 실물 보드 차단", () => {
     page,
   }) => {
     await lockRoom(page);
+    await skipWithoutTestSecret(page, TEST_PIN);
     await enableTestMode(page, TEST_PIN); // 스위치는 /teacher 「이 PC 정리」에 있다
     await page.goto("/control");
     await expect(page.getByText("이 PC는 테스트 모드예요", { exact: false })).toBeVisible();

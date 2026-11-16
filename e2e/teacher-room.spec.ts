@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { lockRoom, seededState, blockWrites, deviceRow, freshReadings, enableTestMode, seedModels } from "./helpers";
+import { lockRoom, seededState, blockWrites, deviceRow, freshReadings, enableTestMode, seedModels, skipWithoutTestSecret } from "./helpers";
 import { scoreExam } from "../lib/examScore";
 import { BATTLE_ANSWERS } from "../app/api/battle/answers";
 
@@ -12,7 +12,11 @@ const TEST_PIN = process.env.EDU_TEST_PIN?.trim() || "0526";
 
 test("교사용 방 — /teacher 링크로만 들어가고, 학생 방 고르기에는 없다", async ({ page }) => {
   await page.goto("/teacher");
-  await expect(page.getByRole("link", { name: "교사용 방 열기 (새 탭)" })).toHaveAttribute("href", "/control?room=0");
+  const link = page.getByRole("link", { name: "교사용 방 열기 (새 탭)" });
+  const unconfigured = page.getByText("교육용 데이터베이스가 설정되지 않은", { exact: false });
+  await expect(link.or(unconfigured).first()).toBeVisible();
+  test.skip(await unconfigured.isVisible(), "교육용 Supabase 환경변수 미설정 빌드: 보드 현황 칸이 없다");
+  await expect(link).toHaveAttribute("href", "/control?room=0");
 
   await page.goto("/control");
   await expect(page.getByRole("button", { name: "15번 방" })).toBeVisible();
@@ -33,7 +37,7 @@ test("?room — 이 PC에 고른 방과 다르면 묻고, 취소하면 지금 �
   page.once("dialog", (d) => (asked.push(d.message()), d.dismiss()));
   await page.goto("/control?room=13");
   await expect.poll(() => asked).toEqual(["이 PC는 12번 방이에요. 13번 방으로 바꿀까요?"]);
-  await expect(page.getByText("12번 방 · 보드 esp32-12").first()).toBeVisible();
+  await expect(page.getByText("12번방 • 보드 ESP32-12").first()).toBeVisible();
   await expect.poll(() => new URL(page.url()).search).toBe("");
   expect(await page.evaluate(() => localStorage.getItem("dg_sim_room"))).toBe("12");
 
@@ -69,7 +73,7 @@ test("교사용 방 — AI 성능 대결은 테스트 모드가 아니면 안내
   await lockRoom(page, "0");
   await page.addInitScript((state) => localStorage.setItem("dg_sim_state:0", JSON.stringify(state)), seededState());
   await page.goto("/control/battle");
-  await expect(page.getByRole("heading", { name: "AI 성능 대결" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI 성능 대결", level: 2 })).toBeVisible();
   if (await page.getByText("교육용 데이터베이스가 연결된 수업에서", { exact: false }).isVisible())
     test.skip(true, "교육용 Supabase 환경변수 미설정 빌드");
   await expect(page.getByText("교사용 방에서는 대결하지 않아요. 테스트 모드를 켜면 시연할 수 있어요.")).toBeVisible();
@@ -78,6 +82,7 @@ test("교사용 방 — AI 성능 대결은 테스트 모드가 아니면 안내
 
   // 테스트 모드: 학생과 같은 대결 화면, 자리 코드 칸은 없다
   await seedModels(page, { leaf: [10, 0] }, "0");
+  await skipWithoutTestSecret(page, TEST_PIN);
   await enableTestMode(page, TEST_PIN);
   await page.goto("/control/battle");
   const start = page.getByRole("button", { name: "대결 시작" });
@@ -101,6 +106,7 @@ test("교사용 방 — 대결 설명·내 AI 성능 검토하기도 테스트 �
   await page.goto("/control/battle/intro");
   await expect(page.getByText("교사용 방에서는 대결하지 않아요. 테스트 모드를 켜면 시연할 수 있어요.")).toBeVisible();
 
+  await skipWithoutTestSecret(page, TEST_PIN);
   await enableTestMode(page, TEST_PIN);
   await page.goto("/control/battle/intro");
   await expect(page.getByRole("link", { name: "내 AI 성능 검토하기" })).toBeVisible();

@@ -8,7 +8,7 @@ const test = base.extend<object, { routeModuleScope: string }>({
 import Module from "node:module";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
-import { lockRoom } from "./helpers";
+import { eduBuildConfigured, lockRoom } from "./helpers";
 import type { AutoActuators } from "../lib/automation";
 
 // ━━━ STEP 4 미니 캡스톤 자동화 (/control/auto · /api/device 자동화 칸 · lib/automation decide) 2026-10-21 ━━━
@@ -200,6 +200,7 @@ const OLD_TASKS = ["기준값을 정하고 자동화를 켠 뒤 저장해요", "
 
 test.describe("화면 /control/auto", () => {
   test("실물: 보드가 보낸 실제 상태를 보이고, 바꾼 칸만 저장하며, 자동화를 켜고 기준값을 바꿔 저장하면 완료 · AI 성능 대결 입구는 그때 생긴다", async ({ page }) => {
+    test.skip(!(await eduBuildConfigured(page)), "교육용 Supabase 환경변수 미설정 빌드: 실물 화면은 env 설정 시 검증");
     await lockRoom(page);
     await blockNonGet(page);
     const dev: Dev = { auto_on: false, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false };
@@ -248,6 +249,7 @@ test.describe("화면 /control/auto", () => {
   });
 
   test("실물: 밝기 칸이 빈 측정값(예전 펌웨어)이면 자동화가 돌지 않는다고 알리고 「자동화 켜짐」을 보이지 않는다", async ({ page }) => {
+    test.skip(!(await eduBuildConfigured(page)), "교육용 Supabase 환경변수 미설정 빌드: 실물 화면은 env 설정 시 검증");
     await lockRoom(page);
     await blockNonGet(page);
     await mockBoard(page, { auto_on: true, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false }, { light: null, led_on: null, fan_on: null, pump_ran: null });
@@ -259,6 +261,7 @@ test.describe("화면 /control/auto", () => {
   });
 
   test("실물: 서버가 꺼진 보드로 거절하면 이유를 보인다", async ({ page }) => {
+    test.skip(!(await eduBuildConfigured(page)), "교육용 Supabase 환경변수 미설정 빌드: 실물 화면은 env 설정 시 검증");
     await lockRoom(page);
     await blockNonGet(page);
     await mockBoard(page, { auto_on: false, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false }, {});
@@ -368,6 +371,7 @@ test.describe("화면 /control/auto", () => {
   });
 
   test("실물: 펌프가 쉬는 중이면 3분 쉼을 알리고, 쉬는 중에도 기준값을 저장할 수 있다", async ({ page }) => {
+    test.skip(!(await eduBuildConfigured(page)), "교육용 Supabase 환경변수 미설정 빌드: 실물 화면은 env 설정 시 검증");
     await lockRoom(page);
     await blockNonGet(page);
     const dev: Dev = { auto_on: true, light_th: 40, hum_th: 70, soil_th: 40, led_on: false, fan_on: false };

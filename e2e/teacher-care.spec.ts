@@ -277,7 +277,11 @@ for (const testOn of [false, true]) {
 test("선생님 화면 보드 현황에서 스마트팜 관리로 간다", async ({ page }) => {
   await mockCare(page);
   await page.goto("/teacher");
-  await page.getByRole("link", { name: /스마트팜 관리/ }).click();
+  const care = page.getByRole("link", { name: /스마트팜 관리/ });
+  const unconfigured = page.getByText("교육용 데이터베이스가 설정되지 않은", { exact: false });
+  await expect(care.or(unconfigured).first()).toBeVisible();
+  test.skip(await unconfigured.isVisible(), "교육용 Supabase 환경변수 미설정 빌드: 보드 현황 칸이 없다");
+  await care.click();
   await expect(page).toHaveURL(/\/teacher\/care$/);
   await expect(page.getByRole("heading", { name: "스마트팜 관리" })).toBeVisible();
 });

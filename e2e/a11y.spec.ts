@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
   openVirtualSensorLab, lockRoom, STATE_KEY, seededState, passWebcamStep, blockWrites,
-  REAL_DEVICE_ID, deviceRow, freshReadings,
+  REAL_DEVICE_ID, deviceRow, freshReadings, stationDone,
 } from "./helpers";
 import fs from "node:fs";
 import path from "node:path";
@@ -79,7 +79,11 @@ test.describe("axe-core 접근성 감사", () => {
       })
     );
     await page.goto("/teacher");
-    await expect(page.getByRole("heading", { name: "방별 리더보드" })).toBeVisible();
+    const board = page.getByRole("heading", { name: "방별 리더보드" });
+    const unconfigured = page.getByText("교육용 데이터베이스가 설정되지 않은", { exact: false });
+    await expect(board.or(unconfigured).first()).toBeVisible();
+    test.skip(await unconfigured.isVisible(), "교육용 Supabase 환경변수 미설정 빌드: 리더보드 표가 없다");
+    await expect(board).toBeVisible();
     await scan(page, "01b-teacher-leaderboard");
   });
 
@@ -211,7 +215,7 @@ test.describe("axe-core 접근성 감사", () => {
     // 2단계 — 측정 실험 (전송 후 배지·그래프·테이블 렌더 상태)
     await nextBtn.click();
     await page.getByRole("button", { name: "측정값 1회 전송" }).click();
-    await expect(page.getByText("센서 완료")).toBeVisible();
+    await expect(stationDone(page, "IoT 센서 연결")).toBeVisible();
     await scan(page, "07b-sensor-measure");
 
     // 3단계 — 이상치 탐정
