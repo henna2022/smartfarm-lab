@@ -205,8 +205,11 @@ pre, code, .font-mono, :is(pre, code, .font-mono) :where(*) {
 .lab-weather-editor-body { min-width: 0; border-radius: 0 0 8px 8px; }
 .lab-weather-editor-actions { display: flex; min-width: 0; flex-direction: column; gap: 8px; margin-top: 16px; }
 .lab-weather-editor-actions > button { display: flex; justify-content: center; align-items: center; }
+/* 저장·취소는 판 맨 아래(안내 문구가 위). 2026-11-16 본인 */
+.lab-weather-editor-actions > button:first-of-type { margin-top: auto; }
 @media (min-width: 1024px) {
-  .lab-weather-editor { grid-template-columns: minmax(0, 2.06fr) minmax(0, 1fr); column-gap: 16px; }
+  /* 오른쪽 판(저장·취소·안내)이 더 길 때 남는 높이를 본문이 받는다. 높이 고정 머리줄 칸이 받으면 그 아래가 흰 띠로 비었다 */
+  .lab-weather-editor { grid-template-columns: minmax(0, 2.06fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 16px; }
   .lab-weather-editor-heading { grid-column: 1; grid-row: 1; }
   .lab-weather-editor-body { grid-column: 1; grid-row: 2; }
   .lab-weather-editor-actions { grid-column: 2; grid-row: 1 / 3; margin-top: 0; }

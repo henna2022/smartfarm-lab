@@ -921,8 +921,17 @@ export default function WeatherStationPage() {
                       </EditorLine>
                     </div>
 
-                    {/* 실행 바 */}
+                    {/* 실행 바: 안내 문구 위, 저장·취소는 맨 아래(globals.css .lab-weather-editor-actions) */}
                     <div className="lab-weather-editor-actions rounded-xl bg-dark-bg-elevated px-4 py-3">
+                      <span className="text-xs font-medium text-dark-accent-light" role="status">
+                        {keyChecking
+                          ? pick(lang, ".env.local을 저장하는 중…", "Saving .env.local…")
+                          : pick(
+                              lang,
+                              "표기 약속: 이름=값 사이는 붙여 써요",
+                              "Class style: No spaces around ="
+                            )}
+                      </span>
                       <button
                         onClick={saveKey}
                         disabled={!keyDraft.trim() || keyChecking}
@@ -945,15 +954,6 @@ export default function WeatherStationPage() {
                           {pick(lang, "취소", "Cancel")}
                         </button>
                       )}
-                      <span className="text-xs font-medium text-dark-accent-light" role="status">
-                        {keyChecking
-                          ? pick(lang, ".env.local을 저장하는 중…", "Saving .env.local…")
-                          : pick(
-                              lang,
-                              "표기 약속: 이름=값 사이는 붙여 써요",
-                              "Class style: No spaces around ="
-                            )}
-                      </span>
                     </div>
                   </div>
                   {keyError && (

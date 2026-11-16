@@ -248,14 +248,16 @@ export function StepWizard({
 
       {/* 하단 이동 버튼 — 크고 명확하게 */}
       <div className="lab-step-navigation">
-        <button
-          type="button"
-          onClick={() => go(nav.i - 1)}
-          disabled={nav.i === 0}
-          className="lab-prev"
-        >
-          {pick(lang, "이전", "Back")}
-        </button>
+        {/* 첫 단계는 「이전」이 갈 곳이 없어 잠겨 있었다 → 실습실 홈으로(2026-11-16 본인) */}
+        {nav.i === 0 ? (
+          <Link href={finish?.href ?? "/control"} className="lab-prev">
+            {pick(lang, "홈으로", "Home")}
+          </Link>
+        ) : (
+          <button type="button" onClick={() => go(nav.i - 1)} className="lab-prev">
+            {pick(lang, "이전", "Back")}
+          </button>
+        )}
         {!isLast && (
           <div className="flex flex-wrap items-center justify-center gap-3 min-w-0">
             {!ready && cur.readyHint && (

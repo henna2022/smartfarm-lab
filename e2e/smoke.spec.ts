@@ -121,11 +121,10 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await page.goto("/control/weather");
 
     const nextBtn = page.getByRole("button", { name: "다음" });
-    const prevBtn = page.getByRole("button", { name: "이전" });
 
-    // 위저드 1단계 — 발급 절차 안내 (항상 통과 가능, 첫 단계라 이전은 잠김)
+    // 위저드 1단계 — 발급 절차 안내 (항상 통과 가능, 첫 단계라 「이전」 자리는 「홈으로」)
     await expect(page.getByRole("heading", { name: "인증키 발급받기" })).toBeVisible();
-    await expect(prevBtn).toBeDisabled();
+    await expect(page.getByRole("link", { name: "홈으로" })).toHaveAttribute("href", "/control");
     await expect(page.getByText("인증키 발급 방법", { exact: true })).toBeVisible();
     await expect(nextBtn).toBeEnabled();
     await nextBtn.click();
@@ -757,12 +756,11 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
 
     // 위저드 1단계(견본 데이터) — 샘플을 모으기 전에는 다음 버튼이 잠겨 있다
     const nextBtn = page.getByRole("button", { name: "다음" });
-    const prevBtn = page.getByRole("button", { name: "이전" });
     await expect(
       page.getByRole("heading", { name: "견본 데이터 불러오기" })
     ).toBeVisible();
     await expect(nextBtn).toBeDisabled();
-    await expect(prevBtn).toBeDisabled(); // 첫 단계에서는 이전도 잠김
+    await expect(page.getByRole("link", { name: "홈으로" })).toHaveAttribute("href", "/control"); // 첫 단계는 「이전」 대신 「홈으로」
 
     // 클래스별 견본 로드 (이미지 → 임베딩 추출까지 실제 수행)
     await page.getByRole("button", { name: "건강한 잎 견본 불러오기" }).click();
