@@ -8,7 +8,7 @@ export const hashSecret = (value: string) => createHash("sha256").update(value).
 export class PersonalError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
-export function personalConfig() {
+function personalConfig() {
   const url = process.env.PERSONAL_SUPABASE_URL?.replace(/\/$/, "");
   const key = process.env.PERSONAL_SUPABASE_SERVICE_KEY;
   if (!url || !key) throw new PersonalError(503, "개인 키트 연결 서비스를 준비 중이에요. 잠시 후 다시 시도해 주세요.");

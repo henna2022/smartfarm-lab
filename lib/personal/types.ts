@@ -1,4 +1,4 @@
-export type KitTelemetry = {
+type KitTelemetry = {
   firmware: string;
   temperature: number | null;
   humidity: number | null;

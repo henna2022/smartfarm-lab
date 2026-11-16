@@ -6,8 +6,8 @@ export interface SkyForecastItem {
   fcstValue: string;
 }
 
-export const UNKNOWN_SKY = "확인 불가";
-export type SkySource = "observation" | "forecast" | "unknown";
+const UNKNOWN_SKY = "확인 불가";
+type SkySource = "observation" | "forecast" | "unknown";
 
 export function nearestForecastSky(items: SkyForecastItem[]): string | null {
   const first = items
@@ -22,7 +22,7 @@ export function precipitationCode(value: unknown): number | null {
   return Number(value);
 }
 
-export function observedPrecipitation(code: number | null): string | null {
+function observedPrecipitation(code: number | null): string | null {
   return ({ 1: "비", 2: "비·눈", 3: "눈", 5: "빗방울", 6: "빗방울·눈날림", 7: "눈날림" } as Record<number, string>)[code as number] ?? null;
 }
 

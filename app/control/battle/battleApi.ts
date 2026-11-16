@@ -21,7 +21,7 @@ export type BattleRow = {
   updated_at: string;
 };
 export type BattleMax = Record<ExamMode, number>;
-export type BattlePart = { score: number; correct: number; held: number; wrong: number; marks: ExamMark[] };
+type BattlePart = { score: number; correct: number; held: number; wrong: number; marks: ExamMark[] };
 export type BattleResult = { score: number; max: BattleMax; leaf: BattlePart | null; ripeness: BattlePart | null; saved: boolean; best?: boolean };
 
 /** 순위표. null = 읽기 실패, missing = 표가 아직 없음(migration-012 전) */

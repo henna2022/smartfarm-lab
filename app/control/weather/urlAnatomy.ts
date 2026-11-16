@@ -54,7 +54,7 @@ export const URL_PARTS: {
   },
 ];
 
-export type UrlPartCheck = { ok: true } | { ok: false; ko: string; en: string };
+type UrlPartCheck = { ok: true } | { ok: false; ko: string; en: string };
 
 export function checkUrlPart(key: UrlPartKey, raw: string, lang: Lang): UrlPartCheck {
   const bad = (ko: string, en: string): UrlPartCheck => ({ ok: false, ko: pick(lang, ko, en), en });

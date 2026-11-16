@@ -8,7 +8,7 @@ import { ITEMS, ITEM_SET, type Phase } from "../r4";
 import { getLabCode, labFetch } from "./labMode";
 import { getRoomSession } from "./roomSession";
 
-export type Status = { pre: boolean; post: boolean; test?: boolean };
+type Status = { pre: boolean; post: boolean; test?: boolean };
 
 const todayKst = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 

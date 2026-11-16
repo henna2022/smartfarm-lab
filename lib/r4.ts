@@ -6,7 +6,7 @@ export const ITEM_SET = "r4-v1";
 export const UNKNOWN = 4;
 export const UNKNOWN_LABEL = "모르겠어요";
 
-export interface Item {
+interface Item {
   q: string;
   options: [string, string, string, string];
   concept: string; // 선생님 요약 표의 문항 이름

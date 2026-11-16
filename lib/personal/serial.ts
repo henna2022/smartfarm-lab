@@ -7,7 +7,7 @@ type Port = {
   close(): Promise<void>;
 };
 type Serial = { requestPort(): Promise<Port> };
-export type BoardReply = { v: number; id: string; ok: boolean; error?: string; deviceId?: string; firmware?: string; provisioned?: boolean; wifi?: string; cloud?: string; accepted?: boolean };
+type BoardReply = { v: number; id: string; ok: boolean; error?: string; deviceId?: string; firmware?: string; provisioned?: boolean; wifi?: string; cloud?: string; accepted?: boolean };
 const serialAPI = () => (navigator as Navigator & { serial?: Serial }).serial;
 export const supportsSerial = () => typeof navigator !== "undefined" && !!serialAPI() && window.isSecureContext;
 export class KitSerial {

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { safeGet, safeSet } from "./sim";
 import { parsePlantSelection, type PlantSelection } from "./crops";
 
-export type Level = "starter" | "beginner" | "advanced";
+type Level = "starter" | "beginner" | "advanced";
 export const LEVELS: { id: Level; name: string; caption: string; description: string }[] = [
   { id: "starter", name: "입문", caption: "관찰하며 시작해요", description: "키트를 알아보고, 센서와 친해지는 첫걸음" },
   { id: "beginner", name: "초보", caption: "규칙을 만들어요", description: "데이터를 읽고, 나만의 자동화 규칙 만들기" },
@@ -25,7 +25,7 @@ export const LESSONS: Lesson[] = [
   { id: "capstone", level: "advanced", title: "나만의 스마트팜 설계하기", desc: "빛·습도·흙 수분 규칙을 함께 실험해요.", minutes: 30, tag: "종합 프로젝트", goal: "세 가지 자동화 규칙의 동작을 확인할 수 있어요.", concept: "LED·환기팬·급수는 서로 다른 조건으로 제어해요. 규칙 기반 자동화는 AI 학습과 달라요. 이 실험은 규칙의 동작을 검증하는 시뮬레이션이며 식물 생장이나 실제 온실 환경을 예측하지 않아요.", task: "환경과 세 기준값을 바꿔 규칙을 두 번 이상 실행하고, 결과가 어떻게 달라지는지 확인하세요.", question: "정해진 기준으로 펌프를 켜는 것은?", options: ["규칙 기반 자동화", "자동으로 학습한 AI", "실제 생장 예측"], answer: 0, explanation: "사람이 작성한 조건문을 실행하는 자동화예요. 데이터에서 판단 기준을 학습하는 AI와 구분해요." },
 ];
 
-export type LearningRecord = { lesson: LessonId; note: string; at: string; result: string };
+type LearningRecord = { lesson: LessonId; note: string; at: string; result: string };
 type Progress = { plant: PlantSelection | null; level: Level; completed: LessonId[]; records: LearningRecord[]; drafts: Partial<Record<LessonId, string>>; kitName: string; checklist: boolean[] };
 const KEY = "smartfarm_personal_v1";
 const EMPTY: Progress = { plant: null, level: "starter", completed: [], records: [], drafts: {}, kitName: "나의 첫 스마트팜", checklist: [false, false, false] };

@@ -24,7 +24,7 @@ const OUT = path.join(ROOT, "docs", "worksheet-img");
 const FONTS = path.join(ROOT, "deck", "assets", "fonts");
 fs.mkdirSync(OUT, { recursive: true });
 
-const G1 = "#0F4636", G3 = "#2C5F2D", INK = "#1A1A1A", GREY = "#666666";
+const G1 = "#0F4636", INK = "#1A1A1A", GREY = "#666666";
 const fontCss = `
 @font-face{font-family:'Paperlogy';src:url('${pathToFileURL(path.join(FONTS, "Paperlogy-4Regular.ttf")).href}') format('truetype');font-weight:400}
 @font-face{font-family:'Paperlogy';src:url('${pathToFileURL(path.join(FONTS, "Paperlogy-6SemiBold.ttf")).href}') format('truetype');font-weight:600}

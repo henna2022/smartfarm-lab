@@ -27,12 +27,12 @@ export interface SimRow {
   id: number;
   created_at: string;
 }
-export interface WeatherRow extends SimRow {
+interface WeatherRow extends SimRow {
   region: string;
   temp: number;
   sky: string; // 맑음 / 구름 / 비
 }
-export interface DiagnosisRow extends SimRow {
+interface DiagnosisRow extends SimRow {
   crop: string;
   label: string; // 건강한 잎 / 병해 의심 / 해충 흔적
   confidence: number | null; // 학습 범위 밖 보류는 신뢰도 없이 null
@@ -49,23 +49,23 @@ export interface CameraRow extends SimRow {
 }
 
 // ━━━ STEP2용 확장 타입 (SimRow 아닌 순수 값 객체) ━━━
-export interface TransferRun {
+interface TransferRun {
   epoch: number;
   accuracy: number;
 } // STEP2 실험 로그
-export interface TransferTest {
+interface TransferTest {
   truth: "건강" | "병" | "익음" | "아직";
   pred: "건강" | "병" | "익음" | "아직";
   hold?: boolean; // 판단보류였는가(예전 기록에는 없음)
 } // STEP2 혼동행렬
-export interface TransferQualityRun {
+interface TransferQualityRun {
   kind: "양" | "라벨"; // 실험 A(데이터 양) / 실험 B(라벨 오염)
   detail: string; // 예: "클래스당 4장" / "라벨 2장 오염"
   baseAcc: number; // 기준(전체 데이터) 검증 정확도 %
   expAcc: number; // 실험 조건 검증 정확도 %
   at: string; // ISO 시각
 } // STEP2 데이터 품질 실험 기록
-export interface TransferLossRun {
+interface TransferLossRun {
   epochs: number;
   learningRate: number;
   trainLoss: number; // 이번 학습 마지막 epoch의 훈련 loss (소수 셋째 자리, model.fit() 실측치)
@@ -468,7 +468,7 @@ export function setQuizResult(room: string, score: number, total: number): boole
 //   STEP 3 이 그렇다 — 실물 6단계(board·lcd·gpio·measure·control·sql)와 체험 4단계
 //   (power·measure·detective·sql)가 키를 공유하면, 실물 ⑥에서 체험으로 넘어갈 때
 //   위치가 마지막 단계로 잘려 전원도 안 켠 채 엉뚱한 단계에 떨어진다.
-export type WizardVariant = "real" | "virtual";
+type WizardVariant = "real" | "virtual";
 
 //   방이 아직 안 정해진 순간(하이드레이션 첫 렌더는 useRoom 의 서버 스냅샷 NO_ROOM 으로
 //   그려진다)에는 **빈 문자열**을 돌려준다. 그대로 `dg_wizard:transfer:` 같은 방 없는 키를

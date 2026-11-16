@@ -1,13 +1,13 @@
 // ━━━ 키트 명령 값 검사 — 구버전 /api/device 와 신버전 /api/v2/device 가 같이 쓴다 ━━━
 // firmware/src/main.cpp 화이트리스트 · supabase/migration-004 제약과 같은 목록
-export const PROBE_PINS = [18, 19, 23, 26, 27];
+const PROBE_PINS = [18, 19, 23, 26, 27];
 // 1602 LCD 1행에 표시할 수 있는 값 (앱 SQL 검사기와 같은 규격)
-export const LCD_NAME = /^[A-Za-z0-9 ]{1,16}$/;
+const LCD_NAME = /^[A-Za-z0-9 ]{1,16}$/;
 
 // STEP 4 자동화 기준값(migration-011 check 제약과 같은 범위, 정수 %)
 export const THRESHOLDS = ["light_th", "hum_th", "soil_th"] as const;
 
-export type Patch = Partial<{
+type Patch = Partial<{
   led_on: boolean;
   fan_on: boolean;
   pump_on: boolean;

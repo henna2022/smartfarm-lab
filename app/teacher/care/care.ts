@@ -14,10 +14,10 @@ import { ROOMS } from "@/lib/sim";
 export const CARE_ROOMS = ROOMS.map((room) => ({ room, deviceId: `esp32-${room.padStart(2, "0")}` }));
 
 // 보드 상태 기준은 /teacher 「보드 현황」과 같다: 50초 안이면 켜짐, 120초 안이면 조용함, 그 뒤는 꺼짐
-export const ON_SEC = 50;
+const ON_SEC = 50;
 export const QUIET_SEC = 120;
 /** 표본 사이에 이만큼(%p) 넘게 오르면 물을 준 것으로 본다. 실측 급수 한 번에 34%→68% (2026-10-20 esp32-07) */
-export const WATER_RISE = 10;
+const WATER_RISE = 10;
 export const DEFAULT_THRESHOLD = 40;
 
 export type RangeKey = "day" | "week";
@@ -64,7 +64,7 @@ export async function fetchSoilTrend(deviceId: string, range: RangeKey, now: num
 }
 
 /** 창마다 흙 수분 평균 하나. 값이 없는 창(보드 꺼짐)은 건너뛴다 */
-export function windowAverages(rows: { soil: number | null; created_at: string }[], times: number[]): TrendPoint[] {
+function windowAverages(rows: { soil: number | null; created_at: string }[], times: number[]): TrendPoint[] {
   const sums = new Map<number, { s: number; n: number }>();
   for (const r of rows) {
     if (r.soil == null) continue;
