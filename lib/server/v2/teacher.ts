@@ -4,7 +4,7 @@
 //   구버전의 공용 비밀번호(EDU_RESET_PIN·EDU_TEST_PIN)는 신버전 API 에서 쓰지 않는다.
 import { db, rows } from "./db";
 
-export type Role = "admin" | "teacher";
+type Role = "admin" | "teacher";
 
 export interface Staff {
   userId: string;

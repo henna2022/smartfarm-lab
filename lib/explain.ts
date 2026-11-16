@@ -13,7 +13,7 @@ import { IMG_SIZE, EMBED_DIM, embedImage, predictEmbedding } from "@/lib/trainer
  *  노드 목록에서 확인: module_apply_default/MobilenetV2/Logits/AvgPool 바로 앞. */
 const FEATURE_MAP_NODE = "module_apply_default/MobilenetV2/Conv_1/Relu6";
 
-export interface ExplainResult {
+interface ExplainResult {
   /** grid[row][col] — 사진 안에서 0~1로 정규화된 상대 반응(인과적 중요도가 아님) */
   grid: number[][];
   method: "local-score" | "occlusion";

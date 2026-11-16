@@ -63,7 +63,7 @@ export interface ClassDef {
  *  다시 재기: node scripts/benchmark_models.mjs --runs 30 --out a.json 을 세 번 돌리고(각 약 8분, 잎·익음 함께)
  *  node scripts/benchmark_models.mjs --merge a.json,b.json,c.json 으로 합친다. 바뀌면 여기 값을 고친다.
  *  epochs 는 그 모드의 기본 epoch 이기도 하다(코드 셀 빈칸 안내·슬라이더 초깃값·테스트 모드 정답이 이 값을 따른다) */
-export interface ReferenceScore {
+interface ReferenceScore {
   mean: number;
   min: number;
   max: number;

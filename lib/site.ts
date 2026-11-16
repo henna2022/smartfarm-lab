@@ -2,7 +2,7 @@
 //   personal·org·student·teacher·test.smartfarm-lab.com 이 각자 첫 화면을 갖는다. smartfarm-lab.com(www)은 네 갈래 고르기.
 //   로컬은 personal.localhost:포트 처럼 앞에 붙여 같은 규칙으로 본다. 그 밖(localhost, *.vercel.app)은 갈래 없이 예전 그대로.
 //   proxy.ts(서버)와 화면(브라우저)이 함께 쓰므로 react 를 들이지 않는다.
-export const AREAS = ["personal", "org", "student", "teacher", "test"] as const;
+const AREAS = ["personal", "org", "student", "teacher", "test"] as const;
 export type Area = (typeof AREAS)[number];
 
 export function areaOf(host: string): Area | "home" | null {

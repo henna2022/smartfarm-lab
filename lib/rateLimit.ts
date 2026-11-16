@@ -35,7 +35,7 @@ export function clientIp(req: Request): string {
 }
 
 // ━━━ 창(window) 단위 요청 제한 ━━━
-export interface RateLimiter {
+interface RateLimiter {
   /** 이번 요청까지 세었을 때 상한을 넘었는가 (넘었어도 기록은 남는다) */
   over(key: string): boolean;
   /** 세지 않고 지금 상한에 걸려 있는지만 본다 — PIN 처럼 「틀린 시도만 세되, 걸린 동안은
@@ -83,7 +83,7 @@ export function createRateLimiter(opts: {
 //   ① 막힌 재시도를 아무리 반복해도 첫 통과 시각+windowMs에 정확히 풀리고, ② 상류가
 //   실패해 실제로는 동작이 안 나갔다면 cancel()로 그 슬롯을 돌려준다(start()로 먼저
 //   자리를 잡아 두어야 확인과 기록 사이의 await 동안 동시 요청이 함께 통과하지 않는다).
-export interface CooldownGate {
+interface CooldownGate {
   /** 지금 쿨다운 중이면 남은 ms(>0)를, 아니면 0을 돌려준다. 호출만으로는 기록을 남기지 않는다. */
   remaining(key: string): number;
   /** 쿨다운을 지금 이 시각부터 새로 시작한다. 동작이 실패하면 cancel() 로 되돌린다. */

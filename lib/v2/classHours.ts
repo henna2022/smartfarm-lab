@@ -13,7 +13,7 @@ import { safeGet, safeRemove, safeSet } from "../sim";
 import { useTestMode } from "../testMode";
 import { getLabCode, LAB_EVENT, labFetch } from "./labMode";
 
-export type ClassHours = 2 | 3 | 4;
+type ClassHours = 2 | 3 | 4;
 const isHours = (h: unknown): h is ClassHours => h === 2 || h === 3 || h === 4;
 const cacheKey = (code: string) => `sfl:lab:hours:${code}`;
 

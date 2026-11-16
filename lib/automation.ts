@@ -18,9 +18,9 @@ const EDU_KEY = process.env.NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY;
 
 // ━━━ 펌웨어와 같은 숫자 (firmware/src/main.cpp) ━━━
 export const AUTO_DEFAULTS = { light_th: 40, hum_th: 70, soil_th: 40 } as const;
-export const AUTO_HYST = 3; // 끄는 쪽은 기준값에서 3%p 더 지나야 (경계에서 깜빡임 방지)
+const AUTO_HYST = 3; // 끄는 쪽은 기준값에서 3%p 더 지나야 (경계에서 깜빡임 방지)
 export const AUTO_PUMP_COOLDOWN_MS = 180_000; // 자동 급수 사이 최소 간격
-export const AUTO_PUMP_MAX_RUNS = 3; // 흙이 젖지 않은 채 연속 자동 급수 한도
+const AUTO_PUMP_MAX_RUNS = 3; // 흙이 젖지 않은 채 연속 자동 급수 한도
 // 1회 급수 펌프 시간: firmware/include/config_edu.h PUMP_RUN_MS 와 같은 목록이다(한쪽을 바꾸면 같이 고친다).
 // 1·6·9·14번 보드는 물을 끌어오는 힘이 약해 10초, 나머지는 4초 (2026-10-24 실물 확인)
 const WEAK_PUMP_ROOMS = [1, 6, 9, 14];
@@ -37,10 +37,10 @@ export type AutoSettings = Thresholds & { auto_on: boolean };
 
 /** devices 행 — led_on·fan_on 은 수동 명령값(자동화 중에는 실제 상태와 다를 수 있다).
  *  window_open 은 신버전 창문 키트만 있다. 자동화 중 창문은 키트가 환기팬과 함께 여닫는다(firmware autoStep) */
-export type AutoDevice = AutoSettings & { led_on: boolean; fan_on: boolean; window_open?: boolean };
+type AutoDevice = AutoSettings & { led_on: boolean; fan_on: boolean; window_open?: boolean };
 
 /** sensor_readings 행 — 예전 펌웨어가 보낸 행은 새 칸이 null */
-export interface AutoReading {
+interface AutoReading {
   hum: number | null;
   soil: number | null;
   light: number | null;
@@ -134,7 +134,7 @@ export interface AutoActuators {
   lastPumpAt: number | null; // 마지막 급수 시각(ms)
   runs: number; // 흙이 젖지 않은 채 연속 자동 급수 횟수
 }
-export interface AutoSensors {
+interface AutoSensors {
   light: number | null; // 조도센서가 없으면 null → LED 규칙은 쉰다
   hum: number;
   soil: number;

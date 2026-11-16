@@ -18,7 +18,7 @@ import { pick, type Lang } from "@/lib/lang";
 import { GPIO_PINS } from "./stablePinOrder";
 import { normalizeSpaces, makeWord, makeSpaceAfter, fullwidthHint } from "@/lib/typedCode";
 
-export type SqlCheck = { ok: true; value: string | null } | { ok: false; error: string };
+type SqlCheck = { ok: true; value: string | null } | { ok: false; error: string };
 
 // 줄바꿈과 그 앞뒤 공백(들여쓰기·줄 끝 빈칸)을 한 칸 공백으로 — 두 검사기가 공유한다.
 // PPT에서 복사할 때 섞일 수 있는 줄바꿈 없는 공백(nbsp)도 일반 공백으로 (검사 완화 아님).
@@ -365,7 +365,7 @@ export function checkEduSql(
 const SELECT_COLUMNS = ["temp", "hum", "soil", "created_at"] as const;
 export type SelectColumn = (typeof SELECT_COLUMNS)[number];
 
-export type SelectCheck =
+type SelectCheck =
   | { ok: true; kind: "select"; columns: SelectColumn[]; limit: number }
   | { ok: true; kind: "count" }
   | { ok: false; error: string };

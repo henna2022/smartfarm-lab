@@ -30,9 +30,9 @@ const FONTS = path.join(ROOT, "deck", "assets", "fonts");
 fs.mkdirSync(OUT, { recursive: true });
 
 // ── 팔레트 (SPEC §4) ──
-const G1 = "#0F4636", G2 = "#2D7A5F", G3 = "#4ECAA0", G4 = "#A8E6C7", G5 = "#E8F8F0";
+const G1 = "#0F4636", G2 = "#2D7A5F", G4 = "#A8E6C7", G5 = "#E8F8F0";
 const PAPER = "#FAFAF7", INK = "#1A1A1A", GREY = "#474747";
-const WARN_INK = "#8A3D06", WARN_BG = "#F2DEAC";
+const WARN_INK = "#8A3D06";
 const CODE_BG = "#0F4636", CODE_FG = "#FDE68A";
 
 const fontCss = `
@@ -77,19 +77,6 @@ const ICON = {
 const icon = (k, size = 28, color = G1, sw = 1.8) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
-// 톱니(설정/기술) 아이콘: 정해진 lucide 경로 대신 각도 계산으로 생성한다
-function gearIcon(size = 28, color = G1, teeth = 8) {
-  const r1 = 7.2, r2 = 9.6, cx = 12, cy = 12;
-  let ticks = "";
-  for (let i = 0; i < teeth; i++) {
-    const a = (i / teeth) * 2 * Math.PI;
-    const x1 = (cx + r1 * Math.cos(a)).toFixed(2), y1 = (cy + r1 * Math.sin(a)).toFixed(2);
-    const x2 = (cx + r2 * Math.cos(a)).toFixed(2), y2 = (cy + r2 * Math.sin(a)).toFixed(2);
-    ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-  }
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round">${ticks}<circle cx="12" cy="12" r="5.4"/><circle cx="12" cy="12" r="1.5" fill="${color}" stroke="none"/></svg>`;
-}
-
 // 잎 아이콘: 건강(단색) · 병해(반점 텍스처 — 색조 하나에 기대지 않음)
 const leafHealthy = (size = 26) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.3C15.5 5 17 4.5 20 3c-1 1.5-1.5 6.5-3 9.5A7 7 0 0 1 11 20Z" fill="${G4}" stroke="${G1}" stroke-width="1.4"/></svg>`;
@@ -101,11 +88,6 @@ const plantIcon = (size = 30, color = G1) => `<svg width="${size}" height="${siz
   <path d="M7 10h10l-1.3 9a1.4 1.4 0 0 1-1.4 1.2h-4.6A1.4 1.4 0 0 1 8.3 19L7 10Z"/>
   <path d="M12 10V6" /><path d="M12 6c-1.7 0-3-1.2-3-2.8 2.2 0 3 1.5 3 2.8Z" fill="${G4}"/>
   <path d="M9.6 10.3v3M14.4 10.3v3" stroke-width="1.4"/>
-</svg>`;
-// 물통 + 호스: desk.png 전용
-const hoseIcon = (size = 30, color = G1) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M5 8h6l-1 10.3a1.1 1.1 0 0 1-1.1 1H7.1a1.1 1.1 0 0 1-1.1-1L5 8Z"/>
-  <path d="M5 8h6"/><path d="M11 12c3.2 0 5.4 2 6.6 6" />
 </svg>`;
 
 const esc = (s) => String(s).replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -126,7 +108,7 @@ function journeyHtml() {
     ["AI 성능 대결 · 검토",10],["골든벨 · 마무리",5],["휴식 · 여유",5]];
   const max = Math.max(...segs.map((s) => s[1]));
   const scale = BARMAX / max;
-  const rows = segs.map(([name, min], i) => {
+  const rows = segs.map(([name, min]) => {
     const isPrep = name === "휴식 · 여유";
     const w = Math.round(min * scale);
     return `

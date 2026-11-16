@@ -31,7 +31,7 @@ export function signRoomToken(institutionId: string, room: number, day = today()
   return `v2.${institutionId}.${room}.${day}.${sig(institutionId, room, day)}`;
 }
 
-export interface RoomClaim {
+interface RoomClaim {
   institutionId: string;
   room: number;
 }
@@ -64,7 +64,7 @@ export function signTestMode(institutionId: string, userId: string, exp = Date.n
   return `tm.${institutionId}.${userId}.${exp}.${tmSig(institutionId, userId, exp)}`;
 }
 
-export interface TestModeClaim {
+interface TestModeClaim {
   institutionId: string;
   userId: string;
   exp: number;

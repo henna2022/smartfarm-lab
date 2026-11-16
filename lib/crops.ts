@@ -17,16 +17,16 @@ export const GROWTH_STAGES = {
   fruiting: { ko: "열매가 달렸어요", en: "Bearing fruit" },
   unknown: { ko: "아직 잘 모르겠어요", en: "Not sure yet" },
 } as const;
-export type GrowthStageId = keyof typeof GROWTH_STAGES;
+type GrowthStageId = keyof typeof GROWTH_STAGES;
 
-export const CROP_LESSONS = {
+const CROP_LESSONS = {
   strawberry: {
     id: "strawberry",
     name: { ko: "딸기 AI 수업", en: "Strawberry AI lesson" },
     sampleCropId: "strawberry",
   },
 } as const;
-export type CropLessonId = keyof typeof CROP_LESSONS;
+type CropLessonId = keyof typeof CROP_LESSONS;
 type CropDefinition = {
   id: string;
   name: Label;

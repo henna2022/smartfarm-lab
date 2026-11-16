@@ -121,7 +121,7 @@ new_scores = checked_scores(new_photo)[0]
 json.dumps({"label": int(new_scores.argmax()), "scores": new_scores.tolist()}, allow_nan=False)
 `;
 
-export type PhotoSource = { kind: "example" | "upload"; sourceId?: string; url?: string };
+type PhotoSource = { kind: "example" | "upload"; sourceId?: string; url?: string };
 export type PythonDataset = {
   trainX: number[][]; trainY: number[]; valX: number[][]; valY: number[];
   trainFiles: string[]; valFiles: string[]; trainSources?: PhotoSource[]; valSources?: PhotoSource[];

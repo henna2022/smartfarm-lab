@@ -33,7 +33,7 @@ export async function guarded(run: () => Promise<Response>): Promise<Response> {
   }
 }
 
-export interface StudentCtx {
+interface StudentCtx {
   institution: Institution;
   room: number;
   /** 테스트 모드(TC_08)로 들어온 선생님. kit: 시연 키트(0번) 명령을 보낼 수 있나(소속 선생님·담당자 ○, 운영자 ×, 부록 2-2) */

@@ -18,7 +18,7 @@ const CHART_MARGIN = { top: 8, right: 14.5, bottom: 0, left: 0 } as const;
 const ACC_DOMAIN: [number, number] = [0, 100];
 
 /** Even 1/2/5 steps with one interval of headroom above an exact maximum. */
-export function lossAxis(curve: Curve[]) {
+function lossAxis(curve: Curve[]) {
   const maximum = curve.reduce((max, point) => Math.max(max, Number.isFinite(point.loss) ? point.loss : 0, Number.isFinite(point.valLoss) ? point.valLoss! : 0), 0);
   const roughStep = Math.max(maximum, 0.1) / 3;
   const magnitude = 10 ** Math.floor(Math.log10(roughStep));

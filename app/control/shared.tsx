@@ -37,7 +37,7 @@ import { getCrop, getCropLesson, GROWTH_STAGES } from "@/lib/crops";
 import { resetRoomFully } from "@/lib/resetLocal";
 import { getLabCode } from "@/lib/v2/labMode";
 import { setShowAllSteps, useClassHours, useShowAllSteps } from "@/lib/v2/classHours";
-import { LeftSideIcon, DesktopIcon, ResetIcon, TuneIcon, WholeWordIcon, MedalIcon, PlayIcon, RefreshIcon, CircleInfoIcon, ChevronDownIcon } from "./icons";
+import { LeftSideIcon, DesktopIcon, ResetIcon, TuneIcon, WholeWordIcon, MedalIcon, PlayIcon, RefreshIcon, CircleInfoIcon } from "./icons";
 
 const cell = (row: SimRow, key: string): unknown =>
   (row as unknown as Record<string, unknown>)[key];
@@ -216,7 +216,7 @@ export function LabShell({
 //     꺼두면 보이는 줄 수 = 실제 줄 수가 항상 성립하고, 긴 줄은 가로 스크롤로 본다
 //     (타이핑 중엔 캐럿을 브라우저가 따라가므로 방금 친 부분은 항상 보인다). auto-grow
 //     는 진짜 여러 줄(STEP 3 SQL 은 판서처럼 여러 줄로 쳐도 된다, 2026-10-21)을 위해 그대로 둔다.
-export function useAutoGrowTextarea(value: string) {
+function useAutoGrowTextarea(value: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -493,12 +493,6 @@ export function TipCard({ children }: { children: React.ReactNode }) {
   </aside>;
 }
 
-export function LabAccordion({ title, children, ...props }: React.ComponentProps<"details"> & { title: string }) {
-  return <details {...props} className={`lab-accordion ${props.className ?? ""}`}>
-    <summary><span>{title}</span><ChevronDownIcon /></summary>{children}
-  </details>;
-}
-
 // ━━━ 섹션 소제목 ━━━
 export function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
   return (
@@ -589,7 +583,7 @@ export function CodeView({ parts, filename = "code" }: { parts: CodePart[]; file
 //   ▸ 안내의 ___ 는 학생이 값을 쓰는 자리 — ___ 다음 안내 글자가 나올 때까지 아무 글자나 받는다.
 //     빈칸에 한 글자라도 쳤으면 ___ 는 감추고 그 뒤 안내부터 잇는다.
 //   ▸ 어긋난 글자(오타)가 나오면 null — 그 줄의 회색 나머지는 숨긴다(오류는 검사기가 알려 준다).
-export function ghostRest(typed: string, guide: string): string | null {
+function ghostRest(typed: string, guide: string): string | null {
   const t = typed.toLowerCase();
   const g = guide.toLowerCase();
   let j = 0;
@@ -915,7 +909,7 @@ export const CodeCell = memo(function CodeCell({
 });
 
 // ━━━ 실습용 Supabase 테이블 패널 ★수업의 핵심 시각화 ★ ━━━
-export type Column = { key: string; label: string };
+type Column = { key: string; label: string };
 
 export function SupabasePanel({
   table,

@@ -112,7 +112,7 @@ function buildScope(embeddings: Float32Array[], labels: number[], numClasses: nu
  *  잎 0.59 이상, 진짜 딸기는 대부분 0.5 이상. 폭 0.10(문턱 약 0.56): 엉뚱한 화면·잎(익음 모드) 0% 통과, 진짜 잎 100%,
  *  딸기 웹캠 느낌 97.5%·인쇄물 재촬영 느낌 90%·잎이 많이 섞인 먼 사진 68%.
  *  docs/reports/②_촬영거르기_측정_20261018.md */
-export const CAPTURE_GATE_MARGIN = 0.1;
+const CAPTURE_GATE_MARGIN = 0.1;
 
 /** 견본 사진만으로 ② 촬영 거르기를 만든다 — 돌려준 함수가 거짓이면 그 사진은 학습 데이터에 넣지 않는다 */
 export function captureGate(embeddings: Float32Array[], labels: number[], numClasses: number) {
@@ -197,7 +197,7 @@ export function createHead(
 // ━━━ 헤드 학습 — epoch 마다 loss/accuracy 콜백 (UI 그래프·로그용) ━━━
 
 /** model.fit() 이 epoch 마다 실제로 계산한 값 — UI 는 이 숫자를 그대로 그린다 */
-export interface EpochStats {
+interface EpochStats {
   loss: number;
   acc: number; // 0~1
   valLoss?: number; // validation 데이터를 준 경우에만
@@ -376,7 +376,7 @@ export async function predictImage(
 //   잎 질병·딸기 익음 모델을 모드마다 따로 둔다 — 모드를 바꿔도 다른 모드의 모델이 지워지지 않는다.
 
 /** STEP 2 학습 모드 — 모델 저장 자리를 가른다 */
-export type VisionMode = TaskKey;
+type VisionMode = TaskKey;
 
 // 메모리 폴백 — IndexedDB가 막힌 PC(키오스크·시크릿 모드 등)에서도 "같은 탭" 안에서는
 // 학습 → 카메라 판정이 끊기지 않도록, 모드별 마지막 학습 head를 모듈에 보관한다.
