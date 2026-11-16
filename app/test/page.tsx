@@ -58,6 +58,7 @@ function screens(p: Pass) {
       items: [["로그인 · 우리 기관", "/t"], ["수업 현황", `/t/class${q}`], ["흙 수분 관리", `/t/care${q}`], ["자리 코드표", `/t/codes${q}`], ["전자칠판", `/t/board${q}`], ["테스트 모드", `/t/test${q}`], ["준비시간", `/t/prep${q}`], ["학기 말 설문", `/t/survey${q}`]],
     },
     { title: "기관 관리자", items: [["선생님 관리", `/t/members${q}`], ["자리 코드표", `/t/codes${q}`]] },
+    { title: "전시", items: [["졸업전시 영상 · 키트 연동", "/video"]] },
   ];
 }
 

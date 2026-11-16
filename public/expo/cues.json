@@ -1,0 +1,74 @@
+{
+  "duration": 300.87,
+  "cues": [
+    {
+      "t": 0,
+      "label": "처음 상태",
+      "patch": {
+        "led_on": false,
+        "fan_on": false,
+        "auto_on": false,
+        "lcd_name": null
+      }
+    },
+    {
+      "t": 198.14,
+      "label": "LCD 글자",
+      "patch": {
+        "lcd_name": "SMARTFARM LAB"
+      }
+    },
+    {
+      "t": 205.49,
+      "label": "LED 켜기",
+      "patch": {
+        "led_on": true
+      }
+    },
+    {
+      "t": 212.26,
+      "label": "환기팬 켜기",
+      "patch": {
+        "fan_on": true
+      }
+    },
+    {
+      "t": 219.02,
+      "label": "물 주기",
+      "patch": {
+        "pump_on": true
+      },
+      "pump": true
+    },
+    {
+      "t": 230.63,
+      "label": "LED·환기팬 끄기",
+      "patch": {
+        "led_on": false,
+        "fan_on": false
+      }
+    },
+    {
+      "t": 263.63,
+      "label": "자동화 켜기",
+      "patch": {
+        "auto_on": true,
+        "light_th": 100,
+        "hum_th": 0,
+        "soil_th": 0
+      }
+    },
+    {
+      "t": 275.1,
+      "label": "자동화 끄기",
+      "patch": {
+        "auto_on": false,
+        "led_on": false,
+        "fan_on": false,
+        "light_th": 40,
+        "hum_th": 70,
+        "soil_th": 40
+      }
+    }
+  ]
+}

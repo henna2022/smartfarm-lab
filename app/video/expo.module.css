@@ -1,0 +1,212 @@
+.stage {
+  position: fixed;
+  inset: 0;
+  background: #111111;
+  color: var(--color-label-on-dark);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.operator {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  white-space: nowrap;
+  padding: 12px 16px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  background: rgb(17 17 17 / 0.88);
+}
+
+.stage[data-idle="true"]:not(:focus-within) {
+  cursor: none;
+}
+
+/* 숨겨진 줄에도 Tab으로 진입할 수 있도록 포커스 가능한 상태를 유지한다. */
+.stage[data-idle="true"]:not(:focus-within) .operator {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.operator button,
+.operator a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.operator a {
+  color: var(--color-dark-accent-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.operator button:hover:not(:disabled) {
+  color: var(--color-dark-accent-light);
+}
+
+.operator :is(button, a):focus-visible {
+  outline: 2px solid var(--color-dark-accent-light);
+  outline-offset: 2px;
+}
+
+.operator button:disabled {
+  color: var(--color-disabled-label);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.syncControls,
+.kitControls,
+.playback,
+.connection,
+.setting,
+.lead {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.syncControls,
+.kitControls {
+  gap: 12px;
+}
+
+.kitControls {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.playback button:has(svg),
+.lead button {
+  min-width: 28px;
+}
+
+.connection {
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.setting small {
+  color: var(--color-dark-label-assistive);
+  font-size: 13px;
+}
+
+.lead {
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.leadNote {
+  white-space: nowrap;
+}
+
+.track {
+  display: inline-flex;
+  align-items: center;
+  width: 26px;
+  height: 16px;
+  padding: 2px;
+  border: 1px solid var(--color-dark-label-assistive);
+  border-radius: 8px;
+}
+
+.track span {
+  width: 10px;
+  height: 10px;
+  border-radius: 8px;
+  background: var(--color-dark-label-assistive);
+}
+
+.switch[aria-checked="true"] .track {
+  border-color: var(--color-dark-accent-light);
+}
+
+.switch[aria-checked="true"] .track span {
+  margin-left: auto;
+  background: var(--color-dark-accent-light);
+}
+
+.commands {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.commands p {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.commands p,
+.notice {
+  margin: 0;
+}
+
+.notice {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  max-width: 100%;
+  padding: 8px 16px;
+  background: rgb(17 17 17 / 0.88);
+}
+
+@media (max-width: 1599px) {
+  .leadNote {
+    display: none;
+  }
+}
+
+@media (max-width: 1399px) {
+  .setting small {
+    display: none;
+  }
+
+  .operator {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .operator {
+    overflow-x: auto;
+  }
+
+  .kitControls {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .operator {
+    padding-inline: 12px;
+  }
+}
