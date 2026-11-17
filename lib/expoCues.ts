@@ -8,7 +8,6 @@ export type KitPatch = Partial<{
   led_on: boolean;
   fan_on: boolean;
   pump_on: boolean;
-  window_open: boolean;
   lcd_name: string | null;
   auto_on: boolean;
   light_th: number;
