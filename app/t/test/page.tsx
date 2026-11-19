@@ -2,9 +2,14 @@
 
 // ━━━ T-06 이 PC의 테스트 모드 상태, 켜기와 끄기 ━━━
 import { useEffect, useState } from "react";
-import { ErrorNote, errorMessage, InstitutionPage, jsonBody, PageTitle, primary, request, type Institution } from "../_ui";
-type Mode = { on: boolean; until?: string };
+import { useRouter } from "next/navigation";
+import { markDone } from "@/lib/v2/assessment";
+import { refreshClassHours } from "@/lib/v2/classHours";
+import { startTestLab } from "@/lib/v2/labMode";
+import { ErrorNote, errorMessage, InstitutionPage, jsonBody, PageTitle, primary, request, secondary, type Institution } from "../_ui";
+type Mode = { on: boolean; until?: string; code?: string };
 function TestMode({ institution }: { institution: Institution }) {
+  const router = useRouter();
   const [mode, setMode] = useState<Mode | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -42,6 +47,12 @@ function TestMode({ institution }: { institution: Institution }) {
       setBusy(false);
     }
   }
+  function enterLab() {
+    startTestLab(mode?.code ?? institution.code); // 켠 기관은 서버 답이 기준. 방금 켠 응답에는 code 가 없어 이 화면의 기관이다
+    markDone("pre"); // 사전 문항 관문 없이 허브로
+    void refreshClassHours();
+    router.push("/control");
+  }
   return (
     <>
       <PageTitle title="테스트 모드" />
@@ -62,9 +73,16 @@ function TestMode({ institution }: { institution: Institution }) {
                   </time>
                 </p>
               )}
-              <button disabled={busy} aria-busy={busy} onClick={toggle} className={`${primary} mt-4 min-w-32`}>
-                {mode.on ? "끄기" : "켜기"}
-              </button>
+              <div className="mt-4 flex flex-wrap gap-3">
+                {mode.on && (
+                  <button type="button" disabled={busy} onClick={enterLab} className={`${primary} min-w-32`}>
+                    실습실로 이동
+                  </button>
+                )}
+                <button disabled={busy} aria-busy={busy} onClick={toggle} className={`${mode.on ? secondary : primary} min-w-32`}>
+                  {mode.on ? "끄기" : "켜기"}
+                </button>
+              </div>
             </>
           )}
           {err && (
