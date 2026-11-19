@@ -74,3 +74,24 @@ test("전시 화면: 수업 코드로 들어오지 않은 PC 는 영상만 나�
   await seek(10.5);
   expect(posts).toHaveLength(0);
 });
+
+test("전시 화면: 아래쪽에 마우스를 대면 재생바가 뜨고, 놓는 순간 한 번만 옮긴다", async ({ page }) => {
+  const { posts } = await open(page, { lab: true });
+  const bar = page.getByRole("slider", { name: "재생 위치" });
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, 50);
+  await expect(bar.locator("..")).toHaveCSS("opacity", "0");
+  await page.mouse.move(width / 2, height - 10);
+  await expect(bar.locator("..")).toHaveCSS("opacity", "1");
+
+  const time = () => page.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime);
+  const before = await time();
+  await bar.evaluate((el: HTMLInputElement) => { el.value = "6"; el.dispatchEvent(new Event("input", { bubbles: true })); }); // 끄는 중
+  await page.waitForTimeout(300);
+  expect(await time()).toBeCloseTo(before, 1);
+  expect(posts).toHaveLength(0);
+
+  await bar.evaluate((el: HTMLInputElement) => el.dispatchEvent(new Event("change", { bubbles: true }))); // 놓음
+  await expect.poll(time).toBeCloseTo(6, 0);
+  await expect.poll(() => posts.length).toBe(1);
+});
