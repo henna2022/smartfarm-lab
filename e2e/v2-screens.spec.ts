@@ -402,3 +402,31 @@ test("T-06 테스트 모드 켜고 끄기", async ({ page }) => {
   await expect(page.getByText("이 PC는 테스트 모드가 꺼져 있습니다.")).toBeVisible();
   expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ institution: A, on: true }, { on: false }]);
 });
+
+test("T-06 켜면 실습실로 바로 이동하고, 꺼지면 실습 화면에 남지 않는다", async ({ page }) => {
+  await signIn(page);
+  let on = false;
+  await fakeApi(page, (c) => {
+    if (c.path === "/api/v2/teacher/test-mode") {
+      if (c.method === "POST") on = (c.body as { on: boolean }).on;
+      return [200, on ? { on: true, until: "2099-01-01T03:00:00Z" } : { on: false }];
+    }
+    if (!["/api/v2/assessment", "/api/v2/class-hours", "/api/v2/progress"].includes(c.path)) return;
+    if (!on) return [401, { error: "BAD_TOKEN" }]; // 자리표시 토큰은 테스트 모드 쿠키 없이는 통과하지 못한다
+    if (c.path === "/api/v2/assessment") return [200, { pre: false, post: false, test: true }];
+    return [200, c.path === "/api/v2/class-hours" ? { hours: 3 } : { ok: true, test: true }];
+  });
+  await page.goto(`/t/test?institution=${A}`);
+  const go = page.getByRole("button", { name: "실습실로 이동" });
+  await expect(page.getByText("이 PC는 테스트 모드가 꺼져 있습니다.")).toBeVisible();
+  await expect(go).toHaveCount(0);
+  await page.getByRole("button", { name: "켜기" }).click();
+  await go.click();
+  await expect(page.getByRole("heading", { name: "실습 현황" })).toBeVisible({ timeout: 60_000 }); // 사전 문항이 아니라 허브
+  await expect(page).toHaveURL(/\/control$/);
+  await expect(page.getByText("이 PC는 테스트 모드예요")).toBeVisible();
+
+  on = false;
+  await page.reload();
+  await expect(page).toHaveURL(/\/k\/hana$/, { timeout: 60_000 });
+});

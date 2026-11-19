@@ -25,6 +25,15 @@ export function startLab(code: string) {
   notifyLabSession();
 }
 
+/** 테스트 모드를 켠 선생님 PC 로 실습 화면을 연다. 서버는 테스트 모드 쿠키를 먼저 보고 시연 방(0번)으로 처리하므로
+ *  (lib/server/v2/http student) 화면이 신버전 모드로 열리게 자리표시 토큰만 둔다. 진짜 방 토큰이 아니라서
+ *  테스트 모드가 끝나면 401 로 기관 입장으로 돌아가고, 실제 1번 방 기록에 섞이지 않는다. */
+export function startTestLab(code: string) {
+  const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  setRoomSession(code, { room: 1, token: `test.mode.1.${day}` });
+  startLab(code);
+}
+
 /** 만료·서버 거절: 실습 잠금을 풀고 기관 입장으로 돌아갈 주소만 남긴다. */
 export function expireLab(code: string) {
   safeSet(RETURN_CODE_KEY, code);
