@@ -35,9 +35,8 @@ export interface Thresholds {
 }
 export type AutoSettings = Thresholds & { auto_on: boolean };
 
-/** devices 행 — led_on·fan_on 은 수동 명령값(자동화 중에는 실제 상태와 다를 수 있다).
- *  window_open 은 신버전 창문 키트만 있다. 자동화 중 창문은 키트가 환기팬과 함께 여닫는다(firmware autoStep) */
-type AutoDevice = AutoSettings & { led_on: boolean; fan_on: boolean; window_open?: boolean };
+/** devices 행 — led_on·fan_on 은 수동 명령값(자동화 중에는 실제 상태와 다를 수 있다). */
+type AutoDevice = AutoSettings & { led_on: boolean; fan_on: boolean };
 
 /** sensor_readings 행 — 예전 펌웨어가 보낸 행은 새 칸이 null */
 interface AutoReading {
@@ -84,7 +83,7 @@ export async function fetchAutoState(deviceId: string): Promise<{ device: AutoDe
     const d = data.device as (AutoDevice & Record<string, unknown>) | null;
     return {
       device: d && {
-        auto_on: d.auto_on, light_th: d.light_th, hum_th: d.hum_th, soil_th: d.soil_th, led_on: d.led_on, fan_on: d.fan_on, window_open: d.window_open,
+        auto_on: d.auto_on, light_th: d.light_th, hum_th: d.hum_th, soil_th: d.soil_th, led_on: d.led_on, fan_on: d.fan_on,
       },
       readings: data.readings.slice(0, 5) as unknown as AutoReading[],
     };

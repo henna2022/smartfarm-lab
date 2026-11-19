@@ -137,23 +137,6 @@ test("STEP 3는 방 토큰으로 readings를 읽고 완료 변경을 보고한�
   expect(fake.calls.filter((call) => call.path === "/api/v2/readings").length).toBe(1);
 });
 
-test("창문 키트: STEP 3 창문 버튼이 window_open 을 보내고, STEP 4 습도 규칙에 창문이 함께 보인다", async ({ page }) => {
-  const fake = fixtures.get(page)!;
-  await seed(page);
-  await page.addInitScript(() => localStorage.setItem("dg_wizard:sensor:27:real", JSON.stringify({ i: 4 }))); // ⑤ 원격 제어
-  await page.goto("/control/sensor");
-  await expect(page.getByRole("heading", { name: "실물 기계 움직여보기" })).toBeVisible();
-  await expect(page.getByText("원격 제어 4종")).toBeVisible();
-  await page.getByRole("button", { name: "창문 열기" }).click();
-  await expect(page.getByRole("button", { name: "창문 닫기" })).toBeVisible();
-  await expect(page.getByText("● 창문 열림")).toBeVisible();
-  expect(fake.calls.filter((c) => c.path === "/api/v2/device").map((c) => [c.body, c.token])).toEqual([[{ patch: { window_open: true } }, tokenFor(27)]]);
-
-  await page.goto("/control/auto");
-  await expect(page.getByText("습도가 70%보다 높으면 환기팬을 돌리고 창문을 열어요")).toBeVisible();
-  await expect(page.getByTestId("act-window")).toHaveText("창문 열림"); // 자동화 꺼짐 → 명령값
-});
-
 test("키트 없음 → 체험 사유 보고, 60초 반복, 주소 변경, 보고 실패 무시", async ({ page }) => {
   const fake = fixtures.get(page)!;
   fake.kit = false;
