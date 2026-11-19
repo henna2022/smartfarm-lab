@@ -12,7 +12,7 @@ export const ENV_VAR_NAME = "KMA_SERVICE_KEY";
 /** 인증키로 인정하는 최소 길이 (공백 제거 후) */
 const ENV_MIN_VALUE_LEN = 16;
 /** 수업용 견본 키 — 인증키를 바로 못 받을 때 칠판에 적는 값. 길이 검사만 예외(대소문자 무시) */
-const ENV_SAMPLE_KEY = "smartfarmlab";
+const ENV_SAMPLE_KEYS = ["smartfarmlab", "makenew2026"];
 /** 한글 음절·자모 — 한/영 키를 안 누르고 친 글자 */
 const HANGUL = /[가-힣ㄱ-ㅎㅏ-ㅣ]/;
 
@@ -241,7 +241,7 @@ export function checkEnvLine(raw: string): EnvCheck {
     );
   }
 
-  if (v.length < ENV_MIN_VALUE_LEN && v.toLowerCase() !== ENV_SAMPLE_KEY)
+  if (v.length < ENV_MIN_VALUE_LEN && !ENV_SAMPLE_KEYS.includes(v.toLowerCase()))
     return m(
       `인증키가 너무 짧아요. 일반 인증키(Decoding) 전체를 붙여넣어요.`,
       `That key is too short. Paste the whole general API key (Decoding).`
