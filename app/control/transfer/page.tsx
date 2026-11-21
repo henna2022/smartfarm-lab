@@ -1190,6 +1190,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   // 썸네일 클릭 — 시험 문제로 넣거나 뺀다
   const toggleHeld = useCallback(
     (id: number) => {
+      if (running) return; // 학습·채점 중에는 시험 문제를 못 바꾼다
       setHeldSel((prev) => {
         const next = new Set(prev);
         if (next.has(id)) next.delete(id);
@@ -1198,12 +1199,13 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       });
       if (phase === "done" || evaluated) invalidateAfterHoldoutChange();
     },
-    [phase, evaluated, invalidateAfterHoldoutChange]
+    [running, phase, evaluated, invalidateAfterHoldoutChange]
   );
 
   // 클래스 하나의 시험 문제를 무작위로 다시 뽑는다 (기존 선택은 버림)
   const rerollHeld = useCallback(
     (key: ClassKey, list: Sample[]) => {
+      if (running) return; // 학습·채점 중에는 시험 문제를 못 바꾼다
       setHeldSel((prev) => {
         const next = new Set(prev);
         list.forEach((s) => next.delete(s.id));
@@ -1214,7 +1216,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       });
       if (phase === "done" || evaluated) invalidateAfterHoldoutChange();
     },
-    [phase, evaluated, invalidateAfterHoldoutChange]
+    [running, phase, evaluated, invalidateAfterHoldoutChange]
   );
 
   // ━━━ 웹캠 켜기/끄기/캡처 ━━━
@@ -2627,6 +2629,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       <button
                         type="button"
                         onClick={() => rerollHeld(cls.key, list)}
+                        disabled={running}
                         className="text-xs font-bold text-label-alternative border border-line rounded-xl px-3 py-1.5 mb-3 hover:border-line"
                       >
                         {pick(lang, "무작위로 다시 뽑기", "Re-pick randomly")}
