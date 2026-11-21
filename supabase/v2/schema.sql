@@ -571,12 +571,13 @@ grant insert (device_id, temp, hum, soil, light, led_on, fan_on, pump_ran) on pu
 grant select on public.devices to anon;
 grant update (pump_on, probe_pin) on public.devices to anon;
 
--- 선생님(authenticated): 자기 기관 읽기
+-- 선생님(authenticated): 자기 기관 읽기만. 쓰기는 전부 서버 API(서비스 키)가 한다.
+--   사전·사후 문항 응답(assessments)은 읽기도 열지 않는다(2026-11-21). 원본을 직접 읽으면 서버 요약의 「5쌍 미만은 숨김」을
+--   건너뛰어 방 번호별 답을 볼 수 있다. 준비 메모·설문 직접 쓰기도 닫는다. 서버의 횟수 제한·「minutes = parts 합」 규칙을 건너뛰는 길이었다.
+--   앞의 「모두 닫기」가 옛 권한을 거두므로 예전 DB 도 이 파일을 다시 Run 하면 닫힌다
 grant select on public.institutions, public.memberships, public.operators, public.devices, public.sensor_readings,
-                public.room_scores, public.battle_scores, public.room_progress, public.assessments, public.prep_logs, public.renewal_surveys
+                public.room_scores, public.battle_scores, public.room_progress, public.prep_logs, public.renewal_surveys
   to authenticated;
-grant insert (institution_id, user_id, log_date, minutes, note, parts), update (minutes, note, parts) on public.prep_logs to authenticated;
-grant insert (institution_id, user_id, role, intent, reason) on public.renewal_surveys to authenticated;
 grant select on public.support_logs to authenticated;
 
 drop policy if exists kit_insert on public.sensor_readings;
@@ -597,12 +598,14 @@ create policy member_select on public.memberships for select to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['devices','sensor_readings','room_scores','battle_scores','room_progress','assessments']
+  foreach t in array array['devices','sensor_readings','room_scores','battle_scores','room_progress']
   loop
     execute format('drop policy if exists member_select on public.%I', t);
     execute format('create policy member_select on public.%I for select to authenticated using (public.is_member(institution_id) or public.is_operator())', t);
   end loop;
 end $$;
+
+drop policy if exists member_select on public.assessments; -- 2026-11-21 전에 만든 DB 에 남은 읽기 정책
 
 -- 준비 메모·학기 말 설문은 본인과 운영자만 읽는다(2026-11-11). 같은 기관 동료의 메모·갱신 의향은 보이지 않는다.
 --   그 전에 만든 DB 에는 기관 전체 읽기(member_select)가 남아 있어 먼저 지운다. 서버 API 는 서비스 키로 본인 행만 읽는다
@@ -617,15 +620,9 @@ begin
   end loop;
 end $$;
 
+-- 2026-11-21 전에 만든 DB 에 남은 직접 쓰기 정책을 지운다(쓰기는 서버만)
 drop policy if exists self_insert on public.prep_logs;
-create policy self_insert on public.prep_logs for insert to authenticated
-  with check (user_id = auth.uid() and public.is_member(institution_id));
 drop policy if exists self_update on public.prep_logs;
-create policy self_update on public.prep_logs for update to authenticated
-  using (user_id = auth.uid() and public.is_member(institution_id)) with check (user_id = auth.uid());
 drop policy if exists self_insert on public.renewal_surveys;
-create policy self_insert on public.renewal_surveys for insert to authenticated
-  with check (user_id = auth.uid() and exists (
-    select 1 from public.memberships m where m.user_id = auth.uid() and m.institution_id = renewal_surveys.institution_id and m.role = renewal_surveys.role));
 drop policy if exists operator_select on public.support_logs;
 create policy operator_select on public.support_logs for select to authenticated using (public.is_operator());
