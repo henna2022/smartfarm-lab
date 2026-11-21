@@ -740,6 +740,14 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [webcam, setWebcam] = useState<"off" | "on" | "error">("off");
+  const camAliveRef = useRef(true); // 화면을 떠났는지
+  const camStartingRef = useRef(false); // getUserMedia 대기 중인지
+  useEffect(() => {
+    camAliveRef.current = true;
+    return () => {
+      camAliveRef.current = false;
+    };
+  }, []);
   // 첫 프레임이 실제로 도착했는지 — 도착 전에 캡처하면 빈 화면이 찍히므로 버튼을 잠근다
   const [camReady, setCamReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
@@ -1237,10 +1245,16 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   }, [webcam, camReady]);
 
   const startWebcam = async () => {
+    if (streamRef.current || camStartingRef.current) return;
+    camStartingRef.current = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480 },
       });
+      if (!camAliveRef.current) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        return;
+      }
       // USB가 뽑히는 등 트랙이 끊기면(수동 stop()은 ended를 발생시키지 않음) 웹캠을 정리
       stream.getVideoTracks().forEach((tr) => {
         tr.onended = () => stopWebcam();
@@ -1252,6 +1266,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       setWebcam("error");
       setCamBlocked(true);
       setCamDenied(e instanceof DOMException && e.name === "NotAllowedError");
+    } finally {
+      camStartingRef.current = false;
     }
   };
 
