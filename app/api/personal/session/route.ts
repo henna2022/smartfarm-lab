@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { NextRequest } from "next/server";
 import { COOKIE, configured, database, errorResponse, hashSecret, json, kitCookie, PersonalError, readBody, sameOrigin, testKitCode as testCode, testKitToken as testToken } from "@/lib/personal/server";
+import { clientIp } from "@/lib/rateLimit";
 import { KIT_CODE_PATTERN, normalizeKitCode, type PersonalKit } from "@/lib/personal/types";
 export const runtime = "nodejs";
 
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
     if (!test || token !== testToken(test)) {
       const result = await database<{ ok?: boolean; error?: string }>("rpc/personal_open_session", {
         p_code_hash: hashSecret(code), p_token_hash: hashSecret(token),
-        p_bucket: hashSecret(request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local"),
+        p_bucket: hashSecret(clientIp(request)),
       });
       if (result.error === "rate_limited") throw new PersonalError(429, "시도가 많아요. 1분 후 다시 입력해 주세요.");
       if (!result.ok) throw new PersonalError(401, "연결코드가 맞지 않거나 사용할 수 없는 키트예요.");
