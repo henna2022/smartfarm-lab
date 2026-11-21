@@ -436,13 +436,21 @@ function SqlSelectStep({
         setResult({ kind: "count", value: total });
         setOkMsg(pick(lang, `SELECT 1: count는 ${numJosa(total, "이에요")}`, `SELECT 1: count is ${total}`));
         onSuccess?.();
-      } catch {
+      } catch (e) {
+        // 수업 코드 모드는 최근 행만 불러와서 전체 개수를 셀 수 없다
+        const v2 = e instanceof Error && e.message === "READING_COUNT_UNAVAILABLE";
         setNote(
-          pick(
-            lang,
-            "개수를 세는 데 실패했어요. 인터넷을 확인하고 다시 눌러보세요.",
-            "Failed to count the rows. Check your internet and try again."
-          )
+          v2
+            ? pick(
+                lang,
+                "이 수업에서는 최근 기록만 불러와서 전체 개수는 셀 수 없어요.",
+                "This class loads only recent rows, so the total count isn't available."
+              )
+            : pick(
+                lang,
+                "개수를 세는 데 실패했어요. 인터넷을 확인하고 다시 눌러보세요.",
+                "Failed to count the rows. Check your internet and try again."
+              )
         );
       } finally {
         setPending(false);
