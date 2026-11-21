@@ -28,7 +28,11 @@ export async function guarded(run: () => Promise<Response>): Promise<Response> {
       console.error("v2 api:", e.message);
       return fail("UPSTREAM_ERROR", 502);
     }
-    if (e instanceof TypeError) return fail("FETCH_FAILED", 502); // fetch 자체가 실패(네트워크)
+    if (e instanceof TypeError) {
+      // fetch 자체가 실패(네트워크). 코드 버그도 TypeError 라 원인을 찾을 수 있게 기록은 남긴다
+      console.error("v2 api:", e);
+      return fail("FETCH_FAILED", 502);
+    }
     throw e;
   }
 }
