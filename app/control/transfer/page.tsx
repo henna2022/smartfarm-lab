@@ -650,13 +650,19 @@ function TaggedThumbs({ title, thumbs, tag, color }: { title: string; thumbs: re
 //   위저드는 단계 내용만 갈아끼우고 페이지는 그대로 마운트돼 있다. 그래서 웹캠 단계를
 //   벗어나도 <video> 만 사라지고 MediaStream 은 살아 있어, 카메라 표시등이 계속 켜진 채
 //   남는다(학생은 껐다고 생각한다). 이 컴포넌트가 단계 언마운트에 맞춰 스트림을 끊는다.
-function StopWebcamOnLeave({ stop }: { stop: () => void }) {
+function StopWebcamOnLeave({ stop, aliveRef }: { stop: () => void; aliveRef: { current: boolean } }) {
   const ref = useRef(stop);
   useEffect(() => {
     ref.current = stop;
   }, [stop]);
-  // 언마운트(= 단계 이탈·페이지 이동) 시점에만 끈다
-  useEffect(() => () => ref.current(), []);
+  // 언마운트(= 단계 이탈·페이지 이동) 시점에만 끈다. aliveRef 는 권한 창 대기 중에 떠난 경우 뒤늦게 온 스트림을 버리게 한다
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      ref.current();
+    };
+  }, [aliveRef]);
   return null;
 }
 
@@ -740,14 +746,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [webcam, setWebcam] = useState<"off" | "on" | "error">("off");
-  const camAliveRef = useRef(true); // 화면을 떠났는지
+  const camAliveRef = useRef(false); // 웹캠 단계에 있는지(StopWebcamOnLeave 가 켜고 끈다)
   const camStartingRef = useRef(false); // getUserMedia 대기 중인지
-  useEffect(() => {
-    camAliveRef.current = true;
-    return () => {
-      camAliveRef.current = false;
-    };
-  }, []);
   // 첫 프레임이 실제로 도착했는지 — 도착 전에 캡처하면 빈 화면이 찍히므로 버튼을 잠근다
   const [camReady, setCamReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
@@ -2408,7 +2408,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         : pick(lang, "건강한 잎을 4장 찍으면 다음으로 갈 수 있어요.", "Shoot 4 healthy-leaf photos to move on."),
       content: (
         <div className="bg-surface rounded-xl p-5 shadow-none grid min-w-0 gap-5 break-keep lg:grid-cols-2 lg:items-start">
-          <StopWebcamOnLeave stop={stopWebcam} />
+          <StopWebcamOnLeave stop={stopWebcam} aliveRef={camAliveRef} />
           <div className="min-w-0">
             {/* 내가 찍은 장수 진행 표시 — 게이트가 무엇을 세는지 눈으로 보이게 한다 */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3">
@@ -4115,7 +4115,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   )}
                 </p>
                 <p className="text-xs leading-[1.4] text-label-alternative mb-3">{MODEL_SCORE_NOTE[lang]}</p>
-                <StopWebcamOnLeave stop={stopWebcam} />
+                <StopWebcamOnLeave stop={stopWebcam} aliveRef={camAliveRef} />
                 <div className="flex flex-wrap gap-3 items-center">
                   <button
                     onClick={() => diagnose(false)}
