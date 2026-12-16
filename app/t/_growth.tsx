@@ -8,7 +8,7 @@ import Link from "next/link";
 import { ErrorNote, errorMessage, input, jsonBody, request, secondary, type Institution } from "./_ui";
 import { teacherUrl, useTeacherPoll } from "./_overview";
 
-type Step = { tries: number; fails: Record<string, number>; sec: number; kitSent: number; kitOk: number; done: boolean };
+type Step = { tries: number; fails: Record<string, number>; hints?: number; hintOk?: number; sec: number; kitSent: number; kitOk: number; done: boolean };
 type Flag =
   | { kind: "stuck"; step: string; code: string; n: number }
   | { kind: "slow"; step: string; sec: number; median: number }
@@ -23,6 +23,7 @@ type Seat = {
   steps: Record<string, Step>;
   reported: boolean;
   flags: Flag[];
+  reviews?: Record<string, { correct: number; total: number }>;
 };
 type Growth = {
   date: string;
@@ -38,6 +39,8 @@ type Growth = {
     reported: number;
     done: Record<string, number>;
     stuck: { step: string; code: string; rooms: number }[];
+    help?: { rooms: number; solved: number };
+    review?: Record<string, { rooms: number; rate: number | null }>;
   };
 };
 
@@ -77,7 +80,9 @@ const CODE: Record<string, string> = {
   sql_empty: "SQL 빈 칸",
   sql_quote: "SQL 따옴표",
   sql_semicolon: "SQL 세미콜론",
-  sql_spacing: "SQL 띄어쓰기·콤마",
+  sql_comma: "SQL 콤마",
+  sql_bracket: "SQL 괄호",
+  sql_spacing: "SQL 띄어쓰기",
   sql_device: "SQL 내 보드 아님",
   sql_table: "SQL 표 이름",
   sql_where: "SQL WHERE",
@@ -126,13 +131,22 @@ function SeatCard({ s }: { s: Seat }) {
             <div key={step} className="flex justify-between gap-3 border-t border-dashed border-line py-1">
               <dt>{STEP_NAME[step] ?? step}</dt>
               <dd className="text-right tabular-nums">
-                {[v.tries ? `시도 ${v.tries}` : "", v.sec ? `머묾 ${minutes(v.sec)}` : "", v.kitSent ? `키트 ${v.kitOk}/${v.kitSent}` : ""]
+                {[v.tries ? `시도 ${v.tries}` : "", v.hints ? `도움 ${v.hints}번 · 뒤 해결 ${v.hintOk ?? 0}` : "", v.sec ? `머묾 ${minutes(v.sec)}` : "", v.kitSent ? `키트 ${v.kitOk}/${v.kitSent}` : ""]
                   .filter(Boolean)
                   .join(" · ")}
               </dd>
             </div>
           ))}
         </dl>
+      )}
+      {!!s.reviews && Object.keys(s.reviews).length > 0 && (
+        <p className="mt-2 text-sm tabular-nums">
+          복습{" "}
+          {Object.keys(STEP_NAME)
+            .filter((st) => s.reviews![st])
+            .map((st) => `${STEP_NAME[st]} ${s.reviews![st].correct}/${s.reviews![st].total}`)
+            .join(" · ")}
+        </p>
       )}
       {s.flags.length > 0 && (
         <ul className="mt-2 space-y-1 text-sm font-semibold text-red">
@@ -279,9 +293,18 @@ export function GrowthCard({ institution }: { institution: Institution }) {
                       <span>{STEP_NAME[k]} 완료</span>
                       <span className="tabular-nums">
                         {v} / {sum!.reported}자리
+                        {sum!.review?.[k]?.rooms ? ` · 복습 정답 ${sum!.review[k].rate}%` : ""}
                       </span>
                     </p>
                   ))}
+                  {!!sum!.help?.rooms && (
+                    <p className="flex justify-between border-t border-dashed border-line py-1">
+                      <span>도움 받기 뒤 해결</span>
+                      <span className="tabular-nums">
+                        {sum!.help.solved} / {sum!.help.rooms}자리
+                      </span>
+                    </p>
+                  )}
                   {sum!.stuck.map((s) => (
                     <p key={`${s.step}${s.code}`} className="flex justify-between border-t border-dashed border-line py-1">
                       <span>

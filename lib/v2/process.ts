@@ -8,7 +8,7 @@ import { getLabCode } from "./labMode";
 import { getRoomSession } from "./roomSession";
 
 export type Step = "weather" | "ai" | "sensor" | "auto" | "battle" | "quiz";
-type Acc = { tries?: number; hints?: number; sec?: number; fails?: Record<string, number> };
+type Acc = { tries?: number; hints?: number; hint_ok?: number; sec?: number; fails?: Record<string, number> };
 type Steps = Partial<Record<Step, Acc>>;
 export type Batch = { batch: string; run: number | null; steps: Steps };
 
@@ -35,6 +35,7 @@ export function rememberRun(run: unknown) {
   // 회차가 넘어가면(선생님 초기화) 아직 묶지 않은 앞 반 기록은 버린다. 이미 묶은 것은 옛 회차 번호로 가서 서버가 버린다
   if (prev && prev !== String(run)) safeRemove(`${b}:acc`);
   safeSet(`${b}:run`, String(run));
+  if (prev && prev !== String(run)) window.dispatchEvent(new Event("sfl-help")); // 앞 반의 「선생님 부르기」는 새 회차 키에 없음
 }
 export function currentRun(): number | null {
   const b = base();
@@ -51,13 +52,47 @@ function add(step: Step, f: (a: Acc) => void) {
   safeSet(`${b}:acc`, JSON.stringify(all));
 }
 
-/** 검사 버튼 한 번. 틀렸으면 막힘 코드도 하나 센다 */
-export function recordTry(step: Step, failCode: string | null) {
+// 힌트·「선생님 부르기」 상태는 회차·입력 칸마다(초기화 뒤 다음 반에 남지 않게, 다른 칸 통과가 이 칸 해결로 세지지 않게)
+const runKey = (b: string) => `${b}:r${currentRun() ?? 0}`;
+
+/** 검사 버튼 한 번. 틀렸으면 막힘 코드도 하나 센다. 같은 칸에서 힌트를 본 뒤 처음 통과하면 「도움 뒤 해결」 하나 */
+export function recordTry(step: Step, failCode: string | null, cell = step as string) {
+  const b = base();
+  const hinted = !!b && !failCode && safeGet(`${runKey(b)}:hinted:${cell}`) === "1";
   add(step, (a) => {
     a.tries = (a.tries ?? 0) + 1;
     if (failCode) a.fails = { ...a.fails, [failCode]: (a.fails?.[failCode] ?? 0) + 1 };
+    if (hinted) a.hint_ok = (a.hint_ok ?? 0) + 1;
+  });
+  if (b && !failCode) {
+    safeRemove(`${runKey(b)}:hinted:${cell}`);
+    if (helpCell() === cell) setHelp(null);
+  }
+}
+
+/** 「도움 받기」로 힌트 한 단계를 열었음 */
+export function recordHint(step: Step, cell = step as string) {
+  const b = base();
+  if (b) safeSet(`${runKey(b)}:hinted:${cell}`, "1");
+  add(step, (a) => {
+    a.hints = (a.hints ?? 0) + 1;
   });
 }
+
+/** 힌트를 다 봐도 막혀 「선생님 부르기」를 누른 STEP·칸. 진행 보고에 실려 선생님 화면 급한 일에 뜬다. 그 칸을 통과하면 지운다 */
+export function setHelp(step: Step | null, cell = step as string | null) {
+  const b = base();
+  if (!b) return;
+  if (step) safeSet(`${runKey(b)}:help`, `${step}|${cell}`);
+  else safeRemove(`${runKey(b)}:help`);
+  window.dispatchEvent(new Event("sfl-help")); // 진행 보고가 바로 다시 나가게(layout Progress), 도움 상자도 따라 바뀜
+}
+const help = () => {
+  const b = base();
+  return (b ? safeGet(`${runKey(b)}:help`) : null)?.split("|") ?? null;
+};
+export const helpStep = (): Step | null => (help()?.[0] as Step | undefined) ?? null;
+export const helpCell = (): string | null => help()?.[1] ?? null;
 
 /** 화면이 앞에 떠 있던 초 */
 export function recordSeconds(step: Step, sec: number) {
@@ -105,7 +140,9 @@ export const sqlFailCode = rule([
   ["empty", /입력한 뒤|Type an? SQL|enter/i],
   ["quote", /따옴표|quote/i],
   ["semicolon", /세미콜론|semicolon/i],
-  ["spacing", /표기 약속|빈칸|콤마|space|comma/i],
+  ["comma", /콤마|comma/i], // 시연 수업에서 가장 많던 오류라 띄어쓰기와 따로 센다(설계안 14-3)
+  ["bracket", /COUNT\(\*\) 형태|as COUNT\(\*\)/],
+  ["spacing", /표기 약속|빈칸|space/i],
   ["device", /내 보드|board/i],
   ["table", /테이블|table/i],
   ["where", /WHERE/],

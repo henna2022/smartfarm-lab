@@ -14,6 +14,7 @@ import {
 } from "@/lib/sim";
 import { fetchStatus, inLab, needs } from "@/lib/v2/assessment";
 import { AssessmentForm } from "../AssessmentForm";
+import { MyReport } from "../MyReport";
 import {
   ConceptCard,
   StepTitle,
@@ -266,7 +267,7 @@ export default function QuizPage() {
   const router = useRouter();
   const [room] = useRoom();
   const state = useRoomState(room);
-  const [gate, setGate] = useState<"checking" | "post" | "bell">("checking");
+  const [gate, setGate] = useState<"checking" | "post" | "report" | "bell">("checking");
   useEffect(() => {
     if (!inLab()) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 기관 수업 여부는 브라우저 저장소로만 안다
@@ -289,7 +290,14 @@ export default function QuizPage() {
   if (gate === "post")
     return (
       <StationShell room={room} state={state}>
-        <AssessmentForm phase="post" onDone={() => setGate("bell")} />
+        <AssessmentForm phase="post" onDone={() => setGate("report")} />
+      </StationShell>
+    );
+  // 사후를 낸 바로 뒤에만 내 리포트(설계안 14-5, E4: 골든벨 앞)
+  if (gate === "report")
+    return (
+      <StationShell room={room} state={state}>
+        <MyReport onDone={() => setGate("bell")} />
       </StationShell>
     );
   return <GoldenBell />;

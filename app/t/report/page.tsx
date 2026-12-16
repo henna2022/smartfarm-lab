@@ -24,6 +24,7 @@ type Run = {
   levels: { basic: Level; mid: Level; deep: Level };
   reported: number | null;
   done: Record<string, number | null>;
+  review?: Record<string, number | null>; // STEP 별 복습 정답률(자리 5 미만이면 null)
   stuck: { key: string; rooms: number }[];
 };
 type Report = { institution: string; from: string; to: string; minRooms: number; runs: Run[] };
@@ -129,6 +130,7 @@ function Body({ institution }: { institution: Institution }) {
                     {["weather", "ai", "sensor", "auto"].map((s) => (
                       <td key={s} className="px-2 py-2">
                         {pct(r.done[s])}
+                        {r.review?.[s] != null && <div className="text-xs text-label-neutral">복습 {pct(r.review[s])}</div>}
                       </td>
                     ))}
                   </tr>

@@ -369,6 +369,14 @@ begin
       new.at_since := old.at_since;
     end if;
   end if;
+  -- 「선생님 부르기」(2026-12 수업 흐름): 부른 STEP 이 바뀔 때만 부른 시각을 새로 적는다
+  if new.help_step is null then
+    new.help_at := null;
+  elsif tg_op = 'INSERT' or new.help_step is distinct from old.help_step then
+    new.help_at := now();
+  else
+    new.help_at := old.help_at;
+  end if;
   new.updated_at := now();
   return new;
 end $$;
@@ -414,6 +422,10 @@ begin
   end if;
 end $$;
 
+-- 「도움 받기」 힌트를 다 보고도 막힌 자리의 「선생님 부르기」(설계안 14-2 E2). 통과하면 화면이 지운다
+alter table public.room_progress add column if not exists help_step text check (help_step is null or help_step in ('weather', 'ai', 'sensor', 'auto'));
+alter table public.room_progress add column if not exists help_at timestamptz;
+
 -- 수업 단위(회차): 시작 때의 수업 판을 남겨 나중에 판을 바꿔도 지난 회차 완료율이 그대로. 학급은 학년·반 숫자만(자유 입력 없음)
 create table if not exists public.class_runs (
   institution_id uuid not null references public.institutions (id) on delete cascade,
@@ -443,6 +455,24 @@ create table if not exists public.room_process (
   updated_at     timestamptz not null default now(),
   primary key (institution_id, room, session_date, run, step),
   check (kit_ok <= kit_sent)
+);
+
+-- 힌트를 본 뒤 처음 통과한 횟수(설계안 14-3 「도움 뒤 해결」)
+alter table public.room_process add column if not exists hint_ok int not null default 0 check (hint_ok between 0 and 200);
+
+-- 챕터 끝 복습 문항(설계안 14-4): 자리·날짜·회차·STEP 마다 첫 응답만. 서버가 채점, 고른 보기 번호(0~3)와 맞힌 수만
+create table if not exists public.room_reviews (
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  room           int  not null check (room between 1 and 40),
+  session_date   date not null,
+  run            int  not null check (run >= 1),
+  step           text not null check (step in ('weather', 'ai', 'sensor', 'auto')),
+  item_set       text not null check (item_set ~ '^[a-z0-9-]{1,20}$'),
+  answers        jsonb not null check (jsonb_typeof(answers) = 'array' and jsonb_array_length(answers) between 1 and 5),
+  correct        int  not null check (correct >= 0),
+  total          int  not null check (total between 1 and 5 and correct <= total),
+  created_at     timestamptz not null default now(),
+  primary key (institution_id, room, session_date, run, step)
 );
 
 -- 묶음 번호: 응답이 끊겨 같은 묶음을 다시 보내도 한 번만 더한다. 이틀 지나면 지운다
@@ -595,6 +625,7 @@ begin
       update public.room_process r set
         tries      = least(r.tries + greatest(coalesce((v ->> 'tries')::int, 0), 0), 500),
         hints      = least(r.hints + greatest(coalesce((v ->> 'hints')::int, 0), 0), 200),
+        hint_ok    = least(r.hint_ok + greatest(coalesce((v ->> 'hint_ok')::int, 0), 0), 200),
         active_sec = least(r.active_sec + sec, 10800),
         fails      = coalesce((select jsonb_object_agg(f.key, least(f.n, 500)) from (
                        select x.key, sum(x.n)::int n from (
@@ -671,6 +702,8 @@ language sql as $$
   ), proc as (
     -- 과정 기록·회차별 진행·학급 정보도 같은 기한(2026-12 학습 성장). 반환값은 지운 응답 수만 센다
     delete from public.room_process where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
+  ), rev as (
+    delete from public.room_reviews where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
   ), prog as (
     delete from public.room_progress where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
   ), runs as (
@@ -707,7 +740,7 @@ declare t text;
 begin
   foreach t in array array['institutions','operators','memberships','invitations','devices','kit_keys','sensor_readings',
                            'room_scores','battle_scores','room_progress','assessments','prep_logs','support_logs','renewal_surveys','rate_limits',
-                           'class_runs','room_process','process_batches']
+                           'class_runs','room_process','process_batches','room_reviews']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);

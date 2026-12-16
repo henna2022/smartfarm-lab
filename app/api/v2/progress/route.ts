@@ -29,7 +29,8 @@ export async function POST(req: NextRequest) {
     const { weather, ai, sensor, auto } = steps as Record<string, unknown>;
     if ([weather, ai, sensor, auto].some((v) => typeof v !== "boolean") ||
         typeof body.at !== "string" || !SCREENS.includes(body.at) ||
-        (body.trial !== null && !["internet", "kit", "choice"].includes(body.trial as string))) {
+        (body.trial !== null && !["internet", "kit", "choice"].includes(body.trial as string)) ||
+        (body.help != null && !["weather", "ai", "sensor", "auto"].includes(body.help as string))) {
       return fail("BAD_PROGRESS", 400);
     }
     if (ctx.test || ctx.room === 0) return json({ ok: true, test: true });
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         institution_id: ctx.institution.id, room: ctx.room, session_date: day, run,
         weather, ai, sensor, auto, at: body.at, trial: body.trial,
+        ...(body.help !== undefined ? { help_step: body.help } : {}), // 「선생님 부르기」. 부른 시각은 DB 가 적는다
       }),
     });
     const proc = body.proc as { batch?: unknown; run?: unknown; steps?: unknown } | undefined;

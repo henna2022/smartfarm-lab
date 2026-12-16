@@ -9,7 +9,7 @@ import { fetchStatus, flushPending, needs } from "@/lib/v2/assessment";
 import { expireLab, getLabCode, labFetch, LAB_EVENT } from "@/lib/v2/labMode";
 import { getRoomSession } from "@/lib/v2/roomSession";
 import { getSensorTrial, type Trial } from "@/lib/v2/labReadings";
-import { batchSettled, currentRun, recordSeconds, rememberRun, takeBatch, type Step } from "@/lib/v2/process";
+import { batchSettled, currentRun, helpStep, recordSeconds, rememberRun, takeBatch, type Step } from "@/lib/v2/process";
 
 function subscribe(check: () => void) {
   const storage = (event: StorageEvent) => {
@@ -42,6 +42,13 @@ const atPath = (path: string) => {
 function Progress({ room, token, trial }: { room: string; token: string; trial: Trial }) {
   const pathname = usePathname();
   const state = useRoomState(room);
+  const [help, setHelpNow] = useState<Step | null>(null);
+  useEffect(() => {
+    const sync = () => setHelpNow(helpStep());
+    sync();
+    window.addEventListener("sfl-help", sync);
+    return () => window.removeEventListener("sfl-help", sync);
+  }, [token]);
   // 허브 completedCount와 동일하게 stations.*.active를 본다.
   const body = JSON.stringify({
     steps: {
@@ -52,6 +59,7 @@ function Progress({ room, token, trial }: { room: string; token: string; trial: 
     },
     at: atPath(pathname),
     trial,
+    help,
   });
   const sent = useRef({ body: "", token: "", at: 0 });
   useEffect(() => {

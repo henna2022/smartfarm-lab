@@ -18,6 +18,7 @@ export type Room = {
     atSince: string;
     trial: string | null;
     updatedAt: string;
+    help?: { step: string; at: string } | null; // 힌트를 다 보고도 막혀 「선생님 부르기」를 누른 STEP
   } | null;
   valAcc: number | null;
   battle: { score: number; leaf: number | null; ripe: number | null } | null;
