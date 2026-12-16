@@ -19,6 +19,7 @@ export type Proc = {
   active_sec: number; kit_sent: number; kit_ok: number; done_at: string | null;
 };
 export type Prog = { room: number; weather: boolean; ai: boolean; sensor: boolean; auto: boolean };
+export type Rev = { room: number; step: string; correct: number; total: number }; // 챕터 끝 복습(설계안 14-4)
 
 /** 수준(D3): 0~3 기초(모르겠어요 4개 이상도 기초), 4~5 보통, 6~8 심화 */
 export const level = (answers: number[], correct: number): Level =>
@@ -45,11 +46,12 @@ export type Seat = {
   room: number; pre: number | null; post: number | null; level: Level | null; change: Change;
   steps: Record<string, { tries: number; fails: Record<string, number>; hints: number; hintOk: number; sec: number; kitSent: number; kitOk: number; done: boolean }>;
   reported: boolean; flags: Flag[];
+  reviews: Record<string, { correct: number; total: number }>;
 };
 
 /** 한 회차의 자리별 카드. assess·proc·prog 는 모두 같은 기관·날짜·회차 */
-export function seats(assess: Row[], proc: Proc[], prog: Prog[]): Seat[] {
-  const rooms = [...new Set([...assess.map((a) => a.room), ...proc.map((p) => p.room), ...prog.map((p) => p.room)])].sort((a, b) => a - b);
+export function seats(assess: Row[], proc: Proc[], prog: Prog[], rev: Rev[] = []): Seat[] {
+  const rooms = [...new Set([...assess, ...proc, ...prog, ...rev].map((a) => a.room))].sort((a, b) => a - b);
   // 오래 머묾 기준: STEP 마다 기록이 있는 자리의 머문 시간 중앙값(자리 5 미만이거나 0 이면 안 씀)
   const med = new Map<string, number>();
   for (const step of new Set(proc.map((p) => p.step))) {
@@ -83,6 +85,7 @@ export function seats(assess: Row[], proc: Proc[], prog: Prog[]): Seat[] {
       level: pre ? level(pre.answers, pre.correct) : null,
       change: change(pre?.correct ?? null, post?.correct ?? null),
       steps, reported: !!p || mine.length > 0, flags,
+      reviews: Object.fromEntries(rev.filter((r) => r.room === room).map((r) => [r.step, { correct: r.correct, total: r.total }])),
     };
   });
 }
@@ -104,7 +107,16 @@ export function classSummary(list: Seat[]) {
   // 도움 뒤 해결(설계안 14-3): 힌트를 본 자리 수와 그중 힌트 뒤에 통과한 자리 수
   const helped = list.filter((s) => Object.values(s.steps).some((v) => v.hints > 0));
   const help = { rooms: helped.length, solved: helped.filter((s) => Object.values(s.steps).some((v) => v.hintOk > 0)).length };
-  return { levels, withPre: n, advice, reported: reported.length, done, stuck, help };
+  return { levels, withPre: n, advice, reported: reported.length, done, stuck, help, review: reviewRates(list.flatMap((s) => Object.entries(s.reviews).map(([step, r]) => ({ room: s.room, step, ...r }))), 1) };
+}
+
+/** STEP 마다 복습을 낸 자리 수와 정답률(%). 자리가 min 미만인 STEP 은 정답률을 비운다 */
+export function reviewRates(rev: Rev[], min: number) {
+  return Object.fromEntries(STEPS.map((st) => {
+    const xs = rev.filter((r) => r.step === st);
+    const t = xs.reduce((a, r) => a + r.total, 0);
+    return [st, { rooms: xs.length, rate: xs.length >= min && t ? Math.round((xs.reduce((a, r) => a + r.correct, 0) / t) * 1000) / 10 : null }];
+  }));
 }
 
 // ━━━ 기관 보고(8절) ━━━
@@ -130,7 +142,7 @@ type ProgFull = Prog & { session_date: string; run: number };
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
 
 /** 회차 하나의 보고 줄. 자리 번호는 넣지 않는다 */
-export function reportRow(day: string, run: number, cr: ClassRun | undefined, assess: Row[], proc: Proc[], prog: Prog[]) {
+export function reportRow(day: string, run: number, cr: ClassRun | undefined, assess: Row[], proc: Proc[], prog: Prog[], rev: Rev[] = []) {
   const sum = summarize(assess);
   const list = seats(assess, proc, prog).filter((s) => s.change !== "none");
   const by = (["basic", "mid", "deep"] as const).map((lv) => list.filter((s) => s.level === lv));
@@ -147,6 +159,7 @@ export function reportRow(day: string, run: number, cr: ClassRun | undefined, as
     date: day, run, grade: cr?.grade ?? null, classNo: cr?.class_no ?? null, hours: cr?.class_hours ?? null,
     paired: sum.paired >= MIN_PAIRS ? sum.paired : null, preAvg: sum.preAvg, postAvg: sum.postAvg, gainPp: sum.gainPp, improved: sum.improved,
     items: sum.items, levels, reported: reported >= MIN_PAIRS ? reported : null, done, stuck,
+    review: Object.fromEntries(Object.entries(reviewRates(rev, MIN_PAIRS)).map(([st, v]) => [st, v.rate])) as Record<string, number | null>,
   };
 }
 
@@ -164,11 +177,12 @@ export async function all<T>(path: string): Promise<T[]> {
  *  자리가 하나 늘 때마다 내려받아 차이를 보면 그 자리 점수가 되살아나므로, 초기화로 닫힌 회차만 고정 집계로 낸다 */
 export async function report(id: string, from: string, to: string, open: { day: string; run: number }) {
   const range = `institution_id=eq.${id}&session_date=gte.${from}&session_date=lte.${to}`;
-  const [assess, proc, prog, runs] = await Promise.all([
+  const [assess, proc, prog, runs, rev] = await Promise.all([
     all<Full>(`assessments?${range}&select=room,run,phase,answers,correct,total,item_set,session_date&order=session_date,run,room,phase`),
     all<ProcFull>(`room_process?${range}&select=room,run,session_date,step,tries,fails,hints,active_sec,kit_sent,kit_ok,done_at&order=session_date,run,room,step`),
     all<ProgFull>(`room_progress?${range}&select=room,run,session_date,weather,ai,sensor,auto&order=session_date,run,room`),
     all<ClassRun & { session_date: string }>(`class_runs?${range}&select=run,session_date,class_hours,grade,class_no&order=run`),
+    all<Rev & { session_date: string; run: number }>(`room_reviews?${range}&select=room,run,session_date,step,correct,total&order=session_date,run,room,step`),
   ]);
   const keys = [...new Set([...assess, ...proc, ...prog].filter((r) => r.run >= 1).map((r) => `${r.session_date}|${r.run}`))]
     .filter((k) => k !== `${open.day}|${open.run}`)
@@ -177,7 +191,7 @@ export async function report(id: string, from: string, to: string, open: { day: 
     const [day, r] = k.split("|");
     const run = Number(r);
     const at = <T extends { session_date: string; run: number }>(xs: T[]) => xs.filter((x) => x.session_date === day && x.run === run);
-    return reportRow(day, run, runs.find((c) => c.run === run), at(assess), at(proc), at(prog));
+    return reportRow(day, run, runs.find((c) => c.run === run), at(assess), at(proc), at(prog), at(rev));
   });
 }
 
@@ -190,7 +204,7 @@ export function reportCsv(list: Awaited<ReturnType<typeof report>>) {
   const head = [
     "날짜", "회차", "학년", "반", "수업판", "짝수", "사전평균%", "사후평균%", "변화%p", "오른자리%",
     ...(["basic", "mid", "deep"] as const).flatMap((lv) => [`${LV[lv]}_자리수`, `${LV[lv]}_평균변화`]),
-    "진행보고자리", ...STEPS.map((s) => `${STEP_NAME[s]}_완료%`),
+    "진행보고자리", ...STEPS.map((s) => `${STEP_NAME[s]}_완료%`), ...STEPS.map((s) => `${STEP_NAME[s]}_복습정답%`),
     ...ITEMS.flatMap((it, i) => [`문${i + 1}_${it.concept}_사전%`, `문${i + 1}_${it.concept}_사후%`]),
     "막힘상위(코드:자리수)",
   ];
@@ -198,7 +212,7 @@ export function reportCsv(list: Awaited<ReturnType<typeof report>>) {
     r.date, r.run, cell(r.grade), cell(r.classNo), cell(r.hours), r.paired === null ? "5 미만" : r.paired,
     cell(r.preAvg), cell(r.postAvg), cell(r.gainPp), cell(r.improved),
     ...(["basic", "mid", "deep"] as const).flatMap((lv) => [r.levels[lv].rooms === null ? "비공개" : r.levels[lv].rooms, cell(r.levels[lv].gain)]),
-    r.reported === null ? "5 미만" : r.reported, ...STEPS.map((s) => cell(r.done[s])),
+    r.reported === null ? "5 미만" : r.reported, ...STEPS.map((s) => cell(r.done[s])), ...STEPS.map((s) => cell(r.review[s] ?? null)),
     ...r.items.flatMap((it) => [cell(it.pre), cell(it.post)]),
     r.stuck.map((s) => `${STEP_NAME[s.key.split(":")[0]] ?? ""} ${s.key.split(":")[1]}:${s.rooms}`).join(" / "),
   ].join(","));

@@ -460,6 +460,21 @@ create table if not exists public.room_process (
 -- 힌트를 본 뒤 처음 통과한 횟수(설계안 14-3 「도움 뒤 해결」)
 alter table public.room_process add column if not exists hint_ok int not null default 0 check (hint_ok between 0 and 200);
 
+-- 챕터 끝 복습 문항(설계안 14-4): 자리·날짜·회차·STEP 마다 첫 응답만. 서버가 채점, 고른 보기 번호(0~3)와 맞힌 수만
+create table if not exists public.room_reviews (
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  room           int  not null check (room between 1 and 40),
+  session_date   date not null,
+  run            int  not null check (run >= 1),
+  step           text not null check (step in ('weather', 'ai', 'sensor', 'auto')),
+  item_set       text not null check (item_set ~ '^[a-z0-9-]{1,20}$'),
+  answers        jsonb not null check (jsonb_typeof(answers) = 'array' and jsonb_array_length(answers) between 1 and 5),
+  correct        int  not null check (correct >= 0),
+  total          int  not null check (total between 1 and 5 and correct <= total),
+  created_at     timestamptz not null default now(),
+  primary key (institution_id, room, session_date, run, step)
+);
+
 -- 묶음 번호: 응답이 끊겨 같은 묶음을 다시 보내도 한 번만 더한다. 이틀 지나면 지운다
 create table if not exists public.process_batches (
   institution_id uuid not null references public.institutions (id) on delete cascade,
@@ -687,6 +702,8 @@ language sql as $$
   ), proc as (
     -- 과정 기록·회차별 진행·학급 정보도 같은 기한(2026-12 학습 성장). 반환값은 지운 응답 수만 센다
     delete from public.room_process where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
+  ), rev as (
+    delete from public.room_reviews where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
   ), prog as (
     delete from public.room_progress where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
   ), runs as (
@@ -723,7 +740,7 @@ declare t text;
 begin
   foreach t in array array['institutions','operators','memberships','invitations','devices','kit_keys','sensor_readings',
                            'room_scores','battle_scores','room_progress','assessments','prep_logs','support_logs','renewal_surveys','rate_limits',
-                           'class_runs','room_process','process_batches']
+                           'class_runs','room_process','process_batches','room_reviews']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);

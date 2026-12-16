@@ -4,7 +4,7 @@ import { fail, guardedForScreens as guarded, json, precheck, staff, UUID } from 
 import { today } from "../../../../../lib/server/v2/roomAuth";
 import { canAct } from "../../../../../lib/server/v2/teacher";
 import { assessRun, DAY, type Row } from "../../../../../lib/server/v2/assessment";
-import { all, classSummary, seats, type Prog, type Proc } from "../../../../../lib/server/v2/growth";
+import { all, classSummary, seats, type Prog, type Proc, type Rev } from "../../../../../lib/server/v2/growth";
 
 // 자리별 변화·학급 요약(설계안 7절, D2): ?institution=<ID>&date=YYYY-MM-DD(없으면 오늘 KST)&run=(없으면 지금 회차, 그날 없으면 마지막)
 //   그 기관 선생님·담당자·운영자만. 자리별 값은 이 화면에만 나가고 기관 보고·CSV 에는 나가지 않는다. 기관마다 분당 30회.
@@ -37,14 +37,15 @@ export async function GET(req: NextRequest) {
     const runs = [...new Set([...answered, ...opened].map((r) => r.run).concat(date === today() ? [current] : []))].sort((a, b) => a - b);
     const run = want !== null ? Number(want) : runs.includes(current) ? current : runs.at(-1) ?? current;
     const one = `${at}&run=eq.${run}`;
-    const [assess, proc, prog] = await Promise.all([
+    const [assess, proc, prog, rev] = await Promise.all([
       all<Row>(`assessments?${one}&select=room,run,phase,answers,correct,total,item_set&order=room,phase`),
       all<Proc>(`room_process?${one}&select=room,step,tries,fails,hints,hint_ok,active_sec,kit_sent,kit_ok,done_at&order=room,step`),
       all<Prog>(`room_progress?${one}&select=room,weather,ai,sensor,auto&order=room`),
+      all<Rev>(`room_reviews?${one}&select=room,step,correct,total&order=room,step`),
     ]);
     const [cr] = await rows<{ grade: number | null; class_no: number | null; class_hours: number }>(
       `class_runs?institution_id=eq.${id}&run=eq.${run}&select=grade,class_no,class_hours`);
-    const list = seats(assess, proc, prog);
+    const list = seats(assess, proc, prog, rev);
     return json({
       date, run, current, runs,
       classRun: { grade: cr?.grade ?? null, classNo: cr?.class_no ?? null, hours: cr?.class_hours ?? null },

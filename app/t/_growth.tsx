@@ -23,6 +23,7 @@ type Seat = {
   steps: Record<string, Step>;
   reported: boolean;
   flags: Flag[];
+  reviews?: Record<string, { correct: number; total: number }>;
 };
 type Growth = {
   date: string;
@@ -39,6 +40,7 @@ type Growth = {
     done: Record<string, number>;
     stuck: { step: string; code: string; rooms: number }[];
     help?: { rooms: number; solved: number };
+    review?: Record<string, { rooms: number; rate: number | null }>;
   };
 };
 
@@ -136,6 +138,15 @@ function SeatCard({ s }: { s: Seat }) {
             </div>
           ))}
         </dl>
+      )}
+      {!!s.reviews && Object.keys(s.reviews).length > 0 && (
+        <p className="mt-2 text-sm tabular-nums">
+          복습{" "}
+          {Object.keys(STEP_NAME)
+            .filter((st) => s.reviews![st])
+            .map((st) => `${STEP_NAME[st]} ${s.reviews![st].correct}/${s.reviews![st].total}`)
+            .join(" · ")}
+        </p>
       )}
       {s.flags.length > 0 && (
         <ul className="mt-2 space-y-1 text-sm font-semibold text-red">
@@ -282,6 +293,7 @@ export function GrowthCard({ institution }: { institution: Institution }) {
                       <span>{STEP_NAME[k]} 완료</span>
                       <span className="tabular-nums">
                         {v} / {sum!.reported}자리
+                        {sum!.review?.[k]?.rooms ? ` · 복습 정답 ${sum!.review[k].rate}%` : ""}
                       </span>
                     </p>
                   ))}

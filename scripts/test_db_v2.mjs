@@ -467,6 +467,18 @@ await check("과정: 도움 뒤 해결(hint_ok)도 더하고 상한 안, 선생�
   await db.exec(`update public.room_progress set help_step = null where room = 8 and session_date = '2027-04-10'`);
   assert.deepEqual(await help(), { help_step: null, help_at: null });
 });
+await check("복습: 자리·날짜·회차·STEP 첫 응답만, 학생 키·선생님은 못 읽고 못 씀, 보관 기한에 지움", async () => {
+  const ins = (step, answers, correct) => db.exec(`insert into public.room_reviews (institution_id, room, session_date, run, step, item_set, answers, correct, total)
+    values ('${A}', 9, '2026-02-10', 1, '${step}', 'rv-v1', '${JSON.stringify(answers)}', ${correct}, ${answers.length}) on conflict do nothing`);
+  await ins("weather", [1, 2, 0], 3);
+  await ins("weather", [0, 0, 0], 0);
+  assert.equal((await db.query(`select correct from public.room_reviews where room = 9`)).rows[0].correct, 3);
+  await rejects(ins("battle", [1], 1), /check/);
+  await rejects(ins("ai", [1, 2, 0, 1, 2, 0], 1), /check/);
+  for (const role of ["anon", "authenticated"]) await rejects(as(role, UA, `select * from public.room_reviews`), /permission/);
+  await db.exec(`select public.prune_assessments('2027-04-10')`);
+  assert.equal((await db.query(`select count(*)::int n from public.room_reviews where room = 9`)).rows[0].n, 0);
+});
 await check("과정: 머문 시간은 직전 묶음 뒤 지난 시간(처음 5분)을 넘지 못함", async () => {
   await addProc(6, "batch-0101", { sensor: { sec: 4000 }, auto: { sec: 4000 } });
   const rows = await proc(6);

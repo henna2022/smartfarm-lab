@@ -91,6 +91,7 @@ const routes = async () => ({
   growthReport: await import("../app/api/v2/teacher/growth/report/route"),
   classRun: await import("../app/api/v2/teacher/class-run/route"),
   growthLib: await import("../lib/server/v2/growth"),
+  review: await import("../app/api/v2/review/route"),
 });
 
 // 로그인 흉내: 토큰 → 사용자, 사용자 → 소속. 운영자는 UO
@@ -1002,6 +1003,53 @@ test("assessment: 테스트 모드 PC 는 검사만 하고 저장하지 않음",
   } finally { db.restore(); }
 });
 
+// ━━━ 챕터 끝 복습(설계안 14-4) ━━━
+const reviewDb = (opts: { run?: number; hours?: number; done?: unknown[]; insert?: unknown[] } = {}) =>
+  (c: Call, url: URL) => {
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: opts.run ?? 1 }];
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "class_hours") return [{ class_hours: opts.hours ?? 3 }];
+    if (url.pathname === "/rest/v1/room_reviews") return c.method === "GET" ? opts.done ?? [] : opts.insert ?? [];
+  };
+
+test("review: 단계·세트·답 수가 틀리면 400, 2시간판은 2문항, 서버가 채점해 첫 응답만 저장하고 정답 번호를 돌려줌", async () => {
+  const { review, auth } = await routes();
+  let insert: unknown[] = [{ answers: [1, 0, 0], correct: 1, total: 3 }];
+  let hours = 3;
+  const db = fakeDb((c, url) => reviewDb({ run: 4, hours, insert, done: insert.length ? [] : [{ answers: [1, 2, 0], correct: 3, total: 3 }] })(c, url));
+  try {
+    const headers = { "x-room-token": auth.signRoomToken(A, 3) };
+    const post = (body: unknown) => review.POST(req("/api/v2/review", { method: "POST", headers, body }));
+    expect(await (await post({ step: "battle", set: "rv-v1", answers: [1, 2, 0] })).json()).toEqual({ error: "BAD_STEP" });
+    expect(await (await post({ step: "weather", set: "rv-v0", answers: [1, 2, 0] })).json()).toEqual({ error: "BAD_SET" });
+    for (const answers of [[1, 2], [1, 2, 4], [1, 2, "0"], null]) expect(await (await post({ step: "weather", set: "rv-v1", answers })).json()).toEqual({ error: "BAD_ANSWERS" });
+    expect(db.calls.some((c) => c.method === "POST" && c.path.startsWith("/rest/v1/room_reviews"))).toBe(false);
+    expect(await (await review.GET(req("/api/v2/review?step=weather", { headers }))).json()).toEqual({ set: "rv-v1", run: 4, count: 3, done: null });
+    const r = await post({ step: "weather", set: "rv-v1", answers: [1, 0, 0], run: 4, room: 9, correct: 3 });
+    expect(r.status).toBe(201);
+    expect(await r.json()).toEqual({ saved: true, correct: 2, total: 3, key: [1, 2, 0] });
+    expect(db.calls.find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/room_reviews"))!.body).toEqual({
+      institution_id: A, room: 3, session_date: auth.today(), run: 4, step: "weather", item_set: "rv-v1", answers: [1, 0, 0], correct: 2, total: 3,
+    });
+    insert = []; // 이미 냈으면 첫 응답 그대로
+    expect(await (await post({ step: "weather", set: "rv-v1", answers: [0, 0, 0] })).json()).toEqual({ saved: false, already: true, answers: [1, 2, 0], correct: 3, total: 3, key: [1, 2, 0] });
+    expect((await post({ step: "weather", set: "rv-v1", answers: [0, 0, 0], run: 3 })).status).toBe(409);
+    hours = 2;
+    expect((await (await review.GET(req("/api/v2/review?step=ai", { headers }))).json()).count).toBe(2);
+    expect(await (await post({ step: "ai", set: "rv-v1", answers: [1, 2, 0] })).json()).toEqual({ error: "BAD_ANSWERS" });
+  } finally { db.restore(); }
+});
+
+test("review: 테스트 모드는 채점만, 저장 없음", async () => {
+  const { review, auth } = await routes();
+  const db = fakeDb(staffDb(reviewDb()));
+  try {
+    const headers = { cookie: `${auth.TEST_COOKIE}=${auth.signTestMode(A, UA)}` };
+    expect(await (await review.POST(req("/api/v2/review", { method: "POST", headers, body: { step: "auto", set: "rv-v1", answers: [0, 1, 2] } }))).json())
+      .toEqual({ saved: false, test: true, correct: 3, total: 3, key: [0, 1, 2] });
+    expect(db.calls.some((c) => c.path.startsWith("/rest/v1/room_reviews"))).toBe(false);
+  } finally { db.restore(); }
+});
+
 /** 방 n 개의 사전·사후 응답(사전은 앞 k 문항만 맞힘, 사후는 모두 맞힘) */
 const assessRows = (rooms: number[], run = 1) => rooms.flatMap((room) => [
   { room, run, phase: "pre", answers: ANSWERS.map((a, i) => (i < 2 ? a : i === 7 ? 4 : (a + 1) % 4)), correct: 2, total: 8, item_set: "r4-v1" },
@@ -1082,6 +1130,11 @@ test("학습 성장 규칙: 수준·변화 경계, 작은 묶음 숨기기(한 �
   expect(g.hideSmall([2, 3, 9])).toEqual([true, true, false]);
   expect(g.hideSmall([5, 0, 1])).toEqual([true, true, true]); // 숨긴 합 1 이면 평균에서 그 한 자리를 셀 수 있음
   expect(g.hideSmall([40, 0, 0])).toEqual([false, true, true]);
+  // 복습: 자리 카드에는 그 자리 것, 기관 보고 정답률은 자리 5 미만이면 비움
+  const rv = [1, 2, 3, 4, 5].map((room) => ({ room, step: "weather", correct: room === 1 ? 1 : 3, total: 3 }));
+  expect(g.seats([], [], [], rv)[0].reviews).toEqual({ weather: { correct: 1, total: 3 } });
+  expect(g.reviewRates(rv, 5).weather).toEqual({ rooms: 5, rate: 86.7 });
+  expect(g.reviewRates(rv.slice(1), 5).weather).toEqual({ rooms: 4, rate: null });
 });
 
 test("학습 성장 표시: 같은 코드 3번 막힘, 중앙값 1.5배 머묾(자리 5 이상일 때만), 미완료, 키트 반영 절반 미만", async () => {
