@@ -375,9 +375,8 @@ await check("문항: 같은 회차 같은 방·날짜·단계는 한 번만, 회
 await check("문항: 답 칸 수는 문항 수와 같아야 함", () =>
   rejects(db.exec(`insert into public.assessments (institution_id, room, session_date, phase, answers, correct, total)
                    values ('${A}', 2, '2027-04-10', 'pre', '${ans(7)}', 3, 8)`), /assessments_answers_len/));
-await check("문항: B 선생님은 A 응답을 못 보고, 학생 키(anon)로는 읽기·쓰기 모두 막힘", async () => {
-  assert.equal((await as("authenticated", UB, `select * from public.assessments`)).rows.length, 0);
-  assert.ok((await as("authenticated", UA, `select * from public.assessments`)).rows.length >= 3);
+await check("문항: 선생님도 응답 원본은 직접 못 읽고(D2, 서버 집계로만), 학생 키(anon)로는 읽기·쓰기 모두 막힘", async () => {
+  for (const u of [UA, UB]) await rejects(as("authenticated", u, `select * from public.assessments`), /permission/);
   await rejects(as("anon", null, `select * from public.assessments`), /permission/);
   await rejects(as("anon", null, `insert into public.assessments (institution_id, room, session_date, phase, answers, correct, total)
                                   values ('${A}', 3, '2027-04-10', 'pre', '${ans(8)}', 8, 8)`), /permission/);
@@ -419,6 +418,11 @@ await check("옛 DB(R4 칸 없는 assessments)에 다시 Run 하면 회차·문�
       answers jsonb not null, correct int not null check (correct >= 0), total int not null check (total > 0 and correct <= total),
       created_at timestamptz not null default now(), unique (institution_id, room, session_date, phase));
     insert into public.assessments (institution_id, room, session_date, phase, answers, correct, total) values ('${A}', 1, '2027-04-10', 'pre', '${ans(8)}', 2, 8);
+    create table public.room_progress (institution_id uuid not null references public.institutions (id) on delete cascade, room int not null,
+      session_date date not null, weather boolean not null default false, ai boolean not null default false, sensor boolean not null default false,
+      auto boolean not null default false, at text not null, at_since timestamptz not null default now(), trial text,
+      updated_at timestamptz not null default now(), primary key (institution_id, room, session_date));
+    insert into public.room_progress (institution_id, room, session_date, at) values ('${A}', 1, '2027-04-10', 'hub');
   `);
   await old.exec(schema);
   const { rows } = await old.query(`select run, item_set from public.assessments`);
@@ -426,6 +430,89 @@ await check("옛 DB(R4 칸 없는 assessments)에 다시 Run 하면 회차·문�
   assert.equal((await old.query(`select assess_run from public.institutions`)).rows[0].assess_run, 1);
   await old.exec(`insert into public.assessments (institution_id, room, session_date, run, phase, answers, correct, total) values ('${A}', 1, '2027-04-10', 2, 'pre', '${ans(8)}', 2, 8)`);
   await rejects(old.exec(`insert into public.assessments (institution_id, room, session_date, run, phase, answers, correct, total) values ('${A}', 1, '2027-04-10', 2, 'pre', '${ans(8)}', 2, 8)`), /duplicate|unique/);
+  assert.deepEqual((await old.query(`select run from public.room_progress`)).rows, [{ run: 0 }], "옛 진행 줄은 회차 모름(0)");
+  await old.exec(`insert into public.room_progress (institution_id, room, session_date, at) values ('${A}', 1, '2027-04-10', 'hub')`);
+  assert.deepEqual((await old.query(`select run from public.room_progress order by run`)).rows, [{ run: 0 }, { run: 1 }]);
+});
+
+
+// ━━━ 학습 성장(2026-12): 회차·과정 기록 ━━━
+const proc = (room, run = 1, day = "2027-04-10") =>
+  db.query(`select step, tries, fails, hints, active_sec, kit_sent, kit_ok, done_at is not null done from public.room_process
+             where institution_id = '${A}' and room = ${room} and run = ${run} and session_date = '${day}' order by step`).then((r) => r.rows);
+const addProc = (room, batch, steps, done = null, run = 1) =>
+  as("service_role", null, `select public.add_room_process($1, $2, '2027-04-10', $3, $4, $5::jsonb, $6::text[]) v`,
+     [A, room, run, batch, JSON.stringify(steps), done]).then((r) => r.rows[0].v);
+await check("과정: 같은 묶음 번호는 한 번만 더하고, 값은 0 이상·상한 안", async () => {
+  assert.equal(await addProc(5, "batch-0001", { weather: { tries: 3, hints: 1, sec: 120, fails: { url_key: 2, "BAD KEY": 9, x: "1" } } }), true);
+  assert.equal(await addProc(5, "batch-0001", { weather: { tries: 3 } }), false);
+  await addProc(5, "batch-0002", { weather: { tries: -4, hints: 999, fails: { url_key: 1 } }, nope: { tries: 1 } });
+  const [w] = await proc(5);
+  assert.equal(w.step, "weather"); assert.equal(w.tries, 3); assert.equal(w.hints, 200);
+  assert.deepEqual(w.fails, { url_key: 3 });
+  assert.equal((await proc(5)).length, 1);
+});
+await check("과정: 머문 시간은 직전 묶음 뒤 지난 시간(처음 5분)을 넘지 못함", async () => {
+  await addProc(6, "batch-0101", { sensor: { sec: 4000 }, auto: { sec: 4000 } });
+  const rows = await proc(6);
+  assert.equal(rows.reduce((a, r) => a + r.active_sec, 0), 300);
+  for (let i = 0; i < 20; i++) await addProc(6, `batch-01${10 + i}`, { sensor: { sec: 600 } });
+  assert.ok((await proc(6)).reduce((a, r) => a + r.active_sec, 0) <= 300 + 5, "쪼개 보내도 늘지 않음");
+});
+await check("과정: 완료 시각은 처음 한 번만, 학생 키·선생님은 함수 실행 불가", async () => {
+  await addProc(7, "batch-0201", {}, ["weather", "zzz"]);
+  const t1 = (await db.query(`select done_at from public.room_process where room = 7`)).rows[0].done_at;
+  await addProc(7, "batch-0202", {}, ["weather"]);
+  assert.equal(String((await db.query(`select done_at from public.room_process where room = 7`)).rows[0].done_at), String(t1));
+  assert.equal((await proc(7)).length, 1);
+  for (const role of ["anon", "authenticated"])
+    await rejects(as(role, UA, `select public.add_room_process('${A}', 7, '2027-04-10', 1, 'batch-0203', '{}'::jsonb, null)`), /permission/);
+});
+await check("과정: 과정 기록·회차 표는 선생님·학생 키 모두 직접 못 읽음", async () => {
+  for (const t of ["room_process", "class_runs", "process_batches"]) {
+    await rejects(as("anon", null, `select * from public.${t}`), /permission/);
+    await rejects(as("authenticated", UA, `select * from public.${t}`), /permission/);
+  }
+});
+await check("과정: 키트 펌프 명령과 2분 안 끄기를 세고, 시한 정리는 응답으로 안 셈", async () => {
+  const d = (await db.query(`select (now() at time zone 'Asia/Seoul')::date d`)).rows[0].d.toISOString().slice(0, 10);
+  const run = (await db.query(`select assess_run r from public.institutions where id = '${A}'`)).rows[0].r;
+  const kit = () => db.query(`select kit_sent, kit_ok from public.room_process where room = 1 and session_date = '${d}' and run = ${run} and step = 'sensor'`).then((r) => r.rows[0]);
+  await db.exec(`update public.devices set pump_on = true, cmd_at = now() where id = 'hana-01'`);
+  await db.exec(`update public.devices set pump_on = false where id = 'hana-01'`);
+  assert.deepEqual(await kit(), { kit_sent: 1, kit_ok: 1 });
+  await db.exec(`update public.devices set probe_pin = 23, cmd_at = now() + interval '1 second' where id = 'hana-01'`);
+  await db.exec(`update public.devices set probe_pin = null, cmd_at = null where id = 'hana-01'`);
+  assert.deepEqual(await kit(), { kit_sent: 2, kit_ok: 1 });
+  await db.exec(`update public.devices set led_on = true where id = 'hana-01'`);
+  assert.deepEqual(await kit(), { kit_sent: 2, kit_ok: 1 });
+  // STEP 3 에서 명령을 보내고 STEP 4 로 넘어간 뒤 응답이 와도 STEP 3 명령의 응답으로 셈
+  await db.exec(`insert into public.room_progress (institution_id, room, session_date, run, at) values ('${A}', 1, '${d}', ${run}, 'sensor')
+                 on conflict (institution_id, room, session_date, run) do update set at = 'sensor'`);
+  await db.exec(`update public.devices set pump_on = true, cmd_at = now() + interval '2 second' where id = 'hana-01'`);
+  await db.exec(`update public.room_progress set at = 'auto' where room = 1 and session_date = '${d}' and run = ${run}`);
+  await db.exec(`update public.devices set pump_on = false where id = 'hana-01'`);
+  assert.deepEqual(await kit(), { kit_sent: 3, kit_ok: 2 });
+});
+await check("회차: 초기화(bump)가 다음 회차 줄을 그때의 수업 판으로 만듦", async () => {
+  await db.exec(`update public.institutions set class_hours = 4 where id = '${B}'`);
+  const { rows } = await as("service_role", null, `select public.bump_assess_run('${B}') v`);
+  const c = (await db.query(`select run, class_hours from public.class_runs where institution_id = '${B}'`)).rows;
+  assert.deepEqual(c, [{ run: rows[0].v, class_hours: 4 }]);
+});
+await check("진행: 같은 날 회차가 다르면 진행 줄도 따로", async () => {
+  await db.exec(`insert into public.room_progress (institution_id, room, session_date, run, at) values ('${A}', 9, '2027-04-10', 1, 'hub'), ('${A}', 9, '2027-04-10', 2, 'hub')`);
+  assert.equal((await db.query(`select count(*)::int n from public.room_progress where room = 9`)).rows[0].n, 2);
+});
+await check("보관: 과정 기록·회차도 응답과 같은 기한에 지움", async () => {
+  await db.exec(`insert into public.class_runs (institution_id, run, session_date) values ('${A}', 90, '2026-04-10')`);
+  await db.exec(`insert into public.room_process (institution_id, room, session_date, run, step) values ('${A}', 1, '2026-04-10', 90, 'ai')`);
+  await db.exec(`insert into public.room_progress (institution_id, room, session_date, run, at) values ('${A}', 1, '2026-04-10', 90, 'hub')`);
+  await db.query(`select public.prune_assessments('2028-03-01')`);
+  assert.equal((await db.query(`select count(*)::int n from public.room_process where run = 90`)).rows[0].n, 0);
+  assert.equal((await db.query(`select count(*)::int n from public.class_runs where run = 90`)).rows[0].n, 0);
+  assert.equal((await db.query(`select count(*)::int n from public.room_progress where run = 90`)).rows[0].n, 0);
+  assert.ok((await db.query(`select count(*)::int n from public.room_process where session_date = '2027-04-10'`)).rows[0].n > 0);
 });
 
 await check("스키마를 두 번 실행해도 됨", () => db.exec(schema));

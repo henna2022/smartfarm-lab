@@ -1,7 +1,8 @@
 "use client";
 
 // ━━━ T-02 수업 현황의 R4 조각: 사전·사후 문항 요약 카드(CSV), 첫 수업 준비시간 기록 요청 ━━━
-//   방별 점수는 보여 주지 않는다. 짝(사전·사후 둘 다 낸 방)이 서버 기준(minPairs) 미만이면 평균·문항별을 비운다.
+//   짝(사전·사후 둘 다 낸 방)이 서버 기준(minPairs) 미만이면 평균·문항별을 비운다. 자리별 값은 아래 GrowthCard(_growth.tsx).
+//   CSV 는 회차(학급)별 집계(학습 성장 D2, 이번 학년도). 응답 한 줄씩 원본은 내보내지 않는다.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { staffFetch } from "@/lib/v2/staffSession";
@@ -67,7 +68,7 @@ export function AssessmentCard({ institution }: { institution: Institution }) {
             />
           </label>
           <button type="button" className={secondary} disabled={busy} aria-busy={busy} onClick={download}>
-            CSV 내려받기
+            집계 CSV
           </button>
         </div>
       </div>

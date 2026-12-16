@@ -76,6 +76,43 @@ function assessSummary() {
   };
 }
 
+/** 학습 성장 카드(예시 데이터): 6자리, 기초 3·보통 2·심화 1, 막힘·미완료·키트 점검 표시 */
+function growth() {
+  const step = (o = {}) => ({ tries: 0, fails: {}, sec: 600, kitSent: 0, kitOk: 0, done: true, ...o });
+  const seat = (room: number, pre: number, post: number, level: string, change: string, flags: unknown[] = [], steps = {}) =>
+    ({ room, pre, post, level, change, reported: true, flags, steps: { weather: step({ tries: 2 }), sensor: step({ tries: 3 }), ...steps } });
+  return {
+    date: today(), run: 2, current: 2, runs: [1, 2], classRun: { grade: 2, classNo: 3, hours: 3 },
+    seats: [
+      seat(1, 3, 7, "basic", "big_up", [{ kind: "stuck", step: "weather", code: "env_spacing", n: 3 }], { weather: step({ tries: 5, fails: { env_spacing: 3 } }) }),
+      seat(2, 2, 3, "basic", "up"),
+      seat(3, 1, 1, "basic", "same", [{ kind: "unfinished", steps: ["auto"] }]),
+      seat(4, 5, 5, "mid", "same", [{ kind: "slow", step: "ai", sec: 1860, median: 1080 }], { ai: step({ sec: 1860 }) }),
+      seat(5, 4, 6, "mid", "up", [{ kind: "kit", sent: 2, ok: 0 }], { auto: step({ kitSent: 2 }) }),
+      seat(6, 7, 8, "deep", "up"),
+    ],
+    summary: {
+      levels: { basic: 3, mid: 2, deep: 1 }, withPre: 6, advice: ["기초 수준이 40% 이상: STEP 1·3 칠판 예시를 먼저 보여 주세요"],
+      reported: 6, done: { weather: 6, ai: 6, sensor: 5, auto: 5 },
+      stuck: [{ step: "weather", code: "env_spacing", rooms: 4 }, { step: "sensor", code: "sql_where", rooms: 3 }],
+    },
+  };
+}
+
+function growthReport() {
+  const concepts = ["인증키", "epoch", "오탐", "판단보류", "데이터 편향", "UPDATE", "GPIO", "기준값"];
+  const run = (date: string, run: number, grade: number | null, classNo: number | null, paired: number | null) => ({
+    date, run, grade, classNo, hours: 3, paired,
+    preAvg: paired ? 41 : null, postAvg: paired ? 68 : null, gainPp: paired ? 27 : null, improved: paired ? 75 : null,
+    items: concepts.map((concept, i) => ({ concept, pre: paired ? 30 + i * 3 : null, post: paired ? 60 + i * 3 : null })),
+    levels: paired ? { basic: { rooms: 13, gain: 3.1 }, mid: { rooms: 8, gain: 1.9 }, deep: { rooms: null, gain: null } }
+      : { basic: { rooms: null, gain: null }, mid: { rooms: null, gain: null }, deep: { rooms: null, gain: null } },
+    reported: paired ? 24 : null, done: { weather: paired ? 100 : null, ai: paired ? 92 : null, sensor: paired ? 88 : null, auto: paired ? 75 : null },
+    stuck: paired ? [{ key: "weather:env_spacing", rooms: 11 }, { key: "sensor:sql_where", rooms: 9 }] : [],
+  });
+  return { institution: INST.name, from: "2026-03-01", to: today(), minRooms: 5, runs: [run(today(), 1, 2, 3, 24), run(today(), 2, null, null, null)] };
+}
+
 function care(range: string) {
   const start = Date.now() - 24 * 3600_000;
   return {
@@ -135,6 +172,12 @@ function defaults(c: Call): Reply {
       return [200, { log: null }];
     case "GET /api/v2/teacher/assessment":
       return [200, assessSummary()];
+    case "GET /api/v2/teacher/growth":
+      return [200, growth()];
+    case "GET /api/v2/teacher/growth/report":
+      return [200, growthReport()];
+    case "POST /api/v2/teacher/class-run":
+      return [200, { ok: true, run: 2 }];
     case "GET /api/v2/teacher/survey":
       return [200, { term: "2026-2", survey: null }];
     default:
@@ -292,6 +335,19 @@ test("T-05 흙 수분 관리: 물 필요한 방 먼저, 쿨다운이면 남은 �
   await expect.poll(() => calls.some((c) => c.path === "/api/v2/teacher/care" && c.query === "7d")).toBe(true);
 });
 
+test("기관 보고: 회차별 집계, 5 미만 칸은 숨김, 집계 CSV 는 같은 기간", async ({ page }) => {
+  await signIn(page);
+  const calls = await fakeApi(page);
+  await page.goto(`/t/report?institution=${A}`);
+  await expect(page.getByRole("heading", { name: `${INST.name} 학습 성장 보고` })).toBeVisible();
+  await expect(page.getByRole("table").first()).toContainText("2학년 3반");
+  await expect(page.getByText("5 미만").first()).toBeVisible();
+  await expect(page.getByText("STEP 1 .env 등호 양옆 공백")).toBeVisible();
+  await checkLayout(page, "T-기관보고");
+  await page.getByRole("button", { name: "집계 CSV" }).click();
+  await expect.poll(() => calls.some((c) => c.path === "/api/v2/teacher/assessment/csv")).toBe(true);
+});
+
 test("T-02 수업 현황: 급한 일을 맨 위에, 초기화는 확인 두 번 뒤 RESET 을 보낸다", async ({ page }) => {
   await signIn(page);
   const calls = await fakeApi(page, (c) => (c.path === "/api/v2/teacher/reset" ? [200, { ok: true }] : undefined));
@@ -308,8 +364,15 @@ test("T-02 수업 현황: 급한 일을 맨 위에, 초기화는 확인 두 번 
   await expect(assess).toContainText("사전만 7");
   await expect(page.getByRole("link", { name: "기록하기" })).toBeVisible(); // 준비시간 기록이 없으면 맨 위에 요청
   await checkLayout(page, "T-02-수업현황");
-  await assess.getByRole("button", { name: "CSV 내려받기" }).click();
+  await assess.getByRole("button", { name: "집계 CSV" }).click();
   await expect.poll(() => calls.some((c) => c.path === "/api/v2/teacher/assessment/csv")).toBe(true);
+  const growthCard = page.locator("section[aria-labelledby=growth-title]");
+  await expect(growthCard).toContainText("자리별 변화 (2학년 3반, 2회차)");
+  await expect(growthCard).toContainText("막힘: .env 등호 양옆 공백 3번");
+  await expect(growthCard).toContainText("키트 점검: 명령 2 중 반영 0");
+  await expect(growthCard).toContainText("권하는 말: 기초 수준이 40% 이상");
+  await growthCard.getByLabel("반").selectOption("4");
+  await expect.poll(() => calls.find((c) => c.path === "/api/v2/teacher/class-run")?.body).toEqual({ institution: A, grade: 2, classNo: 4 });
 
   await page
     .getByRole("button", { name: /초기화/ })

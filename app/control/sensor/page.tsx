@@ -81,6 +81,7 @@ import { pumpRunMs } from "@/lib/automation";
 import { markPumpSent, undoPumpSent, pumpWaitLeftMs, BOARD_PUMP_COOLDOWN_MS } from "@/lib/pumpClock";
 import { GPIO_PINS, stablePinOrder } from "./stablePinOrder";
 import { checkEduSql, checkEduSelectSql, type SelectColumn } from "./checkEduSql";
+import { recordTry, sqlFailCode } from "@/lib/v2/process";
 import {
   Thermometer,
   Droplet,
@@ -400,6 +401,7 @@ function SqlSelectStep({
     if (pending) return;
     const res = checkEduSelectSql(sql, deviceId, lang);
     recordSqlAttempt(room, res.ok);
+    recordTry("sensor", res.ok ? null : `sql_${sqlFailCode(res.error)}`);
     if (!res.ok) {
       // 이전 결과(표·count 카드)를 남겨 두면 지금 친 문장의 결과로 읽힌다(2026-10-22 태윤 M5·서연 L7)
       setError(res.error);
@@ -1212,6 +1214,7 @@ function RealSensorLab({
     if (lcdPending) return;
     const res = checkEduSql(lcdSql, "lcd_name", deviceId, lang);
     recordSqlAttempt(room, res.ok);
+    recordTry("sensor", res.ok ? null : `sql_${sqlFailCode(res.error)}`);
     if (!res.ok) {
       setLcdErr(res.error);
       setLcdOk(null);
@@ -1292,6 +1295,7 @@ function RealSensorLab({
     if (probeCooling) return;
     const res = checkEduSql(probeSql, "probe_pin", deviceId, lang);
     recordSqlAttempt(room, res.ok);
+    recordTry("sensor", res.ok ? null : `sql_${sqlFailCode(res.error)}`);
     if (!res.ok) {
       setProbeErr(res.error);
       setProbeOk(null);

@@ -55,6 +55,7 @@ import { REGION_EN, SKY_EN, SkyIcon } from "../displayMaps";
 import { type Lang, pick, useLang, fmtTime } from "@/lib/lang";
 import { checkEnvLine, ENV_VAR_NAME } from "./checkEnvLine";
 import { URL_PARTS, checkUrlPart, type UrlPartKey } from "./urlAnatomy";
+import { envFailCode, recordTry } from "@/lib/v2/process";
 import { useTestAnswers, useTestFill } from "@/lib/testMode";
 
 // 위치 권한이 없을 때 쓰는 대표 지역의 기상청 격자(nx, ny) + 체험 모드용 지역 편차
@@ -228,6 +229,7 @@ function UrlAnatomyCell({ room, lang }: { room: string; lang: Lang }) {
 
   const check = (key: UrlPartKey) => {
     const res = checkUrlPart(key, draft[key] ?? "", lang);
+    recordTry("weather", res.ok ? null : `url_${key}`);
     if (!res.ok) {
       setErr((e) => ({ ...e, [key]: res.ko }));
       return;
@@ -426,6 +428,7 @@ export default function WeatherStationPage() {
   //   ▸ 통과한 값은 방별 localStorage에만 저장하고 네트워크로 전송하지 않는다.
   const saveKey = () => {
     const res = checkEnvLine(keyDraft);
+    recordTry("weather", res.ok ? null : `env_${envFailCode(res.ko)}`);
     if (!res.ok) {
       setKeyError(pick(lang, res.ko, res.en));
       return;

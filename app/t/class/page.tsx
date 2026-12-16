@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ErrorNote, errorMessage, input, InstitutionPage, jsonBody, PageTitle, primary, request, secondary, type Institution } from "../_ui";
 import { BattleTable, elapsed, overviewUrl, rankedRooms, teacherUrl, useTeacherPoll, type Overview, type Room } from "../_overview";
 import { AssessmentCard, PrepReminder } from "../_assessment";
+import { GrowthCard } from "../_growth";
 
 const steps = [
   { key: "weather", name: "날씨" },
@@ -380,6 +381,7 @@ function Classroom({ institution, operator }: { institution: Institution; operat
             <BattleTable rows={rankedRooms(rooms)} />
           </section>
           <AssessmentCard institution={institution} />
+          <GrowthCard institution={institution} />
         </>
       )}
       {!operator && <Management institution={institution} onReset={refresh} />}

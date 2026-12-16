@@ -148,7 +148,12 @@ test("키트 없음 → 체험 사유 보고, 60초 반복, 주소 변경, 보�
   const before = reports(fake).length;
   await page.clock.fastForward(60_001);
   await expect.poll(() => reports(fake).length).toBeGreaterThan(before);
-  expect(reports(fake).at(-1)?.body).toEqual({ steps: { weather: true, ai: true, sensor: false, auto: false }, at: "sensor", trial: "kit" });
+  const { proc, ...rest } = reports(fake).at(-1)?.body as Progress & { proc?: { batch: string; run: null; steps: unknown } };
+  expect(rest).toEqual({ steps: { weather: true, ai: true, sensor: false, auto: false }, at: "sensor", trial: "kit" });
+  // 화면이 보이던 60초가 과정 묶음으로 실림. 보고가 실패(503)했으니 다음 보고도 같은 묶음 번호로 다시 보낸다
+  expect(proc).toMatchObject({ run: null, steps: { sensor: { sec: 60 } } });
+  await page.clock.fastForward(60_001);
+  await expect.poll(() => (reports(fake).at(-1)?.body as { proc?: { batch: string } }).proc?.batch === proc!.batch && reports(fake).length > before + 1).toBe(true);
   await page.goto("/control");
   await expect.poll(() => (reports(fake).at(-1)?.body as Progress)?.at).toBe("hub");
   expect((reports(fake).at(-1)?.body as Progress).trial).toBeNull();
