@@ -92,6 +92,7 @@ const routes = async () => ({
   classRun: await import("../app/api/v2/teacher/class-run/route"),
   growthLib: await import("../lib/server/v2/growth"),
   review: await import("../app/api/v2/review/route"),
+  myReport: await import("../app/api/v2/report/route"),
 });
 
 // 로그인 흉내: 토큰 → 사용자, 사용자 → 소속. 운영자는 UO
@@ -1048,6 +1049,34 @@ test("review: 테스트 모드는 채점만, 저장 없음", async () => {
       .toEqual({ saved: false, test: true, correct: 3, total: 3, key: [0, 1, 2] });
     expect(db.calls.some((c) => c.path.startsWith("/rest/v1/room_reviews"))).toBe(false);
   } finally { db.restore(); }
+});
+
+test("report(학생): 그 자리·오늘·지금 회차 것만, 문항별 맞음·틀림·모르겠어요와 복습, 테스트 모드는 빈 리포트", async () => {
+  const { myReport, auth } = await routes();
+  const db = fakeDb((c, url) => {
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: 2 }];
+    if (url.pathname === "/rest/v1/assessments") return [
+      { phase: "pre", answers: [2, 0, 4, 0, 0, 0, 0, 0], correct: 2, total: 8 },
+      { phase: "post", answers: ANSWERS, correct: 8, total: 8 },
+    ];
+    if (url.pathname === "/rest/v1/room_reviews") return [{ step: "weather", correct: 2, total: 3 }];
+  });
+  try {
+    expect((await myReport.GET(req("/api/v2/report"))).status).toBe(401);
+    const out = await (await myReport.GET(req("/api/v2/report", { headers: { "x-room-token": auth.signRoomToken(A, 3) } }))).json();
+    expect(out).toEqual({
+      pre: { correct: 2, total: 8, marks: ["1", "1", "?", "0", "0", "0", "0", "1"] },
+      post: { correct: 8, total: 8, marks: Array(8).fill("1") },
+      reviews: [{ step: "weather", correct: 2, total: 3 }],
+    });
+    for (const t of ["assessments", "room_reviews"])
+      expect(db.calls.find((c) => c.path.startsWith(`/rest/v1/${t}`))?.path).toContain(`institution_id=eq.${A}&room=eq.3&session_date=eq.${auth.today()}&run=eq.2`);
+  } finally { db.restore(); }
+  const db2 = fakeDb(staffDb(() => undefined));
+  try {
+    const headers = { cookie: `${auth.TEST_COOKIE}=${auth.signTestMode(A, UA)}` };
+    expect(await (await myReport.GET(req("/api/v2/report", { headers }))).json()).toEqual({ test: true, pre: null, post: null, reviews: [] });
+  } finally { db2.restore(); }
 });
 
 /** 방 n 개의 사전·사후 응답(사전은 앞 k 문항만 맞힘, 사후는 모두 맞힘) */
