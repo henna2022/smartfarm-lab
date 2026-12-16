@@ -74,12 +74,17 @@ function Progress({ room, token, trial }: { room: string; token: string; trial: 
     const timer = setInterval(report, 60_000);
     return () => clearInterval(timer);
   }, [body, token]);
-  // 머문 시간: 이 STEP 화면이 앞에 보일 때만 10초씩 센다(허브·대결 조율은 STEP 으로 치지 않음)
+  // 머문 시간: 이 STEP 화면이 앞에 보일 때만 센다(허브·대결 조율은 STEP 으로 치지 않음). 10초마다 지난 시각과의 차이를 더하되
+  //   PC 가 잠들었다 깨는 경우를 막으려고 한 번에 60초까지만
   const at = atPath(pathname);
   useEffect(() => {
     if (at === "hub" || at === "tune") return;
+    let last = Date.now();
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") recordSeconds(at as Step, 10);
+      const now = Date.now();
+      const sec = Math.round(Math.min(now - last, 60_000) / 1000);
+      last = now;
+      if (sec > 0 && document.visibilityState === "visible") recordSeconds(at as Step, sec);
     }, 10_000);
     return () => clearInterval(timer);
   }, [at]);

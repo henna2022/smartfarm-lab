@@ -54,7 +54,7 @@ export function ErrorNote({ children }: { children: ReactNode }) {
 export const useArea = () => useSyncExternalStore(() => () => {}, () => areaOf(window.location.host), () => null);
 
 /** org(기관 관리자) 주소에 두는 메뉴. teacher 주소에서는 선생님 관리만 뺀다(2026-11-15 본인 「기관 관리자 화면」) */
-const ORG_MENUS = ["/t/members", "/t/codes"];
+const ORG_MENUS = ["/t/members", "/t/codes", "/t/report"];
 
 /** 기관 메뉴: 수업 도구와 역할별 기록·관리. area 가 org·teacher 면 그 주소 몫만 */
 export const menus = (i: Institution, operator: boolean, area: ReturnType<typeof areaOf> = null) =>
@@ -64,6 +64,7 @@ export const menus = (i: Institution, operator: boolean, area: ReturnType<typeof
     { href: "/t/codes", name: "자리 코드표", show: true },
     { href: "/t/board", name: "전자칠판", show: true },
     { href: "/t/test", name: "테스트 모드", show: true },
+    { href: "/t/report", name: "기관 보고", show: true },
     { href: "/t/prep", name: "준비시간", show: !operator },
     { href: "/t/members", name: "선생님 관리", show: operator || i.role === "admin" },
     { href: "/t/survey", name: "학기 말 설문", show: !operator },
