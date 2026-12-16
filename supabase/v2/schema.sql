@@ -398,6 +398,58 @@ alter table public.assessments drop constraint if exists assessments_answers_len
 alter table public.assessments add constraint assessments_answers_len
   check (jsonb_typeof(answers) = 'array' and jsonb_array_length(answers) = total);
 
+-- ━━━ 5-2) 학습 성장(2026-12, docs/design/learning-growth): 수업 단위(회차)·자리별 과정 기록 — 숫자만, 학생이 친 글자는 없다 ━━━
+-- 진행 보고도 회차마다 한 줄. 같은 날 다음 반의 완료율이 앞 반과 섞이지 않게(그 전 DB 는 여기서 칸·기본 키를 바꾼다, 다시 Run 해도 됨)
+alter table public.room_progress add column if not exists run int not null default 1 check (run >= 1);
+do $$
+begin
+  if not exists (select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any (i.indkey)
+                  where i.indrelid = 'public.room_progress'::regclass and i.indisprimary and a.attname = 'run') then
+    alter table public.room_progress drop constraint room_progress_pkey;
+    alter table public.room_progress add primary key (institution_id, room, session_date, run);
+  end if;
+end $$;
+
+-- 수업 단위(회차): 시작 때의 수업 판을 남겨 나중에 판을 바꿔도 지난 회차 완료율이 그대로. 학급은 학년·반 숫자만(자유 입력 없음)
+create table if not exists public.class_runs (
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  run            int  not null check (run >= 1),
+  session_date   date not null default (now() at time zone 'Asia/Seoul')::date,
+  class_hours    int  not null default 3 check (class_hours in (2, 3, 4)),
+  grade          smallint check (grade between 1 and 3),
+  class_no       smallint check (class_no between 1 and 20),
+  started_at     timestamptz not null default now(),
+  primary key (institution_id, run)
+);
+
+-- 자리·날짜·회차·STEP 마다 한 줄. 시도·막힘·힌트·머문 시간은 학생 PC 가 보낸 참고값, 키트 명령·응답과 완료 시각은 서버·DB 가 센다
+create table if not exists public.room_process (
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  room           int  not null check (room between 1 and 40),
+  session_date   date not null,
+  run            int  not null check (run >= 1),
+  step           text not null check (step in ('weather', 'ai', 'sensor', 'auto', 'battle', 'quiz')),
+  tries          int  not null default 0 check (tries between 0 and 500),
+  fails          jsonb not null default '{}' check (jsonb_typeof(fails) = 'object'),
+  hints          int  not null default 0 check (hints between 0 and 200),
+  active_sec     int  not null default 0 check (active_sec between 0 and 10800),
+  kit_sent       int  not null default 0 check (kit_sent between 0 and 500),
+  kit_ok         int  not null default 0 check (kit_ok >= 0),
+  done_at        timestamptz,
+  updated_at     timestamptz not null default now(),
+  primary key (institution_id, room, session_date, run, step),
+  check (kit_ok <= kit_sent)
+);
+
+-- 묶음 번호: 응답이 끊겨 같은 묶음을 다시 보내도 한 번만 더한다. 이틀 지나면 지운다
+create table if not exists public.process_batches (
+  institution_id uuid not null references public.institutions (id) on delete cascade,
+  room           int  not null check (room between 1 and 40),
+  batch          text not null check (batch ~ '^[A-Za-z0-9_-]{8,40}$'),
+  at             timestamptz not null default now(),
+  primary key (institution_id, room, batch)
+);
+
 create table if not exists public.prep_logs (
   institution_id uuid not null references public.institutions (id) on delete cascade,
   user_id        uuid not null references auth.users (id) on delete cascade,
@@ -504,8 +556,98 @@ end $$;
 -- 「실습 데이터 초기화」가 부른다. 사전·사후 응답은 지우지 않고 다음 반을 위해 회차만 넘긴다
 create or replace function public.bump_assess_run(p_institution uuid) returns int
 language sql security definer set search_path = public as $$
-  update public.institutions set assess_run = assess_run + 1 where id = p_institution returning assess_run;
+  with b as (update public.institutions set assess_run = assess_run + 1 where id = p_institution returning id, assess_run, class_hours),
+       c as (insert into public.class_runs (institution_id, run, class_hours) select id, assess_run, class_hours from b
+             on conflict (institution_id, run) do nothing)
+  select assess_run from b;
 $$;
+
+-- 학생 PC 묶음 더하기(진행 보고에 실려 온다). 같은 묶음 번호는 한 번만, 값은 0 이상으로 자르고 누적 상한을 넘지 않게,
+--   머문 시간은 이 자리 직전 묶음 뒤 지난 초(처음이면 5분)를 넘지 못한다. 완료 시각은 처음 한 번만 적는다. 서버 전용
+create or replace function public.add_room_process(p_institution uuid, p_room int, p_day date, p_run int,
+                                                   p_batch text, p_steps jsonb, p_done text[]) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  prev timestamptz;
+  budget int := 0;
+  k text;
+  v jsonb;
+  sec int;
+  added boolean := true;
+begin
+  if p_batch is not null then
+    select max(at) into prev from public.process_batches where institution_id = p_institution and room = p_room;
+    insert into public.process_batches (institution_id, room, batch) values (p_institution, p_room, p_batch) on conflict do nothing;
+    added := found;
+    budget := least(coalesce(extract(epoch from now() - prev)::int, 300) + 5, 900);
+  end if;
+  if added and p_steps is not null then
+    for k, v in select * from jsonb_each(p_steps) loop
+      continue when k not in ('weather', 'ai', 'sensor', 'auto', 'battle', 'quiz') or jsonb_typeof(v) <> 'object';
+      sec := least(greatest(coalesce((v ->> 'sec')::int, 0), 0), budget);
+      budget := budget - sec;
+      insert into public.room_process (institution_id, room, session_date, run, step) values (p_institution, p_room, p_day, p_run, k)
+        on conflict do nothing;
+      update public.room_process r set
+        tries      = least(r.tries + greatest(coalesce((v ->> 'tries')::int, 0), 0), 500),
+        hints      = least(r.hints + greatest(coalesce((v ->> 'hints')::int, 0), 0), 200),
+        active_sec = least(r.active_sec + sec, 10800),
+        fails      = coalesce((select jsonb_object_agg(f.key, least(f.n, 500)) from (
+                       select x.key, sum(x.n)::int n from (
+                         select e.key, (e.value #>> '{}')::int n from jsonb_each(r.fails) e
+                         union all
+                         select e.key, greatest((e.value #>> '{}')::int, 0) from jsonb_each(coalesce(v -> 'fails', '{}')) e
+                          where e.key ~ '^[a-z0-9_]{1,24}$' and jsonb_typeof(e.value) = 'number'
+                       ) x group by x.key order by x.key limit 40) f), '{}'),
+        updated_at = now()
+      where r.institution_id = p_institution and r.room = p_room and r.session_date = p_day and r.run = p_run and r.step = k;
+    end loop;
+  end if;
+  if p_done is not null then
+    insert into public.room_process (institution_id, room, session_date, run, step, done_at)
+      select p_institution, p_room, p_day, p_run, d, now() from unnest(p_done) d
+       where d in ('weather', 'ai', 'sensor', 'auto', 'battle', 'quiz')
+      on conflict (institution_id, room, session_date, run, step) do update set done_at = coalesce(room_process.done_at, excluded.done_at);
+  end if;
+  return added;
+end $$;
+
+-- 키트 명령·확인 응답 세기(키트가 공개 키로 직접 끄든 /api/v2/kit 로 끄든 같다). 펌프·탐구 명령만 확인 응답이 있다.
+--   명령: cmd_at 이 바뀌며 펌프나 탐구 핀이 켜짐 → kit_sent. 응답: cmd_at 은 그대로 두고 2분 안에 꺼짐 → kit_ok.
+--   2분 시한 정리(expire_device_commands)는 cmd_at 을 비우므로 응답으로 세지 않는다. 세다가 실패해도 키트 명령은 막지 않는다
+create or replace function public.devices_process() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  sent boolean;
+  ok boolean;
+  r int;
+  st text;
+  d date := (now() at time zone 'Asia/Seoul')::date;
+begin
+  if new.room is null or new.room < 1 then return null; end if;
+  sent := new.cmd_at is distinct from old.cmd_at and new.cmd_at is not null and (new.pump_on or new.probe_pin is not null);
+  ok := new.cmd_at is not null and new.cmd_at = old.cmd_at and now() - new.cmd_at <= interval '2 minutes'
+        and ((old.pump_on and not new.pump_on) or (old.probe_pin is not null and new.probe_pin is null))
+        and not new.pump_on and new.probe_pin is null;
+  if not (sent or ok) then return null; end if;
+  begin
+    select assess_run into r from public.institutions where id = new.institution_id;
+    select case when p.at = 'auto' then 'auto' else 'sensor' end into st from public.room_progress p
+     where p.institution_id = new.institution_id and p.room = new.room and p.session_date = d and p.run = r;
+    insert into public.room_process (institution_id, room, session_date, run, step, kit_sent, kit_ok)
+      values (new.institution_id, new.room, d, r, coalesce(st, 'sensor'), case when sent then 1 else 0 end, 0)
+      on conflict (institution_id, room, session_date, run, step) do update
+        set kit_sent = least(room_process.kit_sent + case when sent then 1 else 0 end, 500),
+            kit_ok = least(room_process.kit_ok + case when ok then 1 else 0 end, least(room_process.kit_sent + case when sent then 1 else 0 end, 500)),
+            updated_at = now();
+  exception when others then
+    raise warning 'devices_process: %', sqlerrm;
+  end;
+  return null;
+end $$;
+drop trigger if exists devices_process on public.devices;
+create trigger devices_process after update on public.devices
+  for each row execute function public.devices_process();
 
 -- 학생 사전·사후 응답 보관: 수집한 학년도(3월~이듬해 2월)가 끝나고 1년. 예: 2027학년도 응답은 2029-03-01 에 지운다
 create or replace function public.prune_assessments(p_today date default (now() at time zone 'Asia/Seoul')::date) returns integer
@@ -514,6 +656,13 @@ language sql as $$
     delete from public.assessments
      where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
     returning 1
+  ), proc as (
+    -- 과정 기록·학급 정보도 같은 기한(2026-12 학습 성장). 반환값은 지운 응답 수만 센다
+    delete from public.room_process where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
+  ), runs as (
+    delete from public.class_runs where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
+  ), batches as (
+    delete from public.process_batches where at < p_today - 2
   )
   select count(*)::integer from gone;
 $$;
@@ -543,7 +692,8 @@ do $$
 declare t text;
 begin
   foreach t in array array['institutions','operators','memberships','invitations','devices','kit_keys','sensor_readings',
-                           'room_scores','battle_scores','room_progress','assessments','prep_logs','support_logs','renewal_surveys','rate_limits']
+                           'room_scores','battle_scores','room_progress','assessments','prep_logs','support_logs','renewal_surveys','rate_limits',
+                           'class_runs','room_process','process_batches']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
@@ -559,6 +709,9 @@ revoke all on function public.assign_kit(text, int) from public, anon, authentic
 revoke all on function public.bump_assess_run(uuid) from public, anon, authenticated;
 revoke all on function public.prune_assessments(date) from public, anon, authenticated;
 grant execute on function public.bump_assess_run(uuid) to service_role;
+revoke all on function public.add_room_process(uuid, int, date, int, text, jsonb, text[]) from public, anon, authenticated;
+grant execute on function public.add_room_process(uuid, int, date, int, text, jsonb, text[]) to service_role;
+revoke all on function public.devices_process() from public, anon, authenticated;
 revoke all on function public.institution_members(uuid) from public, anon, authenticated;
 revoke all on function public.accept_invitation(text, uuid, text) from public, anon, authenticated;
 revoke all on function public.latest_readings(uuid) from public, anon, authenticated;
@@ -573,8 +726,9 @@ grant update (pump_on, probe_pin) on public.devices to anon;
 
 -- 선생님(authenticated): 자기 기관 읽기
 grant select on public.institutions, public.memberships, public.operators, public.devices, public.sensor_readings,
-                public.room_scores, public.battle_scores, public.room_progress, public.assessments, public.prep_logs, public.renewal_surveys
+                public.room_scores, public.battle_scores, public.room_progress, public.prep_logs, public.renewal_surveys
   to authenticated;
+-- 사전·사후 응답 원본·과정 기록은 선생님도 직접 못 읽는다(2026-12-16 본인 결정 D2). 서버 API 가 자리별 카드·집계로만 보여 준다
 grant insert (institution_id, user_id, log_date, minutes, note, parts), update (minutes, note, parts) on public.prep_logs to authenticated;
 grant insert (institution_id, user_id, role, intent, reason) on public.renewal_surveys to authenticated;
 grant select on public.support_logs to authenticated;
@@ -597,12 +751,14 @@ create policy member_select on public.memberships for select to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['devices','sensor_readings','room_scores','battle_scores','room_progress','assessments']
+  foreach t in array array['devices','sensor_readings','room_scores','battle_scores','room_progress']
   loop
     execute format('drop policy if exists member_select on public.%I', t);
     execute format('create policy member_select on public.%I for select to authenticated using (public.is_member(institution_id) or public.is_operator())', t);
   end loop;
 end $$;
+
+drop policy if exists member_select on public.assessments;
 
 -- 준비 메모·학기 말 설문은 본인과 운영자만 읽는다(2026-11-11). 같은 기관 동료의 메모·갱신 의향은 보이지 않는다.
 --   그 전에 만든 DB 에는 기관 전체 읽기(member_select)가 남아 있어 먼저 지운다. 서버 API 는 서비스 키로 본인 행만 읽는다
