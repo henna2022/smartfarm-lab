@@ -438,7 +438,7 @@ await check("옛 DB(R4 칸 없는 assessments)에 다시 Run 하면 회차·문�
 
 // ━━━ 학습 성장(2026-12): 회차·과정 기록 ━━━
 const proc = (room, run = 1, day = "2027-04-10") =>
-  db.query(`select step, tries, fails, hints, active_sec, kit_sent, kit_ok, done_at is not null done from public.room_process
+  db.query(`select step, tries, fails, hints, hint_ok, active_sec, kit_sent, kit_ok, done_at is not null done from public.room_process
              where institution_id = '${A}' and room = ${room} and run = ${run} and session_date = '${day}' order by step`).then((r) => r.rows);
 const addProc = (room, batch, steps, done = null, run = 1) =>
   as("service_role", null, `select public.add_room_process($1, $2, '2027-04-10', $3, $4, $5::jsonb, $6::text[]) v`,
@@ -451,6 +451,21 @@ await check("과정: 같은 묶음 번호는 한 번만 더하고, 값은 0 이�
   assert.equal(w.step, "weather"); assert.equal(w.tries, 3); assert.equal(w.hints, 200);
   assert.deepEqual(w.fails, { url_key: 3 });
   assert.equal((await proc(5)).length, 1);
+});
+await check("과정: 도움 뒤 해결(hint_ok)도 더하고 상한 안, 선생님 부르기는 STEP 이 바뀔 때만 시각을 새로", async () => {
+  await addProc(8, "batch-0301", { sensor: { hints: 3, hint_ok: 1 } });
+  await addProc(8, "batch-0302", { sensor: { hint_ok: 999 } });
+  const [x] = await proc(8);
+  assert.equal(x.hints, 3); assert.equal(x.hint_ok, 200);
+  const help = async () => (await db.query(`select help_step, help_at from public.room_progress where room = 8 and session_date = '2027-04-10'`)).rows[0];
+  await db.exec(`insert into public.room_progress (institution_id, room, session_date, at, help_step) values ('${A}', 8, '2027-04-10', 'sensor', 'sensor')`);
+  const t1 = (await help()).help_at;
+  assert.ok(t1);
+  await db.exec(`update public.room_progress set at = 'auto', help_step = 'sensor' where room = 8 and session_date = '2027-04-10'`);
+  assert.equal(String((await help()).help_at), String(t1), "같은 STEP 이면 부른 시각 그대로");
+  await rejects(db.exec(`update public.room_progress set help_step = 'quiz' where room = 8`), /check/);
+  await db.exec(`update public.room_progress set help_step = null where room = 8 and session_date = '2027-04-10'`);
+  assert.deepEqual(await help(), { help_step: null, help_at: null });
 });
 await check("과정: 머문 시간은 직전 묶음 뒤 지난 시간(처음 5분)을 넘지 못함", async () => {
   await addProc(6, "batch-0101", { sensor: { sec: 4000 }, auto: { sec: 4000 } });

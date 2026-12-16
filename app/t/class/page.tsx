@@ -258,6 +258,13 @@ function Classroom({ institution, operator }: { institution: Institution; operat
   const urgent = rooms.flatMap((r) => {
     const items: { key: string; room: number; text: string }[] = [];
     if (disconnected(r, data!.now)) items.push({ key: `${r.room}-kit`, room: r.room, text: "키트 끊김" });
+    if (r.progress?.help) {
+      items.push({
+        key: `${r.room}-help`,
+        room: r.room,
+        text: `도움 요청 · ${stageNames[r.progress.help.step] ?? r.progress.help.step} · ${Math.floor(elapsed(data!.now, r.progress.help.at) / 60_000)}분째`,
+      });
+    }
     if (r.progress?.trial) items.push({ key: `${r.room}-trial`, room: r.room, text: `체험 · ${trialNames[r.progress.trial] ?? r.progress.trial}` });
     if (r.progress && r.progress.at !== "hub" && elapsed(data!.now, r.progress.atSince) > 600_000) {
       items.push({

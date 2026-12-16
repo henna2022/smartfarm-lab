@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 type Reading = { device_id: string; temp: number | null; hum: number | null; soil: number | null; light: number | null; created_at: string };
 type Progress = {
   room: number; session_date: string; weather: boolean; ai: boolean; sensor: boolean; auto: boolean;
-  at: string; at_since: string; trial: string | null; updated_at: string;
+  at: string; at_since: string; trial: string | null; updated_at: string; help_step?: string | null; help_at?: string | null;
 };
 type Battle = { room: number; score: number; leaf_score: number | null; ripe_score: number | null };
 
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     const [devices, readings, progress, scores, battles, assess] = await Promise.all([
       rows<{ id: string; room: number }>(`devices?institution_id=eq.${id}&room=not.is.null&select=id,room`),
       rpc<Reading[]>("latest_readings", { p_institution: id }),
-      rows<Progress>(`room_progress?institution_id=eq.${id}&session_date=eq.${day}&run=eq.${run}&select=room,session_date,weather,ai,sensor,auto,at,at_since,trial,updated_at`),
+      rows<Progress>(`room_progress?institution_id=eq.${id}&session_date=eq.${day}&run=eq.${run}&select=room,session_date,weather,ai,sensor,auto,at,at_since,trial,updated_at,help_step,help_at`),
       rows<{ room: number; val_acc: number | null }>(`room_scores?institution_id=eq.${id}&select=room,val_acc`),
       rows<Battle>(`battle_scores?institution_id=eq.${id}&select=room,score,leaf_score,ripe_score`),
       rows<{ room: number; phase: string }>(`assessments?institution_id=eq.${id}&session_date=eq.${day}&run=eq.${run}&select=room,phase`),
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
       return {
         room, kit, lastAt: reading?.created_at ?? null,
         latest: reading ? { temp: reading.temp, hum: reading.hum, soil: reading.soil, light: reading.light } : null,
-        progress: p ? { weather: p.weather, ai: p.ai, sensor: p.sensor, auto: p.auto, at: p.at, atSince: p.at_since, trial: p.trial, updatedAt: p.updated_at } : null,
+        progress: p ? { weather: p.weather, ai: p.ai, sensor: p.sensor, auto: p.auto, at: p.at, atSince: p.at_since, trial: p.trial, updatedAt: p.updated_at, help: p.help_step && p.help_at ? { step: p.help_step, at: p.help_at } : null } : null,
         valAcc: room === 0 ? null : scores.find((r) => r.room === room)?.val_acc ?? null,
         battle: b ? { score: b.score, leaf: b.leaf_score, ripe: b.ripe_score } : null,
         assess: room === 0 ? null : {

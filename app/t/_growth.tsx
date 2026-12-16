@@ -8,7 +8,7 @@ import Link from "next/link";
 import { ErrorNote, errorMessage, input, jsonBody, request, secondary, type Institution } from "./_ui";
 import { teacherUrl, useTeacherPoll } from "./_overview";
 
-type Step = { tries: number; fails: Record<string, number>; sec: number; kitSent: number; kitOk: number; done: boolean };
+type Step = { tries: number; fails: Record<string, number>; hints?: number; hintOk?: number; sec: number; kitSent: number; kitOk: number; done: boolean };
 type Flag =
   | { kind: "stuck"; step: string; code: string; n: number }
   | { kind: "slow"; step: string; sec: number; median: number }
@@ -38,6 +38,7 @@ type Growth = {
     reported: number;
     done: Record<string, number>;
     stuck: { step: string; code: string; rooms: number }[];
+    help?: { rooms: number; solved: number };
   };
 };
 
@@ -77,7 +78,9 @@ const CODE: Record<string, string> = {
   sql_empty: "SQL 빈 칸",
   sql_quote: "SQL 따옴표",
   sql_semicolon: "SQL 세미콜론",
-  sql_spacing: "SQL 띄어쓰기·콤마",
+  sql_comma: "SQL 콤마",
+  sql_bracket: "SQL 괄호",
+  sql_spacing: "SQL 띄어쓰기",
   sql_device: "SQL 내 보드 아님",
   sql_table: "SQL 표 이름",
   sql_where: "SQL WHERE",
@@ -126,7 +129,7 @@ function SeatCard({ s }: { s: Seat }) {
             <div key={step} className="flex justify-between gap-3 border-t border-dashed border-line py-1">
               <dt>{STEP_NAME[step] ?? step}</dt>
               <dd className="text-right tabular-nums">
-                {[v.tries ? `시도 ${v.tries}` : "", v.sec ? `머묾 ${minutes(v.sec)}` : "", v.kitSent ? `키트 ${v.kitOk}/${v.kitSent}` : ""]
+                {[v.tries ? `시도 ${v.tries}` : "", v.hints ? `도움 ${v.hints}번 · 뒤 해결 ${v.hintOk ?? 0}` : "", v.sec ? `머묾 ${minutes(v.sec)}` : "", v.kitSent ? `키트 ${v.kitOk}/${v.kitSent}` : ""]
                   .filter(Boolean)
                   .join(" · ")}
               </dd>
@@ -282,6 +285,14 @@ export function GrowthCard({ institution }: { institution: Institution }) {
                       </span>
                     </p>
                   ))}
+                  {!!sum!.help?.rooms && (
+                    <p className="flex justify-between border-t border-dashed border-line py-1">
+                      <span>도움 받기 뒤 해결</span>
+                      <span className="tabular-nums">
+                        {sum!.help.solved} / {sum!.help.rooms}자리
+                      </span>
+                    </p>
+                  )}
                   {sum!.stuck.map((s) => (
                     <p key={`${s.step}${s.code}`} className="flex justify-between border-t border-dashed border-line py-1">
                       <span>

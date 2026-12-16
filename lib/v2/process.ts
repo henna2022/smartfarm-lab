@@ -8,7 +8,7 @@ import { getLabCode } from "./labMode";
 import { getRoomSession } from "./roomSession";
 
 export type Step = "weather" | "ai" | "sensor" | "auto" | "battle" | "quiz";
-type Acc = { tries?: number; hints?: number; sec?: number; fails?: Record<string, number> };
+type Acc = { tries?: number; hints?: number; hint_ok?: number; sec?: number; fails?: Record<string, number> };
 type Steps = Partial<Record<Step, Acc>>;
 export type Batch = { batch: string; run: number | null; steps: Steps };
 
@@ -51,12 +51,41 @@ function add(step: Step, f: (a: Acc) => void) {
   safeSet(`${b}:acc`, JSON.stringify(all));
 }
 
-/** 검사 버튼 한 번. 틀렸으면 막힘 코드도 하나 센다 */
+/** 검사 버튼 한 번. 틀렸으면 막힘 코드도 하나 센다. 힌트를 본 뒤 처음 통과하면 「도움 뒤 해결」 하나 */
 export function recordTry(step: Step, failCode: string | null) {
+  const b = base();
+  const hinted = !!b && !failCode && safeGet(`${b}:hinted:${step}`) === "1";
   add(step, (a) => {
     a.tries = (a.tries ?? 0) + 1;
     if (failCode) a.fails = { ...a.fails, [failCode]: (a.fails?.[failCode] ?? 0) + 1 };
+    if (hinted) a.hint_ok = (a.hint_ok ?? 0) + 1;
   });
+  if (b && !failCode) {
+    safeRemove(`${b}:hinted:${step}`);
+    if (helpStep() === step) setHelp(null);
+  }
+}
+
+/** 「도움 받기」로 힌트 한 단계를 열었음 */
+export function recordHint(step: Step) {
+  const b = base();
+  if (b) safeSet(`${b}:hinted:${step}`, "1");
+  add(step, (a) => {
+    a.hints = (a.hints ?? 0) + 1;
+  });
+}
+
+/** 힌트를 다 봐도 막혀 「선생님 부르기」를 누른 STEP. 진행 보고에 실려 선생님 화면 급한 일에 뜬다. 통과하면 지운다 */
+export function setHelp(step: Step | null) {
+  const b = base();
+  if (!b) return;
+  if (step) safeSet(`${b}:help`, step);
+  else safeRemove(`${b}:help`);
+  window.dispatchEvent(new Event("sfl-help")); // 진행 보고가 바로 다시 나가게(layout Progress)
+}
+export function helpStep(): Step | null {
+  const b = base();
+  return b ? ((safeGet(`${b}:help`) as Step | null) ?? null) : null;
 }
 
 /** 화면이 앞에 떠 있던 초 */

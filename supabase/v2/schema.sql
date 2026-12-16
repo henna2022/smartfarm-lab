@@ -369,6 +369,14 @@ begin
       new.at_since := old.at_since;
     end if;
   end if;
+  -- 「선생님 부르기」(2026-12 수업 흐름): 부른 STEP 이 바뀔 때만 부른 시각을 새로 적는다
+  if new.help_step is null then
+    new.help_at := null;
+  elsif tg_op = 'INSERT' or new.help_step is distinct from old.help_step then
+    new.help_at := now();
+  else
+    new.help_at := old.help_at;
+  end if;
   new.updated_at := now();
   return new;
 end $$;
@@ -414,6 +422,10 @@ begin
   end if;
 end $$;
 
+-- 「도움 받기」 힌트를 다 보고도 막힌 자리의 「선생님 부르기」(설계안 14-2 E2). 통과하면 화면이 지운다
+alter table public.room_progress add column if not exists help_step text check (help_step is null or help_step in ('weather', 'ai', 'sensor', 'auto'));
+alter table public.room_progress add column if not exists help_at timestamptz;
+
 -- 수업 단위(회차): 시작 때의 수업 판을 남겨 나중에 판을 바꿔도 지난 회차 완료율이 그대로. 학급은 학년·반 숫자만(자유 입력 없음)
 create table if not exists public.class_runs (
   institution_id uuid not null references public.institutions (id) on delete cascade,
@@ -444,6 +456,9 @@ create table if not exists public.room_process (
   primary key (institution_id, room, session_date, run, step),
   check (kit_ok <= kit_sent)
 );
+
+-- 힌트를 본 뒤 처음 통과한 횟수(설계안 14-3 「도움 뒤 해결」)
+alter table public.room_process add column if not exists hint_ok int not null default 0 check (hint_ok between 0 and 200);
 
 -- 묶음 번호: 응답이 끊겨 같은 묶음을 다시 보내도 한 번만 더한다. 이틀 지나면 지운다
 create table if not exists public.process_batches (
@@ -595,6 +610,7 @@ begin
       update public.room_process r set
         tries      = least(r.tries + greatest(coalesce((v ->> 'tries')::int, 0), 0), 500),
         hints      = least(r.hints + greatest(coalesce((v ->> 'hints')::int, 0), 0), 200),
+        hint_ok    = least(r.hint_ok + greatest(coalesce((v ->> 'hint_ok')::int, 0), 0), 200),
         active_sec = least(r.active_sec + sec, 10800),
         fails      = coalesce((select jsonb_object_agg(f.key, least(f.n, 500)) from (
                        select x.key, sum(x.n)::int n from (

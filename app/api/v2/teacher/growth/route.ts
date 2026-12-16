@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     const one = `${at}&run=eq.${run}`;
     const [assess, proc, prog] = await Promise.all([
       all<Row>(`assessments?${one}&select=room,run,phase,answers,correct,total,item_set&order=room,phase`),
-      all<Proc>(`room_process?${one}&select=room,step,tries,fails,hints,active_sec,kit_sent,kit_ok,done_at&order=room,step`),
+      all<Proc>(`room_process?${one}&select=room,step,tries,fails,hints,hint_ok,active_sec,kit_sent,kit_ok,done_at&order=room,step`),
       all<Prog>(`room_progress?${one}&select=room,weather,ai,sensor,auto&order=room`),
     ]);
     const [cr] = await rows<{ grade: number | null; class_no: number | null; class_hours: number }>(

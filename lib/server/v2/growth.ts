@@ -15,7 +15,7 @@ export type Level = "basic" | "mid" | "deep";
 export type Change = "big_up" | "up" | "kept_high" | "same" | "down" | "none";
 
 export type Proc = {
-  room: number; step: string; tries: number; fails: Record<string, number>; hints: number;
+  room: number; step: string; tries: number; fails: Record<string, number>; hints: number; hint_ok?: number;
   active_sec: number; kit_sent: number; kit_ok: number; done_at: string | null;
 };
 export type Prog = { room: number; weather: boolean; ai: boolean; sensor: boolean; auto: boolean };
@@ -43,7 +43,7 @@ export type Flag =
 
 export type Seat = {
   room: number; pre: number | null; post: number | null; level: Level | null; change: Change;
-  steps: Record<string, { tries: number; fails: Record<string, number>; sec: number; kitSent: number; kitOk: number; done: boolean }>;
+  steps: Record<string, { tries: number; fails: Record<string, number>; hints: number; hintOk: number; sec: number; kitSent: number; kitOk: number; done: boolean }>;
   reported: boolean; flags: Flag[];
 };
 
@@ -63,7 +63,7 @@ export function seats(assess: Row[], proc: Proc[], prog: Prog[]): Seat[] {
     const p = prog.find((x) => x.room === room);
     const steps: Seat["steps"] = {};
     for (const r of mine) {
-      steps[r.step] = { tries: r.tries, fails: r.fails ?? {}, sec: r.active_sec, kitSent: r.kit_sent, kitOk: r.kit_ok, done: !!r.done_at };
+      steps[r.step] = { tries: r.tries, fails: r.fails ?? {}, hints: r.hints ?? 0, hintOk: r.hint_ok ?? 0, sec: r.active_sec, kitSent: r.kit_sent, kitOk: r.kit_ok, done: !!r.done_at };
     }
     const flags: Flag[] = [];
     for (const r of mine) {
@@ -101,7 +101,10 @@ export function classSummary(list: Seat[]) {
   const codes = new Map<string, number>();
   for (const s of list) for (const [st, v] of Object.entries(s.steps)) for (const c of Object.keys(v.fails)) codes.set(`${st}:${c}`, (codes.get(`${st}:${c}`) ?? 0) + 1);
   const stuck = [...codes].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([key, rooms]) => ({ step: key.split(":")[0], code: key.split(":")[1], rooms }));
-  return { levels, withPre: n, advice, reported: reported.length, done, stuck };
+  // 도움 뒤 해결(설계안 14-3): 힌트를 본 자리 수와 그중 힌트 뒤에 통과한 자리 수
+  const helped = list.filter((s) => Object.values(s.steps).some((v) => v.hints > 0));
+  const help = { rooms: helped.length, solved: helped.filter((s) => Object.values(s.steps).some((v) => v.hintOk > 0)).length };
+  return { levels, withPre: n, advice, reported: reported.length, done, stuck, help };
 }
 
 // ━━━ 기관 보고(8절) ━━━

@@ -81,7 +81,8 @@ import { pumpRunMs } from "@/lib/automation";
 import { markPumpSent, undoPumpSent, pumpWaitLeftMs, BOARD_PUMP_COOLDOWN_MS } from "@/lib/pumpClock";
 import { GPIO_PINS, stablePinOrder } from "./stablePinOrder";
 import { checkEduSql, checkEduSelectSql, type SelectColumn } from "./checkEduSql";
-import { recordTry, sqlFailCode } from "@/lib/v2/process";
+import { recordHint, recordTry, setHelp, sqlFailCode } from "@/lib/v2/process";
+import { HINT_STEPS, SQL_HINTS } from "@/lib/v2/hints";
 import {
   Thermometer,
   Droplet,
@@ -272,9 +273,56 @@ function SqlSyntax({ text }: { text: string }) {
   });
 }
 
+// 「도움 받기」(설계안 14-2·E2): 틀렸을 때만 단추. 막힘 코드별 미리 쓴 힌트를 한 단계씩 열고(개념 → 틀린 곳 → 비슷한 예),
+//   세 단계를 다 봐도 막히면 「선생님 부르기」. 정답 문장은 주지 않는다. 2단계에서 AI 튜터가 이 자리를 대신한다
+function HelpBox({ error }: { error: string | null | undefined }) {
+  const lang = useLang();
+  const [shown, setShown] = useState(0);
+  const [called, setCalled] = useState(false);
+  if (!error && shown === 0) return null;
+  const hints = SQL_HINTS[error ? sqlFailCode(error) : "other"] ?? SQL_HINTS.other;
+  return (
+    <div className="mt-2 text-sm" data-testid="sql-help">
+      {shown > 0 && (
+        <ol className="list-decimal pl-5 space-y-1 mb-2 text-label-neutral">
+          {hints.slice(0, shown).map(([ko, en], i) => (
+            <li key={i}>{pick(lang, ko, en)}</li>
+          ))}
+        </ol>
+      )}
+      {error && shown < HINT_STEPS && (
+        <button
+          type="button"
+          onClick={() => {
+            recordHint("sensor");
+            setShown(shown + 1);
+          }}
+          className="font-semibold border border-line rounded-lg px-3 py-2 min-h-10 hover:bg-fill-normal"
+        >
+          {pick(lang, `도움 받기 (${shown + 1}/${HINT_STEPS})`, `Get a hint (${shown + 1}/${HINT_STEPS})`)}
+        </button>
+      )}
+      {error && shown >= HINT_STEPS && (
+        <button
+          type="button"
+          disabled={called}
+          onClick={() => {
+            setHelp("sensor");
+            setCalled(true);
+          }}
+          className="font-semibold border border-line rounded-lg px-3 py-2 min-h-10 hover:bg-fill-normal disabled:opacity-60"
+        >
+          {called ? pick(lang, "선생님께 알렸어요", "Your teacher has been told") : pick(lang, "선생님 부르기", "Call the teacher")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function SqlCell(props: Omit<ComponentProps<typeof CodeCell>, "gutterRows" | "taRows" | "placeholder">) {
   const lang = useLang();
   return (
+    <>
     <div
       className={`${styles.sqlCell} ${props.ghost != null ? styles.highlighted : ""}`}
       data-idle={!props.inputDisabled && props.statusText === sqlIdleText(lang) ? "true" : undefined}
@@ -308,6 +356,8 @@ function SqlCell(props: Omit<ComponentProps<typeof CodeCell>, "gutterRows" | "ta
         </div>
       )}
     </div>
+    <HelpBox error={props.error} />
+    </>
   );
 }
 

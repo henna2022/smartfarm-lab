@@ -670,7 +670,7 @@ test("overview: 0~방 수가 빠짐없이 나오고 오늘 진행·최신값·�
     expect(out.rooms[0]).toEqual({ room: 0, kit: "hana-00", lastAt: null, latest: null, progress: null, valAcc: null, battle: null, assess: null });
     expect(out.rooms[3]).toEqual({
       room: 3, kit: "hana-03", lastAt: stamp, latest: { temp: 21.5, hum: 50, soil: null, light: 40 },
-      progress: { ...PROGRESS.steps, at: "weather", atSince: stamp, trial: "kit", updatedAt: stamp },
+      progress: { ...PROGRESS.steps, at: "weather", atSince: stamp, trial: "kit", updatedAt: stamp, help: null },
       valAcc: 0.85, battle: { score: 50, leaf: 20, ripe: 30 }, assess: { pre: true, post: false },
     });
     expect(out.rooms[4]).toEqual({ room: 4, kit: null, lastAt: null, latest: null, progress: null, valAcc: null, battle: null, assess: { pre: false, post: false } });
@@ -1113,6 +1113,11 @@ test("progress: 과정 묶음은 지금 회차일 때만 DB 함수로 더하고,
     const stale = await progress.POST(req("/api/v2/progress", { method: "POST", headers, body: { ...PROGRESS, run: 3, proc: { batch: "abcdefgh14", run: 3, steps } } }));
     expect(await stale.json()).toEqual({ ok: true, run: 4, stale: true, batch: "abcdefgh14" });
     expect(db.calls.some((c) => /room_progress|add_room_process/.test(c.path))).toBe(false);
+    // 「선생님 부르기」: help 는 STEP 이름만, 진행 줄 help_step 으로 간다(부른 시각은 DB)
+    db.calls.length = 0;
+    await progress.POST(req("/api/v2/progress", { method: "POST", headers, body: { ...PROGRESS, help: "sensor" } }));
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/room_progress"))!.body).toMatchObject({ help_step: "sensor" });
+    expect((await progress.POST(req("/api/v2/progress", { method: "POST", headers, body: { ...PROGRESS, help: "quiz" } }))).status).toBe(400);
     db.calls.length = 0;
     await send({ batch: "bad batch!", steps });
     expect(db.calls.find((c) => c.path.endsWith("add_room_process"))?.body).toMatchObject({ p_batch: null, p_steps: null });
