@@ -8,6 +8,7 @@ import { assessRun } from "../../../../lib/server/v2/assessment";
 //   같은 화면의 at_since 는 DB 가 유지한다. 테스트 모드·시연 방은 검사만 하고 저장하지 않는다.
 //   단계·완료 칸 변경과 60초 주기 보고를 받으며 방마다 분당 30회로 제한한다.
 //   학습 성장(2026-12): 진행 줄은 기관의 지금 회차마다 따로. 응답에 회차를 실어 화면이 사전·사후 문항 키에 쓴다.
+//   run 은 화면이 아는 회차. 지난 회차면 아무것도 쓰지 않고 지금 회차만 알려 준다(화면이 앞 반 기록을 버림).
 //   proc { batch, run, steps } 는 과정 기록 묶음(lib/v2/process.ts). 지난 회차 묶음은 더하지 않고 받은 것으로만 답한다(화면이 버림).
 //   완료 시각은 완료 칸이 처음 참이 된 보고 때 DB 가 한 번만 적는다.
 
@@ -34,6 +35,10 @@ export async function POST(req: NextRequest) {
     if (ctx.test || ctx.room === 0) return json({ ok: true, test: true });
     if (await overLimit(`progress:${ctx.institution.id}:${ctx.room}`, 60, 30)) return fail("RATE_LIMITED", 429);
     const run = await assessRun(ctx.institution.id);
+    // 초기화 전 반의 화면이 보낸 보고(회차를 실어 왔는데 지금 회차가 아님)는 진행·완료·과정 어디에도 쓰지 않는다
+    if (body.run !== undefined && body.run !== run) {
+      return json({ ok: true, run, stale: true, batch: typeof (body.proc as { batch?: unknown })?.batch === "string" ? (body.proc as { batch: string }).batch : undefined });
+    }
     const day = today();
     await rows("room_progress", {
       method: "POST",

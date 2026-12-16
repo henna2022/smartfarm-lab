@@ -1061,7 +1061,7 @@ test("teacher/assessment/csv: 회차 한 줄 집계, 자리·짝 번호·답 원
     const col = (name: string) => row.split(",")[head.split(",").indexOf(name)];
     expect([col("날짜"), col("회차"), col("학년"), col("반"), col("수업판"), col("짝수")]).toEqual([day, "1", "2", "4", "3", "40"]);
     expect([col("사전평균%"), col("사후평균%")]).toEqual(["25", "100"]);
-    expect([col("기초_자리수"), col("기초_평균변화"), col("보통_자리수"), col("심화_자리수")]).toEqual(["40", "6", "5 미만", "5 미만"]);
+    expect([col("기초_자리수"), col("기초_평균변화"), col("보통_자리수"), col("심화_자리수")]).toEqual(["40", "6", "비공개", "비공개"]);
     expect([col("진행보고자리"), col("STEP1_완료%"), col("STEP2_완료%")]).toEqual(["6", "100", "50"]);
     expect(col("막힘상위(코드:자리수)")).toBe("STEP3 sql_quote:5"); // sql_where 는 1자리라 빠짐
     const reads = db.calls.filter((c) => c.path.startsWith("/rest/v1/assessments"));
@@ -1080,6 +1080,8 @@ test("학습 성장 규칙: 수준·변화 경계, 작은 묶음 숨기기(한 �
   expect(g.hideSmall([10, 7, 3])).toEqual([false, true, true]);
   expect(g.hideSmall([10, 7, 6])).toEqual([false, false, false]);
   expect(g.hideSmall([2, 3, 9])).toEqual([true, true, false]);
+  expect(g.hideSmall([5, 0, 1])).toEqual([true, true, true]); // 숨긴 합 1 이면 평균에서 그 한 자리를 셀 수 있음
+  expect(g.hideSmall([40, 0, 0])).toEqual([false, true, true]);
 });
 
 test("학습 성장 표시: 같은 코드 3번 막힘, 중앙값 1.5배 머묾(자리 5 이상일 때만), 미완료, 키트 반영 절반 미만", async () => {
@@ -1107,6 +1109,11 @@ test("progress: 과정 묶음은 지금 회차일 때만 DB 함수로 더하고,
     expect(await (await send({ batch: "abcdefgh13", run: 3, steps })).json()).toEqual({ ok: true, run: 4, batch: "abcdefgh13" });
     expect(db.calls.find((c) => c.path.endsWith("add_room_process"))?.body).toMatchObject({ p_batch: null, p_steps: null, p_done: ["weather"] });
     db.calls.length = 0;
+    // 초기화 전 반의 화면(회차 3 을 실어 옴): 진행·완료·과정 어디에도 안 씀
+    const stale = await progress.POST(req("/api/v2/progress", { method: "POST", headers, body: { ...PROGRESS, run: 3, proc: { batch: "abcdefgh14", run: 3, steps } } }));
+    expect(await stale.json()).toEqual({ ok: true, run: 4, stale: true, batch: "abcdefgh14" });
+    expect(db.calls.some((c) => /room_progress|add_room_process/.test(c.path))).toBe(false);
+    db.calls.length = 0;
     await send({ batch: "bad batch!", steps });
     expect(db.calls.find((c) => c.path.endsWith("add_room_process"))?.body).toMatchObject({ p_batch: null, p_steps: null });
   } finally { db.restore(); }
@@ -1117,9 +1124,10 @@ test("teacher/growth: 남의 기관 403, 지금 회차 자리 카드·학급 요
   const day = auth.today();
   const db = fakeDb(staffDb((c, url) => {
     if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: 2 }];
-    if (url.pathname === "/rest/v1/assessments") return [...assessRows([1, 2, 3, 4, 5], 2), ...assessRows([7], 1)];
+    const run = Number(url.searchParams.get("run")?.replace("eq.", "") || 0);
+    if (url.pathname === "/rest/v1/assessments") return [...assessRows([1, 2, 3, 4, 5], 2), ...assessRows([7], 1)].filter((r) => !run || r.run === run);
     if (url.pathname === "/rest/v1/room_progress") return [{ room: 1, run: 2, weather: true, ai: false, sensor: false, auto: false }];
-    if (url.pathname === "/rest/v1/class_runs") return [{ grade: 1, class_no: 2, class_hours: 4 }];
+    if (url.pathname === "/rest/v1/class_runs") return run ? [{ grade: 1, class_no: 2, class_hours: 4 }] : [{ run: 2 }];
   }));
   try {
     expect((await growth.GET(req(`/api/v2/teacher/growth?institution=${B}`, { headers: TEACHER }))).status).toBe(403);
@@ -1130,7 +1138,8 @@ test("teacher/growth: 남의 기관 403, 지금 회차 자리 카드·학급 요
     expect(out.seats[0]).toMatchObject({ pre: 2, post: 8, level: "basic", change: "big_up", flags: [{ kind: "unfinished", steps: ["ai", "sensor", "auto"] }] });
     expect(out.summary).toMatchObject({ levels: { basic: 5, mid: 0, deep: 0 }, withPre: 5, reported: 1 });
     expect(out.summary.advice).toEqual(["기초 수준이 40% 이상: STEP 1·3 칠판 예시를 먼저 보여 주세요"]);
-    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/class_runs"))?.path).toContain(`institution_id=eq.${A}&run=eq.2`);
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/class_runs") && c.path.includes("grade"))?.path).toContain(`institution_id=eq.${A}&run=eq.2`);
+    for (const t of ["room_process", "room_progress"]) expect(db.calls.find((c) => c.path.startsWith(`/rest/v1/${t}`))?.path).toContain(`run=eq.2`);
   } finally { db.restore(); }
 });
 
@@ -1152,15 +1161,19 @@ test("teacher/class-run: 학년 1~3·반 1~20 숫자만, 우리 기관 지금 �
   } finally { db.restore(); }
 });
 
-test("teacher/growth/report: 회차별 집계만, 자리 번호 없음", async () => {
-  const { growthReport } = await routes();
-  const day = "2027-04-10";
+test("teacher/growth/report: 회차별 집계만, 자리 번호 없음, 오늘 진행 중 회차는 뺌", async () => {
+  const { growthReport, auth } = await routes();
+  const day = new Date(Date.now() - 30 * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   const db = fakeDb(staffDb((c, url) => {
-    if (url.pathname === "/rest/v1/assessments") return assessRows([1, 2, 3]).map((r) => ({ ...r, session_date: day }));
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: 2 }];
+    if (url.pathname === "/rest/v1/assessments") return [
+      ...assessRows([1, 2, 3]).map((r) => ({ ...r, session_date: day })),
+      ...assessRows([1, 2, 3, 4, 5, 6], 2).map((r) => ({ ...r, session_date: auth.today() })),
+    ];
   }));
   try {
-    const out = await (await growthReport.GET(req(`/api/v2/teacher/growth/report?institution=${A}&from=${day}&to=${day}`, { headers: TEACHER }))).json();
-    expect(out).toMatchObject({ institution: "하나중", from: day, to: day, minRooms: 5 });
+    const out = await (await growthReport.GET(req(`/api/v2/teacher/growth/report?institution=${A}&from=${day}&to=${auth.today()}`, { headers: TEACHER }))).json();
+    expect(out).toMatchObject({ institution: "하나중", from: day, minRooms: 5, openRun: 2 });
     expect(out.runs).toHaveLength(1);
     expect(out.runs[0]).toMatchObject({ date: day, run: 1, paired: null, preAvg: null, levels: { basic: { rooms: null, gain: null } } });
     expect(JSON.stringify(out)).not.toContain('"room"');

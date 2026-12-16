@@ -30,7 +30,11 @@ const read = <T,>(k: string): T | null => {
 /** 서버가 알려 준 지금 회차(진행 보고·문항 상태 응답). 사전·사후 문항 키와 묶음에 쓴다 */
 export function rememberRun(run: unknown) {
   const b = base();
-  if (b && Number.isInteger(run) && (run as number) >= 1) safeSet(`${b}:run`, String(run));
+  if (!b || !Number.isInteger(run) || (run as number) < 1) return;
+  const prev = safeGet(`${b}:run`);
+  // 회차가 넘어가면(선생님 초기화) 아직 묶지 않은 앞 반 기록은 버린다. 이미 묶은 것은 옛 회차 번호로 가서 서버가 버린다
+  if (prev && prev !== String(run)) safeRemove(`${b}:acc`);
+  safeSet(`${b}:run`, String(run));
 }
 export function currentRun(): number | null {
   const b = base();

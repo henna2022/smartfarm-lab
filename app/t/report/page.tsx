@@ -86,7 +86,7 @@ function Body({ institution }: { institution: Institution }) {
       <ErrorNote>{error || csvError}</ErrorNote>
       <h2 className="mb-1 text-xl font-bold">{data?.institution ?? institution.name} 학습 성장 보고</h2>
       <p className="mb-5 text-sm text-label-neutral">
-        {from} ~ {to} · 회차(학급) {runs.length}개 · 자리 {min} 미만인 칸은 숫자를 숨김 · 이름·학번·자리 번호 없음
+        {from} ~ {to} · 회차(학급) {runs.length}개 · 자리 {min} 미만인 칸과 거기서 거꾸로 셀 수 있는 칸은 숨김 · 지금 진행 중인 회차는 초기화 뒤에 들어감 · 이름·학번·자리 번호 없음
       </p>
       {!data ? (
         <p role="status">{error ? "불러오지 못했습니다." : "불러오는 중입니다."}</p>
@@ -147,7 +147,7 @@ function Body({ institution }: { institution: Institution }) {
                   {(["basic", "mid", "deep"] as const).map((lv) => (
                     <p key={lv} className="flex justify-between border-t border-dashed border-line py-1">
                       <span>
-                        {LEVEL[lv]}에서 시작 · {r.levels[lv].rooms === null ? `${min}자리 미만` : `${r.levels[lv].rooms}자리`}
+                        {LEVEL[lv]}에서 시작 · {r.levels[lv].rooms === null ? "비공개" : `${r.levels[lv].rooms}자리`}
                       </span>
                       <span className="tabular-nums">{r.levels[lv].gain === null ? "-" : `${r.levels[lv].gain! >= 0 ? "+" : ""}${r.levels[lv].gain}`}</span>
                     </p>

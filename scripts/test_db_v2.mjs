@@ -430,8 +430,9 @@ await check("옛 DB(R4 칸 없는 assessments)에 다시 Run 하면 회차·문�
   assert.equal((await old.query(`select assess_run from public.institutions`)).rows[0].assess_run, 1);
   await old.exec(`insert into public.assessments (institution_id, room, session_date, run, phase, answers, correct, total) values ('${A}', 1, '2027-04-10', 2, 'pre', '${ans(8)}', 2, 8)`);
   await rejects(old.exec(`insert into public.assessments (institution_id, room, session_date, run, phase, answers, correct, total) values ('${A}', 1, '2027-04-10', 2, 'pre', '${ans(8)}', 2, 8)`), /duplicate|unique/);
-  await old.exec(`insert into public.room_progress (institution_id, room, session_date, run, at) values ('${A}', 1, '2027-04-10', 2, 'hub')`);
-  assert.equal((await old.query(`select count(*)::int n from public.room_progress`)).rows[0].n, 2);
+  assert.deepEqual((await old.query(`select run from public.room_progress`)).rows, [{ run: 0 }], "옛 진행 줄은 회차 모름(0)");
+  await old.exec(`insert into public.room_progress (institution_id, room, session_date, at) values ('${A}', 1, '2027-04-10', 'hub')`);
+  assert.deepEqual((await old.query(`select run from public.room_progress order by run`)).rows, [{ run: 0 }, { run: 1 }]);
 });
 
 
@@ -454,9 +455,9 @@ await check("과정: 같은 묶음 번호는 한 번만 더하고, 값은 0 이�
 await check("과정: 머문 시간은 직전 묶음 뒤 지난 시간(처음 5분)을 넘지 못함", async () => {
   await addProc(6, "batch-0101", { sensor: { sec: 4000 }, auto: { sec: 4000 } });
   const rows = await proc(6);
-  assert.equal(rows.reduce((a, r) => a + r.active_sec, 0), 305);
-  await addProc(6, "batch-0102", { sensor: { sec: 600 } });
-  assert.ok((await proc(6)).reduce((a, r) => a + r.active_sec, 0) <= 305 + 6);
+  assert.equal(rows.reduce((a, r) => a + r.active_sec, 0), 300);
+  for (let i = 0; i < 20; i++) await addProc(6, `batch-01${10 + i}`, { sensor: { sec: 600 } });
+  assert.ok((await proc(6)).reduce((a, r) => a + r.active_sec, 0) <= 300 + 5, "쪼개 보내도 늘지 않음");
 });
 await check("과정: 완료 시각은 처음 한 번만, 학생 키·선생님은 함수 실행 불가", async () => {
   await addProc(7, "batch-0201", {}, ["weather", "zzz"]);
@@ -485,6 +486,13 @@ await check("과정: 키트 펌프 명령과 2분 안 끄기를 세고, 시한 �
   assert.deepEqual(await kit(), { kit_sent: 2, kit_ok: 1 });
   await db.exec(`update public.devices set led_on = true where id = 'hana-01'`);
   assert.deepEqual(await kit(), { kit_sent: 2, kit_ok: 1 });
+  // STEP 3 에서 명령을 보내고 STEP 4 로 넘어간 뒤 응답이 와도 STEP 3 명령의 응답으로 셈
+  await db.exec(`insert into public.room_progress (institution_id, room, session_date, run, at) values ('${A}', 1, '${d}', ${run}, 'sensor')
+                 on conflict (institution_id, room, session_date, run) do update set at = 'sensor'`);
+  await db.exec(`update public.devices set pump_on = true, cmd_at = now() + interval '2 second' where id = 'hana-01'`);
+  await db.exec(`update public.room_progress set at = 'auto' where room = 1 and session_date = '${d}' and run = ${run}`);
+  await db.exec(`update public.devices set pump_on = false where id = 'hana-01'`);
+  assert.deepEqual(await kit(), { kit_sent: 3, kit_ok: 2 });
 });
 await check("회차: 초기화(bump)가 다음 회차 줄을 그때의 수업 판으로 만듦", async () => {
   await db.exec(`update public.institutions set class_hours = 4 where id = '${B}'`);
@@ -499,9 +507,11 @@ await check("진행: 같은 날 회차가 다르면 진행 줄도 따로", async
 await check("보관: 과정 기록·회차도 응답과 같은 기한에 지움", async () => {
   await db.exec(`insert into public.class_runs (institution_id, run, session_date) values ('${A}', 90, '2026-04-10')`);
   await db.exec(`insert into public.room_process (institution_id, room, session_date, run, step) values ('${A}', 1, '2026-04-10', 90, 'ai')`);
+  await db.exec(`insert into public.room_progress (institution_id, room, session_date, run, at) values ('${A}', 1, '2026-04-10', 90, 'hub')`);
   await db.query(`select public.prune_assessments('2028-03-01')`);
   assert.equal((await db.query(`select count(*)::int n from public.room_process where run = 90`)).rows[0].n, 0);
   assert.equal((await db.query(`select count(*)::int n from public.class_runs where run = 90`)).rows[0].n, 0);
+  assert.equal((await db.query(`select count(*)::int n from public.room_progress where run = 90`)).rows[0].n, 0);
   assert.ok((await db.query(`select count(*)::int n from public.room_process where session_date = '2027-04-10'`)).rows[0].n > 0);
 });
 

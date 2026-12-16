@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   return guarded(async () => {
     const p = await reportParams(req, "assess-csv");
     if (p instanceof Response) return p;
-    return new Response(reportCsv(await report(p.id, p.from, p.to)), {
+    return new Response(reportCsv(await report(p.id, p.from, p.to, p.open)), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="report-${p.inst.code}-${p.from}-${p.to}.csv"`,

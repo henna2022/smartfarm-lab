@@ -4,7 +4,7 @@ import { fail, guardedForScreens as guarded, json, precheck, staff, UUID } from 
 import { today } from "../../../../../lib/server/v2/roomAuth";
 import { canAct } from "../../../../../lib/server/v2/teacher";
 import { assessRun, DAY, type Row } from "../../../../../lib/server/v2/assessment";
-import { classSummary, seats, type Prog, type Proc } from "../../../../../lib/server/v2/growth";
+import { all, classSummary, seats, type Prog, type Proc } from "../../../../../lib/server/v2/growth";
 
 // 자리별 변화·학급 요약(설계안 7절, D2): ?institution=<ID>&date=YYYY-MM-DD(없으면 오늘 KST)&run=(없으면 지금 회차, 그날 없으면 마지막)
 //   그 기관 선생님·담당자·운영자만. 자리별 값은 이 화면에만 나가고 기관 보고·CSV 에는 나가지 않는다. 기관마다 분당 30회.
@@ -28,17 +28,23 @@ export async function GET(req: NextRequest) {
     if (want !== null && !/^[1-9]\d{0,5}$/.test(want)) return fail("BAD_RUN", 400);
     if (await overLimit(`growth:${id}`, 60, 30)) return fail("RATE_LIMITED", 429);
     const at = `institution_id=eq.${id}&session_date=eq.${date}`;
-    const [assess, proc, prog, current] = await Promise.all([
-      rows<Row>(`assessments?${at}&select=room,run,phase,answers,correct,total,item_set`),
-      rows<Proc & { run: number }>(`room_process?${at}&select=room,run,step,tries,fails,hints,active_sec,kit_sent,kit_ok,done_at`),
-      rows<Prog & { run: number }>(`room_progress?${at}&select=room,run,weather,ai,sensor,auto`),
+    // 회차 목록: 그날 문항을 낸 회차·초기화로 연 회차·지금 회차. 고른 회차의 기록만 끝까지 나눠 읽는다
+    const [answered, opened, current] = await Promise.all([
+      all<{ run: number }>(`assessments?${at}&select=run&order=run,room,phase`),
+      rows<{ run: number }>(`class_runs?${at}&select=run`),
       assessRun(id),
     ]);
-    const runs = [...new Set([...assess, ...proc, ...prog].map((r) => r.run))].sort((a, b) => a - b);
+    const runs = [...new Set([...answered, ...opened].map((r) => r.run).concat(date === today() ? [current] : []))].sort((a, b) => a - b);
     const run = want !== null ? Number(want) : runs.includes(current) ? current : runs.at(-1) ?? current;
+    const one = `${at}&run=eq.${run}`;
+    const [assess, proc, prog] = await Promise.all([
+      all<Row>(`assessments?${one}&select=room,run,phase,answers,correct,total,item_set&order=room,phase`),
+      all<Proc>(`room_process?${one}&select=room,step,tries,fails,hints,active_sec,kit_sent,kit_ok,done_at&order=room,step`),
+      all<Prog>(`room_progress?${one}&select=room,weather,ai,sensor,auto&order=room`),
+    ]);
     const [cr] = await rows<{ grade: number | null; class_no: number | null; class_hours: number }>(
       `class_runs?institution_id=eq.${id}&run=eq.${run}&select=grade,class_no,class_hours`);
-    const list = seats(assess.filter((r) => r.run === run), proc.filter((r) => r.run === run), prog.filter((r) => r.run === run));
+    const list = seats(assess, proc, prog);
     return json({
       date, run, current, runs,
       classRun: { grade: cr?.grade ?? null, classNo: cr?.class_no ?? null, hours: cr?.class_hours ?? null },

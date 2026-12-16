@@ -400,9 +400,13 @@ alter table public.assessments add constraint assessments_answers_len
 
 -- ━━━ 5-2) 학습 성장(2026-12, docs/design/learning-growth): 수업 단위(회차)·자리별 과정 기록 — 숫자만, 학생이 친 글자는 없다 ━━━
 -- 진행 보고도 회차마다 한 줄. 같은 날 다음 반의 완료율이 앞 반과 섞이지 않게(그 전 DB 는 여기서 칸·기본 키를 바꾼다, 다시 Run 해도 됨)
-alter table public.room_progress add column if not exists run int not null default 1 check (run >= 1);
+-- 그 전 진행 줄은 어느 회차인지 알 수 없어 0(회차 모름)으로 두고 회차별 판정·보고에 섞지 않는다. 새 줄은 서버가 회차를 넣는다
 do $$
 begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'room_progress' and column_name = 'run') then
+    alter table public.room_progress add column run int not null default 0 check (run >= 0);
+    alter table public.room_progress alter column run set default 1;
+  end if;
   if not exists (select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any (i.indkey)
                   where i.indrelid = 'public.room_progress'::regclass and i.indisprimary and a.attname = 'run') then
     alter table public.room_progress drop constraint room_progress_pkey;
@@ -563,7 +567,7 @@ language sql security definer set search_path = public as $$
 $$;
 
 -- 학생 PC 묶음 더하기(진행 보고에 실려 온다). 같은 묶음 번호는 한 번만, 값은 0 이상으로 자르고 누적 상한을 넘지 않게,
---   머문 시간은 이 자리 직전 묶음 뒤 지난 초(처음이면 5분)를 넘지 못한다. 완료 시각은 처음 한 번만 적는다. 서버 전용
+--   머문 시간은 이 자리 직전 묶음 뒤 실제로 지난 초(처음이면 5분)를 넘지 못한다. 완료 시각은 처음 한 번만 적는다. 서버 전용
 create or replace function public.add_room_process(p_institution uuid, p_room int, p_day date, p_run int,
                                                    p_batch text, p_steps jsonb, p_done text[]) returns boolean
 language plpgsql security definer set search_path = public as $$
@@ -579,7 +583,7 @@ begin
     select max(at) into prev from public.process_batches where institution_id = p_institution and room = p_room;
     insert into public.process_batches (institution_id, room, batch) values (p_institution, p_room, p_batch) on conflict do nothing;
     added := found;
-    budget := least(coalesce(extract(epoch from now() - prev)::int, 300) + 5, 900);
+    budget := least(coalesce(extract(epoch from now() - prev)::int, 300), 900); -- 실제 지난 시간만(묶음마다 덤을 주면 쪼개 보내 늘릴 수 있다)
   end if;
   if added and p_steps is not null then
     for k, v in select * from jsonb_each(p_steps) loop
@@ -632,8 +636,16 @@ begin
   if not (sent or ok) then return null; end if;
   begin
     select assess_run into r from public.institutions where id = new.institution_id;
-    select case when p.at = 'auto' then 'auto' else 'sensor' end into st from public.room_progress p
-     where p.institution_id = new.institution_id and p.room = new.room and p.session_date = d and p.run = r;
+    if ok then
+      -- 응답은 답을 아직 못 받은 명령이 있는 STEP 에 센다(명령 뒤 학생이 STEP 4 로 넘어가도 STEP 3 명령의 응답으로)
+      select x.step into st from public.room_process x
+       where x.institution_id = new.institution_id and x.room = new.room and x.session_date = d and x.run = r and x.kit_ok < x.kit_sent
+       order by x.updated_at desc limit 1;
+    end if;
+    if st is null then
+      select case when p.at = 'auto' then 'auto' else 'sensor' end into st from public.room_progress p
+       where p.institution_id = new.institution_id and p.room = new.room and p.session_date = d and p.run = r;
+    end if;
     insert into public.room_process (institution_id, room, session_date, run, step, kit_sent, kit_ok)
       values (new.institution_id, new.room, d, r, coalesce(st, 'sensor'), case when sent then 1 else 0 end, 0)
       on conflict (institution_id, room, session_date, run, step) do update
@@ -657,8 +669,10 @@ language sql as $$
      where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
     returning 1
   ), proc as (
-    -- 과정 기록·학급 정보도 같은 기한(2026-12 학습 성장). 반환값은 지운 응답 수만 센다
+    -- 과정 기록·회차별 진행·학급 정보도 같은 기한(2026-12 학습 성장). 반환값은 지운 응답 수만 센다
     delete from public.room_process where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
+  ), prog as (
+    delete from public.room_progress where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
   ), runs as (
     delete from public.class_runs where session_date < make_date(extract(year from p_today - interval '2 months')::int - 1, 3, 1)
   ), batches as (

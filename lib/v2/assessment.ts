@@ -17,11 +17,13 @@ const todayKst = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/
 function prefix(): string | null {
   const code = getLabCode();
   const session = code ? getRoomSession(code) : null;
-  return code && session ? `sfl:${code}:assess:${session.room}:${todayKst()}:r${currentRun() ?? 1}` : null;
+  return code && session ? `sfl:${code}:assess:${session.room}:${todayKst()}` : null;
 }
+// 초안·낸 표시는 회차마다(초기화 뒤 다음 반이 앞 반 기록을 이어받지 않게). 보내지 못한 답은 회차 없는 키 하나에 두고
+//   본문에 실은 회차로 서버가 가른다(지난 회차면 409 STALE_RUN 으로 버림). 회차를 알기 전에 낸 답도 잃지 않는다
 const key = (phase: Phase, kind: "draft" | "done" | "pending") => {
   const p = prefix();
-  return p ? `${p}:${phase}:${kind}` : null;
+  return p ? `${p}${kind === "pending" ? "" : `:r${currentRun() ?? 1}`}:${phase}:${kind}` : null;
 };
 
 export const inLab = () => prefix() !== null;
@@ -49,7 +51,11 @@ export function needs(phase: Phase, status: Status | null): boolean {
   return safeGet(done) !== "1";
 }
 
+// 문항 화면을 연 때의 회차. 푸는 동안 서버가 다음 회차를 알려 와도 답은 연 회차로 보낸다(지난 회차면 서버가 버림)
+const openedRun: Partial<Record<Phase, number | null>> = {};
+
 export function loadDraft(phase: Phase): (number | null)[] {
+  openedRun[phase] = currentRun();
   const k = key(phase, "draft");
   try {
     const v = JSON.parse((k && safeGet(k)) || "null");
@@ -75,7 +81,8 @@ export async function submit(phase: Phase, answers: number[]): Promise<void> {
   const pending = key(phase, "pending");
   const draft = key(phase, "draft");
   if (!done || !pending || !draft) return;
-  const body = JSON.stringify({ phase, set: ITEM_SET, answers, run: currentRun() ?? undefined });
+  const run = phase in openedRun ? openedRun[phase] : currentRun();
+  const body = JSON.stringify({ phase, set: ITEM_SET, answers, run: run ?? undefined });
   safeSet(done, "1");
   safeRemove(draft);
   try {

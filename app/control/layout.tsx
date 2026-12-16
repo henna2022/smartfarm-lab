@@ -9,7 +9,7 @@ import { fetchStatus, flushPending, needs } from "@/lib/v2/assessment";
 import { expireLab, getLabCode, labFetch, LAB_EVENT } from "@/lib/v2/labMode";
 import { getRoomSession } from "@/lib/v2/roomSession";
 import { getSensorTrial, type Trial } from "@/lib/v2/labReadings";
-import { batchSettled, recordSeconds, rememberRun, takeBatch, type Step } from "@/lib/v2/process";
+import { batchSettled, currentRun, recordSeconds, rememberRun, takeBatch, type Step } from "@/lib/v2/process";
 
 function subscribe(check: () => void) {
   const storage = (event: StorageEvent) => {
@@ -60,7 +60,8 @@ function Progress({ room, token, trial }: { room: string; token: string; trial: 
       sent.current = { body, token, at: Date.now() };
       // 과정 기록 묶음(lib/v2/process.ts)을 함께 싣는다. 서버가 받았다고 답해야 지운다
       const proc = takeBatch();
-      const payload = proc ? JSON.stringify({ ...JSON.parse(body), proc }) : body;
+      const run = currentRun();
+      const payload = proc || run ? JSON.stringify({ ...JSON.parse(body), ...(run ? { run } : {}), ...(proc ? { proc } : {}) }) : body;
       void labFetch("/api/progress", { method: "POST", body: payload, signal: AbortSignal.timeout(10_000) })
         .then(async (r) => {
           if (!r.ok) return;

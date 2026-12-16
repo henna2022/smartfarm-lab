@@ -3,7 +3,7 @@
 //   기관 보고·집계 CSV 는 자리 값을 내보내지 않고, 칸마다 자리 5 미만이면 숫자를 비운다(한 칸만 비면 다음 작은 칸도).
 import { ITEMS, UNKNOWN } from "../../r4";
 import type { NextRequest } from "next/server";
-import { DAY, MIN_PAIRS, summarize, type Row } from "./assessment";
+import { assessRun, DAY, MIN_PAIRS, summarize, type Row } from "./assessment";
 import { institutionById, overLimit, rows } from "./db";
 import { fail, staff, UUID } from "./http";
 import { today } from "./roomAuth";
@@ -106,12 +106,15 @@ export function classSummary(list: Seat[]) {
 
 // ━━━ 기관 보고(8절) ━━━
 
-/** 작은 묶음 숨기기: n < 5 인 칸을 숨기고, 한 칸만 숨었으면 다음으로 작은 칸도 숨긴다(합계에서 되살리지 못하게) */
+/** 작은 묶음 숨기기: n < 5 인 칸을 숨기고, 숨긴 칸들의 자리 합이 1~4 면(합계·평균에서 빼서 되살릴 수 있음)
+ *  숨긴 합이 5 이상이 될 때까지 다음으로 작은 칸도 숨긴다. 예: [5,0,1] → 모두, [10,7,3] → 7·3 */
 export function hideSmall(ns: number[]): boolean[] {
   const hide = ns.map((n) => n < MIN_PAIRS);
-  if (hide.filter(Boolean).length === 1) {
-    const rest = ns.map((n, i) => [n, i] as const).filter(([, i]) => !hide[i]).sort((a, b) => a[0] - b[0]);
-    if (rest.length) hide[rest[0][1]] = true;
+  const hiddenSum = () => ns.reduce((a, n, i) => a + (hide[i] ? n : 0), 0);
+  while (hiddenSum() > 0 && hiddenSum() < MIN_PAIRS) {
+    const next = ns.map((n, i) => [n, i] as const).filter(([, i]) => !hide[i]).sort((a, b) => a[0] - b[0])[0];
+    if (!next) break;
+    hide[next[1]] = true;
   }
   return hide;
 }
@@ -144,8 +147,8 @@ export function reportRow(day: string, run: number, cr: ClassRun | undefined, as
   };
 }
 
-const PAGE = 1000; // PostgREST 기본 최대 행 수
-async function all<T>(path: string): Promise<T[]> {
+const PAGE = 1000; // PostgREST 기본 최대 행 수. 나눠 읽을 때 순서가 흔들리지 않게 path 에 order 를 넣는다
+export async function all<T>(path: string): Promise<T[]> {
   const out: T[] = [];
   for (let offset = 0; ; offset += PAGE) {
     const page = await rows<T>(`${path}&limit=${PAGE}&offset=${offset}`);
@@ -154,8 +157,9 @@ async function all<T>(path: string): Promise<T[]> {
   }
 }
 
-/** 기관·기간의 회차별 보고 줄(날짜·회차 순) */
-export async function report(id: string, from: string, to: string) {
+/** 기관·기간의 회차별 보고 줄(날짜·회차 순). 진행 중 회차(오늘·지금 회차)는 뺀다:
+ *  자리가 하나 늘 때마다 내려받아 차이를 보면 그 자리 점수가 되살아나므로, 초기화로 닫힌 회차만 고정 집계로 낸다 */
+export async function report(id: string, from: string, to: string, open: { day: string; run: number }) {
   const range = `institution_id=eq.${id}&session_date=gte.${from}&session_date=lte.${to}`;
   const [assess, proc, prog, runs] = await Promise.all([
     all<Full>(`assessments?${range}&select=room,run,phase,answers,correct,total,item_set,session_date&order=session_date,run,room,phase`),
@@ -163,7 +167,9 @@ export async function report(id: string, from: string, to: string) {
     all<ProgFull>(`room_progress?${range}&select=room,run,session_date,weather,ai,sensor,auto&order=session_date,run,room`),
     all<ClassRun & { session_date: string }>(`class_runs?${range}&select=run,session_date,class_hours,grade,class_no&order=run`),
   ]);
-  const keys = [...new Set([...assess, ...proc, ...prog].map((r) => `${r.session_date}|${r.run}`))].sort();
+  const keys = [...new Set([...assess, ...proc, ...prog].filter((r) => r.run >= 1).map((r) => `${r.session_date}|${r.run}`))]
+    .filter((k) => k !== `${open.day}|${open.run}`)
+    .sort();
   return keys.map((k) => {
     const [day, r] = k.split("|");
     const run = Number(r);
@@ -188,7 +194,7 @@ export function reportCsv(list: Awaited<ReturnType<typeof report>>) {
   const lines = list.map((r) => [
     r.date, r.run, cell(r.grade), cell(r.classNo), cell(r.hours), r.paired === null ? "5 미만" : r.paired,
     cell(r.preAvg), cell(r.postAvg), cell(r.gainPp), cell(r.improved),
-    ...(["basic", "mid", "deep"] as const).flatMap((lv) => [r.levels[lv].rooms === null ? "5 미만" : r.levels[lv].rooms, cell(r.levels[lv].gain)]),
+    ...(["basic", "mid", "deep"] as const).flatMap((lv) => [r.levels[lv].rooms === null ? "비공개" : r.levels[lv].rooms, cell(r.levels[lv].gain)]),
     r.reported === null ? "5 미만" : r.reported, ...STEPS.map((s) => cell(r.done[s])),
     ...r.items.flatMap((it) => [cell(it.pre), cell(it.post)]),
     r.stuck.map((s) => `${STEP_NAME[s.key.split(":")[0]] ?? ""} ${s.key.split(":")[1]}:${s.rooms}`).join(" / "),
@@ -215,5 +221,5 @@ export async function reportParams(req: NextRequest, limitKey: string) {
   if (await overLimit(`${limitKey}:${id}`, 60, 10)) return fail("RATE_LIMITED", 429);
   const inst = await institutionById(id);
   if (!inst) return fail("BAD_INSTITUTION", 400);
-  return { id, from, to, inst };
+  return { id, from, to, inst, open: { day: today(), run: await assessRun(id) } };
 }
