@@ -228,14 +228,39 @@ function ExploreLockedNotice() {
 // ━━━ SQL 콘솔 (②·③·⑥ 공용) — 판서처럼 여러 줄로 쳐도 된다 ━━━
 //   Enter 는 줄바꿈이고, 실행은 「실행」 버튼 또는 Ctrl/⌘+Enter. 줄바꿈은 검사기가 한 칸 공백으로
 //   읽는다(checkEduSql.ts joinLines). 줄 번호는 실제 줄마다 하나(긴 줄은 칸 폭에서 접혀도 번호는 그대로).
-//   ghost: 판서 문장을 입력 칸 뒤에 회색으로 깔아 그대로 따라 치게 한다(2026-10-22 운영자).
-//   덱 판서(28·29·30장, count 는 30장 노트·「한 걸음 더」)와 글자·줄 나눔까지 같고, 학생이 정하는 값만 ___.
-const LCD_GHOST = "UPDATE public.devices SET lcd_name = '___' WHERE id = 'esp32-___';";
-const PROBE_GHOST = "UPDATE public.devices SET probe_pin = ___ WHERE id = 'esp32-___';";
-const SELECT_GHOSTS = [
-  "SELECT hum, soil, created_at\nFROM public.sensor_readings WHERE device_id = 'esp32-___'\nORDER BY created_at DESC LIMIT ___;",
-  "SELECT COUNT(*) FROM public.sensor_readings WHERE device_id = 'esp32-___';",
-] as const;
+//   ghost: 2026-12-16 본인 결정(설계안 14-2, E1)으로 답 문장을 깔지 않는다. 회색 판서를 그대로 따라 치다
+//   세미콜론·콤마를 빠뜨리는 일이 많아서, 첫 문장(LCD)만 명령어 뼈대를 두고 칸·값은 학생이 채운다.
+//   탐구 핀·SELECT 는 빈 칸에서 처음부터 쓴다. 문법은 위 SqlGrammarCard 가 먼저 설명한다.
+const LCD_GHOST = "UPDATE ___ SET ___ = ___ WHERE ___ = ___;";
+
+// 실습 직전 문법 카드 — 답 문장이 아니라 문장의 뼈대와 기호 약속만 보여 준다
+function SqlGrammarCard() {
+  const lang = useLang();
+  const rows: [string, string, string][] = [
+    ["UPDATE 표 SET 칸 = 값 WHERE 칸 = 값;", "표에서 조건에 맞는 줄의 칸을 바꿔요", "Change a column in the rows that match"],
+    ["SELECT 칸, 칸 FROM 표 WHERE 칸 = 값;", "표에서 조건에 맞는 줄의 칸을 읽어요", "Read columns from the rows that match"],
+  ];
+  return (
+    <div className="rounded-lg border border-line bg-bg-alt p-4 mb-3 text-sm" data-testid="sql-grammar">
+      <p className="font-bold mb-2">{pick(lang, "SQL 문장의 뼈대", "The shape of a SQL statement")}</p>
+      <ul className="space-y-1.5 mb-3">
+        {rows.map(([code, ko, en]) => (
+          <li key={code}>
+            <code className="font-mono text-xs">{code}</code>
+            <span className="text-label-neutral"> · {pick(lang, ko, en)}</span>
+          </li>
+        ))}
+      </ul>
+      <ul className="list-disc pl-5 space-y-0.5 text-label-neutral">
+        <li>{pick(lang, "글자 값은 작은따옴표로 감싸요: 'hana'. 숫자는 그대로: 25", "Wrap text in single quotes: 'hana'. Numbers stay bare: 25")}</li>
+        <li>{pick(lang, "칸을 여럿 쓸 때는 콤마로 잇고 뒤에 한 칸 띄어요: hum, soil", "Join columns with a comma and one space: hum, soil")}</li>
+        <li>{pick(lang, "표 이름 앞에는 public. 을 붙여요: public.devices", "Put public. before the table name: public.devices")}</li>
+        <li>{pick(lang, "문장 끝에는 세미콜론(;)을 붙여요", "End the statement with a semicolon (;)")}</li>
+        <li>{pick(lang, "내 보드의 id 는 esp32- 뒤에 자리 번호 두 자리예요: esp32-07", "Your board id is esp32- plus your two-digit seat: esp32-07")}</li>
+      </ul>
+    </div>
+  );
+}
 
 // Presentation only: keep CodeCell's editor, ghost matching, messages and actions intact.
 function SqlSyntax({ text }: { text: string }) {
@@ -469,7 +494,6 @@ function SqlSelectStep({
 
           <SqlCell
             id="select-sql-input"
-            ghost={SELECT_GHOSTS}
             label={pick(lang, "SELECT 조회 SQL 입력", "SELECT query SQL input")}
             filename="farm.sql"
             value={sql}
@@ -1666,6 +1690,7 @@ function RealSensorLab({
                 )}
               </p>
 
+              <SqlGrammarCard />
               <SqlCell
                 id="lcd-sql-input"
                 ghost={LCD_GHOST}
@@ -1760,12 +1785,16 @@ function RealSensorLab({
                     <>
                       Try the five pins below one by one. Put a pin number in the SQL and run it,
                       and the board gives that pin <b>a brief signal</b>. A little water may come
-                      out, so keep an eye on the pot too.
+                      out, so keep an eye on the pot too. This time write the whole UPDATE yourself: the
+                      column is <span className="font-mono text-xs">probe_pin</span> in{" "}
+                      <span className="font-mono text-xs">public.devices</span>, and the pin number is a number, so no quotes.
                     </>
                   ) : (
                     <>
                       아래 다섯 핀을 하나씩 시험해요. SQL에 핀 번호를 넣어 실행하면 보드가 그 핀에{" "}
-                      <b>잠깐 신호를 줘요</b>. 물이 살짝 나올 수 있으니 화분 쪽도 지켜보세요.
+                      <b>잠깐 신호를 줘요</b>. 물이 살짝 나올 수 있으니 화분 쪽도 지켜보세요. 이번에는 UPDATE 문장을
+                      처음부터 써요. 바꿀 칸은 <span className="font-mono text-xs">public.devices</span> 표의{" "}
+                      <span className="font-mono text-xs">probe_pin</span>, 핀 번호는 숫자라 따옴표 없이 써요.
                     </>
                   )}
                 </p>
@@ -1789,7 +1818,6 @@ function RealSensorLab({
 
                 <SqlCell
                   id="probe-sql-input"
-                  ghost={PROBE_GHOST}
                   label={pick(lang, "GPIO 신호 보내기 SQL 입력", "GPIO signal SQL input")}
                   filename="farm.sql"
                   value={probeSql}

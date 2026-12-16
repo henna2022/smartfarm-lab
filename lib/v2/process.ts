@@ -105,7 +105,9 @@ export const sqlFailCode = rule([
   ["empty", /입력한 뒤|Type an? SQL|enter/i],
   ["quote", /따옴표|quote/i],
   ["semicolon", /세미콜론|semicolon/i],
-  ["spacing", /표기 약속|빈칸|콤마|space|comma/i],
+  ["comma", /콤마|comma/i], // 시연 수업에서 가장 많던 오류라 띄어쓰기와 따로 센다(설계안 14-3)
+  ["bracket", /COUNT\(\*\) 형태|as COUNT\(\*\)/],
+  ["spacing", /표기 약속|빈칸|space/i],
   ["device", /내 보드|board/i],
   ["table", /테이블|table/i],
   ["where", /WHERE/],
