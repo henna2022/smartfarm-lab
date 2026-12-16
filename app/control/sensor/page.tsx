@@ -234,7 +234,7 @@ function ExploreLockedNotice() {
 //   탐구 핀·SELECT 는 빈 칸에서 처음부터 쓴다. 문법은 위 SqlGrammarCard 가 먼저 설명한다.
 const LCD_GHOST = "UPDATE ___ SET ___ = ___ WHERE ___ = ___;";
 
-// 실습 직전 문법 카드 — 답 문장이 아니라 문장의 뼈대와 기호 약속만 보여 준다
+// 실습 직전 문법 카드. 답 문장이 아니라 문장의 뼈대와 기호 약속만 보여 준다
 function SqlGrammarCard() {
   const lang = useLang();
   const rows: [string, string, string][] = [
