@@ -9,9 +9,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLang, pick } from "@/lib/lang";
 import { REVIEW, REVIEW_SET, REVIEW_STEPS, type ReviewStep } from "@/lib/review";
 import { getLabCode, labFetch } from "@/lib/v2/labMode";
-import { currentRun, rememberRun } from "@/lib/v2/process";
+import { rememberRun } from "@/lib/v2/process";
 
-type Result = { answers: number[]; correct: number; total: number; key: number[] };
+type Result = { answers: number[]; correct: number; total: number; key: number[]; explain: [string, string][] };
 const STEP_NO: Record<ReviewStep, number> = { weather: 1, ai: 2, sensor: 3, auto: 4 };
 const btn = "min-h-12 min-w-36 rounded-lg px-6 py-3 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -24,6 +24,7 @@ function Review() {
   const next = raw.startsWith("/control") ? raw : "/control"; // 바깥 주소로 보내지 않는다
   const valid = REVIEW_STEPS.includes(step);
   const [count, setCount] = useState<number | null>(null);
+  const [run, setRun] = useState<number | undefined>(undefined); // 문항을 연 때의 회차로 낸다(그새 초기화됐으면 서버가 409 로 버림)
   const [answers, setAnswers] = useState<(number | null)[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,6 +42,7 @@ function Review() {
         const s = (await r.json()) as { run?: number; count: number; done: Result | null };
         if (!live) return;
         rememberRun(s.run);
+        setRun(s.run);
         setCount(s.count);
         setAnswers(Array(s.count).fill(null));
         setResult(s.done);
@@ -60,11 +62,11 @@ function Review() {
     try {
       const r = await labFetch("/api/review", {
         method: "POST",
-        body: JSON.stringify({ step, set: REVIEW_SET, answers, run: currentRun() ?? undefined }),
+        body: JSON.stringify({ step, set: REVIEW_SET, answers, run }),
         signal: AbortSignal.timeout(8_000),
       });
       if (!r.ok) throw new Error(String(r.status));
-      setResult({ ...((await r.json()) as Result), answers: answers as number[] });
+      setResult((await r.json()) as Result); // 이미 냈으면 서버가 첫 응답을 돌려준다. 그것을 그대로 보인다
     } catch {
       setFailed(true);
     } finally {
@@ -111,7 +113,7 @@ function Review() {
             </div>
             {result && (
               <p role="status" className={`mt-2 text-sm font-bold ${right ? "text-g1" : "text-red"}`}>
-                {right ? pick(lang, "맞았어요.", "Correct.") : `${pick(lang, "다시 보기", "Look again")}: ${pick(lang, ...it.explain)}`}
+                {right ? pick(lang, "맞았어요.", "Correct.") : `${pick(lang, "다시 보기", "Look again")}: ${pick(lang, ...result.explain[i])}`}
               </p>
             )}
           </fieldset>

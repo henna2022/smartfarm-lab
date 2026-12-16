@@ -415,7 +415,7 @@ test("S-복습: STEP 을 마치면 그 STEP 복습, 틀린 문항은 해설, 다
   const calls = await fakeApi(page, (c) => {
     if (c.path === "/api/v2/assessment") return [200, { set: "r4-v1", run: 2, pre: true, post: false }]; // 사전은 이미 냄
     if (c.path === "/api/v2/review" && c.method === "GET") return [200, { set: "rv-v1", run: 2, count: 3, done: null }];
-    if (c.path === "/api/v2/review" && c.method === "POST") return [201, { saved: true, correct: 2, total: 3, key: [1, 2, 0] }];
+    if (c.path === "/api/v2/review" && c.method === "POST") return [201, { saved: true, answers: [1, 2, 3], correct: 2, total: 3, key: [1, 2, 0], explain: [["a", "a"], ["b", "b"], ["물음표부터는 쿼리스트링이에요.", "x"]] }];
   });
   await page.goto(`/control/review?step=weather&next=${encodeURIComponent("/control/transfer")}`);
   await expect(page.getByRole("heading", { name: "STEP 1 복습" })).toBeVisible();

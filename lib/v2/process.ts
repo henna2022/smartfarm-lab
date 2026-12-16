@@ -35,6 +35,7 @@ export function rememberRun(run: unknown) {
   // 회차가 넘어가면(선생님 초기화) 아직 묶지 않은 앞 반 기록은 버린다. 이미 묶은 것은 옛 회차 번호로 가서 서버가 버린다
   if (prev && prev !== String(run)) safeRemove(`${b}:acc`);
   safeSet(`${b}:run`, String(run));
+  if (prev && prev !== String(run)) window.dispatchEvent(new Event("sfl-help")); // 앞 반의 「선생님 부르기」는 새 회차 키에 없음
 }
 export function currentRun(): number | null {
   const b = base();
@@ -51,42 +52,47 @@ function add(step: Step, f: (a: Acc) => void) {
   safeSet(`${b}:acc`, JSON.stringify(all));
 }
 
-/** 검사 버튼 한 번. 틀렸으면 막힘 코드도 하나 센다. 힌트를 본 뒤 처음 통과하면 「도움 뒤 해결」 하나 */
-export function recordTry(step: Step, failCode: string | null) {
+// 힌트·「선생님 부르기」 상태는 회차·입력 칸마다(초기화 뒤 다음 반에 남지 않게, 다른 칸 통과가 이 칸 해결로 세지지 않게)
+const runKey = (b: string) => `${b}:r${currentRun() ?? 0}`;
+
+/** 검사 버튼 한 번. 틀렸으면 막힘 코드도 하나 센다. 같은 칸에서 힌트를 본 뒤 처음 통과하면 「도움 뒤 해결」 하나 */
+export function recordTry(step: Step, failCode: string | null, cell = step as string) {
   const b = base();
-  const hinted = !!b && !failCode && safeGet(`${b}:hinted:${step}`) === "1";
+  const hinted = !!b && !failCode && safeGet(`${runKey(b)}:hinted:${cell}`) === "1";
   add(step, (a) => {
     a.tries = (a.tries ?? 0) + 1;
     if (failCode) a.fails = { ...a.fails, [failCode]: (a.fails?.[failCode] ?? 0) + 1 };
     if (hinted) a.hint_ok = (a.hint_ok ?? 0) + 1;
   });
   if (b && !failCode) {
-    safeRemove(`${b}:hinted:${step}`);
-    if (helpStep() === step) setHelp(null);
+    safeRemove(`${runKey(b)}:hinted:${cell}`);
+    if (helpCell() === cell) setHelp(null);
   }
 }
 
 /** 「도움 받기」로 힌트 한 단계를 열었음 */
-export function recordHint(step: Step) {
+export function recordHint(step: Step, cell = step as string) {
   const b = base();
-  if (b) safeSet(`${b}:hinted:${step}`, "1");
+  if (b) safeSet(`${runKey(b)}:hinted:${cell}`, "1");
   add(step, (a) => {
     a.hints = (a.hints ?? 0) + 1;
   });
 }
 
-/** 힌트를 다 봐도 막혀 「선생님 부르기」를 누른 STEP. 진행 보고에 실려 선생님 화면 급한 일에 뜬다. 통과하면 지운다 */
-export function setHelp(step: Step | null) {
+/** 힌트를 다 봐도 막혀 「선생님 부르기」를 누른 STEP·칸. 진행 보고에 실려 선생님 화면 급한 일에 뜬다. 그 칸을 통과하면 지운다 */
+export function setHelp(step: Step | null, cell = step as string | null) {
   const b = base();
   if (!b) return;
-  if (step) safeSet(`${b}:help`, step);
-  else safeRemove(`${b}:help`);
-  window.dispatchEvent(new Event("sfl-help")); // 진행 보고가 바로 다시 나가게(layout Progress)
+  if (step) safeSet(`${runKey(b)}:help`, `${step}|${cell}`);
+  else safeRemove(`${runKey(b)}:help`);
+  window.dispatchEvent(new Event("sfl-help")); // 진행 보고가 바로 다시 나가게(layout Progress), 도움 상자도 따라 바뀜
 }
-export function helpStep(): Step | null {
+const help = () => {
   const b = base();
-  return b ? ((safeGet(`${b}:help`) as Step | null) ?? null) : null;
-}
+  return (b ? safeGet(`${runKey(b)}:help`) : null)?.split("|") ?? null;
+};
+export const helpStep = (): Step | null => (help()?.[0] as Step | undefined) ?? null;
+export const helpCell = (): string | null => help()?.[1] ?? null;
 
 /** 화면이 앞에 떠 있던 초 */
 export function recordSeconds(step: Step, sec: number) {

@@ -31,6 +31,8 @@ export async function GET(req: NextRequest) {
       const a = assess.find((x) => x.phase === phase);
       return a ? { correct: a.correct, total: a.total, marks: marks(a.answers) } : null;
     };
+    // 사후를 내기 전에는 아무것도 주지 않는다(사전 정오표를 보고 사후를 고칠 수 있으므로)
+    if (!assess.some((a) => a.phase === "post")) return json({ pre: null, post: null, reviews: [] });
     return json({ pre: one("pre"), post: one("post"), reviews });
   });
 }

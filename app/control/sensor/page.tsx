@@ -81,7 +81,7 @@ import { pumpRunMs } from "@/lib/automation";
 import { markPumpSent, undoPumpSent, pumpWaitLeftMs, BOARD_PUMP_COOLDOWN_MS } from "@/lib/pumpClock";
 import { GPIO_PINS, stablePinOrder } from "./stablePinOrder";
 import { checkEduSql, checkEduSelectSql, type SelectColumn } from "./checkEduSql";
-import { recordHint, recordTry, setHelp, sqlFailCode } from "@/lib/v2/process";
+import { helpCell, recordHint, recordTry, setHelp, sqlFailCode } from "@/lib/v2/process";
 import { HINT_STEPS, SQL_HINTS } from "@/lib/v2/hints";
 import {
   Thermometer,
@@ -275,10 +275,17 @@ function SqlSyntax({ text }: { text: string }) {
 
 // 「도움 받기」(설계안 14-2·E2): 틀렸을 때만 단추. 막힘 코드별 미리 쓴 힌트를 한 단계씩 열고(개념 → 틀린 곳 → 비슷한 예),
 //   세 단계를 다 봐도 막히면 「선생님 부르기」. 정답 문장은 주지 않는다. 2단계에서 AI 튜터가 이 자리를 대신한다
-function HelpBox({ error }: { error: string | null | undefined }) {
+function HelpBox({ error, cell }: { error: string | null | undefined; cell: string }) {
   const lang = useLang();
   const [shown, setShown] = useState(0);
   const [called, setCalled] = useState(false);
+  useEffect(() => {
+    // 부른 상태는 저장소가 기준(이 칸을 통과하거나 회차가 바뀌면 풀린다). 풀리면 다시 막혔을 때 또 부를 수 있다
+    const sync = () => setCalled(helpCell() === cell);
+    sync();
+    window.addEventListener("sfl-help", sync);
+    return () => window.removeEventListener("sfl-help", sync);
+  }, [cell]);
   if (!error && shown === 0) return null;
   const hints = SQL_HINTS[error ? sqlFailCode(error) : "other"] ?? SQL_HINTS.other;
   return (
@@ -294,7 +301,7 @@ function HelpBox({ error }: { error: string | null | undefined }) {
         <button
           type="button"
           onClick={() => {
-            recordHint("sensor");
+            recordHint("sensor", cell);
             setShown(shown + 1);
           }}
           className="font-semibold border border-line rounded-lg px-3 py-2 min-h-10 hover:bg-fill-normal"
@@ -307,8 +314,7 @@ function HelpBox({ error }: { error: string | null | undefined }) {
           type="button"
           disabled={called}
           onClick={() => {
-            setHelp("sensor");
-            setCalled(true);
+            setHelp("sensor", cell);
           }}
           className="font-semibold border border-line rounded-lg px-3 py-2 min-h-10 hover:bg-fill-normal disabled:opacity-60"
         >
@@ -356,7 +362,7 @@ function SqlCell(props: Omit<ComponentProps<typeof CodeCell>, "gutterRows" | "ta
         </div>
       )}
     </div>
-    <HelpBox error={props.error} />
+    <HelpBox error={props.error} cell={props.id} />
     </>
   );
 }
@@ -476,7 +482,7 @@ function SqlSelectStep({
     if (pending) return;
     const res = checkEduSelectSql(sql, deviceId, lang);
     recordSqlAttempt(room, res.ok);
-    recordTry("sensor", res.ok ? null : `sql_${sqlFailCode(res.error)}`);
+    recordTry("sensor", res.ok ? null : `sql_${sqlFailCode(res.error)}`, "select-sql-input");
     if (!res.ok) {
       // 이전 결과(표·count 카드)를 남겨 두면 지금 친 문장의 결과로 읽힌다(2026-10-22 태윤 M5·서연 L7)
       setError(res.error);
@@ -1288,7 +1294,7 @@ function RealSensorLab({
     if (lcdPending) return;
     const res = checkEduSql(lcdSql, "lcd_name", deviceId, lang);
     recordSqlAttempt(room, res.ok);
-    recordTry("sensor", res.ok ? null : `sql_${sqlFailCode(res.error)}`);
+    recordTry("sensor", res.ok ? null : `sql_${sqlFailCode(res.error)}`, "lcd-sql-input");
     if (!res.ok) {
       setLcdErr(res.error);
       setLcdOk(null);
@@ -1369,7 +1375,7 @@ function RealSensorLab({
     if (probeCooling) return;
     const res = checkEduSql(probeSql, "probe_pin", deviceId, lang);
     recordSqlAttempt(room, res.ok);
-    recordTry("sensor", res.ok ? null : `sql_${sqlFailCode(res.error)}`);
+    recordTry("sensor", res.ok ? null : `sql_${sqlFailCode(res.error)}`, "probe-sql-input");
     if (!res.ok) {
       setProbeErr(res.error);
       setProbeOk(null);

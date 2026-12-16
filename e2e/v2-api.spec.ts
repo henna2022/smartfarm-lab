@@ -1014,7 +1014,7 @@ const reviewDb = (opts: { run?: number; hours?: number; done?: unknown[]; insert
 
 test("review: 단계·세트·답 수가 틀리면 400, 2시간판은 2문항, 서버가 채점해 첫 응답만 저장하고 정답 번호를 돌려줌", async () => {
   const { review, auth } = await routes();
-  let insert: unknown[] = [{ answers: [1, 0, 0], correct: 1, total: 3 }];
+  let insert: unknown[] = [{ answers: [1, 0, 0], correct: 2, total: 3 }]; // 저장된 줄(return=representation)
   let hours = 3;
   const db = fakeDb((c, url) => reviewDb({ run: 4, hours, insert, done: insert.length ? [] : [{ answers: [1, 2, 0], correct: 3, total: 3 }] })(c, url));
   try {
@@ -1027,12 +1027,14 @@ test("review: 단계·세트·답 수가 틀리면 400, 2시간판은 2문항, �
     expect(await (await review.GET(req("/api/v2/review?step=weather", { headers }))).json()).toEqual({ set: "rv-v1", run: 4, count: 3, done: null });
     const r = await post({ step: "weather", set: "rv-v1", answers: [1, 0, 0], run: 4, room: 9, correct: 3 });
     expect(r.status).toBe(201);
-    expect(await r.json()).toEqual({ saved: true, correct: 2, total: 3, key: [1, 2, 0] });
+    const out = await r.json();
+    expect(out).toMatchObject({ saved: true, answers: [1, 0, 0], correct: 2, total: 3, key: [1, 2, 0] });
+    expect(out.explain).toHaveLength(3); // 해설은 낸 뒤에만
     expect(db.calls.find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/room_reviews"))!.body).toEqual({
       institution_id: A, room: 3, session_date: auth.today(), run: 4, step: "weather", item_set: "rv-v1", answers: [1, 0, 0], correct: 2, total: 3,
     });
     insert = []; // 이미 냈으면 첫 응답 그대로
-    expect(await (await post({ step: "weather", set: "rv-v1", answers: [0, 0, 0] })).json()).toEqual({ saved: false, already: true, answers: [1, 2, 0], correct: 3, total: 3, key: [1, 2, 0] });
+    expect(await (await post({ step: "weather", set: "rv-v1", answers: [0, 0, 0] })).json()).toMatchObject({ saved: false, already: true, answers: [1, 2, 0], correct: 3, total: 3, key: [1, 2, 0] });
     expect((await post({ step: "weather", set: "rv-v1", answers: [0, 0, 0], run: 3 })).status).toBe(409);
     hours = 2;
     expect((await (await review.GET(req("/api/v2/review?step=ai", { headers }))).json()).count).toBe(2);
@@ -1046,18 +1048,19 @@ test("review: 테스트 모드는 채점만, 저장 없음", async () => {
   try {
     const headers = { cookie: `${auth.TEST_COOKIE}=${auth.signTestMode(A, UA)}` };
     expect(await (await review.POST(req("/api/v2/review", { method: "POST", headers, body: { step: "auto", set: "rv-v1", answers: [0, 1, 2] } }))).json())
-      .toEqual({ saved: false, test: true, correct: 3, total: 3, key: [0, 1, 2] });
+      .toMatchObject({ saved: false, test: true, answers: [0, 1, 2], correct: 3, total: 3, key: [0, 1, 2] });
     expect(db.calls.some((c) => c.path.startsWith("/rest/v1/room_reviews"))).toBe(false);
   } finally { db.restore(); }
 });
 
-test("report(학생): 그 자리·오늘·지금 회차 것만, 문항별 맞음·틀림·모르겠어요와 복습, 테스트 모드는 빈 리포트", async () => {
+test("report(학생): 사후를 낸 뒤에만, 그 자리·오늘·지금 회차 것만, 문항별 맞음·틀림·모르겠어요와 복습, 테스트 모드는 빈 리포트", async () => {
   const { myReport, auth } = await routes();
+  let posted = true;
   const db = fakeDb((c, url) => {
     if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: 2 }];
     if (url.pathname === "/rest/v1/assessments") return [
       { phase: "pre", answers: [2, 0, 4, 0, 0, 0, 0, 0], correct: 2, total: 8 },
-      { phase: "post", answers: ANSWERS, correct: 8, total: 8 },
+      ...(posted ? [{ phase: "post", answers: ANSWERS, correct: 8, total: 8 }] : []),
     ];
     if (url.pathname === "/rest/v1/room_reviews") return [{ step: "weather", correct: 2, total: 3 }];
   });
@@ -1071,6 +1074,8 @@ test("report(학생): 그 자리·오늘·지금 회차 것만, 문항별 맞음
     });
     for (const t of ["assessments", "room_reviews"])
       expect(db.calls.find((c) => c.path.startsWith(`/rest/v1/${t}`))?.path).toContain(`institution_id=eq.${A}&room=eq.3&session_date=eq.${auth.today()}&run=eq.2`);
+    posted = false; // 사후 전에는 사전 정오표도 주지 않음(같은 문항이라 사후 답을 고칠 수 있으므로)
+    expect(await (await myReport.GET(req("/api/v2/report", { headers: { "x-room-token": auth.signRoomToken(A, 3) } }))).json()).toEqual({ pre: null, post: null, reviews: [] });
   } finally { db.restore(); }
   const db2 = fakeDb(staffDb(() => undefined));
   try {
