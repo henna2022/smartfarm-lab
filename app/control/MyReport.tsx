@@ -56,7 +56,7 @@ export function MyReport({ onDone }: { onDone: () => void }) {
       )}
       {pre && post && <p className="mt-1 text-sm text-label-neutral">{pre.total}문항이라 한두 문항 차이는 우연일 수도 있어요.</p>}
       <div className="mt-5 overflow-x-auto">
-        <table className="w-full min-w-[420px] text-sm">
+        <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line text-left">
               <th className="px-2 py-2">문항</th>

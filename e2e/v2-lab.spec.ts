@@ -61,6 +61,7 @@ async function fakeApi(page: Page): Promise<Fake> {
         status = 201; body = { saved: true };
         break;
       }
+      case "/api/v2/report": body = { pre: null, post: null, reviews: [] }; break; // 기록 없음이면 리포트 없이 골든벨
       default: fake.blocked.push(`UNMOCKED ${path}`); status = 404; body = { error: "NOT_FAKED" };
     }
     await route.fulfill({ status, json: body });
@@ -132,7 +133,7 @@ test("STEP 3는 방 토큰으로 readings를 읽고 완료 변경을 보고한�
   await expect.poll(() => fake.calls.filter((call) => call.path === "/api/v2/readings").length).toBeGreaterThan(0);
   await expect.poll(() => reports(fake).some((call) => (call.body as Progress).steps.sensor)).toBe(true);
   for (const call of fake.calls.filter((c) => ["/api/v2/readings", "/api/v2/progress"].includes(c.path))) expect(call.token).toBe(tokenFor(27));
-  expect(reports(fake).at(-1)?.body).toEqual({ steps: { weather: true, ai: true, sensor: true, auto: false }, at: "sensor", trial: null });
+  expect(reports(fake).at(-1)?.body).toEqual({ steps: { weather: true, ai: true, sensor: true, auto: false }, at: "sensor", trial: null, help: null });
   // 진입 프로브 뒤 병렬 측정값·키트 읽기도 첫 응답을 공유한다.
   expect(fake.calls.filter((call) => call.path === "/api/v2/readings").length).toBe(1);
 });
@@ -149,7 +150,7 @@ test("키트 없음 → 체험 사유 보고, 60초 반복, 주소 변경, 보�
   await page.clock.fastForward(60_001);
   await expect.poll(() => reports(fake).length).toBeGreaterThan(before);
   const { proc, ...rest } = reports(fake).at(-1)?.body as Progress & { proc?: { batch: string; run: null; steps: unknown } };
-  expect(rest).toEqual({ steps: { weather: true, ai: true, sensor: false, auto: false }, at: "sensor", trial: "kit" });
+  expect(rest).toEqual({ steps: { weather: true, ai: true, sensor: false, auto: false }, at: "sensor", trial: "kit", help: null });
   // 화면이 보이던 60초가 과정 묶음으로 실림. 보고가 실패(503)했으니 다음 보고도 같은 묶음 번호로 다시 보낸다
   expect(proc).toMatchObject({ run: null, steps: { sensor: { sec: 60 } } });
   await page.clock.fastForward(60_001);

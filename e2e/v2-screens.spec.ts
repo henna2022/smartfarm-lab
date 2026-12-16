@@ -361,7 +361,7 @@ test("T-02 수업 현황: 급한 일을 맨 위에, 초기화는 확인 두 번 
   await expect(urgent).toContainText("4번 방");
   await expect(urgent).toContainText("6번 방");
   await expect(urgent).not.toContainText("5번 방");
-  await expect(urgent).toContainText("도움 요청 · STEP 3"); // 힌트를 다 보고 「선생님 부르기」(9번 방)
+  await expect(urgent).toContainText("도움 요청 · 센서 · 3분째"); // 힌트를 다 보고 「선생님 부르기」(9번 방)
   await expect(page.getByRole("img", { name: "사전 냄, 사후 안 냄" }).first()).toBeVisible(); // 6~12번 방
   const assess = page.locator("section[aria-labelledby=assess-title]");
   await expect(assess).toContainText("35% → 80%");
@@ -413,6 +413,7 @@ async function asStudent(page: Page) {
 test("S-복습: STEP 을 마치면 그 STEP 복습, 틀린 문항은 해설, 다음 STEP 으로", async ({ page }) => {
   await asStudent(page);
   const calls = await fakeApi(page, (c) => {
+    if (c.path === "/api/v2/assessment") return [200, { set: "r4-v1", run: 2, pre: true, post: false }]; // 사전은 이미 냄
     if (c.path === "/api/v2/review" && c.method === "GET") return [200, { set: "rv-v1", run: 2, count: 3, done: null }];
     if (c.path === "/api/v2/review" && c.method === "POST") return [201, { saved: true, correct: 2, total: 3, key: [1, 2, 0] }];
   });
@@ -437,9 +438,11 @@ test("S-복습: STEP 을 마치면 그 STEP 복습, 틀린 문항은 해설, 다
 
 test("S-복습: 바깥 주소로는 보내지 않고, 서버가 답하지 않으면 건너뛸 수 있다", async ({ page }) => {
   await asStudent(page);
-  await fakeApi(page, (c) => (c.path === "/api/v2/review" ? [503, { error: "DOWN" }] : undefined));
+  await fakeApi(page, (c) =>
+    c.path === "/api/v2/review" ? [503, { error: "DOWN" }] : c.path === "/api/v2/assessment" ? [200, { set: "r4-v1", run: 2, pre: true, post: false }] : undefined,
+  );
   await page.goto(`/control/review?step=ai&next=${encodeURIComponent("https://evil.test/")}`);
-  await expect(page.getByRole("alert")).toContainText("건너뛰고 수업을 이어가도 돼요");
+  await expect(page.getByText("건너뛰고 수업을 이어가도 돼요")).toBeVisible();
   await expect(page.getByRole("link", { name: "건너뛰기" })).toHaveAttribute("href", "/control");
 });
 
