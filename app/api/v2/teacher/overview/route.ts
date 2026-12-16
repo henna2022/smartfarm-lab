@@ -6,7 +6,7 @@ import { canAct } from "../../../../../lib/server/v2/teacher";
 import { assessRun } from "../../../../../lib/server/v2/assessment";
 
 // 수업 현황(FR-R1-05·06, T-02·T-03): 그 기관 선생님·담당자·운영자, 기관마다 분당 60회.
-//   0번부터 방 수까지 모두 돌려주고 진행은 오늘 KST 날짜만, 시연 방의 진행·점수는 null.
+//   0번부터 방 수까지 모두 돌려주고 진행은 오늘 KST 날짜·지금 회차만(초기화 뒤 다음 반이 앞 반 진행을 이어받지 않게), 시연 방의 진행·점수는 null.
 //   끊김·체험·막힘 판정은 화면이 now·lastAt·atSince 로 계산한다. assess 는 오늘·이번 회차에 사전·사후를 냈는지(R4).
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     const [devices, readings, progress, scores, battles, assess] = await Promise.all([
       rows<{ id: string; room: number }>(`devices?institution_id=eq.${id}&room=not.is.null&select=id,room`),
       rpc<Reading[]>("latest_readings", { p_institution: id }),
-      rows<Progress>(`room_progress?institution_id=eq.${id}&session_date=eq.${day}&select=room,session_date,weather,ai,sensor,auto,at,at_since,trial,updated_at`),
+      rows<Progress>(`room_progress?institution_id=eq.${id}&session_date=eq.${day}&run=eq.${run}&select=room,session_date,weather,ai,sensor,auto,at,at_since,trial,updated_at`),
       rows<{ room: number; val_acc: number | null }>(`room_scores?institution_id=eq.${id}&select=room,val_acc`),
       rows<Battle>(`battle_scores?institution_id=eq.${id}&select=room,score,leaf_score,ripe_score`),
       rows<{ room: number; phase: string }>(`assessments?institution_id=eq.${id}&session_date=eq.${day}&run=eq.${run}&select=room,phase`),
