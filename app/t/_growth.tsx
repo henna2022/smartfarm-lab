@@ -1,12 +1,11 @@
 "use client";
 
-// ━━━ T-02 수업 현황의 학습 성장 조각(설계안 7절, D2): 자리별 변화 카드와 학급 요약 ━━━
+// ━━━ 수업 결과(/t/result)의 학습 성장 조각(설계안 7절, D2): 자리별 변화 카드와 학급 요약 ━━━
 //   그 기관 선생님·담당자·운영자 화면에만. 점수는 서버 채점, 시도·막힘·머문 시간은 학생 PC 기록 기준 참고값.
 //   1단계는 규칙 판정만(AI 해석은 2단계). 학급은 학년·반 숫자만 고른다(자유 입력 없음).
-import { useState } from "react";
-import Link from "next/link";
-import { ErrorNote, errorMessage, input, jsonBody, request, secondary, type Institution } from "./_ui";
-import { teacherUrl, useTeacherPoll } from "./_overview";
+import { useEffect, useState } from "react";
+import { ErrorNote, errorMessage, input, jsonBody, request, type Institution } from "./_ui";
+import { useTeacherPoll } from "./_overview";
 
 type Step = { tries: number; fails: Record<string, number>; hints?: number; hintOk?: number; sec: number; kitSent: number; kitOk: number; done: boolean };
 type Flag =
@@ -62,33 +61,33 @@ const CHANGE: Record<Seat["change"], string> = {
   down: "내림",
   none: "판정 없음",
 };
-// 막힘 코드(lib/v2/process.ts) → 선생님이 읽는 말
+// 막힘 코드(lib/v2/process.ts) → 선생님이 읽는 말. 어디서 무엇이 틀렸는지(정리안 F4)
 const CODE: Record<string, string> = {
-  env_hangul: ".env 한/영 안 바꿈",
-  env_semicolon: ".env 세미콜론",
-  env_quote: ".env 따옴표",
-  env_spacing: ".env 등호 양옆 공백",
-  env_short: ".env 값이 짧음",
-  env_case: ".env 이름 대소문자",
-  env_equals: ".env 등호 없음",
+  env_hangul: ".env 한글 자판으로 입력",
+  env_semicolon: ".env 줄에 세미콜론",
+  env_quote: ".env 값에 따옴표",
+  env_spacing: ".env 줄에 띄어쓰기",
+  env_short: ".env 값이 짧음(키 일부만)",
+  env_case: ".env 이름 대소문자 틀림",
+  env_equals: ".env 등호(=) 틀림",
   env_name: ".env 이름 틀림",
   env_other: ".env 기타",
-  url_protocol: "주소 프로토콜",
-  url_host: "주소 호스트",
-  url_path: "주소 경로",
-  url_query: "주소 쿼리",
-  sql_empty: "SQL 빈 칸",
-  sql_quote: "SQL 따옴표",
-  sql_semicolon: "SQL 세미콜론",
-  sql_comma: "SQL 콤마",
-  sql_bracket: "SQL 괄호",
-  sql_spacing: "SQL 띄어쓰기",
-  sql_device: "SQL 내 보드 아님",
-  sql_table: "SQL 표 이름",
-  sql_where: "SQL WHERE",
-  sql_keyword: "SQL 명령어",
-  sql_column: "SQL 칸 이름",
-  sql_value: "SQL 값",
+  url_protocol: "주소 맨 앞(https://) 틀림",
+  url_host: "주소 사이트 이름 틀림",
+  url_path: "주소 경로 틀림",
+  url_query: "주소 ? 뒤 값 틀림",
+  sql_empty: "SQL 안 쓰고 확인",
+  sql_quote: "SQL 따옴표 틀림",
+  sql_semicolon: "SQL 세미콜론 틀림",
+  sql_comma: "SQL 쉼표 틀림",
+  sql_bracket: "SQL COUNT(*) 괄호 틀림",
+  sql_spacing: "SQL 띄어쓰기 틀림",
+  sql_device: "SQL 내 보드 번호 아님",
+  sql_table: "SQL 표 이름 틀림",
+  sql_where: "SQL WHERE 조건 틀림",
+  sql_keyword: "SQL 명령어 순서·철자 틀림",
+  sql_column: "SQL 칸 이름 틀림",
+  sql_value: "SQL 값 틀림",
   sql_other: "SQL 기타",
 };
 export const codeName = (step: string, code: string) => CODE[code] ?? `${STEP_NAME[step] ?? step} ${code}`;
@@ -103,7 +102,7 @@ function flagText(f: Flag) {
     case "unfinished":
       return `미완료: ${f.steps.map((s) => STEP_NAME[s]).join("·")}`;
     case "kit":
-      return `키트 점검: 명령 ${f.sent} 중 반영 ${f.ok}`;
+      return `키트가 명령 ${f.sent}번 중 ${f.ok}번 따름. 전원·와이파이 확인`;
   }
 }
 
@@ -160,13 +159,17 @@ function SeatCard({ s }: { s: Seat }) {
   );
 }
 
-export function GrowthCard({ institution }: { institution: Institution }) {
-  const [date, setDate] = useState(todayKst);
-  const [pick, setPick] = useState<number | null>(null);
+/** date·run 은 수업 결과 맨 위 한 줄에서 고른다. 서버가 정한 회차와 회차 목록은 onRuns 로 올려 보낸다 */
+export function GrowthCard({ institution, date, run: pick, onRuns }: { institution: Institution; date: string; run: number | null; onRuns: (r: { runs: number[]; run: number } | null) => void }) {
   const [saveError, setSaveError] = useState("");
   const q = `institution=${encodeURIComponent(institution.id)}&date=${date}${pick ? `&run=${pick}` : ""}`;
   const { data, error, refresh } = useTeacherPoll<Growth>(`/api/v2/teacher/growth?${q}`, 30_000);
   const current = data && data.run === data.current && date === todayKst();
+  const runsKey = data ? `${data.run}:${data.runs.join(",")}` : "";
+  useEffect(() => {
+    onRuns(data ? { runs: data.runs, run: data.run } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 회차가 바뀔 때만 올린다
+  }, [runsKey]);
 
   async function saveClass(grade: number | null, classNo: number | null) {
     setSaveError("");
@@ -180,6 +183,8 @@ export function GrowthCard({ institution }: { institution: Institution }) {
   const cr = data?.classRun;
   const className = cr?.grade && cr.classNo ? `${cr.grade}학년 ${cr.classNo}반` : cr?.grade ? `${cr.grade}학년` : "";
   const sum = data?.summary;
+  const flagged = data?.seats.filter((s) => s.flags.length) ?? [];
+  const calm = data?.seats.filter((s) => !s.flags.length) ?? [];
   const pctOf = (n: number) => (sum?.withPre ? `${Math.round((n / sum.withPre) * 100)}%` : "-");
 
   return (
@@ -223,22 +228,6 @@ export function GrowthCard({ institution }: { institution: Institution }) {
               </label>
             </>
           )}
-          <label className="text-sm font-semibold">
-            날짜
-            <input
-              type="date"
-              value={date}
-              max={todayKst()}
-              onChange={(e) => {
-                if (e.target.value) setDate(e.target.value);
-                setPick(null);
-              }}
-              className={`${input} w-40`}
-            />
-          </label>
-          <Link href={teacherUrl("report", institution.id)} className={secondary}>
-            기관 보고
-          </Link>
         </div>
       </div>
       <ErrorNote>{error || saveError}</ErrorNote>
@@ -248,21 +237,6 @@ export function GrowthCard({ institution }: { institution: Institution }) {
         </p>
       ) : (
         <>
-          {data.runs.length > 1 && (
-            <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="회차">
-              {data.runs.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  aria-pressed={r === data.run}
-                  className={`${secondary} ${r === data.run ? "border-inverse-bg" : ""}`}
-                  onClick={() => setPick(r)}
-                >
-                  {r}회차
-                </button>
-              ))}
-            </div>
-          )}
           {data.seats.length === 0 ? (
             <p className="text-sm text-label-neutral">이 회차 기록이 없습니다.</p>
           ) : (
@@ -315,11 +289,28 @@ export function GrowthCard({ institution }: { institution: Institution }) {
                   ))}
                 </div>
               </div>
-              <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {data.seats.map((s) => (
-                  <SeatCard key={s.room} s={s} />
-                ))}
-              </ul>
+              {flagged.length > 0 && (
+                <>
+                  <h3 className="mt-5 mb-2 font-bold">손볼 자리 {flagged.length}개</h3>
+                  <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {flagged.map((s) => (
+                      <SeatCard key={s.room} s={s} />
+                    ))}
+                  </ul>
+                </>
+              )}
+              {calm.length > 0 && (
+                <details className="mt-4">
+                  <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
+                    문제 없는 자리 {calm.length}개 <span className="text-sm font-normal text-label-neutral">눌러서 펼치기</span>
+                  </summary>
+                  <ul className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {calm.map((s) => (
+                      <SeatCard key={s.room} s={s} />
+                    ))}
+                  </ul>
+                </details>
+              )}
             </>
           )}
           <p className="mt-4 text-xs text-label-neutral">
