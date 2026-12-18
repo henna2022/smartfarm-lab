@@ -346,15 +346,15 @@ test("기관 보고: 회차별 집계, 5 미만 칸은 숨김, 집계 CSV 는 �
   await expect(page.getByRole("heading", { name: `${INST.name} 학습 성장 보고` })).toBeVisible();
   await expect(page.getByRole("table").first()).toContainText("2학년 3반");
   await expect(page.getByText("5 미만").first()).toBeVisible();
-  await expect(page.getByText("STEP 1 .env 등호 양옆 공백")).toBeVisible();
+  await expect(page.getByText("STEP 1 .env 줄에 띄어쓰기")).toBeVisible();
   await checkLayout(page, "T-기관보고");
   await page.getByRole("button", { name: "집계 CSV" }).click();
   await expect.poll(() => calls.some((c) => c.path === "/api/v2/teacher/assessment/csv")).toBe(true);
 });
 
-test("T-02 수업 현황: 급한 일을 맨 위에, 초기화는 확인 두 번 뒤 RESET 을 보낸다", async ({ page }) => {
+test("T-02 수업 현황: 급한 일을 맨 위에, 수업 뒤 카드와 초기화는 이 쪽에 없다", async ({ page }) => {
   await signIn(page);
-  const calls = await fakeApi(page, (c) => (c.path === "/api/v2/teacher/reset" ? [200, { ok: true }] : undefined));
+  await fakeApi(page);
   await page.goto(`/t/class?institution=${A}`);
   const urgent = page.locator("section[aria-labelledby=urgent-title]");
   await expect(urgent).toContainText("2번 방");
@@ -363,42 +363,68 @@ test("T-02 수업 현황: 급한 일을 맨 위에, 초기화는 확인 두 번 
   await expect(urgent).not.toContainText("5번 방");
   await expect(urgent).toContainText("도움 요청 · 센서 · 3분째"); // 힌트를 다 보고 「선생님 부르기」(9번 방)
   await expect(page.getByRole("img", { name: "사전 냄, 사후 안 냄" }).first()).toBeVisible(); // 6~12번 방
-  const assess = page.locator("section[aria-labelledby=assess-title]");
-  await expect(assess).toContainText("35% → 80%");
-  await expect(assess).toContainText("+45%p");
-  await expect(assess).toContainText("사전만 7");
-  await expect(page.getByRole("link", { name: "기록하기" })).toBeVisible(); // 준비시간 기록이 없으면 맨 위에 요청
+  await expect(page.locator("section[aria-labelledby=assess-title]")).toHaveCount(0);
+  await expect(page.locator("section[aria-labelledby=growth-title]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /초기화/ })).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "기관 메뉴" });
+  await expect(nav.getByRole("link", { name: "수업 현황" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByLabel("적을 것 있음")).toBeVisible(); // 준비시간 기록이 없으면 「기록」에 점
+  await nav.getByText("기록").click();
+  await expect(nav.getByRole("link", { name: /준비시간/ })).toContainText("적어 주세요");
   await checkLayout(page, "T-02-수업현황");
-  await assess.getByRole("button", { name: "집계 CSV" }).click();
-  await expect.poll(() => calls.some((c) => c.path === "/api/v2/teacher/assessment/csv")).toBe(true);
-  const growthCard = page.locator("section[aria-labelledby=growth-title]");
-  await expect(growthCard).toContainText("자리별 변화 (2학년 3반, 2회차)");
-  await expect(growthCard).toContainText("막힘: .env 등호 양옆 공백 3번");
-  await expect(growthCard).toContainText("키트 점검: 명령 2 중 반영 0");
-  await expect(growthCard).toContainText("권하는 말: 기초 수준이 40% 이상");
-  await expect(growthCard).toContainText("도움 3번 · 뒤 해결 1");
-  await expect(growthCard).toContainText("복습 STEP 1 2/3 · STEP 3 3/3");
-  await expect(growthCard).toContainText("도움 받기 뒤 해결1 / 2자리");
-  await expect(growthCard).toContainText("복습 정답 72.2%");
-  await expect(growthCard).toContainText("SQL 콤마");
-  await growthCard.getByLabel("반").selectOption("4");
-  await expect.poll(() => calls.find((c) => c.path === "/api/v2/teacher/class-run")?.body).toEqual({ institution: A, grade: 2, classNo: 4 });
+});
 
-  await page
-    .getByRole("button", { name: /초기화/ })
-    .first()
-    .click();
+test("T-02 수업 준비: 할 일 차례, 초기화는 확인 두 번 뒤 RESET 을 보낸다", async ({ page }) => {
+  await signIn(page);
+  const calls = await fakeApi(page, (c) => (c.path === "/api/v2/teacher/reset" ? [200, { ok: true }] : undefined));
+  await page.goto(`/t/ready?institution=${A}`);
+  await expect(page.getByRole("link", { name: "테스트 모드 열기" })).toHaveAttribute("href", `/t/test?institution=${A}`);
+  await expect(page.getByRole("link", { name: "자리 코드표 열기" })).toHaveAttribute("href", `/t/codes?institution=${A}`);
+  await checkLayout(page, "T-02-수업준비");
+  await page.getByRole("button", { name: /초기화/ }).first().click();
   await expect(page.getByRole("dialog")).toContainText("사전·사후 문항 응답은 지우지 않고 다음 회차로 넘어갑니다.");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: /계속|확인|다음/ })
-    .click();
+  await page.getByRole("dialog").getByRole("button", { name: /계속|확인|다음/ }).click();
   const final = page.getByRole("dialog");
   const confirm = final.getByRole("button", { name: /초기화|확인/ }).last();
   await expect(confirm).toBeDisabled();
   await final.getByRole("textbox").fill("RESET");
   await confirm.click();
   await expect.poll(() => calls.find((c) => c.path === "/api/v2/teacher/reset")?.body).toEqual({ institution: A, confirm: "RESET" });
+});
+
+test("T-02 수업 결과: 고르는 칸 한 줄, 손볼 자리 먼저, 문제 없는 자리는 접는다", async ({ page }) => {
+  await signIn(page);
+  const calls = await fakeApi(page);
+  await page.goto(`/t/result?institution=${A}`);
+  const assess = page.locator("section[aria-labelledby=assess-title]");
+  const runs = page.getByRole("group", { name: "회차" });
+  await expect(runs.getByRole("button", { name: "2회차" })).toHaveAttribute("aria-pressed", "true"); // 지금 회차
+  await expect(assess).toContainText("이 회차 응답이 없습니다."); // 사전·사후도 자리별 변화와 같은 회차를 본다
+  await runs.getByRole("button", { name: "1회차" }).click();
+  await expect(assess).toContainText("35% → 80%");
+  await expect(assess).toContainText("+45%p");
+  await expect(assess).toContainText("사전·사후 둘 다 낸 학생");
+  await expect(assess).toContainText("사전만 7");
+  const growthCard = page.locator("section[aria-labelledby=growth-title]");
+  await expect(growthCard).toContainText("자리별 변화 (2학년 3반, 2회차)");
+  await expect(growthCard).toContainText("막힘: .env 줄에 띄어쓰기 3번");
+  await expect(growthCard).toContainText("키트가 명령 2번 중 0번 따름. 전원·와이파이 확인");
+  await expect(growthCard).toContainText("권하는 말: 기초 수준이 40% 이상");
+  await expect(growthCard).toContainText("도움 3번 · 뒤 해결 1");
+  await expect(growthCard).toContainText("복습 STEP 1 2/3 · STEP 3 3/3");
+  await expect(growthCard).toContainText("도움 받기 뒤 해결1 / 2자리");
+  await expect(growthCard).toContainText("복습 정답 72.2%");
+  await expect(growthCard).toContainText("SQL 쉼표 틀림");
+  await expect(growthCard).toContainText("손볼 자리 4개");
+  const calm = growthCard.locator("details");
+  await expect(calm).toContainText("문제 없는 자리 2개");
+  await expect(calm.getByText("6번 자리")).toBeHidden();
+  await expect(page.getByRole("link", { name: "기관 보고" })).toHaveAttribute("href", `/t/report?institution=${A}`);
+  await checkLayout(page, "T-02-수업결과");
+  await page.getByRole("button", { name: "집계 CSV" }).click();
+  await expect.poll(() => calls.some((c) => c.path === "/api/v2/teacher/assessment/csv")).toBe(true);
+  await growthCard.getByLabel("반").selectOption("4");
+  await expect.poll(() => calls.find((c) => c.path === "/api/v2/teacher/class-run")?.body).toEqual({ institution: A, grade: 2, classNo: 4 });
 });
 
 /** 학생 PC: 하나중 7번 방 토큰(오늘 날짜)을 저장해 기관 수업으로 들어온 상태 */
