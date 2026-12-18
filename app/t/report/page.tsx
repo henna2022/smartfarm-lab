@@ -103,11 +103,11 @@ function Body({ institution }: { institution: Institution }) {
                     "날짜",
                     "학급",
                     "수업판",
-                    "짝",
+                    "둘 다 낸 학생",
                     "사전",
                     "사후",
                     "변화",
-                    "오른 자리",
+                    "사후에 더 맞힌 학생",
                     ...["weather", "ai", "sensor", "auto"].map((s) => `${STEP_NAME[s]} 완료`),
                   ].map((h) => (
                     <th key={h} className="px-2 py-2 font-semibold">
