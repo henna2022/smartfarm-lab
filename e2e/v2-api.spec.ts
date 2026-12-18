@@ -1138,10 +1138,10 @@ test("teacher/assessment/csv: 회차 한 줄 집계, 자리·짝 번호·답 원
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const [head, row, ...rest] = bytes.toString("utf8").replace("\uFEFF", "").trim().split("\r\n");
     expect(rest).toEqual([]);
-    expect(head.split(",").slice(0, 10)).toEqual(["날짜", "회차", "학년", "반", "수업판", "짝수", "사전평균%", "사후평균%", "변화%p", "오른자리%"]);
+    expect(head.split(",").slice(0, 10)).toEqual(["날짜", "회차", "학년", "반", "수업판", "둘다낸학생수", "사전평균%", "사후평균%", "변화%p", "사후에더맞힌학생%"]);
     expect(head).not.toMatch(/짝번호|방|자리번호/);
     const col = (name: string) => row.split(",")[head.split(",").indexOf(name)];
-    expect([col("날짜"), col("회차"), col("학년"), col("반"), col("수업판"), col("짝수")]).toEqual([day, "1", "2", "4", "3", "40"]);
+    expect([col("날짜"), col("회차"), col("학년"), col("반"), col("수업판"), col("둘다낸학생수")]).toEqual([day, "1", "2", "4", "3", "40"]);
     expect([col("사전평균%"), col("사후평균%")]).toEqual(["25", "100"]);
     expect([col("기초_자리수"), col("기초_평균변화"), col("보통_자리수"), col("심화_자리수")]).toEqual(["40", "6", "비공개", "비공개"]);
     expect([col("진행보고자리"), col("STEP1_완료%"), col("STEP2_완료%")]).toEqual(["6", "100", "50"]);

@@ -202,7 +202,7 @@ const cell = (v: number | null) => (v === null ? "" : String(v));
 /** 집계 CSV(엑셀용 BOM). 회차 한 줄, 자리·짝 번호·응답 원본 없음 */
 export function reportCsv(list: Awaited<ReturnType<typeof report>>) {
   const head = [
-    "날짜", "회차", "학년", "반", "수업판", "짝수", "사전평균%", "사후평균%", "변화%p", "오른자리%",
+    "날짜", "회차", "학년", "반", "수업판", "둘다낸학생수", "사전평균%", "사후평균%", "변화%p", "사후에더맞힌학생%",
     ...(["basic", "mid", "deep"] as const).flatMap((lv) => [`${LV[lv]}_자리수`, `${LV[lv]}_평균변화`]),
     "진행보고자리", ...STEPS.map((s) => `${STEP_NAME[s]}_완료%`), ...STEPS.map((s) => `${STEP_NAME[s]}_복습정답%`),
     ...ITEMS.flatMap((it, i) => [`문${i + 1}_${it.concept}_사전%`, `문${i + 1}_${it.concept}_사후%`]),
