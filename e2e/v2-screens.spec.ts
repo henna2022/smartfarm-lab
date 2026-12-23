@@ -247,6 +247,27 @@ test("S-01·S-02 학생 입장: 방 고르고 코드 넣으면 토큰을 저장�
   await checkLayout(page, "S-01-입장완료");
 });
 
+test("S-01 요청이 몰려 막히면 주소 탓으로 돌리지 않고 스스로 다시 연결한다. 없는 코드만 주소를 확인하게 한다", async ({ page }) => {
+  let n = 0;
+  await fakeApi(page, (c) => (c.path === "/api/v2/institution" && ++n <= 2 ? [429, { error: "RATE_LIMITED" }] : undefined));
+  await page.goto("/k/hana");
+  await expect(page.getByText("이 화면을 그대로 두면 다시 연결합니다.", { exact: false })).toBeVisible();
+  await expect(page.getByText("기관 주소를 다시 확인해 주세요.")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "시작", exact: true })).toBeVisible({ timeout: 20_000 });
+
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await fakeApi(page, (c) => (c.path === "/api/v2/institution" ? [404, { error: "NOT_FOUND" }] : undefined));
+  await page.goto("/k/nowhere");
+  await expect(page.getByText("기관 주소를 다시 확인해 주세요.")).toBeVisible();
+});
+
+test("파이썬 단계 워커: 학습·시험에 쓰는 런타임은 우리 서버에서만 받는다(학교망이 CDN 을 막아도 됨)", async ({ request }) => {
+  const res = await request.get("/api/personal/python-worker");
+  const outside = (await res.text()).match(/https?:[^'"\s]+/g) ?? [];
+  expect([...new Set(outside)]).toEqual([expect.stringContaining("/cloudpickle-")]); // 개인 학습의 모델 저장·불러오기에만 쓴다
+  for (const f of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json", "numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl"]) expect((await request.get(`/pyodide/${f}`)).status(), f).toBe(200);
+});
+
 test("S-01 테스트 모드인 PC 면 띠를 보여 준다", async ({ page }) => {
   await fakeApi(page, (c) => (c.path === "/api/v2/teacher/test-mode" ? [200, { on: true, until: "2099-01-01T00:00:00Z", code: "hana" }] : undefined));
   await page.goto("/k/hana");

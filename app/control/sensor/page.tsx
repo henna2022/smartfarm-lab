@@ -48,6 +48,7 @@ import {
   exploreColumnsAvailable,
   secondsSince,
   serverNow,
+  askBoard,
   hasFreshReading,
   DeviceApiError,
   teacherOnlyText,
@@ -667,7 +668,7 @@ export default function SensorStationPage() {
       return;
     }
     try {
-      const rows = await fetchRecentReadings(deviceId, 5);
+      const rows = await askBoard(() => fetchRecentReadings(deviceId, 5));
       setMode(hasFreshReading(rows) ? "real" : "virtual");
       setProbeFailed(false);
     } catch {
@@ -970,7 +971,8 @@ function RealSensorLab({
   // 신선도 판정용 — "newest id가 마지막으로 바뀐" 로컬 시각. PC 시계가 서버와 어긋나도
   // (시계 스큐) created_at 비교와 달리 로컬 경과 시간만 쓰므로 판정이 틀어지지 않는다.
   const [lastArrivalAt, setLastArrivalAt] = useState<number | null>(null);
-  const pollSeqRef = useRef(0); // 폴링 응답 순서 역전 가드 (늦게 도착한 옛 응답 무시)
+  const pollSeqRef = useRef(0); // 폴링 번호. 아래 값과 함께 순서 역전 가드(늦게 도착한 옛 응답 무시)
+  const pollDoneRef = useRef(0); // 이 번호까지의 응답은 버린다
   const activatedRef = useRef(active);
   const pumpRunningRef = useRef(false); // pump_on=true를 한 번이라도 봤는가 (완료 감지용)
   const pumpTimer = useRef<ReturnType<typeof setTimeout> | null>(null); // PUMP_MAX_LOCK_MS 응답 없음 표시용
@@ -1005,8 +1007,10 @@ function RealSensorLab({
           fetchRecentReadings(deviceId, 60),
           fetchDevice(deviceId),
         ]);
-        // 순서 역전 가드 — 더 새 요청이 이미 나갔으면 이 (옛) 응답은 버린다
-        if (stopped || seq !== pollSeqRef.current) return;
+        // 순서 역전 가드: 이미 반영한 응답보다 오래된 것만 버린다. 「더 새 요청이 나갔으면 버리기」로 두면
+        //   응답이 폴링 주기(2초)보다 느린 교실에서는 모든 응답이 버려져 첫 측정값이 영영 안 뜬다
+        if (stopped || seq <= pollDoneRef.current) return;
+        pollDoneRef.current = seq;
         setReadings(rows);
         if (dev) setDevice(dev);
         setFailCount(0);
@@ -1059,7 +1063,7 @@ function RealSensorLab({
   // PATCH 응답을 반영한다. 누르기 직전에 출발한 폴링이 이 응답보다 늦게 도착하면 옛 값(예: pump_on=false)으로 덮어
   // 「급수를 마쳤어요」가 뜨고 버튼이 풀린다. 진행 중인 폴링 응답은 위 순서 역전 가드로 버리고, 다음 폴링은 PATCH 반영 뒤에 출발한다
   const applyPatched = (d: EduDevice) => {
-    pollSeqRef.current++;
+    pollDoneRef.current = pollSeqRef.current;
     setDevice(d);
   };
 

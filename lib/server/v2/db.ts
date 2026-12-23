@@ -32,7 +32,8 @@ export async function db(path: string, init: RequestInit = {}, timeoutMs = 8000)
 export async function rows<T>(path: string, init?: RequestInit): Promise<T[]> {
   const res = await db(`/rest/v1/${path}`, init);
   if (!res.ok) throw new DbError(res.status);
-  return res.status === 204 ? [] : ((await res.json()) as T[]);
+  const text = await res.text(); // 쓰기의 기본값(return=minimal)은 201 이어도 본문이 비어 온다
+  return text ? (JSON.parse(text) as T[]) : [];
 }
 
 export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {

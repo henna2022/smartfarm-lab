@@ -547,6 +547,19 @@ export function secondsSince(createdAt: string, now: number = Date.now()): numbe
   return Math.max(0, Math.round((now - t) / 1000));
 }
 
+/** 실물 보드 확인용: 연결이 끊기거나 늦으면 세 번까지 묻는다. 한 번 늦었다고 체험 모드로 보내면, 모두가 같은 때 STEP 을 여는
+ *  교실에서 키트가 켜져 있어도 체험 모드가 된다. 답이 왔는데 보드가 조용한 것은 실패가 아니라 다시 묻지 않는다 */
+export async function askBoard<T>(ask: () => Promise<T>): Promise<T> {
+  for (let left = 2; ; left--) {
+    try {
+      return await ask();
+    } catch (e) {
+      if (!left) throw e;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+}
+
 /**
  * 최근 windowSec 안에 들어온 측정값이 있는가 — 실물 모드 진입(프로브) 판정.
  * PC 시계가 빠른 경우에도 오판하지 않도록, 로컬 시각 대신

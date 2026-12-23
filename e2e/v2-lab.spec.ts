@@ -272,3 +272,60 @@ test("문항 제출이 끊기면 수업은 이어지고, 다음에 화면을 열
   await expect(page).toHaveURL(/\/control$/);
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith(":pre:pending")).length)).toBe(0);
 });
+
+// ━━━ 모의 운영(2026-12-24)에서 나온 것: 모두가 같은 때 눌러 응답이 늦을 때 ━━━
+for (const [path, name] of [["/control/sensor", "STEP 3"], ["/control/auto", "STEP 4"]] as const) {
+  test(`${name}: 첫 확인이 끊겨도 다시 물어, 켜진 키트가 있는 자리는 체험 모드로 보내지 않는다`, async ({ page }) => {
+    let n = 0;
+    await seed(page);
+    await page.route("**/api/v2/readings", (route) => (++n <= 2 ? route.abort("timedout") : route.fallback()));
+    await page.goto(path);
+    await expect.poll(() => n, { timeout: 30_000 }).toBeGreaterThan(2);
+    await expect(page.getByText(path.endsWith("sensor") ? "실물 모드" : "보드: 자동화 꺼짐").first()).toBeVisible();
+    await expect(page.getByText(/^체험 모드(로 진행 중)?$/)).toHaveCount(0);
+  });
+}
+
+test("STEP 4: 저장 응답을 못 받았어도 보드에 저장됐으면 완료로 친다", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  await seed(page);
+  await page.route("**/api/v2/device", (route) => {
+    Object.assign(fake.device, (route.request().postDataJSON() as { patch: object }).patch);
+    return route.abort("timedout");
+  });
+  await page.goto("/control/auto");
+  await page.getByRole("switch", { name: "자동화" }).click();
+  await page.getByLabel("흙 수분 기준값").fill("52");
+  await page.getByRole("button", { name: "보드에 저장", exact: true }).click();
+  await expect(page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.").first()).toBeVisible();
+  await expect(page.getByText("저장하지 못했어요.", { exact: false })).toHaveCount(0);
+});
+
+test("STEP 4: 서버가 거절한 저장은 보드 값이 같아져도 완료로 치지 않는다", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  await seed(page);
+  await page.route("**/api/v2/device", (route) => {
+    Object.assign(fake.device, (route.request().postDataJSON() as { patch: object }).patch); // 다른 화면이 같은 값을 저장했다
+    return route.fulfill({ status: 429, json: { error: "RATE_LIMITED" } });
+  });
+  await page.goto("/control/auto");
+  await page.getByRole("switch", { name: "자동화" }).click();
+  await page.getByLabel("흙 수분 기준값").fill("52");
+  await page.getByRole("button", { name: "보드에 저장", exact: true }).click();
+  await expect(page.getByText("잠시 뒤 다시 저장해 주세요.")).toBeVisible();
+  await page.waitForTimeout(4500); // 2초 조회가 두 번 지나도
+  await expect(page.getByText("자동화를 켜고 기준값을 바꿔 저장했어요.")).toHaveCount(0);
+});
+
+test("사후 문항: 제출이 끊기면 화면을 새로 열지 않아도 다시 보낸다", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  fake.assess = { pre: true, post: false };
+  fake.assessOffline = true;
+  await seed(page);
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/control/quiz");
+  await answerAll(page, 2);
+  await expect(page.getByRole("heading", { name: "마무리 골든벨" })).toBeVisible();
+  fake.assessOffline = false;
+  await expect.poll(() => fake.assess.post, { timeout: 12_000 }).toBe(true);
+});
