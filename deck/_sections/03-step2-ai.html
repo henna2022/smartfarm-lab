@@ -220,7 +220,7 @@
 <!-- 14: 학습 설정 코드 (3분, 판서 · 학생이 직접 타이핑) -->
 <section data-label="14 학습 설정 코드"
   style="background:#FAFAF7;display:flex;flex-direction:column;padding:76px 120px;box-sizing:border-box;"
-  data-speaker-notes="3분. 먼저 읽고, 그다음 칩니다. 이 3분은 줄이지 마세요. 경력이 있어도 const의 &#39;왜&#39;는 처음일 수 있습니다.&#10;【멘트】(판서를 가리키며)&#10;&quot;이 줄은 자바스크립트라는 언어예요. 한 단어씩 볼게요. const는 이름을 붙여서 값을 담는다는 뜻이에요. 중괄호는 설정을 하나로 묶는 표시. 세미콜론은 문장의 마침표예요. 안에 두 개가 들어 있죠. epochs는 같은 데이터를 몇 번 반복해서 볼지. learningRate는 한 번에 얼마나 크게 배울지, 보폭이에요. 여러분이 고칠 곳은 딱 하나, epochs 자리예요. 5부터 30 사이인데 오늘은 15를 추천합니다. learningRate는 그대로 두세요. 이걸 크게 바꿔서 일부러 망가뜨리는 실험은 이따 &#39;한 걸음 더&#39;에서 할 거예요.&quot;&#10;【발문】 &quot;epochs를 30으로 하면 뭐가 달라질까요?&quot; → 더 오래 공부하는 것. 대체로 정확도가 오르지만 어느 순간부터는 거의 안 오르고, 너무 반복하면 &#39;암기&#39;하는 문제가 생깁니다. 이 답은 슬라이드 17에서 곡선으로 다시 확인합니다.&#10;【할 일】 화면의 코드 셀에서 epochs 자리를 직접 고쳐 쓰게 합니다. 오류가 나면 문구를 소리 내어 읽고 스스로 고치게 하세요. 코드가 정말 어려운 학생을 위해 화면에 슬라이더 폴백이 있지만, 먼저 코드로 시도하게 하세요.">
+  data-speaker-notes="3분. 먼저 읽고, 그다음 칩니다. 이 3분은 줄이지 마세요. 경력이 있어도 파이썬 딕셔너리의 &#39;왜&#39;는 처음일 수 있습니다.&#10;【멘트】(판서를 가리키며)&#10;&quot;이 줄은 파이썬이라는 언어예요. 한 부분씩 볼게요. config는 설정에 붙인 이름이고, 등호는 오른쪽 값을 담는다는 뜻이에요. 중괄호는 딕셔너리, 이름표(키)와 값을 짝지어 묶는 표시예요. 안에 두 개가 들어 있죠. epochs는 같은 데이터를 몇 번 반복해서 볼지. learning_rate는 한 번에 얼마나 크게 배울지, 보폭이에요. 여러분이 고칠 곳은 딱 하나, epochs 자리예요. 5부터 30 사이인데 오늘은 15를 추천합니다. learning_rate는 그대로 두세요. 이걸 크게 바꿔서 일부러 망가뜨리는 실험은 이따 &#39;한 걸음 더&#39;에서 할 거예요.&quot;&#10;【발문】 &quot;epochs를 30으로 하면 뭐가 달라질까요?&quot; → 더 오래 공부하는 것. 대체로 정확도가 오르지만 어느 순간부터는 거의 안 오르고, 너무 반복하면 &#39;암기&#39;하는 문제가 생깁니다. 이 답은 슬라이드 17에서 곡선으로 다시 확인합니다.&#10;【할 일】 화면의 코드 셀에서 epochs 자리를 직접 고쳐 쓰게 합니다. 오류가 나면 문구를 소리 내어 읽고 스스로 고치게 하세요. 코드가 정말 어려운 학생을 위해 화면에 슬라이더 폴백이 있지만, 먼저 코드로 시도하게 하세요.">
   <div style="display:flex;align-items:baseline;justify-content:space-between;">
     <div style="display:flex;align-items:baseline;gap:18px;">
       <h2 style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:54px;color:#0F4636;word-break:keep-all;">② 학습 설정 코드</h2>
@@ -230,24 +230,24 @@
   </div>
 
   <div style="margin-top:52px;background:#0F4636;border-radius:28px;padding:46px 56px;box-shadow:0 18px 36px rgba(15,70,54,0.26);">
-    <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:600;font-size:40px;line-height:1.5;color:#FAFAF7;letter-spacing:0.01em;">const config = { epochs: ___, learningRate: 0.001 };</div>
+    <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:600;font-size:40px;line-height:1.5;color:#FAFAF7;letter-spacing:0.01em;">config = {"epochs": ___, "learning_rate": 0.001}</div>
   </div>
 
   <div style="display:flex;gap:24px;margin-top:36px;">
     <div style="flex:1;background:rgba(15,70,54,0.05);border-radius:18px;padding:22px 26px;">
-      <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:700;font-size:22px;color:#0F4636;">const</div>
-      <div style="margin-top:8px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:19px;color:rgba(15,70,54,0.7);word-break:keep-all;">이름을 붙여서 값을 담는다</div>
+      <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:700;font-size:22px;color:#0F4636;">config =</div>
+      <div style="margin-top:8px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:19px;color:rgba(15,70,54,0.7);word-break:keep-all;">설정에 이름을 붙여 값을 담는다</div>
     </div>
     <div style="flex:1;background:rgba(15,70,54,0.05);border-radius:18px;padding:22px 26px;">
       <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:700;font-size:22px;color:#0F4636;">{ }</div>
-      <div style="margin-top:8px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:19px;color:rgba(15,70,54,0.7);word-break:keep-all;">설정을 하나로 묶는 표시</div>
+      <div style="margin-top:8px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:19px;color:rgba(15,70,54,0.7);word-break:keep-all;">이름표(키)와 값을 짝지어 묶는 표시</div>
     </div>
     <div style="flex:1;background:rgba(15,70,54,0.05);border-radius:18px;padding:22px 26px;">
       <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:700;font-size:22px;color:#0F4636;">epochs</div>
       <div style="margin-top:8px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:19px;color:rgba(15,70,54,0.7);word-break:keep-all;">같은 데이터를 몇 번 반복해서 볼지 · 5~30, 추천 15</div>
     </div>
     <div style="flex:1;background:rgba(15,70,54,0.05);border-radius:18px;padding:22px 26px;">
-      <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:700;font-size:22px;color:#0F4636;">learningRate</div>
+      <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:700;font-size:22px;color:#0F4636;">learning_rate</div>
       <div style="margin-top:8px;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:19px;color:rgba(15,70,54,0.7);word-break:keep-all;">한 번에 얼마나 크게 배울지, 보폭 · 오늘은 그대로 둔다</div>
     </div>
   </div>
@@ -333,7 +333,7 @@
 <!-- 16-a: 선택. 미니 데모: loss 곡선 비교 (프리셋 3개) -->
 <section data-label="16-a 미니 데모: loss 곡선 비교" data-deck-skip data-s3-democurve
   style="background:#FAFAF7;display:flex;flex-direction:column;padding:76px 120px;box-sizing:border-box;"
-  data-speaker-notes="선택 16-a · 교사 시연용 개념 데모입니다. 여기 곡선은 개념을 보여주기 위한 예시이며 실제 학습 로그가 아닙니다. 학생이 손으로 하는 실습은 앱 STEP 2(슬라이드 15·19)에서 진행합니다.&#10;프리셋 3개를 눌러 &#39;정상 학습&#39;·&#39;데이터가 부족할 때&#39;·&#39;학습률이 너무 클 때&#39; 곡선이 어떻게 달라지는지 비교해서 보여주는 용도입니다.&#10;정상: loss는 매끄럽게 내려가고 accuracy는 매끄럽게 올라간다(수확체감 포함).&#10;데이터 부족: 클래스당 4장만 남기면 곡선이 들쭉날쭉하고 도달 정확도도 낮다(실측 예시: 75% → 62.5%). 시험이 8장뿐이라 점수는 12.5%p씩 거칠게 움직인다는 점도 함께 짚을 것.&#10;학습률 과대: learningRate 0.1로 올리면 loss가 큰 값에서 더 안 내려가고 검증 점수는 50%에 붙는다. 고장이 아니라 보폭이 너무 커서 골짜기를 계속 건너뛰는 것이다. 실측으로는 두 번째 epoch부터 이미 평평해진다.">
+  data-speaker-notes="선택 16-a · 교사 시연용 개념 데모입니다. 여기 곡선은 개념을 보여주기 위한 예시이며 실제 학습 로그가 아닙니다. 학생이 손으로 하는 실습은 앱 STEP 2(슬라이드 15·19)에서 진행합니다.&#10;프리셋 3개를 눌러 &#39;정상 학습&#39;·&#39;데이터가 부족할 때&#39;·&#39;학습률이 너무 클 때&#39; 곡선이 어떻게 달라지는지 비교해서 보여주는 용도입니다.&#10;정상: loss는 매끄럽게 내려가고 accuracy는 매끄럽게 올라간다(수확체감 포함).&#10;데이터 부족: 클래스당 4장만 남기면 곡선이 들쭉날쭉하고 도달 정확도도 낮다(실측 예시: 75% → 62.5%). 시험이 8장뿐이라 점수는 12.5%p씩 거칠게 움직인다는 점도 함께 짚을 것.&#10;학습률 과대: learning_rate 0.1로 올리면 loss가 큰 값에서 더 안 내려가고 검증 점수는 50%에 붙는다. 고장이 아니라 보폭이 너무 커서 골짜기를 계속 건너뛰는 것이다. 실측으로는 두 번째 epoch부터 이미 평평해진다.">
   <div style="display:flex;align-items:baseline;justify-content:space-between;">
     <div style="display:flex;align-items:baseline;gap:18px;">
       <h2 style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:46px;color:#0F4636;word-break:keep-all;">미니 데모: loss 곡선 비교</h2>
@@ -492,7 +492,7 @@
 <!-- 19: 실험 ② 얼마나 확실할 때 말하게 할까 (7분 = 실험1 + 한 걸음 더 6, 전원 공통) -->
 <section data-label="19 실험 ② 얼마나 확실할 때 말하게 할까 · 한 걸음 더"
   style="background:#FAFAF7;display:flex;flex-direction:column;padding:64px 120px 56px;box-sizing:border-box;"
-  data-speaker-notes="7분(실험 1 + 한 걸음 더 6).&#10;【할 일】 기준 신뢰도 슬라이더를 50%에서 95%까지 올려 보게 합니다.&#10;【멘트】&#10;&quot;기준을 올리면 두 숫자가 반대로 움직이는 게 보이나요? 판정한 비율은 줄고, 판정한 것 중 정확도는 대체로 오릅니다. 이런 걸 트레이드오프라고 해요. 그런데 기준을 끝까지 올리면? …… &#39;전부 보류라 매길 점수가 없어요&#39;가 뜹니다. 확실할 때만 말하게 하면 결국 아무 말도 안 하는 AI가 되는 거예요. 그것도 쓸모가 없죠. 참고로 이건 AI를 다시 가르치는 게 아니에요. 같은 답안을 두고 채점 기준만 바꿔서 다시 매기는 겁니다.&quot;&#10;이 슬라이더는 실험 화면에만 적용됩니다. 실제 판단보류 기준은 75% 그대로입니다.&#10;── 이어서 한 걸음 더(전원 공통 · 6분) ──&#10;헤더의 &#39;이어서 · 한 걸음 더&#39;가 이 자리입니다. 이 6분은 실측입니다. 줄이지 마세요. 지표 코드 셀 3개만 120자를 직렬로(앞 셀을 통과해야 다음이 열리고, 다른 셀의 붙여넣기·슬라이더 구제가 여기만 없습니다) 쳐야 해 느린 학생 104초, 셀마다 오류 한 번이면 152초입니다. 곡선 다섯 점 1.5분, 발산 실험 1.5분이 뒤에 더 있습니다.&#10;【운영】 순서는 지표 셀 → 곡선 다섯 점 → 발산 실험입니다. 먼저 끝낸 학생은 기다리지 말고 활동지 활동 2의 나머지 칸(오탐과 놓침·평균이 아닌 이유·12.5%p)을 채우게 하세요. 이 6분은 컷 리스트 대상이 아닙니다.&#10;【멘트】&#10;&quot;오늘 잰 정확도에는 짝꿍이 있어요. 평가 화면 아래 &#39;성적 지표 코드 셀 3개&#39;를 열어 보세요. 정밀도 → 재현율 → F1, 셋을 차례로 직접 쳐서 구합니다. 앞 셀을 통과해야 다음 셀이 열려요. 정밀도는 &#39;병해라고 말한 것 중에 몇 %가 맞았나&#39;, 재현율은 &#39;실제 병해 중에 몇 %를 잡아냈나&#39;예요. 세는 바닥이 다릅니다. tp·fp·fn은 여러분 혼동행렬의 실측값이 주석으로 이미 떠 있으니, 식만 쓰면 됩니다. 그리고 방금 기준을 옮기면서 두 숫자가 따라 움직였죠? 그걸 50·60·75·85·95%에서 점 다섯 개로 찍어 이어 보면 곡선이 됩니다. 대학에서 배우는 ROC 곡선의 사촌이에요. 하나 더. 아까 학습 설정에서 미뤄 뒀던 learningRate를 0.1로 올려서 일부러 망가뜨려 보세요. loss가 큰 값에서 더 안 내려가고 검증 점수가 50%에 붙어 버릴 겁니다. 그건 고장이 아니라 성공입니다. 한 번에 배우는 보폭이 너무 커서 골짜기를 계속 건너뛰는 거예요.&quot;&#10;실측입니다(견본 24장·12회 반복): 곡선이 요동치는 게 아니라 두 번째 epoch부터 평평해집니다. &#39;널을 뛴다&#39;고 예고하면 학생이 자기 화면을 보고 실패로 읽습니다. 반드시 정상 곡선을 한 번 본 뒤에 시키세요.&#10;정답 식은 불러 주지 마세요. 셀은 값이 아니라 식의 형태를 보고, 어긋난 토큰 하나만 짚어 줍니다. 재현율 셀을 통과하면 &quot;진짜 병 N장 중 M장을 찾아냈어요&quot;가 뜹니다. 그 자리에서 &#39;오탐과 놓침 중 뭐가 더 비쌀까?&#39;를 던지세요.&#10;【할 일】 활동지 활동 2의 &#39;한 걸음 더&#39; 칸에 자기가 친 식과 나온 값을 옮겨 적게 합니다. 시험이 8장뿐이면 점수가 12.5%p씩 거칠게 움직인다는 것도 함께 확인하게 하세요. 그 점수를 얼마나 믿을 수 있는가가 이 활동의 질문입니다.&#10;【참고: 실험 ③】 같은 평가 화면 아래에 실험 ③ &#39;AI는 어디를 봤을까&#39;(히트맵) 카드가 따로 있습니다. 다음 버튼 조건이 아닌 순수 추가 활동이라 굳이 시간을 배정하지 않아도 됩니다. 위 세 가지(지표 셀·곡선·발산 실험)까지 다 끝내고도 남는 학생에게만 활동지의 &#39;(빨리 끝냈다면) 실험 ③&#39; 칸과 함께 안내하세요.">
+  data-speaker-notes="7분(실험 1 + 한 걸음 더 6).&#10;【할 일】 기준 신뢰도 슬라이더를 50%에서 95%까지 올려 보게 합니다.&#10;【멘트】&#10;&quot;기준을 올리면 두 숫자가 반대로 움직이는 게 보이나요? 판정한 비율은 줄고, 판정한 것 중 정확도는 대체로 오릅니다. 이런 걸 트레이드오프라고 해요. 그런데 기준을 끝까지 올리면? …… &#39;전부 보류라 매길 점수가 없어요&#39;가 뜹니다. 확실할 때만 말하게 하면 결국 아무 말도 안 하는 AI가 되는 거예요. 그것도 쓸모가 없죠. 참고로 이건 AI를 다시 가르치는 게 아니에요. 같은 답안을 두고 채점 기준만 바꿔서 다시 매기는 겁니다.&quot;&#10;이 슬라이더는 실험 화면에만 적용됩니다. 실제 판단보류 기준은 75% 그대로입니다.&#10;── 이어서 한 걸음 더(전원 공통 · 6분) ──&#10;헤더의 &#39;이어서 · 한 걸음 더&#39;가 이 자리입니다. 이 6분은 실측입니다. 줄이지 마세요. 지표 코드 셀 3개만 120자를 직렬로(앞 셀을 통과해야 다음이 열리고, 다른 셀의 붙여넣기·슬라이더 구제가 여기만 없습니다) 쳐야 해 느린 학생 104초, 셀마다 오류 한 번이면 152초입니다. 곡선 다섯 점 1.5분, 발산 실험 1.5분이 뒤에 더 있습니다.&#10;【운영】 순서는 지표 셀 → 곡선 다섯 점 → 발산 실험입니다. 먼저 끝낸 학생은 기다리지 말고 활동지 활동 2의 나머지 칸(오탐과 놓침·평균이 아닌 이유·12.5%p)을 채우게 하세요. 이 6분은 컷 리스트 대상이 아닙니다.&#10;【멘트】&#10;&quot;오늘 잰 정확도에는 짝꿍이 있어요. 평가 화면 아래 &#39;성적 지표 코드 셀 3개&#39;를 열어 보세요. 정밀도 → 재현율 → F1, 셋을 차례로 직접 쳐서 구합니다. 앞 셀을 통과해야 다음 셀이 열려요. 정밀도는 &#39;병해라고 말한 것 중에 몇 %가 맞았나&#39;, 재현율은 &#39;실제 병해 중에 몇 %를 잡아냈나&#39;예요. 세는 바닥이 다릅니다. tp·fp·fn은 여러분 혼동행렬의 실측값이 주석으로 이미 떠 있으니, 식만 쓰면 됩니다. 그리고 방금 기준을 옮기면서 두 숫자가 따라 움직였죠? 그걸 50·60·75·85·95%에서 점 다섯 개로 찍어 이어 보면 곡선이 됩니다. 대학에서 배우는 ROC 곡선의 사촌이에요. 하나 더. 아까 학습 설정에서 미뤄 뒀던 learning_rate를 0.1로 올려서 일부러 망가뜨려 보세요. loss가 큰 값에서 더 안 내려가고 검증 점수가 50%에 붙어 버릴 겁니다. 그건 고장이 아니라 성공입니다. 한 번에 배우는 보폭이 너무 커서 골짜기를 계속 건너뛰는 거예요.&quot;&#10;실측입니다(견본 24장·12회 반복): 곡선이 요동치는 게 아니라 두 번째 epoch부터 평평해집니다. &#39;널을 뛴다&#39;고 예고하면 학생이 자기 화면을 보고 실패로 읽습니다. 반드시 정상 곡선을 한 번 본 뒤에 시키세요.&#10;정답 식은 불러 주지 마세요. 셀은 값이 아니라 식의 형태를 보고, 어긋난 토큰 하나만 짚어 줍니다. 재현율 셀을 통과하면 &quot;진짜 병 N장 중 M장을 찾아냈어요&quot;가 뜹니다. 그 자리에서 &#39;오탐과 놓침 중 뭐가 더 비쌀까?&#39;를 던지세요.&#10;【할 일】 활동지 활동 2의 &#39;한 걸음 더&#39; 칸에 자기가 친 식과 나온 값을 옮겨 적게 합니다. 시험이 8장뿐이면 점수가 12.5%p씩 거칠게 움직인다는 것도 함께 확인하게 하세요. 그 점수를 얼마나 믿을 수 있는가가 이 활동의 질문입니다.&#10;【참고: 실험 ③】 같은 평가 화면 아래에 실험 ③ &#39;AI는 어디를 봤을까&#39;(히트맵) 카드가 따로 있습니다. 다음 버튼 조건이 아닌 순수 추가 활동이라 굳이 시간을 배정하지 않아도 됩니다. 위 세 가지(지표 셀·곡선·발산 실험)까지 다 끝내고도 남는 학생에게만 활동지의 &#39;(빨리 끝냈다면) 실험 ③&#39; 칸과 함께 안내하세요.">
   <div style="display:flex;align-items:baseline;justify-content:space-between;">
     <h2 style="margin:0;font-family:'Paperlogy',sans-serif;font-weight:800;font-size:46px;color:#0F4636;word-break:keep-all;">실험 ② 얼마나 확실할 때 말하게 할까</h2>
     <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:22px;color:#0F4636;background:rgba(15,70,54,0.06);padding:10px 24px;border-radius:999px;">⏱ 7분(실험1 + 한 걸음 더 6)</div>
@@ -526,7 +526,7 @@
       </div>
       <div style="flex:1;background:rgba(250,250,247,0.10);border-radius:16px;padding:22px 24px;">
         <div style="font-family:'Paperlogy',sans-serif;font-weight:700;font-size:20px;color:#FAFAF7;">③ 발산 실험</div>
-        <p style="margin:10px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:18px;line-height:1.5;color:rgba(250,250,247,0.82);word-break:keep-all;">learningRate 0.1로 일부러 망가뜨리기. 검증 점수가 50%에 붙는 건 고장이 아니라 성공입니다.</p>
+        <p style="margin:10px 0 0;font-family:'Paperlogy',sans-serif;font-weight:400;font-size:18px;line-height:1.5;color:rgba(250,250,247,0.82);word-break:keep-all;">learning_rate 0.1로 일부러 망가뜨리기. 검증 점수가 50%에 붙는 건 고장이 아니라 성공입니다.</p>
       </div>
     </div>
     <div style="margin-top:20px;font-family:'Paperlogy',sans-serif;font-weight:500;font-size:17px;color:rgba(250,250,247,0.66);word-break:keep-all;">운영 순서: 지표 셀 → 곡선 다섯 점 → 발산 실험. 먼저 끝낸 학생은 활동지 활동 2 나머지 칸을 채웁니다.</div>

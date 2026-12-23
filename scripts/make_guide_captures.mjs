@@ -1141,14 +1141,14 @@ async function main() {
           return { x: b.x, y: b.y, w: b.width, h: b.height };
         };
         const shown = (el) => el.checkVisibility();
-        const h1 = [...document.querySelectorAll("h1")].find((h) => h.textContent.includes("내 AI 성능 검토하기"));
+        const title = [...document.querySelectorAll("h2")].find((h) => h.textContent.includes("내 AI 성능 검토하기"));
         const settings = [...document.querySelectorAll("h2")].find((h) => h.textContent.trim() === "설정" && shown(h));
         const lab = settings?.closest("section")?.parentElement;
         const trainBtn = lab && [...lab.querySelectorAll("button")].find((b) => b.textContent.includes("다시 학습하고 평가하기"));
         const score = lab && [...lab.querySelectorAll("p")].find((p) => /점 \/ 100점$/.test(p.textContent.trim()));
         const logH2 = lab && [...lab.querySelectorAll("h2")].find((h) => h.textContent.trim() === "검토 기록");
         return {
-          head: rect(h1?.closest(".rounded-3xl")),
+          head: rect(title?.closest(".rounded-xl")),
           timer: rect(document.querySelector('[role="timer"]')),
           tabs: rect(document.querySelector('[role="tablist"]')),
           lab: rect(lab),
@@ -1167,7 +1167,7 @@ async function main() {
         { ...above(r.trainBtn), n: 3 },
         { x: r.score.x + r.score.w + 22, y: r.score.y + r.score.h / 2, n: 4 },
         { x: r.logH2.x + r.logH2.w + 22, y: r.logH2.y + r.logH2.h / 2, n: 5 },
-      ]);
+      ], { pad: { left: 16, right: 16, top: 8, bottom: 8 } }); // 위 카드 끝이 걸리지 않게 위아래만 좁힌다
     }
     await ctx.close();
   }
