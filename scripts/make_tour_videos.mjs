@@ -231,7 +231,7 @@ const scenes = {
     await page.getByRole("heading", { name: "시험 문제 고르기" }).waitFor();
     await next.click();
     const cell = page.locator("#transfer-config-cell");
-    await cell.fill("const config = { epochs: 15, learningRate: 0.001 };");
+    await cell.fill('config = {"epochs": 15, "learning_rate": 0.001}');
     await page.getByRole("button", { name: "실행", exact: true }).click();
     const again = page.getByRole("button", { name: "다시 실행", exact: true });
     await again.waitFor({ timeout: 420_000 });

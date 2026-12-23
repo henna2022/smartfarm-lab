@@ -7,7 +7,7 @@ import {
 import { ChevronDownIcon } from "../icons";
 import { pick, type Lang } from "@/lib/lang";
 
-// 한 epoch 의 실제 학습 기록 — 값 전부 model.fit() 콜백에서 온 실측치 (연출 없음)
+// 한 epoch 의 실제 학습 기록 — 값 전부 학습(train.py)이 계산한 실측치 (연출 없음)
 // loss/valLoss 는 소수 3자리, acc/valAcc 는 % 소수 1자리로 반올림해 저장
 export type Curve = { epoch: number; loss: number; acc: number; valLoss?: number; valAcc?: number };
 

@@ -44,6 +44,6 @@ export function proxy(req: NextRequest, event: NextFetchEvent) {
 // 화면(페이지) 요청만 거친다. /api 폴링, 정적 파일(둘러보기 영상 mp4 포함), 학습 사진·모델 폴더는 뺀다(prefetch 는 위에서 기록만 뺀다).
 export const config = {
   matcher: [
-    "/((?!api/|_next/static|_next/image|battle/|final-exam/|models/|personal-python-examples/|train-samples/|tune/|.*\\.(?:png|jpg|jpeg|svg|webp|gif|ico|js|css|woff2?|txt|xml|map|json|bin|f32|md|py|mp4)$).*)",
+    "/((?!api/|_next/static|_next/image|battle/|final-exam/|models/|personal-python-examples/|py/|pyodide/|train-samples/|tune/|.*\\.(?:png|jpg|jpeg|svg|webp|gif|ico|js|css|woff2?|txt|xml|map|json|bin|f32|md|py|mp4)$).*)",
   ],
 };

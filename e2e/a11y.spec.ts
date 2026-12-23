@@ -160,7 +160,7 @@ test.describe("axe-core 접근성 감사", () => {
     await nextBtn.click();
     await page
       .locator("#transfer-config-cell")
-      .fill("const config = { epochs: 15, learningRate: 0.001 };");
+      .fill('config = {"epochs": 15, "learning_rate": 0.001}');
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행" })).toBeVisible({
       timeout: 120_000,

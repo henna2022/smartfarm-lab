@@ -66,7 +66,7 @@ for (const mode of ["leaf", "ripeness"] as const) {
     }
     const next = page.getByRole("button", { name: "다음" });
     await next.click(); await passWebcamStep(page); await next.click(); await next.click();
-    await page.locator("#transfer-config-cell").fill("const config = { epochs: 15, learningRate: 0.001 };");
+    await page.locator("#transfer-config-cell").fill('config = {"epochs": 15, "learning_rate": 0.001}');
     await page.getByRole("button", { name: "실행", exact: true }).click();
     await expect(page.getByRole("button", { name: "다시 실행", exact: true })).toBeVisible({ timeout: 120_000 });
     await next.click(); await page.getByRole("button", { name: "홀드아웃 테스트 시작" }).click();
