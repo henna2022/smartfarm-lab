@@ -18,11 +18,11 @@ export const TEST_ANSWERS: Readonly<Record<string, string>> = {
   "weather.url.path": "getUltraSrtNcst",
   "weather.url.query": "?",
 
-  "transfer.config": "const config = { epochs: 15, learningRate: 0.001 };",
-  "transfer.precision": "const precision = tp / (tp + fp);",
-  "transfer.recall": "const recall = tp / (tp + fn);",
-  "transfer.f1": "const f1 = 2 * precision * recall / (precision + recall);",
-  "transfer.threshold": "const threshold = 0.85;",
+  "transfer.config": 'config = {"epochs": 15, "learning_rate": 0.001}',
+  "transfer.precision": "precision = tp / (tp + fp)",
+  "transfer.recall": "recall = tp / (tp + fn)",
+  "transfer.f1": "f1 = 2 * precision * recall / (precision + recall)",
+  "transfer.threshold": "threshold = 0.85",
 
   "sensor.lcdSql": "UPDATE public.devices SET lcd_name = 'TEST' WHERE id = '{device}';",
   "sensor.gpioSql": "UPDATE public.devices SET probe_pin = 18 WHERE id = '{device}';",

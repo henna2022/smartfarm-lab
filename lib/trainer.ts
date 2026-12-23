@@ -6,7 +6,8 @@ import { embeddingFingerprint, type FinalExamResult } from "./finalExam";
 //
 //   ▸ Teachable Machine 과 같은 원리의 전이학습(transfer learning):
 //       ① 셀프호스팅한 MobileNet v2 특징 추출기(고정)로 이미지 → 1280차원 임베딩
-//       ② 임베딩 위에 작은 dense 헤드(64 → 클래스 수)를 model.fit() 으로 학습
+//       ② 임베딩 위에 작은 dense 헤드(64 → 클래스 수)를 Python(Pyodide + NumPy, lib/trainPy.ts train.py)으로 학습하고
+//          가중치를 tfjs 헤드에 옮긴다 — 판정·저장은 tfjs 그대로(Python 을 못 띄우는 PC 는 model.fit() 으로 학습)
 //   ▸ 특징 추출기 가중치는 public/models/ 에 셀프호스팅 — 런타임에 외부
 //     네트워크(tfhub/CDN)로 절대 나가지 않는다 (과학관 방화벽 안전).
 //     출처: TF-Hub imagenet/mobilenet_v2_050_224/feature_vector/3 (uint8 양자화, 약 2.8MB)
@@ -16,6 +17,7 @@ import { embeddingFingerprint, type FinalExamResult } from "./finalExam";
 
 import * as tf from "@tensorflow/tfjs";
 import { safeGet, safeSet, safeRemove } from "@/lib/sim";
+import { bootPython, startPyModel, pyEpoch, pyWeights, freePyModel } from "./pyTrain";
 import { HOLD_THRESHOLD, RANGE_MASS, CLASS_NAMES, modelMetaKey as metaKey, taskMetaKey, type TaskKey } from "./leafModelConstants";
 
 export const IMG_SIZE = 224; // MobileNet 입력 크기
@@ -191,8 +193,10 @@ export function createHead(
     loss: "categoricalCrossentropy",
     metrics: ["accuracy"],
   });
+  learningRates.set(head, learningRate);
   return head;
 }
+const learningRates = new WeakMap<tf.LayersModel, number>(); // trainHead 가 Python 학습에 같은 학습률을 넘긴다
 
 // ━━━ 헤드 학습 — epoch 마다 loss/accuracy 콜백 (UI 그래프·로그용) ━━━
 
@@ -207,14 +211,14 @@ interface EpochStats {
 /** epoch 하나가 화면에서 차지하는 최소 시간(ms) — 임베딩 위 dense 헤드는 실제
  *  계산이 수십 ms 만에 끝나 곡선이 한 번에 튀어 오른다. 계산을 마친 뒤 남는
  *  시간만큼 기다려 곡선·로그가 눈으로 따라갈 리듬으로 그려지게 한다.
- *  그리는 속도만 늦출 뿐, 값은 전부 model.fit() 의 실측치 그대로다.
+ *  그리는 속도만 늦출 뿐, 값은 전부 학습이 실제로 계산한 그대로다.
  *  (STEP 4 판정·견본 임베딩 단계와는 무관 — trainHead 에서만 적용) */
 const MIN_EPOCH_MS = 500;
 const trainingFingerprints = new WeakMap<tf.LayersModel, string[]>();
 
 /**
- * validation 을 주면 model.fit() 의 validationData 로 전달된다 — 검증 샘플은
- * 가중치 학습에 전혀 쓰이지 않고, epoch 마다 점수만 매긴다.
+ * Python(train.py)이 epoch 하나씩 학습하고, 끝나면 가중치를 이 tfjs 헤드에 옮긴다.
+ * validation 을 주면 검증 샘플은 가중치 학습에 전혀 쓰이지 않고, epoch 마다 점수만 매긴다.
  * (STEP 2 는 홀드아웃 시험 문제를 그대로 넘겨 val 곡선을 그린다)
  *
  * minEpochMs — epoch 하나의 최소 표시 시간(ms). 본 학습은 기본값(500ms)으로
@@ -222,6 +226,62 @@ const trainingFingerprints = new WeakMap<tf.LayersModel, string[]>();
  * 더 짧은 값(예: 150ms)으로 빠르게 돌린다. 어느 쪽이든 값은 실측치 그대로다.
  */
 export async function trainHead(
+  head: tf.Sequential,
+  embeddings: Float32Array[],
+  labels: number[],
+  epochs: number,
+  onEpoch: (epoch: number, stats: EpochStats) => void,
+  validation?: { embeddings: Float32Array[]; labels: number[] },
+  minEpochMs: number = MIN_EPOCH_MS
+): Promise<EpochStats> {
+  const numClasses = head.outputs[0].shape[1]!;
+  let key: string;
+  try {
+    key = await startPyModel(embeddings, labels, numClasses, learningRates.get(head) ?? 0.001, validation);
+  } catch (err) {
+    // ponytail: Python 을 못 띄우면(옛 브라우저·메모리 부족) 같은 구조를 tfjs model.fit() 으로 학습한다. 수업이 멈추지 않는 쪽을 골랐다
+    console.warn("[trainer] Python 학습을 시작하지 못해 tfjs 로 학습합니다", err);
+    return trainHeadTf(head, embeddings, labels, epochs, onEpoch, validation, minEpochMs);
+  }
+  try {
+    let last: EpochStats = { loss: 0, acc: 0 };
+    for (let epoch = 1; epoch <= epochs; epoch++) {
+      const epochStart = performance.now();
+      const [loss, acc, valLoss, valAcc] = await pyEpoch(key);
+      last = { loss, acc, valLoss, valAcc };
+      onEpoch(epoch, last);
+      await nextFrame();
+      // 실제 계산이 minEpochMs 보다 빨리 끝났으면 남는 시간만큼 기다린다(값은 Python 이 계산한 그대로)
+      const remain = minEpochMs - (performance.now() - epochStart);
+      if (remain > 0) await new Promise((r) => setTimeout(r, remain));
+    }
+    const w = await pyWeights(key);
+    const hidden = head.layers[0].getWeights()[1].shape[0];
+    let off = 0;
+    const take = (n: number) => w.subarray(off, (off += n)); // train.py params 순서: W1·b1·W2·b2
+    const ts = [
+      tf.tensor2d(take(EMBED_DIM * hidden), [EMBED_DIM, hidden]),
+      tf.tensor1d(take(hidden)),
+      tf.tensor2d(take(hidden * numClasses), [hidden, numClasses]),
+      tf.tensor1d(take(numClasses)),
+    ];
+    head.layers[0].setWeights(ts.slice(0, 2)); // layers[1] 은 dropout(가중치 없음)
+    head.layers[2].setWeights(ts.slice(2));
+    tf.dispose(ts);
+    scopes.set(head, buildScope(embeddings, labels, numClasses));
+    trainingFingerprints.set(head, [...embeddings, ...(validation?.embeddings ?? [])].map(embeddingFingerprint));
+    return last;
+  } finally {
+    void freePyModel(key);
+  }
+}
+
+/** STEP 2 가 열릴 때 Python 학습 환경을 미리 준비한다(실패해도 조용히 — trainHead 가 tfjs 로 학습한다) */
+export function warmTrainer(): void {
+  bootPython().catch((err) => console.warn("[trainer] Python 준비 실패, tfjs 로 학습합니다", err));
+}
+
+async function trainHeadTf(
   head: tf.Sequential,
   embeddings: Float32Array[],
   labels: number[],

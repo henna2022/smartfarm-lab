@@ -18,14 +18,21 @@ export function thresholdRatioText(pct: number): string {
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// F3·F4·F5 코드 셀 파싱 — sensor/page.tsx 의 checkEduSql 과 같은 엄격성
-// (소문자·한 칸 띄어쓰기·세미콜론까지 정확해야 통과, 처음 어긋난 지점을 짚는다)
+// F3·F4·F5 코드 셀 파싱(Python 문법) — sensor/page.tsx 의 checkEduSql 과 같은 엄격성
+// (소문자·한 칸 띄어쓰기까지 정확해야 통과, 처음 어긋난 지점을 짚는다)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-// F3 — 학습 설정 코드 셀: const config = { epochs: 15, learningRate: 0.001 };
+// F3 — 학습 설정 코드 셀(Python): config = {"epochs": 15, "learning_rate": 0.001}
+//   train.py(lib/trainPy.ts)가 쓰는 두 값을 파이썬 딕셔너리 한 줄로 쓴다. 따옴표는 " 와 ' 둘 다 받되 두 키가 같아야 한다.
+//   빈칸 약속은 PEP 8: 등호 양옆·콜론 뒤·콤마 뒤 한 칸, 중괄호 안쪽과 콜론 앞은 붙여 쓴다.
 type ConfigParse =
   | { ok: true; epochs: number; learningRate: number; notice: string | null }
   | { ok: false; error: string };
+
+// 파이썬 문장 끝 안내 — 자바스크립트 습관(const·세미콜론)을 짚는다(F3·F4·F5 공용)
+const PY_UNFINISHED = { ko: "문장이 아직 끝나지 않았어요. 끝까지 마저 써요.", en: "The statement isn't finished yet. Write it all the way to the end." };
+const PY_NO_CONST: [string, string] = ["파이썬은 const 없이 변수 이름부터 써요.", "Python has no const: start with the variable name."];
+const PY_NO_SEMI: [string, string] = ["파이썬은 문장 끝에 세미콜론(;)을 쓰지 않아요.", "Python doesn't end statements with a semicolon (;)."];
 
 // recommendedEpochs — 「___」 자리에 안내하는 권장값(모드마다 다르다: lib/leafModelConstants.ts TASK_DEFS[모드].reference.epochs)
 export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 15): ConfigParse {
@@ -40,34 +47,26 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);
-  const spaceAfter = makeSpaceAfter(s, iRef, lang);
+  const spaceAfter = makeSpaceAfter(s, iRef, lang, { unfinished: PY_UNFINISHED });
+  const rest = () => s.slice(iRef.i);
+  const unfinished = () => m(PY_UNFINISHED.ko, PY_UNFINISHED.en);
 
-  // 1) const
+  // 1) config
   {
     const w = word();
-    if (w !== "const") {
-      const [tk, te] = gotClause(w);
-      return m(`const로 시작해요. ${tk}`, `Start with const. ${te}`);
-    }
-    iRef.i += w.length;
-  }
-  { const e = spaceAfter("const"); if (e) return err(e); }
-
-  // 2) config
-  {
-    const w = word();
+    if (w === "const") return m(...PY_NO_CONST);
     if (w !== "config") {
       const bare = w.split("=")[0];
       if (bare === "config" && w.length > bare.length)
         return m(`등호(=) 양옆에 빈칸을 한 칸씩 띄어요. 잘못된 부분: 「${w}」`, `Put one space on each side of the equals sign (=). Wrong part: "${w}"`);
       const [tk, te] = gotClause(w);
-      return m(`변수 이름은 config예요. ${tk}`, `The variable name is config. ${te}`);
+      return m(`변수 이름 config로 시작해요. ${tk}`, `Start with the variable name config. ${te}`);
     }
     iRef.i += w.length;
   }
   { const e = spaceAfter("config"); if (e) return err(e); }
 
-  // 3) =
+  // 2) =
   if (s[iRef.i] !== "=") {
     const [tk, te] = gotClause(word());
     return m(`config 다음에는 등호(=)가 와야 해요. ${tk}`, `An equals sign (=) should come after config. ${te}`);
@@ -75,60 +74,60 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
   iRef.i += 1;
   { const e = spaceAfter("="); if (e) return err(e); }
 
-  // 4) {
+  // 3) { — 안쪽은 붙여 쓴다
   if (s[iRef.i] !== "{") {
     const [tk, te] = gotClause(word());
     return m(`여는 중괄호({)가 와야 해요. ${tk}`, `An opening brace ({) should come next. ${te}`);
   }
   iRef.i += 1;
-  { const e = spaceAfter("{"); if (e) return err(e); }
+  if (s[iRef.i] === " ")
+    return m("여는 중괄호({) 바로 뒤에 빈칸 없이 붙여 써요.", "Write right after the opening brace ({), with no space.");
 
-  // 5) epochs:
-  {
-    const w = word();
-    if (w !== "epochs:") {
-      const bare = w.split(":")[0];
-      if (bare === "epochs") {
-        // config·threshold 검사와 같은 결 — "콜론 자체가 없음"과 "콜론은 있는데 그
-        // 뒤에 빈칸 없이 다음 글자가 붙음"(예: epochs:15)을 구분한다. 구분 안 하면
-        // 이미 콜론을 붙인 학생에게 "콜론을 붙여 써요"라는 자기모순 안내가 나간다.
-        if (w === bare)
-          return m("epochs 다음에는 콜론(:)을 붙여 써요(빈칸 없이): epochs:", "Put a colon (:) right after epochs, no space before it: epochs:");
-        return m(
-          `콜론(:) 뒤에 빈칸 한 칸이 필요해요. 잘못된 부분: 「${w}」`,
-          `Add one space after the colon (:). Wrong part: "${w}"`
-        );
-      }
+  // 4) 키 — "epochs" / "learning_rate". 따옴표는 첫 키에서 고른 것을 둘째 키도 쓴다
+  let quote: string | null = null;
+  const key = (name: string, wrong: string[]): ConfigParse | null => {
+    const q = s[iRef.i];
+    if (q !== '"' && q !== "'") {
+      const w = word();
+      const bare = w.replace(/[:,}]+$/, "");
+      if (bare === name || wrong.includes(bare))
+        return m(`딕셔너리 키는 따옴표로 감싸요: "${name}"`, `Wrap the dictionary key in quotes: "${name}"`);
       const [tk, te] = gotClause(w);
-      return m(`epochs로 시작해야 해요. ${tk}`, `It should start with epochs. ${te}`);
+      return m(`따옴표로 감싼 키 "${name}"가 와야 해요. ${tk}`, `The quoted key "${name}" should come next. ${te}`);
     }
-    iRef.i += w.length;
-  }
-  { const e = spaceAfter("epochs:"); if (e) return err(e); }
+    if (quote && q !== quote)
+      return m(`두 키의 따옴표를 같은 것(${quote})으로 맞춰요.`, `Use the same quote mark (${quote}) for both keys.`);
+    const end = s.indexOf(q, iRef.i + 1);
+    if (end < 0) return m(`키를 닫는 따옴표(${q})가 빠졌어요.`, `The closing quote (${q}) of the key is missing.`);
+    const got = s.slice(iRef.i + 1, end);
+    if (got !== name) {
+      if (wrong.includes(got))
+        return m(`파이썬에서는 ${name}처럼 소문자와 밑줄(_)로 이어 써요. 지금 입력: 「${got}」`, `In Python, write it in lowercase with underscores: ${name}. You typed: "${got}"`);
+      return m(`키 이름은 ${name}예요. 지금 입력: 「${got}」`, `The key name is ${name}. You typed: "${got}"`);
+    }
+    quote = q;
+    iRef.i = end + 1;
+    // 콜론은 키에 붙여 쓰고, 뒤에 한 칸
+    if (s[iRef.i] !== ":") {
+      if (s[iRef.i] === " " && s[iRef.i + 1] === ":")
+        return m("콜론(:)은 빈칸 없이 키 바로 뒤에 붙여 써요.", "Put the colon (:) right after the key, with no space.");
+      return m(`키 다음에는 콜론(:)이 와야 해요: ${q}${name}${q}:`, `A colon (:) should come after the key: ${q}${name}${q}:`);
+    }
+    iRef.i += 1;
+    const e = spaceAfter(":");
+    return e ? err(e) : null;
+  };
+  { const e = key("epochs", ["epoch", "Epochs", "EPOCHS"]); if (e) return e; }
 
-  // 6) epochs 값 — word()는 공백에서만 끊기므로, 바로 붙은 콤마(15,)는 떼어내고 검사한다.
-  //    ___ 는 이 실습의 "빈칸" 표시 — 기본값을 그대로 실행하지 못하게, 학생이 직접
-  //    5~30 사이 숫자로 바꿔 써야 파싱이 통과한다 (게이트 강화, 슬라이더 폴백은 그대로 구제 경로).
-  const epochsWord = word();
-  const epochsHasComma = epochsWord.endsWith(",");
-  const epochsTok = epochsHasComma ? epochsWord.slice(0, -1) : epochsWord;
-  if (!/^-?\d+$/.test(epochsTok)) {
+  // 5) epochs 값 — ___ 는 이 실습의 "빈칸" 표시. 학생이 직접 5~30 사이 숫자로 바꿔 써야 통과한다
+  const epochsTok = (/^[^\s,}]+/.exec(rest()) ?? [""])[0];
+  if (!/^-?(0|[1-9]\d*)$/.test(epochsTok)) {
+    if (/^-?0\d+$/.test(epochsTok))
+      return m(`파이썬 정수는 0으로 시작할 수 없어요. 지금 입력: 「${epochsTok}」`, `Python integers can't start with 0. You typed: "${epochsTok}"`);
     if (epochsTok === "___")
       return m(
         `___ 자리에 반복 횟수(5~30)를 직접 써 넣어요. 기본 권장은 ${numJosa(recommendedEpochs, "예요")}.`,
         `Type the number of training rounds (5-30) in place of ___. The default recommendation is ${recommendedEpochs}.`
-      );
-    // 콤마 뒤에 공백 없이 다음 항목이 바로 붙은 경우(예: 15,learningRate:) — 숫자는 제대로
-    // 썼는데 "정수로 써요"라고 하면 엉뚱한 데를 고치게 된다. sensor 의 SELECT 파서와
-    // 같은 결로 진짜 원인(빈칸 누락)을 짚어준다.
-    // 인용은 epochsTok(콤마 하나를 이미 벗겨낸 값)이 아니라 epochsWord(원문 그대로)를
-    // 써야 한다 — 콤마를 두 번 찍은 오타(예: "15,,")에서 epochsTok만 보여주면 학생이
-    // 실제로 친 글자 수와 달라져("15,,"인데 "15,"로 보임) 자기가 친 걸 못 알아본다.
-    const midComma = epochsTok.split(",");
-    if (midComma.length > 1 && /^-?\d+$/.test(midComma[0]))
-      return m(
-        `콤마(,) 뒤에 빈칸 한 칸이 필요해요. 잘못된 부분: 「${epochsWord}」`,
-        `Add one space after the comma (,). Wrong part: "${epochsWord}"`
       );
     const [tk, te] = gotClause(epochsTok);
     return m(`epochs는 정수로 써요 (예: 15). ${tk}`, `Write epochs as a whole number (e.g. 15). ${te}`);
@@ -136,83 +135,44 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
   iRef.i += epochsTok.length;
   const epochsRaw = parseInt(epochsTok, 10);
 
-  // 7) ,
+  // 6) , — 숫자에 붙이고 뒤에 한 칸
   if (s[iRef.i] !== ",") {
-    // 숫자와 콤마를 띄어 쓴 경우 — word()는 빈칸에서 끊겨 빈 토큰을 잡고, 그러면
-    // "여기에 와야 할 내용이 빠져 있어요"가 된다. 화면에는 콤마가 멀쩡히 보이는데.
-    if (/^\s+,/.test(s.slice(iRef.i)))
-      return m(
-        "콤마(,)는 빈칸 없이 숫자 바로 뒤에 붙여 써요.",
-        "Put the comma (,) right after the number, with no space."
-      );
-    const [tk, te] = gotClause(word());
-    return m(`epochs 값 다음에는 콤마(,)가 와야 해요. ${tk}`, `A comma (,) should come after the epochs value. ${te}`);
+    if (/^\s+,/.test(rest()))
+      return m("콤마(,)는 빈칸 없이 숫자 바로 뒤에 붙여 써요.", "Put the comma (,) right after the number, with no space.");
+    if (iRef.i >= s.length) return unfinished();
+    return m(`epochs 값 다음에는 콤마(,)가 와야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`, `A comma (,) should come after the epochs value. Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`);
   }
   iRef.i += 1;
   { const e = spaceAfter(","); if (e) return err(e); }
 
-  // 8) learningRate:
-  {
-    const w = word();
-    if (w !== "learningRate:") {
-      const bare = w.split(":")[0];
-      if (bare === "learningRate") {
-        // epochs: 검사와 같은 이유로 "콜론 없음"과 "콜론은 있는데 뒤에 빈칸이 없음"을 구분한다.
-        if (w === bare)
-          return m("learningRate 다음에는 콜론(:)을 붙여 써요(빈칸 없이): learningRate:", "Put a colon (:) right after learningRate, no space before it: learningRate:");
-        return m(
-          `콜론(:) 뒤에 빈칸 한 칸이 필요해요. 잘못된 부분: 「${w}」`,
-          `Add one space after the colon (:). Wrong part: "${w}"`
-        );
-      }
-      const [tk, te] = gotClause(w);
-      return m(`learningRate가 와야 해요. ${tk}`, `learningRate should come next. ${te}`);
-    }
-    iRef.i += w.length;
-  }
-  { const e = spaceAfter("learningRate:"); if (e) return err(e); }
+  // 7) "learning_rate":
+  { const e = key("learning_rate", ["learningRate", "learningrate", "LearningRate", "learning-rate", "lr"]); if (e) return e; }
 
-  // 9) learningRate 값
-  const lrTok = word();
-  if (!/^-?\d*\.?\d+$/.test(lrTok)) {
-    // 값 뒤에 공백 없이 닫는 중괄호가 바로 붙은 경우(예: 0.001};) — 숫자는 제대로
-    // 썼는데 "숫자로 써요"라고 하면 엉뚱한 데를 고치게 된다. 진짜 원인(빈칸 누락)을 짚어준다.
-    // 끝 콤마(0.001,) — 값은 맞으므로 "숫자로 써요"가 아니라 콤마를 짚어준다
-    if (/^-?\d*\.?\d+,$/.test(lrTok))
-      return m(
-        `learningRate 값 뒤에는 콤마(,) 없이 빈칸 한 칸과 닫는 중괄호(})가 와요. 잘못된 부분: 「${lrTok}」`,
-        `No comma after the learningRate value: a space and the closing brace (}) come next. Wrong part: "${lrTok}"`
-      );
-    if (/^-?\d*\.?\d+\}/.test(lrTok))
-      return m(
-        `닫는 중괄호(}) 앞에 빈칸 한 칸이 필요해요. 잘못된 부분: 「${lrTok}」`,
-        `Add one space before the closing brace (}). Wrong part: "${lrTok}"`
-      );
+  // 8) learning_rate 값
+  const lrTok = (/^[^\s,}]+/.exec(rest()) ?? [""])[0];
+  if (!/^\d*\.?\d+$/.test(lrTok)) {
     const [tk, te] = gotClause(lrTok);
-    return m(`learningRate는 숫자로 써요 (예: 0.001). ${tk}`, `Write learningRate as a number (e.g. 0.001). ${te}`);
+    return m(`learning_rate는 숫자로 써요 (예: 0.001). ${tk}`, `Write learning_rate as a number (e.g. 0.001). ${te}`);
   }
   iRef.i += lrTok.length;
   const lrRaw = parseFloat(lrTok);
-  { const e = spaceAfter("값", "value"); if (e) return err(e.replace("「값」", "값").replace('"value"', "the value")); }
 
-  // 10) }
+  // 9) } — 값에 붙여 쓴다
   if (s[iRef.i] !== "}") {
-    const [tk, te] = gotClause(word());
-    return m(`닫는 중괄호(})가 와야 해요. ${tk}`, `A closing brace (}) should come next. ${te}`);
+    if (iRef.i >= s.length) return m("닫는 중괄호(})로 끝내요.", "End with a closing brace (}).");
+    if (s[iRef.i] === " " && s[iRef.i + 1] === "}")
+      return m("닫는 중괄호(})는 빈칸 없이 값 바로 뒤에 붙여 써요.", "Put the closing brace (}) right after the value, with no space.");
+    if (s[iRef.i] === ",")
+      return m(`learning_rate 값 뒤에는 콤마(,) 없이 닫는 중괄호(})가 와요.`, `No comma after the learning_rate value: the closing brace (}) comes next.`);
+    return m(`닫는 중괄호(})가 와야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`, `A closing brace (}) should come next. Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`);
   }
   iRef.i += 1;
 
-  // 11) 세미콜론으로 끝
-  if (iRef.i >= s.length)
-    return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
-  if (s[iRef.i] !== ";") {
-    if (s[iRef.i] === " ")
-      return m("세미콜론(;)은 띄지 않고 중괄호 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;): put it right after the brace.");
-    return m(`마지막은 세미콜론(;)이어야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`);
+  // 10) 끝 — 세미콜론은 자바스크립트 습관
+  if (iRef.i < s.length) {
+    if (rest().trim() === ";") return m(...PY_NO_SEMI);
+    return m("닫는 중괄호(}) 뒤에는 더 이상 아무것도 없어야 해요.", "Nothing should come after the closing brace (}).");
   }
-  iRef.i += 1;
-  if (iRef.i < s.length)
-    return m("세미콜론(;) 뒤에는 더 이상 아무것도 없어야 해요.", "Nothing should come after the semicolon (;).");
 
   // 파싱 통과 — 범위 밖이면 클램프하고 안내만 (에러 아님)
   const epochs = Math.min(EPOCHS_MAX, Math.max(EPOCHS_MIN, epochsRaw));
@@ -230,31 +190,30 @@ export function parseConfigCell(input: string, lang: Lang, recommendedEpochs = 1
     notices.push(
       pick(
         lang,
-        `learningRate를 ${lrRaw} → ${numJosa(learningRate, "으로")} 조정했어요 (허용 범위 ${LR_MIN}~${LR_MAX}).`,
-        `Adjusted learningRate from ${lrRaw} to ${learningRate} (allowed range ${LR_MIN}-${LR_MAX}).`
+        `learning_rate를 ${lrRaw} → ${numJosa(learningRate, "으로")} 조정했어요 (허용 범위 ${LR_MIN}~${LR_MAX}).`,
+        `Adjusted learning_rate from ${lrRaw} to ${learningRate} (allowed range ${LR_MIN}-${LR_MAX}).`
       )
     );
   return { ok: true, epochs, learningRate, notice: notices.length ? notices.join(" · ") : null };
 }
 
-// F4(심화 · 전원 공통) — 지표 계산 코드 셀: const <이름> = <식>;
-//   정밀도 const precision = tp / (tp + fp);
-//   재현율 const recall = tp / (tp + fn);
-//   F1     const f1 = 2 * precision * recall / (precision + recall);
+// F4(심화 · 전원 공통) — 지표 계산 코드 셀(Python): <이름> = <식>
+//   정밀도 precision = tp / (tp + fp)
+//   재현율 recall = tp / (tp + fn)
+//   F1     f1 = 2 * precision * recall / (precision + recall)
 //   tp·fp·fn 은 학생 자신의 실측 혼동행렬 값(주석으로 자동 주입) — 여기선 식의 형태만 검사한다.
 //   검사 방식은 다른 셀들과 같다: 처음 어긋난 지점 하나만 짚고, 정답은 알려주지 않는다.
 type PrecisionParse = { ok: true } | { ok: false; error: string };
 
 // 식을 토큰 배열로 적어 둔다. gap=true 면 그 앞에 빈칸이 한 칸 있어야 한다.
-//   여는 괄호 뒤·닫는 괄호 앞·세미콜론 앞은 붙여 쓴다(gap=false).
+//   여는 괄호 뒤·닫는 괄호 앞은 붙여 쓴다(gap=false).
 type MetricTok = { t: string; gap: boolean };
 
 function metricTokens(varName: string, expr: string): MetricTok[] {
   // expr 예: "tp / (tp + fn)" — 빈칸으로 끊고, 괄호는 이웃 토큰에 붙여 쓴다는 규칙을 적용
   const raw = expr.split(" ");
   const out: MetricTok[] = [
-    { t: "const", gap: false },
-    { t: varName, gap: true },
+    { t: varName, gap: false },
     { t: "=", gap: true },
   ];
   raw.forEach((w, i) => {
@@ -268,7 +227,6 @@ function metricTokens(varName: string, expr: string): MetricTok[] {
       out.push({ t: w, gap: true });
     }
   });
-  out.push({ t: ";", gap: false });
   return out;
 }
 
@@ -295,14 +253,7 @@ const METRIC_TOK_GA: Record<string, string> = {
 };
 const josaGa = (t: string) => METRIC_TOK_GA[t] ?? `${t}가`;
 
-// 지표 셀이 보여주는 "목표 수식"은 수학식이라 const·세미콜론이 없다. 검사기는 자바스크립트
-// 문장을 요구하므로, 화면 그대로 옮겨 친 학생은 반드시 두 번 실패한다(3차 베타 B-1과 같은
-// 표시-검사 불일치). 정답을 알려주지 않으면서 그 간극만 메우는 한 줄 — 판서 ②(슬라이드 14)에서
-// 이미 배운 규칙을 다시 짚어 준다.
-export const METRIC_JS_HINT: Record<Lang, string> = {
-  ko: "// const 로 시작하고 세미콜론(;)으로 끝내요",
-  en: "// start with const and end with a semicolon (;)",
-};
+// 지표 셀의 "목표 수식"은 파이썬 문장과 모양이 같다(자바스크립트판에서 필요했던 const·세미콜론 안내 줄은 없앴다).
 
 const METRIC_TOK_EN: Record<string, string> = {
   "/": "A division sign (/)",
@@ -342,10 +293,7 @@ export function parseMetricCell(
     // 1) 앞 빈칸 — 한 칸만
     if (gap) {
       if (iRef.i >= s.length)
-        return m(
-          "문장이 아직 끝나지 않았어요. 세미콜론(;)까지 마저 써요.",
-          "The statement isn't finished yet. Write it through to the semicolon (;)."
-        );
+        return m(PY_UNFINISHED.ko, PY_UNFINISHED.en);
       if (s[iRef.i] !== " ") {
         // 변수 이름에 등호가 붙어 버린 흔한 실수를 따로 짚는다
         const w = word();
@@ -365,11 +313,6 @@ export function parseMetricCell(
           `띄어쓰기는 한 칸만 써요. 「${prev}」 뒤에 빈칸이 두 개 이상이에요.`,
           `Use just one space. There are two or more spaces after "${prev}".`
         );
-    } else if (s[iRef.i] === " " && t === ";") {
-      return m(
-        "세미콜론(;)은 띄지 않고 괄호 바로 뒤에 붙여 써요.",
-        "Don't add a space before the semicolon (;). Put it right after the parenthesis."
-      );
     } else if (s[iRef.i] === " ") {
       return m(
         `「${prev}」 뒤에는 빈칸 없이 붙여 써요.`,
@@ -387,8 +330,7 @@ export function parseMetricCell(
       iRef.i += t.length;
       continue;
     }
-    if (iRef.i >= s.length && t === ";")
-      return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
+    if (iRef.i >= s.length) return m(PY_UNFINISHED.ko, PY_UNFINISHED.en);
     // 어긋난 자리에서 학생이 실제로 친 토큰을 잘라 보여 준다(기호는 한 글자만)
     let seen = isWord
       ? word().replace(/^[(]+/, "").replace(/[();]+$/, "")
@@ -397,24 +339,21 @@ export function parseMetricCell(
     // 자기부정 문구가 된다 — 그럴 때는 학생이 실제로 친 원문을 그대로 보여 준다.
     if (seen === t) seen = word();
     const [tk, te] = gotClause(seen);
-    if (k === 0) return m(`const로 시작해요. ${tk}`, `Start with const. ${te}`);
-    if (k === 1) return m(`변수 이름은 ${varName}이에요. ${tk}`, `The variable name is ${varName}. ${te}`);
-    if (t === ";")
-      return m(`마지막은 세미콜론(;)이어야 해요. ${tk}`, `The statement must end with a semicolon (;). ${te}`);
+    if (k === 0 && seen === "const") return m(...PY_NO_CONST);
+    if (k === 0) return m(`변수 이름은 ${varName}이에요. ${tk}`, `The variable name is ${varName}. ${te}`);
     if (METRIC_TOK_KO[t])
       return m(`${METRIC_TOK_KO[t]}가 와야 해요. ${tk}`, `${METRIC_TOK_EN[t]} should come next. ${te}`);
     return m(`${josaGa(t)} 와야 해요. ${tk}`, `${t} should come next. ${te}`);
   }
 
-  if (iRef.i < s.length)
-    return m(
-      "세미콜론(;) 뒤에는 더 이상 아무것도 없어야 해요.",
-      "Nothing should come after the semicolon (;)."
-    );
+  if (iRef.i < s.length) {
+    if (s.slice(iRef.i).trim() === ";") return m(...PY_NO_SEMI);
+    return m("식이 끝난 뒤에는 더 이상 아무것도 없어야 해요.", "Nothing should come after the end of the expression.");
+  }
   return { ok: true };
 }
 
-// F5(심화) — 임계값 상수 코드 셀: const threshold = 0.75; (슬라이더와 같은 %로 환산해 재채점)
+// F5(심화) — 임계값 코드 셀(Python): threshold = 0.75 (슬라이더와 같은 %로 환산해 재채점)
 type ThresholdParse =
   | { ok: true; pct: number; notice: string | null }
   | { ok: false; error: string };
@@ -431,22 +370,12 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
 
   const iRef = { i: 0 };
   const word = makeWord(s, iRef);
-  const spaceAfter = makeSpaceAfter(s, iRef, lang);
+  const spaceAfter = makeSpaceAfter(s, iRef, lang, { unfinished: PY_UNFINISHED });
 
-  // 1) const
+  // 1) threshold
   {
     const w = word();
-    if (w !== "const") {
-      const [tk, te] = gotClause(w);
-      return m(`const로 시작해요. ${tk}`, `Start with const. ${te}`);
-    }
-    iRef.i += w.length;
-  }
-  { const e = spaceAfter("const"); if (e) return err(e); }
-
-  // 2) threshold
-  {
-    const w = word();
+    if (w === "const") return m(...PY_NO_CONST);
     if (w !== "threshold") {
       const bare = w.split("=")[0];
       if (bare === "threshold" && w.length > bare.length)
@@ -458,7 +387,7 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   }
   { const e = spaceAfter("threshold"); if (e) return err(e); }
 
-  // 3) =
+  // 2) =
   if (s[iRef.i] !== "=") {
     const [tk, te] = gotClause(word());
     return m(`threshold 다음에는 등호(=)가 와야 해요. ${tk}`, `An equals sign (=) should come after threshold. ${te}`);
@@ -466,7 +395,7 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
   iRef.i += 1;
   { const e = spaceAfter("="); if (e) return err(e); }
 
-  // 4) 값 — word()는 공백에서만 끊기므로, 바로 붙는 세미콜론(0.75;)은 떼어내고 검사한다
+  // 3) 값 — word()는 공백에서만 끊기므로, 바로 붙는 세미콜론(0.75;)은 떼어내고 검사한다(자바스크립트 습관 안내는 아래)
   const rawTok = word();
   const tok = rawTok.endsWith(";") ? rawTok.slice(0, -1) : rawTok;
   if (!/^-?\d*\.?\d+$/.test(tok)) {
@@ -489,17 +418,11 @@ export function parseThresholdCell(input: string, lang: Lang): ThresholdParse {
       `Use up to three decimal places (e.g. ${thresholdRatioText(raw * 100)}).`
     );
 
-  // 5) 세미콜론으로 끝
-  if (iRef.i >= s.length)
-    return m("문장은 세미콜론(;)으로 끝나야 해요.", "The statement must end with a semicolon (;).");
-  if (s[iRef.i] !== ";") {
-    if (s[iRef.i] === " ")
-      return m("세미콜론(;)은 띄지 않고 숫자 바로 뒤에 붙여 써요.", "Don't add a space before the semicolon (;): put it right after the number.");
-    return m(`마지막은 세미콜론(;)이어야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`, `The statement must end with a semicolon (;). Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`);
+  // 4) 숫자로 끝 — 세미콜론은 자바스크립트 습관
+  if (iRef.i < s.length) {
+    if (s.slice(iRef.i).trim() === ";") return m(...PY_NO_SEMI);
+    return m(`숫자 뒤에는 더 이상 아무것도 없어야 해요. 잘못된 부분: 「${s.slice(iRef.i, iRef.i + 8)}」`, `Nothing should come after the number. Wrong part: "${s.slice(iRef.i, iRef.i + 8)}"`);
   }
-  iRef.i += 1;
-  if (iRef.i < s.length)
-    return m("세미콜론(;) 뒤에는 더 이상 아무것도 없어야 해요.", "Nothing should come after the semicolon (;).");
 
   // 정수 천분율로 반올림한 뒤 10으로 나눠, 신뢰도(소수 1자리 %)와 같은 자릿수의 % 로 맞춘다
   const pctRaw = Math.round(raw * 1000) / 10;
