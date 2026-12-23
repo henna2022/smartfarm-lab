@@ -705,7 +705,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
 
     term_note(doc, "loss: 정답 클래스 점수가 낮을수록 커지는 손실(교차엔트로피) · "
                    "epochs: 학습 사진 전체를 몇 번 사용할지 · "
-                   "learningRate: 한 번에 값을 바꾸는 보폭")
+                   "learning_rate: 한 번에 값을 바꾸는 보폭")
     _t_acc = term_note(doc, "검증 정확도: 가중치 갱신에서 뺀 사진으로 epoch마다 매기는 점수 · "
                    "⑤ 홀드아웃 평가도 같은 검증셋. 최종 시험은 별도 사진(잎 100장·딸기 120장)")
     # 답지는 답 줄이 더해져 낱말 풀이~실험 ④ 묶음이 통째로 2쪽으로 넘어가 1쪽 아래가 비었다.
@@ -723,7 +723,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     guide_figure(doc, "overfit.png", 16.8, label="외우기와 실력은 다르다")
     write_box(doc, "실험 ④에서 알게 된 것", height_cm=2.4)
     A("‘loss가 낮아도 검증 정확도가 늘 높지는 않다’ 또는 "
-      "‘큰 learningRate는 학습을 불안정하게 할 수 있다’면 정답. 곡선만으로 기울기 소실을 단정하지 않음.")
+      "‘큰 learning_rate는 학습을 불안정하게 할 수 있다’면 정답. 곡선만으로 기울기 소실을 단정하지 않음.")
 
     para(doc, "혼동행렬(홀드아웃 시험): 화면의 표를 옮겨 적습니다", size=11, before=20, after=8)
     t_cm = grid(doc,
@@ -747,7 +747,7 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     bullet(doc, f"선택 심화: 정밀도 = TP ÷ (TP + FP) = {BLANK} %")
     A("홀드아웃 정확도 = (TP+TN) ÷ 전체 시험 장수, 정밀도 = TP ÷ (TP+FP). "
       "앱은 판단보류 사진도 AI가 가장 높게 본 칸으로 맞음·틀림을 셈.")
-    # 웹 ⑤ 홀드아웃 평가 화면 아래 「한 걸음 더: 성적 지표 코드 셀 3개」와 같은 자리. learningRate 0.1 미션은
+    # 웹 ⑤ 홀드아웃 평가 화면 아래 「한 걸음 더: 성적 지표 코드 셀 3개」와 같은 자리. learning_rate 0.1 미션은
     # ⑤ 채점 뒤에야 ④ 학습 화면에 뜨므로 이 묶음 끝에 둔다.
     deeper(doc, "점수를 의심하기", scope="② 공통 · 나머지 선택 심화")
     _p_metric_cells = para(doc, "① 선택 심화: 화면 아래 「성적 지표 코드 셀 3개」에 식을 칩니다",
@@ -756,16 +756,16 @@ def build(doc: Document, *, key: bool, page_map: dict[int, str] | None = None):
     term_note(doc, "recall(재현율): 실제 병 중 AI가 찾아낸 비율 · "
                    f"F{WJ}1: 정밀도와 재현율의 조화평균. 장수식은 2TP ÷ (2TP+FP+FN)")
     grid(doc, ["셀", "내가 친 식", "나온 값(%)"],
-         [["precision.js", "const precision =", ""],
-          ["recall.js", "const recall =", ""],
-          ["f1.js", "const f1 =", ""]],
+         [["precision.py", "precision =", ""],
+          ["recall.py", "recall =", ""],
+          ["f1.py", "f1 =", ""]],
          widths=[3.6, 9.0, 4.8])
-    A("const precision = tp / (tp + fp); · const recall = tp / (tp + fn); · const f1 = 2 * precision * recall / (precision + recall); 장수식에서 TP=0이고 FP+FN>0이면 F1=0, TP=FP=FN=0이면 정의되지 않음. 정밀도·재현율도 분모 0이면 정의되지 않음.")
+    A("precision = tp / (tp + fp) · recall = tp / (tp + fn) · f1 = 2 * precision * recall / (precision + recall). 장수식에서 TP=0이고 FP+FN>0이면 F1=0, TP=FP=FN=0이면 정의되지 않음. 정밀도·재현율도 분모 0이면 정의되지 않음.")
     write_box(doc, "② 공통: 농장에서는 오탐과 놓침 중 무엇이 더 비쌀까요? 그 이유는?", height_cm=2.4)
     A("근거가 있으면 어느 쪽이든 정답. 오탐 = 농약·물 낭비, 놓침 = 병이 번짐.")
     write_box(doc, "③ 선택 심화: F1을 그냥 평균으로 바꾸면 무엇이 달라질까요?", height_cm=2.4, page_break=key)
     A(f"산술평균은 큰 값으로 작은 값을 보완하지만 조화평균 F{WJ}1은 작은 값의 영향을 더 받음. 예: 정밀도 1, 재현율 0.1이면 산술평균 0.55, F1은 약 0.18. 0 분모는 위의 장수식으로 따로 확인.")
-    bullet(doc, f"④ 선택 심화: ⑤ 평가 뒤 learningRate를 0.1로 바꿔 다시 학습하면 loss는 어떻게 되나요?{NBSP}{BLANK*6}")
+    bullet(doc, f"④ 선택 심화: ⑤ 평가 뒤 learning_rate를 0.1로 바꿔 다시 학습하면 loss는 어떻게 되나요?{NBSP}{BLANK*6}")
     A("오늘 견본에서는 loss가 크게 남고 한 종류로만 답하는 등 학습이 잘 안 될 수 있음. 자기 화면에서 본 곡선과 판정을 설명하면 정답. 사진·조건에 따라 결과가 달라지므로 특정 수치나 곡선 모양만 정답으로 삼지 않음.")
 
     step_head(doc, "실험 ① · 데이터 품질")   # 웹 ⑥
