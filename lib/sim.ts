@@ -68,8 +68,8 @@ interface TransferQualityRun {
 interface TransferLossRun {
   epochs: number;
   learningRate: number;
-  trainLoss: number; // 이번 학습 마지막 epoch의 훈련 loss (소수 셋째 자리, model.fit() 실측치)
-  valAcc: number; // 이번 학습 마지막 epoch의 검증 정확도 %(model.fit()의 validationData=홀드아웃)
+  trainLoss: number; // 이번 학습 마지막 epoch의 훈련 loss (소수 셋째 자리, 학습 실측치)
+  valAcc: number; // 이번 학습 마지막 epoch의 검증 정확도 %(홀드아웃)
   holdoutAcc?: number; // ⑤ 홀드아웃 평가(개별 채점)의 실측 정확도 % — 아직 안 했으면 없음
 } // STEP2 실험④ 「loss를 더 낮춰 보기」 기록표 — 학습을 실행할 때마다 한 행씩 쌓인다
 

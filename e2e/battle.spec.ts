@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
-import { lockRoom, STATE_KEY, seededState, blockWrites, fakeRoomToken, seedRoomToken, seedModels } from "./helpers";
+import { lockRoom, STATE_KEY, seededState, blockWrites, fakeRoomToken, seedRoomToken, seedModels, watchTfjsFallback } from "./helpers";
 import { roomCodeReady, signRoomToken } from "../lib/roomCode";
 import { score100, scoreExam, type ExamMode } from "../lib/examScore";
 import { BATTLE_ANSWERS } from "../app/api/battle/answers";
@@ -507,6 +507,7 @@ test("내 AI 성능 검토하기: 저장된 모델부터 채점 → 기준만 �
 
 test("내 AI 성능 검토하기: 견본 + 예비 사진 N장으로 실제로 다시 학습해 평가하고, 기록에 설정이 남는다", async ({ page }) => {
   test.setTimeout(300_000);
+  const tfjsFallback = watchTfjsFallback(page);
   await openBattlePage(page);
   await seedModels(page, { ripeness: [0, 0, 2] }); // 딸기: 늘 「다 익음」 → 평가 15장 중 5장만 맞힘 = 50 / 150 → 33.33
   await page.goto("/control/battle/tune");
@@ -521,6 +522,7 @@ test("내 AI 성능 검토하기: 견본 + 예비 사진 N장으로 실제로 �
   const log = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_tune_log:1")!).ripeness);
   expect(log[1]).toMatchObject({ kind: "train", threshold: 75, epochs: 10, lr: 0.001, reserve: 4, cam: 0, best: true });
   expect(log[1].score).toBeGreaterThan(50);
+  expect(tfjsFallback, "검토 화면 다시 학습도 Python(train.py)으로 돈다(검증 묶음 없음)").toEqual([]);
   await expect(page.getByText("epoch 10 · 학습률 0.001 · 예비 +4 · 카메라 +0").first()).toBeVisible();
   const meta = await page.evaluate(() => JSON.parse(localStorage.getItem("dg_model_meta_ripeness:1")!));
   // 견본 단계마다(manifest) + 예비 4장씩

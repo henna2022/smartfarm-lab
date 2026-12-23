@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "deck/**",
     // prebuild 가 deck/ 을 그대로 복사해 두는 곳(gitignore) — 같은 벤더 파일이다.
     "public/deck/**",
+    // 셀프호스팅 Pyodide 배포 파일(수정 금지 벤더 파일)
+    "public/pyodide/**",
   ]),
 ]);
 

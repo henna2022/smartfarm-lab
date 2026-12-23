@@ -2,13 +2,14 @@
 
 // ━━━ R4 사전·사후 문항(학생 PC): 서버 상태 묻기, 제출, 끊겼을 때 다시 보내기, 이어 풀기 ━━━
 //   서버(이번 회차에 냈는지)가 기준이다. 이 PC 기록은 서버가 답하지 못할 때와 테스트 모드(저장 안 함)에만 쓴다.
-//   키에 기관·방·오늘 날짜가 들어가 다음 날이나 다른 방과 섞이지 않는다. 제출이 실패해도 수업은 멈추지 않는다.
+//   키에 기관·방·오늘 날짜·회차가 들어가 다음 날이나 다른 방, 초기화 뒤 다음 반과 섞이지 않는다. 제출이 실패해도 수업은 멈추지 않는다.
 import { safeGet, safeRemove, safeSet } from "../sim";
 import { ITEMS, ITEM_SET, type Phase } from "../r4";
 import { getLabCode, labFetch } from "./labMode";
 import { getRoomSession } from "./roomSession";
+import { currentRun, rememberRun } from "./process";
 
-type Status = { pre: boolean; post: boolean; test?: boolean };
+type Status = { pre: boolean; post: boolean; test?: boolean; run?: number };
 
 const todayKst = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
@@ -18,9 +19,11 @@ function prefix(): string | null {
   const session = code ? getRoomSession(code) : null;
   return code && session ? `sfl:${code}:assess:${session.room}:${todayKst()}` : null;
 }
+// 초안·낸 표시는 회차마다(초기화 뒤 다음 반이 앞 반 기록을 이어받지 않게). 보내지 못한 답은 회차 없는 키 하나에 두고
+//   본문에 실은 회차로 서버가 가른다(지난 회차면 409 STALE_RUN 으로 버림). 회차를 알기 전에 낸 답도 잃지 않는다
 const key = (phase: Phase, kind: "draft" | "done" | "pending") => {
   const p = prefix();
-  return p ? `${p}:${phase}:${kind}` : null;
+  return p ? `${p}${kind === "pending" ? "" : `:r${currentRun() ?? 1}`}:${phase}:${kind}` : null;
 };
 
 export const inLab = () => prefix() !== null;
@@ -29,7 +32,10 @@ export const inLab = () => prefix() !== null;
 export async function fetchStatus(): Promise<Status | null> {
   try {
     const r = await labFetch("/api/assessment", { signal: AbortSignal.timeout(5_000) });
-    return r.ok ? ((await r.json()) as Status) : null;
+    if (!r.ok) return null;
+    const s = (await r.json()) as Status;
+    rememberRun(s.run);
+    return s;
   } catch {
     return null;
   }
@@ -45,7 +51,11 @@ export function needs(phase: Phase, status: Status | null): boolean {
   return safeGet(done) !== "1";
 }
 
+// 문항 화면을 연 때의 회차. 푸는 동안 서버가 다음 회차를 알려 와도 답은 연 회차로 보낸다(지난 회차면 서버가 버림)
+const openedRun: Partial<Record<Phase, number | null>> = {};
+
 export function loadDraft(phase: Phase): (number | null)[] {
+  openedRun[phase] = currentRun();
   const k = key(phase, "draft");
   try {
     const v = JSON.parse((k && safeGet(k)) || "null");
@@ -62,7 +72,7 @@ export function saveDraft(phase: Phase, answers: (number | null)[]) {
 }
 
 const post = (body: string) => labFetch("/api/assessment", { method: "POST", body, signal: AbortSignal.timeout(8_000) });
-// 201 저장, 409 이미 냄, 400 은 다시 보내도 같다 → 더 보내지 않는다
+// 201 저장, 409 이미 냄·지난 회차, 400 은 다시 보내도 같다 → 더 보내지 않는다
 const settled = (status: number) => status === 201 || status === 200 || status === 409 || status === 400;
 
 /** 제출. 실패하면 이 PC 에 두고 다음에 화면을 열 때 flushPending 이 다시 보낸다 */
@@ -71,7 +81,8 @@ export async function submit(phase: Phase, answers: number[]): Promise<void> {
   const pending = key(phase, "pending");
   const draft = key(phase, "draft");
   if (!done || !pending || !draft) return;
-  const body = JSON.stringify({ phase, set: ITEM_SET, answers });
+  const run = phase in openedRun ? openedRun[phase] : currentRun();
+  const body = JSON.stringify({ phase, set: ITEM_SET, answers, run: run ?? undefined });
   safeSet(done, "1");
   safeRemove(draft);
   try {

@@ -8,6 +8,7 @@ import { wizardLabel } from "./displayMaps";
 import { safeGet, safeSet } from "@/lib/sim";
 import { useTestMode } from "@/lib/testMode";
 import { pick, useLang } from "@/lib/lang";
+import { reviewHref, type ReviewStep } from "@/lib/review";
 
 // ━━━ 세부 단계 위저드 — 한 화면에 한 단계씩 크고 직관적으로 ━━━
 //   ▸ STEP 페이지가 세부 단계(①②③…)를 한 화면에 다 쌓지 않고, 한 번에 하나씩
@@ -37,6 +38,7 @@ export interface WizardSubStep {
   content: React.ReactNode;
 }
 
+const REVIEW_OF: Record<string, ReviewStep | undefined> = { weather: "weather", transfer: "ai", sensor: "sensor" };
 const NEXT_STEP: Record<string, { n: number; href: string } | undefined> = {
   weather: { n: 2, href: "/control/transfer" },
   transfer: { n: 3, href: "/control/sensor" },
@@ -160,7 +162,11 @@ export function StepWizard({
   const ready = testMode || cur.ready !== false;
   const isLast = nav.i >= steps.length - 1;
   // STEP 을 마치면 대시보드를 거치지 않고 다음 STEP 으로 바로 간다(「종료」는 대시보드로). key = dg_wizard:<station>:…
-  const nextStep = NEXT_STEP[storageKey.split(":")[1]];
+  const station = storageKey.split(":")[1];
+  const nextStep = NEXT_STEP[station];
+  // STEP 을 마치고 다음으로 갈 때는 그 STEP 복습(설계안 14-4)을 거친다. 「종료」는 복습 없이 대시보드로
+  const review = REVIEW_OF[station];
+  const goNext = (href: string) => (review ? reviewHref(review, href) : href);
   // 칩이 많은 위저드도 좁은 화면에서는 이름을 유지하고 가로로 스크롤한다.
   const compact = steps.length > 6;
 
@@ -300,7 +306,7 @@ export function StepWizard({
             )}
             {testMode || finish.ready !== false ? (
               <Link
-                href={nextStep?.href ?? finish.href}
+                href={goNext(nextStep?.href ?? finish.href)}
                 className="lab-next"
               >
                 {nextStep ? pick(lang, `STEP ${nextStep.n} 시작하기`, `Start STEP ${nextStep.n}`) : pick(lang, "종료", "Finish")}

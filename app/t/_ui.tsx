@@ -53,25 +53,53 @@ export function ErrorNote({ children }: { children: ReactNode }) {
 /** 이 주소의 갈래(lib/site.ts). 하이드레이션 중에는 null(모든 메뉴) */
 export const useArea = () => useSyncExternalStore(() => () => {}, () => areaOf(window.location.host), () => null);
 
-/** org(기관 관리자) 주소에 두는 메뉴. teacher 주소에서는 선생님 관리만 뺀다(2026-11-15 본인 「기관 관리자 화면」) */
-const ORG_MENUS = ["/t/members", "/t/codes"];
+/** 기관 메뉴. main 은 줄에, record 는 「기록」 펼침에. also 는 그 메뉴 밑에 딸린 주소(메뉴에 불이 들어옴).
+ *  2026-12-18 정리안 F1: 수업 준비(테스트 모드·자리 코드표·설정) · 수업 현황(전자칠판) · 수업 결과(기관 보고) */
+export type Menu = { href: string; name: string; group: "main" | "record"; also?: string[] };
+export const menus = (i: Institution, operator: boolean, area: ReturnType<typeof areaOf> = null): Menu[] => {
+  const all: (Menu & { show: boolean })[] =
+    area === "org" // org(기관 관리자) 주소 메뉴는 그대로(2026-11-15 본인 「기관 관리자 화면」). teacher 주소에서는 선생님 관리를 뺀다
+      ? [
+          { href: "/t/members", name: "선생님 관리", group: "main", show: operator || i.role === "admin" },
+          { href: "/t/codes", name: "자리 코드표", group: "main", show: true },
+          { href: "/t/report", name: "기관 보고", group: "main", show: true },
+        ]
+      : [
+          { href: "/t/ready", name: "수업 준비", group: "main", show: true, also: ["/t/test", "/t/codes"] },
+          { href: "/t/class", name: "수업 현황", group: "main", show: true, also: ["/t/board"] },
+          { href: "/t/result", name: "수업 결과", group: "main", show: true, also: ["/t/report"] },
+          { href: "/t/care", name: "흙 수분 관리", group: "main", show: !operator },
+          { href: "/t/prep", name: "준비시간", group: "record", show: !operator },
+          { href: "/t/survey", name: "학기 말 설문", group: "record", show: !operator },
+          { href: "/t/members", name: "선생님 관리", group: "record", show: (operator || i.role === "admin") && area !== "teacher" },
+        ];
+  return all.filter((m) => m.show);
+};
 
-/** 기관 메뉴: 수업 도구와 역할별 기록·관리. area 가 org·teacher 면 그 주소 몫만 */
-export const menus = (i: Institution, operator: boolean, area: ReturnType<typeof areaOf> = null) =>
-  [
-    { href: "/t/class", name: "수업 현황", show: true },
-    { href: "/t/care", name: "흙 수분 관리", show: !operator },
-    { href: "/t/codes", name: "자리 코드표", show: true },
-    { href: "/t/board", name: "전자칠판", show: true },
-    { href: "/t/test", name: "테스트 모드", show: true },
-    { href: "/t/prep", name: "준비시간", show: !operator },
-    { href: "/t/members", name: "선생님 관리", show: operator || i.role === "admin" },
-    { href: "/t/survey", name: "학기 말 설문", show: !operator },
-  ].filter((m) => m.show && (area === "org" ? ORG_MENUS.includes(m.href) : area !== "teacher" || m.href !== "/t/members"));
+/** 내 첫 수업 준비시간 기록이 없으면 true(「기록」 메뉴에 점). 운영자는 묻지 않는다 */
+function usePrepNeeded(institution: Institution | undefined, enabled: boolean) {
+  const [need, setNeed] = useState(false);
+  const id = institution?.id;
+  useEffect(() => {
+    if (!id || !enabled) return;
+    let active = true;
+    request<{ log: unknown }>(`/api/v2/teacher/prep?institution=${encodeURIComponent(id)}`)
+      .then((d) => active && setNeed(!d.log))
+      .catch((e) => active && console.warn("prep:", errorMessage(e)));
+    return () => {
+      active = false;
+    };
+  }, [id, enabled]);
+  return need;
+}
 
 export function StaffFrame({ me, institution, children, bare = false }: { me: Me | null; institution?: Institution; children: ReactNode; bare?: boolean }) {
   const path = usePathname();
   const area = useArea();
+  const prepNeeded = usePrepNeeded(institution, !!me && !me.operator && area !== "org");
+  const list = institution ? menus(institution, !!me?.operator, area) : [];
+  const records = list.filter((t) => t.group === "record");
+  const tab = "flex min-h-14 shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-4 text-sm font-semibold transition-colors sm:px-6";
   if (bare)
     return (
       <main lang="ko" className="min-h-svh min-w-0 break-keep bg-bg-alt p-4 text-sm text-label-normal sm:px-8">
@@ -103,18 +131,46 @@ export function StaffFrame({ me, institution, children, bare = false }: { me: Me
         </div>
       </header>
       {institution && (
-        <nav aria-label="기관 메뉴" className="overflow-x-auto border-b border-line bg-surface print:hidden">
+        <nav aria-label="기관 메뉴" className="overflow-x-auto border-b border-line bg-surface md:overflow-visible print:hidden">
           <div className="mx-auto flex w-full max-w-[1440px] px-2 sm:px-8">
-            {menus(institution, !!me?.operator, area).map((t) => (
-              <Link
-                key={t.href}
-                href={`${t.href}?institution=${encodeURIComponent(institution.id)}`}
-                aria-current={path === t.href ? "page" : undefined}
-                className={`flex min-h-14 shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-4 text-sm font-semibold transition-colors sm:px-6 ${path === t.href ? "border-inverse-bg text-label-strong" : "border-transparent text-label-neutral hover:bg-fill-normal"}`}
-              >
-                {t.name}
-              </Link>
-            ))}
+            {list.filter((t) => t.group === "main").map((t) => {
+              const on = path === t.href || !!t.also?.includes(path);
+              return (
+                <Link
+                  key={t.href}
+                  href={`${t.href}?institution=${encodeURIComponent(institution.id)}`}
+                  aria-current={path === t.href ? "page" : undefined}
+                  className={`${tab} ${on ? "border-inverse-bg text-label-strong" : "border-transparent text-label-neutral hover:bg-fill-normal"}`}
+                >
+                  {t.name}
+                </Link>
+              );
+            })}
+            {records.length > 0 && (
+              <details key={path} className="relative ml-auto shrink-0">
+                <summary
+                  className={`${tab} cursor-pointer list-none gap-1 ${records.some((t) => t.href === path) ? "border-inverse-bg text-label-strong" : "border-transparent text-label-neutral hover:bg-fill-normal"}`}
+                >
+                  기록
+                  {prepNeeded && <span aria-label="적을 것 있음" className="size-2 rounded-full bg-orange" />}
+                  <span aria-hidden="true">▾</span>
+                </summary>
+                <ul className="absolute right-0 z-20 min-w-48 rounded-lg border border-line bg-surface p-1 shadow-lg">
+                  {records.map((t) => (
+                    <li key={t.href}>
+                      <Link
+                        href={`${t.href}?institution=${encodeURIComponent(institution.id)}`}
+                        aria-current={path === t.href ? "page" : undefined}
+                        className="flex min-h-11 items-center justify-between gap-3 rounded px-3 font-semibold hover:bg-fill-normal"
+                      >
+                        {t.name}
+                        {t.href === "/t/prep" && prepNeeded && <span className="text-xs text-orange">적어 주세요</span>}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         </nav>
       )}

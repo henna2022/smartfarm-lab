@@ -35,6 +35,7 @@ import { LabShell, RoomBadge, StationTitle, DoneBanner, useRequireRoom } from ".
 import { StationShell } from "../stationShell";
 import { useLang, pick, type Lang } from "@/lib/lang";
 import { useTestMode } from "@/lib/testMode";
+import { reviewHref } from "@/lib/review";
 
 type Mode = "checking" | "real" | "virtual";
 // 체험 모드인 이유 — 배너 문구가 다르다
@@ -479,7 +480,7 @@ function AutoLab({
         )}
 
         {done && saved.auto_on && (
-          <DoneBanner href="/control" cta={pick(lang, "실습실로", "Back to the lab")}>
+          <DoneBanner href={reviewHref("auto", "/control")} cta={pick(lang, "복습하고 실습실로", "Review, then back to the lab")}>
             {pick(lang, "자동화를 켜고 기준값을 바꿔 저장했어요.", "You turned automation on and saved new thresholds.")}
           </DoneBanner>
         )}

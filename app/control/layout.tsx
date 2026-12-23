@@ -9,6 +9,7 @@ import { fetchStatus, flushPending, needs } from "@/lib/v2/assessment";
 import { expireLab, getLabCode, labFetch, LAB_EVENT } from "@/lib/v2/labMode";
 import { getRoomSession } from "@/lib/v2/roomSession";
 import { getSensorTrial, type Trial } from "@/lib/v2/labReadings";
+import { batchSettled, currentRun, helpStep, recordSeconds, rememberRun, takeBatch, type Step } from "@/lib/v2/process";
 
 function subscribe(check: () => void) {
   const storage = (event: StorageEvent) => {
@@ -41,6 +42,13 @@ const atPath = (path: string) => {
 function Progress({ room, token, trial }: { room: string; token: string; trial: Trial }) {
   const pathname = usePathname();
   const state = useRoomState(room);
+  const [help, setHelpNow] = useState<Step | null>(null);
+  useEffect(() => {
+    const sync = () => setHelpNow(helpStep());
+    sync();
+    window.addEventListener("sfl-help", sync);
+    return () => window.removeEventListener("sfl-help", sync);
+  }, [token]);
   // 허브 completedCount와 동일하게 stations.*.active를 본다.
   const body = JSON.stringify({
     steps: {
@@ -51,18 +59,44 @@ function Progress({ room, token, trial }: { room: string; token: string; trial: 
     },
     at: atPath(pathname),
     trial,
+    help,
   });
   const sent = useRef({ body: "", token: "", at: 0 });
   useEffect(() => {
     const report = () => {
       if (sent.current.body === body && sent.current.token === token && Date.now() - sent.current.at < 60_000) return;
       sent.current = { body, token, at: Date.now() };
-      void labFetch("/api/progress", { method: "POST", body, signal: AbortSignal.timeout(10_000) }).catch(() => {});
+      // 과정 기록 묶음(lib/v2/process.ts)을 함께 싣는다. 서버가 받았다고 답해야 지운다
+      const proc = takeBatch();
+      const run = currentRun();
+      const payload = proc || run ? JSON.stringify({ ...JSON.parse(body), ...(run ? { run } : {}), ...(proc ? { proc } : {}) }) : body;
+      void labFetch("/api/progress", { method: "POST", body: payload, signal: AbortSignal.timeout(10_000) })
+        .then(async (r) => {
+          if (!r.ok) return;
+          const res = (await r.json()) as { run?: number };
+          rememberRun(res.run);
+          if (proc) batchSettled(proc.batch);
+        })
+        .catch(() => {});
     };
     report();
     const timer = setInterval(report, 60_000);
     return () => clearInterval(timer);
   }, [body, token]);
+  // 머문 시간: 이 STEP 화면이 앞에 보일 때만 센다(허브·대결 조율은 STEP 으로 치지 않음). 10초마다 지난 시각과의 차이를 더하되
+  //   PC 가 잠들었다 깨는 경우를 막으려고 한 번에 60초까지만
+  const at = atPath(pathname);
+  useEffect(() => {
+    if (at === "hub" || at === "tune") return;
+    let last = Date.now();
+    const timer = setInterval(() => {
+      const now = Date.now();
+      const sec = Math.round(Math.min(now - last, 60_000) / 1000);
+      last = now;
+      if (sec > 0 && document.visibilityState === "visible") recordSeconds(at as Step, sec);
+    }, 10_000);
+    return () => clearInterval(timer);
+  }, [at]);
   return null;
 }
 

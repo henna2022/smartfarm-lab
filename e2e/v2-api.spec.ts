@@ -87,6 +87,12 @@ const routes = async () => ({
   assessment: await import("../app/api/v2/assessment/route"),
   assessSum: await import("../app/api/v2/teacher/assessment/route"),
   assessCsv: await import("../app/api/v2/teacher/assessment/csv/route"),
+  growth: await import("../app/api/v2/teacher/growth/route"),
+  growthReport: await import("../app/api/v2/teacher/growth/report/route"),
+  classRun: await import("../app/api/v2/teacher/class-run/route"),
+  growthLib: await import("../lib/server/v2/growth"),
+  review: await import("../app/api/v2/review/route"),
+  myReport: await import("../app/api/v2/report/route"),
 });
 
 // 로그인 흉내: 토큰 → 사용자, 사용자 → 소속. 운영자는 UO
@@ -613,9 +619,9 @@ test("progress: 토큰의 기관·방·KST 오늘로만 upsert, 방마다 분당
       body: { ...PROGRESS, institution: B, institution_id: B, room: 9, session_date: "2000-01-01", at_since: "2000-01-01" },
     }));
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true });
+    expect(await r.json()).toEqual({ ok: true, run: 1 });
     expect(db.calls.find((c) => c.path.startsWith("/rest/v1/room_progress"))?.body).toEqual({
-      institution_id: A, room: 3, session_date: auth.today(), ...PROGRESS.steps, at: "weather", trial: null,
+      institution_id: A, room: 3, session_date: auth.today(), run: 1, ...PROGRESS.steps, at: "weather", trial: null,
     });
     expect(prefer).toBe("resolution=merge-duplicates");
     expect(db.calls.find((c) => c.path.endsWith("rate_limit"))?.body).toEqual({ p_key: `progress:${A}:3`, p_window_seconds: 60, p_max: 30 });
@@ -666,11 +672,12 @@ test("overview: 0~방 수가 빠짐없이 나오고 오늘 진행·최신값·�
     expect(out.rooms[0]).toEqual({ room: 0, kit: "hana-00", lastAt: null, latest: null, progress: null, valAcc: null, battle: null, assess: null });
     expect(out.rooms[3]).toEqual({
       room: 3, kit: "hana-03", lastAt: stamp, latest: { temp: 21.5, hum: 50, soil: null, light: 40 },
-      progress: { ...PROGRESS.steps, at: "weather", atSince: stamp, trial: "kit", updatedAt: stamp },
+      progress: { ...PROGRESS.steps, at: "weather", atSince: stamp, trial: "kit", updatedAt: stamp, help: null },
       valAcc: 0.85, battle: { score: 50, leaf: 20, ripe: 30 }, assess: { pre: true, post: false },
     });
     expect(out.rooms[4]).toEqual({ room: 4, kit: null, lastAt: null, latest: null, progress: null, valAcc: null, battle: null, assess: { pre: false, post: false } });
     expect(db.calls.find((c) => c.path.startsWith("/rest/v1/assessments"))?.path).toContain(`session_date=eq.${auth.today()}&run=eq.1`);
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/room_progress"))?.path).toContain(`session_date=eq.${auth.today()}&run=eq.1`);
     expect(db.calls.find((c) => c.path.startsWith("/rest/v1/room_progress"))?.path).toContain(`session_date=eq.${auth.today()}`);
     expect(db.calls.find((c) => c.path.endsWith("latest_readings"))?.body).toEqual({ p_institution: A });
     expect(db.calls.find((c) => c.path.endsWith("rate_limit"))?.body).toEqual({ p_key: `overview:${A}`, p_window_seconds: 60, p_max: 60 });
@@ -841,12 +848,14 @@ test("survey: KST 학기 계산, 1·2월은 전년도 2학기, 3·9월 경계", 
 
 /** 새 API 공통 오류 시험에도 실제 라우트와 같은 요청을 보낸다 */
 async function screenRequests() {
-  const { auth, progress, overview, care, prep, survey, assessment, assessSum, assessCsv } = await routes();
+  const { auth, progress, overview, care, prep, survey, assessment, assessSum, assessCsv, growth, growthReport } = await routes();
   return [
     () => assessment.GET(req("/api/v2/assessment", { headers: { "x-room-token": auth.signRoomToken(A, 3) } })),
     () => assessment.POST(req("/api/v2/assessment", { method: "POST", headers: { "x-room-token": auth.signRoomToken(A, 3) }, body: { phase: "pre", set: "r4-v1", answers: ANSWERS } })),
     () => assessSum.GET(req(`/api/v2/teacher/assessment?institution=${A}`, { headers: TEACHER })),
     () => assessCsv.GET(req(`/api/v2/teacher/assessment/csv?institution=${A}`, { headers: TEACHER })),
+    () => growth.GET(req(`/api/v2/teacher/growth?institution=${A}`, { headers: TEACHER })),
+    () => growthReport.GET(req(`/api/v2/teacher/growth/report?institution=${A}`, { headers: TEACHER })),
     () => progress.POST(req("/api/v2/progress", { method: "POST", headers: { "x-room-token": auth.signRoomToken(A, 3) }, body: PROGRESS })),
     () => overview.GET(req(`/api/v2/teacher/overview?institution=${A}`, { headers: TEACHER })),
     () => care.GET(req(`/api/v2/teacher/care?institution=${A}&range=24h`, { headers: TEACHER })),
@@ -866,7 +875,7 @@ test("새 API: 요청 제한 초과는 RATE_LIMITED 429, 데이터 쓰기 없음
       expect(r.status).toBe(429);
       expect(await r.json()).toEqual({ error: "RATE_LIMITED" });
     }
-    expect(db.calls.some((c) => /room_progress|prep_logs|renewal_surveys|assessments/.test(c.path))).toBe(false);
+    expect(db.calls.some((c) => /room_progress|room_process|prep_logs|renewal_surveys|assessments/.test(c.path))).toBe(false);
   } finally { db.restore(); }
 });
 
@@ -960,7 +969,7 @@ test("assessment: 토큰의 기관·방·오늘·기관의 지금 회차로 저�
   const db = fakeDb((c, url) => assessDb({ run: 3, insert, done: [{ phase: "pre" }] })(c, url));
   try {
     const headers = { "x-room-token": auth.signRoomToken(A, 3) };
-    expect(await (await assessment.GET(req("/api/v2/assessment", { headers }))).json()).toEqual({ set: "r4-v1", pre: true, post: false });
+    expect(await (await assessment.GET(req("/api/v2/assessment", { headers }))).json()).toEqual({ set: "r4-v1", run: 3, pre: true, post: false });
     expect(db.calls.find((c) => c.method === "GET" && c.path.startsWith("/rest/v1/assessments"))?.path)
       .toContain(`institution_id=eq.${A}&room=eq.3&session_date=eq.${auth.today()}&run=eq.3`);
     const answers = [...ANSWERS.slice(0, 6), 4, 1]; // 6개 맞고 모르겠어요 하나, 틀림 하나
@@ -974,6 +983,13 @@ test("assessment: 토큰의 기관·방·오늘·기관의 지금 회차로 저�
     const again = await assessment.POST(req("/api/v2/assessment", { method: "POST", headers, body: { phase: "post", set: "r4-v1", answers } }));
     expect(again.status).toBe(409);
     expect(await again.json()).toEqual({ error: "ALREADY_SUBMITTED" });
+    // 초기화 전 반이 회차 2 로 낸 답을 다시 보내면 저장하지 않는다
+    const writes = db.calls.filter((c) => c.method === "POST").length;
+    const stale = await assessment.POST(req("/api/v2/assessment", { method: "POST", headers, body: { phase: "pre", set: "r4-v1", answers, run: 2 } }));
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toEqual({ error: "STALE_RUN" });
+    expect(db.calls.filter((c) => c.method === "POST" && c.path.startsWith("/rest/v1/assessments")).length).toBe(2);
+    expect(db.calls.filter((c) => c.method === "POST").length).toBe(writes + 1); // 요청 제한 한 번만
   } finally { db.restore(); }
 });
 
@@ -986,6 +1002,86 @@ test("assessment: 테스트 모드 PC 는 검사만 하고 저장하지 않음",
     expect(await (await assessment.POST(req("/api/v2/assessment", { method: "POST", headers, body: { phase: "pre", set: "r4-v1", answers: ANSWERS } }))).json()).toEqual({ saved: false, test: true });
     expect(db.calls.some((c) => c.path.startsWith("/rest/v1/assessments"))).toBe(false);
   } finally { db.restore(); }
+});
+
+// ━━━ 챕터 끝 복습(설계안 14-4) ━━━
+const reviewDb = (opts: { run?: number; hours?: number; done?: unknown[]; insert?: unknown[] } = {}) =>
+  (c: Call, url: URL) => {
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: opts.run ?? 1 }];
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "class_hours") return [{ class_hours: opts.hours ?? 3 }];
+    if (url.pathname === "/rest/v1/room_reviews") return c.method === "GET" ? opts.done ?? [] : opts.insert ?? [];
+  };
+
+test("review: 단계·세트·답 수가 틀리면 400, 2시간판은 2문항, 서버가 채점해 첫 응답만 저장하고 정답 번호를 돌려줌", async () => {
+  const { review, auth } = await routes();
+  let insert: unknown[] = [{ answers: [1, 0, 0], correct: 2, total: 3 }]; // 저장된 줄(return=representation)
+  let hours = 3;
+  const db = fakeDb((c, url) => reviewDb({ run: 4, hours, insert, done: insert.length ? [] : [{ answers: [1, 2, 0], correct: 3, total: 3 }] })(c, url));
+  try {
+    const headers = { "x-room-token": auth.signRoomToken(A, 3) };
+    const post = (body: unknown) => review.POST(req("/api/v2/review", { method: "POST", headers, body }));
+    expect(await (await post({ step: "battle", set: "rv-v1", answers: [1, 2, 0] })).json()).toEqual({ error: "BAD_STEP" });
+    expect(await (await post({ step: "weather", set: "rv-v0", answers: [1, 2, 0] })).json()).toEqual({ error: "BAD_SET" });
+    for (const answers of [[1, 2], [1, 2, 4], [1, 2, "0"], null]) expect(await (await post({ step: "weather", set: "rv-v1", answers })).json()).toEqual({ error: "BAD_ANSWERS" });
+    expect(db.calls.some((c) => c.method === "POST" && c.path.startsWith("/rest/v1/room_reviews"))).toBe(false);
+    expect(await (await review.GET(req("/api/v2/review?step=weather", { headers }))).json()).toEqual({ set: "rv-v1", run: 4, count: 3, done: null });
+    const r = await post({ step: "weather", set: "rv-v1", answers: [1, 0, 0], run: 4, room: 9, correct: 3 });
+    expect(r.status).toBe(201);
+    const out = await r.json();
+    expect(out).toMatchObject({ saved: true, answers: [1, 0, 0], correct: 2, total: 3, key: [1, 2, 0] });
+    expect(out.explain).toHaveLength(3); // 해설은 낸 뒤에만
+    expect(db.calls.find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/room_reviews"))!.body).toEqual({
+      institution_id: A, room: 3, session_date: auth.today(), run: 4, step: "weather", item_set: "rv-v1", answers: [1, 0, 0], correct: 2, total: 3,
+    });
+    insert = []; // 이미 냈으면 첫 응답 그대로
+    expect(await (await post({ step: "weather", set: "rv-v1", answers: [0, 0, 0] })).json()).toMatchObject({ saved: false, already: true, answers: [1, 2, 0], correct: 3, total: 3, key: [1, 2, 0] });
+    expect((await post({ step: "weather", set: "rv-v1", answers: [0, 0, 0], run: 3 })).status).toBe(409);
+    hours = 2;
+    expect((await (await review.GET(req("/api/v2/review?step=ai", { headers }))).json()).count).toBe(2);
+    expect(await (await post({ step: "ai", set: "rv-v1", answers: [1, 2, 0] })).json()).toEqual({ error: "BAD_ANSWERS" });
+  } finally { db.restore(); }
+});
+
+test("review: 테스트 모드는 채점만, 저장 없음", async () => {
+  const { review, auth } = await routes();
+  const db = fakeDb(staffDb(reviewDb()));
+  try {
+    const headers = { cookie: `${auth.TEST_COOKIE}=${auth.signTestMode(A, UA)}` };
+    expect(await (await review.POST(req("/api/v2/review", { method: "POST", headers, body: { step: "auto", set: "rv-v1", answers: [0, 1, 2] } }))).json())
+      .toMatchObject({ saved: false, test: true, answers: [0, 1, 2], correct: 3, total: 3, key: [0, 1, 2] });
+    expect(db.calls.some((c) => c.path.startsWith("/rest/v1/room_reviews"))).toBe(false);
+  } finally { db.restore(); }
+});
+
+test("report(학생): 사후를 낸 뒤에만, 그 자리·오늘·지금 회차 것만, 문항별 맞음·틀림·모르겠어요와 복습, 테스트 모드는 빈 리포트", async () => {
+  const { myReport, auth } = await routes();
+  let posted = true;
+  const db = fakeDb((c, url) => {
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: 2 }];
+    if (url.pathname === "/rest/v1/assessments") return [
+      { phase: "pre", answers: [2, 0, 4, 0, 0, 0, 0, 0], correct: 2, total: 8 },
+      ...(posted ? [{ phase: "post", answers: ANSWERS, correct: 8, total: 8 }] : []),
+    ];
+    if (url.pathname === "/rest/v1/room_reviews") return [{ step: "weather", correct: 2, total: 3 }];
+  });
+  try {
+    expect((await myReport.GET(req("/api/v2/report"))).status).toBe(401);
+    const out = await (await myReport.GET(req("/api/v2/report", { headers: { "x-room-token": auth.signRoomToken(A, 3) } }))).json();
+    expect(out).toEqual({
+      pre: { correct: 2, total: 8, marks: ["1", "1", "?", "0", "0", "0", "0", "1"] },
+      post: { correct: 8, total: 8, marks: Array(8).fill("1") },
+      reviews: [{ step: "weather", correct: 2, total: 3 }],
+    });
+    for (const t of ["assessments", "room_reviews"])
+      expect(db.calls.find((c) => c.path.startsWith(`/rest/v1/${t}`))?.path).toContain(`institution_id=eq.${A}&room=eq.3&session_date=eq.${auth.today()}&run=eq.2`);
+    posted = false; // 사후 전에는 사전 정오표도 주지 않음(같은 문항이라 사후 답을 고칠 수 있으므로)
+    expect(await (await myReport.GET(req("/api/v2/report", { headers: { "x-room-token": auth.signRoomToken(A, 3) } }))).json()).toEqual({ pre: null, post: null, reviews: [] });
+  } finally { db.restore(); }
+  const db2 = fakeDb(staffDb(() => undefined));
+  try {
+    const headers = { cookie: `${auth.TEST_COOKIE}=${auth.signTestMode(A, UA)}` };
+    expect(await (await myReport.GET(req("/api/v2/report", { headers }))).json()).toEqual({ test: true, pre: null, post: null, reviews: [] });
+  } finally { db2.restore(); }
 });
 
 /** 방 n 개의 사전·사후 응답(사전은 앞 k 문항만 맞힘, 사후는 모두 맞힘) */
@@ -1019,14 +1115,17 @@ test("teacher/assessment: 남의 기관 403, 짝 5 미만이면 평균·문항�
   } finally { db.restore(); }
 });
 
-test("teacher/assessment/csv: BOM·머리줄, 방 번호 대신 짝 번호, 1·0·?, 1000행 넘으면 나눠 읽음, 기간 검사, 비밀값 없으면 503", async () => {
-  const { assessCsv, auth } = await routes();
+test("teacher/assessment/csv: 회차 한 줄 집계, 자리·짝 번호·답 원본 없음, 자리 5 미만 칸은 비움, 1000행 넘으면 나눠 읽음, 기간 검사", async () => {
+  const { assessCsv } = await routes();
   const day = "2027-04-10";
-  const stamp = "2027-04-10T00:12:00Z"; // KST 09:12
-  const page = (n: number, from: number) => Array.from({ length: n }, (_, i) => ({ ...assessRows([((from + i) % 40) + 1])[0], session_date: day, created_at: stamp }));
+  const many = (n: number, from: number) => Array.from({ length: n }, (_, i) => ({ ...assessRows([(Math.floor((from + i) / 2) % 40) + 1])[(from + i) % 2], session_date: day, run: 1 }));
   const db = fakeDb(staffDb((c, url) => {
-    if (url.pathname !== "/rest/v1/assessments") return undefined;
-    return url.searchParams.get("offset") === "0" ? page(1000, 0) : page(1, 1000);
+    if (url.pathname === "/rest/v1/assessments") return url.searchParams.get("offset") === "0" ? many(1000, 0) : many(2, 1000);
+    if (url.pathname === "/rest/v1/room_progress") return url.searchParams.get("offset") === "0"
+      ? [1, 2, 3, 4, 5, 6].map((room) => ({ room, run: 1, session_date: day, weather: true, ai: room < 4, sensor: false, auto: false })) : [];
+    if (url.pathname === "/rest/v1/room_process") return url.searchParams.get("offset") === "0"
+      ? [1, 2, 3, 4, 5].map((room) => ({ room, run: 1, session_date: day, step: "sensor", tries: 3, fails: { sql_quote: 1, ...(room === 1 ? { sql_where: 3 } : {}) }, hints: 0, active_sec: 60, kit_sent: 0, kit_ok: 0, done_at: null })) : [];
+    if (url.pathname === "/rest/v1/class_runs") return [{ run: 1, session_date: day, class_hours: 3, grade: 2, class_no: 4 }];
   }));
   try {
     const get = (q: string) => assessCsv.GET(req(`/api/v2/teacher/assessment/csv?institution=${A}${q}`, { headers: TEACHER }));
@@ -1034,22 +1133,142 @@ test("teacher/assessment/csv: BOM·머리줄, 방 번호 대신 짝 번호, 1·0
     expect(await (await get("&from=2025-01-01&to=2027-04-10")).json()).toEqual({ error: "BAD_RANGE" });
     const r = await get(`&from=${day}&to=${day}`);
     expect(r.status).toBe(200);
-    expect(r.headers.get("content-type")).toContain("text/csv");
-    expect(r.headers.get("content-disposition")).toContain(`assessment-hana-${day}-${day}.csv`);
-    const bytes = Buffer.from(await r.arrayBuffer()); // text() 는 BOM 을 벗겨 버린다
+    expect(r.headers.get("content-disposition")).toContain(`report-hana-${day}-${day}.csv`);
+    const bytes = Buffer.from(await r.arrayBuffer());
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-    const text = bytes.toString("utf8");
-    expect(text.startsWith("\uFEFF날짜,회차,짝번호,단계,문항세트,문1,문2,문3,문4,문5,문6,문7,문8,맞힌수,문항수,제출시각\r\n")).toBe(true);
-    const lines = text.trim().split("\r\n");
-    expect(lines).toHaveLength(1 + 1001);
-    expect(lines[1]).toBe(`${day},1,${auth.pairId(A, day, 1, 1)},사전,r4-v1,1,1,0,0,0,0,0,?,2,8,09:12`);
-    expect(lines[1].split(",")[2]).not.toBe(lines[2].split(",")[2]); // 방이 다르면 짝 번호도 다름
+    const [head, row, ...rest] = bytes.toString("utf8").replace("\uFEFF", "").trim().split("\r\n");
+    expect(rest).toEqual([]);
+    expect(head.split(",").slice(0, 10)).toEqual(["날짜", "회차", "학년", "반", "수업판", "둘다낸학생수", "사전평균%", "사후평균%", "변화%p", "사후에더맞힌학생%"]);
+    expect(head).not.toMatch(/짝번호|방|자리번호/);
+    const col = (name: string) => row.split(",")[head.split(",").indexOf(name)];
+    expect([col("날짜"), col("회차"), col("학년"), col("반"), col("수업판"), col("둘다낸학생수")]).toEqual([day, "1", "2", "4", "3", "40"]);
+    expect([col("사전평균%"), col("사후평균%")]).toEqual(["25", "100"]);
+    expect([col("기초_자리수"), col("기초_평균변화"), col("보통_자리수"), col("심화_자리수")]).toEqual(["40", "6", "비공개", "비공개"]);
+    expect([col("진행보고자리"), col("STEP1_완료%"), col("STEP2_완료%")]).toEqual(["6", "100", "50"]);
+    expect(col("막힘상위(코드:자리수)")).toBe("STEP3 sql_quote:5"); // sql_where 는 1자리라 빠짐
     const reads = db.calls.filter((c) => c.path.startsWith("/rest/v1/assessments"));
     expect(reads.map((c) => new URL(`http://x${c.path}`).searchParams.get("offset"))).toEqual(["0", "1000"]);
     expect(reads[0].path).toContain(`session_date=gte.${day}&session_date=lte.${day}`);
-    const keep = process.env.SFL_ROOM_SECRET;
-    delete process.env.SFL_ROOM_SECRET;
-    try { expect(await (await get("")).json()).toEqual({ error: "NO_SECRET" }); } finally { process.env.SFL_ROOM_SECRET = keep; }
+  } finally { db.restore(); }
+});
+
+test("학습 성장 규칙: 수준·변화 경계, 작은 묶음 숨기기(한 칸만 숨으면 다음 작은 칸도)", async () => {
+  const { growthLib: g } = await routes();
+  const ans = (k: number, unknown = 0) => ANSWERS.map((a, i) => (i < k ? a : i < k + unknown ? 4 : (a + 1) % 4));
+  expect([0, 3, 4, 5, 6, 8].map((k) => g.level(ans(k), k))).toEqual(["basic", "basic", "mid", "mid", "deep", "deep"]);
+  expect(g.level(ans(4, 4), 4)).toBe("basic"); // 모르겠어요 4개
+  expect([[2, 5], [2, 4], [2, 3], [7, 7], [6, 6], [5, 4], [3, null], [null, 3]].map(([a, b]) => g.change(a, b)))
+    .toEqual(["big_up", "up", "up", "kept_high", "same", "down", "none", "none"]);
+  expect(g.hideSmall([10, 7, 3])).toEqual([false, true, true]);
+  expect(g.hideSmall([10, 7, 6])).toEqual([false, false, false]);
+  expect(g.hideSmall([2, 3, 9])).toEqual([true, true, false]);
+  expect(g.hideSmall([5, 0, 1])).toEqual([true, true, true]); // 숨긴 합 1 이면 평균에서 그 한 자리를 셀 수 있음
+  expect(g.hideSmall([40, 0, 0])).toEqual([false, true, true]);
+  // 복습: 자리 카드에는 그 자리 것, 기관 보고 정답률은 자리 5 미만이면 비움
+  const rv = [1, 2, 3, 4, 5].map((room) => ({ room, step: "weather", correct: room === 1 ? 1 : 3, total: 3 }));
+  expect(g.seats([], [], [], rv)[0].reviews).toEqual({ weather: { correct: 1, total: 3 } });
+  expect(g.reviewRates(rv, 5).weather).toEqual({ rooms: 5, rate: 86.7 });
+  expect(g.reviewRates(rv.slice(1), 5).weather).toEqual({ rooms: 4, rate: null });
+});
+
+test("학습 성장 표시: 같은 코드 3번 막힘, 중앙값 1.5배 머묾(자리 5 이상일 때만), 미완료, 키트 반영 절반 미만", async () => {
+  const { growthLib: g } = await routes();
+  const proc = (room: number, sec: number, extra = {}) => ({ room, step: "sensor", tries: 4, fails: {}, hints: 0, active_sec: sec, kit_sent: 0, kit_ok: 0, done_at: null, ...extra });
+  const list = g.seats([], [proc(1, 100, { fails: { sql_quote: 3, sql_where: 2 } }), proc(2, 100), proc(3, 100), proc(4, 100), proc(5, 150, { kit_sent: 3, kit_ok: 1 })],
+    [{ room: 1, weather: true, ai: true, sensor: false, auto: false }]);
+  expect(list[0].flags).toEqual([{ kind: "stuck", step: "sensor", code: "sql_quote", n: 3 }, { kind: "unfinished", steps: ["sensor", "auto"] }]);
+  expect(list[4].flags).toEqual([{ kind: "slow", step: "sensor", sec: 150, median: 100 }, { kind: "kit", sent: 3, ok: 1 }]);
+  expect(g.seats([], [proc(1, 100), proc(2, 900)], [])[1].flags).toEqual([]); // 자리 2개뿐이면 머묾 표시 없음
+});
+
+test("progress: 과정 묶음은 지금 회차일 때만 DB 함수로 더하고, 마친 STEP 은 완료 시각으로, 지난 회차 묶음은 받기만 함", async () => {
+  const { progress, auth } = await routes();
+  const db = fakeDb((c, url) => (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run" ? [{ assess_run: 4 }] : undefined));
+  try {
+    const headers = { "x-room-token": auth.signRoomToken(A, 3) };
+    const send = (proc: unknown) => progress.POST(req("/api/v2/progress", { method: "POST", headers, body: { ...PROGRESS, proc } }));
+    const steps = { weather: { tries: 2, fails: { env_quote: 1 }, sec: 60 } };
+    expect(await (await send({ batch: "abcdefgh12", run: 4, steps })).json()).toEqual({ ok: true, run: 4, batch: "abcdefgh12" });
+    expect(db.calls.find((c) => c.path.endsWith("add_room_process"))?.body).toEqual({
+      p_institution: A, p_room: 3, p_day: auth.today(), p_run: 4, p_batch: "abcdefgh12", p_steps: steps, p_done: ["weather"],
+    });
+    db.calls.length = 0;
+    expect(await (await send({ batch: "abcdefgh13", run: 3, steps })).json()).toEqual({ ok: true, run: 4, batch: "abcdefgh13" });
+    expect(db.calls.find((c) => c.path.endsWith("add_room_process"))?.body).toMatchObject({ p_batch: null, p_steps: null, p_done: ["weather"] });
+    db.calls.length = 0;
+    // 초기화 전 반의 화면(회차 3 을 실어 옴): 진행·완료·과정 어디에도 안 씀
+    const stale = await progress.POST(req("/api/v2/progress", { method: "POST", headers, body: { ...PROGRESS, run: 3, proc: { batch: "abcdefgh14", run: 3, steps } } }));
+    expect(await stale.json()).toEqual({ ok: true, run: 4, stale: true, batch: "abcdefgh14" });
+    expect(db.calls.some((c) => /room_progress|add_room_process/.test(c.path))).toBe(false);
+    // 「선생님 부르기」: help 는 STEP 이름만, 진행 줄 help_step 으로 간다(부른 시각은 DB)
+    db.calls.length = 0;
+    await progress.POST(req("/api/v2/progress", { method: "POST", headers, body: { ...PROGRESS, help: "sensor" } }));
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/room_progress"))!.body).toMatchObject({ help_step: "sensor" });
+    expect((await progress.POST(req("/api/v2/progress", { method: "POST", headers, body: { ...PROGRESS, help: "quiz" } }))).status).toBe(400);
+    db.calls.length = 0;
+    await send({ batch: "bad batch!", steps });
+    expect(db.calls.find((c) => c.path.endsWith("add_room_process"))?.body).toMatchObject({ p_batch: null, p_steps: null });
+  } finally { db.restore(); }
+});
+
+test("teacher/growth: 남의 기관 403, 지금 회차 자리 카드·학급 요약, 다른 회차는 섞지 않음", async () => {
+  const { growth, auth } = await routes();
+  const day = auth.today();
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: 2 }];
+    const run = Number(url.searchParams.get("run")?.replace("eq.", "") || 0);
+    if (url.pathname === "/rest/v1/assessments") return [...assessRows([1, 2, 3, 4, 5], 2), ...assessRows([7], 1)].filter((r) => !run || r.run === run);
+    if (url.pathname === "/rest/v1/room_progress") return [{ room: 1, run: 2, weather: true, ai: false, sensor: false, auto: false }];
+    if (url.pathname === "/rest/v1/class_runs") return run ? [{ grade: 1, class_no: 2, class_hours: 4 }] : [{ run: 2 }];
+  }));
+  try {
+    expect((await growth.GET(req(`/api/v2/teacher/growth?institution=${B}`, { headers: TEACHER }))).status).toBe(403);
+    expect(await (await growth.GET(req(`/api/v2/teacher/growth?institution=${A}&run=x`, { headers: TEACHER }))).json()).toEqual({ error: "BAD_RUN" });
+    const out = await (await growth.GET(req(`/api/v2/teacher/growth?institution=${A}`, { headers: TEACHER }))).json();
+    expect(out).toMatchObject({ date: day, run: 2, current: 2, runs: [1, 2], classRun: { grade: 1, classNo: 2, hours: 4 } });
+    expect(out.seats.map((s: { room: number }) => s.room)).toEqual([1, 2, 3, 4, 5]);
+    expect(out.seats[0]).toMatchObject({ pre: 2, post: 8, level: "basic", change: "big_up", flags: [{ kind: "unfinished", steps: ["ai", "sensor", "auto"] }] });
+    expect(out.summary).toMatchObject({ levels: { basic: 5, mid: 0, deep: 0 }, withPre: 5, reported: 1 });
+    expect(out.summary.advice).toEqual(["기초 수준이 40% 이상: STEP 1·3 칠판 예시를 먼저 보여 주세요"]);
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/class_runs") && c.path.includes("grade"))?.path).toContain(`institution_id=eq.${A}&run=eq.2`);
+    for (const t of ["room_process", "room_progress"]) expect(db.calls.find((c) => c.path.startsWith(`/rest/v1/${t}`))?.path).toContain(`run=eq.2`);
+  } finally { db.restore(); }
+});
+
+test("teacher/class-run: 학년 1~3·반 1~20 숫자만, 우리 기관 지금 회차에 upsert", async () => {
+  const { classRun } = await routes();
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname === "/rest/v1/institutions") return [{ assess_run: 5, class_hours: 2 }];
+  }));
+  try {
+    const post = (body: object, headers = TEACHER) => classRun.POST(req("/api/v2/teacher/class-run", { method: "POST", headers, body }));
+    expect((await post({ institution: B, grade: 1, classNo: 1 })).status).toBe(403);
+    for (const bad of [{ grade: 4, classNo: 1 }, { grade: 1, classNo: 21 }, { grade: "1", classNo: 1 }, { grade: 1.5, classNo: 1 }]) {
+      expect(await (await post({ institution: A, ...bad })).json()).toEqual({ error: "BAD_CLASS" });
+    }
+    expect(await (await post({ institution: A, grade: 2, classNo: null })).json()).toEqual({ ok: true, run: 5 });
+    const w = db.calls.find((c) => c.method === "POST" && c.path.startsWith("/rest/v1/class_runs"))!;
+    expect(w.path).toContain("on_conflict=institution_id,run");
+    expect(w.body).toEqual({ institution_id: A, run: 5, grade: 2, class_no: null, class_hours: 2 });
+  } finally { db.restore(); }
+});
+
+test("teacher/growth/report: 회차별 집계만, 자리 번호 없음, 오늘 진행 중 회차는 뺌", async () => {
+  const { growthReport, auth } = await routes();
+  const day = new Date(Date.now() - 30 * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const db = fakeDb(staffDb((c, url) => {
+    if (url.pathname === "/rest/v1/institutions" && url.searchParams.get("select") === "assess_run") return [{ assess_run: 2 }];
+    if (url.pathname === "/rest/v1/assessments") return [
+      ...assessRows([1, 2, 3]).map((r) => ({ ...r, session_date: day })),
+      ...assessRows([1, 2, 3, 4, 5, 6], 2).map((r) => ({ ...r, session_date: auth.today() })),
+    ];
+  }));
+  try {
+    const out = await (await growthReport.GET(req(`/api/v2/teacher/growth/report?institution=${A}&from=${day}&to=${auth.today()}`, { headers: TEACHER }))).json();
+    expect(out).toMatchObject({ institution: "하나중", from: day, minRooms: 5, openRun: 2 });
+    expect(out.runs).toHaveLength(1);
+    expect(out.runs[0]).toMatchObject({ date: day, run: 1, paired: null, preAvg: null, levels: { basic: { rooms: null, gain: null } } });
+    expect(JSON.stringify(out)).not.toContain('"room"');
   } finally { db.restore(); }
 });
 
