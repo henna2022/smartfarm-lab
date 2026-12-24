@@ -49,6 +49,14 @@ const rejects = async (p, re) => { await assert.rejects(p, re); };
 
 console.log("DB 시험(supabase/v2/schema.sql)");
 
+await check("새 키트는 잠긴 채로 생김: 공개 키로 안 보이고 측정값도 못 넣음, 잠금용 행을 지우면 열림", async () => {
+  const { rows: locks } = await db.query(`select device_id from public.kit_keys where key_hash = repeat('0', 64) order by device_id`);
+  assert.deepEqual(locks.map((r) => r.device_id), ["dule-01", "hana-00", "hana-01", "hana-26"]);
+  assert.equal((await as("anon", null, `select id from public.devices`)).rows.length, 0);
+  await rejects(as("anon", null, `insert into public.sensor_readings (device_id, soil) values ('hana-01', 50)`), /row-level security/);
+  await db.exec(`delete from public.kit_keys where key_hash = repeat('0', 64)`); // 아래 시험은 공개 키 경로를 보려고 푼다
+  assert.equal((await as("anon", null, `select id from public.devices`)).rows.length, 4);
+});
 await check("기관 코드와 다른 키트 이름은 막힘", () =>
   rejects(db.exec(`insert into public.devices (id, institution_id, room) values ('dule-02','${A}',2)`), /institution code/));
 await check("방 수를 넘는 방 번호는 막힘(두리초 3방)", () =>
@@ -248,7 +256,8 @@ await check("A-01 초대·소속 목록 함수와 초대 표는 서버만(키트
 });
 
 await check("TC_07 물 주기: 서버가 켜면 pump_at, 55초 안 두 번째 조건부 PATCH 는 0행", async () => {
-  await db.exec(`insert into public.devices (id, institution_id, room) values ('dule-02','${B}',2)`);
+  await db.exec(`insert into public.devices (id, institution_id, room) values ('dule-02','${B}',2);
+                 delete from public.kit_keys where device_id='dule-02'`); // 공개 키 경로 시험용으로 잠금을 푼다
   const water = () => db.query(`update public.devices set pump_on = true where id='dule-02'
                                 and (pump_at is null or pump_at < now() - interval '55 seconds') returning pump_at`);
   const first = await water();
@@ -258,6 +267,7 @@ await check("TC_07 물 주기: 서버가 켜면 pump_at, 55초 안 두 번째 �
 });
 await check("TC_07 23번 탐구 직후에도 물 주기는 쿨다운(키트가 탐구 펄스도 급수로 셈)", async () => {
   await db.exec(`insert into public.devices (id, institution_id, room) values ('dule-03','${B}',3);
+                 delete from public.kit_keys where device_id='dule-03';
                  update public.devices set probe_pin = 23 where id='dule-03'`);
   const { rows } = await db.query(`update public.devices set pump_on = true where id='dule-03'
                                    and (pump_at is null or pump_at < now() - interval '55 seconds') returning id`);

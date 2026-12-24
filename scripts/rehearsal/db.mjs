@@ -43,7 +43,9 @@ for (let r = 0; r <= KITS + 1; r++) {
   const id = `hana-${pad(r)}`;
   kitKeys[id] = randomBytes(32).toString("base64url");
   await pg.query(`insert into public.devices (id, institution_id, room) values ($1,$2,$3)`, [id, INST, r]);
-  await pg.query(`insert into public.kit_keys (device_id, key_hash) values ($1,$2)`, [id, createHash("sha256").update(kitKeys[id]).digest("hex")]);
+  await pg.query(`insert into public.kit_keys (device_id, key_hash) values ($1,$2)
+                  on conflict (device_id) do update set key_hash = excluded.key_hash`, // 새 키트는 잠금용 행을 달고 생긴다
+    [id, createHash("sha256").update(kitKeys[id]).digest("hex")]);
 }
 
 const { rows: cols } = await pg.query(`

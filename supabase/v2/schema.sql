@@ -221,6 +221,20 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.kit_keys where device_id = kit);
 $$;
 
+-- 새 키트는 잠긴 채로 생긴다(2026-12-24 보안 점검). 키트 행이 생기는 같은 트랜잭션에서 잠금용 행(0 이 64개)을 넣는다.
+--   SHA-256 결과가 이 값이 되는 키는 만들 수 없어 그 키트로는 누구도 인증하지 못하고, 키 행이 있으니 공개 키 경로에서도 빠진다.
+--   쓰려면 O-02 에서 키를 발급한다(잠금용 행이 진짜 해시로 바뀐다). 공개 키 방식 펌웨어로 잠시 쓸 때만 그 키트의 잠금용 행을 지운다
+create or replace function public.devices_lock_new() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.kit_keys (device_id, key_hash) values (new.id, repeat('0', 64)) on conflict do nothing;
+  return null;
+end $$;
+
+drop trigger if exists devices_lock_new on public.devices;
+create trigger devices_lock_new after insert on public.devices
+  for each row execute function public.devices_lock_new();
+
 -- ━━━ 3) 측정값 ━━━
 create table if not exists public.sensor_readings (
   id             bigint generated always as identity primary key,
@@ -759,6 +773,7 @@ grant execute on function public.bump_assess_run(uuid) to service_role;
 revoke all on function public.add_room_process(uuid, int, date, int, text, jsonb, text[]) from public, anon, authenticated;
 grant execute on function public.add_room_process(uuid, int, date, int, text, jsonb, text[]) to service_role;
 revoke all on function public.devices_process() from public, anon, authenticated;
+revoke all on function public.devices_lock_new() from public, anon, authenticated;
 revoke all on function public.institution_members(uuid) from public, anon, authenticated;
 revoke all on function public.accept_invitation(text, uuid, text) from public, anon, authenticated;
 revoke all on function public.latest_readings(uuid) from public, anon, authenticated;
