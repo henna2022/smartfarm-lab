@@ -59,3 +59,17 @@ jobs:
           name: playwright-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
+
+  # 의존성 보안 권고: 운영에 실리는 의존성에 높음 이상 권고가 있으면 실패한다(잠금 파일만 읽어 설치 없이 몇 초)
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dependency advisories (production, high and above)
+        run: npm audit --omit=dev --audit-level=high
