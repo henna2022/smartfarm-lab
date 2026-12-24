@@ -123,3 +123,18 @@ test("입장 화면(개인 /, 학생 /k)은 375·1440에서 넘치지 않고 심
     expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   }
 });
+
+test("첫 화면(/start): English 단추를 누르면 네 갈래와 탭 이름이 영어로 바뀌고 새로고침 뒤에도 남는다", async ({ page }) => {
+  await page.goto("/start");
+  await expect(page.getByRole("heading", { level: 1, name: "스마트팜 실습실" })).toBeVisible();
+  await page.getByRole("button", { name: "English" }).click();
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Smart Farm Lab" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Sign in" }).getByRole("link")).toHaveCount(4);
+    await expect(page.locator("main")).not.toContainText(/[가-힣]{3,}(?<!한국어)/);
+    await expect(page).toHaveTitle("Smart Farm Lab");
+  }
+  await page.getByRole("button", { name: "한국어" }).click();
+  await expect(page).toHaveTitle("스마트팜 실습실");
+});

@@ -15,7 +15,7 @@ export const OUT_OF_SCOPE_LABEL = `${HOLD_LABEL} · 학습 범위 밖`;
 /** 학습 범위 밖 판단보류의 뜻 — STEP 2 카메라 판정과 AI 성능 대결 결과 옆에 한 줄로 보인다(화면 표시 전용) */
 export const OUT_OF_SCOPE_NOTE = {
   ko: "학습한 사진들과 많이 달라 판단하지 않았어요.",
-  en: "Too different from the training photos, so the model didn't judge.",
+  en: "Too different from the training photos, so the model didn't answer.",
 } as const;
 
 /** 구간 판정 기준 — 익음 모드에서 확신도가 HOLD_THRESHOLD 미만이어도 이웃한 두 단계의 확률합이 이 값

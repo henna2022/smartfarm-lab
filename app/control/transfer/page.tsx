@@ -138,7 +138,7 @@ const LEAF_ONLY_STEPS = new Set(["quality", "threshold", "diagnose", "bias"]);
 // 4시간판 「파이썬」 단계. Pyodide·예제 사진은 이 단계를 열 때만 받는다
 const PythonStep = dynamic(() => import("./PythonStep"), { ssr: false });
 
-const HOLD_LABEL_EN = "Hold judgment";
+const HOLD_LABEL_EN = "Not sure";
 /** 화면에 보여줄 판단보류 문구만 lang 을 따른다 (저장 값은 항상 HOLD_LABEL) */
 const holdLabelText = (lang: Lang) => (lang === "en" ? HOLD_LABEL_EN : HOLD_LABEL);
 
@@ -2384,7 +2384,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
     // ── ② 웹캠으로 내 데이터 추가 (선택) ──
     {
       key: "webcam",
-      label: pick(lang, "내 사진 찍기", "Shoot your own"),
+      label: pick(lang, "내 사진 찍기", "My photos"),
       title: pick(lang, "웹캠으로 내 데이터 만들기", "Make your own data with the webcam"),
       // 카메라를 아예 열 수 없는 자리(camBlocked)에서는 "직접 찍어라"를 요구하지 않는다 —
       //   그 학생은 잠금이 이미 풀려 있는데 부제만 계속 못 하는 일을 시켰다.
@@ -2398,17 +2398,17 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         ? pick(
             lang,
             "클래스마다 2장씩 직접 찍어 학습 데이터에 더해요.",
-            "Shoot 2 photos per class yourself and add them to the training data."
+            "Take 2 photos per class yourself and add them to the training data."
           )
         : pick(
             lang,
             "내 딸기 모종을 4장 찍어 건강한 잎에 더해요. 병해 잎은 견본으로 배워요.",
-            "Shoot 4 photos of your strawberry plant and add them to Healthy leaf. Diseased leaves come from the samples."
+            "Take 4 photos of your strawberry plant and add them to Healthy leaf. Diseased leaves come from the samples."
           ),
       ready: webcamReady,
       readyHint: isRipeness
-        ? pick(lang, "클래스마다 2장씩 직접 찍으면 다음으로 갈 수 있어요.", "Shoot 2 photos per class to move on.")
-        : pick(lang, "건강한 잎을 4장 찍으면 다음으로 갈 수 있어요.", "Shoot 4 healthy-leaf photos to move on."),
+        ? pick(lang, "클래스마다 2장씩 직접 찍으면 다음으로 갈 수 있어요.", "Take 2 photos per class to move on.")
+        : pick(lang, "건강한 잎을 4장 찍으면 다음으로 갈 수 있어요.", "Take 4 healthy-leaf photos to move on."),
       content: (
         <div className="bg-surface rounded-xl p-5 shadow-none grid min-w-0 gap-5 break-keep lg:grid-cols-2 lg:items-start">
           <StopWebcamOnLeave stop={stopWebcam} aliveRef={camAliveRef} />
@@ -2417,7 +2417,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3">
               <span className="inline-flex items-center gap-1.5 text-sm text-label-neutral">
                 <Video className="w-4 h-4 shrink-0" />
-                {pick(lang, "내가 찍은 사진:", "Photos I shot:")}
+                {pick(lang, "내가 찍은 사진:", "Photos I took:")}
               </span>
               {camClasses.map((cls) => {
                 const n = camShots(cls.key);
@@ -2508,7 +2508,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   {pick(
                     lang,
                     (isRipeness ? "딸기와 각도를 바꿔 가며 찍어요." : "잎과 각도를 바꿔 가며 찍어요."),
-                    (isRipeness ? "Vary the strawberry and angle as you shoot." : "Vary the leaf and angle as you shoot.")
+                    (isRipeness ? "Vary the strawberry and angle as you take photos." : "Vary the leaf and angle as you take photos.")
                   )}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -2545,8 +2545,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               camMiss > 0 && (
                 <p role="status" className="text-sm font-bold text-[#B45309] mt-3">
                   {isRipeness
-                    ? pick(lang, "딸기가 화면을 채우게 다시 찍어요.", "Fill the frame with the strawberry and shoot again.")
-                    : pick(lang, "잎이 화면을 채우게 다시 찍어요.", "Fill the frame with the leaf and shoot again.")}
+                    ? pick(lang, "딸기가 화면을 채우게 다시 찍어요.", "Fill the frame with the strawberry and take it again.")
+                    : pick(lang, "잎이 화면을 채우게 다시 찍어요.", "Fill the frame with the leaf and take it again.")}
                 </p>
               )
             )}
@@ -3011,7 +3011,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     최종 실력은 학습과 설정 조정에 쓰지 않은 새 사진으로 확인해요.
                   </>,
                   <>
-                    The AI judges the <b>{holdout.length}</b> hidden test questions one by one.
+                    The AI answers the <b>{holdout.length}</b> hidden test questions one by one.
                     <br />If you tune epochs or learning rate using this score, these photos become validation data for model selection.
                     Evaluate final performance on new photos used neither for training nor tuning.
                   </>
@@ -3112,13 +3112,13 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   </p>
                   <p className="mt-2 text-sm font-bold text-label-neutral">{pick(lang,
                     `판단보류 ${holdCount}장 · 보류 없이 정답 ${gradedAutomaticCorrect}/${gradedCount}장`,
-                    `On hold ${holdCount} · Correct without hold ${gradedAutomaticCorrect}/${gradedCount}`)}</p>
+                    `Not sure ${holdCount} · Answered and correct ${gradedAutomaticCorrect}/${gradedCount}`)}</p>
                   {holdCount > 0 && (
                     <p className="mt-2 text-sm text-label-neutral leading-[1.4]">
                       {pick(
                         lang,
                         `판단보류 사진도 정확도에서는 AI가 가장 높게 본 칸으로 맞음·틀림을 가려요(판단보류 ${holdCount}장).`,
-                        `Hold photos are still counted right or wrong by the AI's top class (${holdCount} on hold).`
+                        `Not sure photos are still counted right or wrong by the AI's top class (${holdCount} not sure).`
                       )}
                     </p>
                   )}
@@ -3336,7 +3336,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       : pick(
                           lang,
                           (isRipeness ? "이번 시험에서는 '익음'이라고 판정한 사진이 없어서 0으로 나누게 돼요." : "이번 시험에서는 '병'이라고 판정한 사진이 없어서 0으로 나누게 돼요."),
-                          (isRipeness ? "No photo was judged 'ripe' this time, so this divides by zero." : "No photo was judged 'disease' this time, so this divides by zero.")
+                          (isRipeness ? "No photo was called 'ripe' this time, so this divides by zero." : "No photo was called 'disease' this time, so this divides by zero.")
                         )}
                   </p>
                 )}
@@ -3781,9 +3781,9 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
     // ── ⑦ 판단보류 기준 실험 (⑤ 홀드아웃 결과를 기준만 바꿔 다시 채점) ──
     {
       key: "threshold",
-      label: pick(lang, "판단보류 실험", "Hold judgment experiment"),
-      title: pick(lang, "실험 ② · 판단보류 기준", "Experiment 2: Hold judgment threshold"),
-      sub: pick(lang, "기준 신뢰도를 바꾸면 판정하는 장수와 정확도가 어떻게 달라지는지 봐요", "See how the judged count and accuracy change as you move the confidence threshold"),
+      label: pick(lang, "판단보류 실험", "Not sure limit"),
+      title: pick(lang, "실험 ② · 판단보류 기준", "Experiment 2: Not sure threshold"),
+      sub: pick(lang, "기준 신뢰도를 바꾸면 판정하는 장수와 정확도가 어떻게 달라지는지 봐요", "See how the answered count and accuracy change as you move the confidence threshold"),
       // 데이터가 있으면 슬라이더를 한 번 움직여야 다음으로 — 새로 고침 등으로 데이터가
       // 없으면 잠그지 않는다 (다시 하려면 어차피 학습부터 돌아가야 하므로)
       ready: thresholdStats === null ? true : thresholdMoved,
@@ -3792,7 +3792,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         <div className="space-y-5">
           <ConceptCard
             emoji={<AlertTriangle className="w-5 h-5 text-label-normal" />}
-            title={pick(lang, "확신이 낮을 때 판정을 미루는 기준", "The line below which it holds back instead of answering")}
+            title={pick(lang, "확신이 낮을 때 판정을 미루는 기준", "The line below which it says Not sure instead of answering")}
           >
             {pick(
               lang,
@@ -3845,7 +3845,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       aria-label={pick(
                         lang,
                         `판단보류 기준 신뢰도 (${THRESH_MIN_PCT}~${THRESH_MAX_PCT}%)`,
-                        `Hold judgment threshold confidence (${THRESH_MIN_PCT}-${THRESH_MAX_PCT}%)`
+                        `Not sure threshold confidence (${THRESH_MIN_PCT}-${THRESH_MAX_PCT}%)`
                       )}
                       onChange={(e) => moveThreshold(+e.target.value)}
                       className="w-full min-w-0 accent-inverse-bg"
@@ -3884,7 +3884,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-bg-alt p-4">
-                  <p className="text-xs font-bold text-label-alternative">{pick(lang, "판정한 비율", "Share judged")}</p>
+                  <p className="text-xs font-bold text-label-alternative">{pick(lang, "판정한 비율", "Share answered")}</p>
                   <p className="text-3xl font-bold text-label-normal leading-none mt-1.5">
                     {thresholdStats.coverage}%
                   </p>
@@ -3896,14 +3896,14 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                         {thresholdStats.total - thresholdStats.judged}장 {holdLabelText(lang)}
                       </>,
                       <>
-                        {thresholdStats.judged}/{thresholdStats.total} judged ·{" "}
+                        {thresholdStats.judged}/{thresholdStats.total} answered ·{" "}
                         {thresholdStats.total - thresholdStats.judged} {holdLabelText(lang)}
                       </>
                     )}
                   </p>
                 </div>
                 <div className="rounded-xl bg-bg-alt p-4">
-                  <p className="text-xs font-bold text-label-alternative">{pick(lang, "판정한 것 중 정확도", "Accuracy among the judged")}</p>
+                  <p className="text-xs font-bold text-label-alternative">{pick(lang, "판정한 것 중 정확도", "Accuracy among the answered")}</p>
                   <p className="text-3xl font-bold text-label-normal leading-none mt-1.5">
                     {thresholdStats.accJudged != null
                       ? `${thresholdStats.accJudged}%`
@@ -3911,8 +3911,8 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   </p>
                   <p className="text-xs text-label-alternative mt-1.5">
                     {thresholdStats.judged > 0
-                      ? pick(lang, "보류한 장은 빼고 매긴 점수예요", "Score excludes the ones held back")
-                      : pick(lang, "전부 보류라 매길 점수가 없어요", "Everything was held back, so there's no score")}
+                      ? pick(lang, "보류한 장은 빼고 매긴 점수예요", "Score excludes the Not sure ones")
+                      : pick(lang, "전부 보류라 매길 점수가 없어요", "Everything was Not sure, so there's no score")}
                   </p>
                 </div>
               </div>
@@ -3922,7 +3922,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                   {pick(
                     lang,
                     "같은 사진·모델에서 기준을 높이면 판정 장수는 같거나 줄어요. 남은 사진의 정확도는 오르거나 내리거나 같을 수 있어요. 높은 분류 점수도 정답을 보장하지 않아요.",
-                    "For the same photos and model, raising the threshold keeps or reduces the judged count. Accuracy among those photos may rise, fall, or stay unchanged. A high model score does not guarantee a correct answer."
+                    "For the same photos and model, raising the threshold keeps or reduces the answered count. Accuracy among those photos may rise, fall, or stay unchanged. A high model score does not guarantee a correct answer."
                   )}
                 </span>
               </p>
@@ -4089,7 +4089,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
       key: "diagnose",
       label: pick(lang, "진단", "Diagnose"),
       title: pick(lang, "진단해 보기", "Try diagnosing"),
-      sub: pick(lang, "내 모델로 새 사진을 판정하고, 결과를 데이터베이스에 쌓아요", "Judge new photos with your model and stack the results in the database"),
+      sub: pick(lang, "내 모델로 새 사진을 판정하고, 결과를 데이터베이스에 쌓아요", "Check new photos with your model and stack the results in the database"),
       content: (
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-7 items-start">
           <div className="space-y-5 min-w-0">
@@ -4104,7 +4104,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       {isRipeness ? <>이어도 이웃 두 단계로 좁혀지면 구간으로, 그것도 안 되면 {holdLabelText(lang)}로 남겨요.</> : <>이면 {holdLabelText(lang)}로 남겨요.</>}
                     </>,
                     <>
-                      Diagnose a random test question or one webcam shot with <b>your model</b>. Below{" "}
+                      Diagnose a random test question or one webcam photo with <b>your model</b>. Below{" "}
                       <b>{HOLD_THRESHOLD}% confidence</b>{" "}
                       {isRipeness ? <>it still gives a range if two neighboring stages cover the answer, otherwise {holdLabelText(lang)}.</> : <>it says {holdLabelText(lang)}.</>}
                     </>
@@ -4119,7 +4119,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                     className="inline-flex items-center gap-2 bg-primary-normal text-label-on-primary font-bold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Leaf className="w-4 h-4 shrink-0" />
-                    {judging ? pick(lang, "판정 중…", "Judging…") : pick(lang, (isRipeness ? "새 딸기 사진 진단하기" : "새 잎 사진 진단하기"), (isRipeness ? "Diagnose a new strawberry photo" : "Diagnose a new leaf photo"))}
+                    {judging ? pick(lang, "판정 중…", "Checking…") : pick(lang, (isRipeness ? "새 딸기 사진 진단하기" : "새 잎 사진 진단하기"), (isRipeness ? "Diagnose a new strawberry photo" : "Diagnose a new leaf photo"))}
                   </button>
 
                   {/* 카메라로 진단 — ② 촬영과 같은 웹캠(startWebcam·camBlocked). 켠 뒤 한 장씩 찍어 진단한다 */}
@@ -4197,7 +4197,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                               : pick(
                                   lang,
                                   `신뢰도 ${lastDiag.confidence}%: ${HOLD_THRESHOLD}% 미만${isRipeness ? "이고 이웃 두 단계로도 좁혀지지 않아" : "이라"} 판정을 보류했어요.`,
-                                  `Confidence ${lastDiag.confidence}%: below ${HOLD_THRESHOLD}%${isRipeness ? " and not narrowed to two neighboring stages" : ""}, so the judgment was held.`
+                                  `Confidence ${lastDiag.confidence}%: below ${HOLD_THRESHOLD}%${isRipeness ? " and not narrowed to two neighboring stages" : ""}, so the answer is Not sure.`
                                 )}
                           </p>
                         </>
@@ -4304,7 +4304,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                       className="inline-flex items-center gap-2 bg-primary-normal text-label-on-primary font-bold text-base px-6 py-3.5 rounded-xl active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Leaf className="w-4 h-4 shrink-0" />
-                      {biasBusy === "test" ? pick(lang, "판정 중…", "Judging…") : pick(lang, "내 모델로 판정하기", "Judge with my model")}
+                      {biasBusy === "test" ? pick(lang, "판정 중…", "Checking…") : pick(lang, "내 모델로 판정하기", "Check with my model")}
                     </button>
                   ) : (
                     <>
@@ -4427,7 +4427,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           AI가 병의 흔적을 보게 돼요.
                         </>,
                         <>
-                          {"Add "}<b>{"healthy leaves shot from many angles"}</b>
+                          {"Add "}<b>{"healthy leaves taken from many angles"}</b>
                           {" to the healthy box. Framing no longer separates the classes, so the AI has to look at signs of disease."}
                         </>
                       )}
@@ -4458,7 +4458,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
                           : evaluating
                           ? pick(lang, "시험 문제 채점 중…", "Grading the test set…")
                           : biasBusy === "test"
-                          ? pick(lang, "새 사진 판정 중…", "Judging the new photos…")
+                          ? pick(lang, "새 사진 판정 중…", "Checking the new photos…")
                           : pick(lang, "다시 학습하고 채점하기", "Train again and grade")}
                       </button>
                     </div>
@@ -4541,10 +4541,10 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
     {
       key: "camera",
       label: pick(lang, "카메라 판정", "Camera check"),
-      title: pick(lang, "카메라로 판정하기", "Judge with the camera"),
+      title: pick(lang, "카메라로 판정하기", "Check with the camera"),
       sub: isRipeness
-        ? pick(lang, "딸기 익음 모델로 열매 사진만 판정해요", "Judge fruit photos with the ripeness model")
-        : pick(lang, "잎 질병 모델로 잎 사진만 판정해요", "Judge leaf photos with the leaf model"),
+        ? pick(lang, "딸기 익음 모델로 열매 사진만 판정해요", "Check fruit photos with the ripeness model")
+        : pick(lang, "잎 질병 모델로 잎 사진만 판정해요", "Check leaf photos with the leaf model"),
       content: (
         <div className="space-y-4">
           <FinalExam key={`exam:${room}:${task}`} room={room} task={task} lang={lang} onBusy={setFinalTesting} onResult={onFinalExam} />
@@ -4622,7 +4622,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
         step={2}
         emoji={<Search className="w-8 h-8 text-label-normal" />}
         title={pick(lang, "AI 전이학습", "AI transfer learning")}
-        sub={pick(lang, "잎 또는 딸기 모델을 골라 학습하고, 그 모델로 카메라 판정을 해요", "Choose a leaf or strawberry model, train it, then judge with that model")}
+        sub={pick(lang, "잎 또는 딸기 모델을 골라 학습하고, 그 모델로 카메라 판정을 해요", "Choose a leaf or strawberry model, train it, then check photos with that model")}
         active={active}
       />
     }>
@@ -4694,7 +4694,7 @@ function TransferStationBody({ chosenTask, onTaskChange }: { chosenTask: TaskKey
             {pick(
               lang,
               "불러온 사진이 없어요. ① 견본 데이터를 다시 불러오고, ② 내 사진도 다시 찍어요.",
-              "No photos are loaded. Load step 1 (Samples) again and reshoot step 2 (My photos)."
+              "No photos are loaded. Load step 1 (Samples) again and retake the photos in step 2 (My photos)."
             )}
           </div>
         )}

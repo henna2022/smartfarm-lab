@@ -75,8 +75,8 @@ const AI_LABEL_EN: Record<string, string> = {
   "병해 의심": "Possible disease",
   "병해 잎": "Diseased leaf",
   "해충 흔적": "Pest signs",
-  "판단보류": "Hold judgment",
-  "판단보류 · 학습 범위 밖": "Hold judgment · outside what it learned",
+  "판단보류": "Not sure",
+  "판단보류 · 학습 범위 밖": "Not sure · outside what it learned",
 };
 
 export function aiLabelText(label: string, lang: Lang): string {
@@ -110,7 +110,7 @@ const NOTE_DISPLAY_EN: Record<string, string> = {
   "열매 감지": "Fruit detected",
   "포기 전체": "Whole plant",
   "스냅샷": "Snapshot",
-  [OUT_OF_SCOPE_LABEL]: "Hold judgment · outside what it learned",
+  [OUT_OF_SCOPE_LABEL]: "Not sure · outside what it learned",
 };
 export function noteDisplay(lang: Lang, note: string): string {
   if (lang !== "en") return aiLabelText(note, lang);
@@ -138,8 +138,8 @@ export function noteDisplay(lang: Lang, note: string): string {
 // Presentation-only sub-step catalogue. Keys and order mirror each existing StepWizard.
 export const WIZARD_LABELS: Record<string, Record<string, readonly [string, string]>> = {
   weather: { guide: ["발급 절차", "Get a key"], editor: [".env 만들기", "Write .env"], live: ["실황 확인", "Live check"] },
-  transfer: { samples: ["견본 데이터", "Samples"], webcam: ["내 사진 찍기", "Shoot your own"], holdout: ["시험 문제", "Test set"], train: ["학습", "Training"], eval: ["시험 평가", "Test evaluation"], quality: ["데이터 실험", "Data experiments"], threshold: ["판단보류 실험", "Hold judgment experiment"], diagnose: ["진단", "Diagnose"], bias: ["편향 찾기", "Find the bias"], python: ["파이썬", "Python"], camera: ["카메라 판정", "Camera check"] },
-  sensor: { power: ["전원", "Power"], board: ["내 보드", "My board"], lcd: ["LCD 이름", "LCD name"], gpio: ["GPIO 탐구", "GPIO explore"], measure: ["측정 실험", "Measurement"], control: ["원격 제어", "Remote control"], detective: ["이상치 탐정", "Outlier detective"], sql: ["SQL 조회", "SQL query"] },
+  transfer: { samples: ["견본 데이터", "Samples"], webcam: ["내 사진 찍기", "My photos"], holdout: ["시험 문제", "Test set"], train: ["학습", "Training"], eval: ["시험 평가", "Test evaluation"], quality: ["데이터 실험", "Data experiments"], threshold: ["판단보류 실험", "Not sure limit"], diagnose: ["진단", "Diagnose"], bias: ["편향 찾기", "Find the bias"], python: ["파이썬", "Python"], camera: ["카메라 판정", "Camera check"] },
+  sensor: { power: ["전원", "Power"], board: ["내 보드", "My board"], lcd: ["LCD 이름", "LCD name"], gpio: ["GPIO 탐구", "GPIO explore"], measure: ["측정 실험", "Measure"], control: ["원격 제어", "Remote control"], detective: ["이상치 탐정", "Outlier detective"], sql: ["SQL 조회", "SQL query"] },
 };
 export function wizardLabel(storageKey: string, key: string, lang: Lang, fallback = key): string {
   const station = storageKey.split(":")[1];

@@ -619,7 +619,7 @@ function SqlSelectStep({
             ) : (
               <>
                 <span>{countExample}</span> counts rows instead of listing
-                them.<br />Type it in the SQL box above and run it, send a few more readings in <b>step 2, Measurement</b>, and count again. A
+                them.<br />Type it in the SQL box above and run it, send a few more readings in <b>step 2, Measure</b>, and count again. A
                 real board does this <b>by itself</b> every few seconds.
               </>
             )
@@ -2693,7 +2693,7 @@ function VirtualSensorLab({
     // ── ② 측정 실험 ──
     {
       key: "measure",
-      label: pick(lang, "측정 실험", "Measurement"),
+      label: pick(lang, "측정 실험", "Measure"),
       title: pick(lang, "측정값 보내기", "Send a reading"),
       sub: pick(
         lang,
