@@ -2,6 +2,7 @@
 
 // ━━━ T-04 오늘 자리 코드표: 학생 주소와 A4 한 장의 절취용 코드 ━━━
 import { useEffect, useState } from "react";
+import { studentHost } from "@/lib/site";
 import { ErrorNote, errorMessage, InstitutionPage, PageTitle, primary, request, type Institution } from "../_ui";
 type Sheet = { day: string; code: string; name: string; codes: { room: number; code: string }[] };
 function Codes({ institution }: { institution: Institution }) {
@@ -20,7 +21,7 @@ function Codes({ institution }: { institution: Institution }) {
       active = false;
     };
   }, [institution.id]);
-  const entry = typeof window !== "undefined" ? `${window.location.host}/k/${sheet?.code ?? institution.code}` : "";
+  const entry = typeof window !== "undefined" ? `${studentHost(window.location.host)}/k/${sheet?.code ?? institution.code}` : "";
   return (
     <>
       <PageTitle title="자리 코드표">
