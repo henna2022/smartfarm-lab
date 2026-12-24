@@ -78,6 +78,8 @@ const routes = async () => ({
   accept: await import("../app/api/v2/invitations/accept/route"),
   testMode: await import("../app/api/v2/teacher/test-mode/route"),
   water: await import("../app/api/v2/teacher/water/route"),
+  classHours: await import("../app/api/v2/teacher/class-hours/route"),
+  tuneLimit: await import("../app/api/v2/teacher/tune-limit/route"),
   kit: await import("../app/api/v2/kit/route"),
   progress: await import("../app/api/v2/progress/route"),
   overview: await import("../app/api/v2/teacher/overview/route"),
@@ -1296,3 +1298,38 @@ test("prep 항목: parts 를 보내면 minutes 는 그 합, 모르는 항목·�
     }
   } finally { db.restore(); }
 });
+
+// 수업 판·검토 제한 시간: 로그인·그 기관 선생님/담당자·값 범위, PATCH 는 그 기관 행 하나로만 나감
+for (const [name, key, bad, good, errName, col] of [
+  ["class-hours", "classHours", [1, 5, "3", 3.5, null], 4, "BAD_HOURS", "class_hours"],
+  ["tune-limit", "tuneLimit", [2, 16, "5", 5.5, null], 15, "BAD_MINUTES", "tune_minutes"],
+] as const) {
+  test(`${name} 쓰기 권한: 로그인 없음 401, 다른 기관·운영자 403, 허용 밖 값 400, 정상은 그 기관 PATCH 만`, async () => {
+    const route = (await routes())[key];
+    const field = name === "class-hours" ? "hours" : "minutes";
+    const db = fakeDb(staffDb());
+    const post = (body: unknown, token?: string) =>
+      route.POST(req(`/api/v2/teacher/${name}`, { method: "POST", body, headers: token ? bearerOf(token) : {} }));
+    const patches = () => db.calls.filter((c) => c.method === "PATCH");
+    try {
+      expect((await post({ institution: A, [field]: good })).status).toBe(401);
+      expect((await post({ institution: A, [field]: good }, "someone-else-token-xxxxxxxx")).status).toBe(401);
+      expect((await post({ institution: A, [field]: good }, "admin-b-token-xxxxxxxxxxxxxx")).status).toBe(403);
+      expect((await post({ institution: A, [field]: good }, "operator-token-xxxxxxxxxxxxx")).status).toBe(403); // 운영자 ×
+      expect((await post({ institution: "bad", [field]: good }, "teacher-a-token-xxxxxxxxxxxx")).status).toBe(403);
+      expect((await post({ [field]: good }, "teacher-a-token-xxxxxxxxxxxx")).status).toBe(403);
+      for (const v of bad) {
+        const r = await post({ institution: A, [field]: v }, "teacher-a-token-xxxxxxxxxxxx");
+        expect(r.status).toBe(400);
+        expect(await r.json()).toEqual({ error: errName });
+      }
+      expect(patches()).toHaveLength(0); // 거절된 요청은 DB 쓰기 없음
+      const ok = await post({ institution: A, [field]: good, class_hours: 9, tune_minutes: 99, id: B }, "admin-a-token-xxxxxxxxxxxxxx");
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).toEqual({ ok: true, [field]: good });
+      expect(patches()).toHaveLength(1);
+      expect(patches()[0].path).toBe(`/rest/v1/institutions?id=eq.${A}`);
+      expect(patches()[0].body).toEqual({ [col]: good });
+    } finally { db.restore(); }
+  });
+}
