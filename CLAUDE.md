@@ -14,7 +14,7 @@ AI 에이전트(Claude, Codex 등)가 이 저장소에서 일할 때 읽는 정�
 
 - `main`에 직접 push하지 않는다. `fix/…`·`refactor/…`·`docs/…`·`test/…` 브랜치에서 PR을 연다.
 - PR 하나에 목적 하나.
-- 머지는 Pickle이 검증한 뒤에 한다. main 머지는 곧 smartfarm-lab.com 운영 배포다.
+- 머지는 henna가 승인한 뒤에 한다(2026-12-16부터 Pickle 검증은 기다리지 않는다). main 머지는 곧 smartfarm-lab.com 운영 배포다.
 - 운영 Vercel 환경변수를 넣거나 바꾸지 않는다. 기관용 기능 시험은 시험 사이트에서 한다.
 - 비밀값(`.env` 값, Supabase 키, PIN)과 학생 개인정보(이름, 연락처, 학번)를 커밋·PR·문서에 쓰지 않는다.
 - `real-lab` 브랜치는 구버전 코드라 지우지 않는다. `proxy.ts`는 Next.js가 직접 부르는 파일이라 지우지 않는다.

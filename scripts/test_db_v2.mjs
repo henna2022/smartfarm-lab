@@ -127,18 +127,25 @@ await check("B 선생님은 A 점수를 못 봄", async () => {
   assert.equal(rows.length, 0);
 });
 
-await check("준비시간: 내 기관에만 기록", async () => {
-  await as("authenticated", UA, `insert into public.prep_logs (institution_id, user_id, minutes) values ('${A}','${UA}',30)`);
-  await rejects(as("authenticated", UA, `insert into public.prep_logs (institution_id, user_id, minutes) values ('${B}','${UA}',30)`), /row-level security/);
-  await rejects(as("authenticated", UA, `insert into public.prep_logs (institution_id, user_id, minutes) values ('${A}','${UB}',30)`), /row-level security/);
+await check("준비시간·설문: 선생님 계정으로는 직접 못 씀(쓰기는 서버만)", async () => {
+  await rejects(as("authenticated", UA, `insert into public.prep_logs (institution_id, user_id, minutes) values ('${A}','${UA}',30)`), /permission/);
+  await rejects(as("authenticated", UA, `insert into public.renewal_surveys (institution_id, user_id, role, intent) values ('${A}','${UA}','teacher',3)`), /permission/);
+  await db.exec(`insert into public.prep_logs (institution_id, user_id, minutes) values ('${A}','${UA}',30)`); // 서버가 쓴 행
 });
-await check("설문: 내 역할로만", () =>
-  rejects(as("authenticated", UA, `insert into public.renewal_surveys (institution_id, user_id, role, intent) values ('${A}','${UA}','admin',4)`), /row-level security/));
 await check("준비 메모·설문: 본인과 운영자만 읽음, 같은 기관 동료는 못 읽음(예전 DB 를 다시 Run 해도)", async () => {
   const UC = "10000000-0000-0000-0000-0000000000c1"; // A 기관의 다른 선생님
   await db.exec(`insert into auth.users values ('${UC}','c@x.kr');
                  insert into public.memberships (user_id, institution_id, role) values ('${UC}','${A}','teacher')`);
-  await as("authenticated", UA, `insert into public.renewal_surveys (institution_id, user_id, role, intent) values ('${A}','${UA}','teacher',3)`);
+  await db.exec(`insert into public.renewal_surveys (institution_id, user_id, role, intent) values ('${A}','${UA}','teacher',3)`);
+  // 2026-11-21 전에 만든 DB 에는 선생님 직접 쓰기·문항 응답 읽기 권한과 정책이 남아 있다. 스키마를 다시 Run 하면 닫혀야 한다
+  await db.exec(`grant insert (institution_id, user_id, log_date, minutes, note, parts), update (minutes, note, parts) on public.prep_logs to authenticated;
+                 grant insert (institution_id, user_id, role, intent, reason) on public.renewal_surveys to authenticated;
+                 grant select on public.assessments to authenticated;
+                 create policy self_insert on public.prep_logs for insert to authenticated with check (user_id = auth.uid());
+                 create policy self_update on public.prep_logs for update to authenticated using (user_id = auth.uid());
+                 create policy self_insert on public.renewal_surveys for insert to authenticated with check (user_id = auth.uid());
+                 create policy member_select on public.assessments for select to authenticated using (public.is_member(institution_id))`);
+  await as("authenticated", UA, `select * from public.assessments`); // 옛 DB 에서는 읽힌다
   // 2026-11-11 전에 만든 DB 에는 기관 전체 읽기 정책이 남아 있다. 스키마를 다시 Run 하면 지워져야 한다
   for (const t of ["prep_logs", "renewal_surveys"]) {
     await db.exec(`create policy member_select on public.${t} for select to authenticated using (public.is_member(institution_id) or public.is_operator())`);
@@ -148,11 +155,11 @@ await check("준비 메모·설문: 본인과 운영자만 읽음, 같은 기관
   for (const t of ["prep_logs", "renewal_surveys"]) {
     assert.deepEqual([await seen(UA, t), await seen(UC, t), await seen(UB, t), await seen(UO, t)], [1, 0, 0, 1], t);
   }
-  // 읽기를 좁혀도 본인 메모 고치기는 그대로 된다
-  await as("authenticated", UA, `update public.prep_logs set minutes = 45 where user_id = '${UA}'`);
-  await as("authenticated", UC, `update public.prep_logs set minutes = 1`); // 동료 행은 보이지 않아 0행
-  const { rows } = await db.query(`select minutes from public.prep_logs where user_id = '${UA}'`);
-  assert.equal(rows[0].minutes, 45);
+  // 다시 Run 한 뒤에는 옛 직접 권한이 모두 닫힌다
+  await rejects(as("authenticated", UA, `update public.prep_logs set minutes = 45 where user_id = '${UA}'`), /permission/);
+  await rejects(as("authenticated", UA, `insert into public.prep_logs (institution_id, user_id, log_date, minutes) values ('${A}','${UA}','2027-01-02',5)`), /permission/);
+  await rejects(as("authenticated", UA, `insert into public.renewal_surveys (institution_id, user_id, role, intent) values ('${A}','${UA}','teacher',4)`), /permission/);
+  await rejects(as("authenticated", UA, `select * from public.assessments`), /permission/);
   await db.exec(`delete from public.memberships where user_id='${UC}'; delete from auth.users where id='${UC}'`);
 });
 
@@ -375,8 +382,10 @@ await check("문항: 같은 회차 같은 방·날짜·단계는 한 번만, 회
 await check("문항: 답 칸 수는 문항 수와 같아야 함", () =>
   rejects(db.exec(`insert into public.assessments (institution_id, room, session_date, phase, answers, correct, total)
                    values ('${A}', 2, '2027-04-10', 'pre', '${ans(7)}', 3, 8)`), /assessments_answers_len/));
-await check("문항: 선생님도 응답 원본은 직접 못 읽고(D2, 서버 집계로만), 학생 키(anon)로는 읽기·쓰기 모두 막힘", async () => {
-  for (const u of [UA, UB]) await rejects(as("authenticated", u, `select * from public.assessments`), /permission/);
+await check("문항: 응답 원본은 서버만 읽음(선생님 계정·학생 키 모두 읽기·쓰기 막힘)", async () => {
+  await rejects(as("authenticated", UB, `select * from public.assessments`), /permission/);
+  await rejects(as("authenticated", UA, `select * from public.assessments`), /permission/); // 5쌍 미만 숨김을 건너뛰지 못하게
+  assert.ok((await db.query(`select 1 from public.assessments where institution_id='${A}'`)).rows.length >= 3);
   await rejects(as("anon", null, `select * from public.assessments`), /permission/);
   await rejects(as("anon", null, `insert into public.assessments (institution_id, room, session_date, phase, answers, correct, total)
                                   values ('${A}', 3, '2027-04-10', 'pre', '${ans(8)}', 8, 8)`), /permission/);
