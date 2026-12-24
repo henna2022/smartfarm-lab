@@ -46,13 +46,13 @@ const COPY = {
     lead: "Your leaf and ripeness models take the same test sheet as every room and compete on score.",
     rules: [
       ["Test sheet", `${LEAF} leaf photos and ${FRUIT} strawberry photos, none of them in the training samples.`],
-      ["Scoring", `Correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}. The ${MAX} points are scaled to 100, shown to two decimal places.`],
-      ["Hold threshold", `Below the threshold confidence the model holds. A held photo it would have got wrong scores ${EXAM_POINTS.hold} instead of ${EXAM_POINTS.wrong}; one it would have got right scores ${EXAM_POINTS.hold} instead of ${EXAM_POINTS.ok}.`],
+      ["Scoring", `Correct ${EXAM_POINTS.ok} · not sure ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}. The ${MAX} points are scaled to 100, shown to two decimal places.`],
+      ["Not sure threshold", `Below the threshold confidence the model says Not sure. A Not sure photo it would have got wrong scores ${EXAM_POINTS.hold} instead of ${EXAM_POINTS.wrong}; one it would have got right scores ${EXAM_POINTS.hold} instead of ${EXAM_POINTS.ok}.`],
       ["Ranking", "You can go as many times as you like. Each room's best score stays on the ranking."],
     ] as [string, string][],
     tuneTitle: "Review my AI",
     tune: (m: number) =>
-      `For ${m} minutes, change the hold threshold, epochs, learning rate and training photos (take more with the camera · add 1-150 reserve photos), retrain, and score on the evaluation photos with the battle rules. The model and threshold with the highest score are used in the battle.`,
+      `For ${m} minutes, change the Not sure threshold, epochs, learning rate and training photos (take more with the camera · add 1-150 reserve photos), retrain, and score on the evaluation photos with the battle rules. The model and threshold with the highest score are used in the battle.`,
     tuneBtn: "Review my AI",
     battleBtn: "Start the battle",
     lockedTitle: "The AI battle is still locked",

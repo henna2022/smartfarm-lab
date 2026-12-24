@@ -257,9 +257,9 @@ test("AI 성능 대결: 채점 서버 502·순위 못 읽음 문구 · 「채점
   await expect(page.getByText("학습한 사진들과 많이 달라 판단하지 않았어요.")).toHaveCount(10);
   await page.getByRole("button", { name: "Switch to English" }).click();
   await expect(page.getByText("Couldn't reach the scoring server. Tell your teacher.")).toBeVisible();
-  await expect(page.getByText("Scoring: correct 10 · hold 7 · wrong 0", { exact: false })).toBeVisible();
+  await expect(page.getByText("Scoring: correct 10 · not sure 7 · wrong 0", { exact: false })).toBeVisible();
   await expect(page.getByText("Couldn't load the ranking.")).toBeVisible();
-  await expect(page.getByText("Too different from the training photos, so the model didn't judge.")).toHaveCount(10);
+  await expect(page.getByText("Too different from the training photos, so the model didn't answer.")).toHaveCount(10);
 });
 
 test("AI 성능 대결: STEP 4 전에는 잠김 · 자리 코드 전·모델이 없으면 시작 못 함 · 375px 가로 넘침 없음 · 접근성 · 정답이 화면 스크립트에 없다", async ({ page }) => {

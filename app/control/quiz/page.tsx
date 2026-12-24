@@ -177,10 +177,10 @@ const QUIZZES_EN: Quiz[] = [
   },
   {
     type: "ox",
-    q: "When the AI diagnosis confidence is below 75%, it's safer for the app to hold judgment instead of stating a firm conclusion.",
+    q: "When the AI diagnosis confidence is below 75%, it's safer for the app to say Not sure instead of giving a firm answer.",
     options: OX,
     answer: "O",
-    explain: "When confidence is low, it's safer to hold off and let a person double-check.",
+    explain: "When confidence is low, it's safer to say Not sure and let a person double-check.",
   },
   {
     type: "ox",
@@ -188,7 +188,7 @@ const QUIZZES_EN: Quiz[] = [
     options: OX,
     answer: "X",
     explain:
-      "If the test questions come from the same samples, they carry the same bias, so only the score looks high. In Find the bias, the AI judged by how the photos were framed, not by the disease.",
+      "If the test questions come from the same samples, they carry the same bias, so only the score looks high. In Find the bias, the AI decided by how the photos were framed, not by the disease.",
   },
   {
     type: "mc",

@@ -94,12 +94,12 @@ export function FinalExam({ room, task, lang, onBusy, onResult }: {
       className="rounded-xl bg-primary-normal text-label-on-primary px-5 py-3 font-bold disabled:opacity-50">
       {busy ? pick(lang, `최종 시험 중 ${progress}/${expected}장`, `Testing ${progress}/${expected}`) : result ? pick(lang, "같은 최종 시험 다시 보기", "Repeat the same final exam") : pick(lang, "최종 시험 시작", "Start final exam")}
     </button>
-    {busy && <p role="status" className="text-sm">{pick(lang, "사진을 불러와 판정하고 있어요. 모든 사진이 끝나야 점수가 저장돼요.", "Loading and judging photos. The score is saved only after every photo finishes.")}</p>}
+    {busy && <p role="status" className="text-sm">{pick(lang, "사진을 불러와 판정하고 있어요. 모든 사진이 끝나야 점수가 저장돼요.", "Loading and checking photos. The score is saved only after every photo finishes.")}</p>}
     {error && <p role="alert" className="text-sm text-red">{error}</p>}
     {result && <div aria-label={pick(lang, "최종 시험 결과", "Final exam result")} className="rounded-xl bg-sub-normal p-4 space-y-2">
       <p className="text-lg font-bold text-label-normal">{pick(lang, `정답 ${result.correct}/${result.total}장 · 분류 정확도 ${result.accuracy}%`, `Correct ${result.correct}/${result.total} · Classification accuracy ${result.accuracy}%`)}</p>
-      <p className="font-bold">{pick(lang, `판단보류 ${result.held}장 · 보류 없이 정답 ${result.automaticCorrect}/${result.total}장`, `On hold ${result.held} · Correct without hold ${result.automaticCorrect}/${result.total}`)}</p>
-      <p className="text-sm">{pick(lang, "분류 정확도는 보류 사진도 가장 높은 점수의 분류로 채점해요. 정답 장수와 판단보류 장수는 겹칠 수 있어요. 이 사진 묶음의 결과이며 실제 농장의 성능을 보장하지 않아요.", "Classification accuracy scores the top class even on held photos, so correct and held counts may overlap. This is a result on this photo set, not a guarantee of farm performance.")}</p>
+      <p className="font-bold">{pick(lang, `판단보류 ${result.held}장 · 보류 없이 정답 ${result.automaticCorrect}/${result.total}장`, `Not sure ${result.held} · Answered and correct ${result.automaticCorrect}/${result.total}`)}</p>
+      <p className="text-sm">{pick(lang, "분류 정확도는 보류 사진도 가장 높은 점수의 분류로 채점해요. 정답 장수와 판단보류 장수는 겹칠 수 있어요. 이 사진 묶음의 결과이며 실제 농장의 성능을 보장하지 않아요.", "Classification accuracy scores the top class even on Not sure photos, so correct and Not sure counts may overlap. This is a result on this photo set, not a guarantee of farm performance.")}</p>
       {result.attempts > 1 && <p className="text-sm">{pick(lang, `같은 모델로 ${result.attempts}회 평가했어요. 독립적인 새 시험이 아니에요.`, `Evaluated this model ${result.attempts} times. This is not a new independent test.`)}</p>}
       {!stored && <p role="alert">{pick(lang, "브라우저 저장이 제한되어 결과는 이 창에만 남아요.", "Browser storage is limited; the result stays in this window only.")}</p>}
     </div>}

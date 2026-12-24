@@ -52,7 +52,7 @@ export function ModelModes({
               id={`model-status-${m.key}`}
               className="sr-only"
             >
-              {exam ? pick(lang, `최종 ${exam.correct}/${exam.total}장 · 보류 ${exam.held}장`, `Final ${exam.correct}/${exam.total} · Hold ${exam.held}`) : acc != null ? pick(lang, `검증 ${acc}% · 최종 시험 전`, `Validation ${acc}% · Final exam pending`) : pick(lang, "모델 없음", "No model")}
+              {exam ? pick(lang, `최종 ${exam.correct}/${exam.total}장 · 보류 ${exam.held}장`, `Final ${exam.correct}/${exam.total} · Not sure ${exam.held}`) : acc != null ? pick(lang, `검증 ${acc}% · 최종 시험 전`, `Validation ${acc}% · Final exam pending`) : pick(lang, "모델 없음", "No model")}
             </span>
           </button>
         );

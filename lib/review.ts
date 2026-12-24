@@ -63,7 +63,7 @@ export const REVIEW: Record<ReviewStep, ReviewItem[]> = {
       q: ["반복(epoch)을 늘렸더니 학습 사진은 더 잘 맞히는데 검증 정확도는 떨어졌다. 무슨 일일까?", "With more epochs it gets the training photos right more often, but validation accuracy drops. What happened?"],
       options: [
         ["사진이 부족해 학습이 아예 안 됐다", "There were too few photos to learn anything"],
-        ["판단보류가 늘었다", "More predictions were held back"],
+        ["판단보류가 늘었다", "The model said Not sure more often"],
         ["컴퓨터가 느려졌다", "The computer slowed down"],
         ["학습 사진만 외우기 시작했다(과적합)", "It started memorising the training photos (overfitting)"],
       ],
@@ -75,7 +75,7 @@ export const REVIEW: Record<ReviewStep, ReviewItem[]> = {
         ["처음 보는 환경에서 찍은 사진도 덜 틀린다", "It makes fewer mistakes on photos from new settings"],
         ["학습이 빨리 끝난다", "Training finishes sooner"],
         ["사진 수를 줄일 수 있다", "You can use fewer photos"],
-        ["판단보류가 없어진다", "Holding back is no longer needed"],
+        ["판단보류가 없어진다", "The model never says Not sure"],
       ],
     },
   ],

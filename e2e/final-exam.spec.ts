@@ -107,7 +107,7 @@ for (const mode of ["leaf", "ripeness"] as const) {
       expect(after).toEqual(result);
     }
     await page.getByRole("button", { name: "Switch to English" }).click();
-    await expect(page.getByRole("region", { name: "Separate final exam" })).toContainText(`On hold ${result.held}`);
+    await expect(page.getByRole("region", { name: "Separate final exam" })).toContainText(`Not sure ${result.held}`);
   });
 }
 

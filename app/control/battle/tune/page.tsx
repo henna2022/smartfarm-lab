@@ -104,7 +104,7 @@ const COPY = {
   en: {
     title: "Review my AI",
     desc: (leaf: number, fruit: number) =>
-      `Scores the evaluation photos (${leaf} leaf · ${fruit} strawberry) with the battle rules: correct ${EXAM_POINTS.ok} · hold ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}, scaled to 100. The model and threshold with the highest score are used in the battle.`,
+      `Scores the evaluation photos (${leaf} leaf · ${fruit} strawberry) with the battle rules: correct ${EXAM_POINTS.ok} · not sure ${EXAM_POINTS.hold} · wrong ${EXAM_POINTS.wrong}, scaled to 100. The model and threshold with the highest score are used in the battle.`,
     left: (t: string) => `Time left ${t}`,
     limit: (m: number) => `Time limit ${m} min`,
     timeUp: "Time is up. Start the battle.",
@@ -112,7 +112,7 @@ const COPY = {
     battle: "Start the battle",
     model: { leaf: "Leaf model", ripeness: "Ripeness model" } as Record<ExamMode, string>,
     settings: "Settings",
-    threshold: "Hold threshold confidence",
+    threshold: "Not sure threshold confidence",
     thrDown: "Lower threshold by 0.1%",
     thrUp: "Raise threshold by 0.1%",
     epochs: "Repetitions (epochs)",
@@ -137,7 +137,7 @@ const COPY = {
     current: "Model used in the battle",
     noModel: "No saved model. Retrain to make one for the battle.",
     score: (s: string) => `${s} / 100 pts`,
-    counts: (a: number, b: number, c: number) => `Correct ${a} · Hold ${b} · Wrong ${c}`,
+    counts: (a: number, b: number, c: number) => `Correct ${a} · Not sure ${b} · Wrong ${c}`,
     last: "This evaluation",
     newBest: "Beat the best score, so it's now the battle model.",
     notBest: "Didn't beat the best score, so the battle model stays the same.",
@@ -146,7 +146,7 @@ const COPY = {
     trainFail: "Training was interrupted. Press it again.",
     evalPhotos: "Evaluation photos",
     photoAlt: (i: number) => `Evaluation photo ${i}`,
-    mark: { ok: "Correct", hold: "Hold", wrong: "Wrong" } as Record<ExamMark, string>,
+    mark: { ok: "Correct", hold: "Not sure", wrong: "Wrong" } as Record<ExamMark, string>,
     log: "Review log",
     th: ["#", "Model", "Threshold", "Score"],
     kind: {

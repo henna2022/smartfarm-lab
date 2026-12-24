@@ -83,8 +83,21 @@ export function getLang(): Lang {
 //   화면 낭독기가 영어 문장을 한국어 음성엔진으로 읽는다 — 알아들을 수 없게 된다.
 //   axe 의 html-has-lang 은 속성이 "있는지"만 보므로 이 어긋남을 잡지 못한다.
 //   React 렌더 밖에서 속성만 바꾸므로 하이드레이션에는 영향이 없다.
+//   탭 이름도 여기서 맞춘다. 제목을 따로 둔 화면(/video)은 건드리지 않는다.
+const TAB_TITLE = { ko: "스마트팜 실습실", en: "Smart Farm Lab" } as const; // ko 는 app/layout.tsx metadata.title 과 같아야 한다
 function syncDocumentLang(l: Lang) {
-  if (typeof document !== "undefined") document.documentElement.lang = l;
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = l;
+  syncTabTitle();
+  // Next 는 metadata 의 <title> 을 마운트 뒤나 화면 이동 때 다시 넣으므로, <head> 가 바뀔 때마다 맞춘다
+  if (titleWatched) return;
+  titleWatched = true;
+  new MutationObserver(syncTabTitle).observe(document.head, { childList: true, subtree: true, characterData: true });
+}
+let titleWatched = false;
+function syncTabTitle() {
+  const want = TAB_TITLE[getLang()];
+  if (document.title !== want && (document.title === TAB_TITLE.ko || document.title === TAB_TITLE.en)) document.title = want;
 }
 
 export function setLang(l: Lang) {
