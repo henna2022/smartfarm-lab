@@ -30,6 +30,40 @@
   background: rgb(17 17 17 / 0.88);
 }
 
+/* 조작 줄(높이 56px) 바로 위. 화면 아래쪽에 마우스를 대면 뜬다 */
+.seek {
+  position: absolute;
+  inset: auto 0 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 0;
+  background: rgb(17 17 17 / 0.88);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stage[data-seek="true"] .seek,
+.seek:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.seek input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-dark-accent-light);
+  cursor: pointer;
+}
+
+.seek input:focus-visible {
+  outline: 2px solid var(--color-dark-accent-light);
+  outline-offset: 2px;
+}
+
 .stage[data-idle="true"]:not(:focus-within) {
   cursor: none;
 }
