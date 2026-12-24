@@ -431,13 +431,23 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
     streamRef.current = null;
     setCam("off");
   }, []);
+  const camOkRef = useRef(true); // 화면에 있고 활성·잠금 아님
+  const startingRef = useRef(false);
   const startCam = async () => {
+    if (streamRef.current || startingRef.current) return;
+    startingRef.current = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      if (!camOkRef.current) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        return;
+      }
       streamRef.current = stream;
       setCam("on");
     } catch {
       setCam("error");
+    } finally {
+      startingRef.current = false;
     }
   };
   useEffect(() => {
@@ -445,9 +455,15 @@ function ModelLab({ room, mode, c, lang, active, locked }: { room: string; mode:
   }, [cam]);
   // 탭을 옮기거나 시간이 끝나거나 화면을 떠나면 카메라를 끈다
   useEffect(() => {
+    camOkRef.current = active && !locked;
     if ((!active || locked) && streamRef.current) stopCam();
   }, [active, locked, stopCam]);
-  useEffect(() => stopCam, [stopCam]);
+  useEffect(() => {
+    return () => {
+      camOkRef.current = false;
+      stopCam();
+    };
+  }, [stopCam]);
 
   const capture = async (label: number) => {
     const video = videoRef.current;

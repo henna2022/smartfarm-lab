@@ -125,7 +125,10 @@ export function CameraJudge({
     return () => clearTimeout(t);
   }, [cam, camReady]);
 
+  const startingRef = useRef(false);
   const startCam = async () => {
+    if (streamRef.current || startingRef.current) return;
+    startingRef.current = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
       if (!aliveRef.current) {
@@ -138,6 +141,8 @@ export function CameraJudge({
       setCam("on");
     } catch {
       setCam("error");
+    } finally {
+      startingRef.current = false;
     }
   };
   const attachVideo = (el: HTMLVideoElement | null) => {
