@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Route } from "@playwright/test";
 import {
   openVirtualSensorLab, lockRoom, ROOM, STATE_KEY, seededState, passWebcamStep,
   REAL_DEVICE_ID, deviceRow, freshReadings, enableTestMode, blockWrites, stationDone, skipWithoutTestSecret, eduBuildConfigured,
@@ -1618,6 +1618,20 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     await expect(sqlInput).toHaveValue(brokenSql);
   });
 
+  test("4b-0. STEP 3 실물 모드: 응답이 조회 주기(2초)보다 느린 교실에서도 첫 측정값이 뜨고 다음으로 간다", async ({ page }) => {
+    await lockRoom(page);
+    await page.route("**/rest/v1/sensor_readings**", async (route) => {
+      await new Promise((r) => setTimeout(r, 3500));
+      await route.fulfill({ json: freshReadings() }).catch(() => {});
+    });
+    await page.route("**/rest/v1/devices**", (route) => route.fulfill({ json: [deviceRow()] }));
+    await page.goto("/control/sensor");
+    const realBadge = page.getByText("실물 모드");
+    await expect(realBadge.or(page.getByRole("button", { name: /전원 (켜|끄)기/ })).first()).toBeVisible({ timeout: 30_000 });
+    test.skip(!(await realBadge.isVisible()), "교육용 Supabase 환경변수 미설정 빌드");
+    await expect(page.getByRole("button", { name: "다음" })).toBeEnabled({ timeout: 15_000 });
+  });
+
   test("4b. STEP 3 실물 모드 — SQL 콘솔 엄격 검사(세미콜론·컬럼·남의 보드 거부, 소문자 키워드 허용)와 정상 실행·GPIO 채점", async ({
     page,
   }) => {
@@ -1898,6 +1912,28 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     board.cmdAt = null;
     await expect(pumpStatus(page)).toContainText("명령이 취소돼 물을 주지 않았어요", { timeout: 10_000 });
     await expect(pumpStatus(page)).not.toContainText("급수를 마쳤어요");
+    expect(pumpSends).toHaveLength(1);
+  });
+
+  test("4e-4. STEP 3 ⑤ 물 주기: 누르기 전에 출발한 조회가 누른 뒤에 옛 값으로 도착해도 버튼이 풀리지 않는다", async ({ page }) => {
+    const { pumpSends } = await openPumpStep(page, { noPress: true });
+    let hold: () => void = () => {}, held = false;
+    const gate = new Promise<void>((r) => { hold = r; });
+    await page.route("**/rest/v1/devices**", async (route) => {
+      if (held) return route.fallback();
+      held = true;
+      await gate;
+      await route.fulfill({ json: [deviceRow({ pump_on: false, lcd_name: "HANA", cmd_at: null })] });
+    });
+    await expect.poll(() => held, { timeout: 10_000 }).toBe(true);
+    const late = page.waitForResponse("**/rest/v1/devices**");
+    await page.getByRole("button", { name: "물 주기 (펌프 10초)" }).click();
+    await expect(page.getByRole("button", { name: "급수 중… (10초)" })).toBeDisabled();
+    hold();
+    await late;
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("button", { name: "급수 중… (10초)" })).toBeDisabled();
+    await expect(pumpStatus(page)).not.toContainText("취소");
     expect(pumpSends).toHaveLength(1);
   });
 
@@ -2339,6 +2375,19 @@ test.describe("스마트팜 실습실 회귀 스모크", () => {
     ).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("button", { name: "AI 엔진 다시 받기" })).toBeEnabled();
     await expect(page.getByText("AI 엔진 준비 중", { exact: false })).toHaveCount(0);
+  });
+
+  // 느릴 뿐 멈추지 않은 자리에서 안내대로 누르면 받던 것을 버리고 처음부터 받아, 누를수록 끝나지 않았다(2026-12-24 모의 운영 10Mbps)
+  test("13c-2. STEP 2: 「AI 엔진 다시 받기」를 눌러도 먼저 받던 것이 끝나면 바로 이어진다", async ({ page }) => {
+    test.setTimeout(120_000);
+    await lockRoom(page);
+    const held: Route[] = [];
+    await page.route("**/models/**/*.bin", (route) => { held.push(route); });
+    await page.goto("/control/transfer");
+    await page.getByRole("button", { name: "AI 엔진 다시 받기" }).click({ timeout: 60_000 });
+    await expect.poll(() => held.length).toBe(2); // 다시 받기도 실제로 새로 요청한다
+    await held[0].continue(); // 먼저 받던 것만 끝난다
+    await expect(page.getByRole("button", { name: "건강한 잎 견본 불러오기" })).toBeEnabled({ timeout: 20_000 });
   });
 
   // ① 내 사진 올리기도 ② 촬영과 같은 견본 거르기(captureGate)를 거친다 — 견본과 너무 다른 사진(여기서는 교실

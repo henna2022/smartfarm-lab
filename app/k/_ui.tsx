@@ -13,17 +13,28 @@ export function useInstitution(code: string) {
   const [state, setState] = useState<{ inst: Institution | null; error: string }>({ inst: null, error: "" });
   useEffect(() => {
     let active = true;
-    fetch(`/api/v2/institution?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(10_000) })
-      .then(async (r) => {
-        if (!r.ok) throw new Error();
-        const inst = (await r.json()) as Institution;
-        if (active) setState({ inst, error: "" });
-      })
-      .catch(() => {
-        if (active) setState({ inst: null, error: "기관 주소를 다시 확인해 주세요." });
-      });
+    let timer: ReturnType<typeof setTimeout>;
+    // 주소가 틀린 것은 404 뿐이다. 요청 제한·끊김·서버 오류는 주소 탓이 아니므로 스스로 다시 묻는다
+    const load = () =>
+      fetch(`/api/v2/institution?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(10_000) })
+        .then(async (r) => {
+          if (r.status === 404) {
+            if (active) setState({ inst: null, error: "기관 주소를 다시 확인해 주세요." });
+            return;
+          }
+          if (!r.ok) throw new Error();
+          const inst = (await r.json()) as Institution;
+          if (active) setState({ inst, error: "" });
+        })
+        .catch(() => {
+          if (!active) return;
+          setState({ inst: null, error: "연결하지 못했습니다. 이 화면을 그대로 두면 다시 연결합니다." });
+          timer = setTimeout(load, 3000 + Math.random() * 2000); // 25대가 한꺼번에 다시 묻지 않게 흩는다
+        });
+    void load();
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [code]);
   return state;

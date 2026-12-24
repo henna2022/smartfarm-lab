@@ -130,27 +130,33 @@ const thresholds = new WeakMap<tf.LayersModel, number>();
 
 // ━━━ 특징 추출기 (앱 전체에서 1회만 로드) ━━━
 let extractorPromise: Promise<tf.GraphModel> | null = null;
+let slowExtractor: Promise<tf.GraphModel> | null = null; // 「다시 받기」를 눌렀을 때 아직 받고 있던 것
+
+async function fetchExtractor(): Promise<tf.GraphModel> {
+  await tf.ready(); // WebGL 불가 PC 는 자동으로 CPU 백엔드 폴백
+  const model = await tf.loadGraphModel(MODEL_URL);
+  // 워밍업 1회 — 첫 학생 클릭에서 셰이더 컴파일 지연이 없도록
+  tf.tidy(() => model.predict(tf.zeros([1, IMG_SIZE, IMG_SIZE, 3])));
+  return model;
+}
 
 export function loadExtractor(): Promise<tf.GraphModel> {
   if (!extractorPromise) {
-    extractorPromise = (async () => {
-      await tf.ready(); // WebGL 불가 PC 는 자동으로 CPU 백엔드 폴백
-      const model = await tf.loadGraphModel(MODEL_URL);
-      // 워밍업 1회 — 첫 학생 클릭에서 셰이더 컴파일 지연이 없도록
-      tf.tidy(() => model.predict(tf.zeros([1, IMG_SIZE, IMG_SIZE, 3])));
-      return model;
-    })().catch((e) => {
-      extractorPromise = null; // 실패 시 다음 호출에서 재시도 가능
+    // 먼저 끝나는 쪽을 쓴다. ponytail: 진 쪽 모델은 메모리에 남는다(약 3MB, 다시 누른 PC 만)
+    const mine: Promise<tf.GraphModel> = (slowExtractor ? Promise.any([slowExtractor, fetchExtractor()]) : fetchExtractor()).catch((e) => {
+      if (extractorPromise === mine) extractorPromise = null; // 실패 시 다음 호출에서 재시도 가능
       throw e;
     });
+    extractorPromise = mine;
   }
   return extractorPromise;
 }
 
-/** 캐시된 로딩 약속을 버린다 — 다음 loadExtractor() 가 처음부터 다시 받는다.
- *  교실 AP 에서 15대가 동시에 2.7MB 를 받다 한 대가 멈춰 서는 자리를 위한 재시도용.
- *  (멈춘 fetch 자체는 브라우저가 정리한다 — 여기서는 새 시도를 막지 않는 것이 목적이다) */
+/** 새로 하나 더 받게 한다. 받던 것은 버리지 않고, 다음 loadExtractor() 가 둘 중 먼저 끝나는 쪽을 쓴다.
+ *  교실 AP 에서 여러 대가 동시에 2.7MB 를 받다 한 대가 멈춰 서는 자리를 위한 재시도용.
+ *  느릴 뿐 멈추지 않은 자리에서 받던 것을 버리면, 안내대로 누를 때마다 처음부터라 끝나지 않는다(2026-12-24 모의 운영). */
 export function resetExtractor() {
+  slowExtractor = extractorPromise;
   extractorPromise = null;
 }
 

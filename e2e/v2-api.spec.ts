@@ -47,7 +47,9 @@ function fakeDb(handler: Handler = () => undefined) {
         const code = url.searchParams.get("code")?.replace("eq.", "");
         const id = url.searchParams.get("id")?.replace("eq.", "");
         out = Object.values(INST).filter((i) => i.code === code || i.id === id);
-      } else out = [];
+      } else if (c.method !== "GET" && url.pathname.startsWith("/rest/v1/") && !url.pathname.includes("/rpc/") && !new Headers(init?.headers).get("prefer")?.includes("return=representation"))
+        return new Response(null, { status: c.method === "POST" ? 201 : 204 }); // PostgREST 기본값(return=minimal)은 본문이 비어 있다
+      else out = [];
     }
     if (out instanceof Response) return out;
     return new Response(JSON.stringify(out), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -878,6 +880,16 @@ test("새 API: 요청 제한 초과는 RATE_LIMITED 429, 데이터 쓰기 없음
       expect(await r.json()).toEqual({ error: "RATE_LIMITED" });
     }
     expect(db.calls.some((c) => /room_progress|room_process|prep_logs|renewal_surveys|assessments/.test(c.path))).toBe(false);
+  } finally { db.restore(); }
+});
+
+test("기관 조회: 공인 IP 하나를 쓰는 교실 40자리가 1분 안에 세 화면씩 지나가도 막지 않는다", async () => {
+  const { GET } = await import("../app/api/v2/institution/route");
+  let max = 0;
+  const db = fakeDb((c) => { if (c.path === "/rest/v1/rpc/rate_limit") max = (c.body as { p_max: number }).p_max; });
+  try {
+    expect((await GET(req("/api/v2/institution?code=hana"))).status).toBe(200);
+    expect(max).toBeGreaterThanOrEqual(40 * 3);
   } finally { db.restore(); }
 });
 

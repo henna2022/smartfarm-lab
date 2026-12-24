@@ -85,12 +85,10 @@ export async function submit(phase: Phase, answers: number[]): Promise<void> {
   const body = JSON.stringify({ phase, set: ITEM_SET, answers, run: run ?? undefined });
   safeSet(done, "1");
   safeRemove(draft);
-  try {
-    if (settled((await post(body)).status)) return;
-  } catch {
-    /* 아래에서 보관 */
-  }
-  safeSet(pending, body);
+  safeSet(pending, body); // 답을 기다리는 동안 창을 닫아도 남게 먼저 둔다
+  await flushPending();
+  // 사후 문항은 수업 끝이라 「다음에 화면을 열 때」가 없을 수 있다. 이 화면이 열려 있는 동안 몇 번 더 보낸다
+  for (const sec of [5, 15, 30, 60]) setTimeout(() => void flushPending(), sec * 1000);
 }
 
 export async function flushPending(): Promise<void> {
@@ -99,7 +97,7 @@ export async function flushPending(): Promise<void> {
     const body = k && safeGet(k);
     if (!k || !body) continue;
     try {
-      if (settled((await post(body)).status)) safeRemove(k);
+      if (settled((await post(body)).status) && safeGet(k) === body) safeRemove(k); // 그새 다음 회차 답이 들어왔으면 남긴다
     } catch {
       /* 다음 기회에 */
     }

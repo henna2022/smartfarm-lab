@@ -2,11 +2,20 @@ import { PREPARE_PYTHON, SCORING_PYTHON, TRAIN_PYTHON, EVALUATE_PYTHON, TEST_PYT
 
 import { EXPORT_MODEL_PYTHON, RESTORE_MODEL_PYTHON } from "@/lib/personal/python-model";
 
+// 학습 런타임은 STEP 2 와 같은 셀프호스팅(public/pyodide)을 쓴다. 학교망이 외부 CDN 을 막아도 4시간판 「파이썬」 단계가 멈추지 않는다.
+//   모델 저장·불러오기(개인 학습에만 있음)에 쓰는 cloudpickle 하나만 CDN 에서 받는다.
+const CLOUDPICKLE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/cloudpickle-3.1.2-py3-none-any.whl";
+
 export function GET() {
   const source = `
 let py;
 let trained = false;
 let busy = false;
+const boot = async () => {
+  const { loadPyodide } = await import('/pyodide/pyodide.mjs');
+  const base = new URL('/pyodide/', self.location.href).href;
+  return loadPyodide({ indexURL: base, packageBaseUrl: base });
+};
 self.onmessage = async ({ data }) => {
   if (busy) return;
   busy = true;
@@ -15,9 +24,8 @@ self.onmessage = async ({ data }) => {
   try {
     if (data.action === 'train') {
       trained = false;
-      self.postMessage({ type: 'status', text: 'Python과 NumPy를 준비하고 있어요. 첫 실행은 인터넷 연결이 필요해요.' });
-      const { loadPyodide } = await import('https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.mjs');
-      py = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v314.0.7/full/' });
+      self.postMessage({ type: 'status', text: 'Python과 NumPy를 준비하고 있어요. 첫 실행은 조금 걸려요.' });
+      py = await boot();
       py.setStdout({ batched: log }); py.setStderr({ batched: log });
       await py.loadPackage('numpy');
       py.globals.set('dataset_json', JSON.stringify({ trainX: data.dataset.trainX, trainY: data.dataset.trainY }));
@@ -33,10 +41,9 @@ self.onmessage = async ({ data }) => {
     } else if (data.action === 'restore') {
       trained = false;
       self.postMessage({ type: 'status', text: '저장한 모델의 실행 환경을 준비하고 있어요. 재학습하지 않아요.' });
-      const { loadPyodide } = await import('https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.mjs');
-      py = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v314.0.7/full/' });
+      py = await boot();
       py.setStdout({ batched: log }); py.setStderr({ batched: log });
-      await py.loadPackage(['numpy', 'cloudpickle']);
+      await py.loadPackage(['numpy', '${CLOUDPICKLE}']);
       await py.runPythonAsync(${JSON.stringify(SCORING_PYTHON)});
       py.globals.set('model_json', JSON.stringify(data.predictor));
       const result = await py.runPythonAsync(${JSON.stringify(RESTORE_MODEL_PYTHON)}, { filename: 'restore_model.py' });
@@ -45,7 +52,7 @@ self.onmessage = async ({ data }) => {
     } else if (data.action === 'save') {
       if (!trained) throw new Error('먼저 모델을 학습하거나 불러와 주세요.');
       py.setStdout({ batched: log }); py.setStderr({ batched: log });
-      await py.loadPackage('cloudpickle');
+      await py.loadPackage('${CLOUDPICKLE}');
       const result = await py.runPythonAsync(${JSON.stringify(EXPORT_MODEL_PYTHON)}, { filename: 'save_model.py' });
       self.postMessage({ type: 'exported', result: JSON.parse(result) });
     } else {
@@ -62,6 +69,6 @@ self.onmessage = async ({ data }) => {
 };`;
   return new Response(source, { headers: {
     "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'none'; script-src https://cdn.jsdelivr.net 'wasm-unsafe-eval' 'unsafe-eval'; connect-src https://cdn.jsdelivr.net; worker-src 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'none'",
   } });
 }

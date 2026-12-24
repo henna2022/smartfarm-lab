@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Lightbulb, Fan, Droplets, RadioTower, FlaskConical, RotateCcw, Bot } from "lucide-react";
 import { useRoom, useRoomState, safeGet, safeSet, safeRemove } from "@/lib/sim";
-import { eduConfigured, DeviceApiError, teacherOnlyText, pumpRefusalText } from "@/lib/eduSupabase";
+import { askBoard, eduConfigured, DeviceApiError, teacherOnlyText, pumpRefusalText } from "@/lib/eduSupabase";
 import {
   AUTO_DEFAULTS,
   AUTO_PUMP_COOLDOWN_MS,
@@ -59,7 +59,7 @@ export default function AutoStationPage() {
       return;
     }
     try {
-      const { readings } = await fetchAutoState(deviceId);
+      const { readings } = await askBoard(() => fetchAutoState(deviceId));
       const fresh = readings[0] != null && readingAgeSec(readings[0].created_at) <= FRESH_SEC;
       setWhy("quiet");
       setMode(fresh ? "real" : "virtual");
@@ -189,6 +189,8 @@ function AutoLab({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const done = state.stations.auto.active;
   const changedTh = useRef(false); // 기준값을 바꿔 저장한 적이 있나 (완료 조건의 절반)
+  const unsure = useRef<Partial<AutoSettings> | null>(null); // 저장을 보냈지만 답을 못 받은 값
+  const storedRef = useRef<(next: AutoSettings, patch: Partial<AutoSettings>) => void>(() => {});
   const [now, setNow] = useState(() => Date.now());
   const battleOpen = useTestMode() || done;
 
@@ -204,6 +206,9 @@ function AutoLab({
         if (device) {
           const s: AutoSettings = { auto_on: device.auto_on, light_th: device.light_th, hum_th: device.hum_th, soil_th: device.soil_th };
           setSaved(s);
+          // 답은 늦었어도 보드에는 저장됐으면 저장으로 친다. 그냥 두면 「다시 눌러 주세요」인데 바뀐 칸이 없어 단추가 꺼진다
+          const sent = unsure.current;
+          if (sent && (Object.keys(sent) as (keyof AutoSettings)[]).every((k) => sent[k] === s[k])) storedRef.current(s, sent);
           if (!loaded.current) {
             loaded.current = true;
             setDraft(s);
@@ -281,34 +286,45 @@ function AutoLab({
   const changedKeys = (Object.keys(draft) as (keyof AutoSettings)[]).filter((k) => draft[k] !== saved[k]);
   const dirty = changedKeys.length > 0;
 
+  const stored = (next: AutoSettings, patch: Partial<AutoSettings>) => {
+    unsure.current = null;
+    setSaved(next);
+    // 체험 보드도 펌웨어처럼 자동화를 껐다 켜면 연속 급수 횟수를 다시 센다(firmware/src/main.cpp pollControl AUTO 바뀜)
+    if (next.auto_on !== sim.current.saved.auto_on) sim.current.act = { ...sim.current.act, runs: 0 };
+    sim.current.saved = next;
+    if (Object.keys(patch).some((k) => k !== "auto_on")) changedTh.current = true;
+    if (changedTh.current && next.auto_on && !done) {
+      markAutoDone(room, next);
+    }
+    setMsg({
+      ok: true,
+      text: !next.auto_on
+        ? pick(lang, "저장했어요. 자동화는 꺼져 있어요.", "Saved. Automation is off.")
+        : real && !oldFw
+          ? pick(lang, "저장했어요. 몇 초 안에 보드가 반응해요.", "Saved. The board reacts within a few seconds.")
+          : pick(lang, "저장했어요.", "Saved."),
+    });
+  };
+  useEffect(() => {
+    storedRef.current = stored;
+  });
+
   const save = async () => {
     // 바뀐 칸만 보낸다 — 수업 밖 잠금(EDU_PUMP_LOCK)에서도 「자동화 끄기」 하나는 통하게
     const patch = Object.fromEntries(changedKeys.map((k) => [k, draft[k]])) as Partial<AutoSettings>;
     setSaving(true);
     setMsg(null);
+    unsure.current = null;
     try {
       let next: AutoSettings = { ...saved, ...patch };
       if (real) {
         const row = await saveAuto(deviceId, patch);
         if (row) next = { auto_on: row.auto_on, light_th: row.light_th, hum_th: row.hum_th, soil_th: row.soil_th };
       }
-      setSaved(next);
-      // 체험 보드도 펌웨어처럼 자동화를 껐다 켜면 연속 급수 횟수를 다시 센다(firmware/src/main.cpp pollControl AUTO 바뀜)
-      if (next.auto_on !== sim.current.saved.auto_on) sim.current.act = { ...sim.current.act, runs: 0 };
-      sim.current.saved = next;
-      if (changedKeys.some((k) => k !== "auto_on")) changedTh.current = true;
-      if (changedTh.current && next.auto_on && !done) {
-        markAutoDone(room, next);
-      }
-      setMsg({
-        ok: true,
-        text: !next.auto_on
-          ? pick(lang, "저장했어요. 자동화는 꺼져 있어요.", "Saved. Automation is off.")
-          : real && !oldFw
-            ? pick(lang, "저장했어요. 몇 초 안에 보드가 반응해요.", "Saved. The board reacts within a few seconds.")
-            : pick(lang, "저장했어요.", "Saved."),
-      });
+      stored(next, patch);
     } catch (e) {
+      // 서버가 거절한 것(403·409·429)은 저장되지 않은 것이 분명하다. 답을 못 받았거나 DB 답이 늦은 502 만 다시 본다
+      if (real && (!(e instanceof DeviceApiError) || e.code === "UPSTREAM_ERROR" || e.code === "FETCH_FAILED")) unsure.current = patch;
       setMsg({ ok: false, text: saveErrorText(e, lang) });
     } finally {
       setSaving(false);
