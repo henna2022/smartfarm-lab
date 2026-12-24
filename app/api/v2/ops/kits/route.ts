@@ -6,6 +6,7 @@ import { newSecret, sha256 } from "../../../../../lib/server/v2/secret";
 // O-02 키트 등록·보정(FR-R2-04, R5-01): 운영자만.
 //   POST  { institution, spare?: 0~5 (기본 2) } → <기관코드>-01 ~ -<방 수> 를 방 1~N 에, 그 뒤 번호를 예비(방 없음)로 한 번에 만든다.
 //          이미 있는 키트는 건드리지 않는다(여러 번 눌러도 같다)
+//          새 키트는 잠긴 채로 생긴다(DB 트리거 devices_lock_new). 공개 키로는 보이지 않고, 아래 newKey 로 키를 발급해야 말한다
 //   PATCH { id, room?: 1~방 수 | null, pumpRunMs?, soilDryRaw?, soilWetRaw?, newKey?: true }
 //          방을 옮기면 그 방에 있던 키트는 예비(방 없음)로 돌린다 — 예비 키트 교체(R5 「5분 안에」).
 //          옮기기는 DB 함수 assign_kit 한 번(한 트랜잭션)이라 중간에 실패해도 방이 비지 않고, 빠지는 키트의 자동화·명령은 꺼진다
