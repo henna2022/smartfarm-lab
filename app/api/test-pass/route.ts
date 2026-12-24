@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { kitCookie, testKitCode, testKitToken } from "@/lib/personal/server";
 import { institutionByCode, overLimit } from "@/lib/server/v2/db";
 import { fail, guarded, json, precheck, readBody } from "@/lib/server/v2/http";
+import { clientIp } from "@/lib/rateLimit";
 import { roomAuthReady, signRoomToken, signTestMode, TEST_COOKIE, TEST_MODE_MS } from "@/lib/server/v2/roomAuth";
 
 // ━━━ test.smartfarm-lab.com 팀 시험 입장(2026-11-15 본인 「번호 다 찾을 필요 없이 모든 화면」, 팀 비번 한 번) ━━━
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
   if (!roomAuthReady()) return fail("NO_SECRET", 503);
   const body = await readBody(req);
   return guarded(async () => {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+    const ip = clientIp(req);
     if (await overLimit(`test-pass:${digest(ip).toString("hex").slice(0, 16)}`, 60, 5)) return fail("RATE_LIMITED", 429);
     if (typeof body.password !== "string" || !timingSafeEqual(digest(body.password), digest(pass))) return fail("BAD_PASSWORD", 403);
 
