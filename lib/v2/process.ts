@@ -143,10 +143,13 @@ export const sqlFailCode = rule([
   ["comma", /콤마|comma/i], // 시연 수업에서 가장 많던 오류라 띄어쓰기와 따로 센다(설계안 14-3)
   ["bracket", /COUNT\(\*\) 형태|as COUNT\(\*\)/],
   ["spacing", /표기 약속|빈칸|space/i],
+  // 아래 둘은 문장 속 다른 낱말(이름·핀·board·WHERE·LIMIT)에 먼저 걸리지 않게 앞에 둔다
+  ["where_col", /보드를 가리키는 칸은|the board column is|WHERE 다음에는 (id|device_id)가|id should come after WHERE/],
+  ["value", /핀만 시험|핀 번호는 숫자로|only try pins|pin number as digits|LIMIT은|LIMIT as/],
   ["device", /내 보드|board/i],
   ["table", /테이블|table/i],
   ["where", /WHERE/],
   ["keyword", /명령|다음에는 (ORDER|BY|DESC|LIMIT|FROM|SET)|command|SELECT|UPDATE|ORDER|LIMIT|FROM/i],
-  ["column", /컬럼|핀|만 바꿀|column|pin/i],
+  ["column", /컬럼|핀|만 바꿀|only change|column|pin/i],
   ["value", /숫자|이름|number|name|value/i],
 ]);

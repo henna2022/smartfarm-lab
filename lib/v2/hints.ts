@@ -84,6 +84,20 @@ export const SQL_HINTS: Record<string, Hint[]> = {
     ["값 뒤에 WHERE 가 있는지, 그 뒤가 「칸 = 값」 모양인지 봐요.", "Check that WHERE follows the value and is followed by 'column = value'."],
     ["예: ... SET color = 'red' WHERE id = 'pot-03';", "Example: ... SET color = 'red' WHERE id = 'pot-03';"],
   ],
+  where_col: [
+    [
+      "WHERE 바로 뒤에는 줄을 고를 때 쓰는 칸 이름이 와요. 보드를 가리키는 칸 이름은 표마다 달라요.",
+      "Right after WHERE comes the column used to pick a row. The column that names the board differs from table to table.",
+    ],
+    [
+      "WHERE 바로 뒤 칸 이름을 봐요. UPDATE 나 FROM 뒤에 쓴 표에 있는, 보드를 가리키는 칸이어야 해요.",
+      "Check the column name right after WHERE. It must be the board column of the table you wrote after UPDATE or FROM.",
+    ],
+    [
+      "예: 화분 표(pots)는 WHERE id = 'pot-03', 물 준 기록 표(waterings)는 WHERE pot_id = 'pot-03'",
+      "Example: the pots table uses WHERE id = 'pot-03', the waterings table uses WHERE pot_id = 'pot-03'",
+    ],
+  ],
   keyword: [
     [
       "명령어 순서가 정해져 있어요. UPDATE 표 SET 칸 = 값 WHERE ..., SELECT 칸 FROM 표 WHERE ...",
@@ -104,9 +118,18 @@ export const SQL_HINTS: Record<string, Hint[]> = {
     ["예: SET color = ... 처럼 칸 이름 하나만 써요.", "Example: write just one column name, like SET color = ..."],
   ],
   value: [
-    ["값은 칸에 넣을 내용이에요. 글자는 따옴표 안에, 숫자는 그대로 써요.", "The value is what goes in the column. Text inside quotes, numbers as they are."],
-    ["화면 설명에 적힌 값의 규칙(글자 수, 고를 수 있는 숫자)을 다시 봐요.", "Re-read the rules for the value on screen (length, which numbers are allowed)."],
-    ["예: 이름은 영문·숫자로 'HANA', 핀은 목록에 있는 숫자로 26", "Example: a name in letters and digits like 'HANA', a pin as a listed number like 26"],
+    [
+      "글자 값은 따옴표 안에, 숫자 값은 그대로 써요. 이름, 핀 번호, LIMIT 숫자는 쓸 수 있는 값이 정해져 있어요.",
+      "Text values go inside quotes, numbers as they are. Names, pin numbers and the LIMIT number each have a set of allowed values.",
+    ],
+    [
+      "오류 문장이 말한 값을 봐요. 핀은 화면의 「시험할 수 있는 핀」 목록에 있는 번호, LIMIT은 1~20 사이 숫자, 이름은 영문·숫자 16자까지예요.",
+      "Check the value the message points to. A pin must be in the 'Pins you can try' list on screen, LIMIT must be 1 to 20, a name can be up to 16 letters and digits.",
+    ],
+    [
+      "예: 이름은 영문·숫자로 'HANA', 핀은 목록에 있는 숫자로 26, 개수는 LIMIT 3",
+      "Example: a name in letters and digits like 'HANA', a pin as a listed number like 26, a row count like LIMIT 3",
+    ],
   ],
   other: [
     ["위 「SQL 문장의 뼈대」 카드와 내 문장을 낱말 하나씩 맞대어 봐요.", "Compare your statement with the 'shape of a SQL statement' card word by word."],
