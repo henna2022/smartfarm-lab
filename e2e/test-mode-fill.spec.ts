@@ -115,6 +115,34 @@ test("A. 정답표 검사기 통과 — TEST_ANSWERS 전 항목이 실제 검사
   ).toBe(true);
 });
 
+test("A-1. SQL 도움 받기: 칸 이름·핀 번호·LIMIT 범위·WHERE 빠짐·명령어 오류는 그 자리를 짚는 힌트로 간다(한·영)", async () => {
+  const { checkEduSql, checkEduSelectSql } = await import("../app/control/sensor/checkEduSql");
+  const { sqlFailCode } = await import("../lib/v2/process");
+  const { SQL_HINTS, HINT_STEPS } = await import("../lib/v2/hints");
+  const select = (where: string, limit: string) =>
+    `SELECT hum, soil, created_at FROM public.sensor_readings WHERE ${where} = '${DEVICE}' ORDER BY created_at DESC LIMIT ${limit};`;
+  const cases = (lang: "ko" | "en") => [
+    ["S07", checkEduSql(`UPDATE public.devices SET lcd_name = 'HANA' WHERE device_id = '${DEVICE}';`, "lcd_name", DEVICE, lang), "where_col", /WHERE/],
+    ["S10", checkEduSql(`UPDATE public.devices SET probe_pin = 25 WHERE id = '${DEVICE}';`, "probe_pin", DEVICE, lang), "value", /시험할 수 있는 핀|Pins you can try/],
+    ["S18", checkEduSelectSql(select("id", "5"), DEVICE, lang), "where_col", /WHERE/],
+    ["S20", checkEduSelectSql(select("device_id", "100"), DEVICE, lang), "value", /LIMIT.*1( to |~)20/],
+    ["S06", checkEduSql("UPDATE public.devices SET lcd_name = 'HANA';", "lcd_name", DEVICE, lang), "where", /WHERE/],
+    ["S12", checkEduSql(`UPDAET public.devices SET probe_pin = 26 WHERE id = '${DEVICE}';`, "probe_pin", DEVICE, lang), "keyword", /명령어|commands/],
+    ["S13", checkEduSql(`UPDATE public.devices probe_pin = 26 WHERE id = '${DEVICE}';`, "probe_pin", DEVICE, lang), "keyword", /명령어|commands/],
+    // 옆 문장은 원래 자리 그대로
+    ["SET 칸 철자", checkEduSql(`UPDATE public.devices SET lcd_nmae = 'HANA' WHERE id = '${DEVICE}';`, "lcd_name", DEVICE, lang), "column", /철자|spelling/],
+    ["WHERE 빠짐", checkEduSelectSql(select("device_id", "5").replace("WHERE ", ""), DEVICE, lang), "where", /WHERE/],
+    ["LIMIT 빠짐", checkEduSelectSql(select("device_id", "5").replace(" LIMIT 5", ""), DEVICE, lang), "keyword", /명령어|commands/],
+  ] as const;
+  for (const [i, lang] of (["ko", "en"] as const).entries())
+    for (const [id, res, code, where] of cases(lang)) {
+      const got = res.ok ? "통과" : sqlFailCode(res.error);
+      expect(got, `${id} ${lang}`).toBe(code);
+      expect(SQL_HINTS[got], `${id} ${lang}`).toHaveLength(HINT_STEPS);
+      expect(SQL_HINTS[got][1][i], `${id} ${lang} 2단계`).toMatch(where);
+    }
+});
+
 test("B. import 경계 — answers.ts 는 테스트 모드 서버 라우트 외에는 아무도 import하지 않는다", async () => {
   const files: string[] = [];
   const walk = (dir: string) => {

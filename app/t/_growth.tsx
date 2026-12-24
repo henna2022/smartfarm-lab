@@ -85,6 +85,7 @@ const CODE: Record<string, string> = {
   sql_device: "SQL 내 보드 번호 아님",
   sql_table: "SQL 표 이름 틀림",
   sql_where: "SQL WHERE 조건 틀림",
+  sql_where_col: "SQL WHERE 뒤 칸 이름 틀림",
   sql_keyword: "SQL 명령어 순서·철자 틀림",
   sql_column: "SQL 칸 이름 틀림",
   sql_value: "SQL 값 틀림",
