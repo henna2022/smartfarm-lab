@@ -43,15 +43,19 @@ export function StartEntry({ host }: { host: string }) {
         <p>{c.question}</p>
       </header>
       <nav aria-label={c.nav} className={styles.choices}>
-        {AREAS.map((area) => (
-          <Link key={area} href={areaUrl(host, area)} className={styles.choice}>
-            <span className={styles.choiceHeading}>
-              <strong>{c[area][0]}</strong>
-              <ArrowRight size={18} aria-hidden="true" />
-            </span>
-            <span className={styles.choiceDescription}>{c[area][1]}</span>
-          </Link>
-        ))}
+        {AREAS.map((area) => {
+          // 갈래마다 주소가 달라 언어 저장소가 따로다. 고른 언어를 ?lang= 으로 넘긴다(받는 쪽: app/LangParam). 같은 주소의 경로(미리보기)는 저장소가 같아 그대로
+          const url = areaUrl(host, area);
+          return (
+            <Link key={area} href={url.startsWith("http") ? `${url}/?lang=${lang}` : url} className={styles.choice}>
+              <span className={styles.choiceHeading}>
+                <strong>{c[area][0]}</strong>
+                <ArrowRight size={18} aria-hidden="true" />
+              </span>
+              <span className={styles.choiceDescription}>{c[area][1]}</span>
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

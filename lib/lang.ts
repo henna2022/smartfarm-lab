@@ -116,7 +116,7 @@ function getServerSnapshot(): Lang {
 //   새로고침마다 다시 적용돼 학생이 토글로 바꾼 언어가 되돌아간다 → 반영 즉시
 //   history.replaceState 로 주소에서 지운다.
 let langParamConsumed = false;
-function consumeLangParam() {
+export function consumeLangParam() {
   if (langParamConsumed) return;
   langParamConsumed = true;
   if (typeof window === "undefined") return;
