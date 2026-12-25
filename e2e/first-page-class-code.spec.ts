@@ -138,3 +138,13 @@ test("첫 화면(/start): English 단추를 누르면 네 갈래와 탭 이름�
   await page.getByRole("button", { name: "한국어" }).click();
   await expect(page).toHaveTitle("스마트팜 실습실");
 });
+
+test("첫 화면(/start)에서 고른 영어는 학생 주소로 넘어가도 남는다", async ({ page }) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("navigation", { name: "Sign in" }).getByRole("link", { name: /Student/ }).click();
+  await page.waitForURL((url) => url.hostname.startsWith("student.") && !url.search); // ?lang= 은 반영한 뒤 주소에서 지운다
+  expect(await page.evaluate(() => localStorage.getItem("dg_lang"))).toBe("en");
+  await page.goto(new URL("/control", page.url()).href);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
