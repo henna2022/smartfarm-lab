@@ -234,6 +234,31 @@ test("사전 문항: 이 PC 에서 STEP 을 마쳤으면 서버가 안 냈다고
   await expect(page).toHaveURL(/\/control$/);
 });
 
+test("사전 문항: 앞 반이 쓴 PC 에서 「데이터 초기화」를 누르면 다음 반 학생에게 다시 묻고, 이미 낸 반이면 묻지 않음", async ({ page }) => {
+  const fake = fixtures.get(page)!;
+  page.on("dialog", (d) => void d.accept());
+  fake.assess = { pre: false, post: false }; // 선생님 초기화로 회차가 넘어가 이 방은 아직 안 냈다
+  await seed(page); // 앞 반이 STEP 1·2 를 마친 PC
+  await page.goto("/control");
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(/\/control$/);
+  await page.getByRole("button", { name: "데이터 초기화" }).click();
+  await expect(page).toHaveURL(/\/control\/pre$/);
+  await answerAll(page);
+  await expect(page).toHaveURL(/\/control$/);
+  // 같은 반 학생이 수업 중에 다시 초기화해도(이미 냄) 사전 문항은 뜨지 않는다
+  await page.reload(); // seed 가 마친 STEP 을 다시 넣는다
+  await page.getByRole("button", { name: "데이터 초기화" }).click();
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(/\/control$/);
+  expect(assessPosts(fake).length).toBe(1);
+  // 앞 반이 골든벨 화면을 띄워 둔 채 간 PC: 거기서 초기화해도 허브로 나오면 묻는다
+  fake.assess = { pre: false, post: true };
+  await page.goto("/control/quiz");
+  await page.getByRole("button", { name: "데이터 초기화" }).click();
+  await expect(page).toHaveURL(/\/control\/pre$/);
+});
+
 test("사후 문항: 마무리 퀴즈 앞에 먼저, 네 STEP 전이면 확인창, 제출하면 골든벨", async ({ page }) => {
   const fake = fixtures.get(page)!;
   fake.assess = { pre: true, post: false };

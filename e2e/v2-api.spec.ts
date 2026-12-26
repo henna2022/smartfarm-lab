@@ -243,6 +243,34 @@ test("v2 키트 명령: 토큰 없으면 401, 키트는 토큰의 기관·방으
   }
 });
 
+test("v2 측정값: 한 방을 화면 둘이 2초마다 불러도(분당 60회) 막히지 않고, 한도를 넘으면 429", async () => {
+  const { auth, readings } = await routes();
+  // 요청 제한 함수(rate_limit)처럼 열쇠마다 센다. 같은 1분 창 안이라고 본다
+  const count: Record<string, number> = {};
+  const db = fakeDb((c) => {
+    if (c.path === "/rest/v1/rpc/rate_limit") {
+      const { p_key, p_max } = c.body as { p_key: string; p_max: number };
+      return (count[p_key] = (count[p_key] ?? 0) + 1) > p_max;
+    }
+    if (c.path.startsWith("/rest/v1/devices")) return [{ id: "hana-03" }];
+  });
+  try {
+    const get = () => readings.GET(req("/api/v2/readings", { headers: { "x-room-token": auth.signRoomToken(A, 3) } }));
+    const status: number[] = [];
+    for (let i = 0; i < 60; i++) status.push((await get()).status);
+    expect(status.filter((s) => s !== 200)).toEqual([]);
+    // 다른 방 몫은 따로 센다
+    expect(Object.keys(count)).toEqual([`readings:${A}:3`]);
+    // 화면이 「급수함」과 「명령이 지워짐」을 가르는 명령 시각(cmd_at)을 함께 읽는다
+    expect(db.calls.find((c) => c.path.startsWith("/rest/v1/devices"))!.path).toMatch(/select=[^&]*\bcmd_at\b/);
+    // 한도는 남아 있다: 훨씬 많이 부르면 429
+    for (let i = 0; i < 200; i++) status.push((await get()).status);
+    expect(status.at(-1)).toBe(429);
+  } finally {
+    db.restore();
+  }
+});
+
 test("v2 점수·측정값: 기관·방은 토큰에서, 몸통의 방 번호는 무시", async () => {
   const { auth, score, readings } = await routes();
   const db = fakeDb((c) => {
