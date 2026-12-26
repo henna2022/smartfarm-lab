@@ -101,26 +101,40 @@ function Progress({ room, token, trial }: { room: string; token: string; trial: 
 }
 
 /** R4 사전 문항 관문: 이 방이 이번 회차에 사전을 안 냈고 이 PC 에서 마친 STEP 이 없으면 허브 대신 /control/pre.
- *  토큰마다 한 번만 묻는다(5초 안에 답이 없으면 이 PC 기록으로). STEP 을 하나라도 마쳤으면 묻지 않는다 */
+ *  토큰마다 한 번만 묻는다(5초 안에 답이 없으면 이 PC 기록으로). STEP 을 하나라도 마쳤으면 묻지 않는다.
+ *  「데이터 초기화」로 마친 STEP 이 없어지면 한 번 더 묻는다 */
 function PreGate({ room, token, children }: { room: string; token: string; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const started = completedCount(useRoomState(room)) > 0;
   const skip = started || pathname === "/control/pre" || pathname.startsWith("/control/quiz");
   const [checked, setChecked] = useState("");
+  // 「데이터 초기화」로 마친 STEP 이 0이 되면 다시 묻는다. 선생님 초기화 뒤 같은 PC 에 앉은 다음 반 학생이
+  //   초기화를 누르고 화면 안에서 STEP 으로 넘어가면 사전 문항 없이 수업이 시작됐다(이미 낸 반은 서버가 냈다고 답해 그대로 지나간다)
+  const wasStarted = useRef(started);
   useEffect(() => {
-    if (checked === token) return;
+    if (wasStarted.current && !started) setChecked("");
+    wasStarted.current = started;
+  }, [started]);
+  useEffect(() => {
+    void flushPending();
+  }, [token]);
+  // 묻지 않는 화면(앞 반이 두고 간 골든벨 등)에서는 물은 것으로 치지 않고, 허브로 나오면 그때 묻는다
+  useEffect(() => {
+    if (skip || checked === token) return;
     let active = true;
     void (async () => {
       await flushPending();
-      if (!skip && needs("pre", await fetchStatus())) router.replace("/control/pre");
-      if (active) setChecked(token);
+      const ask = needs("pre", await fetchStatus());
+      if (!active) return; // 그새 STEP 을 마쳤거나 방이 바뀌었다
+      if (ask) router.replace("/control/pre");
+      setChecked(token);
     })();
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 토큰(그날 그 방)마다 한 번. 경로가 바뀔 때마다 다시 묻지 않는다
-  }, [token]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 토큰(그날 그 방)마다, 초기화 뒤에 한 번. 경로가 바뀔 때마다 다시 묻지 않는다
+  }, [token, skip, checked]);
   return skip || checked === token ? <>{children}</> : null;
 }
 
