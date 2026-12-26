@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 
     let filter = `devices?id=eq.${id}&institution_id=eq.${inst.id}&room=eq.${ctx.room}`;
     if (movesPump(patch)) filter += pumpReadyFilter();
-    const saved = await rows<Record<string, unknown>>(`${filter}&select=id,led_on,fan_on,pump_on,window_open,lcd_name,probe_pin,auto_on,light_th,hum_th,soil_th,updated_at`, {
+    const saved = await rows<Record<string, unknown>>(`${filter}&select=id,led_on,fan_on,pump_on,window_open,lcd_name,probe_pin,auto_on,light_th,hum_th,soil_th,updated_at,cmd_at`, {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
       body: JSON.stringify(patch),
