@@ -10,6 +10,7 @@ import { primary, StudentFrame, useInstitution } from "../../_ui";
 const errors: Record<string, string> = {
   BAD_CODE: "코드가 맞지 않습니다.",
   RATE_LIMITED: "여러 번 틀렸습니다. 1분 뒤 다시 넣어 주세요.",
+  LOCKED: "시도가 너무 많아 잠겼습니다. 선생님께 알려 주세요.",
   BAD_ROOM: "방 번호를 다시 골라 주세요.",
 };
 export default function RoomPage() {

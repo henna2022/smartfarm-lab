@@ -12,7 +12,7 @@ import { roomAuthReady, signRoomToken, signTestMode, TEST_COOKIE, TEST_MODE_MS }
 //     ② 시험 선생님(TEST_TEACHER_EMAIL·PASSWORD, testlab 담당자) 로그인 세션 → 선생님·기관 관리자 화면(/t)
 //     ③ 그 선생님 이름의 테스트 모드 쿠키 → 단계 잠금 풀림, 점수·대결은 실습 DB 에 안 씀(lib/server/v2/http testMode)
 //     ④ 시험 키트 쿠키(PERSONAL_TEST_KIT_CODE) → 개인 화면
-//   비번 시도는 IP 마다 분당 5회.
+//   비번 시도는 IP 마다 분당 5회, 모든 IP 를 합쳐 시간당 60회.
 export const dynamic = "force-dynamic";
 
 const INSTITUTION = "testlab";
@@ -29,6 +29,8 @@ export async function POST(req: NextRequest) {
   return guarded(async () => {
     const ip = clientIp(req);
     if (await overLimit(`test-pass:${digest(ip).toString("hex").slice(0, 16)}`, 60, 5)) return fail("RATE_LIMITED", 429);
+    // IP 를 바꿔 가며 넣는 대입은 IP 별 제한을 지나간다. 모든 IP 를 합쳐 시간당 60번까지만 대조한다(4차 보안 점검, 2026-12-26).
+    if (await overLimit("test-pass:all", 3600, 60)) return fail("RATE_LIMITED", 429);
     if (typeof body.password !== "string" || !timingSafeEqual(digest(body.password), digest(pass))) return fail("BAD_PASSWORD", 403);
 
     const inst = await institutionByCode(INSTITUTION);
