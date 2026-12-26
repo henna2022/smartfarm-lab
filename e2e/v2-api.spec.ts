@@ -162,7 +162,12 @@ test("v2 입장: 없는 기관·방 수 밖·틀린 코드·막힘, 맞으면 �
     expect(r1.status).toBe(403);
     // 코드를 보기 전에 방 한 칸(분당 8, NFR-03)으로 센다. 세기와 판정이 한 번이라 동시 요청도 빠짐없이 센다
     const hits = db.calls.slice(before).filter((c) => c.path.endsWith("rate_limit"));
-    expect(hits.map((c) => c.body)).toEqual([{ p_key: `seat:${B}:2`, p_window_seconds: 60, p_max: 8 }]);
+    // 분당 8에 더해 시간당 40, 하루 200(4자리를 하루 안에 다 넣어 보지 못하게). 셋 다 코드를 보기 전에 센다
+    expect(hits.map((c) => c.body)).toEqual([
+      { p_key: `seat:${B}:2`, p_window_seconds: 60, p_max: 8 },
+      { p_key: `seat:${B}:2:h`, p_window_seconds: 3600, p_max: 40 },
+      { p_key: `seat:${B}:2:d`, p_window_seconds: 86400, p_max: 200 },
+    ]);
     blocked = true;
     expect((await post({ code: "dule", room: 2, seat: right })).status).toBe(429); // 막힌 동안은 맞는 코드도 거절
     blocked = false;
