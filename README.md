@@ -128,6 +128,7 @@ npm run dev
 
 ```bash
 npm run lint
+npm run test:ruleset
 npm run build
 npm run test:db
 npm run test:db:personal
@@ -144,6 +145,21 @@ npm run test:mobile
 - **실제 보드 명령이나 배포 환경을 대상으로 하는 검사**는 따로 실행합니다. `npm run test:probes`는 교탁 보드 명령의 거부 여부를 실제 POST로 확인하므로 격리된 로컬 환경에서만 실행하세요. `npm run test:e2e:prod`와 `npm run preflight`는 [실행 스크립트](package.json)와 [사전 점검 스크립트](scripts/preflight.sh)에 지정된 기존 배포를 호출합니다. 실행 전 대상 주소와 권한을 확인하세요.
 
 `npm run build` 후 `npm run start`로 빌드 결과를 실행할 수 있습니다. Vercel에서는 Next.js, 루트 `.`, 빌드 명령 `npm run build`를 사용합니다. 환경변수를 변경한 뒤에는 다시 배포합니다.
+
+## main 브랜치 보호 적용
+
+**PR을 머지해도 GitHub 보호 규칙은 자동으로 활성화되지 않습니다.** [CODEOWNERS](.github/CODEOWNERS)가 `main`에 들어가면 다음 PR부터 저장소 소유자에게 리뷰를 요청합니다. 관리자가 [규칙 파일](.github/rulesets/main.json)을 적용하면 `main`에는 코드 소유자가 승인한 PR을 통해서만 변경을 반영할 수 있습니다. 변경 내용이 달라지면 다시 승인을 받아야 하며 강제 푸시와 브랜치 삭제는 차단됩니다.
+
+1. 관리자는 먼저 [승인 절차](CLAUDE.md)를 확인하세요. 코드 소유자가 한 명이고 [작성자는 자기 PR을 승인할 수 없습니다](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews). 소유자가 직접 작업할 때는 다른 기여자가 PR을 열고 소유자가 검토할 수 있도록 미리 합의하세요.
+2. `main`에 반영된 파일로 `npm run test:ruleset`을 실행하세요. 이 검사는 로컬 규칙과 코드 소유자, [CI](.github/workflows/ci.yml) 작업 이름을 대조하며 GitHub 설정을 변경하지 않습니다.
+3. [저장소 설정](https://github.com/henna2022/smartfarm-lab/settings/rules)에서 **Rules → Rulesets → New ruleset → Import a ruleset**으로 `.github/rulesets/main.json`을 가져오세요. 대상이 `main`이고 우회 목록이 비어 있는지 확인하고 **Active**로 저장하세요. 기존 `Protect main`이 있으면 해당 규칙을 갱신하세요.
+4. 아래 읽기 전용 명령으로 적용된 규칙을 확인하세요. 출력이 비어 있으면 활성화 상태와 대상 브랜치를 다시 확인하세요. 다음 PR에서 코드 소유자 승인과 최신 `main` 기준 GitHub Actions 검사 6개(`audit`, `db`, `verify (1)`부터 `verify (4)`까지)가 필수로 표시되는지도 확인하세요.
+
+```bash
+gh api repos/henna2022/smartfarm-lab/rules/branches/main --paginate --jq '.[] | {type, parameters}'
+```
+
+필수 검사 이름을 바꿀 때는 새 검사가 실행되는 것을 확인한 후 GitHub의 필수 목록을 갱신하고 기존 검사를 제거하세요. 이전 이름이 남으면 머지가 계속 대기 상태가 될 수 있습니다.
 
 ## 펌웨어와 수업 자료
 
