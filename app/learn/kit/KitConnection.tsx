@@ -48,7 +48,15 @@ export function KitConnection() {
       setNow(Date.now());
       void refresh().catch(() => { if (mounted.current) setPollError(true); });
     }, 5000);
-    return () => { mounted.current = false; run.current++; refreshSequence.current++; clearInterval(timer); void serial.current?.close(); serial.current = null; };
+    return () => {
+      mounted.current = false;
+      // 진행 중인 USB 작업과 키트 상태 조회를 모두 무효화한다.
+      run.current += 1;
+      refreshSequence.current += 1;
+      clearInterval(timer);
+      void serial.current?.close();
+      serial.current = null;
+    };
   }, [refresh]);
   const device = session?.device;
   const online = !!device && !pollError && kitIsOnline(device, now);
