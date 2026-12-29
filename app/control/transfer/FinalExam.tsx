@@ -34,7 +34,12 @@ export function FinalExam({ room, task, lang, onBusy, onResult }: {
       setModel(loaded); setReady(true);
       if (loaded?.meta.finalExam?.version === FINAL_EXAM_VERSION && loaded.meta.finalExam.total === expected) setResult(loaded.meta.finalExam);
     }).catch(() => { if (generation.current === run) setReady(true); });
-    return () => { generation.current++; onBusy(false); release?.(); };
+    return () => {
+      // 모델 로딩이나 시험이 뒤늦게 끝나도 결과를 반영하지 않는다.
+      generation.current += 1;
+      onBusy(false);
+      release?.();
+    };
   }, [room, task, expected, onBusy]);
 
   const runExam = async () => {
