@@ -130,6 +130,7 @@ npm run dev
 npm run lint
 npm run build
 npm run test:db
+npm run test:db:personal
 npx playwright install chromium
 npx playwright test --list
 npm run test:e2e
@@ -137,7 +138,8 @@ npm run test:a11y
 npm run test:mobile
 ```
 
-- `test:db`는 임시 PGlite에서 v2 DB 권한을 검사합니다. `test:e2e`는 기본적으로 `localhost:3000`의 개발 서버를 시작하거나 재사용합니다. 접근성 검사와 375px 모바일 검사는 별도 명령으로 실행합니다.
+- `test:db`는 기관용 v2 DB 권한을, `test:db:personal`은 [개인용 마이그레이션](personal/migrations/) 전체를 번호순으로 적용한 뒤 권한과 동작을 검사합니다. 두 검사 모두 별도 메모리 DB(PGlite)를 사용합니다.
+- `test:e2e`는 기본적으로 `localhost:3000`의 개발 서버를 시작하거나 재사용합니다. 접근성 검사와 375px 모바일 검사는 별도 명령으로 실행합니다.
 - `E2E_BASE_URL`을 지정하면 Playwright가 로컬 서버를 띄우지 않습니다. 새 테스트에서 점수·제어·초기화 요청은 [테스트 도우미](e2e/helpers.ts)의 `blockWrites` 또는 모의 응답으로 차단하세요.
 - **실제 보드 명령이나 배포 환경을 대상으로 하는 검사**는 따로 실행합니다. `npm run test:probes`는 교탁 보드 명령의 거부 여부를 실제 POST로 확인하므로 격리된 로컬 환경에서만 실행하세요. `npm run test:e2e:prod`와 `npm run preflight`는 [실행 스크립트](package.json)와 [사전 점검 스크립트](scripts/preflight.sh)에 지정된 기존 배포를 호출합니다. 실행 전 대상 주소와 권한을 확인하세요.
 

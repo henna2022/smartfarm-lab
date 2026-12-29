@@ -1,8 +1,31 @@
-// Offline PostgreSQL verification. Pass an installed @electric-sql/pglite module path.
-// Example: node scripts/personal/check-schema.mjs /tmp/pglite/node_modules/@electric-sql/pglite/dist/index.js
+// Offline PostgreSQL verification: npm run test:db:personal
+// Optionally pass the path to a separate @electric-sql/pglite installation.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+async function applyMigrations(db) {
+  const dir = fileURLToPath(new URL("../../personal/migrations/", import.meta.url));
+  const migrations = new Map();
+  for (const file of await readdir(dir, { withFileTypes: true })) {
+    if (!file.isFile() || !/\.sql$/i.test(file.name)) continue;
+    const version = Number(/^\d+/.exec(file.name)?.[0]);
+    assert.ok(Number.isSafeInteger(version), `Missing or invalid migration number: ${file.name}`);
+    assert.ok(!migrations.has(version), `Duplicate migration number: ${migrations.get(version)} and ${file.name}`);
+    migrations.set(version, file.name);
+  }
+  assert.ok(migrations.size, "No SQL migrations found in personal/migrations");
+  for (const [, name] of [...migrations].sort(([a], [b]) => a - b)) {
+    console.log(`Applying ${name}`);
+    try {
+      await db.exec(await readFile(join(dir, name), "utf8"));
+    } catch (cause) {
+      throw new Error(`Failed to apply ${name}`, { cause });
+    }
+  }
+}
+
 const { PGlite } = await import(process.argv[2] ? pathToFileURL(process.argv[2]).href : "@electric-sql/pglite");
 const db = new PGlite();
 let passed = 0;
@@ -10,8 +33,10 @@ const check = (condition, message) => { assert.ok(condition, message); passed++;
 const scalar = async (sql, parameters = []) => Object.values((await db.query(sql, parameters)).rows[0])[0];
 try {
   await db.exec("create role anon; create role authenticated; create role service_role bypassrls; grant usage on schema public to service_role;");
-  await db.exec(await readFile(new URL("../../personal/migrations/001_personal_kits.sql", import.meta.url), "utf8"));
-  check((await db.query("select relrowsecurity from pg_class where relname in ('personal_devices','personal_sessions','personal_rate_limits')")).rows.every(row => row.relrowsecurity), "RLS enabled on every table");
+  await applyMigrations(db);
+  const { rows: tables } = await db.query("select tablename, rowsecurity from pg_tables where schemaname = 'public'");
+  const unprotected = tables.filter(table => !table.rowsecurity).map(table => table.tablename);
+  check(tables.length > 0 && unprotected.length === 0, `Expected RLS on all personal tables. Missing: ${unprotected.join(", ")}`);
   const id = "10000000-0000-4000-8000-000000000001";
   const second = "10000000-0000-4000-8000-000000000002";
   const code = "a".repeat(64), deviceToken = "b".repeat(64), session = "c".repeat(64);
@@ -34,9 +59,20 @@ try {
   check(await scalar("select public.personal_read_session($1)", [session]) === null, "revocation invalidates sessions immediately");
   check(await scalar("select public.personal_heartbeat($1,$2,$3)", [id, deviceToken, telemetry]) === false, "revoked firmware token denied");
   check((await scalar("select public.personal_open_session($1,$2,$3)", [code, "1".repeat(64), "test"])).error === "invalid_code", "revoked code denied");
-  let rate;
-  for (let i = 0; i < 16; i++) rate = await scalar("select public.personal_open_session($1,$2,$3)", ["f".repeat(64), session, "rate"]);
-  check(rate.error === "rate_limited", "shared database rate limiter enforced");
+
+  // 002: requests rejected by the per-IP limit must not consume the shared budget.
+  const attempt = () => scalar("select public.personal_open_session($1,$2,$3)", ["f".repeat(64), session, "rate"]);
+  const globalAttempts = async () => {
+    const { rows } = await db.query("select attempts from public.personal_rate_limits where bucket = 'global'");
+    return rows[0]?.attempts ?? 0;
+  };
+  const before = await globalAttempts();
+  for (let i = 0; i < 15; i++) await attempt();
+  const atLimit = await globalAttempts();
+  check(atLimit === before + 15, "requests within the IP limit count toward the global limit");
+  check((await attempt()).error === "rate_limited", "shared database rate limiter enforced");
+  check(await globalAttempts() === atLimit, "IP-limited request must not increase global attempts");
+
   for (const role of ["anon", "authenticated"]) {
     await db.exec(`reset role; set role ${role}`);
     for (const sql of ["select * from public.personal_devices", "select * from public.personal_sessions", "select * from public.personal_rate_limits", "select public.personal_read_session('x')", "select public.personal_open_session('x','y','z')", `select public.personal_heartbeat('${id}','x','{}')`]) {

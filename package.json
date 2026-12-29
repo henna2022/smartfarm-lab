@@ -14,7 +14,8 @@
     "test:e2e:prod": "E2E_BASE_URL=https://doctor-green-edu.vercel.app playwright test",
     "test:probes": "SERVER_PROBES=1 playwright test",
     "preflight": "bash scripts/preflight.sh",
-    "test:db": "node scripts/test_db_v2.mjs"
+    "test:db": "node scripts/test_db_v2.mjs",
+    "test:db:personal": "node scripts/personal/check-schema.mjs"
   },
   "dependencies": {
     "@tensorflow/tfjs": "^4.22.0",

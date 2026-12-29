@@ -15,7 +15,7 @@
 ## 새 Supabase 구성
 
 1. 별도 Supabase 프로젝트를 만든다. 학교 프로젝트에 이 스키마를 적용하지 않는다.
-2. 새 프로젝트 SQL Editor에서 `migrations/001_personal_kits.sql`을 실행한다.
+2. 새 프로젝트 SQL Editor에서 [migrations/](migrations/)의 모든 SQL 파일을 파일명 앞의 번호가 작은 순서대로 한 번씩 실행한다. 기존 개인용 DB를 업데이트할 때는 적용 이력을 확인하고 아직 적용하지 않은 파일만 순서대로 실행한다.
 3. `environment.example`의 개인용 변수 3개를 `.env.local`에 **추가**한다. 기존 파일/학교 키를 덮어쓰지 않는다. 새 프로젝트는 `sb_secret_` 서버 키를 사용한다. 배포 시에도 서버 전용 변수로 설정한다. 선택 변수 `PERSONAL_SUPABASE_PUBLISHABLE_KEY`는 공개 접근 차단 검증에만 사용하며 앱 클라이언트에는 전달하지 않는다.
 4. `PERSONAL_APP_ORIGIN`은 브라우저가 실제 접근하는 정확한 origin이다. localhost와 127.0.0.1은 다르다.
 5. 서비스 키는 서버에서만 사용한다. 브라우저/ESP32에 Supabase 키를 넣지 않는다. 개인 프로젝트 URL이 학교 URL과 같으면 애플리케이션과 발급 도구 모두 거절한다.
@@ -49,6 +49,10 @@ node scripts/personal/create-kit.mjs --origin https://YOUR-PERSONAL-APP --ca /ab
 - NVS/펌웨어에 저장된 보드 토큰과 Wi-Fi 정보의 물리적 추출 방어는 출고 시 Secure Boot/Flash Encryption 구성으로 별도 검증해야 한다. USB 접근 자체는 보드에 물리적으로 접근하는 권한이다.
 
 ## 검증 자료
+
+저장소 루트에서 `npm run test:db:personal`을 실행하면 빈 메모리 DB(PGlite)에 전체 마이그레이션을 적용한 뒤 행 수준 보안(RLS), 역할별 권한, 세션과 기기 인증, 요청 제한을 검사한다. 실제 Supabase 연결이나 환경변수는 필요 없다.
+
+새 마이그레이션은 `migrations/`에 고유한 번호로 시작하는 SQL 파일로 추가한다. CI도 같은 명령으로 새 파일을 자동으로 읽는다. SQL 파일이 하나도 없거나 파일명 앞에 번호가 없거나 같은 번호가 두 번 나오면 검사가 실패한다.
 
 Web Serial 구현 근거: https://developer.chrome.com/docs/capabilities/serial
 
