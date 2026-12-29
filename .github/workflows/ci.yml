@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # DB 권한 시험: supabase/v2/schema.sql 의 기관 간 격리·역할별 권한을 PGlite 로 검사한다(서버·브라우저 없이 몇 초)
+  # 기관용 스키마와 개인용 마이그레이션을 각각 별도 메모리 DB에서 검사한다.
   db:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -29,6 +29,9 @@ jobs:
 
       - name: DB permission tests
         run: npm run test:db
+
+      - name: Personal DB migrations and permissions
+        run: npm run test:db:personal
 
   verify:
     runs-on: ubuntu-latest
