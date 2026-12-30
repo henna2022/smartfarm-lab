@@ -8,6 +8,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "audit:dependencies": "npm audit --package-lock-only --include=dev --audit-level=moderate",
+    "test:ci": "node --test scripts/test_main_ruleset.mjs scripts/test_ci_security.mjs",
     "test:ruleset": "node --test scripts/test_main_ruleset.mjs",
     "test:e2e": "playwright test",
     "test:a11y": "A11Y=1 playwright test e2e/a11y.spec.ts",

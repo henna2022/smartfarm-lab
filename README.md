@@ -128,7 +128,8 @@ npm run dev
 
 ```bash
 npm run lint
-npm run test:ruleset
+npm run test:ci
+npm run audit:dependencies
 npm run build
 npm run test:db
 npm run test:db:personal
@@ -145,6 +146,12 @@ npm run test:mobile
 - **실제 보드 명령이나 배포 환경을 대상으로 하는 검사**는 따로 실행합니다. `npm run test:probes`는 교탁 보드 명령의 거부 여부를 실제 POST로 확인하므로 격리된 로컬 환경에서만 실행하세요. `npm run test:e2e:prod`와 `npm run preflight`는 [실행 스크립트](package.json)와 [사전 점검 스크립트](scripts/preflight.sh)에 지정된 기존 배포를 호출합니다. 실행 전 대상 주소와 권한을 확인하세요.
 
 `npm run build` 후 `npm run start`로 빌드 결과를 실행할 수 있습니다. Vercel에서는 Next.js, 루트 `.`, 빌드 명령 `npm run build`를 사용합니다. 환경변수를 변경한 뒤에는 다시 배포합니다.
+
+### 의존성 보안 검사
+
+- `npm run audit:dependencies`는 설치 없이 `package-lock.json`의 운영·개발 의존성을 npm 레지스트리와 대조합니다. 중간(`moderate`) 이상 권고가 있으면 CI의 `audit` 작업이 실패합니다. [정기 검사](.github/workflows/dependency-audit.yml)는 매일 한국 시간 08:17에 같은 명령만 실행합니다. GitHub의 **Actions → Dependency audit → Run workflow**에서도 실행할 수 있습니다.
+- `npm run test:ci`는 브랜치 보호 규칙과 두 워크플로의 읽기 권한, 체크아웃 인증정보 저장 여부, 액션의 전체 커밋 SHA 고정을 검사합니다.
+- [Dependabot](.github/dependabot.yml)은 GitHub Actions의 버전 업데이트를 매주 묶어서 제안합니다. 일반 npm 버전 PR은 열지 않습니다. npm 보안 업데이트 PR은 저장소에서 [Dependabot 보안 업데이트](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-security-updates)를 켜야 생성됩니다.
 
 ## main 브랜치 보호 적용
 

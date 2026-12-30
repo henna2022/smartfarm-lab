@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -17,9 +20,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -48,9 +53,11 @@ jobs:
       NEXT_PUBLIC_EDU_SUPABASE_ANON_KEY: "ci-anon-placeholder"
       EDU_SUPABASE_SERVICE_KEY: "ci-service-placeholder"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -61,9 +68,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Check main ruleset and code owners
+      - name: Check main ruleset, code owners and workflow security
         if: strategy.job-index == 0
-        run: npm run test:ruleset
+        run: npm run test:ci
 
       - name: Lint
         run: npm run lint
@@ -79,22 +86,25 @@ jobs:
 
       - name: Upload traces on failure or cancellation
         if: failure() || cancelled()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
 
-  # 의존성 보안 권고: 운영에 실리는 의존성에 높음 이상 권고가 있으면 실패한다(잠금 파일만 읽어 설치 없이 몇 초)
+  # 설치 없이 잠금 파일을 검사한다. 정기 검사도 같은 명령을 사용한다.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+          package-manager-cache: false
 
-      - name: Dependency advisories (production, high and above)
-        run: npm audit --omit=dev --audit-level=high
+      - name: Dependency advisories (including dev, moderate and above)
+        run: npm run audit:dependencies
