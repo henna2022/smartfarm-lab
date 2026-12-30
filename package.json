@@ -8,6 +8,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "test:ruleset": "node --test scripts/test_main_ruleset.mjs",
     "test:e2e": "playwright test",
     "test:a11y": "A11Y=1 playwright test e2e/a11y.spec.ts",
     "test:mobile": "MOBILE=1 playwright test e2e/mobile.spec.ts",
@@ -36,6 +37,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "js-yaml": "^4.3.3",
     "playwright": "^1.61.1",
     "tailwindcss": "^4",
     "typescript": "^5"
